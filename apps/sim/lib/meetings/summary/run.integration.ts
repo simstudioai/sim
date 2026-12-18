@@ -1208,7 +1208,10 @@ describe('starting a summary', () => {
   it('waits for a run that has not finished, without using up an attempt', async () => {
     const id = await stopped()
     const [request] = await requests(id)
-    expect(dispatch.mock.calls[0][2]).toMatchObject({ tags: [`summaryRequest:${request.id}`] })
+    expect(dispatch.mock.calls[0][2]).toMatchObject({
+      tags: [`summaryRequest:${request.id}`],
+      ttl: '30m',
+    })
     listRuns.mockResolvedValue({ data: [{ id: 'run_queued', status: 'QUEUED' }] })
     await makeDue(request.id, request.maxAttempts - 1)
     await deliver(request.id)

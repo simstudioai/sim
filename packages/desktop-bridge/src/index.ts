@@ -1414,7 +1414,13 @@ export type DesktopMeetingActionResult =
       ok: false
       reason: DesktopMeetingRefusal
       /** The recording in the way, for `recording_elsewhere`; start with `takeover` to end it. */
-      activeMeeting?: { id: string; title: string; startedAt: string }
+      activeMeeting?: {
+        id: string
+        title: string
+        startedAt: string
+        /** Sent by the server; acted on only by apps before 0.9.84, which then ask to take over. */
+        onThisDevice?: boolean
+      }
     }
 
 export interface DesktopMeetingStart {

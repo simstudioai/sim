@@ -89,19 +89,20 @@ async function selectSummaryModel({
       signal,
       payer
     )
-    // The provider finds a saved key's own server only through a workspace, which a meeting lacks.
-    if (key.baseUrl)
-      throw new SummaryError('model_unavailable', `${model} runs on a server saved for a workspace`)
+    // A saved key's own server reaches the provider only through a workspace, which a meeting
+    // lacks, so the call runs on the deployment's settings, as any call without a workspace does.
+    const { apiKey, isBYOK } = key.baseUrl ? { apiKey: platformKey ?? '', isBYOK: false } : key
     return {
       model,
       provider,
-      apiKey: key.apiKey,
-      isBYOK: key.isBYOK,
+      apiKey,
+      isBYOK,
       maxTokens: Math.min(MAX_OUTPUT_TOKENS, getMaxOutputTokensForModel(model)),
     }
   } catch (error) {
-    if (error instanceof UserFailure || error instanceof HostedKeyRequiresPaidPlanError)
-      throw new SummaryError('model_unavailable', error.message)
+    if (error instanceof HostedKeyRequiresPaidPlanError)
+      throw new SummaryError('usage_limit', error.message)
+    if (error instanceof UserFailure) throw new SummaryError('model_unavailable', error.message)
     throw error
   }
 }
@@ -130,12 +131,15 @@ function isAwsCredentialFailure(error: unknown): boolean {
 }
 
 /**
- * Whether the provider refused the credentials, or the provider layer could not find any it may
- * use: trying again cannot help.
+ * Whether the credentials were refused, or the provider layer could not find any it may use, in a
+ * way trying again cannot help. A refusal of Sim's own hosted key (a billing hold, a revoked pool
+ * key) is Sim's to fix, so it is left to be tried again.
  */
-function isCredentialRefusal(error: unknown): boolean {
+function isCredentialRefusal(error: unknown, target: SummaryModel): boolean {
   return (
-    error instanceof UserFailure || isProviderKeyRejection(error) || isAwsCredentialFailure(error)
+    error instanceof UserFailure ||
+    isAwsCredentialFailure(error) ||
+    ((target.isBYOK || !isHosted) && isProviderKeyRejection(error))
   )
 }
 
@@ -223,7 +227,7 @@ export async function writeSummary(
     const summary = renderSummary(await answer(input, { ...services, target }), input)
     return { ...summary, model: target.model }
   } catch (error) {
-    if (isCredentialRefusal(error))
+    if (isCredentialRefusal(error, target))
       throw new SummaryError('model_unavailable', getErrorMessage(error))
     throw error
   }

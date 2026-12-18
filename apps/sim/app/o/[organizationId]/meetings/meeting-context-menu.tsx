@@ -13,9 +13,9 @@ interface MeetingContextMenuProps {
   isOpen: boolean
   position: { x: number; y: number }
   onClose: () => void
-  /** Each action is present only where it applies to the meeting and the viewer. */
-  onOpen?: () => void
-  onCopyLink?: () => void
+  onOpen: () => void
+  onCopyLink: () => void
+  /** Present only where the viewer may delete the meeting. */
   onDelete?: () => void
 }
 
@@ -44,18 +44,14 @@ export function MeetingContextMenu({
         sideOffset={4}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        {onOpen && (
-          <DropdownMenuItem onSelect={onOpen}>
-            <ArrowUpRight />
-            Open
-          </DropdownMenuItem>
-        )}
-        {onCopyLink && (
-          <DropdownMenuItem onSelect={onCopyLink}>
-            <Duplicate />
-            Copy link
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem onSelect={onOpen}>
+          <ArrowUpRight />
+          Open
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCopyLink}>
+          <Duplicate />
+          Copy link
+        </DropdownMenuItem>
         {onDelete && (
           <>
             <DropdownMenuSeparator />

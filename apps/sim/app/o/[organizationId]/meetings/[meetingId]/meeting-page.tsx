@@ -35,7 +35,7 @@ import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/t
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
-import { useResumeMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
+import { resumeAction } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
@@ -75,11 +75,11 @@ function describeMeeting({
 interface MeetingViewProps {
   organizationId: string
   meeting: Meeting
-  /** What this Mac is recording, or last recorded. */
-  recording: DesktopMeetingRecording | null | undefined
+  /** This Mac's recording, when it is of this meeting. */
+  ownRecording: DesktopMeetingRecording | null
 }
 
-function MeetingView({ organizationId, meeting, recording }: MeetingViewProps) {
+function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps) {
   const router = useRouter()
   const [{ tab, panel, line }, setPanel] = useQueryStates(meetingParsers)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -120,12 +120,12 @@ function MeetingView({ organizationId, meeting, recording }: MeetingViewProps) {
   const closeTranscript = () => void setPanel({ panel: askOpen ? 'ask' : closed, line: null })
   const closeAsk = () => void setPanel({ panel: transcriptOpen ? 'transcript' : closed })
   const bothOpen = askOpen && transcriptOpen
-  const resume = useResumeMeeting(meeting.id, recording)
+  const resume = resumeAction(ownRecording)
   const recorder = getMeetingRecorder()
-  const isBeingRecorded = recording?.meetingId === meeting.id && recording.phase !== 'stopped'
+  const localPhase = ownRecording?.phase
+  const isBeingRecorded = localPhase !== undefined && localPhase !== 'stopped'
   const stopped = !isRecording(meeting.status)
   // The server hears that a recording stopped only once this Mac has uploaded it.
-  const localPhase = recording?.meetingId === meeting.id ? recording.phase : undefined
   const status =
     !stopped && (localPhase === 'saving' || localPhase === 'stopped') ? 'saving' : meeting.status
   const description = describeMeeting(meeting)
@@ -337,16 +337,25 @@ interface MeetingPageProps {
 export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
   const query = useMeeting(organizationId, meetingId)
   const recording = useRecording()
-  const localPhase = recording?.meetingId === meetingId ? recording.phase : undefined
+  const ownRecording = recording?.meetingId === meetingId ? recording : null
+  const phase = ownRecording?.phase
+  const lastPhase = useRef(phase)
   const { refetch } = query
+  // Sim hears of a stop, a save or a resume only after this Mac does.
   useEffect(() => {
-    if (localPhase) void refetch()
-  }, [localPhase, refetch])
+    const previous = lastPhase.current
+    lastPhase.current = phase
+    if (previous !== undefined && phase !== undefined && phase !== previous) void refetch()
+  }, [phase, refetch])
   const refused = isRefused(query.error)
   // A failed check keeps the page as it was; a refusal takes it away.
   if (query.data && !refused)
     return (
-      <MeetingView organizationId={organizationId} meeting={query.data} recording={recording} />
+      <MeetingView
+        organizationId={organizationId}
+        meeting={query.data}
+        ownRecording={ownRecording}
+      />
     )
   if (!query.error) return <MeetingLoading />
   return (

@@ -14,6 +14,8 @@ import type { meetingSummaryTask } from '@/background/meeting-summary'
 
 /** Longer than a run and its retries take, so a run still going is never started again. */
 const CHECK_BACK_AFTER_MS = 20 * 60_000
+/** A run that has not started by then expires, so the next check-back starts another. */
+const RUN_TTL = '30m'
 /** Longer than one attempt takes in this process. */
 const HANDLER_TIMEOUT_MS = 300_000
 /** A run that has not finished: waiting to start, running, or between retries. */
@@ -59,6 +61,7 @@ export const meetingSummaryOutboxHandlers = {
     await tasks.trigger<typeof meetingSummaryTask>(MEETING_SUMMARY_TASK_ID, request, {
       idempotencyKey: `${context.eventId}:${context.attempts}`,
       tags: [tag],
+      ttl: RUN_TTL,
       region: await resolveTriggerRegion(),
     })
     return deferOutboxHandler('Waiting for the meeting summary', CHECK_BACK_AFTER_MS)

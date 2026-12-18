@@ -42,7 +42,7 @@ vi.mock('@/hooks/queries/meetings', () => ({
 }))
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/app/o/[organizationId]/meetings/use-record-meeting', () => ({
-  useResumeMeeting: () => null,
+  resumeAction: () => null,
 }))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-document', () => ({
   MeetingDocument: () => null,
@@ -208,6 +208,6 @@ describe('a meeting this Mac recorded', () => {
     await act(async () => record({ ...recording, phase: 'saving' }))
     await act(async () => record({ ...recording, phase: 'saving', unsentLines: 3 }))
     await act(async () => record({ ...recording, phase: 'stopped' }))
-    expect(refetch).toHaveBeenCalledTimes(3)
+    expect(refetch).toHaveBeenCalledTimes(2)
   })
 })

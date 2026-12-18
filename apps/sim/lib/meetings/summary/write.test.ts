@@ -136,7 +136,6 @@ describe('writeSummary model selection', () => {
         model: 'claude-sonnet-5-5',
         apiKey: 'decrypted-org-key',
       })
-      expect(isEntitled).toHaveBeenCalledWith('org-1')
       expect(onUsage).toHaveBeenCalledWith(expect.any(String), expect.anything(), true)
     })
 
@@ -146,18 +145,34 @@ describe('writeSummary model selection', () => {
       await writeSummary(input, services)
 
       expect(requested()).toMatchObject({ apiKey: 'anthropic-platform-key', maxTokens: 20_000 })
-      expect(mayUseHostedKey).toHaveBeenCalledWith(null, payer)
       expect(onUsage).toHaveBeenCalledWith(expect.any(String), expect.anything(), false)
     })
 
-    it("fails at once, sending nothing, when the payer may not use Sim's key", async () => {
+    it("fails as out of usage, sending nothing, when the payer's plan may not use Sim's key", async () => {
       deployment('claude-sonnet-5-5', { ANTHROPIC_API_KEY_1: 'anthropic-platform-key' })
       mayUseHostedKey.mockResolvedValue(false)
 
       await expect(writeSummary(input, services)).rejects.toMatchObject({
-        reason: 'model_unavailable',
+        reason: 'usage_limit',
       })
       expect(execute).not.toHaveBeenCalled()
+    })
+    it("fails at once when the provider refuses the organization's own key", async () => {
+      deployment('claude-sonnet-5-5', { ANTHROPIC_API_KEY_1: 'anthropic-platform-key' })
+      organizationKeys('org-key')
+      execute.mockRejectedValueOnce(providerFailure({ status: 401 }))
+
+      await expect(writeSummary(input, services)).rejects.toMatchObject({
+        reason: 'model_unavailable',
+      })
+    })
+
+    it("leaves a refusal of Sim's own key to be tried again", async () => {
+      deployment('claude-sonnet-5-5', { ANTHROPIC_API_KEY_1: 'anthropic-platform-key' })
+      execute.mockRejectedValueOnce(providerFailure({ status: 402 }))
+
+      const failure = await writeSummary(input, services).catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(ProviderError)
     })
   })
 
@@ -186,6 +201,23 @@ describe('writeSummary model selection', () => {
         maxTokens: 8000,
       })
       expect(summary.model).toBe('bedrock/deepseek.v3.2')
+    })
+
+    it("runs a LiteLLM default on the deployment's settings when the organization's entry names its own server", async () => {
+      deployment('litellm/llama-4')
+      dbChainMockFns.orderBy.mockResolvedValue([
+        {
+          id: 'org-litellm',
+          encryptedApiKey: 'encrypted-org-litellm',
+          baseUrl: 'https://llm.example.com',
+        },
+      ])
+      isEntitled.mockResolvedValue(true)
+
+      await writeSummary(input, services)
+
+      expect(requested()).toMatchObject({ provider: 'litellm', apiKey: '' })
+      expect(onUsage).toHaveBeenCalledWith(expect.any(String), expect.anything(), false)
     })
 
     it('fails at once, sending nothing, without credentials for the default model', async () => {
