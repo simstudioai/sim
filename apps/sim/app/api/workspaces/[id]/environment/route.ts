@@ -19,6 +19,7 @@ import {
   createWorkspaceEnvCredentials,
   deleteWorkspaceEnvCredentials,
   getPersonalEnvKeyRawAccess,
+  getUnsetWorkspaceEnvKeys,
   getUnwritableWorkspaceEnvKeys,
   getWorkspaceEnvKeyAdminAccess,
 } from '@/lib/credentials/environment'
@@ -149,13 +150,28 @@ export const GET = withRouteHandler(
       const withheld = await secretsCapabilityRefusal(userId, workspaceId)
       if (withheld) return withheld
 
-      const {
-        workspaceDecrypted,
-        personalDecrypted,
-        personalOwners,
-        conflicts,
-        workspaceUnredactedKeys,
-      } = await getPersonalAndWorkspaceEnv(userId, workspaceId)
+      const [
+        {
+          workspaceDecrypted,
+          personalDecrypted,
+          personalOwners,
+          conflicts,
+          workspaceUnredactedKeys,
+        },
+        unsetKeys,
+      ] = await Promise.all([
+        getPersonalAndWorkspaceEnv(userId, workspaceId),
+        // Only the Secrets page reads these names, so a failure must not fail every env read.
+        getUnsetWorkspaceEnvKeys(workspaceId, userId, {
+          isWorkspaceAdmin: permission === 'admin',
+        }).catch((error: unknown): string[] => {
+          logger.warn('Failed to list workspace secret names without a value', {
+            workspaceId,
+            error: getErrorMessage(error),
+          })
+          return []
+        }),
+      ])
 
       const workspace = await maskWorkspaceEnvForViewer({
         workspaceDecrypted,
@@ -177,6 +193,7 @@ export const GET = withRouteHandler(
             workspace,
             personal,
             conflicts,
+            unsetWorkspace: unsetKeys.filter((key) => !Object.hasOwn(workspace, key)),
           },
         },
         { status: 200 }

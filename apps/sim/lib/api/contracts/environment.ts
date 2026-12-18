@@ -14,6 +14,8 @@ export const workspaceEnvironmentDataSchema = z.object({
   workspace: environmentVariablesSchema.default({}),
   personal: environmentVariablesSchema.default({}),
   conflicts: z.array(z.string()).default([]),
+  /** Workspace secret names the caller can see that have a record but no value yet. */
+  unsetWorkspace: z.array(z.string()).optional(),
 })
 
 const workspaceEnvironmentParamsSchema = z.object({
