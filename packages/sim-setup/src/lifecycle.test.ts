@@ -552,6 +552,34 @@ describe('update across a required stop', () => {
     }
   })
 
+  it('checks against the release .env pins when no container runs, as after down', async () => {
+    vi.stubEnv('SIM_VERSION', 'v0.9.84')
+    const envPath = path.join(mkdtempSync(path.join(tmpdir(), 'sim-setup-env-')), '.env')
+    writeFileSync(envPath, 'SIM_VERSION=v0.9.79\n')
+
+    try {
+      await expect(chooseUpdateRelease(envPath, null, true)).rejects.toThrow(
+        'skips v0.9.80 and v0.9.82'
+      )
+    } finally {
+      rmSync(path.dirname(envPath), { recursive: true, force: true })
+    }
+  })
+
+  it('stops on a SIM_VERSION exported empty, which Compose would read over .env', async () => {
+    vi.stubEnv('SIM_VERSION', '')
+    const envPath = path.join(mkdtempSync(path.join(tmpdir(), 'sim-setup-env-')), '.env')
+    writeFileSync(envPath, 'SIM_VERSION=v0.9.84\n')
+
+    try {
+      await expect(chooseUpdateRelease(envPath, 'v0.9.84', true)).rejects.toThrow(
+        'SIM_VERSION is exported but empty'
+      )
+    } finally {
+      rmSync(path.dirname(envPath), { recursive: true, force: true })
+    }
+  })
+
   it('checks SIM_VERSION=latest as the newest release it stands for', async () => {
     vi.stubGlobal(
       'fetch',

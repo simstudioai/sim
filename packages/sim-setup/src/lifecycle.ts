@@ -719,6 +719,7 @@ export async function chooseUpdateRelease(
     ? parseEnv(readFileSync(envPath, 'utf8')).get('SIM_VERSION')
     : undefined
   // Compose reads a SIM_VERSION exported in the shell over the one in `.env`.
+  rejectEmptyExports(['SIM_VERSION'])
   const exported = process.env.SIM_VERSION
   if (exported && written && exported !== written) {
     p.log.warn(
@@ -726,30 +727,32 @@ export async function chooseUpdateRelease(
     )
   }
   const pinned = exported || written
+  // With no container, as after `down`, the release `.env` pins is the one last applied.
+  const current = running ?? (written && isReleaseTag(written) ? written : null)
   const target = pinned && pinned !== 'latest' ? pinned : await fetchLatestRelease()
   if (!target) {
-    if (running) {
+    if (current) {
       throw new SetupError(
-        `Could not look up which release latest is, so the update from ${running} cannot be checked against the releases it must stop at.`,
+        `Could not look up which release latest is, so the update from ${current} cannot be checked against the releases it must stop at.`,
         [`set SIM_VERSION in ${envPath} to a release tag, then try again`]
       )
     }
     p.log.warn('Could not look up the newest release on GitHub, so this update pulls latest.')
     return { target: null, pin: false }
   }
-  if (running && isOlderRelease(target, running)) {
+  if (current && isOlderRelease(target, current)) {
     throw new SetupError(
-      `SIM_VERSION ${target} is older than the running ${running}, whose migrations it cannot undo.`,
+      `SIM_VERSION ${target} is older than the running ${current}, whose migrations it cannot undo.`,
       [
-        `set SIM_VERSION=${running} or newer in ${envPath}`,
+        `set SIM_VERSION=${current} or newer in ${envPath}`,
         `to go back, restore the backup taken before the upgrade: ${ROLLBACK_DOCS}`,
       ]
     )
   }
-  const skipped = running ? skippedStops(running, target) : []
+  const skipped = current ? skippedStops(current, target) : []
   if (skipped.length > 0) {
     throw new SetupError(
-      `Updating from ${running} straight to ${target} skips ${skipped.join(' and ')}, which every install must run first.`,
+      `Updating from ${current} straight to ${target} skips ${skipped.join(' and ')}, which every install must run first.`,
       [
         `set SIM_VERSION=${skipped[0]} in ${envPath}, run ${theme.command('npx sim-setup update')}, then repeat for each later release up to ${target}`,
         `why: ${UPGRADE_NOTES_DOCS}`,
@@ -757,7 +760,7 @@ export async function chooseUpdateRelease(
     )
   }
   if (pinned) return { target: pinned, pin: false }
-  if (!running) {
+  if (!current) {
     p.note(
       [
         'This install runs latest, so sim-setup cannot tell which release it is on.',
