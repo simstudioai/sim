@@ -701,6 +701,35 @@ describe('authorized live retrieval', () => {
     })
     expect(fresh.live?.accounts[0]?.message).toContain('native query syntax')
   })
+  it("tells the caller why its own native query was refused, but not why Sim's own request was", async () => {
+    mocks.accounts.mockResolvedValue([account])
+    const refusal = new NativeSearchError(
+      'unavailable',
+      'The provider rejected this query (400).',
+      undefined,
+      400,
+      'provider_http_error',
+      ["Field 'sprintt' does not exist."]
+    )
+    const search = (error: NativeSearchError) => {
+      mocks.search.mockRejectedValueOnce(error)
+      return searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          nativeQueries: [
+            { provider: account.provider, accountId: account.id, query: 'sprintt = 5' },
+          ],
+        },
+      })
+    }
+    expect((await search(refusal.refusing('sprintt = 5'))).live?.accounts[0]?.message).toBe(
+      "The provider rejected this query (400). The provider said: Field 'sprintt' does not exist."
+    )
+    expect((await search(refusal)).live?.accounts[0]?.message).toBe(
+      'The provider rejected this query (400).'
+    )
+  })
   it('ranks results across accounts by the query terms they hold, not by account order', async () => {
     const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
     mocks.accounts.mockResolvedValue([account, gmail])
