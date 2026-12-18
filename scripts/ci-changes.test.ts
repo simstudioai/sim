@@ -526,8 +526,8 @@ describe('CI task attribution through real Turborepo', () => {
       'scim',
       'search-permissions',
       'sign-in-lockout',
-      'stop-after',
       'workflow-code-ui',
+      'workflow-stop-after',
     ])
     expect(plan.typecheckPackages).toContain('@sim/app')
     expect(plan.typecheckPackages).toContain('@sim/realtime')
