@@ -1,10 +1,9 @@
 'use client'
 
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { Chip } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import type { WorkBook } from 'xlsx'
 import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview-guard'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import {
@@ -16,13 +15,18 @@ import { SheetGridPreview } from '@/app/workspace/[workspaceId]/files/components
 import { truncationNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid-data'
 import { useDocPreviewBinary } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-doc-preview-binary'
 import {
-  readXlsxPreviewData,
-  readXlsxWorkbook,
-  visibleSheetNames,
+  readXlsxPreview,
   type XlsxPreviewData,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/xlsx-preview-data'
 
 const logger = createLogger('XlsxPreview')
+
+/** One version of a file: its tabs and the grids read so far, by tab index. */
+interface ReadSheets {
+  source: ArrayBuffer
+  sheetNames: string[]
+  grids: ReadonlyMap<number, XlsxPreviewData>
+}
 
 export const XlsxPreview = memo(function XlsxPreview({
   file,
@@ -34,11 +38,12 @@ export const XlsxPreview = memo(function XlsxPreview({
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
 
-  const [sheetNames, setSheetNames] = useState<string[]>([])
   const [activeSheet, setActiveSheet] = useState(0)
-  const [currentSheet, setCurrentSheet] = useState<XlsxPreviewData | null>(null)
   const [renderError, setRenderError] = useState<string | null>(null)
-  const workbookRef = useRef<WorkBook | null>(null)
+  /** Grids are kept so returning to a tab does not read it again. */
+  const [readSheets, setReadSheets] = useState<ReadSheets | null>(null)
+  const sheetsOfFile = readSheets?.source === fileData ? readSheets : null
+  const currentSheet = sheetsOfFile?.grids.get(activeSheet) ?? null
 
   useEffect(() => {
     if (!fileData) return
@@ -51,10 +56,9 @@ export const XlsxPreview = memo(function XlsxPreview({
         setRenderError(null)
         await assertOoxmlPreviewWithinLimits(data)
         const XLSX = await import('xlsx')
-        const workbook = readXlsxWorkbook(XLSX, data)
+        const { sheetNames, sheet } = readXlsxPreview(XLSX, data)
         if (!cancelled) {
-          workbookRef.current = workbook
-          setSheetNames(visibleSheetNames(workbook))
+          setReadSheets({ source: data, sheetNames, grids: new Map([[0, sheet]]) })
           setActiveSheet(0)
         }
       } catch (err) {
@@ -72,35 +76,26 @@ export const XlsxPreview = memo(function XlsxPreview({
     }
   }, [fileData])
 
-  useEffect(() => {
-    const workbook = workbookRef.current
-    if (sheetNames.length === 0 || !workbook) return
-
-    let cancelled = false
-
-    async function parseSheet(workbook: WorkBook) {
-      try {
-        const XLSX = await import('xlsx')
-        const data = readXlsxPreviewData(XLSX, workbook.Sheets[sheetNames[activeSheet]])
-        if (!cancelled) setCurrentSheet(data)
-      } catch (err) {
-        if (!cancelled) {
-          const msg = toError(err).message || 'Failed to parse sheet'
-          logger.error('XLSX sheet parse failed', { error: msg })
-          setRenderError(msg)
-        }
-      }
+  async function showSheet(index: number) {
+    setActiveSheet(index)
+    if (!sheetsOfFile || sheetsOfFile.grids.has(index)) return
+    const { source, sheetNames } = sheetsOfFile
+    try {
+      const XLSX = await import('xlsx')
+      const { sheet } = readXlsxPreview(XLSX, source, sheetNames[index])
+      setReadSheets((read) =>
+        read?.source === source ? { ...read, grids: new Map(read.grids).set(index, sheet) } : read
+      )
+    } catch (err) {
+      const msg = toError(err).message || 'Failed to parse sheet'
+      logger.error('XLSX sheet parse failed', { error: msg })
+      setRenderError(msg)
     }
-
-    parseSheet(workbook)
-    return () => {
-      cancelled = true
-    }
-  }, [sheetNames, activeSheet])
+  }
 
   const error = resolvePreviewError(preview.error, renderError)
   if (error) return <PreviewError label='spreadsheet' error={error} />
-  if (!fileData || currentSheet === null) {
+  if (!sheetsOfFile) {
     return <PreviewLoadingFrame className='flex flex-1 flex-col overflow-hidden' />
   }
 
@@ -108,11 +103,11 @@ export const XlsxPreview = memo(function XlsxPreview({
     <div className='flex flex-1 flex-col overflow-hidden'>
       <div className='flex shrink-0 items-center border-[var(--border)] border-b bg-[var(--surface-1)] px-2 py-1'>
         <div className='flex items-center gap-1 overflow-x-auto'>
-          {sheetNames.map((name, i) => (
+          {sheetsOfFile.sheetNames.map((name, i) => (
             <Chip
               key={name}
               active={i === activeSheet}
-              onClick={() => setActiveSheet(i)}
+              onClick={() => showSheet(i)}
               className='shrink-0'
             >
               {name}
@@ -120,7 +115,11 @@ export const XlsxPreview = memo(function XlsxPreview({
           ))}
         </div>
       </div>
-      <SheetGridPreview data={currentSheet} notice={truncationNotice(currentSheet)} />
+      {currentSheet ? (
+        <SheetGridPreview data={currentSheet} notice={truncationNotice(currentSheet)} />
+      ) : (
+        <PreviewLoadingFrame className='flex flex-1 flex-col overflow-hidden' />
+      )}
     </div>
   )
 })

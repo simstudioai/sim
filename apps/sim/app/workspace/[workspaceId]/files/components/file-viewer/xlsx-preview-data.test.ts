@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import { SHEET_GRID_MAX_COLUMNS } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid-data'
 import {
+  readXlsxPreview,
   readXlsxPreviewData,
   readXlsxWorkbook,
   visibleSheetNames,
@@ -162,6 +163,18 @@ describe('readXlsxPreviewData', () => {
     expect(readXlsxPreviewData(XLSX, sheet).rows).toEqual([])
   })
 
+  it('shows dates the way their format asks, as Excel does', () => {
+    const serial = 46368.7083333
+    const sheet = XLSX.utils.aoa_to_sheet([[]])
+    sheet.A1 = { t: 'n', v: serial, z: 'mmm-yy' }
+    sheet.B1 = { t: 'n', v: serial, z: 'm/d/yyyy h:mm AM/PM' }
+    sheet['!ref'] = 'A1:B1'
+
+    expect(texts(readXlsxPreviewData(XLSX, roundTrip(sheet)).rows)).toEqual([
+      ['Dec-26', '12/12/2026 5:00 PM'],
+    ])
+  })
+
   it('marks numbers and dates for right alignment, not text', () => {
     const sheet = roundTrip(
       XLSX.utils.aoa_to_sheet([['label', 42, new Date(Date.UTC(2026, 0, 2))]], {
@@ -184,6 +197,51 @@ describe('readXlsxPreviewData', () => {
     expect(Object.keys(sheet).filter((key) => !key.startsWith('!'))).toEqual(['C1'])
     expect(columns).toEqual(['C'])
     expect(texts(rows)).toEqual([['7']])
+  })
+})
+
+describe('readXlsxPreview', () => {
+  const workbookBytes = (hidden: (0 | 1)[]): ArrayBuffer => {
+    const workbook = XLSX.utils.book_new()
+    hidden.forEach((_, index) =>
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet([[`in S${index}`]]),
+        `S${index}`
+      )
+    )
+    workbook.Workbook = { Sheets: hidden.map((Hidden) => ({ Hidden })) }
+    return XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })
+  }
+
+  it('parses only the sheet on screen', () => {
+    const parsed: string[][] = []
+    const recordingXlsx = {
+      ...XLSX,
+      read: ((data, options) => {
+        const workbook = XLSX.read(data, options)
+        parsed.push(Object.keys(workbook.Sheets))
+        return workbook
+      }) as typeof XLSX.read,
+    }
+
+    readXlsxPreview(recordingXlsx, workbookBytes([0, 0, 0]), 'S2')
+    readXlsxPreview(recordingXlsx, workbookBytes([1, 0, 0]))
+
+    expect(parsed).toEqual([['S2'], ['S0'], ['S1']])
+  })
+
+  it('opens on the first sheet shown when the first one is hidden', () => {
+    const { sheetNames, sheet } = readXlsxPreview(XLSX, workbookBytes([1, 0, 0]))
+
+    expect(sheetNames).toEqual(['S1', 'S2'])
+    expect(texts(sheet.rows)).toEqual([['in S1']])
+  })
+
+  it('shows the sheet a tab names', () => {
+    expect(texts(readXlsxPreview(XLSX, workbookBytes([0, 0, 0]), 'S2').sheet.rows)).toEqual([
+      ['in S2'],
+    ])
   })
 })
 
