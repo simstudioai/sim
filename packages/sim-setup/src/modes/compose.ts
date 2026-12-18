@@ -307,8 +307,11 @@ export async function runComposeMode(
   if (publicUrl) values.NEXT_PUBLIC_APP_URL = publicUrl
   else if (publicUrl === null) remove.add('NEXT_PUBLIC_APP_URL')
   const appUrl = publicUrl === undefined ? configuredAppUrl(root.vars) : (publicUrl ?? APP_URL)
-  // Only a new install, so an existing one keeps the ports it publishes.
-  if (variant === 'prod' && !root.exists) Object.assign(values, await newInstallPublishing(appUrl))
+  // Only a new install, so an existing one keeps the ports it publishes. Compose runs a URL exported
+  // in the shell over the one in .env, so that is the address the listeners must serve.
+  if (variant === 'prod' && !root.exists) {
+    Object.assign(values, await newInstallPublishing(process.env.NEXT_PUBLIC_APP_URL || appUrl))
+  }
   const stagedVars = new Map(root.vars)
   for (const [key, value] of Object.entries(values)) stagedVars.set(key, value)
   const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'compose' })
@@ -339,6 +342,7 @@ export async function runComposeMode(
   // it must stop at, which `update` checks for.
   if (variant === 'prod' && !root.exists) {
     // Compose runs a SIM_VERSION exported in the shell, so that is the release to pin.
+    rejectEmptyExports(['SIM_VERSION'])
     const release = process.env.SIM_VERSION || (await fetchLatestRelease())
     if (release) {
       values.SIM_VERSION = release
