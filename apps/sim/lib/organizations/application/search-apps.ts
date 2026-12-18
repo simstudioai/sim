@@ -319,11 +319,10 @@ async function revokeClientGrants(
  * revoked. It ends every grant members gave those clients, Sim Search or not,
  * since a grant can't be split; the registrations, shared beyond the
  * organization, are kept. Clients are resolved and revoked in one transaction,
- * so a refused revoke changes nothing. The deletes cover every member grant of
- * the resolved clients, so one a member gives a resolved install while the
- * revoke runs is removed too; an install registered after the resolve is not,
- * as if it were connected just after. Sim Search use comes from the replica,
- * so it is read before.
+ * so a refused revoke changes nothing. A grant a member gives while the revoke
+ * runs may outlast it, as if given just after; revoking again removes it, and
+ * OAuth App Access in the member's permission group is what keeps an app out
+ * for good. Sim Search use comes from the replica, so it is read before.
  */
 export const revokeOrganizationSearchApp = defineOrganizationConfigurationUseCase({
   operation: organizationSearchAppOperations.revoke,
