@@ -1,36 +1,11 @@
-import { BUILTIN_SKILLS, isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
-import type { SkillDefinition } from '@/hooks/queries/skills'
+import type { OrganizationSkill } from '@/lib/api/contracts/skills'
+import { BUILTIN_SKILLS } from '@/lib/workflows/skills/builtin-skills'
+import type { SkillOption } from '@/hooks/queries/skills'
 
 /**
- * Built-ins are global templates; only user-defined skills carry a workspace. Rollout-gated
- * built-ins (the dashboard skill) are excluded the same way the server skill lists exclude them.
+ * The organization `/` menu: the built-in templates, which carry no workspace, then every
+ * workspace skill the organization list returned.
  */
-export function organizationSkillOptions(
-  workspaces: ReadonlyArray<{
-    id: string
-    name: string
-    skills: readonly SkillDefinition[]
-  }>,
-  excludedBuiltinIds: readonly string[] = []
-): (SkillDefinition & { workspaceName?: string })[] {
-  return [
-    ...BUILTIN_SKILLS.filter((skill) => !excludedBuiltinIds.includes(skill.id)).map((skill) => ({
-      ...skill,
-      workspaceId: null,
-      userId: null,
-      canEdit: false,
-      readOnly: true,
-      createdAt: '',
-      updatedAt: '',
-    })),
-    ...workspaces.flatMap((workspace) =>
-      workspace.skills
-        .filter((skill) => !isBuiltinSkillId(skill.id))
-        .map((skill) => ({
-          ...skill,
-          workspaceId: workspace.id,
-          workspaceName: workspace.name,
-        }))
-    ),
-  ]
+export function organizationSkillOptions(skills: readonly OrganizationSkill[]): SkillOption[] {
+  return [...BUILTIN_SKILLS.map(({ id, name }) => ({ id, name, workspaceId: null })), ...skills]
 }

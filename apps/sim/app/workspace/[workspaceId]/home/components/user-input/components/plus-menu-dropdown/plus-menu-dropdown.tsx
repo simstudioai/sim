@@ -23,11 +23,7 @@ import {
   useResourceTreeSections,
   WorkspaceResourceSubmenu,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown'
-import type { AvailableResources } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/available-resources'
-import {
-  mergeOrganizationResourceInventories,
-  OrganizationResourceInventory,
-} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/organization-resource-inventory'
+import { useOrganizationResources } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/organization-resources'
 import {
   byResourceMenuOrder,
   getResourceConfig,
@@ -158,6 +154,14 @@ export const PlusMenuDropdown = React.memo(
 
     const inventoryEnabled = open || !!warm
     const query = isMention ? (mentionQuery ?? '') : search
+    /**
+     * An organization `@` mention, or a search typed into the menu, searches every workspace in
+     * one request, sent only then. Browsing opens one workspace's submenu at a time, and focusing
+     * the chat box is not a reason to search.
+     */
+    const organizationResources = useOrganizationResources(organizationId ?? '', query, {
+      enabled: Boolean(organizationId) && open && (isMention || query.trim() !== ''),
+    })
     const workspaceInventory = useAvailableResources(organizationId ? '' : workspaceId, {
       enabled: inventoryEnabled,
       includeFolderMentions: true,
@@ -174,15 +178,7 @@ export const PlusMenuDropdown = React.memo(
           : [],
       [allWorkspaces, organizationId]
     )
-    const [inventories, setInventories] = useState<Record<string, AvailableResources>>({})
-    const receiveInventory = useCallback((workspaceId: string, inventory: AvailableResources) => {
-      setInventories((current) =>
-        current[workspaceId] === inventory ? current : { ...current, [workspaceId]: inventory }
-      )
-    }, [])
-    const combined = organizationId
-      ? mergeOrganizationResourceInventories(workspaces, inventories)
-      : workspaceInventory
+    const combined = organizationId ? organizationResources : workspaceInventory
     const { structureFolders } = combined
     const availableResources = organizationId
       ? [...combined.groups, ...workspaceInventory.groups.filter(isNativeResourceGroup)].sort(
@@ -285,6 +281,9 @@ export const PlusMenuDropdown = React.memo(
     isMentionRef.current = isMention
     const isHydratingRef = useRef(isHydrating)
     isHydratingRef.current = isHydrating
+    /** An org search still loading may replace these rows, so Enter waits rather than take a stale match. */
+    const holdSelectionRef = useRef(false)
+    holdSelectionRef.current = Boolean(organizationId) && isHydrating
 
     const closeAfterSelect = () => {
       setOpen(false)
@@ -321,6 +320,7 @@ export const PlusMenuDropdown = React.memo(
           highlightIndexRef.current(next < 0 ? items.length - 1 : next >= items.length ? 0 : next)
         },
         selectActive: () => {
+          if (holdSelectionRef.current) return 'hydrating'
           const items = filteredItemsRef.current
           const target = items?.length ? (items[activeIndexRef.current] ?? items[0]) : undefined
           if (!target) return isHydratingRef.current ? 'hydrating' : 'empty'
@@ -362,6 +362,7 @@ export const PlusMenuDropdown = React.memo(
         highlightIndex(Math.max(activeIndex - 1, 0))
       } else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
         e.preventDefault()
+        if (holdSelectionRef.current) return
         const target = filteredItems[activeIndex] ?? filteredItems[0]
         if (target) handleCandidateSelect(target)
       }
@@ -413,17 +414,6 @@ export const PlusMenuDropdown = React.memo(
 
     return (
       <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-        {organizationId &&
-          inventoryEnabled &&
-          workspaces.map((workspace) => (
-            <OrganizationResourceInventory
-              key={workspace.id}
-              workspaceId={workspace.id}
-              excludeTypes={COMPOSER_EXCLUDED_TYPES}
-              fileSearch={query}
-              onChange={receiveInventory}
-            />
-          ))}
         <DropdownMenuTrigger asChild>
           <div
             className='pointer-events-none fixed size-0'

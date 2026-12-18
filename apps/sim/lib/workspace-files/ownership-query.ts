@@ -2,6 +2,15 @@ import { folder, workspaceFiles } from '@sim/db/schema'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 
+/** A file a workspace owns outright: no organization or project owner, and not a chat upload. */
+export function workspaceOwnedFileCondition() {
+  return and(
+    isNull(workspaceFiles.organizationId),
+    eq(workspaceFiles.context, 'workspace'),
+    isNull(workspaceFiles.projectId)
+  )
+}
+
 /** Selects only coherent canonical ownership, independent of creator and purpose. */
 export function fileOwnerCondition(owner: EditableFileOwner, includeChatUploads = false) {
   if (owner.entityType === 'project') {

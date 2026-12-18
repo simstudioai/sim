@@ -47,7 +47,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
 import { getIntegrationMatcher } from '@/blocks/integration-matcher'
 import { type McpServer, useMcpToolServers } from '@/hooks/queries/mcp'
-import { type SkillDefinition, useSkills } from '@/hooks/queries/skills'
+import { type SkillOption, useSkills } from '@/hooks/queries/skills'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
 import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 
@@ -142,7 +142,9 @@ export interface UsePromptEditorProps {
    * post-mount `setContexts` would clobber those auto-registered contexts.
    */
   initialContexts?: ChatContext[]
-  availableSkills?: (SkillDefinition & { workspaceName?: string })[]
+  availableSkills?: SkillOption[]
+  /** `availableSkills` is still loading, so `/name` + Enter waits rather than sending the text. */
+  availableSkillsLoading?: boolean
   /**
    * Notified when a context is added through an interactive path — a mention
    * pick, a resource drop, or a skill pick. Paste re-registration is
@@ -185,6 +187,7 @@ export function usePromptEditor({
   initialValue = '',
   initialContexts,
   availableSkills,
+  availableSkillsLoading: skillsLoading = false,
   onContextAdd,
   onPasteFiles,
 }: UsePromptEditorProps) {
@@ -193,7 +196,8 @@ export function usePromptEditor({
   const { data: queriedSkills = [], isPlaceholderData: skillsAreStale } = useSkills(
     contextsEnabled ? workspaceId : ''
   )
-  const skills = availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
+  const skills: SkillOption[] =
+    availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
   const { data: allMcpServers = [] } = useMcpToolServers(
     contextsEnabled && !organizationId ? workspaceId : ''
   )
@@ -320,7 +324,8 @@ export function usePromptEditor({
    * Canonicalize integration `@`-mentions and skill `/` triggers for any
    * seeded `initialValue`. The skill matcher is built from a React Query
    * result, so on a cold cache the mount pass runs before skills resolve —
-   * the effect re-runs once when the skill list first fills and re-chipifies
+   * the effect re-runs once the skill list has filled and finished loading
+   * (an organization list starts with the built-ins alone), and re-chipifies
    * the still-untouched seed. Mid-typing conversion is intentionally NOT
    * handled here — the keystroke fast-path in `handleInputChange` covers that
    * case via `processChange`, and running it on every value change would
@@ -339,8 +344,9 @@ export function usePromptEditor({
       valueRef.current = converted
       setValueState(converted)
     }
-    seedRef.current = skills.length > 0 || mcpServers.length > 0 ? null : converted
-  }, [skills.length, mcpServers.length, applyAutoMentions])
+    seedRef.current =
+      (skills.length > 0 || mcpServers.length > 0) && !skillsLoading ? null : converted
+  }, [skills.length, mcpServers.length, skillsLoading, applyAutoMentions])
 
   /**
    * Programmatically replaces the editor text. Chipifies by default so any
@@ -639,7 +645,7 @@ export function usePromptEditor({
   )
 
   const handleSkillSelect = useCallback(
-    (skill: SkillDefinition, ownerWorkspaceId?: string) => {
+    (skill: SkillOption, ownerWorkspaceId?: string) => {
       const owner = isBuiltinSkillId(skill.id)
         ? undefined
         : (ownerWorkspaceId ?? skill.workspaceId ?? workspaceIdRef.current)
@@ -1024,9 +1030,11 @@ export function usePromptEditor({
           return
         }
         if ((e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey) {
-          // Confirm the highlighted skill if there is one. If no items match, fall
-          // through so Enter still submits and Tab still does its default thing.
-          if (skillsMenuRef.current?.selectActive()) {
+          // Confirm the highlighted skill if there is one, and hold the key while the
+          // skills are still loading. If nothing matches, fall through so Enter still
+          // submits and Tab still does its default thing.
+          const result = skillsMenuRef.current?.selectActive()
+          if (result === 'selected' || result === 'hydrating') {
             e.preventDefault()
             return
           }
@@ -1477,6 +1485,8 @@ export function usePromptEditor({
     contextsEnabled,
     /** @internal */
     skills,
+    /** @internal */
+    skillsLoading,
     /** @internal */
     mcpServers,
     /** @internal */

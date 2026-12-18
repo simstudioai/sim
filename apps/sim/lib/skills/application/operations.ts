@@ -1,3 +1,4 @@
+import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
 
 const ALL_PRINCIPAL_POLICY = {
@@ -147,3 +148,15 @@ export const skillOperations = {
     ...HUMAN_HTTP_SKILL_EDITOR_POLICY,
   }),
 } as const
+
+/**
+ * The names of every skill in the organization's workspaces the caller can open, for the
+ * organization Assistant's `/` menu. Session only: the app's chat box is its one reader.
+ * permission-group-exempt: each workspace's own group decides whether its skills are listed.
+ */
+export const listOrganizationSkillsOperation = defineOrganizationOperation({
+  id: 'skills.list_organization',
+  minimumRole: 'member',
+  capability: 'none',
+  principalKinds: ['session'],
+})

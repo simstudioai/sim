@@ -309,6 +309,11 @@ case "$group" in
         ORGANIZATION_SEARCH_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
         ORGANIZATION_SEARCH_E2E_REPORT_PATH="$report_dir/organization-search-ui-report.json" \
           bun --no-env-file scripts/test-organization-search-e2e.ts
+        ORG_COMPOSER_E2E_BASE_URL="$local_app_url" \
+        ORG_COMPOSER_E2E_DATABASE_URL="$DATABASE_URL" \
+        ORG_COMPOSER_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+        ORG_COMPOSER_E2E_REPORT_PATH="$report_dir/organization-composer-requests-report.json" \
+          bun --no-env-file scripts/test-organization-composer-requests-e2e.ts
         ;;
     esac
     ;;
