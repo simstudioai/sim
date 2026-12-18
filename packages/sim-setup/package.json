@@ -49,7 +49,7 @@
   },
   "devDependencies": {
     "@clack/prompts": "1.8.1",
-    "@next/env": "16.4.5",
+    "@next/env": "16.5.3",
     "@sim/deployment-config": "workspace:*",
     "@sim/security": "workspace:*",
     "@sim/tsconfig": "workspace:*",

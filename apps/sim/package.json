@@ -264,7 +264,7 @@
     "mssql": "12.7.13",
     "mysql2": "3.24.6",
     "neo4j-driver": "6.3.0",
-    "next": "16.4.5",
+    "next": "16.5.3",
     "next-themes": "^0.4.6",
     "nodemailer": "10.3.1",
     "nuqs": "2.10.2",
@@ -291,7 +291,7 @@
     "remark-stringify": "11.0.0",
     "resend": "^6.37.0",
     "rss-parser": "3.13.0",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "sim": "workspace:*",
     "socket.io-client": "4.8.4",
     "ssh2": "^1.17.0",
@@ -315,7 +315,7 @@
     "@sim/auth-ui": "workspace:*"
   },
   "devDependencies": {
-    "@next/env": "16.4.5",
+    "@next/env": "16.5.3",
     "@opentelemetry/context-async-hooks": "2.12.0",
     "@playwright/test": "1.64.1",
     "@sim/testing": "workspace:*",
