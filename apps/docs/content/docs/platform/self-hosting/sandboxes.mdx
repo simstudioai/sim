@@ -185,7 +185,7 @@ sandbox:
         effect: NoSchedule
 ```
 
-Leave `SANDBOX_PROVIDER`, `E2B_*`, and `DAYTONA_*` unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes`. Keep `cronjobs.enabled` and `cronjobs.jobs.cleanupSessionSandboxes.enabled` on, or idle session pods run until their 24-hour limit. For custom sandboxes on a billing-disabled deployment, also set `SANDBOXES_ENABLED=true`. Then run `helm test` ([Verify sandboxes](#verify-your-install)).
+Leave `SANDBOX_PROVIDER`, `E2B_*`, and `DAYTONA_*` unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes`. Keep `cron.enabled` on (and, with your own `cron.crontab`, its `cleanup-session-sandboxes` line), or idle session pods run until their 24-hour limit. For custom sandboxes on a billing-disabled deployment, also set `SANDBOXES_ENABLED=true`. Then run `helm test` ([Verify sandboxes](#verify-your-install)).
 
 Installing needs cluster-scoped rights as well as rights in the release namespace: the chart creates a ClusterRole and ClusterRoleBinding, the sandbox Namespace (with `namespace.create: true`), a RuntimeClass (with `runtimeClass.create: true`), the ValidatingAdmissionPolicy and its binding, and, with `warmCapacity.sandboxes` above 0, a PriorityClass. It renders:
 

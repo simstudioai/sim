@@ -5,8 +5,8 @@
  * - `integrations-oauth.mdx`: the "Other providers" table, from `OAUTH_CLIENT_CAPABILITIES` and the
  *   OAuth service registry, so every client a deployment can configure is listed with its env
  *   fields and redirect URIs.
- * - `background-jobs.mdx`: the shipped job table, from `cronjobs.jobs` in `helm/sim/values.yaml`
- *   (which `docker/crontab` mirrors; `check:cron-parity` enforces that).
+ * - `background-jobs.mdx`: the shipped job table, from `docker/crontab`, the schedule the
+ *   `simstudioai/cron` image runs under Docker Compose and the Helm chart.
  *
  * In `--check` mode it also fails when a backticked UPPER_SNAKE name in a self-hosting page is not
  * declared by the app, realtime, chart, or Compose configuration, and when a page pins a Sim
@@ -21,7 +21,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareStrings } from '@sim/utils/string'
-import { type CronJob, parseCronJobs } from './check-cron-parity'
+import { type CronJob, parseCronJobs } from './check-crontab'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SELF_HOSTING_DIR = path.join(ROOT, 'apps/docs/content/docs/platform/self-hosting')
@@ -464,7 +464,7 @@ async function generate(): Promise<{ files: Map<string, string>; errors: string[
     docsHrefForProvider: (providerId) => docsIndex.get(providerId) ?? null,
     callbackPath,
   })
-  const jobs = parseCronJobs(read('helm/sim/values.yaml'))
+  const jobs = parseCronJobs(read('docker/crontab'))
 
   const errors: string[] = []
   const services: OAuthServiceInfo[] = utils.getAllOAuthServices()

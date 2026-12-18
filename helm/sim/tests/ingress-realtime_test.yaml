@@ -5,6 +5,7 @@ release:
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   app.env.NEXT_PUBLIC_APP_URL: http://sim.example.com
@@ -131,6 +132,7 @@ tests:
       externalSecrets.secretStoreRef.name: store
       externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: a
       externalSecrets.remoteRefs.app.ENCRYPTION_KEY: b
+      externalSecrets.remoteRefs.app.API_ENCRYPTION_KEY: sim/app/api-encryption-key
       externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: c
       externalSecrets.remoteRefs.app.CRON_SECRET: d
       externalSecrets.remoteRefs.app.NEXT_PUBLIC_APP_URL: e
@@ -247,26 +249,72 @@ tests:
       - failedTemplate:
           errorMessage: 'ingressInternal.realtime.paths has "/" on the app host "sim-internal.local", which would send every app request to realtime. Use /socket.io (the default) or a separate ingressInternal.realtime.host.'
 
-  - it: refuses a public ingress while the app URL is still the localhost default
-    template: deployment-app.yaml
+  - it: derives the public URL from the ingress host, over https when the ingress terminates TLS
+    templates:
+      - deployment-app.yaml
+      - deployment-realtime.yaml
     set:
       <<: *defaults
       app.env.NEXT_PUBLIC_APP_URL: ""
-      realtime.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
+      ingress.tls.enabled: true
     asserts:
-      - failedTemplate:
-          errorPattern: "NEXT_PUBLIC_APP_URL on the app pod is http://localhost:3000"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_APP_URL
+            value: https://sim.example.com
 
-  # Under External Secrets each pod has its own envDefaults, so the app URL alone is not enough.
-  - it: refuses a public ingress when only realtime keeps the localhost default
+  - it: derives an http public URL when the ingress has no TLS
+    templates:
+      - deployment-app.yaml
+      - deployment-realtime.yaml
+    set:
+      <<: *defaults
+      app.env.NEXT_PUBLIC_APP_URL: ""
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_APP_URL
+            value: http://sim.example.com
+
+  # Under External Secrets the URL is a non-secret default, and realtime needs the same one.
+  - it: gives realtime the app's NEXT_PUBLIC_APP_URL default
     template: deployment-realtime.yaml
     set:
       <<: *defaults
       app.env.NEXT_PUBLIC_APP_URL: ""
       app.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
     asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_APP_URL
+            value: https://sim.example.com
+
+  - it: keeps a realtime NEXT_PUBLIC_APP_URL default of its own
+    template: deployment-realtime.yaml
+    set:
+      <<: *defaults
+      app.env.NEXT_PUBLIC_APP_URL: ""
+      app.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
+      realtime.envDefaults.NEXT_PUBLIC_APP_URL: https://realtime-origin.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_APP_URL
+            value: https://realtime-origin.example.com
+
+  - it: still refuses a public ingress when app.env sets a localhost URL
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.env.NEXT_PUBLIC_APP_URL: http://localhost:3000
+      realtime.enabled: false
+    asserts:
       - failedTemplate:
-          errorPattern: "NEXT_PUBLIC_APP_URL on the realtime pod is http://localhost:3000"
+          errorPattern: "NEXT_PUBLIC_APP_URL on the app pod is http://localhost:3000"
 
   - it: trusts a pre-created app Secret to hold the public URL
     template: deployment-app.yaml

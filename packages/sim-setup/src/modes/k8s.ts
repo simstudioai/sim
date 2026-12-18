@@ -147,7 +147,7 @@ async function ensureLocalContext(detection: Detection): Promise<string> {
     }
   } else if (context) {
     p.log.warn(
-      `Current context "${context}" does not look like a local cluster. Deploying to remote clusters is not supported by the wizard yet — switch to a kind/docker-desktop context, or drive helm directly (see helm/sim/examples/values-production.yaml).`
+      `Current context "${context}" does not look like a local cluster. Deploying to remote clusters is not supported by the wizard yet — switch to a kind/docker-desktop context, or drive helm directly (see https://docs.sim.ai/platform/self-hosting/kubernetes).`
     )
   }
   if (!detection.binaries.kind) {
@@ -202,9 +202,8 @@ interface PodProgress {
 
 /**
  * One-line summary of what the cluster is doing, for the install spinner. Only
- * long-running workloads count — the chart's CronJobs spawn short-lived pods
- * that finish as Completed, and counting those makes "ready" jitter downward
- * for reasons that have nothing to do with the install.
+ * long-running workloads count: one-shot pods that finish as Completed would make
+ * "ready" jitter downward for reasons that have nothing to do with the install.
  */
 function podProgress(context: string): PodProgress | null {
   const result = spawnSync(
@@ -298,21 +297,21 @@ interface ReleaseValues {
   app?: ImageValues & { env?: Record<string, string> }
   realtime?: ImageValues
   migrations?: ImageValues
+  cron?: ImageValues
   postgresql?: { auth?: { password?: string } }
 }
 
 /**
- * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
- * deliberately stale appVersion, so without them the release would run old images. A digest or
- * tag the existing release already pins is kept (a digest overrides any tag in the chart).
- * An unpinned realtime or migrations image follows the app's pinned tag, so the three stay on one
- * release. `latest` is pulled on every start, or nodes would keep the image they cached and never
+ * `--set` flags pinning the app, realtime, migrations, and cron images, so they run one release
+ * rather than whatever a checkout's chart defaults to. A digest or tag the existing release already
+ * pins is kept (a digest overrides any tag in the chart). An unpinned realtime, migrations, or cron
+ * image follows the app's pinned tag, so all four stay on one release. `latest` is pulled on every start, or nodes would keep the image they cached and never
  * see a newer build. Tags go through `--set-string` so a numeric-looking tag stays a string.
  */
 export function imageTagArgs(values: ReleaseValues | null): string[] {
   const appTag = values?.app?.image?.tag
   const releaseTag = appTag || 'latest'
-  return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
+  return (['app', 'realtime', 'migrations', 'cron'] as const).flatMap((component) => {
     const image = values?.[component]?.image
     if (image?.digest) {
       const args = ['--set-string', `${component}.image.digest=${image.digest}`]

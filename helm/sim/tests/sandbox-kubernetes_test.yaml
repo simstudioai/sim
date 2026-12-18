@@ -5,6 +5,7 @@ release:
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
@@ -1220,29 +1221,20 @@ tests:
     asserts:
       - notFailedTemplate: {}
 
-  - it: warns, without refusing to render, when cron jobs are off, since idle session sandbox pods would never be cleaned up
+  - it: warns, without refusing to render, when background jobs are off, since idle session sandbox pods would never be cleaned up
     template: NOTES.txt
     set:
       <<: *enabled
-      cronjobs.enabled: false
+      cron.enabled: false
     asserts:
       - matchRegexRaw:
-          pattern: "WARNING: the cleanup-session-sandboxes cron job is off"
+          pattern: "WARNING: background jobs are off \\(no cron scheduler is deployed\\)"
 
-  - it: warns when the session sandbox cleanup job alone is off
-    template: NOTES.txt
-    set:
-      <<: *enabled
-      cronjobs.jobs.cleanupSessionSandboxes.enabled: false
-    asserts:
-      - matchRegexRaw:
-          pattern: "cronjobs.jobs.cleanupSessionSandboxes.enabled"
-
-  - it: renders the sandbox objects with the cleanup job off
+  - it: renders the sandbox objects with background jobs off
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
-      cronjobs.jobs.cleanupSessionSandboxes.enabled: false
+      cron.enabled: false
     asserts:
       - notFailedTemplate: {}
 

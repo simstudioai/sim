@@ -139,7 +139,7 @@ The application layer covers guarded Sim requests, not arbitrary Python or Shell
 
 ### Optional Chat service NetworkPolicy
 
-No chart policy selects the `copilot` and `copilot-postgresql` pods or the CronJob pods, so they are unisolated with `networkPolicy.enabled: true`, and `networkPolicy.egress` does not reach them. The Mothership may use an external Redis or PostgreSQL on a port the chart cannot know, so write dedicated NetworkPolicies for its pods if you need them isolated.
+No chart policy selects the `copilot` and `copilot-postgresql` pods or the `cron` scheduler pod, so they are unisolated with `networkPolicy.enabled: true`, and `networkPolicy.egress` does not reach them. The Mothership may use an external Redis or PostgreSQL on a port the chart cannot know, so write dedicated NetworkPolicies for its pods if you need them isolated.
 
 ### Pod Security Standards
 

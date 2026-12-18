@@ -316,7 +316,7 @@ async function renewExpiringSubscriptions(): Promise<{
 
 /**
  * Cron endpoint to renew Teams subscriptions and Airtable webhooks before they expire.
- * Configured in helm/sim/values.yaml under cronjobs.jobs.renewSubscriptions.
+ * Scheduled in docker/crontab (renew-subscriptions).
  *
  * Acknowledges the cron call immediately and renews subscriptions in the
  * background; a Redis lock prevents overlapping runs.
