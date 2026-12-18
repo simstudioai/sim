@@ -72,6 +72,7 @@ describe('lockWorkspaceCreationContext', () => {
     expect(mockAcquireOrganizationUserMutationLocks).toHaveBeenCalledWith(tx, {
       userId: 'user-1',
       organizationIds: ['org-1'],
+      organizationLock: 'exclusive',
     })
     expect(mockGetUserOrganization).toHaveBeenCalledWith('user-1', tx)
     expect(mockAcquireOrganizationUserMutationLocks.mock.invocationCallOrder[0]).toBeLessThan(

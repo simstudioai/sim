@@ -81,10 +81,11 @@ Each process can open more than one database pool. Budget the sum of active pool
 | `search` | 5 | None | `DATABASE_URL_SEARCH` | File search reads |
 | `billing` | 4 | None | `DATABASE_URL_BILLING` | Usage-ledger and threshold-billing writes |
 | `auth` | 3 | None | `DATABASE_URL_AUTH` | Session and API-key lookups |
+| `scim` | 3 | None | `DATABASE_URL_SCIM` | Directory (SCIM) provisioning writes |
 
-`DATABASE_URL_WEB` and `DATABASE_URL_REALTIME` fall back to `DATABASE_URL`; the five app workload pools fall back to the app's own URL (`DATABASE_URL_WEB`, then `DATABASE_URL`). Point one at its own database user or pooler to separate that workload's connections. Each pool sets its own `application_name` (`sim-app`, `sim-realtime`, `sim-exec`, and so on), so `pg_stat_activity` shows which one holds connections.
+`DATABASE_URL_WEB` and `DATABASE_URL_REALTIME` fall back to `DATABASE_URL`; the six app workload pools fall back to the app's own URL (`DATABASE_URL_WEB`, then `DATABASE_URL`). Point one at its own database user or pooler to separate that workload's connections. Each pool sets its own `application_name` (`sim-app`, `sim-realtime`, `sim-exec`, and so on), so `pg_stat_activity` shows which one holds connections.
 
-The app opens a workload pool on first use, always on the primary, so one app process can open up to 37 primary connections plus its read-replica pool. The `cron` scheduler makes HTTP calls to the app; it opens no PostgreSQL pool.
+The app opens a workload pool on first use, always on the primary, so one app process can open up to 40 primary connections plus its read-replica pool. The `cron` scheduler makes HTTP calls to the app; it opens no PostgreSQL pool.
 
 A pooler such as **PgBouncer** can separate app replica count from database connection count. Before using transaction pooling, verify the application's session-lock requirements and give the migrator a [direct, non-pooled connection](/platform/self-hosting/upgrades#migration-environment). Point the chart at the pooler as an [external database](/platform/self-hosting/kubernetes#external-database). Set the pooler's server-connection budget for your database and verify the resulting workload before increasing replicas.
 

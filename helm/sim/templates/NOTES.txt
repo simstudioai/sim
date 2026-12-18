@@ -21,12 +21,13 @@ are lost when it restarts. Configure S3, Azure Blob, or GCS (see
 STORAGE_PROVIDER in values.yaml).
 {{- end }}
 {{- if and .Values.app.enabled .Values.postgresql.enabled }}
-{{- /* Each app pod opens up to 37 connections (see the scaling guide); realtime's few fit in the margin. */}}
+{{- /* Each app pod opens up to 40 connections (see the scaling guide). Reaching the limit leaves none for realtime, migrations or administration. */}}
 {{- $appPods := ternary .Values.autoscaling.maxReplicas .Values.app.replicaCount .Values.autoscaling.enabled | int }}
-{{- if gt (mul $appPods 37) (int .Values.postgresql.config.maxConnections) }}
+{{- if ge (mul $appPods 40) (int .Values.postgresql.config.maxConnections) }}
 
-WARNING: up to {{ $appPods }} app pods can open about {{ mul $appPods 37 }} database connections,
-more than the bundled PostgreSQL's postgresql.config.maxConnections ({{ .Values.postgresql.config.maxConnections }}).
+WARNING: up to {{ $appPods }} app pods can open about {{ mul $appPods 40 }} database connections,
+which leaves no room under the bundled PostgreSQL's postgresql.config.maxConnections ({{ .Values.postgresql.config.maxConnections }})
+for realtime, migrations or administration.
 Raise it (and postgresql.resources with it), or use a managed database.
 {{- end }}
 {{- end }}

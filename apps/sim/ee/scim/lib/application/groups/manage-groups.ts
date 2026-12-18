@@ -13,6 +13,7 @@ import {
   type ScimUseCaseContext,
 } from '@/ee/scim/lib/application/authorized-scim-use-case'
 import { scimOperations } from '@/ee/scim/lib/application/operations'
+import { scimTransaction } from '@/ee/scim/lib/db'
 import {
   autoMapPermissionGroupByName,
   settleMappedPermissionGroupsExplicit,
@@ -32,17 +33,18 @@ import {
   toGroupResource,
 } from '@/ee/scim/lib/protocol/resources'
 import {
-  addGroupMember,
+  addGroupMembers,
   countGroupMembers,
   deleteScimGroupRow,
   filterOwnedUsers,
   findScimGroupById,
+  groupHasMappings,
   insertScimGroup,
   loadGroupMemberIds,
   loadGroupMembers,
   loadGroupMembersForGroups,
   pageScimGroups,
-  removeGroupMember,
+  removeGroupMembers,
   touchScimGroup,
   updateScimGroup,
 } from '@/ee/scim/lib/repository/groups'
@@ -54,12 +56,15 @@ import {
  * heads the documented lock order, so two full-membership PATCHes cannot both
  * compute from the same stale membership and keep members from both. The runs
  * its projection stopped are delivered once that transaction commits.
+ *
+ * The lock is held for the whole write, so the write is kept short: membership
+ * changes are set-based, and a group mapped to nothing projects nobody.
  */
 async function withGroupWrite<T extends { stoppedRuns: StoppedRun[] }>(
   context: ScimUseCaseContext,
   work: (tx: DbTransaction, settings: ScimConnectionSettings) => Promise<T>
 ): Promise<Omit<T, 'stoppedRuns'>> {
-  const { stoppedRuns, ...result } = await db.transaction(async (tx) => {
+  const { stoppedRuns, ...result } = await scimTransaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, context.organizationId)
     const [connection] = await tx
       .select({ status: scimConnection.status, settings: scimConnection.settings })
@@ -212,9 +217,7 @@ export const createScimGroup = defineAuthorizedScimUseCase({
         displayName: group.displayName,
         externalId: group.externalId,
       })
-      for (const scimUserId of memberIds) {
-        await addGroupMember(tx, { groupId: created.id, scimUserId })
-      }
+      await addGroupMembers(tx, { groupId: created.id, scimUserIds: memberIds })
       await assertMemberCount(tx, created.id)
 
       const mapped = settings.autoMapPermissionGroupsByName
@@ -228,7 +231,7 @@ export const createScimGroup = defineAuthorizedScimUseCase({
       const projection = await reconcileUsersProjection(tx, {
         connectionId: context.connection.id,
         organizationId: context.organizationId,
-        scimUserIds: memberIds,
+        scimUserIds: mapped === 'mapped' ? memberIds : [],
       })
       if (mapped === 'mapped') {
         await settleMappedPermissionGroupsExplicit(tx, {
@@ -292,6 +295,7 @@ export const replaceScimGroup = defineAuthorizedScimUseCase({
         })
       }
       let adopted = false
+      let mappingChanged = false
       if (renamed && settings.autoMapPermissionGroupsByName) {
         const mapped = await autoMapPermissionGroupByName(tx, {
           organizationId: context.organizationId,
@@ -300,25 +304,27 @@ export const replaceScimGroup = defineAuthorizedScimUseCase({
         })
         adopted = mapped === 'mapped'
         /** A mapping gained or lost applies to everyone already in the group, not only to those moving today. */
-        if (mapped === 'mapped' || mapped === 'unmapped')
-          for (const scimUserId of before) touched.add(scimUserId)
+        mappingChanged = mapped === 'mapped' || mapped === 'unmapped'
+        if (mappingChanged) for (const scimUserId of before) touched.add(scimUserId)
       }
 
-      for (const scimUserId of before) {
-        if (desired.has(scimUserId)) continue
-        await removeGroupMember(tx, { groupId: current.id, scimUserId })
-        touched.add(scimUserId)
-      }
-      for (const scimUserId of desired) {
-        if (await addGroupMember(tx, { groupId: current.id, scimUserId })) touched.add(scimUserId)
-      }
+      const removed = await removeGroupMembers(tx, {
+        groupId: current.id,
+        scimUserIds: before.filter((scimUserId) => !desired.has(scimUserId)),
+      })
+      const present = new Set(before)
+      const added = await addGroupMembers(tx, {
+        groupId: current.id,
+        scimUserIds: memberIds.filter((scimUserId) => !present.has(scimUserId)),
+      })
+      for (const scimUserId of [...removed, ...added]) touched.add(scimUserId)
       await assertMemberCount(tx, current.id)
       if (touched.size > 0) await touchScimGroup(tx, current.id)
 
       const projection = await reconcileUsersProjection(tx, {
         connectionId: context.connection.id,
         organizationId: context.organizationId,
-        scimUserIds: [...touched],
+        scimUserIds: mappingChanged || (await groupHasMappings(tx, current.id)) ? [...touched] : [],
       })
       if (adopted) {
         await settleMappedPermissionGroupsExplicit(tx, {
@@ -378,20 +384,18 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
       if (!current) throw notFound('SCIM Group not found')
 
       let adopted = false
+      let mappingChanged = false
       const touched = new Set<string>()
       let renamed = false
 
       const applyAdds = async (ids: string[]) => {
-        for (const scimUserId of await filterOwnedUsers(tx, context.connection.id, ids)) {
-          if (await addGroupMember(tx, { groupId: current.id, scimUserId })) touched.add(scimUserId)
-        }
+        const owned = await filterOwnedUsers(tx, context.connection.id, ids)
+        const added = await addGroupMembers(tx, { groupId: current.id, scimUserIds: owned })
+        for (const scimUserId of added) touched.add(scimUserId)
       }
       const applyRemoves = async (ids: string[]) => {
-        for (const scimUserId of ids) {
-          if (await removeGroupMember(tx, { groupId: current.id, scimUserId })) {
-            touched.add(scimUserId)
-          }
-        }
+        const removed = await removeGroupMembers(tx, { groupId: current.id, scimUserIds: ids })
+        for (const scimUserId of removed) touched.add(scimUserId)
       }
 
       if (patch.kind === 'incremental') {
@@ -424,7 +428,8 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
             displayName: patch.displayName,
           })
           adopted = adopted || mapped === 'mapped'
-          if (mapped === 'mapped' || mapped === 'unmapped') {
+          mappingChanged = mapped === 'mapped' || mapped === 'unmapped'
+          if (mappingChanged) {
             for (const scimUserId of await loadGroupMemberIds(tx, current.id)) {
               touched.add(scimUserId)
             }
@@ -432,10 +437,10 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
         }
         renamed = renamed || externalIdChanged
         if (patch.members !== undefined) {
-          const before = await loadGroupMemberIds(tx, current.id)
+          const before = new Set(await loadGroupMemberIds(tx, current.id))
           const desired = new Set(patch.members)
-          await applyRemoves(before.filter((id) => !desired.has(id)))
-          await applyAdds([...desired].filter((id) => !before.includes(id)))
+          await applyRemoves([...before].filter((id) => !desired.has(id)))
+          await applyAdds([...desired].filter((id) => !before.has(id)))
         }
         await applyAdds(patch.addMembers)
         await applyRemoves(patch.removeMembers)
@@ -447,7 +452,7 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
       const projection = await reconcileUsersProjection(tx, {
         connectionId: context.connection.id,
         organizationId: context.organizationId,
-        scimUserIds: [...touched],
+        scimUserIds: mappingChanged || (await groupHasMappings(tx, current.id)) ? [...touched] : [],
       })
       if (adopted) {
         await settleMappedPermissionGroupsExplicit(tx, {
@@ -496,11 +501,12 @@ export const deleteScimGroup = defineAuthorizedScimUseCase({
        * projection has to be re-run for them afterwards.
        */
       const memberIds = await loadGroupMemberIds(tx, current.id)
+      const mapped = await groupHasMappings(tx, current.id)
       await deleteScimGroupRow(tx, current.id)
       const projection = await reconcileUsersProjection(tx, {
         connectionId: context.connection.id,
         organizationId: context.organizationId,
-        scimUserIds: memberIds,
+        scimUserIds: mapped ? memberIds : [],
       })
       return {
         groupId: current.id,

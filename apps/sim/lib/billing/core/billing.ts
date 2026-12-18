@@ -43,6 +43,11 @@ interface GetOrganizationSubscriptionOptions {
   executor?: DbClient | DbOrTx
   /** Row-lock the selected entitlement inside a caller-owned transaction. */
   forUpdate?: boolean
+  /**
+   * Row-lock it `FOR SHARE` instead: the entitlement cannot change until commit, while other
+   * readers that only need it to hold still run side by side. Ignored with `forUpdate`.
+   */
+  forShare?: boolean
 }
 
 /** Each listed organization's entitled subscriptions with their sponsorship, newest first. */
@@ -81,10 +86,14 @@ export async function getOrganizationSubscription(
   organizationId: string,
   options: GetOrganizationSubscriptionOptions = {}
 ) {
-  const { onError = 'return-null', executor = db, forUpdate = false } = options
+  const { onError = 'return-null', executor = db, forUpdate = false, forShare = false } = options
   try {
     const query = selectEntitledOrganizationSubscriptions(executor, [organizationId]).limit(1)
-    const orgSubs = forUpdate ? await query.for('update', { of: subscription }) : await query
+    const orgSubs = forUpdate
+      ? await query.for('update', { of: subscription })
+      : forShare
+        ? await query.for('share', { of: subscription })
+        : await query
 
     return orgSubs.length > 0 ? orgSubs[0] : null
   } catch (error) {
