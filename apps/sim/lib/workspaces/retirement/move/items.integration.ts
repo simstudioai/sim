@@ -13,6 +13,7 @@ import {
   activityRollupState,
   chat,
   credential,
+  customBlock,
   document,
   executionLargeValues,
   knowledgeBase,
@@ -138,9 +139,10 @@ import {
   updateWorkspaceFileContent,
   uploadWorkspaceFile,
 } from '@/lib/uploads/contexts/workspace/file-manager'
-import { uploadFile } from '@/lib/uploads/core/storage-service'
+import { downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
 import { storeCompiledDoc } from '@/lib/uploads/documents/compiled-store'
 import { fileDocumentInputIdentity } from '@/lib/uploads/documents/input-identity'
+import { storageKeyOfStoredValue } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { cleanupWebhooksForWorkflow } from '@/lib/webhooks/deploy'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
@@ -1928,6 +1930,69 @@ describe('moving items out of a retired workspace', () => {
       expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
         expect.objectContaining({ workspaceId: sourceId, resourceId: webhookId })
       )
+    })
+
+    it('takes its custom block’s uploaded icon along, so deleting the old workspace keeps it', async () => {
+      const router = await asItem()
+      const iconKey = `workspace-logos/${sourceId}/${generateShortId(8)}-icon.png`
+      await uploadFile({
+        file: PNG,
+        fileName: iconKey,
+        contentType: 'image/png',
+        context: 'workspace-logos',
+        preserveKey: true,
+        customKey: iconKey,
+        metadata: { workspaceId: sourceId, userId: leaverId, originalName: 'icon.png' },
+      })
+      const withIcon = generateId()
+      const withoutIcon = generateId()
+      const lostIcon = generateId()
+      await db.insert(customBlock).values([
+        {
+          id: withIcon,
+          organizationId,
+          workflowId: router.id,
+          type: `custom_block_${generateShortId(8).toLowerCase()}`,
+          name: 'Router',
+          iconUrl: `/api/files/serve/s3/${encodeURIComponent(iconKey)}?context=workspace-logos`,
+        },
+        {
+          id: withoutIcon,
+          organizationId,
+          workflowId: router.id,
+          type: `custom_block_${generateShortId(8).toLowerCase()}`,
+          name: 'Router lite',
+        },
+        {
+          id: lostIcon,
+          organizationId,
+          workflowId: router.id,
+          type: `custom_block_${generateShortId(8).toLowerCase()}`,
+          name: 'Router legacy',
+          /** Names an upload of the old workspace that no longer exists. */
+          iconUrl: `/api/files/serve/s3/${encodeURIComponent(`workspace-logos/${sourceId}/gone.png`)}?context=workspace-logos`,
+        },
+      ])
+      await retire()
+
+      await move([router])
+      await archiveWorkspace(sourceId, { requestId: 'move-test', actor: { kind: 'system' } })
+
+      const blocks = await db
+        .select({ id: customBlock.id, iconUrl: customBlock.iconUrl })
+        .from(customBlock)
+        .where(eq(customBlock.workflowId, router.id))
+      const icons = new Map(blocks.map((block) => [block.id, block.iconUrl]))
+      expect(icons.get(withoutIcon)).toBeNull()
+      expect(icons.get(lostIcon)).toBeNull()
+      const copyKey = storageKeyOfStoredValue(icons.get(withIcon) ?? '') ?? ''
+      expect(copyKey.startsWith(`workspace-logos/${targetId}/`)).toBe(true)
+      const [copy] = await db
+        .select({ workspaceId: workspaceFiles.workspaceId, deletedAt: workspaceFiles.deletedAt })
+        .from(workspaceFiles)
+        .where(eq(workspaceFiles.key, copyKey))
+      expect(copy).toEqual({ workspaceId: targetId, deletedAt: null })
+      expect(await downloadFile({ key: copyKey, context: 'workspace-logos' })).toEqual(PNG)
     })
 
     it('brings its old logs with their traces, which outlive the old workspace', async () => {

@@ -40,6 +40,11 @@ import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-m
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
+import {
+  copyCustomBlockIcons,
+  type MovedCustomBlockIcon,
+  repointCustomBlockIcons,
+} from '@/lib/workspaces/retirement/move/custom-block-icons'
 import { RetiredItemsNotMovableError } from '@/lib/workspaces/retirement/move/errors'
 import {
   findFileBlockers,
@@ -142,6 +147,15 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
       input.workspaceId,
       canGoAhead ? idsOf(input.items, 'workflow') : []
     )
+    const icons =
+      canGoAhead && target
+        ? await copyCustomBlockIcons({
+            sourceWorkspaceId: input.workspaceId,
+            targetWorkspaceId: input.targetWorkspaceId,
+            ownerId: target.billedAccountUserId,
+            workflowIds: [...workflows.keys()],
+          })
+        : []
     const cellRunLimitMs =
       canGoAhead && idsOf(input.items, 'table').length > 0
         ? getAsyncExecutionTimeoutForBillingAttribution(
@@ -150,7 +164,13 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
         : 0
     try {
       return await db.transaction((tx) =>
-        moveInTx(tx, input, actorOf(principal), { files: prepared, workflows }, cellRunLimitMs)
+        moveInTx(
+          tx,
+          input,
+          actorOf(principal),
+          { files: prepared, workflows, icons },
+          cellRunLimitMs
+        )
       )
     } catch (error) {
       if (getPostgresErrorCode(error) === '23505') {
@@ -197,6 +217,8 @@ async function moveInTx(
   prepared: {
     files: Awaited<ReturnType<typeof prepareFiles>>
     workflows: Awaited<ReturnType<typeof prepareWorkflows>>
+    /** Icons of the workflows' custom blocks, copied into the target ahead of the transaction. */
+    icons: readonly MovedCustomBlockIcon[]
   },
   /** How long a cell of the source workspace can run, which ends the wait for one that died. */
   cellRunLimitMs: number
@@ -315,6 +337,7 @@ async function moveInTx(
       (await rehomeFiles(tx, scope, files))
     cancelled = await rehomeTables(tx, scope, tables)
     stopped = await rehomeWorkflows(tx, scope, workflows, workflowCheck)
+    await repointCustomBlockIcons(tx, prepared.icons)
     await moveStorageUsage(tx, scope, storageBytes)
   }
 
