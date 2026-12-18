@@ -58,6 +58,21 @@ function withWindowsBuild(macRelease: ReturnType<typeof release>) {
   }
 }
 
+function withPackage(macRelease: ReturnType<typeof release>) {
+  const version = macRelease.tag_name.replace(/^v/, '')
+  const base = macRelease.assets[0].browser_download_url.replace(/\/[^/]+$/, '')
+  return {
+    ...macRelease,
+    assets: [
+      ...macRelease.assets,
+      {
+        name: `Sim-${version}-universal.pkg`,
+        browser_download_url: `${base}/Sim-${version}-universal.pkg`,
+      },
+    ],
+  }
+}
+
 describe('desktop update download route', () => {
   const fetchMock = vi.fn()
 
@@ -155,6 +170,53 @@ describe('desktop update download route', () => {
     const response = await getDownload('?platform=windows')
 
     expect(response.status).toBe(404)
+  })
+
+  it('redirects to the pkg of the newest release when asked for the pkg', async () => {
+    mockReleases([
+      withPackage(release('v1.2.0', DESKTOP_STABLE_RELEASE_REPOSITORY)),
+      withPackage(release('v1.3.0', DESKTOP_STABLE_RELEASE_REPOSITORY)),
+    ])
+
+    const response = await getDownload('?format=pkg')
+
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe(
+      `https://github.com/${DESKTOP_STABLE_RELEASE_REPOSITORY}/releases/download/v1.3.0/Sim-1.3.0-universal.pkg`
+    )
+  })
+
+  it('reports no pkg rather than an older version when the newest release has none', async () => {
+    mockReleases([
+      release('v1.3.0', DESKTOP_STABLE_RELEASE_REPOSITORY),
+      withPackage(release('v1.2.0', DESKTOP_STABLE_RELEASE_REPOSITORY)),
+    ])
+
+    const response = await getDownload('?format=pkg')
+
+    expect(response.status).toBe(404)
+  })
+
+  it('keeps the dmg as the default installer when a release also ships a pkg', async () => {
+    mockReleases([withPackage(release('v1.3.0', DESKTOP_STABLE_RELEASE_REPOSITORY))])
+
+    const response = await getDownload()
+
+    expect(response.headers.get('location')).toContain('Sim-1.3.0-universal.dmg')
+  })
+
+  it('rejects a macOS installer format for Windows', async () => {
+    const response = await getDownload('?platform=windows&format=pkg')
+
+    expect(response.status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unknown installer format', async () => {
+    const response = await getDownload('?format=msi')
+
+    expect(response.status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('rejects an unknown platform', async () => {
