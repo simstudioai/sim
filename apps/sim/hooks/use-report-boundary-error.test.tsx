@@ -13,7 +13,7 @@ const captureException = vi.fn()
 const posthog = { captureException } as unknown as PostHog
 
 function Boundary({ error }: { error: Error }) {
-  useReportBoundaryError(error, 'SettingsError')
+  useReportBoundaryError({ error, boundary: 'SettingsError' })
   return null
 }
 

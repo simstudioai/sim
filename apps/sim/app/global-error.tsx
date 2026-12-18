@@ -12,7 +12,7 @@ interface GlobalErrorProps {
 }
 
 export default function GlobalError({ error, reset }: GlobalErrorProps) {
-  useReportBoundaryError(error, 'GlobalError')
+  useReportBoundaryError({ error, boundary: 'GlobalError' })
 
   return (
     <html lang='en' className='light'>

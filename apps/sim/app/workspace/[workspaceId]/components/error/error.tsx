@@ -75,7 +75,7 @@ export function ErrorState({
       digest: error.digest,
     })
   }, [error.message, error.digest, loggerName])
-  useReportBoundaryError(error, loggerName)
+  useReportBoundaryError({ error, boundary: loggerName })
 
   return (
     <ErrorShell title={title} description={description} icon={icon}>
