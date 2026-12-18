@@ -53,8 +53,8 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
       try {
         setRenderError(null)
         await assertOoxmlPreviewWithinLimits(data)
-        if (cancelled) return
-        const rendered = await renderDocx(data)
+        if (cancelled || !contentRef.current) return
+        const rendered = await renderDocx(data, contentRef.current)
         if (cancelled || !contentRef.current) {
           rendered.release()
           return
