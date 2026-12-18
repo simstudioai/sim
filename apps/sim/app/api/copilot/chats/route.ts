@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { copilotChats, workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
   createWorkflowCopilotChatContract,
@@ -41,7 +41,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
 
     const parsed = await parseRequest(listCopilotChatsContract, request, {})
     if (!parsed.success) return parsed.response
-    const { limit } = parsed.data.query
+    const { limit, workspaceOnly } = parsed.data.query
 
     // Active accessible workspaces (explicit + org-derived). Using the active
     // scope keeps the archived-workspace exclusion the old join-based query had.
@@ -80,7 +80,8 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
             and(isNull(copilotChats.workflowId), isNull(copilotChats.workspaceId)),
             inAccessibleWorkspace
           ),
-          or(isNull(workflow.id), isNull(workflow.archivedAt))
+          or(isNull(workflow.id), isNull(workflow.archivedAt)),
+          workspaceOnly ? isNotNull(copilotChats.workspaceId) : undefined
         )
       )
       .orderBy(desc(copilotChats.updatedAt), asc(copilotChats.id))

@@ -395,14 +395,15 @@ function buildTrayMenuTemplate(
 
 export interface TrayHandle {
   /**
-   * Drops the cached chat titles. Called from the sign-out teardown: the titles
-   * are the previous user's data and must not outlive their session.
+   * Drops the cached chat titles and stops the refresh until a sign-in resumes
+   * it. Called from the sign-out teardown: the titles are the previous user's
+   * data and must not outlive their session.
    */
   clearRecentChats(): void
   /**
    * Reads the recent chats now and restarts the periodic refresh, which stops
-   * once Sim answers that no one is signed in. Called on a sign-in or a session
-   * rotation.
+   * at sign-out or once Sim answers that no one is signed in. Called on a
+   * sign-in or a session rotation.
    */
   resumeRecentChats(): void
   /** Redraws what the menu and icon say about a meeting. */
@@ -488,7 +489,8 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
   const fetchRecentChats = async (): Promise<RecentChat[] | null> => {
     const ses = session.fromPartition(deps.partition())
     const response = await ses.fetch(
-      `${deps.appOrigin()}${CHATS_API_PATH}?limit=${RECENT_CHATS_TOTAL}`,
+      // Only workspace chats link anywhere, so Sim drops the rest before the limit.
+      `${deps.appOrigin()}${CHATS_API_PATH}?limit=${RECENT_CHATS_TOTAL}&workspaceOnly=true`,
       {
         credentials: 'include',
         signal: AbortSignal.timeout(CHATS_FETCH_TIMEOUT_MS),
@@ -578,6 +580,7 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
   return {
     clearRecentChats() {
       sessionGeneration += 1
+      stopRefreshing()
       replaceCachedChats([])
     },
     resumeRecentChats() {

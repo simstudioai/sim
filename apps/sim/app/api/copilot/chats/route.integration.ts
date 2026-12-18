@@ -1,6 +1,7 @@
 /**
  * The chat list behind the desktop tray against real PostgreSQL: a `limit` returns the most
- * recently updated chats the caller may see, and leaving it out returns every one of them.
+ * recently updated chats the caller may see, `workspaceOnly` drops chats outside a workspace before
+ * the limit, and leaving both out returns every chat.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -25,8 +26,10 @@ const userId = generateId()
 const workspaceId = generateId()
 /** A workspace the caller has no access to. */
 const closedWorkspaceId = generateId()
-/** Visible chats, newest first. */
-const visible: string[] = []
+/** Visible chats in the caller's workspace, newest first. */
+const inWorkspace: string[] = []
+/** Visible chats outside any workspace, newest first and newer than every workspace chat. */
+const noWorkspace: string[] = []
 let hidden = ''
 
 async function list(query = '') {
@@ -71,18 +74,22 @@ describe('GET /api/copilot/chats in PostgreSQL', () => {
       .values({ userId, workspaceId: closedWorkspaceId, type: 'mothership', updatedAt: at(0) })
       .returning({ id: copilotChats.id })
     hidden = closed?.id ?? ''
-    const rows = await db
-      .insert(copilotChats)
-      .values(
-        [1, 2, 3, 4].map((minutesAgo) => ({
-          userId,
-          workspaceId,
-          type: 'mothership' as const,
-          updatedAt: at(minutesAgo),
-        }))
-      )
-      .returning({ id: copilotChats.id })
-    visible.push(...rows.map((row) => row.id))
+    const insert = async (scope: string | null, minutesAgo: number[]) => {
+      const rows = await db
+        .insert(copilotChats)
+        .values(
+          minutesAgo.map((ago) => ({
+            userId,
+            workspaceId: scope,
+            type: 'mothership' as const,
+            updatedAt: at(ago),
+          }))
+        )
+        .returning({ id: copilotChats.id })
+      return rows.map((row) => row.id)
+    }
+    noWorkspace.push(...(await insert(null, [1, 2, 3])))
+    inWorkspace.push(...(await insert(workspaceId, [4, 5, 6, 7])))
   })
 
   afterAll(async () => {
@@ -94,13 +101,19 @@ describe('GET /api/copilot/chats in PostgreSQL', () => {
   it('returns every visible chat, newest first, without a limit', async () => {
     const { status, body } = await list()
     expect(status).toBe(200)
-    expect(ids(body)).toEqual(visible)
+    expect(ids(body)).toEqual([...noWorkspace, ...inWorkspace])
   })
 
   it('returns the most recently updated visible chats up to the limit', async () => {
     const { status, body } = await list('?limit=2')
     expect(status).toBe(200)
-    expect(ids(body)).toEqual(visible.slice(0, 2))
+    expect(ids(body)).toEqual(noWorkspace.slice(0, 2))
     expect(ids(body)).not.toContain(hidden)
+  })
+
+  it('drops chats outside a workspace before the limit when asked for workspace chats only', async () => {
+    const { status, body } = await list('?limit=2&workspaceOnly=true')
+    expect(status).toBe(200)
+    expect(ids(body)).toEqual(inWorkspace.slice(0, 2))
   })
 })

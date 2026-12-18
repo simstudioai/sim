@@ -151,6 +151,31 @@ describe('installTray', () => {
     }
   })
 
+  it('stops refreshing at sign-out even while Sim is unreachable, until a sign-in', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      // Past the launch warm-up's retries.
+      await vi.advanceTimersByTimeAsync(60_000)
+      handle?.clearRecentChats()
+      const callsAtSignOut = fetchMock.mock.calls.length
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(callsAtSignOut)
+
+      handle?.resumeRecentChats()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(callsAtSignOut + 2)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps refreshing through a refusal that is not a sign-out', async () => {
     const fetchMock = vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }))
     vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
