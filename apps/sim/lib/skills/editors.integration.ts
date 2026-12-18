@@ -20,11 +20,19 @@ import { grantSkillEditorUseCase } from '@/lib/skills/application/use-cases'
 describe('skill editors in PostgreSQL', () => {
   const workspaceId = generateId()
   const skillId = generateId()
-  const [adminId, editorId, readerId, leaverId, outsiderId] = Array.from({ length: 5 }, () =>
-    generateId()
+  const [adminId, editorId, readerId, leaverId, outsiderId, twinId, twinCasedId] = Array.from(
+    { length: 7 },
+    () => generateId()
   )
-  const userIds = [adminId, editorId, readerId, leaverId, outsiderId]
-  const emailOf = (id: string) => `${id}@skill-editors.test`
+  const userIds = [adminId, editorId, readerId, leaverId, outsiderId, twinId, twinCasedId]
+  /** Two accounts whose emails differ only in case, so both fold to the same address. */
+  const twinEmail = `twin-${workspaceId}@skill-editors.test`
+  const emailOf = (id: string) =>
+    id === twinId
+      ? twinEmail
+      : id === twinCasedId
+        ? twinEmail.toUpperCase()
+        : `${id}@skill-editors.test`
   const session = (userId: string): SessionPrincipal => ({
     kind: 'session',
     userId,
@@ -56,6 +64,8 @@ describe('skill editors in PostgreSQL', () => {
         [adminId, 'admin'],
         [editorId, 'write'],
         [readerId, 'read'],
+        [twinId, 'read'],
+        [twinCasedId, 'read'],
       ].map(([userId, permissionType]) => ({
         id: generateId(),
         userId,
@@ -135,5 +145,31 @@ describe('skill editors in PostgreSQL', () => {
       code: 'validation',
       message: 'Workspace admins can always edit skills',
     })
+  })
+
+  it('refuses an email two members share once folded, and still grants each by user id', async () => {
+    const grant = (
+      target: { kind: 'user_id'; userId: string } | { kind: 'email'; email: string }
+    ) =>
+      grantSkillEditorUseCase.execute({
+        principal: session(adminId),
+        input: { workspaceId, skillId, target },
+      })
+
+    await expect(grant({ kind: 'email', email: twinEmail })).rejects.toMatchObject({
+      code: 'validation',
+      message: 'More than one workspace member uses this email. Choose the person by user ID.',
+    })
+    await expect(grant({ kind: 'user_id', userId: twinId })).resolves.toMatchObject({
+      created: true,
+    })
+    await expect(grant({ kind: 'user_id', userId: twinCasedId })).resolves.toMatchObject({
+      created: true,
+    })
+    const rows = await db
+      .select({ userId: skillMember.userId })
+      .from(skillMember)
+      .where(eq(skillMember.skillId, skillId))
+    expect(rows.map((row) => row.userId)).toEqual(expect.arrayContaining([twinId, twinCasedId]))
   })
 })
