@@ -242,6 +242,17 @@ describe('hasWebhookConfigChanged', () => {
     expect(hasWebhookConfigChanged(polled, deployed)).toBe(false)
   })
 
+  it('keeps an Outlook trigger that is partway through a backlog on redeploy', () => {
+    const deployed = { folderIds: ['inbox'], lastCheckedTimestamp: '2026-12-18T09:00:00.000Z' }
+    const polled = {
+      ...deployed,
+      lastCheckedTimestamp: '2026-12-18T09:05:00.000Z',
+      handledEmails: { '0123456789abcdef': 1_797_584_640_000 },
+    }
+
+    expect(hasWebhookConfigChanged(polled, deployed)).toBe(false)
+  })
+
   it('keeps an Airtable webhook that has received pings when nothing the user set changed', () => {
     const deployed = { baseId: 'appAAAAAAAAAAAAAA', tableId: 'tblAAAAAAAAAAAAAA' }
     const pinged = { ...deployed, externalWebhookCursor: 42, macSecret: 'c2VjcmV0' }

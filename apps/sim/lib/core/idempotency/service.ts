@@ -798,9 +798,19 @@ export const webhookIdempotency = new IdempotencyService({
   storeResultBody: false,
 })
 
+/**
+ * Dedupes the items pollers hand to workflows.
+ *
+ * Nothing renews a claim, so the in-progress lease has to outlast the slowest live handover or a
+ * second poll would run the item again. That is an email with attachments, whose download
+ * `POLL_ATTACHMENT_TIMEOUT_MS` ends after 45 minutes; the rest is one enqueue and at most one
+ * request to mark the email as read. Without a lease, an item whose process died stayed claimed
+ * for the full three days.
+ */
 export const pollingIdempotency = new IdempotencyService({
   namespace: 'polling',
   ttlSeconds: 60 * 60 * 24 * 3, // 3 days
+  inProgressTtlSeconds: 60 * 60, // 1 hour
   retryFailures: true,
   storeResultBody: false,
 })
