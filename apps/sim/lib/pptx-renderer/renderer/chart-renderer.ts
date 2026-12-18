@@ -35,7 +35,7 @@ interface SeriesData {
 interface AxisInfo {
   deleted: boolean
   tickLblPos: string // 'nextTo' | 'none' | 'high' | 'low'
-  numFmt?: string // formatCode from axis numFmt
+  numFmt?: string | null // formatCode from axis numFmt; null when linked to the source data
   min?: number
   max?: number
   hasMajorGridlines: boolean
@@ -54,7 +54,7 @@ interface DataLabelConfig {
   color?: string // text color from dLbls > txPr
   fontSize?: number // font size from dLbls > txPr > defRPr@sz
   bold?: boolean // font bold from dLbls > txPr > defRPr@b
-  numFmt?: string // dLbls > numFmt formatCode, unless it is linked to the source data
+  numFmt?: string | null // dLbls > numFmt formatCode; null when linked to the source data
   separator?: string // dLbls > separator, between the parts of one label
   showLeaderLines?: boolean
 }
@@ -132,16 +132,23 @@ function findPointCache(source: SafeXmlNode): PointCache | undefined {
   return undefined
 }
 
+/**
+ * Read a cache's points into an array indexed by `c:pt@idx`. `c:ptCount` is optional, so the
+ * array also reaches the highest point index; points past `MAX_CHART_POINTS` are dropped.
+ */
 function readPoints<T>(cache: PointCache, empty: T, parse: (raw: string) => T): T[] {
-  const ptCount = cache.cache.child('ptCount').numAttr('val') ?? 0
-  const length = Math.min(Math.max(0, Math.floor(ptCount)), MAX_CHART_POINTS)
-  const values: T[] = new Array(length).fill(empty)
+  const points: [number, SafeXmlNode][] = []
+  let length = cache.cache.child('ptCount').numAttr('val') ?? 0
   for (const pt of cache.points.children('pt')) {
     const idx = pt.numAttr('idx')
-    if (idx !== undefined && Number.isInteger(idx) && idx >= 0 && idx < length) {
-      values[idx] = parse(pt.child('v').text())
-    }
+    if (idx === undefined || !Number.isInteger(idx) || idx < 0 || idx >= MAX_CHART_POINTS) continue
+    points.push([idx, pt])
+    length = Math.max(length, idx + 1)
   }
+  const values: T[] = new Array(Math.min(Math.max(0, Math.floor(length)), MAX_CHART_POINTS)).fill(
+    empty
+  )
+  for (const [idx, pt] of points) values[idx] = parse(pt.child('v').text())
   return values
 }
 
@@ -175,14 +182,15 @@ function extractNumericValues(source: SafeXmlNode): number[] {
 }
 
 /**
- * Read a `c:numFmt` element's format code. A `sourceLinked` format follows the source data,
- * so it yields nothing here and the caller falls back to the series' own format code.
+ * Read a `c:numFmt` element's format code: `undefined` when there is none, and `null` when it
+ * is `sourceLinked`, which means "use the series' own format code" and so overrides a format
+ * set further up (a point label's linked format beats its series labels' fixed one).
  */
-function extractNumFmt(parent: SafeXmlNode): string | undefined {
+function extractNumFmt(parent: SafeXmlNode): string | null | undefined {
   const numFmt = parent.child('numFmt')
   if (!numFmt.exists()) return undefined
   const sourceLinked = numFmt.attr('sourceLinked')
-  if (sourceLinked === '1' || sourceLinked === 'true') return undefined
+  if (sourceLinked === '1' || sourceLinked === 'true') return null
   return numFmt.attr('formatCode') || undefined
 }
 
@@ -417,14 +425,6 @@ function extractDataPointColors(
   return colors.length > 0 ? colors : undefined
 }
 
-/** In OOXML, boolean elements are true when present unless val="0" or val="false". */
-function parseDlblBool(dLbls: SafeXmlNode, childName: string): boolean {
-  const el = dLbls.child(childName)
-  if (!el.exists()) return false
-  const val = el.attr('val')
-  return val !== '0' && val !== 'false'
-}
-
 /**
  * Extract text color from a txPr element: txPr > p > pPr > defRPr > solidFill.
  */
@@ -445,30 +445,47 @@ function extractTxPrColor(parentNode: SafeXmlNode, ctx: RenderContext): string |
 }
 
 /**
+ * The settings a `c:dLbls` or `c:dLbl` element states itself. Anything it leaves out is
+ * inherited from the labels it sits under (chart type, then series, then point).
+ */
+function parseDataLabelSettings(el: SafeXmlNode, ctx: RenderContext): Partial<DataLabelConfig> {
+  const cfg: Partial<DataLabelConfig> = {}
+  if (!el.exists()) return cfg
+  for (const flag of [
+    'showVal',
+    'showCatName',
+    'showSerName',
+    'showPercent',
+    'showLeaderLines',
+  ] as const) {
+    const value = parseDlblBoolOptional(el, flag)
+    if (value !== undefined) cfg[flag] = value
+  }
+  const posNode = el.child('dLblPos')
+  if (posNode.exists()) cfg.position = posNode.attr('val') || undefined
+  const txStyle = extractTxPrStyle(el, ctx)
+  const color = txStyle?.color ?? extractTxPrColor(el, ctx)
+  if (color) cfg.color = color
+  if (txStyle?.fontSize !== undefined) cfg.fontSize = txStyle.fontSize
+  if (txStyle?.bold !== undefined) cfg.bold = txStyle.bold
+  const numFmt = extractNumFmt(el)
+  if (numFmt !== undefined) cfg.numFmt = numFmt
+  const separator = extractSeparator(el)
+  if (separator !== undefined) cfg.separator = separator
+  return cfg
+}
+
+/**
  * Parse c:dLbls (data labels) configuration from a chart type node or series.
  */
 function parseDataLabels(node: SafeXmlNode, ctx: RenderContext): DataLabelConfig | undefined {
   const dLbls = node.child('dLbls')
   if (!dLbls.exists()) return undefined
-
-  const posNode = dLbls.child('dLblPos')
-  const txStyle = extractTxPrStyle(dLbls, ctx)
-  const config: DataLabelConfig = {
-    showVal: parseDlblBool(dLbls, 'showVal'),
-    showCatName: parseDlblBool(dLbls, 'showCatName'),
-    showSerName: parseDlblBool(dLbls, 'showSerName'),
-    showPercent: parseDlblBool(dLbls, 'showPercent'),
-    position: posNode.exists() ? posNode.attr('val') || undefined : undefined,
-    color: txStyle?.color ?? extractTxPrColor(dLbls, ctx),
-    fontSize: txStyle?.fontSize,
-    bold: txStyle?.bold,
-    numFmt: extractNumFmt(dLbls),
-    separator: extractSeparator(dLbls),
-    showLeaderLines: parseDlblBool(dLbls, 'showLeaderLines'),
-  }
+  const config: DataLabelConfig = { ...NO_DATA_LABELS, ...parseDataLabelSettings(dLbls, ctx) }
   return hasVisibleDataLabel(config) ? config : undefined
 }
 
+/** In OOXML, a boolean element is true when present unless val="0" or val="false". */
 function parseDlblBoolOptional(dLbl: SafeXmlNode, childName: string): boolean | undefined {
   const el = dLbl.child(childName)
   if (!el.exists()) return undefined
@@ -488,29 +505,7 @@ function parsePointDataLabelOverrides(
   for (const dLbl of dLbls.children('dLbl')) {
     const idx = dLbl.child('idx').numAttr('val')
     if (idx === undefined) continue
-    const txStyle = extractTxPrStyle(dLbl, ctx)
-    const posNode = dLbl.child('dLblPos')
-    const cfg: Partial<DataLabelConfig> = {}
-    const showVal = parseDlblBoolOptional(dLbl, 'showVal')
-    const showCatName = parseDlblBoolOptional(dLbl, 'showCatName')
-    const showSerName = parseDlblBoolOptional(dLbl, 'showSerName')
-    const showPercent = parseDlblBoolOptional(dLbl, 'showPercent')
-    if (showVal !== undefined) cfg.showVal = showVal
-    if (showCatName !== undefined) cfg.showCatName = showCatName
-    if (showSerName !== undefined) cfg.showSerName = showSerName
-    if (showPercent !== undefined) cfg.showPercent = showPercent
-    if (posNode.exists()) cfg.position = posNode.attr('val') || undefined
-    if (txStyle?.color) cfg.color = txStyle.color
-    else {
-      const c = extractTxPrColor(dLbl, ctx)
-      if (c) cfg.color = c
-    }
-    if (txStyle?.fontSize !== undefined) cfg.fontSize = txStyle.fontSize
-    if (txStyle?.bold !== undefined) cfg.bold = txStyle.bold
-    const numFmt = extractNumFmt(dLbl)
-    if (numFmt) cfg.numFmt = numFmt
-    const separator = extractSeparator(dLbl)
-    if (separator !== undefined) cfg.separator = separator
+    const cfg = parseDataLabelSettings(dLbl, ctx)
     if (Object.keys(cfg).length > 0) out.set(idx, cfg)
   }
   return out
@@ -1125,7 +1120,7 @@ function parseAxisNode(ax: SafeXmlNode, ctx: RenderContext): AxisInfo {
   return {
     deleted,
     tickLblPos,
-    numFmt: numFmt && numFmt !== 'General' ? numFmt : undefined,
+    numFmt,
     min: min !== undefined && !Number.isNaN(min) ? min : undefined,
     max: max !== undefined && !Number.isNaN(max) ? max : undefined,
     hasMajorGridlines,
@@ -1207,7 +1202,13 @@ function applyAxisInfo(
   }
 
   // Axis numFmt → label formatter (only for value axis, and only if the chart builder set none)
-  if (kind === 'value' && info.numFmt && !info.deleted && info.tickLblPos !== 'none') {
+  if (
+    kind === 'value' &&
+    info.numFmt &&
+    info.numFmt !== 'General' &&
+    !info.deleted &&
+    info.tickLblPos !== 'none'
+  ) {
     const existingLabel = (axisDef.axisLabel as Record<string, unknown>) || {}
     if (!existingLabel.formatter) {
       const nf = info.numFmt
@@ -1383,8 +1384,13 @@ function buildBarChartOption(
   }
   applyAxisInfo(categoryAxisDef, categoryAxis, 'category')
 
-  // A 100% stacked axis runs over shares, which PowerPoint labels as percentages.
-  const valueAxisFormat = valueAxis.numFmt ?? (categoryTotals ? '0%' : seriesFormatCode(seriesArr))
+  // An explicit axis format (General included) wins; a missing or source-linked one follows the
+  // series. A 100% stacked axis runs over shares, which PowerPoint labels as percentages.
+  const valueAxisFormat = categoryTotals
+    ? valueAxis.numFmt && valueAxis.numFmt !== 'General'
+      ? valueAxis.numFmt
+      : '0%'
+    : (valueAxis.numFmt ?? seriesFormatCode(seriesArr))
   const valueAxisDef: Record<string, unknown> = {
     type: 'value',
     ...(categoryTotals
@@ -1582,18 +1588,25 @@ function buildPieChartOption(
     return { title: title ? { text: title } : undefined }
   }
 
-  // Data labels come from the series' c:dLbls, else the chart type's; a c:dLbl inside them
-  // overrides one point, e.g. a percentage-only label on a series that also names categories.
+  // The series' c:dLbls refines the chart type's, and a c:dLbl inside it overrides one point,
+  // e.g. a percentage-only label on a series that also names categories.
   const firstSer = chartTypeNode.children('ser')[0]
-  const dLblsOwner = firstSer?.child('dLbls').exists() ? firstSer : chartTypeNode
-  const seriesLabels = parseDataLabels(dLblsOwner, ctx)
-  const pointOverrides = parsePointDataLabelOverrides(dLblsOwner.child('dLbls'), ctx)
+  const chartTypeDLbls = chartTypeNode.child('dLbls')
+  const seriesDLbls = firstSer?.child('dLbls')
+  const seriesLabels: DataLabelConfig = {
+    ...NO_DATA_LABELS,
+    ...parseDataLabelSettings(chartTypeDLbls, ctx),
+    ...(seriesDLbls ? parseDataLabelSettings(seriesDLbls, ctx) : {}),
+  }
+  const pointOverrides = parsePointDataLabelOverrides(
+    seriesDLbls?.exists() ? seriesDLbls : chartTypeDLbls,
+    ctx
+  )
   const fc = firstSeries.formatCode
   const total = firstSeries.values.reduce((sum, v) => sum + Math.abs(v), 0)
   const labelConfigs: DataLabelConfig[] = firstSeries.categories.map((_, i) => {
-    const base = seriesLabels ?? NO_DATA_LABELS
     const override = pointOverrides.get(i)
-    return override ? { ...base, ...override } : base
+    return override ? { ...seriesLabels, ...override } : seriesLabels
   })
   const formatLabel = (cfg: DataLabelConfig, name: string, value: number): string => {
     const parts: string[] = []
@@ -1651,10 +1664,10 @@ function buildPieChartOption(
             params.name,
             firstSeries.values[params.dataIndex] ?? 0
           ),
-        fontSize: seriesLabels?.fontSize ?? 10,
+        fontSize: seriesLabels.fontSize ?? 10,
         // PowerPoint never truncates a data label; ECharts would cut outside labels to the box.
         overflow: 'none' as const,
-        ...(seriesLabels?.bold === true ? { fontWeight: 'bold' as const } : {}),
+        ...(seriesLabels.bold === true ? { fontWeight: 'bold' as const } : {}),
       },
       labelLine: { length: 8, length2: 8 },
     },

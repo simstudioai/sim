@@ -5,6 +5,7 @@
 import type { BaseNodeData } from '../model/nodes/base-node'
 import type { GroupNodeData } from '../model/nodes/group-node'
 import type { ShapeNodeData } from '../model/nodes/shape-node'
+import type { TableNodeData } from '../model/nodes/table-node'
 import type { RenderContext } from './render-context'
 
 // Group Rendering
@@ -125,6 +126,14 @@ export function renderGroup(
         childNode.size = {
           w: (childNode.size.w / chExt.w) * groupW,
           h: (childNode.size.h / chExt.h) * groupH,
+        }
+        // Row heights are absolute, so they scale with the frame; column widths are shares of it.
+        if (childNode.nodeType === 'table') {
+          const table = childNode as TableNodeData
+          table.rows = table.rows.map((row) => ({
+            ...row,
+            height: (row.height / chExt.h) * groupH,
+          }))
         }
       }
 

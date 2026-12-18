@@ -191,6 +191,60 @@ describe('renderChart', () => {
     expect(texts).toContain('42')
   })
 
+  it('plots a cache that leaves out its optional point count', () => {
+    const { texts } = renderChartSvg(
+      chartSpace({
+        plot: barChart(
+          'clustered',
+          series(
+            'ARR',
+            strRef(['Q1', 'Q2']).replace('<c:ptCount val="2"/>', ''),
+            numRef([42, 57]).replace('<c:ptCount val="2"/>', ''),
+            dataLabels({ showVal: 1 })
+          )
+        ),
+      })
+    )
+
+    expect(texts).toEqual(expect.arrayContaining(['Q1', 'Q2', '42', '57']))
+  })
+
+  it('lets a source-linked point label override a fixed series label format', () => {
+    const { texts } = renderChartSvg(
+      chartSpace({
+        plot: barChart(
+          'clustered',
+          series(
+            'ARR',
+            strRef(['Q1', 'Q2']),
+            numRef([420, 1390], '$#,##0'),
+            dataLabels(
+              { showVal: 1 },
+              '<c:dLbl><c:idx val="1"/><c:numFmt formatCode="0.0" sourceLinked="1"/><c:showVal val="1"/></c:dLbl><c:numFmt formatCode="0.0" sourceLinked="0"/>'
+            )
+          )
+        ),
+      })
+    )
+
+    expect(texts).toEqual(expect.arrayContaining(['420.0', '$1,390']))
+  })
+
+  it('keeps an axis set to General instead of borrowing the series format', () => {
+    const { texts } = renderChartSvg(
+      chartSpace({
+        plot: barChart(
+          'clustered',
+          series('ARR', strRef(['Q1', 'Q2']), numRef([420, 1390], '$#,##0'))
+        ),
+        valAx: '<c:numFmt formatCode="General" sourceLinked="0"/>',
+      })
+    )
+
+    expect(texts).toContain('1500')
+    expect(texts).not.toContain('$1,500')
+  })
+
   it('formats the value axis and data labels with their number formats', () => {
     const { texts } = renderChartSvg(
       chartSpace({
@@ -261,6 +315,21 @@ describe('renderChart', () => {
 
     expect(texts).toEqual(expect.arrayContaining(['55%', '30%', '15%']))
     expect(texts.join(' ')).not.toMatch(/Enterprise|SMB/)
+  })
+
+  it('keeps chart-wide pie labels when the series only sets one point', () => {
+    const { texts } = renderChartSvg(
+      chartSpace({
+        plot: `<c:pieChart>${series(
+          'Mix',
+          strRef(['Enterprise', 'Mid-market', 'SMB']),
+          numRef([50, 30, 20]),
+          '<c:dLbls><c:dLbl><c:idx val="0"/><c:showCatName val="1"/></c:dLbl></c:dLbls>'
+        )}${dataLabels({ showPercent: 1 })}</c:pieChart>`,
+      })
+    )
+
+    expect(texts).toEqual(expect.arrayContaining(['Enterprise, 50%', '30%', '20%']))
   })
 
   it('keeps a titled pie inside the chart and clear of a right-hand legend', () => {
