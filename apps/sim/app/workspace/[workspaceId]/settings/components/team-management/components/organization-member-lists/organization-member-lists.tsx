@@ -20,6 +20,7 @@ import type {
   RosterPendingInvitation,
   RosterWorkspaceAccess,
 } from '@/lib/api/contracts/organization'
+import { rosterMemberWorkspaceAccess } from '@/lib/organizations/application/member-roster-schema'
 import type { Member } from '@/lib/workspaces/organization'
 import {
   ManageCreditsModal,
@@ -418,7 +419,7 @@ export function OrganizationMemberLists({
     >()
     for (const member of members) {
       const seen = new Set<string>()
-      for (const access of member.workspaces) {
+      for (const access of rosterMemberWorkspaceAccess(member, workspaces)) {
         if (seen.has(access.workspaceId)) continue
         seen.add(access.workspaceId)
         const entries = membersByWorkspace.get(access.workspaceId)
