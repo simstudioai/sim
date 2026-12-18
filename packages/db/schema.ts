@@ -11262,7 +11262,10 @@ export const sourceImportChoice = pgTable(
   ]
 )
 
-/** One preview, import, scheduled run or retry of an import. */
+/**
+ * One preview, import, scheduled run or retry of an import. Those that ended long ago are deleted,
+ * so of old ones only its latest, and its latest that is not a preview, can be counted on.
+ */
 export const sourceImportRun = pgTable(
   'source_import_run',
   {

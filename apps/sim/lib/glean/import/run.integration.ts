@@ -84,7 +84,7 @@ import type { GleanImportRunTrigger } from '@/lib/glean/import/ledger'
 import { readDiscoveryState } from '@/lib/glean/import/progress'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
-import { claimRun, recordLastCounts, startRun } from '@/lib/glean/import/runs'
+import { claimRun, readLatestRun, recordLastCounts, startRun } from '@/lib/glean/import/runs'
 import { changeSelection } from '@/lib/glean/import/selection'
 import { readSettings, saveSettings } from '@/lib/glean/import/settings'
 import { GleanRegistrationError } from '@/lib/glean/import/source'
@@ -1823,6 +1823,201 @@ describe('the records of someone who left', () => {
     await Promise.all([sweeping, returning])
 
     expect(Object.keys(await itemsOf(person))).toEqual(['a'])
+  })
+})
+
+describe('runs that ended long ago', () => {
+  type RunValues = Partial<typeof sourceImportRun.$inferInsert>
+  const days = (count: number) => ago(count * DAY_MS)
+
+  /** An import with these runs. One that says nothing else was completed on the day it began. */
+  async function importWithRuns(
+    runs: RunValues[],
+    values: Partial<typeof sourceImport.$inferInsert> = {}
+  ): Promise<string> {
+    const { organizationId, userId } = await addPerson({ withWorkspace: false })
+    const importId = generateId()
+    await db
+      .insert(sourceImport)
+      .values({ id: importId, organizationId, userId, source: IMPORT_SOURCE, ...values })
+    await db.insert(sourceImportRun).values(
+      runs.map((run) => ({
+        id: generateId(),
+        importId,
+        trigger: 'scheduled',
+        status: 'completed' as const,
+        completedAt: run.createdAt,
+        ...run,
+      }))
+    )
+    return importId
+  }
+
+  const runIds = async (importId: string) =>
+    (
+      await db
+        .select({ id: sourceImportRun.id })
+        .from(sourceImportRun)
+        .where(eq(sourceImportRun.importId, importId))
+        .orderBy(sourceImportRun.createdAt, sourceImportRun.id)
+    ).map(({ id }) => id)
+
+  /** A run of each trigger and age, and whether it outlives the sweep. */
+  it.each<[string, [trigger: GleanImportRunTrigger, age: number, kept: boolean][]]>([
+    [
+      'all but those of the last 30 days',
+      [
+        ['manual', 50, false],
+        ['preview', 45, false],
+        ['scheduled', 31, false],
+        ['scheduled', 29, true],
+        ['scheduled', 1, true],
+      ],
+    ],
+    [
+      'all but the latest where every one is old',
+      [
+        ['preview', 60, false],
+        ['manual', 50, false],
+        ['scheduled', 40, true],
+      ],
+    ],
+    [
+      'all but the latest and the latest import where the newest are previews',
+      [
+        ['manual', 70, false],
+        ['scheduled', 60, true],
+        ['preview', 50, false],
+        ['preview', 40, true],
+      ],
+    ],
+    [
+      'all but the latest where there are only previews',
+      [
+        ['preview', 50, false],
+        ['preview', 40, true],
+      ],
+    ],
+  ])('go, %s', async (_, runs) => {
+    const rows = runs.map(([trigger, age]) => ({
+      id: generateId(),
+      trigger,
+      createdAt: days(age),
+    }))
+    const importId = await importWithRuns(rows)
+
+    await sweepGleanImports()
+
+    expect(await runIds(importId)).toEqual(
+      rows.filter((_, index) => runs[index][2]).map(({ id }) => id)
+    )
+  })
+
+  it('go by which of two begun at once the pages take for the latest', async () => {
+    const createdAt = days(40)
+    const importId = await importWithRuns([{ createdAt }, { createdAt }, { createdAt }])
+    const latest = await readLatestRun(importId)
+
+    await sweepGleanImports()
+
+    expect(await runIds(importId)).toEqual([latest?.id])
+  })
+
+  it('leave one that has not ended, whatever came after it', async () => {
+    const importId = await importWithRuns([
+      { createdAt: days(90), status: 'paused', completedAt: null, heartbeatAt: new Date() },
+      { createdAt: days(1) },
+    ])
+
+    await sweepGleanImports()
+
+    expect(await runIds(importId)).toHaveLength(2)
+  })
+
+  it('are counted from when they ended, not from when they began', async () => {
+    const importId = await importWithRuns([
+      { createdAt: days(90), completedAt: days(2) },
+      { createdAt: days(1) },
+    ])
+
+    await sweepGleanImports()
+
+    expect(await runIds(importId)).toHaveLength(2)
+  })
+
+  it('go a batch at a time until none is left', async () => {
+    const importId = await importWithRuns(
+      Array.from({ length: 1_501 }, (_, index) => ({ createdAt: days(1_600 - index) }))
+    )
+
+    await sweepGleanImports()
+    expect(await runIds(importId)).toHaveLength(501)
+
+    await sweepGleanImports()
+    expect(await runIds(importId)).toHaveLength(1)
+  })
+
+  it('are not waited for while someone else holds one', async () => {
+    const held = generateId()
+    const importId = await importWithRuns([
+      { id: held, createdAt: days(50) },
+      { createdAt: days(40) },
+      { createdAt: days(1) },
+    ])
+    const latest = (await runIds(importId))[2]
+
+    const [locked, release] = [createDeferred<void>(), createDeferred<void>()]
+    const holding = db.transaction(async (tx) => {
+      await tx.select().from(sourceImportRun).where(eq(sourceImportRun.id, held)).for('update')
+      locked.resolve()
+      await release.promise
+    })
+    await locked.promise
+    try {
+      await sweepGleanImports()
+      expect(await runIds(importId)).toEqual([held, latest])
+    } finally {
+      release.resolve()
+    }
+    await holding
+
+    await sweepGleanImports()
+    expect(await runIds(importId)).toEqual([latest])
+  })
+
+  it('stay with an import from another source', async () => {
+    const importId = await importWithRuns([{ createdAt: days(50) }, { createdAt: days(1) }], {
+      source: OTHER,
+    })
+
+    await sweepGleanImports()
+
+    expect(await runIds(importId)).toHaveLength(2)
+  })
+
+  it('keep nothing else from being swept when they cannot be deleted', async () => {
+    const importId = await importWithRuns([{ createdAt: days(50) }, { createdAt: days(2) }], {
+      nextRunAt: ago(HOUR_MS),
+    })
+    const lost = generateId()
+    await importWithRuns([
+      { id: lost, createdAt: days(1), status: 'running', completedAt: null, heartbeatAt: days(1) },
+    ])
+    await db.execute(sql`
+      CREATE FUNCTION refuse_run_delete() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$`)
+    await db.execute(sql`
+      CREATE TRIGGER refuse_run_delete BEFORE DELETE ON source_import_run
+      FOR EACH ROW EXECUTE FUNCTION refuse_run_delete()`)
+    try {
+      await sweepGleanImports()
+    } finally {
+      await db.execute(sql`DROP FUNCTION refuse_run_delete() CASCADE`)
+    }
+
+    const runs = await runIds(importId)
+    expect(runs).toHaveLength(3)
+    expect(dispatched).toEqual([lost, runs[2]])
   })
 })
 
