@@ -430,6 +430,25 @@ describe('what a person left out', () => {
     expect(landing).toEqual({ name: 'From Glean', workspaceId: person.workspaceId })
     expect(folder?.workspaceId).toBe(person.workspaceId)
   })
+
+  it('links no folder while nothing has landed in it', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    glean.unreadable.add('a')
+
+    await run(person, 'manual')
+
+    const [{ destinations }] = await db
+      .select({ destinations: sourceImport.destinations })
+      .from(sourceImport)
+      .where(eq(sourceImport.userId, person.userId))
+    expect(destinations.root, 'the folder was made before the item failed').toBeDefined()
+    expect((await readReport(person)).folder).toBeNull()
+
+    glean.items = [document('a'), document('b')]
+    await run(person, 'manual')
+    expect((await readReport(person)).folder?.id).toBe(destinations.root)
+  })
 })
 
 describe('what Glean no longer lists', () => {
