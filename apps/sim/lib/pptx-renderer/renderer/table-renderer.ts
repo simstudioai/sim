@@ -396,7 +396,10 @@ export function renderTable(node: TableNodeData, ctx: RenderContext): HTMLElemen
   wrapper.style.left = `${node.position.x}px`
   wrapper.style.top = `${node.position.y}px`
   wrapper.style.width = `${node.size.w}px`
-  wrapper.style.height = `${node.size.h}px`
+  // PowerPoint grows a table to fit its rows when the graphicFrame is shorter than them
+  // (pptxgenjs writes a one-inch frame when no height is given), so the frame height is a
+  // minimum and the table extends downward.
+  wrapper.style.minHeight = `${node.size.h}px`
   wrapper.style.overflow = 'hidden'
 
   // Apply transforms
@@ -424,7 +427,8 @@ export function renderTable(node: TableNodeData, ctx: RenderContext): HTMLElemen
   const table = document.createElement('table')
   table.style.borderCollapse = 'collapse'
   table.style.width = '100%'
-  table.style.height = '100%'
+  // A table's CSS height is a minimum: rows fill a taller frame and still grow past a shorter one.
+  table.style.height = `${node.size.h}px`
   table.style.tableLayout = 'fixed'
 
   // Apply table background from table style (tblBg)
@@ -444,19 +448,15 @@ export function renderTable(node: TableNodeData, ctx: RenderContext): HTMLElemen
     table.appendChild(colgroup)
   }
 
-  // Compute total row height so we can express each row as a proportion
-  const totalRowHeight = node.rows.reduce((sum, r) => sum + r.height, 0)
-
   // Render rows
   const tbody = document.createElement('tbody')
   let colIdx = 0
   for (let rowIdx = 0; rowIdx < node.rows.length; rowIdx++) {
     const row = node.rows[rowIdx]
     const tr = document.createElement('tr')
-    if (row.height > 0 && totalRowHeight > 0) {
-      // Use percentage heights so rows stay proportional within the
-      // table's constrained height instead of expanding beyond it.
-      tr.style.height = `${(row.height / totalRowHeight) * 100}%`
+    if (row.height > 0) {
+      // A row's height is a minimum, as in PowerPoint: text that needs more room grows the row.
+      tr.style.height = `${row.height}px`
     }
 
     colIdx = 0
