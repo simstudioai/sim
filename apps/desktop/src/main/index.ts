@@ -1388,6 +1388,7 @@ function main(): void {
       onSessionTokenChanged(ensureAppSession(), () => {
         desktopExecutor.refreshRegistration()
         void meetings?.refreshAccount()
+        tray?.resumeRecentChats()
       })
       desktopExecutor.start()
       meetings?.start()

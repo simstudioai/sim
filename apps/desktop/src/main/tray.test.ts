@@ -117,6 +117,85 @@ describe('installTray', () => {
     }
   })
 
+  it('stops refreshing once Sim says signed out, until a sign-in resumes it', async () => {
+    let signedIn = false
+    const fetchMock = vi.fn(async () =>
+      signedIn
+        ? {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              chats: [{ id: 'c1', title: 'Welcome back', workspaceId: 'ws1' }],
+            }),
+          }
+        : { ok: false, status: 401, json: async () => ({}) }
+    )
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      signedIn = true
+      handle?.resumeRecentChats()
+      await vi.advanceTimersByTimeAsync(0)
+      const tray = Tray.instances[0]
+      expect(JSON.stringify(tray.setContextMenu.mock.calls.at(-1)?.[0])).toContain('Welcome back')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps refreshing through a refusal that is not a sign-out', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }))
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps refreshing after a sign-in when a request from before it answers signed out', async () => {
+    let answerSignedOut: () => void = () => {}
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerSignedOut = () => resolve({ ok: false, status: 401, json: async () => ({}) })
+          })
+      )
+      .mockImplementation(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ chats: [] }),
+      }))
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      handle?.resumeRecentChats()
+      answerSignedOut()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
   it('clearRecentChats empties the menu immediately and voids an in-flight fetch', async () => {
     // Sign-out teardown calls this so the attached native menu cannot retain
     // the previous user's titles while an older request is still in flight.

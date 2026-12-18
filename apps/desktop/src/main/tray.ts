@@ -399,6 +399,12 @@ export interface TrayHandle {
    * are the previous user's data and must not outlive their session.
    */
   clearRecentChats(): void
+  /**
+   * Reads the recent chats now and restarts the periodic refresh, which stops
+   * once Sim answers that no one is signed in. Called on a sign-in or a session
+   * rotation.
+   */
+  resumeRecentChats(): void
   /** Redraws what the menu and icon say about a meeting. */
   refreshMeeting(): void
   destroy(): void
@@ -470,19 +476,32 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
   if (isWindows) tray.on('click', () => deps.openMainWindow())
 
   let refreshPromise: Promise<boolean> | null = null
-  let cacheGeneration = 0
+  /**
+   * Bumped on every sign-out and sign-in. A response read under an earlier
+   * session neither fills the menu nor stops the refresh.
+   */
+  let sessionGeneration = 0
   let cachedChats: RecentChat[] = []
+  let refreshTimer: ReturnType<typeof setInterval> | null = null
 
-  const fetchRecentChats = async (): Promise<RecentChat[]> => {
+  /** Null when Sim says no one is signed in (401). */
+  const fetchRecentChats = async (): Promise<RecentChat[] | null> => {
     const ses = session.fromPartition(deps.partition())
-    const response = await ses.fetch(`${deps.appOrigin()}${CHATS_API_PATH}`, {
-      credentials: 'include',
-      signal: AbortSignal.timeout(CHATS_FETCH_TIMEOUT_MS),
-    })
+    const response = await ses.fetch(
+      `${deps.appOrigin()}${CHATS_API_PATH}?limit=${RECENT_CHATS_TOTAL}`,
+      {
+        credentials: 'include',
+        signal: AbortSignal.timeout(CHATS_FETCH_TIMEOUT_MS),
+      }
+    )
     // Signed out is an ANSWER, not a failure: the correct list for no user is
     // empty. Throwing here would fall into the catch below and leave the
     // previous user's chat titles in the menu until someone signed back in.
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
+      return null
+    }
+    // Refused, possibly by a proxy rather than Sim: show nothing, keep asking.
+    if (response.status === 403) {
       return []
     }
     if (!response.ok) {
@@ -506,14 +525,16 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
   /** Update the cached menu for the next open while sharing one in-flight request. */
   const refreshChats = (): Promise<boolean> => {
     if (refreshPromise) return refreshPromise
-    const generation = cacheGeneration
+    const generation = sessionGeneration
     refreshPromise = (async () => {
       try {
         const chats = await fetchRecentChats()
-        // A sign-out while this was in flight invalidates the result — it was
-        // read with the previous user's cookie.
-        if (generation === cacheGeneration) {
-          replaceCachedChats(chats)
+        // A sign-out or sign-in while this was in flight invalidates the
+        // result — it was read with the previous session's cookie.
+        if (generation === sessionGeneration) {
+          replaceCachedChats(chats ?? [])
+          // Signed out stays signed out until a sign-in resumes the refresh.
+          if (!chats) stopRefreshing()
         }
         return true
       } catch (error) {
@@ -543,17 +564,31 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
 
   // Keep the cache (and the status dots) current even when the tray hasn't
   // been clicked in a while.
-  const refreshTimer = setInterval(() => void refreshChats(), CHATS_REFRESH_INTERVAL_MS)
-  refreshTimer.unref?.()
+  const startRefreshing = () => {
+    if (refreshTimer) return
+    refreshTimer = setInterval(() => void refreshChats(), CHATS_REFRESH_INTERVAL_MS)
+    refreshTimer.unref?.()
+  }
+  const stopRefreshing = () => {
+    if (refreshTimer) clearInterval(refreshTimer)
+    refreshTimer = null
+  }
+  startRefreshing()
 
   return {
     clearRecentChats() {
-      cacheGeneration += 1
+      sessionGeneration += 1
       replaceCachedChats([])
+    },
+    resumeRecentChats() {
+      sessionGeneration += 1
+      startRefreshing()
+      // A read still in flight answers for the previous session; read again once it settles.
+      void (refreshPromise ?? Promise.resolve()).then(refreshChats)
     },
     refreshMeeting: redraw,
     destroy() {
-      clearInterval(refreshTimer)
+      stopRefreshing()
       if (!tray.isDestroyed()) {
         tray.destroy()
       }
