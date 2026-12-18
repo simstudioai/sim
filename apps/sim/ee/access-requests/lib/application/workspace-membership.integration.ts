@@ -1102,16 +1102,17 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await deadlocks()).toBe(deadlocksBefore)
   })
 
-  it('refuses deleting a workspace someone is invited to meanwhile, and deletes it on a retry', async () => {
+  it('deletes a workspace someone is invited to meanwhile, cancelling the invitation', async () => {
     await setGroupConfig({})
     const gate = await holdWorkspaceRow()
     const sending = invite('orgAdmin', ['outsider'])
-    const remove = () =>
-      archiveWorkspace(f.workspaceIds.main, { requestId: 'fixture', actor: { kind: 'system' } })
-    let deletion: ReturnType<typeof remove> | undefined
+    let deletion: ReturnType<typeof archiveWorkspace> | undefined
     try {
       const sendingPid = await waitForBlockedBy(gate.pid)
-      deletion = remove()
+      deletion = archiveWorkspace(f.workspaceIds.main, {
+        requestId: 'fixture',
+        actor: { kind: 'system' },
+      })
       await waitForBlockedBy(sendingPid)
     } finally {
       await gate.release()
@@ -1119,8 +1120,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
 
     const [sendingOutcome, deletionOutcome] = await Promise.allSettled([sending, deletion])
     expect(sendingOutcome).toMatchObject({ value: { successful: [emailOf('outsider')] } })
-    expect(deletionOutcome).toMatchObject({ status: 'rejected', reason: { code: 'conflict' } })
-    await expect(remove()).resolves.toMatchObject({ archived: true })
+    expect(deletionOutcome).toMatchObject({ status: 'fulfilled', value: { archived: true } })
     expect(
       await db
         .select({ status: invitation.status })
