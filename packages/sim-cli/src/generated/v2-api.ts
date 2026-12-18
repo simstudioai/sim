@@ -14357,6 +14357,7 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       usage: 'used' | 'never_used' | 'not_tracked'
       deletesAt: string | null
       rowCount: number
+      startsWorkflows: boolean
     }
   | {
       kind: 'file'
@@ -15477,7 +15478,7 @@ export type MoveRetiredWorkspaceItemsQuery = Record<string, never>
 export type MoveRetiredWorkspaceItemsBody = {
   targetWorkspaceId: string
   items: Array<{
-    kind: 'knowledge_base' | 'file'
+    kind: 'knowledge_base' | 'table' | 'file'
     id: string
   }>
 }
@@ -15486,7 +15487,7 @@ type MoveRetiredWorkspaceItemsResponseRef0 = {
   workspaceId: string
   targetWorkspaceId: string
   items: Array<{
-    kind: 'knowledge_base' | 'file'
+    kind: 'knowledge_base' | 'table' | 'file'
     id: string
     name: string
   }>
@@ -30333,7 +30334,7 @@ export const V2_OPERATIONS = {
         kind: 'array',
         required: true,
         describe:
-          'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move.',
+          'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move, nor can a table with a column that runs a workflow of that workspace.',
       },
     },
   },

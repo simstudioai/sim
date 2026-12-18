@@ -27,6 +27,7 @@ export type RetiredWorkspaceReportKind = (typeof RETIRED_WORKSPACE_REPORT_KINDS)
 /** The kinds an administrator can move out of a retired workspace on their own. */
 export const MOVABLE_RETIRED_ITEM_KINDS = [
   'knowledge_base',
+  'table',
   'file',
 ] as const satisfies readonly RetiredWorkspaceReportKind[]
 export type MovableRetiredItemKind = (typeof MOVABLE_RETIRED_ITEM_KINDS)[number]
@@ -181,6 +182,11 @@ const tableItemSchema = z.object({
   kind: z.literal('table').describe('Kind of item.'),
   ...itemBase,
   rowCount: z.number().int().nonnegative().describe('Rows in it.'),
+  startsWorkflows: z
+    .boolean()
+    .describe(
+      'Whether changes to its rows start a deployed workflow of the retired workspace once it is active again. Moving the table ends that: the workflow stays behind.'
+    ),
 })
 
 const fileItemSchema = z.object({
@@ -263,7 +269,7 @@ export const v2MoveRetiredWorkspaceItemsBodySchema = z
         'items cannot name the same item twice'
       )
       .describe(
-        'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move.'
+        'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move, nor can a table with a column that runs a workflow of that workspace.'
       ),
   })
   .strict()
@@ -311,7 +317,7 @@ const retiredItemBlockerSchema = z.object({
     'unchecked_content',
   ]),
   missing: z.array(
-    z.object({ kind: z.enum(['file', 'credential']), id: z.string(), name: z.string() })
+    z.object({ kind: z.enum(['file', 'credential', 'workflow']), id: z.string(), name: z.string() })
   ),
 })
 export type RetiredItemBlocker = z.output<typeof retiredItemBlockerSchema>

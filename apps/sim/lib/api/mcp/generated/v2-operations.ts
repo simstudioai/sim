@@ -2636,7 +2636,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2MoveRetiredWorkspaceItemsContract,
     summary: 'Move retired workspace items',
     description:
-      "Move files and knowledge bases out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner; public links to moved files stop working. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+      "Move files, knowledge bases and tables out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner. Public links to moved files stop working, and workflows left in the retired workspace no longer start when a moved table changes. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import(

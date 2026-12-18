@@ -4,6 +4,7 @@ import { db } from '@sim/db'
 import {
   knowledgeBase,
   retiredWorkspaceItemOutcome,
+  userTableDefinitions,
   workspace,
   workspaceFiles,
 } from '@sim/db/schema'
@@ -16,14 +17,18 @@ import {
   type MovedRetiredWorkspaceItems,
   type RetiredItemBlocker,
 } from '@/lib/api/contracts/v2/retired-workspaces'
+import { resolveSystemBillingAttribution } from '@/lib/billing/core/attribution'
 import { applyStorageUsageDeltasInTx, resolveStorageBillingContext } from '@/lib/billing/storage'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
+import { getAsyncExecutionTimeoutForBillingAttribution } from '@/lib/core/execution-limits'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockWorkspaceProject } from '@/lib/projects/membership'
-import { notifyFileListChanged } from '@/lib/realtime/notify'
+import { notifyFileListChanged, notifyWorkspaceTablesChanged } from '@/lib/realtime/notify'
+import { announceCancelledTableWork } from '@/lib/table/cancelled-work'
+import { signalTableSchemaChanged, signalTableViewsChanged } from '@/lib/table/events'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
@@ -40,6 +45,12 @@ import {
   rehomeKnowledgeBases,
 } from '@/lib/workspaces/retirement/move/knowledge-bases'
 import type { MoveScope } from '@/lib/workspaces/retirement/move/scope'
+import {
+  type CancelledTableWork,
+  findTableBlockers,
+  lockTables,
+  rehomeTables,
+} from '@/lib/workspaces/retirement/move/tables'
 import { type RetiredItemActor, recordItemOutcomesTx } from '@/lib/workspaces/retirement/outcomes'
 
 /** Bounds a move that meets more work than expected, so it never holds its locks for long. */
@@ -62,6 +73,8 @@ interface MoveResult extends MovedRetiredWorkspaceItems {
   movedItems: MovedRetiredWorkspaceItems['items']
   source: MoveWorkspace
   target: MoveWorkspace | null
+  /** Table runs the move stopped, announced once it commits. */
+  cancelled: CancelledTableWork
 }
 
 type MoveWorkspace = Pick<
@@ -100,8 +113,16 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
       input.targetWorkspaceId,
       canGoAhead ? idsOf(input.items, 'file') : []
     )
+    const cellRunLimitMs =
+      canGoAhead && idsOf(input.items, 'table').length > 0
+        ? getAsyncExecutionTimeoutForBillingAttribution(
+            await resolveSystemBillingAttribution(input.workspaceId)
+          )
+        : 0
     try {
-      return await db.transaction((tx) => moveInTx(tx, input, actorOf(principal), prepared))
+      return await db.transaction((tx) =>
+        moveInTx(tx, input, actorOf(principal), prepared, cellRunLimitMs)
+      )
     } catch (error) {
       if (getPostgresErrorCode(error) === '23505') {
         throw new OrchestrationError(
@@ -114,9 +135,23 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
   },
   projectAudit: ({ result }) => auditEntries(result),
   async afterSuccess({ input, result }) {
-    if (!result.movedItems.some((item) => item.kind === 'file')) return
+    await announceCancelledTableWork(
+      result.cancelled.dispatches,
+      result.cancelled.cells,
+      'retired workspace move'
+    )
+    const kinds = new Set(result.movedItems.map((item) => item.kind))
+    /** An open table refetches its definition and views, which name the workspace it now sits in. */
+    for (const item of result.movedItems) {
+      if (item.kind !== 'table') continue
+      signalTableSchemaChanged(item.id)
+      signalTableViewsChanged(item.id)
+    }
     await Promise.all(
-      [input.workspaceId, input.targetWorkspaceId].map((id) => notifyFileListChanged(fileOwner(id)))
+      [input.workspaceId, input.targetWorkspaceId].flatMap((id) => [
+        ...(kinds.has('file') ? [notifyFileListChanged(fileOwner(id))] : []),
+        ...(kinds.has('table') ? [notifyWorkspaceTablesChanged(id)] : []),
+      ])
     )
   },
 })
@@ -125,7 +160,9 @@ async function moveInTx(
   tx: DbTransaction,
   input: MoveRetiredItemsInput,
   actor: RetiredItemActor,
-  prepared: Awaited<ReturnType<typeof prepareFiles>>
+  prepared: Awaited<ReturnType<typeof prepareFiles>>,
+  /** How long a cell of the source workspace can run, which ends the wait for one that died. */
+  cellRunLimitMs: number
 ): Promise<MoveResult> {
   const { workspaceId, targetWorkspaceId, items } = input
   const { knowledgeBases, source, target } = await lockMove(tx, input)
@@ -145,19 +182,23 @@ async function moveInTx(
 
   await lockFileDirectories(tx, [fileOwner(workspaceId), fileOwner(targetWorkspaceId)])
   const files = await lockFiles(tx, workspaceId, idsOf(pending, 'file'))
+  const tables = await lockTables(tx, workspaceId, idsOf(pending, 'table'))
   const held = new Set([
     ...files.map((file) => itemKey({ kind: 'file', id: file.id })),
     ...knowledgeBases.map((base) => itemKey({ kind: 'knowledge_base', id: base.id })),
+    ...tables.map((table) => itemKey({ kind: 'table', id: table.id })),
   ])
   blockers.push(
     ...pending
       .filter((item) => !held.has(itemKey(item)))
       .map((item) => ({ ...item, name: null, reason: 'not_found' as const, missing: [] })),
     ...(await findKnowledgeBaseBlockers(tx, knowledgeBases)),
+    ...(await findTableBlockers(tx, workspaceId, tables, cellRunLimitMs)),
     ...(await findFileBlockers(tx, workspaceId, files, prepared))
   )
   if (blockers.length > 0) throw new RetiredItemsNotMovableError(blockers)
 
+  let cancelled: CancelledTableWork = { dispatches: [], cells: [] }
   if (pending.length > 0 && target) {
     for (const kind of MOVABLE_RETIRED_ITEM_KINDS) {
       const itemIds = idsOf(pending, kind)
@@ -179,6 +220,7 @@ async function moveInTx(
     const storageBytes =
       (await rehomeKnowledgeBases(tx, scope, knowledgeBases)) +
       (await rehomeFiles(tx, scope, files))
+    cancelled = await rehomeTables(tx, scope, tables)
     await moveStorageUsage(tx, scope, storageBytes)
   }
 
@@ -194,6 +236,7 @@ async function moveInTx(
     movedItems: pending.map(inTarget),
     source,
     target,
+    cancelled,
   }
 }
 
@@ -352,8 +395,18 @@ async function readNames(
         inArray(workspaceFiles.id, idsOf(items, 'file'))
       )
     )
+  const tables = await tx
+    .select({ id: userTableDefinitions.id, name: userTableDefinitions.name })
+    .from(userTableDefinitions)
+    .where(
+      and(
+        eq(userTableDefinitions.workspaceId, targetWorkspaceId),
+        inArray(userTableDefinitions.id, idsOf(items, 'table'))
+      )
+    )
   return new Map([
     ...bases.map(({ id, name }) => [itemKey({ kind: 'knowledge_base', id }), name] as const),
+    ...tables.map(({ id, name }) => [itemKey({ kind: 'table', id }), name] as const),
     ...files.map(({ id, name }) => [itemKey({ kind: 'file', id }), name] as const),
   ])
 }
@@ -363,6 +416,11 @@ const ITEM_AUDITS = {
     action: AuditAction.KNOWLEDGE_BASE_UPDATED,
     resourceType: AuditResourceType.KNOWLEDGE_BASE,
     label: 'knowledge base',
+  },
+  table: {
+    action: AuditAction.TABLE_UPDATED,
+    resourceType: AuditResourceType.TABLE,
+    label: 'table',
   },
   file: {
     action: AuditAction.FILE_MOVED,
