@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sleep } from '@sim/utils/helpers'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 
@@ -59,11 +59,30 @@ function awaitableList<T>() {
   }
 }
 
+interface FakeSimOptions {
+  /** Sim's doorbell answers with a stream the test writes to; otherwise it never answers. */
+  doorbell?: boolean
+  /** Left out, as a Sim that predates it leaves it out. */
+  connectedReconcileMs?: number
+}
+
+const encoder = new TextEncoder()
+
 /** Sim's device routes, with registration answers held until the test releases them. */
-function fakeSim(protocolVersion = 1) {
+function fakeSim(protocolVersion = 1, options: FakeSimOptions = {}) {
   const requests: string[] = []
+  /** Open doorbell streams, newest last; `refuse` makes Sim turn the next ones away. */
+  const doorbell = {
+    streams: [] as ReadableStreamDefaultController<Uint8Array>[],
+    refuse: false,
+    write(text: string) {
+      doorbell.streams.at(-1)?.enqueue(encoder.encode(text))
+    },
+  }
   /** Calls the inbox offers; a claim answers for the first one. */
   const offered: string[] = []
+  /** Inbox reads still to fail, as during a deploy. */
+  const inbox = { failures: 0 }
   /**
    * Answers to pending registrations: enabled or not, an HTTP status Sim fails with, or
    * `'offline'` for a request that never reached Sim.
@@ -87,9 +106,24 @@ function fakeSim(protocolVersion = 1) {
         leaseMs: 60_000,
         leaseRenewMs: 20_000,
         reconcileMs: 10_000,
+        connectedReconcileMs: options.connectedReconcileMs,
       })
     }
+    if (path === '/api/desktop/inbox/stream' && options.doorbell) {
+      if (doorbell.refuse) return new Response('Deploying', { status: 503 })
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          doorbell.streams.push(controller)
+          controller.enqueue(encoder.encode(': connected\n\n'))
+        },
+      })
+      return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } })
+    }
     if (path === '/api/desktop/inbox') {
+      if (inbox.failures > 0) {
+        inbox.failures -= 1
+        return Response.json({ error: 'Bad gateway' }, { status: 502 })
+      }
       return Response.json({
         items: offered.map((toolCallId) => ({
           kind: 'call',
@@ -121,14 +155,16 @@ function fakeSim(protocolVersion = 1) {
   return {
     fetch,
     requests,
+    doorbell,
+    inbox,
     registrations: registrations.items,
     registrationsReached: registrations.reached,
     offered,
   }
 }
 
-async function service(protocolVersion = 1, userDataPath?: string) {
-  const sim = fakeSim(protocolVersion)
+async function service(protocolVersion = 1, userDataPath?: string, simOptions?: FakeSimOptions) {
+  const sim = fakeSim(protocolVersion, simOptions)
   /** What the sleep blocker was told, in order. */
   const busy = awaitableList<boolean>()
   const desktopExecutor = createDesktopExecutorService({
@@ -387,6 +423,96 @@ describe('desktop executor registration', () => {
     await desktopExecutor.signOut()
 
     expect(busy).toEqual([true, false])
+  })
+})
+
+describe('inbox reconcile', () => {
+  const inboxPulls = (requests: string[]) =>
+    requests.filter((request) => request === 'GET /api/desktop/inbox').length
+  let running: Awaited<ReturnType<typeof service>> | null = null
+
+  afterEach(async () => {
+    await running?.desktopExecutor.signOut()
+    running = null
+    vi.useRealTimers()
+  })
+
+  /** A registered device whose doorbell has opened and whose start and connect pulls have landed. */
+  async function connectedDevice(simOptions: FakeSimOptions) {
+    running = await service(1, undefined, { doorbell: true, ...simOptions })
+    const { sim, desktopExecutor } = running
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    desktopExecutor.start()
+    await vi.waitFor(() => expect(sim.registrations).toHaveLength(1))
+    sim.registrations[0]?.(true)
+    await vi.waitFor(() => expect(sim.doorbell.streams).toHaveLength(1))
+    await vi.waitFor(() => expect(inboxPulls(sim.requests)).toBe(2))
+    await vi.advanceTimersByTimeAsync(0)
+    return { sim, desktopExecutor, pullsBefore: inboxPulls(sim.requests) }
+  }
+
+  it('pulls only at the connected interval while the doorbell is open', async () => {
+    const { sim, pullsBefore } = await connectedDevice({ connectedReconcileMs: 25_000 })
+
+    // The jitter pulls at most a fifth early.
+    await vi.advanceTimersByTimeAsync(19_000)
+    expect(inboxPulls(sim.requests)).toBe(pullsBefore)
+
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(inboxPulls(sim.requests)).toBe(pullsBefore + 1)
+  })
+
+  it('pulls again at the short interval after a failed pull, doorbell open or not', async () => {
+    const { sim, pullsBefore } = await connectedDevice({ connectedReconcileMs: 25_000 })
+
+    sim.inbox.failures = 1
+    sim.doorbell.write('event: inbox_changed\ndata: {"reason":"call"}\n\n')
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(inboxPulls(sim.requests) - pullsBefore).toBe(2)
+  })
+
+  it('pulls again soon when the pull a re-registration starts fails', async () => {
+    const { sim, desktopExecutor, pullsBefore } = await connectedDevice({
+      connectedReconcileMs: 25_000,
+    })
+
+    sim.inbox.failures = 1
+    desktopExecutor.refreshRegistration()
+    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.waitFor(() => expect(sim.registrations).toHaveLength(2))
+    sim.registrations[1]?.(true)
+    await vi.waitFor(() => expect(inboxPulls(sim.requests)).toBe(pullsBefore + 1))
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(inboxPulls(sim.requests)).toBe(pullsBefore + 2)
+  })
+
+  it('returns to the short interval as soon as the doorbell drops', async () => {
+    const { sim, pullsBefore } = await connectedDevice({ connectedReconcileMs: 25_000 })
+
+    sim.doorbell.refuse = true
+    sim.doorbell.streams[0]?.close()
+    await vi.advanceTimersByTimeAsync(21_000)
+
+    expect(inboxPulls(sim.requests) - pullsBefore).toBe(2)
+  })
+
+  it('keeps the short interval against a Sim that sends no connected interval', async () => {
+    const { sim, pullsBefore } = await connectedDevice({})
+
+    await vi.advanceTimersByTimeAsync(21_000)
+
+    expect(inboxPulls(sim.requests) - pullsBefore).toBe(2)
+  })
+
+  it('claims work as soon as the doorbell rings, without waiting for a pull', async () => {
+    const { sim } = await connectedDevice({ connectedReconcileMs: 25_000 })
+
+    sim.offered.push('call-1')
+    sim.doorbell.write('event: inbox_changed\ndata: {"reason":"call"}\n\n')
+
+    await vi.waitFor(() => expect(sim.requests).toContain('POST /api/desktop/tool/claim'))
   })
 })
 

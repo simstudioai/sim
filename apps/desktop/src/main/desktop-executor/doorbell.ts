@@ -24,6 +24,8 @@ interface DoorbellOptions {
   client: Pick<DesktopExecutorClient, 'openInboxStream'>
   /** The inbox may have changed: on every event, and on every (re)connect. */
   onRing: () => void
+  /** An open stream closed, so rings no longer arrive until it reconnects. */
+  onDisconnect?: () => void
   onUnregistered: () => void
   staleAfterMs?: number
   retryBaseMs?: number
@@ -63,8 +65,14 @@ export class InboxDoorbell {
   private reconnectNow = false
   private connection: AbortController | null = null
   private sleeper: AbortController | null = null
+  private open = false
 
   constructor(private readonly options: DoorbellOptions) {}
+
+  /** Whether a stream is open now, so Sim's rings reach this device as they happen. */
+  get connected(): boolean {
+    return this.open
+  }
 
   start(): void {
     if (this.running) return
@@ -158,6 +166,7 @@ export class InboxDoorbell {
         .openInboxStream(connection.signal)
         .finally(() => clearTimeout(handshake))
       touch()
+      this.open = true
       this.options.onRing()
       const reader = stream.getReader()
       const decoder = new TextDecoder()
@@ -179,6 +188,10 @@ export class InboxDoorbell {
       }
     } finally {
       if (staleTimer) clearTimeout(staleTimer)
+      if (this.open) {
+        this.open = false
+        this.options.onDisconnect?.()
+      }
       connection.abort()
       if (this.connection === connection) this.connection = null
     }

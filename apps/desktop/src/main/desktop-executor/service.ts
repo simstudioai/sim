@@ -1,8 +1,8 @@
 /**
  * Runs the background executor for as long as the app is signed in: registers this install as a
  * device, keeps the inbox doorbell open, reads the inbox on every ring and on Sim's reconcile
- * timer, and follows sleep, wake and network changes. One per process, which the single-instance
- * lock makes one per machine.
+ * timer (slower while the doorbell is open), and follows sleep, wake and network changes. One per
+ * process, which the single-instance lock makes one per machine.
  */
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -218,20 +218,28 @@ export function createDesktopExecutorService(
     return deps.appSession().fetch(url, init)
   }
 
+  /** Arms the next pull, counted from the last one. */
   function scheduleReconcile(): void {
     if (reconcileTimer) clearTimeout(reconcileTimer)
     // Stopped loops (a dormant or unrecognized device) stay stopped until registration restarts them.
     if (!timing || !executor || !doorbell) return
-    const delay = timing.reconcileMs * (1 - RECONCILE_JITTER + randomFloat() * RECONCILE_JITTER)
+    // An open doorbell delivers new work as it happens, so the timer only catches a lost ring. A
+    // failed read is retried soon either way: pulls are what keep this device present.
+    const interval =
+      doorbell.connected && !executor.lastInboxReadFailed
+        ? timing.connectedReconcileMs
+        : timing.reconcileMs
+    const delay = interval * (1 - RECONCILE_JITTER + randomFloat() * RECONCILE_JITTER)
     reconcileTimer = setTimeout(() => {
       reconcileTimer = null
       void executor?.reconcile().finally(scheduleReconcile)
     }, delay)
   }
 
+  /** Pulls now; the next pull is armed from when this one ends. */
   function ring(): void {
     if (suspended) return
-    void executor?.reconcile()
+    void executor?.reconcile().finally(scheduleReconcile)
   }
 
   /**
@@ -294,11 +302,12 @@ export function createDesktopExecutorService(
       doorbell = new InboxDoorbell({
         client,
         onRing: ring,
+        onDisconnect: scheduleReconcile,
         onUnregistered: handleUnrecognized,
       })
       if (!suspended) doorbell.start()
     }
-    if (!suspended) void executor.reconcile()
+    ring()
     scheduleReconcile()
   }
 
@@ -451,7 +460,7 @@ export function createDesktopExecutorService(
     suspended = false
     executor?.setPaused(false)
     doorbell?.wake()
-    void executor?.reconcile()
+    ring()
     scheduleReconcile()
   }
 
