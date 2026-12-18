@@ -99,6 +99,18 @@ const [{ id }, { kbName }] = await Promise.all([params, searchParams])
 
 Only keep awaits sequential when a later call genuinely uses an earlier result, or when the ordering is deliberate (rate-limited batches, retry loops, write-then-read).
 
+## One request per org, not per workspace
+
+Org admins reach dozens of workspaces, so a request per workspace multiplies: a dozen lists per
+workspace becomes hundreds of requests per load, and every navigation queues behind them.
+
+- **Read across workspaces with one org-scoped contract and use case**: only the workspaces the
+  caller can read, only the fields shown, paged and searched on the server. `check:source-conventions`
+  flags `useQueries` mapping a workspace list inline; a hoisted array or one query-running
+  component per workspace is caught only in review.
+- **Load on intent**: when the menu opens or its trigger is typed, and only the picked workspace
+  when one is enough. Mount and autofocus are not intent.
+
 ## Carry exact lifecycle ownership across async boundaries
 
 When asynchronous work can outlive an execution, session, or resource instance, capture its
@@ -116,6 +128,9 @@ For long lists of dynamic destinations, do not viewport-prefetch every row and d
 server state with the consumer's shared React Query options. A short, cancelable hover dwell
 avoids drive-by downloads. Do not treat `touchstart` as intent because it also begins scrolling;
 let the actual unmodified click start the data request.
+
+Wrapped links count too: give a row or wrapper component a `prefetch` prop and pass
+`prefetch={false}` from long lists. Link straight to the destination, not a route that redirects.
 
 A speculative failure must not poison a later visit when the app default disables
 `retryOnMount`: remove only that exact failed query while it is inactive, keep failures visible

@@ -58,6 +58,12 @@
  *   `route.ts` or a helper beside it) calls `recordAudit(…)`. Semantic audit belongs to the
  *   application use case that performs the mutation, so every surface (internal API, v2, Copilot)
  *   records it the same way.
+ * - `workspace-query-fanout` (`.claude/rules/sim-react-performance.md` "One request per org, not per
+ *   workspace"): an `apps/sim` module calls `useQueries` or `useSuspenseQueries` with `queries`
+ *   mapped inline over a workspace roster (`workspaces`, `(workspaceIds ?? [])`,
+ *   `orgWorkspaces.filter(…)`), so it sends one request per workspace. The rule keys on the list's
+ *   name, so a picked subset named that way counts too; a hoisted array, or a workspace-id list
+ *   named otherwise, is left to review.
  *
  * Existing hits are counted per rule and file in `scripts/check-source-conventions.baseline.json`.
  * A file whose count rises, or that gains its first hit, fails. A count that drops also fails until
@@ -88,6 +94,7 @@ const RULES = [
   'v2-raw-response',
   'non-barrel-reexport',
   'route-audit',
+  'workspace-query-fanout',
 ] as const
 
 export type Rule = (typeof RULES)[number]
@@ -130,6 +137,8 @@ const HOW_TO_FIX: Record<Rule, string> = {
     'Delete the re-export and import the symbol from the module that declares it; only a barrel index.ts re-exports (.claude/rules/sim-imports.md "No Re-exports").',
   'route-audit':
     'Record the audit from the application use case the route calls: its `projectAudit` returns the entries from the committed result (`migrate-application-operation` skill). Surface adapters never record semantic audit (CLAUDE.md "Application Operation Boundary").',
+  'workspace-query-fanout':
+    'Read across workspaces with one org-scoped request, or fetch only the picked workspace on intent (.claude/rules/sim-react-performance.md "One request per org, not per workspace").',
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -924,6 +933,65 @@ function findRouteAudits(file: string, program: Node): Violation[] {
   return violations
 }
 
+const PARALLEL_QUERY_HOOKS = new Set(['useQueries', 'useSuspenseQueries'])
+/** The name of a workspace roster: `workspaces`, `orgWorkspaces`, `workspaceIds`, `workspaceList`. */
+const WORKSPACE_LIST_NAME = /workspace(?:s|Ids|List)$/i
+
+/** The values an expression can take past a default or a condition: `list ?? []`, `on ? list : []`. */
+function outcomes(node: Node | undefined): Node[] {
+  const current = node ? unwrap(node) : undefined
+  if (!current) return []
+  if (
+    current.type === 'LogicalExpression' &&
+    (current.operator === '??' || current.operator === '||')
+  )
+    return outcomes(current.left as Node)
+  if (current.type === 'ConditionalExpression')
+    return [...outcomes(current.consequent as Node), ...outcomes(current.alternate as Node)]
+  return [current]
+}
+
+/** The lists a method chain can start from: `orgWorkspaces` for `orgWorkspaces.filter(…).map(…)`. */
+function listNames(node: Node | undefined): string[] {
+  return outcomes(node).flatMap((current) => {
+    if (current.type === 'Identifier') return [current.name as string]
+    if (isMemberExpression(current)) {
+      const name = boundName(current)
+      return name ? [name] : []
+    }
+    if (!isCallExpression(current)) return []
+    const callee = unwrap(current.callee as Node)
+    return callee && isMemberExpression(callee) ? listNames(callee.object as Node) : []
+  })
+}
+
+/** `useQueries({ queries: workspaces.map(…) })`: one request per workspace on every mount. */
+function findWorkspaceQueryFanouts(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const hook = boundName(unwrap(node.callee as Node) as Node)
+    if (!hook || !PARALLEL_QUERY_HOOKS.has(hook)) return
+    const options = unwrap((node.arguments as Node[])[0])
+    if (options?.type !== 'ObjectExpression') return
+    const queries = (options.properties as Node[]).find(
+      (property) => property.type === 'ObjectProperty' && propertyKeyName(property) === 'queries'
+    )
+    const fanout = outcomes(queries?.value as Node | undefined).some((mapped) => {
+      if (!isCallExpression(mapped)) return false
+      const callee = unwrap(mapped.callee as Node)
+      if (!callee || !isMemberExpression(callee)) return false
+      const method = boundName(callee)
+      if (method !== 'map' && method !== 'flatMap') return false
+      return listNames(callee.object as Node).some((name) => WORKSPACE_LIST_NAME.test(name))
+    })
+    if (fanout) {
+      violations.push({ rule: 'workspace-query-fanout', file, line: lineOf(node), detail: hook })
+    }
+  })
+  return violations
+}
+
 /** Unit, integration and live tests, plus fixtures: they bind real boundaries on purpose. */
 function isTestFile(file: string): boolean {
   return /\.(?:test|spec|integration)\.tsx?$/.test(file) || file.includes('/__fixtures__/')
@@ -954,6 +1022,7 @@ export function findViolations(file: string, source: string): Violation[] {
   const wantsReExport =
     inSim && !test && !isBarrel(file) && /\bexport\s*(?:type\s*)?(?:\*|\{)/.test(source)
   const wantsRouteAudit = isApi && source.includes('recordAudit')
+  const wantsFanout = inSim && !test && /\buse(?:Suspense)?Queries\b/.test(source)
   if (
     !(
       wantsRelative ||
@@ -965,7 +1034,8 @@ export function findViolations(file: string, source: string): Violation[] {
       wantsLru ||
       wantsV2Response ||
       wantsReExport ||
-      wantsRouteAudit
+      wantsRouteAudit ||
+      wantsFanout
     )
   ) {
     return []
@@ -983,6 +1053,7 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsV2Response ? findV2RawResponses(file, program) : []),
     ...(wantsReExport ? findNonBarrelReExports(file, program) : []),
     ...(wantsRouteAudit ? findRouteAudits(file, program) : []),
+    ...(wantsFanout ? findWorkspaceQueryFanouts(file, program) : []),
   ]
 }
 
