@@ -33,7 +33,13 @@ const SETTLEMENT_TEST_TIMEOUT_MS = 30_000
 /** A second connection that holds locks the settlement waits behind. */
 const blocker = postgres(
   readTestDatabaseUrl(),
-  withUtcTimestamps({ max: 2, prepare: false, fetch_types: false, onnotice: () => {} })
+  withUtcTimestamps({
+    max: 2,
+    prepare: false,
+    fetch_types: false,
+    connection: {},
+    onnotice: () => {},
+  })
 )
 
 const userIds: string[] = []
