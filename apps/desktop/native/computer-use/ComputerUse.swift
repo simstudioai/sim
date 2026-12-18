@@ -640,6 +640,49 @@ func completeMenuPress(_ item: AXUIElement, pid: pid_t) async throws {
           (elementRect(menu)?.height ?? 0) > 0, attribute(item, kAXSelectedAttribute) as? Bool == true else { return }
     try postKey(pid: pid, code: 36)
 }
+/// The items of a pop-up button's menu, whether the menu is open or closed.
+func popUpMenuItems(_ popUp: AXUIElement) -> [AXUIElement] {
+    (attribute(popUp, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+        .filter { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }
+        .flatMap { attribute($0, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        .filter { attribute($0, kAXRoleAttribute) as? String == kAXMenuItemRole }
+}
+/// Chooses a pop-up button's option by its title, as a user would by opening the menu and picking it:
+/// the item is pressed through its menu, opened first when the app builds the menu only on demand.
+/// Returns whether the button then shows that option. An unknown title closes the menu and lists the options.
+func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async throws -> Bool {
+    func titled(_ items: [AXUIElement]) -> AXUIElement? {
+        let enabled = items.filter { attribute($0, kAXEnabledAttribute) as? Bool != false }
+        if let exact = enabled.first(where: { attribute($0, kAXTitleAttribute) as? String == title }) { return exact }
+        let folded = enabled.filter { (attribute($0, kAXTitleAttribute) as? String)?.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        return folded.count == 1 ? folded[0] : nil
+    }
+    var items = popUpMenuItems(popUp)
+    var opened = false
+    if titled(items) == nil {
+        try performAXAction(popUp, kAXPressAction, press: true)
+        opened = true
+        for _ in 0..<20 {
+            try checkCancellation()
+            items = popUpMenuItems(popUp)
+            if titled(items) != nil { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+    guard let item = titled(items) else {
+        if opened { try postKey(pid: pid, code: 53) }
+        let options = items.compactMap { attribute($0, kAXTitleAttribute) as? String }.filter { !$0.isEmpty }.prefix(40).map { bounded($0, 80) }
+        throw ComputerError("option_not_found", "The pop-up button has no enabled option titled \(bounded(title, 200)). Its options: \(options.joined(separator: " | ")). Observe the app again before choosing another.")
+    }
+    try performAXAction(item, kAXPressAction, press: true)
+    try await completeMenuPress(item, pid: pid)
+    for _ in 0..<10 {
+        try checkCancellation()
+        if (attribute(popUp, kAXValueAttribute) as? String ?? attribute(popUp, kAXTitleAttribute) as? String) == attribute(item, kAXTitleAttribute) as? String { return true }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return false
+}
 /// A menu item's keyboard shortcut in macOS notation, such as ⌥⌘N, so the agent can use real shortcuts.
 func menuShortcut(_ item: AXUIElement) -> String? {
     guard let char = attribute(item, "AXMenuItemCmdChar") as? String, !char.isEmpty, char.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7f }) else { return nil }
@@ -1562,6 +1605,11 @@ final class Driver {
             let element = try snapshot.element(p.elementId); let value = try required(p.value, "value")
             guard value.utf16.count <= 32000 else { throw ComputerError("invalid_arguments", "Value exceeds 32000 UTF-16 units.") }
             var writable: DarwinBoolean = false; try axCheck(AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &writable))
+            if !writable.boolValue, attribute(element, kAXRoleAttribute) as? String == kAXPopUpButtonRole {
+                let verified = try await choosePopUpOption(element, title: value, pid: pid)
+                try await Task.sleep(for: .milliseconds(200))
+                return ["kind": "action", "action": request.method, "bundleId": bundle, "dispatched": true, "verified": verified]
+            }
             guard writable.boolValue else { throw ComputerError("unsupported_action", "This element does not support setting its value; click it and use type_text instead.") }
             try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXValueAttribute as CFString, value as CFString) }
         case "click":

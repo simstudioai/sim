@@ -78,7 +78,9 @@ const TypedText = z.string().max(32_000).describe("Literal text to type into the
 const ReplacementValue = z
   .string()
   .max(32_000)
-  .describe("Replacement value for an accessibility-writable element.");
+  .describe(
+    "Replacement value for an accessibility-writable element, or the title of the option to choose in an AXPopUpButton.",
+  );
 const KeyChord = z
   .string()
   .min(1)
@@ -488,7 +490,10 @@ const ComputerUseNodeSchema = z.strictObject({
     ),
   editable: z.boolean().optional(),
   selected: z.boolean().optional().describe("The element is selected, such as a row, tab or sidebar item."),
-  expanded: z.boolean().optional().describe("Whether a disclosure row, outline item or menu button is expanded."),
+  expanded: z
+    .boolean()
+    .optional()
+    .describe("Whether a disclosure row, outline item or menu button is expanded."),
   checked: z.boolean().optional().describe("The menu item shows a check mark."),
   placeholder: z.string().max(1024).optional(),
   actions: z.array(z.string().max(128)).max(128),
