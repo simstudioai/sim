@@ -8,6 +8,8 @@ const valid = {
   ENCRYPTION_KEY: 'a'.repeat(64),
   INTERNAL_API_SECRET: 'c'.repeat(64),
   REDIS_URL: 'redis://redis:6379',
+  API_ENCRYPTION_KEY: 'd'.repeat(64),
+  CRON_SECRET: 'e'.repeat(64),
 }
 
 describe('deploymentSettingProblems', () => {
@@ -47,13 +49,13 @@ describe('deploymentSettingProblems', () => {
     ])
   })
 
-  it('does not hold an optional secret such as CRON_SECRET to the 32-character minimum', () => {
+  it('does not hold CRON_SECRET, which realtime never reads, to the 32-character minimum', () => {
     expect(deploymentSettingProblems({ ...valid, CRON_SECRET: 'short-but-working' })).toEqual([])
   })
 
-  it('leaves optional settings alone when unset', () => {
+  it('names a missing API_ENCRYPTION_KEY and CRON_SECRET', () => {
     expect(
       deploymentSettingProblems({ ...valid, API_ENCRYPTION_KEY: '', CRON_SECRET: undefined })
-    ).toEqual([])
+    ).toEqual(['API_ENCRYPTION_KEY is required', 'CRON_SECRET is required'])
   })
 })

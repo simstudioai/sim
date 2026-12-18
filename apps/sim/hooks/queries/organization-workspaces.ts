@@ -27,9 +27,11 @@ import type {
   RetiredWorkspaceReportKind,
 } from '@/lib/api/contracts/v2/retired-workspaces'
 import { deleteWorkspaceContract } from '@/lib/api/contracts/workspaces'
+import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationWorkspaceKeys } from '@/hooks/queries/utils/organization-workspace-keys'
+import { tableKeys } from '@/hooks/queries/utils/table-keys'
 import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
 import { workspaceFilesKeys } from '@/hooks/queries/utils/workspace-file-keys'
 import { workspaceKeys } from '@/hooks/queries/workspace'
@@ -181,13 +183,15 @@ export function useMoveRetiredWorkspaceItems() {
       workspaceId,
       targetWorkspaceId,
       items,
+      clearCredentials,
     }: OrganizationWorkspaceVariables & {
       targetWorkspaceId: string
       items: { kind: MovableRetiredItemKind; id: string }[]
+      clearCredentials: boolean
     }) =>
       requestJson(moveRetiredWorkspaceItemsContract, {
         params: { id: organizationId, workspaceId },
-        body: { targetWorkspaceId, items },
+        body: { targetWorkspaceId, items, clearCredentials },
       }),
     onSuccess: (_data, { workspaceId, targetWorkspaceId, items }) => {
       for (const id of [workspaceId, targetWorkspaceId]) {
@@ -198,13 +202,21 @@ export function useMoveRetiredWorkspaceItems() {
           queryClient.invalidateQueries({
             queryKey: workspaceFilesKeys.contentFile(workspaceId, id),
           })
-        } else {
+        } else if (kind === 'knowledge_base') {
           queryClient.invalidateQueries({ queryKey: knowledgeKeys.detail(id) })
         }
       }
       queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
+      if (items.some(({ kind }) => kind === 'table')) {
+        queryClient.invalidateQueries({ queryKey: tableKeys.all })
+      }
+      if (items.some(({ kind }) => kind === 'workflow')) {
+        for (const id of [workspaceId, targetWorkspaceId]) {
+          void invalidateWorkflowLists(queryClient, id)
+        }
+      }
     },
     /** A refusal can mean the report is out of date too. */
     onSettled: (_data, _error, { organizationId, workspaceId }) => {

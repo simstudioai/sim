@@ -80,3 +80,6 @@ export const MEETING_SHARE_BATCH_MAX = 50
 export const MEETING_IMPORT_SOURCE_NAMES: Record<ImportSource, string> = {
   glean: 'Glean',
 }
+
+/** Less speech than this is not worth summarizing. */
+export const MEETING_MIN_SPEECH_MS = MINUTE_MS

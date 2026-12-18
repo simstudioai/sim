@@ -59,6 +59,7 @@ export async function executeSimCli(
       parentToolCallId: context.parentToolCallId,
       userPermission: context.userPermission,
       secretActorUserId: context.secretActorUserId,
+      secretMountPolicy: context.secretMountPolicy,
       resolvedSecretTraceRegistry: context.resolvedSecretTraceRegistry,
       readOnly: context.benchmark === 'distill',
     })

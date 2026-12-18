@@ -281,7 +281,7 @@ Drains run only when a scheduler calls `GET /api/cron/run-data-drains`. Set the 
 openssl rand -hex 32
 ```
 
-Helm's `cronjobs.jobs.runDataDrains` and Docker Compose's `cron` service call it every 15 minutes when their schedulers are enabled. If neither scheduler runs, configure an external scheduler to call it every 15 minutes. The scheduler must tick at least every 15 minutes for the **Every 15 minutes** cadence; a slower schedule, including a slower Helm override, makes those drains run at the slower rate:
+The `cron` scheduler that Helm and Docker Compose run calls it every 15 minutes when it is enabled. If neither scheduler runs, configure an external scheduler to call it every 15 minutes. The scheduler must tick at least every 15 minutes for the **Every 15 minutes** cadence; a slower schedule, including a slower line in your own crontab, makes those drains run at the slower rate:
 
 ```bash
 curl --fail-with-body \
@@ -289,11 +289,11 @@ curl --fail-with-body \
   https://sim.example.com/api/cron/run-data-drains
 ```
 
-Drain runs use your deployment's [background job](/platform/self-hosting/background-jobs) setup. Verify scheduler calls and actual destination receipt after enabling the feature.
+Drain runs use your deployment's [background job](/platform/self-hosting/scaling#background-jobs) setup. Verify scheduler calls and actual destination receipt after enabling the feature.
 
 ## Related docs
 
 - [Data retention](/platform/enterprise/data-retention)
 - [Audit logs](/platform/enterprise/audit-logs)
 - [Send logs to a SIEM](/platform/enterprise/siem)
-- [Background jobs](/platform/self-hosting/background-jobs)
+- [Background jobs](/platform/self-hosting/scaling#background-jobs)

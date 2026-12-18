@@ -38,6 +38,7 @@ vi.mock('@/hooks/queries/general-settings', () => ({
 vi.mock('@/lib/telemetry/browser', () => ({ startBrowserTelemetry: start }))
 
 import { setBrowserTelemetryPreference } from '@/lib/telemetry/browser-preference'
+import { permittedAtPageStart, recordPageStartConsent } from '@/lib/telemetry/page-start-consent'
 import { BrowserTelemetry } from '@/app/_shell/providers/browser-telemetry'
 
 authClientMockFns.mockUseSession.mockImplementation(() => session)
@@ -134,6 +135,22 @@ describe('BrowserTelemetry permission boundary', () => {
     session.error = new Error('Session unavailable')
     render()
     expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('treats a settings load that failed before collection started as a refusal', () => {
+    recordPageStartConsent()
+    session.isPending = false
+    session.data = { user: { id: 'user-1' } }
+    render(false, false)
+    expect(permittedAtPageStart(false)).toBe(true)
+    settings.isError = true
+    render(false, false)
+    settings.isError = false
+    settings.data = { telemetryEnabled: true }
+    render(false, false)
+
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(permittedAtPageStart(false)).toBe(false)
   })
 
   it('keeps newer Analytics withdrawals effective across restarts without reacting to Marketing', () => {

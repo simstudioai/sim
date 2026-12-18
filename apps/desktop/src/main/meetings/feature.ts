@@ -30,6 +30,8 @@ import type { PillCommand } from '@/shared/meeting-pill'
 /** Colors the dot beside Sim's icon in the menu bar. */
 const RED_DOT = '\u001b[31m●\u001b[0m'
 const PAUSED_DOT = '○'
+/** The least time the pill tells of a recording that stopped by itself. */
+const NOTICE_MS = 60_000
 
 /** Whether a process is still there. */
 function isRunning(pid: number): boolean {
@@ -69,10 +71,13 @@ export function createMeetings(deps: MeetingsDeps) {
   const { config } = deps
   /** The person hid the pill, until there is something new to show. */
   let pillHidden = false
+  let noticeUntil = 0
   let hasAnswer = false
   let shownRecording: DesktopMeetingRecording | null = null
   let pillTimer: NodeJS.Timeout | null = null
   let stopWatchingCalls: (() => void) | null = null
+  /** The prompt a notification is up for. */
+  let notified: DesktopMeetingRecording['prompt'] = null
 
   const notifier = new MeetingNotifier({ preferences: deps.preferences })
   /** Apart from what is asked about a call or a recording, which comes and goes while one waits. */
@@ -97,7 +102,7 @@ export function createMeetings(deps: MeetingsDeps) {
       stopWatchingCalls = access ? watchAudioUse((users) => calls.update(users)) : null
       calls.recordingChanged()
       if (!access) {
-        notifier.close()
+        closeNotification()
         summaryNotifier.close()
         summaries.clear()
       }
@@ -116,12 +121,14 @@ export function createMeetings(deps: MeetingsDeps) {
   const calls = new CallWatcher({
     isRecording: () => service.isRecording(),
     simPids: () => new Set(app.getAppMetrics().map((process) => process.pid)),
-    onCall: (name) =>
+    onCall: (name) => {
+      notified = null
       notifier.show({
         title: "Looks like you're in a call. Record?",
         body: name,
         action: { label: 'Record', run: () => void record() },
-      }),
+      })
+    },
     onCallEnded: () => void service.stop('call_ended'),
     onCallQuiet: () => service.askStillRecording(),
     onCallBack: () => service.callWentOn(),
@@ -190,11 +197,12 @@ export function createMeetings(deps: MeetingsDeps) {
     const isNew =
       recording?.meetingId !== before?.meetingId || recording?.capture !== before?.capture
     // Hiding it is no reason not to hear that the recording started, or ended by itself.
-    if (isNew || (recording?.notice && recording.notice !== before?.notice)) pillHidden = false
+    const told = recording?.notice && recording.notice !== before?.notice
+    if (told) noticeUntil = Date.now() + NOTICE_MS
+    if (isNew || told) pillHidden = false
     if (recording?.prompt === 'still_recording') pillHidden = false
     if (isNew) hasAnswer = false
-    if (isNew && recording?.phase === 'recording') notifier.close()
-    if (recording?.prompt !== before?.prompt) notifyPrompt(recording?.prompt ?? null)
+    if (isNew && recording?.phase === 'recording') closeNotification()
     if (!recording) meetingWindow.close()
     showPill()
     if (isNew || recording?.phase !== before?.phase) deps.onTrayChanged()
@@ -209,7 +217,15 @@ export function createMeetings(deps: MeetingsDeps) {
     })
   }
 
+  function closeNotification(): void {
+    notified = null
+    notifier.close()
+  }
+
+  /** Tells of a recording's prompt by notification, once for as long as it stands. */
   function notifyPrompt(prompt: DesktopMeetingRecording['prompt']): void {
+    if (prompt === notified) return
+    notified = prompt
     if (prompt === 'still_recording') {
       notifier.show({
         title: 'Still recording?',
@@ -232,19 +248,23 @@ export function createMeetings(deps: MeetingsDeps) {
     if (pillTimer) clearTimeout(pillTimer)
     pillTimer = null
     const recording = service.getRecording()
-    const resumableMs = recording?.resumableUntil
-      ? Date.parse(recording.resumableUntil) - Date.now()
-      : 0
-    const over = recording?.phase === 'stopped' && resumableMs <= 0 && !recording.notice
+    const resumableAt = recording?.resumableUntil ? Date.parse(recording.resumableUntil) : 0
+    // A Stop the person pressed needs no telling once saved; one that came by itself does, for a while.
+    const shownMs = recording?.notice ? Math.max(resumableAt, noticeUntil) - Date.now() : 0
+    const over = recording?.phase === 'stopped' && shownMs <= 0
     // Something must always show that a recording is under way; the meeting window does too.
     const hidden =
       meetingWindow.visible || (pillHidden && (deps.isTrayShown() || !service.isRecording()))
-    if (!recording || over || hidden) {
+    const shown = recording && !over && !hidden ? pillView(recording, hasAnswer) : null
+    // The pill asks "Still recording?" itself while it shows the question; nothing else does.
+    const pillAsks = shown?.message?.action?.command === 'keep-recording'
+    notifyPrompt(pillAsks ? null : (recording?.prompt ?? null))
+    if (!shown) {
       pill.hide()
       return
     }
-    pill.show(pillView(recording, hasAnswer))
-    if (resumableMs > 0) pillTimer = setTimeout(showPill, resumableMs)
+    pill.show(shown)
+    if (shownMs > 0) pillTimer = setTimeout(showPill, shownMs)
   }
 
   function runPillCommand(command: PillCommand): void {
@@ -305,9 +325,7 @@ export function createMeetings(deps: MeetingsDeps) {
     if (result.ok) return
     if (result.reason !== 'recording_elsewhere') return explain(result)
     const { response } = await showShellDialog({
-      message: result.activeMeeting?.onThisDevice
-        ? "You're already recording on this Mac."
-        : "You're recording on another Mac.",
+      message: "You're recording on another Mac.",
       buttons: ['Stop that one and start here', 'Cancel'],
       defaultId: 0,
       cancelId: 1,

@@ -10,6 +10,7 @@ import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))
 const state = vi.hoisted(() => ({
   userId: '',
   meetings: true,

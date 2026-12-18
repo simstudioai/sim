@@ -1,23 +1,11 @@
 import { dbChainMockFns, hybridAuthMockFns, resetDbChainMock } from '@sim/testing'
-import {
-  workspacesUtilsMock,
-  workspacesUtilsMockFns,
-} from '@sim/testing/mocks/workspaces-utils.mock'
+import { workspacesUtilsMock } from '@sim/testing/mocks/workspaces-utils.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/workspaces/utils', () => workspacesUtilsMock)
 
 import { GET } from '@/app/api/mcp/discover/route'
-
-const { mockListAccessibleWorkspaceRowsForUser } = workspacesUtilsMockFns
-
-function workspaceRow(id: string) {
-  return {
-    workspace: { id, name: `${id} name`, archivedAt: null },
-    permissionType: 'write' as const,
-  }
-}
 
 function serverRow(
   id: string,
@@ -54,7 +42,6 @@ function authAs(auth: Record<string, unknown>) {
 describe('MCP Discover Route', () => {
   beforeEach(() => {
     resetDbChainMock()
-    mockListAccessibleWorkspaceRowsForUser.mockResolvedValue([workspaceRow('ws-1')])
   })
 
   it('hides private servers whose workspace disallows personal api keys', async () => {

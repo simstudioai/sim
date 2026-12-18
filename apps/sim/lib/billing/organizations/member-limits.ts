@@ -28,6 +28,7 @@ import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { budgetAppliesTo } from '@/lib/billing/core/budget-rule'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
+import { readSoftMemberUsage } from '@/lib/billing/core/reporting-usage-cache'
 import type { UsageQueryPeriod } from '@/lib/billing/core/usage-log'
 import { Decimal, toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import type { DbOrTx } from '@/lib/db/types'
@@ -423,79 +424,93 @@ export async function setOrgDefaultMemberUsageLimit(
  * New rows use the captured organization and period directly. Legacy rows with
  * null billing attribution may use the workspace join only after that workspace
  * was assigned to the organization. The branches are disjoint, so an attributed
- * row can never be counted again through mutable workspace ownership.
+ * row can never be counted again through mutable workspace ownership. Each branch is its own
+ * scan: the attributed one index-only over the period stamps, the legacy one over
+ * `usage_log_legacy_user_created_at_idx`, so neither reads the other's rows from the heap.
  *
  * Rows stamped with a workspace budget counted against that budget, not the member cap, so their
  * sum is subtracted (SIM-1156). Only organization-attributed rows are ever stamped, so they all
  * fall in the first branch and are subtracted exactly once. Subtracting, rather than filtering
  * the main sum on the stamp, keeps both sums index-only: the stamp is not in the main index, and
  * the stamped sum reads `usage_log_budget_member_period_idx`.
+ *
+ * An enterprise reporting window counts attributed rows only. It can run a year, and one member
+ * can write most of an organization's rows, so summing it here would read up to a year of ledger
+ * on every run a capped member starts. Its gross usage is instead the shared per-member prefix
+ * plus the member's rows since its cutoff ({@link readSoftMemberUsage}), the read the member pages
+ * show, which lags the ledger no more than the organization's own usage gate does. Until a prefix
+ * is stored (or while Redis is down) it sums the member's window exactly, as before.
  */
 export async function getOrgMemberUsageForBillingPeriod(
   organizationId: string,
   userId: string,
   billingPeriod: UsageQueryPeriod
 ): Promise<number> {
-  const periodMatch =
-    billingPeriod.source === 'reporting'
-      ? and(gte(usageLog.createdAt, billingPeriod.start), lt(usageLog.createdAt, billingPeriod.end))
-      : and(
-          eq(usageLog.billingPeriodStart, billingPeriod.start),
-          eq(usageLog.billingPeriodEnd, billingPeriod.end)
-        )
-  const budgetedCost = sql<string>`(
-    SELECT COALESCE(SUM(${usageLog.cost}), 0) FROM ${usageLog}
-    WHERE ${and(
-      eq(usageLog.billingEntityId, organizationId),
-      eq(usageLog.userId, userId),
-      periodMatch,
-      isNotNull(usageLog.budgetWorkspaceId)
-    )}
-  )`
+  const isReporting = billingPeriod.source === 'reporting'
+  const periodMatch = isReporting
+    ? and(gte(usageLog.createdAt, billingPeriod.start), lt(usageLog.createdAt, billingPeriod.end))
+    : and(
+        eq(usageLog.billingPeriodStart, billingPeriod.start),
+        eq(usageLog.billingPeriodEnd, billingPeriod.end)
+      )
+  const costSum = sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`
+  const budgetedRows = and(
+    eq(usageLog.billingEntityId, organizationId),
+    eq(usageLog.userId, userId),
+    periodMatch,
+    isNotNull(usageLog.budgetWorkspaceId)
+  )
+
+  if (isReporting) {
+    const [usage, [budgeted]] = await Promise.all([
+      readSoftMemberUsage({ type: 'organization', id: organizationId }, billingPeriod, [userId]),
+      readLedgerBounded(db, (tx) =>
+        tx.select({ cost: costSum }).from(usageLog).where(budgetedRows)
+      ),
+    ])
+    return memberCapUsage(usage.get(userId) ?? 0, budgeted?.cost ?? '0')
+  }
+
+  const legacyRows = db
+    .select({ cost: costSum })
+    .from(usageLog)
+    .innerJoin(workspace, eq(workspace.id, usageLog.workspaceId))
+    .where(
+      and(
+        eq(usageLog.userId, userId),
+        isNull(usageLog.billingEntityType),
+        isNull(usageLog.billingEntityId),
+        eq(workspace.organizationId, organizationId),
+        or(
+          isNull(workspace.organizationAssignedAt),
+          gte(usageLog.createdAt, workspace.organizationAssignedAt)
+        ),
+        gte(usageLog.createdAt, billingPeriod.start),
+        lt(usageLog.createdAt, billingPeriod.end)
+      )
+    )
   const [row] = await readLedgerBounded(db, (tx) =>
     tx
       .select({
-        cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
-        budgetedCost,
+        cost: sql<string>`${costSum} + (${legacyRows})`,
+        budgetedCost: sql<string>`(SELECT ${costSum} FROM ${usageLog} WHERE ${budgetedRows})`,
       })
       .from(usageLog)
-      .leftJoin(workspace, eq(workspace.id, usageLog.workspaceId))
       .where(
         and(
-          eq(usageLog.userId, userId),
-          ...(billingPeriod.source === 'reporting'
-            ? [
-                eq(usageLog.billingEntityType, 'organization'),
-                eq(usageLog.billingEntityId, organizationId),
-                periodMatch,
-              ]
-            : [
-                or(
-                  and(
-                    eq(usageLog.billingEntityType, 'organization'),
-                    eq(usageLog.billingEntityId, organizationId),
-                    periodMatch
-                  ),
-                  and(
-                    isNull(usageLog.billingEntityType),
-                    isNull(usageLog.billingEntityId),
-                    eq(workspace.organizationId, organizationId),
-                    or(
-                      isNull(workspace.organizationAssignedAt),
-                      gte(usageLog.createdAt, workspace.organizationAssignedAt)
-                    ),
-                    gte(usageLog.createdAt, billingPeriod.start),
-                    lt(usageLog.createdAt, billingPeriod.end)
-                  )
-                ),
-              ])
+          eq(usageLog.billingEntityType, 'organization'),
+          eq(usageLog.billingEntityId, organizationId),
+          periodMatch,
+          eq(usageLog.userId, userId)
         )
       )
   )
+  return memberCapUsage(row?.cost ?? '0', row?.budgetedCost ?? '0')
+}
 
-  return toNumber(
-    Decimal.max(0, toDecimal(row?.cost ?? '0').minus(toDecimal(row?.budgetedCost ?? '0')))
-  )
+/** A member's usage net of what counted against workspace budgets, never below zero. */
+function memberCapUsage(cost: string | number, budgetedCost: string): number {
+  return toNumber(Decimal.max(0, toDecimal(cost).minus(toDecimal(budgetedCost))))
 }
 
 /**

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { isPlainRecord } from '@sim/utils/object'
 import { projectResolvedModelInput } from '@/lib/execution/model-input-provenance'
 import {
   type AutoRoutingResult,
@@ -24,6 +25,7 @@ import {
 } from '@/executor/handlers/router/decision'
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'
 import { executeModelRequestWithFallbacks } from '@/executor/utils/model-fallback-request'
+import { prepareEvaluationFiles } from '@/executor/utils/model-files.server'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ResolvedSecretInputPath } from '@/executor/utils/resolved-secret-trace-registry'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
@@ -45,6 +47,17 @@ interface RouteDefinition {
  * Handler for Router blocks that dynamically select execution paths.
  * Supports both legacy router (block-based) and router_v2 (port-based).
  */
+/**
+ * Where a secret could have resolved into the names of the Router's files, in every shape the
+ * Files field accepts: each name of a list, the whole JSON text, or a single file's name.
+ */
+function fileNameInputPaths(files: unknown): ResolvedSecretInputPath[] {
+  if (Array.isArray(files)) return files.map((_, index) => ['files', String(index), 'name'])
+  if (typeof files === 'string') return [['files']]
+  if (isPlainRecord(files)) return [['files', 'name']]
+  return []
+}
+
 export class RouterBlockHandler implements BlockHandler {
   constructor(private pathTracker?: any) {}
 
@@ -226,10 +239,11 @@ export class RouterBlockHandler implements BlockHandler {
       ...(Array.isArray(inputs.routes)
         ? inputs.routes.map((_, index) => ['routes', String(index), 'value'] as const)
         : [['routes'] as const]),
+      ...fileNameInputPaths(inputs.files),
     ]
     const modelInputProjection = projectResolvedModelInput(
       ctx.resolvedSecretTraceRegistry,
-      { context: inputs.context, routes: inputs.routes },
+      { context: inputs.context, routes: inputs.routes, files: inputs.files },
       modelInputPaths
     )
     if (!modelInputProjection.complete) {
@@ -283,6 +297,14 @@ export class RouterBlockHandler implements BlockHandler {
 
       await validateModelProvider(ctx.userId, ctx.workspaceId, resolved.model, ctx)
       const providerId = getProviderFromModel(resolved.model)
+      const files = isDecision
+        ? await prepareEvaluationFiles(
+            ctx,
+            inputs.files,
+            resolved.model,
+            modelInputProjection.value.files
+          )
+        : undefined
 
       const providerRequest: ProviderRequest = {
         model: resolved.model,
@@ -301,6 +323,7 @@ export class RouterBlockHandler implements BlockHandler {
               evaluation: {
                 state: toDecisionState(routerConfig.context),
                 questions: buildRouteQuestion(modelRoutes),
+                ...(files && { files }),
               },
             }
           : {

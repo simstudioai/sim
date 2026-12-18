@@ -3053,7 +3053,11 @@ export async function getToolInfo(
   return {
     description: metadata.description ?? 'No description available',
     params,
-    outputs: (await loadToolOutputs())[toolName] ?? {},
+    outputs: Object.fromEntries(
+      Object.entries((await loadToolOutputs())[toolName] ?? {}).filter(
+        ([, output]) => !output.hiddenFromDisplay
+      )
+    ),
   }
 }
 

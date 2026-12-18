@@ -2179,6 +2179,30 @@ describe('native evaluation provider boundary', () => {
     }
   )
 
+  it('refuses a decision whose file holds a secret, instead of answering without it', async () => {
+    const photo = {
+      id: 'wf-photo',
+      name: 'photo.png',
+      url: '/photo',
+      size: 8,
+      type: 'image/png',
+      key: 'workspace/ws-1/photo.png',
+      base64: 'iVBORw0KGgo=',
+    }
+    mockFilterModelSafeWorkspaceFileAttachments.mockResolvedValueOnce([])
+    await expect(
+      executeProviderRequest('google', {
+        model: 'gemini-decision-2',
+        workspaceId: 'ws-1',
+        evaluation: { state: 'Delivered', questions: {}, files: [photo] },
+      })
+    ).rejects.toThrow('File "photo.png" could not be verified for model use')
+    expect(mockFilterModelSafeWorkspaceFileAttachments).toHaveBeenCalledWith([photo], {
+      workspaceId: 'ws-1',
+    })
+    expect(mockExecuteRequest).not.toHaveBeenCalled()
+  })
+
   it('resolves BYOK credentials and keeps evaluation answers without charging Sim credits', async () => {
     const evaluation = {
       state: 'Task complete',

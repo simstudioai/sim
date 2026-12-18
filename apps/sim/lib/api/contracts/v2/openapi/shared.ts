@@ -141,7 +141,7 @@ export const ERROR_RESPONSES = {
   ),
   RetiredItemsNotMovable: errorResponse(
     409,
-    'Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`), `not_found`, `already_moved`, `busy` (retry once its sync, import or indexing ends), `too_many_documents` (move fewer knowledge bases at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large`, `unchecked_content` (too much markup to find the files it displays). Without `items`, something else changed in the workspace during the move, such as a name being taken; retry the request.',
+    'Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`; when `clearable` is true, everything missing is an account that `clearCredentials` would clear), `not_found`, `already_moved`, `busy` (retry once its run, sync, import, indexing, table job or column run ends), `too_many_documents` (move fewer knowledge bases, or fewer generated documents with long version histories, at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large` (for a workflow, too many values to check what it uses), `unchecked_content` (too much markup to find the files it displays). Without `items`, something else changed in the workspace during the move, such as a name being taken; retry the request.',
     {
       message: '1 item can’t be moved',
       details: {
@@ -153,6 +153,7 @@ export const ERROR_RESPONSES = {
             name: 'report.md',
             reason: 'missing_dependency',
             missing: [{ kind: 'file', id: 'file-456', name: 'chart.png' }],
+            clearable: false,
           },
         ],
       },

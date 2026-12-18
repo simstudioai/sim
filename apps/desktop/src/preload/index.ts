@@ -30,6 +30,7 @@ import type {
   BrowserSiteInfo,
   BrowserToolbarCommand,
   ComputerUseActivity,
+  ComputerUseExecuteOptions,
   ComputerUsePermission,
   DesktopAppearanceTheme,
   DesktopCommand,
@@ -152,8 +153,11 @@ const api: SimDesktopApi = {
           setAskForApps: (ask: boolean) => ipcRenderer.invoke('computer-use:set-ask-for-apps', ask),
           listAppPermissions: () => ipcRenderer.invoke('computer-use:list-permissions'),
           revokeApp: (bundleId: string) => ipcRenderer.invoke('computer-use:revoke-app', bundleId),
-          executeTool: (toolCallId: string, params: ComputerUseWithAppCommandsInput) =>
-            ipcRenderer.invoke('computer-use:execute-tool', toolCallId, params),
+          executeTool: (
+            toolCallId: string,
+            params: ComputerUseWithAppCommandsInput,
+            options?: ComputerUseExecuteOptions
+          ) => ipcRenderer.invoke('computer-use:execute-tool', toolCallId, params, options),
           cancel: (toolCallId?: string) => ipcRenderer.invoke('computer-use:cancel', toolCallId),
           onActivity: (callback: (activity: ComputerUseActivity | null) => void) => {
             const listener = (_event: unknown, activity: ComputerUseActivity | null) =>

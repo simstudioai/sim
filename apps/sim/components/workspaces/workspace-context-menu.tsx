@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import type { Workspace } from '@/lib/api/contracts/workspaces'
+import type { WorkspaceSummary } from '@/lib/api/contracts/workspaces'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
 
 interface WorkspaceContextMenuProps
@@ -15,7 +15,7 @@ interface WorkspaceContextMenuProps
     | 'showPin'
     | 'showRename'
   > {
-  workspace?: Workspace | null
+  workspace?: WorkspaceSummary | null
   workspaceCount: number
   sessionUserId?: string
 }

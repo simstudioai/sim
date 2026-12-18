@@ -25,6 +25,7 @@ vi.hoisted(() => {
 import { markCopilotRequest } from '@/lib/api/server/routes/copilot-request'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { type ContentDeliveryGate, observeContentDelivery } from '@/lib/core/application'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { POST } from '@/app/api/v2/tools/[toolId]/execute/route'
 
 const userId = generateId()
@@ -97,7 +98,10 @@ async function execute(toolId: string, input: Record<string, unknown>, caller: C
   const context = { params: Promise.resolve({ toolId }) }
   let response: Response
   if ('copilot' in caller) {
-    markCopilotRequest(request, caller.copilot)
+    markCopilotRequest(request, {
+      ...caller.copilot,
+      secretAuthority: runSecretAuthority({ userId: caller.copilot.userId }),
+    })
     response = await observeContentDelivery(ADMIT_ALL, () => POST(request, context))
   } else {
     response = await POST(request, context)

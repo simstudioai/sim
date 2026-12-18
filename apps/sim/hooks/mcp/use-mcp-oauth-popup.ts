@@ -13,6 +13,8 @@ const logger = createLogger('useMcpOauthPopup')
 
 function reasonToMessage(reason: McpOauthCallbackReason | undefined): string {
   switch (reason) {
+    case 'provider_denied':
+      return 'Access was denied. If you didn’t cancel, ask an admin to allow it.'
     case 'provider_error':
       return 'The authorization server returned an error. Try again.'
     case 'invalid_state':

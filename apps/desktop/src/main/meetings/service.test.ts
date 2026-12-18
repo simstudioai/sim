@@ -314,6 +314,17 @@ it('says why it cannot record when nobody is signed in', async () => {
   expect(await service.record(ORG)).toEqual({ ok: false, reason: 'signed_out' })
 })
 
+it('offers recording as soon as Meetings is opened in an app Sim told no', async () => {
+  await service.signOut()
+  policy = 'forbidden'
+  launch()
+  await aWhile()
+  expect(access).toBeNull()
+  policy = { consentReminder: false }
+  expect(await service.readPolicy(ORG.organizationId)).toEqual({ canRecord: true })
+  await vi.waitFor(() => expect(access).toEqual(ORG))
+})
+
 describe('quitting', () => {
   it('keeps the last words, and sends them at the next launch', async () => {
     expect(await service.record(ORG)).toEqual({ ok: true })

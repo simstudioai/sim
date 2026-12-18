@@ -38,12 +38,17 @@ import {
 } from '@/lib/api/contracts/workspace-files'
 import { uploadWorkspaceFileSession } from '@/lib/uploads/client/session-upload'
 import {
+  type FileSampleKind,
   type FileText,
   type FileTextEncoding,
   FileTextSizeError,
   readFileText,
+  readResponseSample,
+  sampleKind,
+  TEXT_SAMPLE_BYTES,
 } from '@/lib/uploads/client/text-content'
 import type { UploadProgressEvent } from '@/lib/uploads/client/types'
+import { readZipListing, type ZipListing, ZipListingError } from '@/lib/uploads/client/zip-listing'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { extractEmbeddedFileRef, storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
 import { storageKeyOfStoredValue } from '@/lib/uploads/utils/file'
@@ -88,6 +93,8 @@ const logger = createLogger('WorkspaceFilesQuery')
 
 const WORKSPACE_FILE_CONTENT_STALE_TIME = 30 * 1000
 const WORKSPACE_FILE_BINARY_STALE_TIME = 30 * 1000
+/** A storage key's bytes never change: a content write moves the file to a new key. */
+const WORKSPACE_FILE_SAMPLE_STALE_TIME = Number.POSITIVE_INFINITY
 /** Cloud storage (S3/Blob) is env-driven and does not change at runtime. */
 const CLOUD_STORAGE_CONFIGURED_STALE_TIME = Number.POSITIVE_INFINITY
 
@@ -909,6 +916,114 @@ export function useWorkspaceFileContent(
   return {
     data: query.data?.text,
     encoding: query.data?.encoding,
+    ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
+  }
+}
+
+async function fetchSampleKind(url: string, signal?: AbortSignal): Promise<FileSampleKind> {
+  // boundary-raw-fetch: byte-range read of a file's first bytes, response is not JSON
+  const response = await fetch(url, {
+    signal,
+    cache: 'no-store',
+    headers: { Range: `bytes=0-${TEXT_SAMPLE_BYTES - 1}` },
+  })
+
+  if (response.status === 404) throw new StaleStorageKeyError()
+  if (!response.ok) {
+    throw new Error('Failed to fetch file content')
+  }
+
+  return sampleKind(await readResponseSample(response, TEXT_SAMPLE_BYTES))
+}
+
+/**
+ * What a file the viewer has no preview for is, judged from its first bytes: text, a zip archive,
+ * or other binary data. A source that ignores the range still sends only what is read before the
+ * rest is cancelled.
+ */
+export function useWorkspaceFileSampleKind(
+  workspaceId: string,
+  fileId: string,
+  key: string,
+  options?: { enabled?: boolean }
+) {
+  const source = useFileContentSource()
+  const recoverStaleKey = useStaleKeyRecovery(workspaceId, fileId)
+  const query = useQuery({
+    queryKey: workspaceFilesKeys.content(workspaceId, fileId, 'sample', key),
+    queryFn: async ({ signal }) => {
+      try {
+        return await fetchSampleKind(source.buildUrl(key, { bust: true }), signal)
+      } catch (error) {
+        recoverStaleKey(error)
+        throw error
+      }
+    },
+    enabled: !!workspaceId && !!fileId && !!key && (options?.enabled ?? true),
+    staleTime: WORKSPACE_FILE_SAMPLE_STALE_TIME,
+    retry: (failureCount, error) => failureCount < 1 && !(error instanceof StaleStorageKeyError),
+  })
+  return {
+    data: query.data,
+    ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
+  }
+}
+
+/** Fetch bytes `start` through `end` of a file, inclusive. */
+async function fetchFileRange(
+  url: string,
+  start: number,
+  end: number,
+  signal?: AbortSignal
+): Promise<Uint8Array> {
+  // boundary-raw-fetch: byte-range read of an archive's table of contents, response is not JSON
+  const response = await fetch(url, {
+    signal,
+    cache: 'no-store',
+    headers: { Range: `bytes=${start}-${end}` },
+  })
+
+  if (response.status === 404) throw new StaleStorageKeyError()
+  if (response.status !== 206) {
+    await response.body?.cancel().catch(() => {})
+    throw new Error('Failed to fetch file content')
+  }
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+/**
+ * The files of a zip archive, read from its table of contents in two byte ranges, so an archive of
+ * any size is listed without downloading it or decompressing anything.
+ */
+export function useWorkspaceZipListing(
+  workspaceId: string,
+  fileId: string,
+  key: string,
+  size: number,
+  options?: { enabled?: boolean }
+) {
+  const source = useFileContentSource()
+  const recoverStaleKey = useStaleKeyRecovery(workspaceId, fileId)
+  const query = useQuery<ZipListing>({
+    queryKey: workspaceFilesKeys.content(workspaceId, fileId, 'listing', key),
+    queryFn: async ({ signal }) => {
+      const url = source.buildUrl(key, { bust: true })
+      try {
+        return await readZipListing((start, end) => fetchFileRange(url, start, end, signal), size)
+      } catch (error) {
+        recoverStaleKey(error)
+        throw error
+      }
+    },
+    enabled: !!workspaceId && !!fileId && !!key && size > 0 && (options?.enabled ?? true),
+    staleTime: WORKSPACE_FILE_SAMPLE_STALE_TIME,
+    retry: (failureCount, error) =>
+      failureCount < 1 &&
+      !(error instanceof StaleStorageKeyError) &&
+      !(error instanceof ZipListingError),
+  })
+  return {
+    data: query.data,
     ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
   }
 }

@@ -116,6 +116,8 @@ describe('locked credential reauthorization', () => {
       'refuses a $name disabled after preflight without mutating or auditing',
       async ({ principal, field, detailCode }) => {
         queueScope(scope)
+        /** The caller's member row, locked in the transaction before it reauthorizes. */
+        queueTableRows(member, [{ id: 'membership', userId: 'person', role: 'admin' }])
         queueScope(scope)
         const updated = { ...DEFAULT_PERMISSION_GROUP_CONFIG, [field]: true }
         mocks.lock.mockImplementation(async () => {

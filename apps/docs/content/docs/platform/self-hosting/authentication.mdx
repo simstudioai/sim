@@ -1,8 +1,9 @@
 ---
-title: Authentication
-description: Configure sign-in, registration, SSO, and Sim OAuth access
+title: Sign-in and email
+description: Configure sign-in, registration, SSO, Sim OAuth access, and transactional email
 ---
 
+import { Tabs, Tab } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
 
 ## Required configuration
@@ -34,7 +35,7 @@ Email/password sign-in and signup are enabled by default. To require email verif
 EMAIL_VERIFICATION_ENABLED=true
 ```
 
-Verification is enforced only when a mail provider is configured; without one, no mail is sent (see [Email](/platform/self-hosting/email)). Test delivery before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification.
+Verification is enforced only when a mail provider is configured; without one, no mail is sent (see [Email](#email)). Test delivery before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification.
 
 ## Social login
 
@@ -56,11 +57,11 @@ DISABLE_GITHUB_AUTH=true
 DISABLE_MICROSOFT_AUTH=true
 ```
 
-Google and Microsoft share their client credentials with integrations. Register their login callback alongside the integration callbacks on the same client; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth).
+Google and Microsoft share their client credentials with integrations. Register their login callback alongside the integration callbacks on the same client; see [Integrations and Sim Search](/platform/self-hosting/integrations-oauth).
 
 ## Control registration and sign-in [#controlling-who-can-sign-up]
 
-`REGISTRATION_MODE` decides who can create an account and whether email/password and email OTP work at all:
+`REGISTRATION_MODE` decides who can create an account and whether email/password and email OTP work at all. Sign-up is open until you set it, so create your own account first, then close it (on Compose, see [Create your account and close sign-up](/platform/self-hosting/docker#close-sign-up)):
 
 | `REGISTRATION_MODE` | New accounts | Email/password and email OTP sign-in |
 | --- | --- | --- |
@@ -122,7 +123,7 @@ Or enable SSO alone:
 SSO_ENABLED=true
 ```
 
-Apply the change by recreating the containers on Compose (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`) or with `helm upgrade` on Kubernetes. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
+Apply the change with `npx sim-setup restart` on Compose (or `docker compose up -d`) or with `helm upgrade` on Kubernetes. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
 
 Most other enterprise features read settings from the organization that owns a workspace. Set `INSTANCE_ORG_NAME` to place new members in one organization, or provision organizations through the Admin API. See [SSO](/platform/enterprise/sso) and [Self-hosted enterprise features](/platform/enterprise/self-hosted) for provider setup, organization patterns, and billing-enabled behavior.
 
@@ -135,6 +136,174 @@ AUTH_TRUSTED_PROXIES=10.0.0.0/24,192.0.2.10
 ```
 
 Use your proxy addresses or CIDRs. Better Auth reads `X-Forwarded-For` from right to left, skips trusted proxies, and uses the first untrusted address for session records and IP checks. A range that also trusts client traffic defeats this boundary. See [Security](/platform/self-hosting/security).
+
+## Email [#email]
+
+Sim sends workspace invitations, email verification, password resets, and notifications through a mail provider, from a sender address that provider is authorized to send as.
+
+<Callout type="warn">
+  Without a mail provider, Sim skips delivery and reports success. It logs only the warning `Email not sent: no email service configured`, with no recipient, subject, or body. Invitations and password resets do not arrive and cannot be recovered. Email verification is enforced only when a provider is configured.
+</Callout>
+
+### Provider selection
+
+There is no provider-selection flag. Every configured, usable provider participates in this fallback order:
+
+**Resend → AWS SES → SMTP → Azure Communication Services → Gmail**
+
+The first provider handles normal traffic. Later providers are tried only after a failure. Configure a single provider or verify the sender and permissions for every fallback you enable.
+
+### Shared settings
+
+| Variable | Behavior |
+| --- | --- |
+| `FROM_EMAIL_ADDRESS` | Sender, such as `Sim <noreply@example.com>`. |
+| `EMAIL_DOMAIN` | When the sender is unset, use `noreply@EMAIL_DOMAIN`. |
+| `EMAIL_VERIFICATION_ENABLED` | Set `true` to require signup verification when a mail provider is configured. |
+
+### Configure a provider [#providers]
+
+<Tabs items={['Resend', 'AWS SES', 'SMTP', 'Azure ACS', 'Gmail']}>
+<Tab value="Resend">
+
+```bash
+RESEND_API_KEY=re_...
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Verify your sending domain and add Resend's DNS records before production delivery. See [Resend domain setup](https://resend.com/docs/dashboard/domains/introduction).
+
+</Tab>
+<Tab value="AWS SES">
+
+```bash
+AWS_SES_REGION=us-east-1
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Credentials use the AWS default provider chain: environment/shared configuration, ECS/EKS roles, EC2 instance profile, or SSO. For EKS, an IRSA role can provide `ses:SendEmail` and `ses:SendRawEmail` without static keys. Verify your sending identity and configure DKIM in the chosen SES region.
+
+<Callout type="warn">
+  New SES accounts start in a region-specific sandbox and can send only to verified recipients or the mailbox simulator. Request production access before inviting unverified recipients. See [SES sandbox restrictions](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html).
+</Callout>
+
+</Tab>
+<Tab value="SMTP">
+
+Use a reachable relay such as Postfix, SendGrid, Mailgun, Google Workspace SMTP relay, or a local test relay:
+
+```bash
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=apikey
+SMTP_PASS=...
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Set both `SMTP_USER` and `SMTP_PASS` for authenticated relays, or omit both for an unauthenticated relay. Port 465 enables implicit TLS automatically. Leave `SMTP_SECURE` unset for port 587/STARTTLS; forcing implicit TLS there prevents connection. Port 25 uses a non-implicit-TLS connection.
+
+Sim derives its EHLO hostname from `NEXT_PUBLIC_APP_URL`. If the relay needs another identity, set `SMTP_EHLO_NAME` to a fully qualified hostname it accepts.
+
+For a Google Workspace IP-authorized relay:
+
+```bash
+SMTP_HOST=smtp-relay.gmail.com
+SMTP_PORT=587
+```
+
+Configure the relay in Workspace administration to accept the deployment's public egress IP and permitted senders. This path does not require a service-account key or domain-wide delegation. If a stable IP is unavailable, consider authenticated SMTP or the Gmail API path. See [Google SMTP relay settings](https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google).
+
+</Tab>
+<Tab value="Azure ACS">
+
+```bash
+AZURE_ACS_CONNECTION_STRING=endpoint=https://...;accesskey=...
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Provision an Email Communication Service, verify its sending domain, and link that domain to the Communication Service. Use a sender from the linked domain. See [Azure's email-domain connection guide](https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/connect-email-communication-resource).
+
+</Tab>
+<Tab value="Gmail">
+
+Use a service account to impersonate a Google Workspace sender:
+
+```bash
+GMAIL_CREDENTIALS_JSON='{"type":"service_account",...}'
+GMAIL_SENDER=noreply@yourdomain.com
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+1. Enable Gmail API in the Google Cloud project.
+2. Create a service account, enable domain-wide delegation, and download its JSON key.
+3. In Workspace administration, open **Security → Access and data control → API controls → Domain-wide delegation → Add new**. Add the service account's numeric `client_id` with `https://www.googleapis.com/auth/gmail.send`.
+4. Set `GMAIL_SENDER` to the Workspace user to impersonate. See [Google service-account credentials](https://developers.google.com/workspace/guides/create-credentials).
+
+<Callout type="warn">
+  `FROM_EMAIL_ADDRESS` must match `GMAIL_SENDER` or a registered alias. Gmail can rewrite an unrecognized sender even when delivery succeeds.
+</Callout>
+
+Paid Workspace accounts currently allow up to 2,000 messages per user over a rolling 24-hour period, with lower trial and separate recipient limits. Check [Google's sending limits](https://knowledge.workspace.google.com/admin/gmail/gmail-sending-limits-in-google-workspace) before choosing this path for your volume. SMTP relay has separate limits.
+
+For a single-line JSON secret:
+
+```bash
+jq -c . service-account-key.json
+```
+
+</Tab>
+</Tabs>
+
+### Apply configuration
+
+For Compose, save provider settings in `.env` beside the Compose file, then run `npx sim-setup restart` (or `docker compose up -d`).
+
+For a source checkout, save them in `apps/sim/.env` and restart the app.
+
+#### Kubernetes
+
+Add the credentials through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores). With External Secrets, for example:
+
+```yaml
+app:
+  envDefaults:
+    FROM_EMAIL_ADDRESS: "Sim <noreply@yourdomain.com>"
+externalSecrets:
+  remoteRefs:
+    app:
+      RESEND_API_KEY: "sim/app/resend-api-key"
+```
+
+Restart the app pods once the credentials have synchronized:
+
+```bash
+kubectl rollout restart deployment/sim-app -n simstudio
+```
+
+### Verify delivery [#verifying]
+
+Invite a test member from workspace settings, confirm the message arrives, and accept it. If verification is required, also test a new account's verification message and a password reset.
+
+A skipped send logs a warning, which appears only at `LOG_LEVEL=WARN` or lower; see [Logs](/platform/self-hosting/scaling#logs).
+
+```bash
+kubectl logs -n simstudio -l app.kubernetes.io/component=app --tail=100 | grep -i mail
+```
+
+For Compose, use `docker compose logs simstudio`.
+
+### Troubleshooting
+
+| Failure | Action |
+| --- | --- |
+| `Email not sent: no email service configured` | Sim skipped delivery. Configure a usable provider. |
+| Provider error | Check that provider's credentials, sender, permissions, and quotas. Later configured providers may be tried. |
+| Provider accepted, no message | Check its delivery status, recipient filtering, SPF, DKIM, and DMARC. |
+| Gmail `unauthorized_client` or delegation denied | Match the JSON `client_id` to the Workspace delegation entry and confirm the exact `gmail.send` scope and impersonated user. |
+| Sender rejected or rewritten | Match the verified sender/domain; for Gmail, use the impersonated sender or its registered alias. |
+| SES rejects an unverified recipient | Request production access in the configured region. |
+| SMTP connection fails | Check host/port, reachability, matching username/password, and implicit TLS versus STARTTLS. |
+| SMTP rejects EHLO, such as `421-4.7.0` | Set `SMTP_EHLO_NAME` to a dotted hostname accepted by the relay. By default, Sim derives the name from `NEXT_PUBLIC_APP_URL`. |
 
 ## Sign in with Sim
 
@@ -196,10 +365,9 @@ Requests use a shared anonymous session.
 
 ## Verify authentication
 
-Test each enabled login method at the public origin. If verification is required, create a test account and confirm the message arrives and verification succeeds. For the rest, see [Verify your install](/platform/self-hosting/verify).
+Test each enabled login method at the public origin. If verification is required, create a test account and confirm the message arrives and verification succeeds. For the rest, see [Go to production](/platform/self-hosting/production).
 
 ## Related docs
 
-- [Email](/platform/self-hosting/email)
-- [Integrations and OAuth](/platform/self-hosting/integrations-oauth)
+- [Integrations and Sim Search](/platform/self-hosting/integrations-oauth)
 - [Verified domains](/platform/enterprise/verified-domains)

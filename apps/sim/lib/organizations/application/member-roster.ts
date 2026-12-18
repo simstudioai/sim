@@ -78,6 +78,7 @@ export const readOrganizationRoster: OperationUseCase<
       email: row.userEmail,
       image: row.userImage,
       suspendedAt: row.userSuspendedAt?.toISOString() ?? null,
+      isTeamWorkspaceAdmin: isOrgAdminRole(row.role),
       workspaces: [] as RosterWorkspaceAccess[],
     }))
 
@@ -155,32 +156,18 @@ export const readOrganizationRoster: OperationUseCase<
 
     const directoryManagedIds = await listDirectoryManagedMemberIds(organizationId)
 
+    /**
+     * An admin's team-workspace access is carried once, on `workspaces[].team`, rather than copied
+     * into every admin entry; their own list keeps only what the role does not give them.
+     */
     const membersWithWorkspaceAccess = members.map((rosterMember) => {
-      const isOrgAdmin = isOrgAdminRole(rosterMember.role)
+      const access = permissionsByUser.get(rosterMember.userId) ?? []
       return {
         ...rosterMember,
         isRoleDirectoryManaged: directoryManagedIds.has(rosterMember.userId),
-        workspaces: isOrgAdmin
-          ? [
-              ...orgWorkspaces.map((ws) => ({
-                workspaceId: ws.id,
-                workspaceName: ws.name,
-                permission: 'admin' as const,
-                /**
-                 * Owner wins over the derived organization grant, matching
-                 * `getUsersWithPermissions` — otherwise the same person reads as
-                 * `owner` in the teammates list and `org-admin` here.
-                 */
-                roleSource:
-                  ws.ownerId === rosterMember.userId ? ('owner' as const) : ('org-admin' as const),
-                isBilledAccount: ws.billedAccountUserId === rosterMember.userId,
-              })),
-              /** Their own member workspace, and any other they were granted outright. */
-              ...(permissionsByUser.get(rosterMember.userId) ?? []).filter(
-                (access) => !teamWorkspaceIds.has(access.workspaceId)
-              ),
-            ]
-          : (permissionsByUser.get(rosterMember.userId) ?? []),
+        workspaces: rosterMember.isTeamWorkspaceAdmin
+          ? access.filter((entry) => !teamWorkspaceIds.has(entry.workspaceId))
+          : access,
       }
     })
 
@@ -339,7 +326,11 @@ export const readOrganizationRoster: OperationUseCase<
       members: rosterMembers,
       pendingInvitations,
       workspaces: [
-        ...orgWorkspaces.map((ws) => ({ id: ws.id, name: ws.name })),
+        ...orgWorkspaces.map((ws) => ({
+          id: ws.id,
+          name: ws.name,
+          team: { ownerId: ws.ownerId, billedAccountUserId: ws.billedAccountUserId },
+        })),
         ...[...sharedWorkspaces].map(([id, name]) => ({ id, name })),
       ],
     } satisfies OrganizationRoster

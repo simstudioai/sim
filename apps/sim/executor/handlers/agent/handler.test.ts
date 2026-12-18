@@ -395,6 +395,113 @@ describe('AgentBlockHandler', () => {
       }
     )
 
+    describe('with files', () => {
+      const receipt = {
+        id: 'receipt',
+        name: 'receipt.pdf',
+        url: '/files/receipt.pdf',
+        size: 8,
+        type: 'application/pdf',
+        key: 'workspace/test-workspace/receipt.pdf',
+        base64: 'Zm9yZ2Vk',
+      }
+      const stored = 'JVBERi0xLjQ='
+      const source = {
+        fileId: 'source',
+        key: 'workspace/test-workspace/source.csv',
+        context: 'workspace' as const,
+      }
+      const hydrate = (generatedFrom?: typeof source) =>
+        vi
+          .spyOn(userFileBase64, 'hydrateUserFilesWithBase64')
+          .mockImplementation(async (value, options) => {
+            const files = value as (typeof receipt)[]
+            for (const file of files) {
+              if (generatedFrom) await options.onServableFileContributors?.(file, [generatedFrom])
+            }
+            return files.map((file) => ({ ...file, base64: stored })) as typeof value
+          })
+
+      it('sends a decision model that reads files their bytes from storage beside the state', async () => {
+        const read = hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [receipt],
+        })
+        expect(mockExecuteProviderRequest.mock.calls[0][1].evaluation).toEqual({
+          state: 'Task complete',
+          questions,
+          files: [expect.objectContaining({ key: receipt.key, base64: stored })],
+        })
+        expect(read.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ key: receipt.key, base64: undefined }),
+        ])
+      })
+
+      it('shows a file name resolved from a secret as its placeholder', async () => {
+        const registry = new ResolvedSecretTraceRegistry([
+          { name: 'PRIVATE_TEXT', plaintext: 'private value', encryptedValue: 'encrypted' },
+        ])
+        const path = ['files', '0', 'name']
+        registry.recordResolvedAtInputPath('PRIVATE_TEXT', 'private value', path)
+        registry.recordResolvedInputProjection(path, 'private value', '{{PRIVATE_TEXT}}')
+        mockContext.resolvedSecretTraceRegistry = registry
+        hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [{ ...receipt, name: 'private value' }],
+        })
+        const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
+        expect(JSON.stringify(evaluation)).not.toContain('private value')
+        expect(evaluation.files[0].name).toBe('{{PRIVATE_TEXT}}')
+      })
+
+      it('reads a generated PDF whose whole name is a secret, passing on only the placeholder', async () => {
+        const registry = new ResolvedSecretTraceRegistry([
+          { name: 'REPORT_NAME', plaintext: 'q4-report.pdf', encryptedValue: 'encrypted' },
+        ])
+        const path = ['files', '0', 'name']
+        registry.recordResolvedAtInputPath('REPORT_NAME', 'q4-report.pdf', path)
+        registry.recordResolvedInputProjection(path, 'q4-report.pdf', '{{REPORT_NAME}}')
+        mockContext.resolvedSecretTraceRegistry = registry
+        const read = hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [{ ...receipt, name: 'q4-report.pdf', type: 'text/x-pdflibjs' }],
+        })
+        expect(read.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ name: '{{REPORT_NAME}}.pdf', type: 'text/x-pdflibjs' }),
+        ])
+        expect(JSON.stringify(read.mock.calls)).not.toContain('q4-report')
+        const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
+        expect(JSON.stringify(evaluation)).not.toContain('q4-report')
+        expect(evaluation.files[0]).toMatchObject({
+          name: '{{REPORT_NAME}}.pdf',
+          type: 'application/pdf',
+        })
+      })
+
+      it('fails instead of deciding without a file that holds a secret', async () => {
+        hydrate(source)
+        mockImportWorkspaceFileSecretProvenanceForModelView.mockResolvedValueOnce(false)
+        mockGetProviderFromModel.mockReturnValue('google')
+        await expect(
+          handler.execute(mockContext, mockBlock, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [receipt],
+          })
+        ).rejects.toThrow('could not be verified for model use')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+    })
+
     it('refuses an evaluation model as a conversational fallback, without retry, before executing the primary', async () => {
       await expect(
         handler.execute(mockContext, mockBlock, {

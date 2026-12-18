@@ -13,7 +13,8 @@ interface FakePerson {
   email: string
   name?: string
   organizer?: boolean
-  room?: boolean
+  /** A room, or one typed in among the people, which Outlook then sends as one of them. */
+  room?: boolean | 'typed'
 }
 
 /** An event in neither provider's shape, for either to send in its own. */
@@ -27,10 +28,13 @@ export interface FakeEvent {
   description?: string
   people?: FakePerson[]
   /** What the calendar's owner answered. */
-  answer?: 'accepted' | 'declined'
+  answer?: 'accepted' | 'declined' | 'tentative'
   cancelled?: boolean
   allDay?: boolean
 }
+
+/** The address Outlook names the owner of every fake calendar by. */
+export const OUTLOOK_OWNER = 'owner@outlook.test'
 
 export interface FakeCalendar {
   id: string
@@ -102,7 +106,9 @@ function googleEvent(event: FakeEvent, calendarId: string) {
     ...(event.title === undefined ? {} : { summary: event.title }),
     ...(event.description === undefined ? {} : { description: event.description }),
     creator: { email: calendarId, self: true },
-    organizer: { email: people.find(({ organizer }) => organizer)?.email ?? calendarId },
+    organizer: people.some(({ organizer }) => organizer)
+      ? { email: people.find(({ organizer }) => organizer)?.email }
+      : { email: calendarId, self: true },
     start: time(event.startsAt),
     end: time(endOf(event)),
     ...(event.seriesId
@@ -128,7 +134,7 @@ function googleEvent(event: FakeEvent, calendarId: string) {
   }
 }
 
-function microsoftEvent(event: FakeEvent, calendarId: string) {
+function microsoftEvent(event: FakeEvent) {
   const time = (at: Date) => ({ dateTime: at.toISOString().replace('Z', '0000'), timeZone: 'UTC' })
   const people = event.people ?? []
   const organizer = people.find((person) => person.organizer)
@@ -145,17 +151,27 @@ function microsoftEvent(event: FakeEvent, calendarId: string) {
       ? `040000008200E00074C5B7101A82E008${event.id}${event.startsAt.getTime()}`
       : (event.iCalUid ?? `040000008200E00074C5B7101A82E008${event.id}`),
     responseStatus: {
-      response: event.answer ?? (organizer ? 'notResponded' : 'organizer'),
+      response:
+        event.answer === 'tentative'
+          ? 'tentativelyAccepted'
+          : (event.answer ?? (organizer ? 'notResponded' : 'organizer')),
       time: '0001-01-01T00:00:00Z',
     },
     body: { contentType: 'text', content: event.description ?? '' },
     start: time(event.startsAt),
     end: time(endOf(event)),
-    organizer: { emailAddress: address(organizer ?? { email: calendarId }) },
+    organizer: { emailAddress: address(organizer ?? { email: OUTLOOK_OWNER }) },
+    locations: people
+      .filter(({ room }) => room)
+      .map(({ email, name }) => ({
+        displayName: name ?? email,
+        locationType: 'conferenceRoom',
+        locationEmailAddress: email,
+      })),
     attendees: people
       .filter((person) => !person.organizer)
       .map((person) => ({
-        type: person.room ? 'resource' : 'required',
+        type: person.room === true ? 'resource' : 'required',
         status: { response: 'none', time: '0001-01-01T00:00:00Z' },
         emailAddress: address(person),
       })),
@@ -201,7 +217,8 @@ export function fakeCalendarProviders() {
   }
 
   function answerMicrosoft(url: URL, calendar: FakeCalendar): Response {
-    if (url.pathname === '/v1.0/me/calendar') return jsonResponse({ id: calendar.id })
+    if (url.pathname === '/v1.0/me/calendar')
+      return jsonResponse({ id: calendar.id, owner: { name: 'Owner', address: OUTLOOK_OWNER } })
     if (url.pathname !== '/v1.0/me/calendarView')
       return jsonResponse({ error: { code: 'ErrorItemNotFound', message: 'Not found' } }, 404)
     const query = url.searchParams
@@ -213,7 +230,7 @@ export function fakeCalendarProviders() {
     const next = new URL(url)
     next.searchParams.set('$skip', String(end))
     return jsonResponse({
-      value: found.slice(start, end).map((event) => microsoftEvent(event, calendar.id)),
+      value: found.slice(start, end).map((event) => microsoftEvent(event)),
       ...(calendar.nextLink || end < found.length
         ? { '@odata.nextLink': calendar.nextLink ?? next.href }
         : {}),

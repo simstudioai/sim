@@ -63,6 +63,7 @@ vi.mock('@/lib/uploads/contexts/workspace/file-manager', () => workspaceFileMana
 
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import {
   cancelTableImportUseCase,
@@ -262,7 +263,7 @@ describe('table import application use cases', () => {
       { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
       'sim:tables'
     )
-    markCopilotWorkspaceInvocation(delegated)
+    markCopilotWorkspaceInvocation(delegated, NO_SECRET_AUTHORITY)
     mocks.resolveWorkspaceContext.mockResolvedValue({
       ...workspaceContext,
       allowPersonalApiKeys: false,

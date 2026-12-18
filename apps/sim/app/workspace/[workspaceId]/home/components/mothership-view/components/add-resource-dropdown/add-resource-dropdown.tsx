@@ -29,10 +29,7 @@ import {
   TERMINAL_LAUNCHER_ID,
   useAvailableResources,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/available-resources'
-import {
-  mergeOrganizationResourceInventories,
-  OrganizationResourceInventory,
-} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/organization-resource-inventory'
+import { useOrganizationResources } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/organization-resources'
 import {
   buildResourceFolderTree,
   isServerMatchFor,
@@ -48,7 +45,7 @@ import type {
   MothershipResource,
   MothershipResourceType,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useOrderedWorkspacesQuery, type Workspace } from '@/hooks/queries/workspace'
+import { useOrderedWorkspacesQuery, type WorkspaceSummary } from '@/hooks/queries/workspace'
 
 export interface AddResourceDropdownProps {
   workspaceId?: string
@@ -464,7 +461,7 @@ function WorkspaceResourceMenuContent({
 }
 
 interface WorkspaceResourceSubmenuProps {
-  workspace: Pick<Workspace, 'id' | 'name' | 'logoUrl'>
+  workspace: Pick<WorkspaceSummary, 'id' | 'name' | 'logoUrl'>
   /** Must be referentially stable (a module constant) — it keys the group memo. */
   excludeTypes?: readonly MothershipResourceType[]
   selectFolders?: boolean
@@ -473,7 +470,7 @@ interface WorkspaceResourceSubmenuProps {
    * Offers the workspace itself as the first entry, the way a folder submenu
    * offers its folder, for pickers that can attach a whole workspace.
    */
-  onSelectWorkspace?: (workspace: Pick<Workspace, 'id' | 'name'>) => void
+  onSelectWorkspace?: (workspace: Pick<WorkspaceSummary, 'id' | 'name'>) => void
   subContentClassName?: string
 }
 
@@ -541,14 +538,12 @@ export function AddResourceDropdown({
     () => [...(excludeTypes ?? []), ...WORKSPACE_FLYOUT_EXCLUDED_TYPES],
     [excludeTypes]
   )
-  const [inventories, setInventories] = useState<Record<string, AvailableResources>>({})
   const [organizationSearch, setOrganizationSearch] = useState('')
-  const receiveInventory = useCallback((workspaceId: string, inventory: AvailableResources) => {
-    setInventories((current) =>
-      current[workspaceId] === inventory ? current : { ...current, [workspaceId]: inventory }
-    )
-  }, [])
-  const organizationInventory = mergeOrganizationResourceInventories(workspaces, inventories)
+  /** Browsing opens one workspace's submenu at a time; only a typed search reads them all. */
+  const organizationResources = useOrganizationResources(organizationId ?? '', organizationSearch, {
+    enabled: open && !suppliedWorkspaceId && organizationSearch.trim() !== '',
+    excludeTypes,
+  })
   const contentRef = useRef<HTMLDivElement>(null)
   const { groups } = useAvailableResources('', {
     enabled: open && !suppliedWorkspaceId,
@@ -595,16 +590,6 @@ export function AddResourceDropdown({
 
   return (
     <DropdownMenu open={open} onOpenChange={handleOpenChange} modal={false}>
-      {open &&
-        organizationId &&
-        workspaces.map((workspace) => (
-          <OrganizationResourceInventory
-            key={workspace.id}
-            workspaceId={workspace.id}
-            fileSearch={organizationSearch}
-            onChange={receiveInventory}
-          />
-        ))}
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <DropdownMenuTrigger asChild>
@@ -633,13 +618,8 @@ export function AddResourceDropdown({
           />
         ) : (
           <ResourceMenuSearch
-            groups={[
-              ...organizationInventory.groups.filter(
-                (group) => !excludeTypes?.includes(group.type)
-              ),
-              ...nativeGroups,
-            ]}
-            isHydrating={organizationInventory.isHydrating}
+            groups={[...organizationResources.groups, ...nativeGroups]}
+            isHydrating={organizationResources.isHydrating}
             search={organizationSearch}
             onSearchChange={setOrganizationSearch}
             onSelect={select}

@@ -66,8 +66,9 @@ type PermissionGroupEnforcement =
  *   Setting it on any other group changes nothing at all.
  * - `workspace-or-organization`: both, on different paths — a workspace-scoped
  *   act reads this group, and the same capability's account-level path
- *   (minting a key, an organization-wide invitation) falls back to the default
- *   group.
+ *   (approving a CLI sign-in, an organization-wide invitation) falls back to
+ *   the default group. API Keys' account-level path, creating a personal key,
+ *   also counts groups naming the person (`resolvePersonalKeyAccess`).
  *
  * Declared because the editor renders every key on every group, and two of them
  * are read from one group no matter which is open. That was disclosed only in a
@@ -331,7 +332,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-api-keys',
     label: 'API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from viewing, creating, or revoking workspace API keys.',
+    hint: 'Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys.',
   }),
   hideInboxTab: booleanRestriction('capability', {
     scope: 'workspace',
@@ -616,8 +617,8 @@ export const PERMISSION_GROUP_FIELDS = {
     hint: "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim.",
   }),
   /**
-   * The one key that gives access rather than withholding it. Read by `resolveSearchApiAccess`, across
-   * every group that names the person.
+   * A grant rather than a restriction: off unless a group turns it on. Read by
+   * `resolvePersonalKeyAccess`, across every group that names the person.
    */
   allowSearchApi: {
     kind: 'grant',

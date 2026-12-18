@@ -3,6 +3,7 @@ import path from 'node:path'
 import {
   deploymentSettingKeys,
   isGeneratedSetting,
+  isLengthCheckedSecret,
 } from '@sim/deployment-config/deployment-settings'
 import {
   type EnvCapabilityValues,
@@ -12,6 +13,7 @@ import { isHexEncryptionKey } from '@sim/security/encryption'
 import { generateRandomHex } from '@sim/utils/random'
 import { writeTextFileAtomic } from './atomic-file'
 import { SETUP_CONTEXT } from './context'
+import { SetupError } from './errors'
 
 export const ROOT = SETUP_CONTEXT.root
 
@@ -41,6 +43,28 @@ const SECRET_KEY_SET: ReadonlySet<string> = new Set(SECRET_KEYS)
 /** Whether setup generates `key` as a random value. */
 export function isSecretKey(key: string): boolean {
   return SECRET_KEY_SET.has(key)
+}
+
+/**
+ * Required secrets an existing install may lack, because the production Compose file began
+ * requiring them after it was created. Each is safe to create for an install with data:
+ * `CRON_SECRET` only authenticates the scheduler, and API keys stored before
+ * `API_ENCRYPTION_KEY` was set stay readable. `docker-compose.local.yml` leaves both optional;
+ * keep this list in step with which of them it requires.
+ */
+export const LATE_REQUIRED_SECRET_KEYS: readonly string[] = ['API_ENCRYPTION_KEY', 'CRON_SECRET']
+
+/**
+ * Refuses a key exported empty in this shell: Compose reads it over `.env`, and an empty value
+ * counts as unset there, so whatever setup writes to `.env` for it would not apply.
+ */
+export function rejectEmptyExports(keys: readonly string[]): void {
+  const empty = keys.find((key) => process.env[key] === '')
+  if (!empty) return
+  throw new SetupError(
+    `${empty} is exported but empty in this shell, and Compose reads it over .env.`,
+    [`run unset ${empty}, then try again`]
+  )
 }
 
 /** Keys whose value must parse as a URL. */
@@ -289,12 +313,9 @@ export const HEX_SECRET_KEYS: ReadonlySet<string> = new Set<string>(
   deploymentSettingKeys((setting) => setting.kind === 'hexKey')
 )
 
-/**
- * Secrets the app holds to 32 characters: only the required ones (`deploymentSettingProblems` in
- * the app). An optional one such as `CRON_SECRET` works at any length.
- */
+/** Secrets the app and realtime hold to 32 characters; `CRON_SECRET` works at any length. */
 const LENGTH_CHECKED_SECRET_KEYS: ReadonlySet<string> = new Set<string>(
-  deploymentSettingKeys((setting) => setting.kind === 'secret' && setting.required)
+  deploymentSettingKeys(isLengthCheckedSecret)
 )
 
 /** Whether the app accepts `value` for the generated secret `key`. */

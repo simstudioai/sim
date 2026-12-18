@@ -8,6 +8,7 @@ import LoginForm from '@/app/(auth)/login/login-form'
 
 export const metadata: Metadata = {
   title: 'Log In',
+  referrer: 'no-referrer',
 }
 
 export const dynamic = 'force-dynamic'

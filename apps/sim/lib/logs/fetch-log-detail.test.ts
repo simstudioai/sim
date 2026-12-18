@@ -184,4 +184,57 @@ describe('readLogDetail', () => {
       expect(span).toMatchObject({ id: 'span-1', name: 'Agent 1' })
     })
   })
+
+  describe('an outline read', () => {
+    const STORED_EXECUTION_DATA = {
+      finalOutput: { answer: 'done' },
+      traceSpans: [{ id: 'span-block', name: 'Custom block', type: 'workflow' }],
+    }
+
+    beforeEach(() => {
+      queueTableRows(usageLog, [])
+      mockMaterializeExecutionData.mockResolvedValue(structuredClone(STORED_EXECUTION_DATA))
+    })
+
+    function read(outlineTraceSpans: boolean) {
+      queueWorkflowLogRow()
+      return readLogDetail({
+        viewerUserId: 'user-1',
+        workspaceId: 'workspace-1',
+        lookupColumn: 'id',
+        lookupValue: 'log-1',
+        hideCostInfo: false,
+        outlineTraceSpans,
+      })
+    }
+
+    it('reads the run and its joined child runs as outlines, and says so', async () => {
+      const result = await read(true)
+
+      expect(() => workflowLogDetailSchema.parse(result)).not.toThrow()
+      expect(mockMaterializeExecutionData).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        {
+          omitTraceSpanContent: true,
+        }
+      )
+      expect(mocks.hydrateChildTraces).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ omitTraceSpanContent: true })
+      )
+      expect(result?.executionData.traceSpanContentOmitted).toBe(true)
+      expect(result?.executionData.finalOutput).toEqual({ answer: 'done' })
+    })
+
+    it('is opt-in: a default read asks for every span whole', async () => {
+      const result = await read(false)
+
+      expect(result?.executionData).not.toHaveProperty('traceSpanContentOmitted')
+      expect(mocks.hydrateChildTraces).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ omitTraceSpanContent: false })
+      )
+    })
+  })
 })

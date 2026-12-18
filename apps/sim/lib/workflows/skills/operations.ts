@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
-import { skill, skillMember } from '@sim/db/schema'
+import { skill, skillMember, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
-import { and, type Column, desc, eq, ne } from 'drizzle-orm'
+import { and, asc, type Column, desc, eq, inArray, ne } from 'drizzle-orm'
 import { type ListSortOrder, listOrderBy, searchFilter } from '@/lib/api/list-query'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getEditableSkillIds } from '@/lib/skills/access'
@@ -216,6 +216,25 @@ export async function listSkillSummariesPage(params: {
     offset,
     limit,
   }
+}
+
+/**
+ * The user-defined skills of `workspaceIds`, name and workspace only, for a picker that lists them
+ * across workspaces. Built-ins are code-only and never stored, so none appear.
+ */
+export async function listSkillNamesInWorkspaces(workspaceIds: readonly string[]) {
+  if (workspaceIds.length === 0) return []
+  return db
+    .select({
+      id: skill.id,
+      name: skill.name,
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+    })
+    .from(skill)
+    .innerJoin(workspace, eq(workspace.id, skill.workspaceId))
+    .where(inArray(skill.workspaceId, [...workspaceIds]))
+    .orderBy(asc(skill.name), asc(skill.id))
 }
 
 /** A skill row tagged with whether the caller can edit it (always false on builtins). */

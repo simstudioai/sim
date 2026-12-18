@@ -68,6 +68,17 @@ const validateEmailField = (emailValue: string): string[] => {
   return errors
 }
 
+/**
+ * The desktop app cancels the navigation to the provider URL and restarts the sign-in in the system
+ * browser, with the email prefilled from that URL's `login_hint`. Better Auth sets the hint only for
+ * OIDC, so a SAML URL gets it here. It is appended as text because a signed SAML request covers the
+ * exact encoding of its query.
+ */
+function withDesktopLoginHint(url: string, email: string): string {
+  if (!isDesktopApp() || new URL(url).searchParams.has('login_hint')) return url
+  return `${url}&login_hint=${encodeURIComponent(email)}`
+}
+
 interface SSOFormProps {
   /** `REGISTRATION_MODE` closes self-serve registration. Hides the signup cross-link, which `/signup` blocks. */
   registrationDisabled: boolean
@@ -178,6 +189,12 @@ function SSOFormContent({
           callbackUrl: safeCallbackUrl,
           providerId: testProviderId,
         }),
+        fetchOptions: {
+          /** Runs before the client's own success hook, which navigates to `data.url`. */
+          onSuccess: ({ data }) => {
+            if (data?.url) data.url = withDesktopLoginHint(data.url, emailValue)
+          },
+        },
       })
 
       if (!result || result.error) {

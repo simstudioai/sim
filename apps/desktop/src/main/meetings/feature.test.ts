@@ -301,15 +301,12 @@ describe('recording', () => {
     expect(dialogs.shown).toEqual(["Can't reach Sim. Check your connection and try again."])
   })
 
-  it.each([
-    [false, "You're recording on another Mac."],
-    [true, "You're already recording on this Mac."],
-  ])('asks before ending a recording in the way (on this Mac: %s)', async (onThisDevice, asked) => {
+  it('asks before ending a recording on another Mac', async () => {
     allow(true)
-    const inTheWay = { id: 'm', title: 'Standup', startedAt: RECORDING.startedAt, onThisDevice }
+    const inTheWay = { id: 'm', title: 'Standup', startedAt: RECORDING.startedAt }
     fake.answers = [{ ok: false, reason: 'recording_elsewhere', activeMeeting: inTheWay }]
     await press()
-    expect(dialogs.shown).toEqual([asked])
+    expect(dialogs.shown).toEqual(["You're recording on another Mac."])
     expect(fake.calls).toEqual(['record in org-1'])
 
     fake.answers = [{ ok: false, reason: 'recording_elsewhere', activeMeeting: inTheWay }]
@@ -383,11 +380,33 @@ describe('the pill', () => {
     expect(pill.visible).toBe(false)
   })
 
-  it('goes once a stopped meeting can no longer be resumed', () => {
+  it('goes once what the person stopped is saved, leaving Resume in the menu bar', () => {
     allow(true)
-    show({ phase: 'stopped', resumableUntil: new Date(Date.now() + 60_000).toISOString() })
+    show({})
+    show({ phase: 'saving', cannotSave: true })
     expect(pill.visible).toBe(true)
-    vi.advanceTimersByTime(60_000)
+    show({ phase: 'stopped', resumableUntil: new Date(Date.now() + 60_000).toISOString() })
+    expect(pill.visible).toBe(false)
+    expect(trayLabels()).toContain('Resume Recording')
+  })
+
+  it('tells of a recording that stopped by itself until it can no longer be resumed', () => {
+    allow(true)
+    const resumableUntil = new Date(Date.now() + 30 * 60_000).toISOString()
+    show({ phase: 'stopped', notice: 'call_ended', resumableUntil })
+    vi.advanceTimersByTime(30 * 60_000 - 1)
+    expect(pill.visible).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(pill.visible).toBe(false)
+  })
+
+  it('tells for a minute of a recording that stopped by itself for good', () => {
+    allow(true)
+    show({})
+    show({ phase: 'stopped', notice: 'deleted' })
+    vi.advanceTimersByTime(60_000 - 1)
+    expect(pill.visible).toBe(true)
+    vi.advanceTimersByTime(1)
     expect(pill.visible).toBe(false)
   })
 })
@@ -417,6 +436,26 @@ describe('calls', () => {
     microphone.onChange?.([])
     vi.advanceTimersByTime(60_000)
     expect(fake.calls).toEqual(['ask', 'keepRecording'])
+  })
+
+  const titles = () => notifications.map(({ title }) => title)
+
+  it('asks whether it is still recording by notification, once, only while the pill is not asking', () => {
+    allow(true)
+    show({})
+    show({ prompt: 'still_recording' })
+    expect([titles(), pill.visible]).toEqual([[], true])
+    show({ prompt: 'still_recording', cannotSave: true, unsentLines: 3 })
+    show({ prompt: 'still_recording', cannotSave: true, unsentLines: 4 })
+    expect(titles()).toEqual(['Still recording?'])
+  })
+
+  it('asks whether it is still recording by notification while the meeting window is open', () => {
+    allow(true)
+    show({})
+    meetings.openWindow()
+    show({ prompt: 'still_recording' })
+    expect(titles()).toEqual(['Still recording?'])
   })
 
   it('stops the recording when the call is over', () => {

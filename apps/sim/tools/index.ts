@@ -1,3 +1,5 @@
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { createLogger } from '@sim/logger'
 import { isLoopbackIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
@@ -1251,6 +1253,7 @@ import { normalizeToolId } from '@/tools/normalize'
  * Next.js 16 has a default middleware/proxy body limit of 10MB.
  */
 const MAX_REQUEST_BODY_SIZE_BYTES = 10 * 1024 * 1024 // 10MB
+const gzipAsync = promisify(gzip)
 
 /**
  * User-friendly error message for body size limit exceeded
@@ -3419,6 +3422,10 @@ async function executeToolRequest(
     }
 
     validateRequestBodySize(requestParams.body)
+    const wireBody =
+      requestParams.body && requestParams.bodyEncoding === 'gzip'
+        ? await gzipAsync(requestParams.body)
+        : requestParams.body
 
     const headersRecord: Record<string, string> = {}
     headers.forEach((value, key) => {
@@ -3459,7 +3466,7 @@ async function executeToolRequest(
           profile: 'requestTarget',
           method: requestParams.method,
           headers: headersRecord,
-          body: requestParams.body ?? undefined,
+          body: wireBody ?? undefined,
           timeout: requestParams.timeout,
           maxResponseBytes,
           signal,

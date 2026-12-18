@@ -92,7 +92,7 @@ Saved-key precedence is resolved separately for each provider:
 
 On Sim Cloud, for Vercel AI Gateway, Fireworks, Together AI, Baseten, Mistral, Nebius, MiniMax, Alibaba Cloud, Ollama Cloud, Thinking Machines, and Kie models, a saved key is enough: the Agent block's **API Key** field can stay empty, and a key entered there is used only when no saved key applies.
 
-On self-hosted Sim, keys are saved per workspace and serve Agent and other model blocks and knowledge bases. A saved key is enough for every model provider on the page, and is used instead of a key entered in a block. Tools need their key in the block, and so does the Knowledge block's reranker unless the server has a Cohere key. Chat's own models never run on a saved key; they are configured on the [Chat service](/platform/self-hosting/chat).
+On self-hosted Sim, keys are saved per workspace and serve Agent and other model blocks and knowledge bases. A saved key is enough for every model provider on the page, and is used instead of a key entered in a block. Tools need their key in the block, and so does the Knowledge block's reranker unless the server has a Cohere key. Chat's own models never run on a saved key; they are configured on the Mothership. See [Models, Chat, and knowledge bases](/platform/self-hosting/chat).
 
 A workspace OpenAI key does not override the organization's Anthropic key. The settings page marks inherited providers so you can inspect inheritance before adding an override. While a workspace has keys for a provider, Sim never falls back to the organization's key for that provider, even if a workspace key can't be used.
 

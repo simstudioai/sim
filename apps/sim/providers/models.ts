@@ -1281,7 +1281,12 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           tiers: [{ aboveInputTokens: 272000, input: 0.2, cachedInput: 0.02, output: 0 }],
           updatedAt: '2026-12-17',
         },
-        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        capabilities: {
+          evaluation: true,
+          memory: false,
+          inputs: ['image'],
+          toolUsageControl: false,
+        },
         contextWindow: 1050000,
         releaseDate: '2026-10-06',
       },
@@ -2988,7 +2993,12 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         id: 'gemini-decision-2',
         pricing: { input: 0.1, output: 0, updatedAt: '2026-12-17' },
-        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        capabilities: {
+          evaluation: true,
+          memory: false,
+          inputs: ['image', 'document'],
+          toolUsageControl: false,
+        },
         contextWindow: 262144,
         releaseDate: '2026-12-15',
       },
@@ -7212,6 +7222,11 @@ export function getEvaluationModels(): string[] {
 
 export function isEvaluationModel(modelId: string): boolean {
   return getModelCapabilities(modelId)?.evaluation === true
+}
+
+/** Decision models that read files beside their state: those whose `inputs` name a kind. */
+export function getFileReadingEvaluationModels(): string[] {
+  return getEvaluationModels().filter((modelId) => getModelInputs(modelId).length > 0)
 }
 
 /**

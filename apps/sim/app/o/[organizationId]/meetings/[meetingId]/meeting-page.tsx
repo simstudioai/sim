@@ -1,6 +1,7 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import {
   ChipLink,
   ChipSwitch,
@@ -15,6 +16,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
+import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
@@ -24,13 +26,16 @@ import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loadin
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { MeetingEvent } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-event'
 import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
-import { meetingParsers } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
+import {
+  MEETING_TABS,
+  meetingParsers,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
-import { useResumeMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
+import { resumeAction } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
@@ -67,17 +72,14 @@ function describeMeeting({
     .join(' · ')
 }
 
-const TABS = [
-  { value: 'summary', label: 'Summary' },
-  { value: 'notes', label: 'My notes' },
-] as const
-
 interface MeetingViewProps {
   organizationId: string
   meeting: Meeting
+  /** This Mac's recording, when it is of this meeting. */
+  ownRecording: DesktopMeetingRecording | null
 }
 
-function MeetingView({ organizationId, meeting }: MeetingViewProps) {
+function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps) {
   const router = useRouter()
   const [{ tab, panel, line }, setPanel] = useQueryStates(meetingParsers)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -94,7 +96,9 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
 
   // Decided once, so that clearing the notes while writing them does not leave them.
   const [firstTab] = useState<'summary' | 'notes'>(() =>
-    meeting.status === 'ready' && !meeting.summary && meeting.notes ? 'notes' : 'summary'
+    isRecording(meeting.status) || (meeting.status === 'ready' && !meeting.summary && meeting.notes)
+      ? 'notes'
+      : 'summary'
   )
   const shownTab = meeting.isOwner ? (tab ?? firstTab) : 'summary'
   const unsummarized = meeting.status === 'ready' && !meeting.summary
@@ -116,10 +120,14 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const closeTranscript = () => void setPanel({ panel: askOpen ? 'ask' : closed, line: null })
   const closeAsk = () => void setPanel({ panel: transcriptOpen ? 'transcript' : closed })
   const bothOpen = askOpen && transcriptOpen
-  const resume = useResumeMeeting(meeting.id)
-  const recording = useRecording()
-  const isBeingRecorded = recording?.meetingId === meeting.id && recording.phase !== 'stopped'
+  const resume = resumeAction(ownRecording)
+  const recorder = getMeetingRecorder()
+  const localPhase = ownRecording?.phase
+  const isBeingRecorded = localPhase !== undefined && localPhase !== 'stopped'
   const stopped = !isRecording(meeting.status)
+  // The server hears that a recording stopped only once this Mac has uploaded it.
+  const status =
+    !stopped && (localPhase === 'saving' || localPhase === 'stopped') ? 'saving' : meeting.status
   const description = describeMeeting(meeting)
 
   return (
@@ -166,14 +174,24 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
         ]}
         aside={
           <span className='mr-2 flex min-w-0 items-center gap-2 max-md:hidden'>
-            <MeetingStatus status={meeting.status} />
+            <MeetingStatus status={status} />
             <span className='whitespace-nowrap text-[var(--text-muted)] text-sm'>
               {description}
             </span>
           </span>
         }
         actions={[
-          ...(meeting.transcriptUnavailable === 'imported'
+          ...(recorder && isBeingRecorded
+            ? [
+                {
+                  id: 'open-recording',
+                  text: 'Open recording',
+                  icon: Mic,
+                  onSelect: () => void recorder.openWindow(),
+                },
+              ]
+            : []),
+          ...(meeting.transcriptUnavailable
             ? []
             : [
                 {
@@ -230,7 +248,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
               <ChipSwitch
                 aria-label='Meeting view'
                 value={shownTab}
-                options={TABS}
+                options={MEETING_TABS}
                 onChange={(next) => void setPanel({ tab: next })}
               />
             </div>
@@ -242,7 +260,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
           >
             <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
               <div className='mb-4 flex items-center gap-2 text-[var(--text-muted)] text-small md:hidden'>
-                <MeetingStatus status={meeting.status} />
+                <MeetingStatus status={status} />
                 {description}
               </div>
               <MeetingEvent organizationId={organizationId} meeting={meeting} />
@@ -318,10 +336,27 @@ interface MeetingPageProps {
 
 export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
   const query = useMeeting(organizationId, meetingId)
+  const recording = useRecording()
+  const ownRecording = recording?.meetingId === meetingId ? recording : null
+  const phase = ownRecording?.phase
+  const lastPhase = useRef(phase)
+  const { refetch } = query
+  // Sim hears of a stop, a save or a resume only after this Mac does.
+  useEffect(() => {
+    const previous = lastPhase.current
+    lastPhase.current = phase
+    if (previous !== undefined && phase !== undefined && phase !== previous) void refetch()
+  }, [phase, refetch])
   const refused = isRefused(query.error)
   // A failed check keeps the page as it was; a refusal takes it away.
   if (query.data && !refused)
-    return <MeetingView organizationId={organizationId} meeting={query.data} />
+    return (
+      <MeetingView
+        organizationId={organizationId}
+        meeting={query.data}
+        ownRecording={ownRecording}
+      />
+    )
   if (!query.error) return <MeetingLoading />
   return (
     <Resource>

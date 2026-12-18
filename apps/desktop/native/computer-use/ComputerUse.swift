@@ -640,6 +640,76 @@ func completeMenuPress(_ item: AXUIElement, pid: pid_t) async throws {
           (elementRect(menu)?.height ?? 0) > 0, attribute(item, kAXSelectedAttribute) as? Bool == true else { return }
     try postKey(pid: pid, code: 36)
 }
+/// The items of a pop-up button's menu, whether the menu is open or closed, with their titles and enabled state.
+func popUpMenuItems(_ popUp: AXUIElement) -> [(element: AXUIElement, title: String?, enabled: Bool)] {
+    (attribute(popUp, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+        .filter { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }
+        .flatMap { attribute($0, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        .compactMap { element in
+            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXEnabledAttribute])
+            guard values[kAXRoleAttribute] as? String == kAXMenuItemRole else { return nil }
+            return (element, values[kAXTitleAttribute] as? String, values[kAXEnabledAttribute] as? Bool != false)
+        }
+}
+/// Chooses a pop-up button's option by its title, as a user would by opening the menu and picking it:
+/// the item is pressed through its menu, opened first when the app builds the menu only on demand.
+/// Returns whether the button then shows that option. An unknown title lists the options and leaves no menu open.
+func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async throws -> Bool {
+    func titled(_ items: [(element: AXUIElement, title: String?, enabled: Bool)]) -> (element: AXUIElement, title: String?, enabled: Bool)? {
+        let enabled = items.filter(\.enabled)
+        if let exact = enabled.first(where: { $0.title == title }) { return exact }
+        let folded = enabled.filter { $0.title?.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        return folded.count == 1 ? folded[0] : nil
+    }
+    func menuOpen() -> Bool {
+        (attribute(popUp, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains {
+            attribute($0, kAXRoleAttribute) as? String == kAXMenuRole && (elementRect($0)?.height ?? 0) > 0
+        }
+    }
+    // A menu this call left open (by pressing the button, or an item press that opened it) is closed
+    // again; one already open when the call started is left as it was found.
+    let wasOpen = menuOpen()
+    func closeMenu() { if !wasOpen && menuOpen() { try? postKey(pid: pid, code: 53) } }
+    var items = popUpMenuItems(popUp)
+    var match = titled(items)
+    // Apps that build or update the menu on demand list its real items only once it opens.
+    if match == nil && !wasOpen {
+        do {
+            try performAXAction(popUp, kAXPressAction, press: true)
+            for _ in 0..<20 {
+                try checkCancellation()
+                items = popUpMenuItems(popUp)
+                match = titled(items)
+                if match != nil { break }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        } catch {
+            closeMenu()
+            throw error
+        }
+    }
+    guard let item = match else {
+        closeMenu()
+        // The whole message stays well under the 2000-character limit a native error reply must meet.
+        let options = items.compactMap(\.title).filter { !$0.isEmpty }.prefix(40).map { bounded($0, 80) }
+        let listed = options.isEmpty ? "" : " Its options: \(bounded(options.joined(separator: " | "), 1200))."
+        throw ComputerError("option_not_found", "The pop-up button has no enabled option titled \(bounded(title, 200)).\(listed) Observe the app again before choosing another.")
+    }
+    do {
+        try performAXAction(item.element, kAXPressAction, press: true)
+        try await completeMenuPress(item.element, pid: pid)
+        for _ in 0..<10 {
+            try checkCancellation()
+            if (attribute(popUp, kAXValueAttribute) as? String ?? attribute(popUp, kAXTitleAttribute) as? String) == item.title { closeMenu(); return true }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    } catch {
+        closeMenu()
+        throw error
+    }
+    closeMenu()
+    return false
+}
 /// A menu item's keyboard shortcut in macOS notation, such as ⌥⌘N, so the agent can use real shortcuts.
 func menuShortcut(_ item: AXUIElement) -> String? {
     guard let char = attribute(item, "AXMenuItemCmdChar") as? String, !char.isEmpty, char.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7f }) else { return nil }
@@ -682,7 +752,8 @@ struct ElementIndex {
     mutating func insert(_ element: AXUIElement, id: String) { buckets[CFHash(element), default: []].append((element, id)); count += 1 }
 }
 let NODE_ATTRIBUTES = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
-                       kAXHelpAttribute, kAXValueAttribute, kAXFocusedAttribute, kAXEnabledAttribute, kAXPositionAttribute, kAXSizeAttribute]
+                       kAXHelpAttribute, kAXValueAttribute, kAXFocusedAttribute, kAXEnabledAttribute, kAXPositionAttribute, kAXSizeAttribute,
+                       kAXSelectedAttribute, kAXExpandedAttribute, kAXDisclosingAttribute, kAXMenuItemMarkCharAttribute]
 func secure(_ element: AXUIElement) -> Bool {
     attribute(element, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole
 }
@@ -999,6 +1070,14 @@ final class Snapshot {
                 if let placeholder = values[kAXPlaceholderValueAttribute] as? String { node["placeholder"] = bounded(placeholder, 1024) }
             }
             if let enabled = values[kAXEnabledAttribute] as? Bool { node["enabled"] = enabled }
+            // Selection, disclosure and menu check marks: what focus alone cannot say about rows, tabs and toggles.
+            // Menus report their hover highlight and open title as selected; their open state shows as an on-screen frame.
+            if !isMenu, values[kAXSelectedAttribute] as? Bool == true { node["selected"] = true }
+            // Only expanded is news: leaf rows and closed pop-ups report false too, and menus show their open
+            // state as an on-screen frame. A collapsed row's disclosure triangle carries its own value.
+            if !isMenu, values[kAXExpandedAttribute] as? Bool == true || values[kAXDisclosingAttribute] as? Bool == true { node["expanded"] = true }
+            // A dash marks a mixed state, not a checked one.
+            if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty, !["-", "\u{2013}", "\u{2212}"].contains(mark) { node["checked"] = true }
             if let rect = axRect(position: values[kAXPositionAttribute], size: values[kAXSizeAttribute]) { node.merge(rectJSON(rect)) { _, new in new } }
             var actions: CFArray?
             if AXUIElementCopyActionNames(element, &actions) == .success { node["actions"] = Array((actions as? [String] ?? []).prefix(128)).map { bounded($0, 128) } }
@@ -1042,23 +1121,29 @@ func screenshot(pid: pid_t, windowID: String, observedFrame: CGRect) async throw
     let frame = try windowRect(windowID, pid: pid)
     try requireObservedFrame(observedFrame, current: frame)
     guard window.frame == frame else { throw ComputerError("stale_window", "Window moved before capture; observe again.") }
-    let filter: SCContentFilter
-    var legacyDisplay: SCDisplay?
-    if #available(macOS 26.0, *) {
-        filter = SCContentFilter(desktopIndependentWindow: window)
-    } else {
-        guard let display = content.displays.first(where: { $0.frame.contains(frame) }) else { throw ComputerError("capture_geometry_unavailable", "On this macOS version the selected window must fit within one display for a correctly aligned screenshot.") }
-        legacyDisplay = display
-        filter = SCContentFilter(display: display, including: [window])
-    }
+    // A window on one display is captured as that region of the display with the app's other windows over
+    // it (popovers, menus, panels), cropped to the window frame, so the image keeps the window's geometry.
+    // A display region shows only what is on screen, so on macOS 26 a hidden or off-Space window is captured on its own.
+    var onDisplay = true
+    if #available(macOS 26.0, *) { onDisplay = window.isOnScreen }
+    let display = onDisplay ? content.displays.first(where: { $0.frame.contains(frame) }) : nil
     let config = SCStreamConfiguration()
-    let scale = min(CGFloat(filter.pointPixelScale), 1600 / max(frame.width, frame.height, 1))
-    config.width = max(1, Int(frame.width * scale)); config.height = max(1, Int(frame.height * scale))
     config.showsCursor = false
-    config.ignoreShadowsSingleWindow = true
     config.scalesToFit = true
     let image: CGImage
-    if #available(macOS 26.0, *) {
+    if let display {
+        let appWindows = content.windows.filter { $0.owningApplication?.processID == pid && $0.isOnScreen && $0.frame.intersects(frame) }
+        let filter = SCContentFilter(display: display, including: appWindows.contains(where: { $0.windowID == window.windowID }) ? appWindows : [window])
+        let scale = min(CGFloat(filter.pointPixelScale), 1600 / max(frame.width, frame.height, 1))
+        config.width = max(1, Int(frame.width * scale)); config.height = max(1, Int(frame.height * scale))
+        config.sourceRect = CGRect(x: frame.minX - display.frame.minX, y: frame.minY - display.frame.minY, width: frame.width, height: frame.height)
+        config.ignoreShadowsDisplay = true
+        image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    } else if #available(macOS 26.0, *) {
+        // A window spanning displays is captured alone: child windows would widen the capture beyond its frame.
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        let scale = min(CGFloat(filter.pointPixelScale), 1600 / max(frame.width, frame.height, 1))
+        config.width = max(1, Int(frame.width * scale)); config.height = max(1, Int(frame.height * scale))
         let screenshotConfig = SCScreenshotConfiguration()
         screenshotConfig.width = config.width; screenshotConfig.height = config.height
         screenshotConfig.showsCursor = false; screenshotConfig.ignoreShadows = true
@@ -1067,10 +1152,7 @@ func screenshot(pid: pid_t, windowID: String, observedFrame: CGRect) async throw
         guard let captured = output.sdrImage else { throw ComputerError("capture_failed", "Screenshot did not contain an SDR image.") }
         image = captured
     } else {
-        guard let display = legacyDisplay else { throw ComputerError("capture_geometry_unavailable", "Capture display is unavailable.") }
-        config.sourceRect = CGRect(x: frame.minX - display.frame.minX, y: frame.minY - display.frame.minY, width: frame.width, height: frame.height)
-        config.ignoreShadowsDisplay = true
-        image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        throw ComputerError("capture_geometry_unavailable", "On this macOS version the selected window must fit within one display for a correctly aligned screenshot.")
     }
     try requireObservedFrame(observedFrame, current: windowRect(windowID, pid: pid))
     guard image.width == config.width, image.height == config.height else { throw ComputerError("stale_window", "Window geometry changed during capture; observe again.") }
@@ -1212,7 +1294,12 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
     guard try windowRect(windowID, pid: pid) == frame else { throw ComputerError("stale_window", "Window moved during input; observe it again.") }
     guard let hit = elementAtPoint(point) else { throw ComputerError("window_occluded", "Cannot confirm which window receives this point; observe again before retrying.") }
     var owner: pid_t = 0
-    guard AXUIElementGetPid(hit, &owner) == .success, owner == pid else { throw ComputerError("window_occluded", "The target point is covered by another app's window; bring the intended window forward and observe again.") }
+    guard AXUIElementGetPid(hit, &owner) == .success, owner == pid else {
+        // Naming the app on top tells the agent whether to bring its target forward or dismiss something.
+        let app = owner > 0 ? NSRunningApplication(processIdentifier: owner) : nil
+        let cover = app.map { " (" + [bounded($0.localizedName ?? "unknown app", 80), $0.bundleIdentifier.map { bounded($0, 120) }].compactMap { $0 }.joined(separator: ", ") + ")" } ?? ""
+        throw ComputerError("window_occluded", "The target point is covered by another app's window\(cover); bring the intended window forward and observe again.")
+    }
     // The point must belong to the observed window (its sheets and popovers report it as their window),
     // to one of the app's dialogs or floating panels above it, or to an open menu, which has no window.
     // Anything unconfirmed is refused.
@@ -1437,7 +1524,7 @@ final class Driver {
             let snapshot = Snapshot(app: app, previous: lastObserved[bundle], nextOrdinal: ordinal)
             let preferredFrame = try p.windowId.map { try windowRect($0, pid: app.processIdentifier) }
             try await snapshot.read(preferredWindowFrame: preferredFrame)
-            let axWindows = snapshot.elements.values.filter { attribute($0, kAXRoleAttribute) as? String == kAXWindowRole }
+            let axWindows = snapshot.nodes.compactMap { node in node["role"] as? String == kAXWindowRole ? (node["elementId"] as? String).flatMap { snapshot.elements[$0] } : nil }
             let axWindowFrames = axWindows.compactMap(elementRect)
             let entries = windowsFor(app.processIdentifier).prefix(100)
             func bounds(_ entry: [String: Any]) -> CGRect? { (entry[kCGWindowBounds as String] as? [String: Any]).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) } }
@@ -1464,9 +1551,14 @@ final class Driver {
             nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, snapshot.nextOrdinal)
             let root = AXUIElementCreateApplication(app.processIdentifier)
             let focusedID = attribute(root, kAXFocusedWindowAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? snapshot.windowId(holding: unsafeBitCast($0, to: AXUIElement.self)) : nil }
+            // Parents precede children in traversal order, so one pass carries each window's id down its subtree.
+            var nodeWindows: [String: String] = [:]
             for index in snapshot.nodes.indices {
-                if let element = snapshot.elements[snapshot.nodes[index]["elementId"] as? String ?? ""], attribute(element, kAXRoleAttribute) as? String == kAXWindowRole, let windowID = snapshot.windowId(holding: element) { snapshot.nodes[index]["windowId"] = windowID }
-                else if let parentID = snapshot.nodes[index]["parentId"] as? String, let parent = snapshot.nodes.first(where: { $0["elementId"] as? String == parentID }), let windowID = parent["windowId"] as? String { snapshot.nodes[index]["windowId"] = windowID }
+                guard let id = snapshot.nodes[index]["elementId"] as? String else { continue }
+                var windowID: String?
+                if snapshot.nodes[index]["role"] as? String == kAXWindowRole, let element = snapshot.elements[id] { windowID = snapshot.windowId(holding: element) }
+                else if let parentID = snapshot.nodes[index]["parentId"] as? String { windowID = nodeWindows[parentID] }
+                if let windowID { snapshot.nodes[index]["windowId"] = windowID; nodeWindows[id] = windowID }
             }
             guard let selectedWindowId = p.windowId ?? focusedID ?? windows.first?["windowId"] as? String else { throw ComputerError("app_window_unavailable", "No accessible app window is available. Open a window, then observe the app again.") }
             guard snapshot.windowFrames[selectedWindowId] != nil else { throw ComputerError("window_unavailable", "Selected window does not belong to the app.") }
@@ -1505,6 +1597,8 @@ final class Driver {
     func act(_ request: Request, app: NSRunningApplication, bundle: String, snapshot: Snapshot) async throws -> [String: Any] {
         let p = request.params
         let pid = app.processIdentifier
+        // Set when an action reads back its own effect, as choosing a pop-up option does.
+        var verified = false
         switch request.method {
         case "batch":
             let steps = try required(p.steps, "steps")
@@ -1549,8 +1643,12 @@ final class Driver {
             let element = try snapshot.element(p.elementId); let value = try required(p.value, "value")
             guard value.utf16.count <= 32000 else { throw ComputerError("invalid_arguments", "Value exceeds 32000 UTF-16 units.") }
             var writable: DarwinBoolean = false; try axCheck(AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &writable))
-            guard writable.boolValue else { throw ComputerError("unsupported_action", "This element does not support setting its value; click it and use type_text instead.") }
-            try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXValueAttribute as CFString, value as CFString) }
+            if !writable.boolValue, attribute(element, kAXRoleAttribute) as? String == kAXPopUpButtonRole {
+                verified = try await choosePopUpOption(element, title: value, pid: pid)
+            } else {
+                guard writable.boolValue else { throw ComputerError("unsupported_action", "This element does not support setting its value; click it and use type_text instead.") }
+                try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXValueAttribute as CFString, value as CFString) }
+            }
         case "click":
             let button = p.button ?? "left"; let count = p.clickCount ?? 1
             guard ["left", "right"].contains(button), (1...3).contains(count) else { throw ComputerError("invalid_arguments", "Invalid button or clickCount.") }
@@ -1603,7 +1701,7 @@ final class Driver {
             // The first editor found holding focus receives the whole input, so text never follows focus elsewhere.
             var editor: AXUIElement?
             func validateFocus() throws {
-                try checkCancellation(); try requireNonSecure(element)
+                try checkCancellation()
                 // The editor must still sit in an observed window (or a dialog above it) at the observed frame.
                 guard let window = containingWindow(element), acceptsInput(window, observed: observedWindows) else {
                     throw ComputerError("stale_window", "The editor's window moved or is not an observed window; observe again.")
@@ -1611,7 +1709,8 @@ final class Driver {
                 guard let current = attribute(root, kAXFocusedUIElementAttribute), holdsFocus(current, element), editor.map({ CFEqual($0, current) }) ?? true else { throw ComputerError("focus_changed", "The exact editor is no longer focused; remaining input was not dispatched. Observe again.") }
                 // Keystrokes land on the focused element, so it (or the text control targeted) must take text.
                 let receiver = unsafeBitCast(current, to: AXUIElement.self)
-                try requireNonSecure(receiver)
+                // The first focused editor receives all input, so its secure ancestry is checked once.
+                if editor == nil { try requireNonSecure(receiver) }
                 guard targetTakesText || takesText(receiver) else { throw ComputerError("unsupported_action", "Keyboard focus is not in a text input; no text was sent. Click into the text field, or use press_key for shortcuts.") }
                 editor = receiver
             }
@@ -1729,7 +1828,7 @@ final class Driver {
         }
         // Give the app a moment to render the result so the follow-up observation shows it.
         try await Task.sleep(for: .milliseconds(200))
-        return ["kind": "action", "action": request.method, "bundleId": bundle, "dispatched": true, "verified": false]
+        return ["kind": "action", "action": request.method, "bundleId": bundle, "dispatched": true, "verified": verified]
     }
 }
 /// The app's window structure by identity: its on-screen windows (sheets, menus and popovers are

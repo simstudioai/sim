@@ -12,6 +12,7 @@ import {
 } from '@/lib/credentials/application/authorized-user-use-case'
 import {
   DESKTOP_EXECUTOR_PROTOCOL_VERSION,
+  DESKTOP_INBOX_CONNECTED_RECONCILE_MS,
   DESKTOP_INBOX_RECONCILE_MS,
 } from '@/lib/desktop/executor/constants'
 import {
@@ -153,6 +154,7 @@ export const registerDesktopDevice = defineAuthorizedCredentialUserUseCase({
       leaseMs: SIM_TOOL_EXECUTION_LEASE_SECONDS * 1000,
       leaseRenewMs: SIM_TOOL_EXECUTION_HEARTBEAT_MS,
       reconcileMs: DESKTOP_INBOX_RECONCILE_MS,
+      connectedReconcileMs: DESKTOP_INBOX_CONNECTED_RECONCILE_MS,
     }
   },
 })

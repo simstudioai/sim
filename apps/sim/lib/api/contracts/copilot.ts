@@ -226,9 +226,17 @@ const copilotChatListItemSchema = z.object({
 })
 export type CopilotChatListItem = z.output<typeof copilotChatListItemSchema>
 
+const listCopilotChatsQuerySchema = z.object({
+  /** The most recently updated chats to return; every chat when left out. */
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  /** Only chats that belong to a workspace, filtered before `limit` applies. */
+  workspaceOnly: z.stringbool({ case: 'sensitive' }).optional(),
+})
+
 export const listCopilotChatsContract = defineRouteContract({
   method: 'GET',
   path: '/api/copilot/chats',
+  query: listCopilotChatsQuerySchema,
   response: {
     mode: 'json',
     schema: z.object({

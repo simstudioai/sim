@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { MEETING_MIN_SPEECH_MS } from '@/lib/meetings/constants'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import { summarizeNewMaterial } from '@/lib/meetings/summary/request'
@@ -19,8 +20,8 @@ const logger = createLogger('MeetingSummaryRun')
 
 /** Leaves the task time to save, or to record that it failed. */
 const WRITE_TIMEOUT_MS = 240_000
-/** Less speech than this is not worth summarizing. */
-const MIN_SPEECH_MS = 60_000
+/** Failures that trying again cannot fix, so the first is the last. */
+const FINAL_FAILURES: ReadonlySet<SummaryFailure> = new Set(['usage_limit', 'model_unavailable'])
 
 function speechMs({ lines }: SummarySource): number {
   return lines
@@ -29,7 +30,7 @@ function speechMs({ lines }: SummarySource): number {
 }
 
 async function write(source: SummarySource): Promise<WrittenSummary | null> {
-  if (speechMs(source) < MIN_SPEECH_MS) return null
+  if (speechMs(source) < MEETING_MIN_SPEECH_MS) return null
   const signal = AbortSignal.timeout(WRITE_TIMEOUT_MS)
   const billing = await openSummaryBilling(source)
   try {
@@ -40,15 +41,19 @@ async function write(source: SummarySource): Promise<WrittenSummary | null> {
         timeZone: source.timeZone,
         ownerName: source.ownerName,
         description: source.calendarEvent?.description ?? null,
-        attendees: source.attendees,
+        attendees: source.attendees.map(({ name, email }) => ({ name, email })),
+        ownAddress: source.calendarEvent?.ownAddress ?? null,
         notes: source.notes,
         lines: source.lines,
         transcriptFullAtMs: source.transcript.fullAtMs,
         url: `${getBaseUrl()}${organizationRoutes(source.organizationId).meeting(source.id)}`,
       },
       {
+        organizationId: source.organizationId,
+        payer: billing.attribution,
         signal,
-        onUsage: (call, response) => recordSummaryUsage(billing, source, call, response),
+        onUsage: (call, response, isBYOK) =>
+          recordSummaryUsage(billing, source, call, response, isBYOK),
       }
     )
   } catch (error) {
@@ -83,7 +88,7 @@ export async function summarizeMeeting(
   } catch (error) {
     const reason = failureOf(error)
     logger.warn('Meeting summary failed', { meetingId, reason, error: getErrorMessage(error) })
-    if (!lastAttempt && reason !== 'usage_limit') throw error
+    if (!lastAttempt && !FINAL_FAILURES.has(reason)) throw error
     await failSummary(request, reason)
   }
 }

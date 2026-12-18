@@ -9,14 +9,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { listPermissionGroupWorkspaceRecords } from '@/lib/permission-groups/list'
 
 const organizationId = generateId()
+const otherOrganizationId = generateId()
 const ownerId = generateId()
-const [designId, designOpsId, engineeringId, archivedDesignId] = [
+const [designId, designOpsId, engineeringId, archivedDesignId, otherOrgId] = [
+  generateId(),
   generateId(),
   generateId(),
   generateId(),
   generateId(),
 ]
-const workspaceIds = [designId, designOpsId, engineeringId, archivedDesignId]
+const workspaceIds = [designId, designOpsId, engineeringId, archivedDesignId, otherOrgId]
 
 beforeAll(async () => {
   await db.insert(user).values({
@@ -27,15 +29,21 @@ beforeAll(async () => {
     createdAt: new Date(),
     updatedAt: new Date(),
   })
-  await db
-    .insert(organization)
-    .values({ id: organizationId, name: 'Workspace picker', slug: organizationId })
-  const row = (id: string, name: string, archivedAt: Date | null = null) => ({
+  await db.insert(organization).values([
+    { id: organizationId, name: 'Workspace picker', slug: organizationId },
+    { id: otherOrganizationId, name: 'Other organization', slug: otherOrganizationId },
+  ])
+  const row = (
+    id: string,
+    name: string,
+    archivedAt: Date | null = null,
+    orgId = organizationId
+  ) => ({
     id,
     name,
     ownerId,
     billedAccountUserId: ownerId,
-    organizationId,
+    organizationId: orgId,
     workspaceMode: 'organization' as const,
     archivedAt,
   })
@@ -44,12 +52,15 @@ beforeAll(async () => {
     row(designOpsId, 'Design Ops'),
     row(engineeringId, 'Engineering'),
     row(archivedDesignId, 'Design Archive', new Date()),
+    row(otherOrgId, 'Design elsewhere', null, otherOrganizationId),
   ])
 })
 
 afterAll(async () => {
   await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
-  await db.delete(organization).where(eq(organization.id, organizationId))
+  await db
+    .delete(organization)
+    .where(inArray(organization.id, [organizationId, otherOrganizationId]))
   await db.delete(user).where(eq(user.id, ownerId))
 })
 
@@ -78,6 +89,19 @@ describe('permission-group workspace picker in PostgreSQL', () => {
     })
     expect(second).toEqual({
       data: [{ id: designOpsId, name: 'Design Ops' }],
+      nextCursorKeys: null,
+    })
+  })
+
+  it('labels only the named ids, archived ones included, none from another organization', async () => {
+    const named = await listPermissionGroupWorkspaceRecords(organizationId, {
+      ids: [archivedDesignId, engineeringId, otherOrgId],
+    })
+    expect(named).toEqual({
+      data: [
+        { id: archivedDesignId, name: 'Design Archive' },
+        { id: engineeringId, name: 'Engineering' },
+      ],
       nextCursorKeys: null,
     })
   })

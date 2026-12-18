@@ -104,6 +104,11 @@ export function isComputerUsePermission(value: unknown): value is ComputerUsePer
   return COMPUTER_USE_PERMISSIONS.some((permission) => permission === value)
 }
 
+/** What the calling web app can parse in a Computer Use reply. */
+export interface ComputerUseExecuteOptions {
+  nodeState?: boolean
+}
+
 /** Optional so a new web deployment remains compatible with older desktop shells. */
 interface SimDesktopComputerUseApi {
   /**
@@ -122,9 +127,15 @@ interface SimDesktopComputerUseApi {
   setAskForApps?(ask: boolean): Promise<ComputerUseStatus>
   listAppPermissions(): Promise<ComputerUseAppPermission[]>
   revokeApp(bundleId: string): Promise<void>
+  /**
+   * `options.nodeState` says this web app parses nodes' selected, expanded and checked fields; without
+   * it a newer shell leaves them out, so an older (self-hosted) web app's strict parse still accepts
+   * the reply. Older shells ignore the argument.
+   */
   executeTool(
     toolCallId: string,
-    params: ComputerUseWithAppCommandsInput
+    params: ComputerUseWithAppCommandsInput,
+    options?: ComputerUseExecuteOptions
   ): Promise<ComputerUseResult | ComputerUseToolFailure>
   cancel(toolCallId?: string): Promise<void>
   onActivity(callback: (activity: ComputerUseActivity | null) => void): () => void
@@ -1366,6 +1377,7 @@ export type DesktopMeetingNotice =
   /** Paused because the Mac went to sleep, or stopped because it slept for long. */
   | 'sleep_paused'
   | 'sleep_stopped'
+  /** Sent only by apps before 0.9.84, which paused when speech-to-text was out of reach. */
   | 'transcription_unavailable'
 
 /** The meeting this Mac is recording, or the last one it recorded. */
@@ -1413,7 +1425,13 @@ export type DesktopMeetingActionResult =
       ok: false
       reason: DesktopMeetingRefusal
       /** The recording in the way, for `recording_elsewhere`; start with `takeover` to end it. */
-      activeMeeting?: { id: string; title: string; startedAt: string; onThisDevice: boolean }
+      activeMeeting?: {
+        id: string
+        title: string
+        startedAt: string
+        /** Sent by the server; acted on only by apps before 0.9.84, which then ask to take over. */
+        onThisDevice?: boolean
+      }
     }
 
 export interface DesktopMeetingStart {

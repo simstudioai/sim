@@ -24,9 +24,13 @@ import {
   CONNECTOR_FAILURE_BACKOFF_CAP_MINUTES,
   CONNECTOR_FAILURE_BACKOFF_STEP_MINUTES,
   MAX_CONSECUTIVE_FAILURES,
-  MEMBER_SYNC_STALE_LOCK_TTL_MS,
 } from '@/lib/knowledge/connectors/sync-limits'
-import { RUNNABLE_CONNECTOR_STATUSES } from '@/lib/knowledge/connectors/sync-lock'
+import {
+  RUNNABLE_CONNECTOR_STATUSES,
+  staleSyncLeaseCutoff,
+  syncLeaseIsLive,
+  syncLeaseIsStale,
+} from '@/lib/knowledge/connectors/sync-lock'
 import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 export const dynamic = 'force-dynamic'
@@ -37,11 +41,6 @@ const MAX_DISPATCHES_PER_TICK = 200
 const DISPATCH_CONCURRENCY = 10
 const STALE_LOCK_ERROR_MESSAGE = 'Member sync timed out (stale lock recovered)'
 const LOST_DISPATCH_ERROR_MESSAGE = 'Member sync was queued but never started'
-
-/** The member lease, read through `COALESCE` for the same reason the content reaper does. */
-function memberSyncLockLease(): SQL {
-  return sql`COALESCE(${knowledgeConnector.memberSyncLockLeaseAt}, ${knowledgeConnector.updatedAt})`
-}
 
 function reclaimedFailureCount(): SQL {
   return sql`COALESCE(${knowledgeConnector.memberSyncConsecutiveFailures}, 0) + 1`
@@ -95,7 +94,7 @@ function logRowNotHeldByLiveRun(staleCutoff: Date): SQL {
     WHERE ${knowledgeConnector.id} = ${knowledgeConnectorMemberSyncLog.connectorId}
       AND ${knowledgeConnector.memberSyncLockToken} = ${knowledgeConnectorMemberSyncLog.id}
       AND ${knowledgeConnector.memberSyncStatus} = 'running'
-      AND ${memberSyncLockLease()} > ${sql.param(staleCutoff, knowledgeConnector.memberSyncLockLeaseAt)}
+      AND ${syncLeaseIsLive('member', staleCutoff)}
   )`
 }
 
@@ -113,7 +112,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
 
   try {
     const now = new Date()
-    const staleCutoff = new Date(now.getTime() - MEMBER_SYNC_STALE_LOCK_TTL_MS)
+    const staleCutoff = staleSyncLeaseCutoff('member', now)
 
     const [recoveredRunning, recoveredPending, closedLogs] = await Promise.all([
       db
@@ -122,7 +121,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         .where(
           and(
             reclaimableMemberSync('running'),
-            sql`${memberSyncLockLease()} <= ${sql.param(staleCutoff, knowledgeConnector.memberSyncLockLeaseAt)}`,
+            syncLeaseIsStale('member', staleCutoff),
             isNull(knowledgeConnector.archivedAt),
             isNull(knowledgeConnector.deletedAt)
           )
@@ -134,7 +133,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         .where(
           and(
             reclaimableMemberSync('pending'),
-            sql`${memberSyncLockLease()} <= ${sql.param(staleCutoff, knowledgeConnector.memberSyncLockLeaseAt)}`,
+            syncLeaseIsStale('member', staleCutoff),
             isNull(knowledgeConnector.archivedAt),
             isNull(knowledgeConnector.deletedAt)
           )

@@ -148,7 +148,7 @@ describe('getOrganizationSurfaceContext', () => {
     })
 
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
-      viewer: { canUsePersonalApiKeys: false, canUseSearchMcp: true },
+      viewer: { canUseSearchMcp: true },
     })
   })
 

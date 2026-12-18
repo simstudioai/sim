@@ -333,6 +333,7 @@ export class BrowserWindow {
   setVisibleOnAllWorkspaces = vi.fn()
   setAlwaysOnTop = vi.fn()
   removeMenu = vi.fn()
+  setIgnoreMouseEvents = vi.fn()
   getSize = vi.fn(() => [1180, 850])
   getContentSize = vi.fn(() => [1180, 850])
   contentView = {

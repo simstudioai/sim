@@ -14,9 +14,11 @@ import {
   resolveModelProviderId,
 } from '@/blocks/utils'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { EVALUATION_QUESTIONS_FIELD } from '@/providers/evaluation/schema'
 import {
   getBaseModelProviders,
   getEvaluationModels,
+  getFileReadingEvaluationModels,
   getMaxTemperature,
   getModelsWithoutMemory,
   getModelsWithPromptCaching,
@@ -37,6 +39,10 @@ const MODELS_WITH_THINKING = getModelsWithThinking()
 const MODELS_WITH_PROMPT_CACHING = getModelsWithPromptCaching()
 const MODELS_WITHOUT_MEMORY = getModelsWithoutMemory()
 const EVALUATION_MODELS = getEvaluationModels()
+const FILE_READING_EVALUATION_MODELS = getFileReadingEvaluationModels()
+const EVALUATION_MODELS_WITHOUT_FILES = EVALUATION_MODELS.filter(
+  (model) => !FILE_READING_EVALUATION_MODELS.includes(model)
+)
 
 // Helper function to get the tool ID from a block type
 const getToolIdFromBlock = (blockType: string): string | undefined => {
@@ -139,12 +145,12 @@ Return ONLY the JSON array.`,
       type: 'long-input',
       placeholder: 'Content or workflow data to evaluate...',
       description:
-        'Text, a JSON object, or an array shared by every question. Files and images are not supported.',
+        'Text, a JSON object, or an array shared by every question. Models that read files also evaluate the images or PDFs in Files.',
       required: true,
       condition: getModelCapabilityCondition(EVALUATION_MODELS),
     },
     {
-      id: 'evaluationQuestions',
+      id: EVALUATION_QUESTIONS_FIELD,
       title: 'Questions',
       type: 'code',
       language: 'json',
@@ -163,7 +169,7 @@ Return ONLY the JSON array.`,
     },
     {
       id: 'attachmentFiles',
-      condition: { field: 'model', value: EVALUATION_MODELS, not: true },
+      condition: { field: 'model', value: EVALUATION_MODELS_WITHOUT_FILES, not: true },
       title: 'Files',
       type: 'file-upload',
       canonicalParamId: 'files',
@@ -175,7 +181,7 @@ Return ONLY the JSON array.`,
     },
     {
       id: 'files',
-      condition: { field: 'model', value: EVALUATION_MODELS, not: true },
+      condition: { field: 'model', value: EVALUATION_MODELS_WITHOUT_FILES, not: true },
       title: 'Files',
       type: 'short-input',
       canonicalParamId: 'files',
@@ -469,7 +475,7 @@ Return ONLY the JSON array.`,
       type: 'string',
       description: 'Content to evaluate: text, a JSON object, or an array',
     },
-    evaluationQuestions: {
+    [EVALUATION_QUESTIONS_FIELD]: {
       type: 'json',
       description: 'Map of question IDs to Choice, Score, or Noul questions',
     },
@@ -478,7 +484,11 @@ Return ONLY the JSON array.`,
       description:
         'Array of message objects with role and content: [{ role: "system", content: "..." }, { role: "user", content: "..." }]',
     },
-    files: { type: 'array', description: 'Files to include with the latest user message' },
+    files: {
+      type: 'array',
+      description:
+        'Files sent with the latest user message, or beside the state to a decision model',
+    },
     memoryType: {
       type: 'string',
       description:

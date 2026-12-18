@@ -525,6 +525,41 @@ export async function readStampedCapabilitySubject(
   return stamped?.capabilityGovernedUserId ?? null
 }
 
+/** The stored form of a cancelled cell, which every drain path refuses to run. */
+function cancelledCell() {
+  const now = new Date()
+  return {
+    status: 'cancelled',
+    jobId: null,
+    error: 'Cancelled',
+    runningBlockIds: [],
+    cancelledAt: now,
+    updatedAt: now,
+  }
+}
+
+/** Cancels every unfinished cell run of the tables, in the caller's transaction, returning them. */
+export async function cancelUnfinishedCells(
+  trx: DbOrTx,
+  tableIds: readonly string[]
+): Promise<CancelledCellMarker[]> {
+  if (tableIds.length === 0) return []
+  return trx
+    .update(tableRowExecutions)
+    .set(cancelledCell())
+    .where(
+      and(
+        inArray(tableRowExecutions.tableId, [...tableIds]),
+        inArray(tableRowExecutions.status, ['pending', 'queued', 'running'])
+      )
+    )
+    .returning({
+      tableId: tableRowExecutions.tableId,
+      rowId: tableRowExecutions.rowId,
+      groupId: tableRowExecutions.groupId,
+    })
+}
+
 /** One cell whose unclaimed marker {@link cancelPendingMarkersForGovernedSubject} stopped. */
 export interface CancelledCellMarker {
   tableId: string
@@ -561,17 +596,9 @@ export async function cancelPendingMarkersForGovernedSubject(
   trx: DbOrTx,
   userId: string
 ): Promise<CancelledCellMarker[]> {
-  const now = new Date()
   return trx
     .update(tableRowExecutions)
-    .set({
-      status: 'cancelled',
-      jobId: null,
-      error: 'Cancelled',
-      runningBlockIds: [],
-      cancelledAt: now,
-      updatedAt: now,
-    })
+    .set(cancelledCell())
     .where(
       and(
         eq(tableRowExecutions.capabilityGovernedUserId, userId),

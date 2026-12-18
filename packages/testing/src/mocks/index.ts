@@ -505,6 +505,7 @@ export {
 } from './llm-bedrock-credential.mock'
 export {
   createMockLogger,
+  getAllLoggedCalls,
   getAllMockLoggers,
   getMockLogger,
   loggerMock,

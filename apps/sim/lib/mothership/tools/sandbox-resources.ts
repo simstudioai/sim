@@ -4,6 +4,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { z } from 'zod'
+import { secretMountPolicySchema } from '@/lib/api/contracts/secret-mount-policy'
 import { getRedisClient } from '@/lib/core/config/redis'
 import type { SimToolExecutionOwner } from '@/lib/mothership/async-runs/execution-lease'
 import { isActiveSandboxResourceOwner } from '@/lib/mothership/async-runs/repository'
@@ -11,6 +12,7 @@ import { ResourcePayload } from '@/lib/mothership/generated/resources'
 import { supportsFileOwnerProtocol } from '@/lib/mothership/request/lifecycle/file-owner-protocol'
 import type { StreamEvent } from '@/lib/mothership/request/types'
 import { persistResourceEffect } from '@/lib/mothership/resources/persist-effect'
+import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 import { isProjectsEnabled } from '@/lib/projects/rollout.server'
 
@@ -36,6 +38,10 @@ const scopeSchema = z
     apiKeyHash: z.string(),
     fileOwnerProtocolVersion: z.literal(1).optional(),
     workspaceFileCopy: z.literal(true).optional(),
+    authority: z.object({
+      secretActorUserId: z.string().nullable(),
+      secretMountPolicy: secretMountPolicySchema,
+    }),
   })
   .refine(
     (scope) => Boolean(scope.workspaceId) !== Boolean(scope.organizationId),
@@ -49,6 +55,8 @@ interface ActiveSandboxResourceScope {
     workspaceId?: string
     organizationId?: string
     resourceAdmitted?: boolean
+    /** The run's caller and secret authority, which code calling Sim from the sandbox keeps. */
+    authority: TurnSecretAuthority
     mothershipBaseURL?: string
   }
   signal: AbortSignal
@@ -116,6 +124,7 @@ export async function sandboxResourceEndpoint(
     apiKeyHash: sha256Hex(apiKey),
     fileOwnerProtocolVersion,
     workspaceFileCopy,
+    authority: identity.authority,
   }
   active.fileOwnerProtocolVersion = fileOwnerProtocolVersion
   active.workspaceFileCopy = workspaceFileCopy
@@ -136,7 +145,9 @@ export async function readSandboxResourceScope(
   if (!/^[0-9a-f-]{36}$/.test(token) || !apiKey) return null
   const raw = await getRedisClient().get(contextKey(token))
   if (!raw) return null
-  const scope = scopeSchema.parse(JSON.parse(raw))
+  const parsed = scopeSchema.safeParse(JSON.parse(raw))
+  if (!parsed.success) return null
+  const scope = parsed.data
   if (scope.apiKeyHash !== sha256Hex(apiKey) || !(await isActiveSandboxResourceOwner(scope)))
     return null
   return scope

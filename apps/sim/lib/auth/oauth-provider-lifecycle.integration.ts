@@ -15,6 +15,9 @@ vi.mock('@/lib/core/config/env-flags', () => ({
 
 const databaseUrl = readTestDatabaseUrl()
 
+/** Where Sim receives the code when a workspace connects an MCP server Sim hosts. */
+const SIM_MCP_CALLBACK = `${process.env.NEXT_PUBLIC_APP_URL}/api/mcp/oauth/callback`
+
 async function loadRuntime() {
   const [
     { db },
@@ -384,6 +387,30 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       ['https://partner.example/oauth/callback'],
       { allowedOAuthApps: ['https://partner.example'] },
       true,
+    ],
+    [
+      "Sim's own MCP callback with only Claude listed",
+      [SIM_MCP_CALLBACK],
+      { allowedOAuthApps: ['claude'] },
+      true,
+    ],
+    [
+      "Sim's own MCP callback with an empty list",
+      [SIM_MCP_CALLBACK],
+      { allowedOAuthApps: [] },
+      false,
+    ],
+    [
+      "a callback that only resembles Sim's own MCP callback",
+      [`${SIM_MCP_CALLBACK}/`],
+      { allowedOAuthApps: ['claude'] },
+      false,
+    ],
+    [
+      "Sim's own MCP callback beside an unlisted origin",
+      [SIM_MCP_CALLBACK, 'https://evil.example/callback'],
+      { allowedOAuthApps: ['claude'] },
+      false,
     ],
   ] as const)('judges an app with %s', async (_, redirectUris, config, allowed) => {
     const { db, schema, eq } = runtime

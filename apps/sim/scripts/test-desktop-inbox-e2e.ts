@@ -46,6 +46,9 @@ import {
  */
 const logger = createLogger('DesktopInboxE2E')
 const PICKUP_GRACE_SECONDS = 15
+const PRESENCE_TTL_SECONDS = 45
+/** Sim desktop gives up on a device request after this long. */
+const DESKTOP_REQUEST_TIMEOUT_MS = 15_000
 const RECONCILE_MS = 2_000
 /** Sim desktop gives up on a doorbell whose response has not started by then, and reconnects. */
 const DESKTOP_DOORBELL_HANDSHAKE_MS = 15_000
@@ -420,6 +423,10 @@ async function run() {
     assert.equal(registration.enabled, true)
     assert(registration.leaseRenewMs < registration.leaseMs)
     assert(registration.reconcileMs < PICKUP_GRACE_SECONDS * 1000)
+    // A device keeps itself present only by pulling, doorbell open or not, even past a hung pull.
+    assert(
+      registration.connectedReconcileMs + DESKTOP_REQUEST_TIMEOUT_MS < PRESENCE_TTL_SECONDS * 1000
+    )
   })
 
   /** `next dev` compiles a route on its first request, which must not count against the timed checks. */
@@ -666,7 +673,7 @@ async function run() {
     const key = `desktop:presence:${desktop.deviceId}`
     assert.equal(await redis.exists(key), 1)
     const ttl = await redis.ttl(key)
-    assert(ttl > 0 && ttl <= 45, `presence TTL ${ttl}`)
+    assert(ttl > 0 && ttl <= PRESENCE_TTL_SECONDS, `presence TTL ${ttl}`)
   })
 }
 

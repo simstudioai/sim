@@ -2,6 +2,7 @@
   "title": "Enterprise",
   "pages": [
     "self-hosted",
+    "mothership",
     "sso",
     "scim",
     "verified-domains",

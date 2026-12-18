@@ -19,6 +19,7 @@ vi.mock('@/ee/workspace-forking/lib/lineage/lineage', () => workspaceForkingLine
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { defineForkUseCase } from '@/ee/workspace-forking/application/authorized-fork-use-case'
 import { forkOperations } from '@/ee/workspace-forking/application/operations'
 
@@ -47,7 +48,7 @@ function principal(mark = true) {
     { userId: 'actor', workspaceId: 'source', chatId: 'chat' },
     'sim:workspaces'
   )
-  if (mark) markCopilotWorkspaceInvocation(value)
+  if (mark) markCopilotWorkspaceInvocation(value, NO_SECRET_AUTHORITY)
   return value
 }
 function run(value = principal(), otherWorkspaceId = 'target') {

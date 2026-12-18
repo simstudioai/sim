@@ -1,10 +1,11 @@
 import { cssFontStack } from '@/lib/pptx-renderer/utils/font-stack'
 import { unicodeSymbolText } from '@/lib/pptx-renderer/utils/symbol-font'
-import type {
-  CssProperties,
-  DocxDocument,
-  DocxElement,
-  DocxListLevel,
+import {
+  type CssProperties,
+  type DocxDocument,
+  type DocxElement,
+  type DocxListLevel,
+  forEachDocxElement,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-document'
 
 /** Their characters are pictures, which a text font would show as unrelated letters. */
@@ -65,17 +66,10 @@ export function substituteDocxFonts(doc: DocxDocument): void {
   const substitute = (style: CssProperties | undefined) => {
     if (style?.['font-family']) style['font-family'] = withSubstitutes(style['font-family'])
   }
-  const substituteIn = (element: DocxElement) => {
+  forEachDocxElement(doc, (element) => {
     if (element.type === 'symbol') replaceSymbol(element)
     substitute(element.cssStyle)
-    element.children?.forEach(substituteIn)
-  }
-
-  for (const part of doc.parts) {
-    if (part.body) substituteIn(part.body)
-    if (part.rootElement) substituteIn(part.rootElement)
-    part.notes?.forEach(substituteIn)
-  }
+  })
   for (const style of doc.stylesPart?.styles ?? []) {
     for (const { values } of style.styles) substitute(values)
   }

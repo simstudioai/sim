@@ -76,6 +76,7 @@ vi.mock('@sim/audit', () => auditMock)
 import { getBillingStatus } from '@/lib/billing/application/get-billing-status'
 import { listBillingLogs } from '@/lib/billing/application/list-billing-logs'
 import { PersonalApiKeysDisabledError } from '@/lib/core/application'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
 const mocks = {
@@ -189,7 +190,12 @@ describe('billing application use cases', () => {
     })
     expect(mocks.loadWorkspace).not.toHaveBeenCalled()
     const request = new Request('https://sim.invalid/api/v2/billing/status')
-    markCopilotRequest(request, { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat' })
+    markCopilotRequest(request, {
+      userId: 'user-1',
+      workspaceId: 'workspace-1',
+      chatId: 'chat',
+      secretAuthority: NO_SECRET_AUTHORITY,
+    })
     const principal = copilotRequestPrincipal(
       request,
       billingOperations.readStatus,

@@ -33,6 +33,7 @@ vi.mock('@/lib/workspace-files/resolve-folder-scope', () => ({
 import { type ContentDeliveryGate, observeContentDelivery } from '@/lib/core/application'
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/application/authorization'
 import { searchWorkspaceFileContent } from '@/lib/workspace-files/application/search-workspace-file-content'
 
@@ -106,7 +107,7 @@ function copilotPrincipal() {
     { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
     WORKSPACE_FILES_DELEGATION_AUDIENCE
   )
-  markCopilotWorkspaceInvocation(copilot)
+  markCopilotWorkspaceInvocation(copilot, NO_SECRET_AUTHORITY)
   return copilot
 }
 

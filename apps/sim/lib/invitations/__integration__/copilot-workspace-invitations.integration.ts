@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
@@ -31,7 +32,12 @@ const pendingInvitee = `pending@${fixtureDomain}`
 const writerInvitee = `writer-target@${fixtureDomain}`
 
 function inviteFromChat(userId: string, emails: string[]) {
-  const transport = createScopedCliTransport(ORIGIN, { userId, workspaceId, chatId: generateId() })
+  const transport = createScopedCliTransport(ORIGIN, {
+    userId,
+    workspaceId,
+    chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
+  })
   return withWorkspaceInvocationScope({ workspaceId, organizationId }, () =>
     transport(`${ORIGIN}/api/v2/workspaces/${workspaceId}/invitations`, {
       method: 'POST',

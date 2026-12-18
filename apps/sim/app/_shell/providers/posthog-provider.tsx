@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { isTruthyEnv } from '@sim/utils/coerce'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type { PostHog } from 'posthog-js'
 import { useTrackingConsent } from '@/lib/consent/tracking-consent'
 import { getEnv, publicEnvMissingAtModuleInit } from '@/lib/core/config/env'
@@ -61,6 +62,14 @@ function startPostHog(posthog: PostHog, posthogKey: string): void {
     if (!posthog.__loaded) {
       posthog.init(posthogKey, {
         api_host: '/ingest',
+        /**
+         * PostHog's paths end in `/` (`/e/`, `/flags/`), which Next 308s to the path without
+         * it, re-uploading every batch. Request the redirect's target directly.
+         */
+        rewriteRequestPath: (url) => {
+          url.pathname = stripTrailingSlashes(url.pathname)
+          return url
+        },
         ui_host: 'https://us.posthog.com',
         defaults: '2025-05-24',
         person_profiles: 'identified_only',

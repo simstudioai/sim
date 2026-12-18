@@ -58,6 +58,34 @@ export async function isWorkspaceRetired(
   return Boolean(row?.retiredAt && !row.archivedAt)
 }
 
+/**
+ * Whether the workspace is retired, and which workspace the workflow is in, read in one statement so
+ * both are as of one moment. Run admission reads the workflow before this: a move out of the
+ * retired workspace that commits in between, then a restore or deletion of it, would otherwise
+ * pass a run for a workflow that is no longer there. `workflowWorkspaceId` is undefined when either
+ * row is gone.
+ */
+export async function readWorkspaceRetirementForWorkflow(
+  workspaceId: string,
+  workflowId: string
+): Promise<{ retired: boolean; workflowWorkspaceId: string | null | undefined }> {
+  const [row] = await db
+    .select({
+      retiredAt: workspace.retiredAt,
+      archivedAt: workspace.archivedAt,
+      workflowId: workflow.id,
+      workflowWorkspaceId: workflow.workspaceId,
+    })
+    .from(workspace)
+    .leftJoin(workflow, eq(workflow.id, workflowId))
+    .where(eq(workspace.id, workspaceId))
+    .limit(1)
+  return {
+    retired: Boolean(row?.retiredAt && !row.archivedAt),
+    workflowWorkspaceId: row?.workflowId ? row.workflowWorkspaceId : undefined,
+  }
+}
+
 /** Whether this person has a retired member workspace in the organization waiting for them. */
 export async function hasRetiredMemberWorkspace(
   executor: Pick<DbOrTx, 'select'>,

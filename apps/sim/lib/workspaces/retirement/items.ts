@@ -17,6 +17,7 @@ import { and, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
 import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
 import { ACTIVE_DOCUMENT_CONDITIONS } from '@/lib/knowledge/documents/active'
 import { documentConnectorIsActive } from '@/lib/knowledge/documents/connector-lifecycle'
+import { currentRowCountSql } from '@/lib/table/row-changes'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
 /** A UTC timestamp without time zone as the ISO 8601 text the API returns. */
@@ -146,11 +147,22 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
     WHERE ${knowledgeBase.workspaceId} = ${workspaceId} AND ${knowledgeBase.deletedAt} IS NULL`
   },
 
+  /** A trigger names its table under one of three keys; see `readCanonicalTriggerValue`. */
   table: (workspaceId) => sql`
     SELECT ${userTableDefinitions.id} AS id, ${userTableDefinitions.name} AS name,
       NULL::text AS parent_item_id, ${userTableDefinitions.createdAt} AS created_at,
       NULL::timestamp AS last_used_at, 'not_tracked' AS usage,
-      jsonb_build_object('rowCount', ${userTableDefinitions.rowCount}) AS details
+      jsonb_build_object('rowCount', ${currentRowCountSql}, 'startsWorkflows',
+        EXISTS (SELECT 1 FROM ${webhook}
+          INNER JOIN ${workflow} ON ${workflow.id} = ${webhook.workflowId}
+          ${liveDeployment(webhook.deploymentVersionId)}
+          WHERE ${liveWorkflow(workspaceId)} AND ${workflow.isDeployed} = true
+            AND ${webhook.provider} = 'table' AND ${webhook.isActive} = true
+            AND ${webhook.archivedAt} IS NULL
+            AND COALESCE(NULLIF(${webhook.providerConfig}->>'tableId', ''),
+              NULLIF(${webhook.providerConfig}->>'tableSelector', ''),
+              NULLIF(${webhook.providerConfig}->>'manualTableId', '')) = ${userTableDefinitions.id}
+        )) AS details
     FROM ${userTableDefinitions}
     WHERE ${userTableDefinitions.workspaceId} = ${workspaceId}
       AND ${userTableDefinitions.archivedAt} IS NULL`,

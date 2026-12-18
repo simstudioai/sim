@@ -22,6 +22,7 @@ vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControl
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/workspaces/[workspaceId]/permission-config/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
@@ -38,6 +39,7 @@ function readConfigFromChat(userId: string, chatWorkspaceId = workspaceId) {
     userId,
     workspaceId: chatWorkspaceId,
     chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
   })
   return withWorkspaceInvocationScope({ workspaceId: chatWorkspaceId, organizationId }, () =>
     transport(`${ORIGIN}/api/v2/workspaces/${workspaceId}/permission-config`)

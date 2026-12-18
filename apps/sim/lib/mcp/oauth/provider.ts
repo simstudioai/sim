@@ -16,15 +16,13 @@ import {
   MANAGED_MCP_CONNECTORS,
   requireManagedMcpConnectorUrl,
 } from '@/lib/credential-groups/managed-mcp-connectors'
-import {
-  getMcpOauthClientMetadataUrl,
-  getMcpOauthRedirectUrl,
-} from '@/lib/mcp/oauth/client-metadata'
+import { getMcpOauthClientMetadataUrl } from '@/lib/mcp/oauth/client-metadata'
 import {
   assertPinnedOauthOrigin,
   type PinnableOauthProvider,
   pinnedClientAuthentication,
 } from '@/lib/mcp/oauth/origin-pin'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
 import {
   clearClient,

@@ -22,7 +22,7 @@ vi.mock('./prompter', async (importOriginal) => ({
 
 import { EMAIL_SETUP, STORAGE_SETUP } from './capability-config'
 import { buildCapabilitySetupTransition } from './capability-setup'
-import { collectSecrets, promptSecurity, promptUnlocks } from './steps'
+import { chatFlagValues, collectSecrets, promptSecurity, promptUnlocks } from './steps'
 
 function applyResult(
   initial: Record<string, string>,
@@ -212,5 +212,15 @@ describe('reviewing an existing setup', () => {
 
     expect(applyResult(existing, unlocks)).toMatchObject({ LOG_LEVEL: 'INFO' })
     expect(applyResult(existing, unlocks)).not.toHaveProperty('ENTERPRISE_ENABLED')
+  })
+})
+
+describe('the Chat off switch after the key step', () => {
+  it('hides Chat when the operator declines a key .env still holds', () => {
+    expect(chatFlagValues(null, 'old-key')).toEqual({ NEXT_PUBLIC_CHAT_DISABLED: 'true' })
+  })
+
+  it('writes nothing without a key on an install that never had one', () => {
+    expect(chatFlagValues(null, undefined)).toEqual({})
   })
 })

@@ -26,7 +26,7 @@ spec:
           enabled the inline Secret renders empty and would hash to a constant).
           Rotated values inside the external store still can't be detected at
           render time — ESO's own reconciliation handles those. */}}
-        checksum/secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-app.yaml") .) (include (print $.Template.BasePath "/external-secret-app.yaml") .) | sha256sum }}
+        checksum/secret: {{ include "sim.appSecretChecksum" . }}
         {{- if .Values.copilot.enabled }}
         checksum/copilot-connection: {{ include (print $.Template.BasePath "/configmap-app-copilot.yaml") . | sha256sum }}
         {{- end }}
@@ -64,7 +64,6 @@ spec:
           args:
             - |
               cd /app/packages/db
-              export DATABASE_URL="{{ include "sim.databaseUrl" . }}"
               bun run db:migrate
           {{- /*
             The sealing backfill script migrations seal with the app's key and honor its
@@ -73,6 +72,7 @@ spec:
             extraEnvVars), else the app Secret. Without a usable key the step stays pending.
           */}}
           env:
+            {{- include "sim.databaseUrlEnv" . | nindent 12 }}
             {{- $appOverrides := include "sim.envOverrides" (dict "root" . "component" "app") | fromYamlArray }}
             {{- range $key := list "ENCRYPTION_KEY" "ENCRYPT_ACCOUNT_TOKENS" "ENCRYPT_WORKFLOW_SECRETS" }}
             {{- $override := dict }}
@@ -118,8 +118,7 @@ spec:
             don't need to be mapped when externalSecrets.enabled=true.
           */}}
           env:
-            - name: DATABASE_URL
-              value: {{ include "sim.databaseUrl" . | quote }}
+            {{- include "sim.databaseUrlEnv" . | nindent 12 }}
             - name: SOCKET_SERVER_URL
               value: {{ include "sim.socketServerUrl" . | quote }}
             {{- with include "sim.ollamaUrl" . }}

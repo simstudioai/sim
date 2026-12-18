@@ -113,6 +113,7 @@ describe('GET /api/organizations/[id]/roster', () => {
             email: 'admin@example.com',
             image: null,
             suspendedAt: null,
+            isTeamWorkspaceAdmin: true,
             workspaces: [],
           },
           {
@@ -124,6 +125,7 @@ describe('GET /api/organizations/[id]/roster', () => {
             email: 'reader@example.com',
             image: 'https://example.com/reader.png',
             suspendedAt: null,
+            isTeamWorkspaceAdmin: false,
             workspaces: [],
           },
         ],

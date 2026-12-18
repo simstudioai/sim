@@ -86,6 +86,7 @@ import type { SandboxHandle } from '@/lib/execution/remote-sandbox/types'
 import { executeFunctionRequest } from '@/lib/function-execution/execute-request'
 import { readCliInputFile } from '@/lib/mothership/agent-cli/run-cli'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { inspectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import type { ToolExecutionContext } from '@/lib/mothership/tool-executor/types'
 import { executeFunctionExecute } from '@/lib/mothership/tools/handlers/function-execute'
@@ -333,6 +334,7 @@ function inResourceScope<T>(action: () => Promise<T>) {
       runId: 'fixture-run',
       toolCallId: 'fixture-call',
       ownerToken: 'fixture-owner',
+      authority: runSecretAuthority({ userId: scope.userId }),
     },
     AbortSignal.timeout(15_000),
     undefined,

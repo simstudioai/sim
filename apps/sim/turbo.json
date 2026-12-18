@@ -25,6 +25,7 @@
         "!scripts/test-desktop-inbox-e2e.ts",
         "!scripts/test-assistant-actions-e2e.ts",
         "!scripts/test-organization-search-e2e.ts",
+        "!scripts/test-organization-composer-requests-e2e.ts",
         "!scripts/test-gitlab-csv-permissions-e2e.ts",
         "!scripts/test-docs-search-provider-e2e.ts",
         "!scripts/test-file-*-e2e.ts",
@@ -123,7 +124,7 @@
       ],
       "cache": false
     },
-    "ci:e2e-stop-after": {
+    "ci:e2e-workflow-stop-after": {
       "dependsOn": ["ci:server"],
       "inputs": ["scripts/test-workflow-stop-after-e2e.ts"],
       "cache": false
@@ -140,7 +141,10 @@
     },
     "ci:e2e-organization-search": {
       "dependsOn": ["ci:server", "ci:ui", "@sim/realtime#ci:runtime"],
-      "inputs": ["scripts/test-organization-search-e2e.ts"],
+      "inputs": [
+        "scripts/test-organization-search-e2e.ts",
+        "scripts/test-organization-composer-requests-e2e.ts"
+      ],
       "cache": false
     },
     "ci:e2e-search-permissions": {
@@ -200,6 +204,7 @@
         "!scripts/test-desktop-inbox-e2e.ts",
         "!scripts/test-assistant-actions-e2e.ts",
         "!scripts/test-organization-search-e2e.ts",
+        "!scripts/test-organization-composer-requests-e2e.ts",
         "!scripts/test-gitlab-csv-permissions-e2e.ts",
         "!scripts/test-docs-search-provider-e2e.ts",
         "!scripts/test-file-*-e2e.ts",

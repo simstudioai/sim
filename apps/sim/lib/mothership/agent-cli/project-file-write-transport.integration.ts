@@ -54,6 +54,7 @@ import { createProjectFileUploadTransport } from '@/lib/mothership/agent-cli/pro
 import { createProjectFileWriteTransport } from '@/lib/mothership/agent-cli/project-file-write-transport'
 import { executeProjectFileCliRequest } from '@/lib/mothership/agent-cli/project-files'
 import { createCopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { proxySandboxResourceRequest } from '@/lib/mothership/tools/sandbox-resource-transport'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 import { writeLocalPutObject } from '@/lib/uploads/upload-session/provider'
@@ -584,6 +585,7 @@ describe('Project workbench callback across requests', () => {
         workspaceId: f.workspaceId,
         apiKeyHash: sha256Hex(apiKey),
         fileOwnerProtocolVersion: 1 as const,
+        authority: runSecretAuthority({ userId: f.userId }),
       }
       await db.insert(copilotRuns).values({
         id: scope.runId,

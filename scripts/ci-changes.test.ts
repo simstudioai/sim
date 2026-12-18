@@ -442,6 +442,7 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-desktop-inbox-e2e.ts', 'desktop-inbox'],
     ['test-assistant-actions-e2e.ts', 'assistant-actions'],
     ['test-organization-search-e2e.ts', 'organization-search'],
+    ['test-organization-composer-requests-e2e.ts', 'organization-search'],
     ['test-gitlab-csv-permissions-e2e.ts', 'search-permissions'],
   ])('selects the owning organization acceptance job for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
@@ -525,8 +526,8 @@ describe('CI task attribution through real Turborepo', () => {
       'scim',
       'search-permissions',
       'sign-in-lockout',
-      'stop-after',
       'workflow-code-ui',
+      'workflow-stop-after',
     ])
     expect(plan.typecheckPackages).toContain('@sim/app')
     expect(plan.typecheckPackages).toContain('@sim/realtime')

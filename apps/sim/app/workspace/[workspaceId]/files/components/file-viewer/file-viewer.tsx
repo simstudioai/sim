@@ -5,9 +5,13 @@ import { Music } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
-import { TEXT_PREVIEW_SIZE_MESSAGE } from '@/lib/uploads/client/text-content'
+import {
+  MAX_TEXT_PREVIEW_BYTES,
+  TEXT_PREVIEW_SIZE_MESSAGE,
+} from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { resolveMediaMimeType } from '@/lib/uploads/utils/file'
+import { ArchivePreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/archive-preview'
 import {
   isCsvStreamOnly,
   isMarkdownFile,
@@ -20,6 +24,7 @@ import { useStoredBytesProbe } from '@/app/workspace/[workspaceId]/files/compone
 import {
   useWorkspaceFileBinary,
   useWorkspaceFileContent,
+  useWorkspaceFileSampleKind,
   useWorkspaceImageDimensionsAdapter,
 } from '@/hooks/queries/workspace-files'
 import {
@@ -280,8 +285,44 @@ function FileViewerContent({
     return <XlsxPreview key={file.id} file={file} workspaceId={workspaceId} />
   }
 
-  return <UnsupportedPreview name={file.name} />
+  return <UnknownTypePreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
 }
+
+interface UnknownTypePreviewProps {
+  file: WorkspaceFileRecord
+  workspaceId: string
+  autoFocus?: boolean
+}
+
+/**
+ * A file of no type the viewer knows, shown by what its first bytes are. Subtitles, logs, scripts
+ * and data files often arrive with no text type, so text shows as read-only text; it stays
+ * read-only because nothing says how the file may be written. A zip archive, including bundles
+ * such as `.plugin` and `.skill`, lists its files where the source serves byte ranges. Anything
+ * else offers a download.
+ */
+const UnknownTypePreview = memo(function UnknownTypePreview({
+  file,
+  workspaceId,
+  autoFocus,
+}: UnknownTypePreviewProps) {
+  const source = useFileContentSource()
+  const kind = useWorkspaceFileSampleKind(workspaceId, file.id, file.key, {
+    enabled: file.size > 0,
+  })
+
+  const sampleError = resolvePreviewError(kind.error, null)
+  if (sampleError) return <PreviewError label='file' error={sampleError} />
+  if (kind.isLoading) {
+    return <PreviewLoadingFrame className='min-h-0 flex-1' tone='surface' />
+  }
+  if (kind.data === 'text' && file.size <= MAX_TEXT_PREVIEW_BYTES) {
+    return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
+  }
+  if (kind.data === 'zip' && source.servesByteRanges)
+    return <ArchivePreview file={file} workspaceId={workspaceId} />
+  return <UnsupportedPreview name={file.name} />
+})
 
 /**
  * Read-only text/markdown/code preview. Renders rich types (markdown, csv, svg,

@@ -13,6 +13,8 @@
  * so a copied document is never silently corrupted. Pure and isomorphic (no DOM/Node/DB).
  */
 
+import { mayNameFileOwner } from '@/lib/uploads/utils/file-reference'
+
 /** Per-kind source->target id maps a content copy threads in (any subset may be supplied). */
 export interface ForkContentRefMaps {
   /** Workspace id rewrite for the in-app `/workspace/<id>/files/...` path. */
@@ -33,14 +35,29 @@ export interface ForkContentRefMaps {
   folders?: ReadonlyMap<string, string>
 }
 
-/** `sim:<kind>/<id>` token; the id charset matches generateId/generateShortId so it stops at delimiters. */
-const SIM_LINK_RE = /sim:([a-z_]+)\/([A-Za-z0-9_-]+)/g
+/**
+ * `sim:<kind>/<id>` token, with the `?workspace=<id>` a file link may carry; the id charset matches
+ * generateId/generateShortId so it stops at delimiters.
+ */
+const SIM_LINK_RE = /sim:([a-z_]+)\/([A-Za-z0-9_-]+)(?:\?workspace=([A-Za-z0-9_-]+))?/g
 /** `/api/files/serve/[s3/|blob/]<key>` (key may be raw or percent-encoded, ends at a delimiter). */
 const SERVE_URL_RE = /\/api\/files\/serve\/(s3\/|blob\/)?([^\s)"'<>?]+)/g
 /** `/api/files/view/<workspaceFileId>`. */
 const VIEW_URL_RE = /\/api\/files\/view\/([A-Za-z0-9_-]+)/g
 /** In-app `/workspace/<workspaceId>/files/<workspaceFileId>` embed path. */
 const INAPP_FILE_RE = /\/workspace\/([A-Za-z0-9-]+)\/files\/([A-Za-z0-9_-]+)/g
+
+/** The fork's workspace for a file link naming any workspace (see `mayNameFileOwner`), or null. */
+function forkedFileWorkspace(maps: ForkContentRefMaps, namedWorkspaceId: string): string | null {
+  const workspace = maps.workspaceId
+  return workspace &&
+    mayNameFileOwner(
+      { entityType: 'workspace', entityId: workspace.from },
+      { entityType: 'workspace', entityId: namedWorkspaceId }
+    )
+    ? workspace.to
+    : null
+}
 
 export function rewriteForkContentRefs(content: string, maps: ForkContentRefMaps): string {
   if (!content) return content
@@ -54,10 +71,22 @@ export function rewriteForkContentRefs(content: string, maps: ForkContentRefMaps
     skill: maps.skills,
   }
 
-  let result = content.replace(SIM_LINK_RE, (full, kind: string, id: string) => {
-    const target = idMapForSimKind[kind]?.get(id)
-    return target ? `sim:${kind}/${target}` : full
-  })
+  let result = content.replace(
+    SIM_LINK_RE,
+    (full, kind: string, id: string, namedWorkspaceId: string | undefined) => {
+      const target = idMapForSimKind[kind]?.get(id)
+      if (!target) return full
+      if (namedWorkspaceId === undefined) return `sim:${kind}/${target}`
+      /** Like a table cell's link: a file may name any workspace, anything else only the source. */
+      const workspace =
+        kind === 'file'
+          ? forkedFileWorkspace(maps, namedWorkspaceId)
+          : namedWorkspaceId === maps.workspaceId?.from
+            ? maps.workspaceId.to
+            : null
+      return `sim:${kind}/${target}?workspace=${workspace ?? namedWorkspaceId}`
+    }
+  )
 
   result = result.replace(SERVE_URL_RE, (full, prefix: string | undefined, encodedKey: string) => {
     if (!maps.fileKeys) return full
@@ -76,14 +105,12 @@ export function rewriteForkContentRefs(content: string, maps: ForkContentRefMaps
     return target ? `/api/files/view/${target}` : full
   })
 
-  // Both-or-nothing: rewrite only when the workspace id is the mapped source AND the file id
-  // resolves, so we never emit a child-workspace path with an unmapped (guaranteed-404) id -
-  // matching the serve/view branches and rewriteForkResourceUrls. A foreign workspace id or an
-  // unmapped file id leaves the original path untouched (graceful).
+  // An unmapped file id leaves the path untouched (graceful), never a child-workspace path with a
+  // guaranteed-404 id.
   result = result.replace(INAPP_FILE_RE, (full, wsId: string, fileId: string) => {
-    if (maps.workspaceId?.from !== wsId) return full
+    const workspace = forkedFileWorkspace(maps, wsId)
     const mappedFile = maps.fileIds?.get(fileId)
-    return mappedFile ? `/workspace/${maps.workspaceId.to}/files/${mappedFile}` : full
+    return workspace && mappedFile ? `/workspace/${workspace}/files/${mappedFile}` : full
   })
 
   return result
@@ -104,11 +131,12 @@ const RESOURCE_URL_RE =
  * Repoints both the workspace id and the resource id at the child copy, per section: `w` ->
  * workflows, `tables` -> tables, `knowledge` -> knowledge bases, `files` -> file ids.
  *
- * Both-or-nothing: a match is rewritten ONLY when its workspace id is the mapped source AND its
- * resource id is in that section's map - otherwise it is left UNCHANGED. Emitting a child-workspace
- * URL with an unmapped id would render a "Not found" chip (worse than the graceful plain link an
- * unchanged URL degrades to). Distinct from {@link rewriteForkContentRefs}: table cells do NOT
- * specially render the `sim:` / serve / view forms that skill + markdown bodies do.
+ * Both-or-nothing: a match is rewritten ONLY when its workspace id is the mapped source (for a file,
+ * any workspace, since files move between workspaces) AND its resource id is in that section's
+ * map - otherwise it is left UNCHANGED. Emitting a child-workspace URL with an unmapped id would
+ * render a "Not found" chip (worse than the graceful plain link an unchanged URL degrades to).
+ * Distinct from {@link rewriteForkContentRefs}: table cells do NOT specially render the `sim:` /
+ * serve / view forms that skill + markdown bodies do.
  */
 export function rewriteForkResourceUrls(content: string, maps: ForkContentRefMaps): string {
   if (!content || !maps.workspaceId) return content
@@ -120,7 +148,8 @@ export function rewriteForkResourceUrls(content: string, maps: ForkContentRefMap
     files: maps.fileIds,
   }
   return content.replace(RESOURCE_URL_RE, (full, wsId: string, section: string, id: string) => {
-    if (wsId !== from) return full
+    const named = section === 'files' ? forkedFileWorkspace(maps, wsId) !== null : wsId === from
+    if (!named) return full
     const mappedId = idMapForSection[section]?.get(id)
     return mappedId ? `/workspace/${to}/${section}/${mappedId}` : full
   })

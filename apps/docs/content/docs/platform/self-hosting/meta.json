@@ -1,32 +1,33 @@
 {
   "title": "Self-hosting",
   "pages": [
-    "architecture",
-    "---Install---",
+    "---Get running---",
     "docker",
     "kubernetes",
     "reference-architectures",
     "---Configure---",
+    "chat",
     "authentication",
     "integrations-oauth",
-    "object-storage",
-    "email",
-    "redis",
-    "sandboxes",
-    "chat",
-    "search",
-    "background-jobs",
-    "local-models",
+    "storage",
     "networking",
-    "security",
+    "sandboxes",
+    "kubernetes-sandboxes",
     "desktop",
-    "environment-variables",
-    "---Operate---",
-    "verify",
-    "observability",
+    "---Run in production---",
+    "production",
+    "security",
     "scaling",
     "upgrades",
-    "troubleshooting"
+    "troubleshooting",
+    "environment-variables"
   ],
-  "defaultOpen": false
+  "defaultOpen": false,
+  "labels": {
+    "docker": "Docker Compose",
+    "chat": "Models and Chat",
+    "storage": "Data stores",
+    "integrations-oauth": "Integrations and Search",
+    "scaling": "Scaling and jobs"
+  }
 }

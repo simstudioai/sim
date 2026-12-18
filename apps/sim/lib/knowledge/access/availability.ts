@@ -1,3 +1,4 @@
+import { db, isPrimaryPoolClient } from '@sim/db'
 import { LRUCache } from 'lru-cache'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import {
@@ -9,6 +10,7 @@ import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isCredentialGroupsAvailable } from '@/lib/credential-groups/availability'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
+import type { DbOrTx } from '@/lib/db/types'
 
 /**
  * Who is asking. Members mode — creating, switching, syncing, and honouring
@@ -78,28 +80,19 @@ export function forgetKnowledgeAccessAvailability(): void {
   availabilityCache.clear()
 }
 
+const UNAVAILABLE: KnowledgeAccessAvailability = { sourceMirrored: false, memberScoped: false }
+
 async function readKnowledgeAccessAvailability(
   context: KnowledgeMemberAccessContext
 ): Promise<KnowledgeAccessAvailability> {
+  if (context.organizationId) return readOrganizationAccessAvailability(context.organizationId)
   if (
-    !(await isFeatureEnabled(
-      'knowledge-member-access',
-      context.organizationId
-        ? { orgId: context.organizationId }
-        : { workspaceId: context.workspaceId, userId: context.userId }
-    ))
+    !(await isFeatureEnabled('knowledge-member-access', {
+      workspaceId: context.workspaceId,
+      userId: context.userId,
+    }))
   ) {
-    return { sourceMirrored: false, memberScoped: false }
-  }
-  if (context.organizationId) {
-    const [enterprise, memberScoped] = await Promise.all([
-      isHosted ? isOrganizationOnEnterprisePlan(context.organizationId, 'throw') : true,
-      isScopedCredentialGroupsAvailable({
-        kind: 'organization',
-        organizationId: context.organizationId,
-      }),
-    ])
-    return { sourceMirrored: enterprise, memberScoped }
+    return UNAVAILABLE
   }
   if (!context.workspaceId) throw new Error('Knowledge access requires a resource owner')
   const ownerBilling =
@@ -114,6 +107,20 @@ async function readKnowledgeAccessAvailability(
       ownerBilling,
     }),
   }
+}
+
+async function readOrganizationAccessAvailability(
+  organizationId: string,
+  executor: DbOrTx = db
+): Promise<KnowledgeAccessAvailability> {
+  if (!(await isFeatureEnabled('knowledge-member-access', { orgId: organizationId }))) {
+    return UNAVAILABLE
+  }
+  const [enterprise, memberScoped] = await Promise.all([
+    isHosted ? isOrganizationOnEnterprisePlan(organizationId, 'throw', executor) : true,
+    isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }, executor),
+  ])
+  return { sourceMirrored: enterprise, memberScoped }
 }
 
 /**
@@ -134,9 +141,23 @@ export async function isKnowledgeMemberAccessAvailable(
   return (await resolveKnowledgeAccessAvailability(context)).memberScoped
 }
 
-/** Organization Search is available only when both owner-scoped rollout gates are enabled. */
+/**
+ * Whether Organization Search is on for an organization: both owner-scoped rollout gates. Inside a
+ * transaction, pass it as `executor`: the answer is then read on the transaction's connection and
+ * skips the cache, since a cached answer could predate the transaction's writes and a read on the
+ * pool would need a second connection while the transaction holds one.
+ */
+export async function isOrganizationSearchAvailable(
+  organizationId: string,
+  executor: DbOrTx = db
+): Promise<boolean> {
+  if (isPrimaryPoolClient(executor)) return isKnowledgeMemberAccessAvailable({ organizationId })
+  return (await readOrganizationAccessAvailability(organizationId, executor)).memberScoped
+}
+
+/** Refuses Organization Search where {@link isOrganizationSearchAvailable} says it is off. */
 export async function requireOrganizationSearchAvailable(organizationId: string): Promise<void> {
-  if (await isKnowledgeMemberAccessAvailable({ organizationId })) return
+  if (await isOrganizationSearchAvailable(organizationId)) return
   throw new OrchestrationError('forbidden', 'Search is not enabled for this organization')
 }
 

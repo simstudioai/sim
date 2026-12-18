@@ -90,6 +90,8 @@ import {
   WORKSPACE_OPERATION_OBSERVE_EVENT,
   WORKSPACE_WORKFLOWS_CHANGED_EVENT,
 } from '@/lib/workspaces/operations/outbox-events'
+import { WORKSPACE_ITEM_RESTAMP_EVENT } from '@/lib/workspaces/retirement/move/restamp-event'
+import { MOVED_WEBHOOK_CLEANUP_EVENT } from '@/lib/workspaces/retirement/move/webhook-cleanup-event'
 import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
@@ -442,6 +444,22 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/workspaces/operations/outbox'
       )
       return workspaceOperationOutboxHandlers
+    },
+  },
+  {
+    events: [WORKSPACE_ITEM_RESTAMP_EVENT],
+    load: async () => {
+      const { itemMoveOutboxHandlers } = await import('@/lib/workspaces/retirement/move/restamp')
+      return itemMoveOutboxHandlers
+    },
+  },
+  {
+    events: [MOVED_WEBHOOK_CLEANUP_EVENT],
+    load: async () => {
+      const { movedWebhookCleanupOutboxHandlers } = await import(
+        '@/lib/workspaces/retirement/move/webhook-cleanup'
+      )
+      return movedWebhookCleanupOutboxHandlers
     },
   },
   {

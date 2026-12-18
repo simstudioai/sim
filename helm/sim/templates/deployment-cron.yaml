@@ -1,0 +1,85 @@
+{{- /* The scheduler calls the app Service, which renders only with app.enabled. */}}
+{{- if and .Values.app.enabled .Values.cron.enabled }}
+{{- $crontab := .Values.cron.crontab }}
+{{- with $crontab }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "sim.fullname" $ }}-cron
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "sim.componentLabels" (dict "ctx" $ "component" "cron") | nindent 4 }}
+data:
+  crontab: {{ . | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sim.fullname" . }}-cron
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "cron") | nindent 4 }}
+spec:
+  {{- /* One scheduler: a second replica would run every job twice. Recreate keeps it to one during a rollout. */}}
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "cron") | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- /* CRON_SECRET is read at start, so a changed app Secret rolls the scheduler, as it does the app. */}}
+        checksum/secret: {{ include "sim.appSecretChecksum" . }}
+        {{- with $crontab }}
+        checksum/crontab: {{ . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "cron") | nindent 8 }}
+        # The app NetworkPolicy admits pods in this group.
+        simstudio.ai/component-group: cronjob
+        {{- with omit (.Values.podLabels | default dict) "simstudio.ai/component-group" }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "sim.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- include "sim.podSecurityContext" .Values.cron | nindent 6 }}
+      {{- include "sim.nodeSelector" .Values.app | nindent 6 }}
+      {{- include "sim.tolerations" .Values | nindent 6 }}
+      {{- include "sim.affinity" .Values | nindent 6 }}
+      containers:
+        - name: cron
+          image: {{ include "sim.image" (dict "imageRoot" .Values.cron.image "global" .Values.global "chartAppVersion" .Chart.AppVersion) }}
+          imagePullPolicy: {{ .Values.cron.image.pullPolicy }}
+          env:
+            - name: SIM_URL
+              value: "http://{{ include "sim.fullname" . }}-app:{{ .Values.app.service.port }}"
+            - name: CRON_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "sim.appSecretName" . }}
+                  key: CRON_SECRET
+          {{- include "sim.resources" .Values.cron | nindent 10 }}
+          {{- include "sim.containerSecurityContext" .Values.cron | nindent 10 }}
+          {{- if $crontab }}
+          volumeMounts:
+            - name: crontab
+              mountPath: /etc/sim/crontab
+              subPath: crontab
+              readOnly: true
+      volumes:
+        - name: crontab
+          configMap:
+            name: {{ include "sim.fullname" . }}-cron
+          {{- end }}
+{{- end }}

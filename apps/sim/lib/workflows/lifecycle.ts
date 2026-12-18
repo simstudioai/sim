@@ -25,6 +25,7 @@ import { releaseWebhookPathClaims } from '@/lib/webhooks/path-claims'
 import { supersedeInFlightDeploymentOperations } from '@/lib/workflows/persistence/deployment-operations'
 import { getWorkflowById } from '@/lib/workflows/utils'
 import { lockActiveWorkspace } from '@/lib/workspaces/active-workspace'
+import { notOwnedByMove } from '@/lib/workspaces/retirement/move/webhook-cleanup-event'
 
 const logger = createLogger('WorkflowLifecycle')
 
@@ -62,6 +63,11 @@ async function notifyWorkflowArchived(workflowId: string, requestId: string): Pr
   }
 }
 
+/**
+ * The workflows' webhooks to unsubscribe, the archived ones included: the archive itself archives
+ * them first. A row a move of the workflow took is left to the move's own cleanup, which
+ * unsubscribes it in the workspace that made it.
+ */
 function selectWebhooksForCleanup(workflowIds: string[]) {
   return db
     .select({
@@ -74,7 +80,7 @@ function selectWebhooksForCleanup(workflowIds: string[]) {
     })
     .from(webhook)
     .innerJoin(workflow, eq(webhook.workflowId, workflow.id))
-    .where(inArray(webhook.workflowId, workflowIds))
+    .where(and(inArray(webhook.workflowId, workflowIds), notOwnedByMove(webhook)))
 }
 
 type WebhookCleanupRow = Awaited<ReturnType<typeof selectWebhooksForCleanup>>[number]

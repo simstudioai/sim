@@ -6,6 +6,7 @@ import type {
 } from '@sim/auth/principal'
 import { requireResourceDelegation } from '@/lib/core/application/resource-delegation'
 import { TOOL_WATCHDOG_LONG_RUNNING_MS } from '@/lib/mothership/constants'
+import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
 
 /**
  * Delegated authority is minted per operation and must outlive the longest single
@@ -230,16 +231,24 @@ export interface CopilotChatDelegationContext {
   userId: string
   workspaceId: string
   chatId?: string
+  /** The run's secret authority, which every route the invocation reaches resolves under. */
+  secretAuthority: TurnSecretAuthority
 }
 
 /** Creates request-scoped authority for resource reads during an authenticated chat turn. */
 export function createCopilotChatPrincipal(
-  context: CopilotChatDelegationContext,
+  context: Pick<CopilotChatDelegationContext, 'userId' | 'workspaceId' | 'chatId'>,
   audience: string,
   resourceScope?: CopilotResourceScope
 ): DelegatedPrincipal {
+  const { userId, workspaceId, chatId } = context
   return createTrustedCopilotPrincipal(
-    { ...context, delegationId: `copilot-chat:${context.chatId ?? context.workspaceId}` },
+    {
+      userId,
+      workspaceId,
+      ...(chatId !== undefined ? { chatId } : {}),
+      delegationId: `copilot-chat:${chatId ?? workspaceId}`,
+    },
     { audience, ttlMs: COPILOT_APPLICATION_DELEGATION_TTL_MS, resourceScope }
   )
 }

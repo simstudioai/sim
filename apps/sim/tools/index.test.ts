@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib'
 import { createLogger } from '@sim/logger'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { jsonResponse } from '@sim/testing/helpers/http'
@@ -109,6 +110,7 @@ import { stripeListSubscriptionsTool } from '@/tools/stripe/list_subscriptions'
 import { stripeSearchSubscriptionsTool } from '@/tools/stripe/search_subscriptions'
 import { getCallerIdentityTool } from '@/tools/sts/get_caller_identity'
 import { tableBatchInsertRowsTool } from '@/tools/table/batch_insert_rows'
+import { eventsTool } from '@/tools/tinybird/events'
 import type { InternalToolConfig, ToolResponse } from '@/tools/types'
 import { vantaListFrameworksTool } from '@/tools/vanta/list_frameworks'
 import { vantaSubmitDocumentTool } from '@/tools/vanta/submit_document'
@@ -6119,6 +6121,37 @@ describe('Internal Route Trust', () => {
     Reflect.deleteProperty(tools, 'test_redirecting_download')
     Object.assign(tools, originalTools)
   })
+
+  it.each([
+    ['gzip', 'gzip'],
+    ['none', undefined],
+  ])(
+    'sends Tinybird events with %s compression so they read back unchanged',
+    async (compression, encoding) => {
+      const data = '{"user_id":1,"event":"café"}\n{"user_id":2,"event":"view"}'
+      mockSecureFetchWithPinnedIP.mockResolvedValue(
+        toSecureFetchResponse(Response.json({ successful_rows: 2, quarantined_rows: 0 }))
+      )
+      const registry = tools as Record<string, unknown>
+      registry.tinybird_events = eventsTool
+      try {
+        const result = await executeTool('tinybird_events', {
+          base_url: 'https://api.tinybird.co',
+          datasource: 'events_raw',
+          data,
+          token: 'p.test',
+          compression,
+        })
+        expect(result.success).toBe(true)
+      } finally {
+        Reflect.deleteProperty(registry, 'tinybird_events')
+      }
+
+      const { headers, body } = mockSecureFetchWithPinnedIP.mock.calls[0][2]
+      expect(headers['content-encoding']).toBe(encoding)
+      expect((encoding ? gunzipSync(body) : Buffer.from(body)).toString('utf8')).toBe(data)
+    }
+  )
 
   it('should leave stripAuthOnRedirect unset for tools that do not opt in', async () => {
     const mockTool = {

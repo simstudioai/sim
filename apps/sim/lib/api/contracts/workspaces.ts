@@ -52,6 +52,32 @@ export const workspaceSchema = z.object({
 
 export type Workspace = z.output<typeof workspaceSchema>
 
+/**
+ * One row of `GET /api/workspaces`: what the switcher, sidebar and workspace
+ * pickers render for every workspace the viewer reaches. Settings-only columns
+ * (inbox, storage, billing, fork) come from `GET /api/workspaces/[id]`, so the
+ * list stays small for viewers who reach thousands of workspaces.
+ */
+export const workspaceSummarySchema = workspaceSchema.pick({
+  id: true,
+  name: true,
+  color: true,
+  logoUrl: true,
+  ownerId: true,
+  organizationId: true,
+  workspaceMode: true,
+  role: true,
+  permissions: true,
+  isOrgAdmin: true,
+  managedByOrganization: true,
+  archivedAt: true,
+  inviteMembersEnabled: true,
+  inviteDisabledReason: true,
+  inviteUpgradeRequired: true,
+})
+
+export type WorkspaceSummary = z.output<typeof workspaceSummarySchema>
+
 const workspaceCreationPolicySchema = z.object({
   canCreate: z.boolean(),
   workspaceMode: workspaceModeSchema,
@@ -147,7 +173,7 @@ export const listWorkspacesContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       /** Most recently visited first, then newest first. */
-      workspaces: z.array(workspaceSchema),
+      workspaces: z.array(workspaceSummarySchema),
       lastActiveWorkspaceId: z.string().nullable(),
       /**
        * Workspace ids the viewer pinned in the switcher, from `pinned_item`. May

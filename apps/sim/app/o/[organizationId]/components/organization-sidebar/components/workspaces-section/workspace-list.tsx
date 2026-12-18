@@ -161,6 +161,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
             >
               <SettingsGuardedLink
                 href={href}
+                prefetch={false}
                 onContextMenu={(event) => openMenu(event, workspace.id)}
               >
                 {label}
@@ -173,6 +174,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
           <SettingsGuardedLink
             key={workspace.id}
             href={href}
+            prefetch={false}
             className={cn(
               chipVariants({ active: isActive || isMenuOpen, fullWidth: true }),
               rowActionsGroupClass

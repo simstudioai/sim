@@ -35,8 +35,9 @@ A decision model picks from a fixed list instead of writing text, which is all a
 - `<router.confidence>` says how sure the model is, from 0 to 1. Follow the Router with a [Condition](/workflows/blocks/condition) such as `<router.confidence> < 0.6` to send unsure requests to a person. Each provider calculates confidence differently, so choose a threshold per model.
 - There is no `<router.reasoning>`, because a decision model does not explain its choice. Use a chat model if you need the explanation.
 - Fallback models are not available, and a Router can have at most 254 routes.
+- `gemini-decision-2` and `vertex/gemini-decision-2` can also route on images and PDFs, and `gpt-6-luna-decisions` on images. Attach them in **Files**, which appears only for these models. The files in one request can total 15 MB.
 
-See [Decision models](/workflows/blocks/agent#jev-evaluation-models) for limits and pricing.
+See [Decision models](/workflows/blocks/agent#jev-evaluation-models) for limits, the files each model reads, and pricing.
 
 ### Fallback models
 

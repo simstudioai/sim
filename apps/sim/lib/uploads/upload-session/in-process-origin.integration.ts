@@ -32,6 +32,7 @@ import '@/app/api/v2/knowledge/[knowledgeBaseId]/documents/uploads/route'
 import '@/app/api/v2/knowledge/[knowledgeBaseId]/documents/uploads/[uploadId]/parts/route'
 import '@/app/api/v2/tables/imports/route'
 import '@/app/api/v2/tables/imports/[importId]/parts/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 /** Deliberately not the public app URL: the CLI can only reach the origin it was configured with. */
 const CLI_ENDPOINT = 'http://sim-internal.test:3400'
@@ -152,6 +153,7 @@ function viaCli(fixture: Fixture) {
     userId: fixture.aliceId,
     workspaceId: fixture.workspaceId,
     chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
   })
   return async (call: TransferCall) => {
     const url = new URL(call.path, CLI_ENDPOINT)

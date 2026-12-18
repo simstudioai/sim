@@ -118,14 +118,14 @@ cd apps/desktop
 SIM_DESKTOP_DEFAULT_ORIGIN=https://sim.example.com bun run package:mac
 ```
 
-The default origin applies to fresh installs; the server picker remains available. The macOS target builds a universal binary. Output files are `apps/desktop/release/Sim-<version>-universal.dmg` and `.zip`. Pass `-c.appId=com.example.sim` to choose a bundle identifier.
+The default origin applies to fresh installs; the server picker remains available. The macOS target builds a universal binary. Output files are `apps/desktop/release/Sim-<version>-universal.dmg`, `.zip`, and `.pkg`. Pass `-c.appId=com.example.sim` to choose a bundle identifier.
 
 The baked default determines the app's identity, data directory, and single-instance lock. A loopback default (`localhost`, `127.0.0.1`, or `::1`) produces a separate Local app; a default on your own domain produces the standard Sim app. A Local build can still be pointed at another HTTPS server, but changing servers does not turn it into a standard build or change its update eligibility.
 
 `package:share` instead writes `apps/desktop/release/<channel-slug>/<channel-slug>-<version>-<arch>.<ext>` and disables trusted timestamps. Use `package:mac` for notarized distribution.
 
 <Callout type="warn">
-  Your custom build needs your own signing and notarization. Set `CSC_LINK` and `CSC_KEY_PASSWORD` for Developer ID signing. Set `APPLE_API_KEY` to the absolute path of the App Store Connect `.p8` file, plus `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and `APPLE_TEAM_ID`. A leading `~` is not expanded. `package:share` passes `-c.mac.timestamp=none`; Apple notarization requires a secure timestamp, so that output cannot be notarized even with credentials configured.
+  Your custom build needs your own signing and notarization. Set `CSC_LINK` and `CSC_KEY_PASSWORD` for Developer ID signing, and `CSC_INSTALLER_LINK` and `CSC_INSTALLER_KEY_PASSWORD` for a Developer ID Installer certificate to sign the `.pkg`. Set `APPLE_API_KEY` to the absolute path of the App Store Connect `.p8` file, plus `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and `APPLE_TEAM_ID`. A leading `~` is not expanded. `package:share` passes `-c.mac.timestamp=none`; Apple notarization requires a secure timestamp, so that output cannot be notarized even with credentials configured.
 </Callout>
 
 ### Runtime override [#overriding-the-server-at-runtime]
@@ -134,6 +134,6 @@ The baked default determines the app's identity, data directory, and single-inst
 
 ## Related docs
 
-- [Verify your install](/platform/self-hosting/verify)
+- [Go to production](/platform/self-hosting/production)
 - [Networking](/platform/self-hosting/networking)
 - [Sim Desktop](/desktop)

@@ -147,6 +147,21 @@ export default function LoginPage({
       : null
   )
 
+  const formRef = useRef<HTMLFormElement>(null)
+  /**
+   * Text typed or autofilled before hydration stays in the inputs, and React fires no change for
+   * it, so the button would stay disabled until the person edited a field.
+   */
+  useEffect(() => {
+    const form = formRef.current
+    if (!form) return
+    const filled = new FormData(form)
+    const filledEmail = filled.get('email')
+    const filledPassword = filled.get('password')
+    if (typeof filledEmail === 'string' && filledEmail) setEmail(filledEmail)
+    if (typeof filledPassword === 'string' && filledPassword) setPassword(filledPassword)
+  }, [])
+
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newEmail = e.target.value
     setEmail(newEmail)
@@ -470,7 +485,7 @@ export default function LoginPage({
         )}
 
         {emailPasswordEnabled && (
-          <form onSubmit={onSubmit} className='au:space-y-[var(--auth-group-gap)]'>
+          <form ref={formRef} onSubmit={onSubmit} className='au:space-y-[var(--auth-group-gap)]'>
             <div className='au:space-y-5'>
               <AuthField htmlFor='email' label='Email' errors={emailFieldErrors}>
                 <AuthEmailInput

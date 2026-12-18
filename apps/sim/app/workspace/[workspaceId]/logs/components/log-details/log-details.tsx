@@ -28,6 +28,7 @@ import {
   Duplicate,
   Eye,
   handleKeyboardActivation,
+  Loader,
   Redo,
   Search as SearchIcon,
   Tooltip,
@@ -38,6 +39,7 @@ import {
   ArrowUp,
   Check,
   ChevronUp,
+  CircleAlert,
   Clipboard,
   Search,
   SquareArrowUpRight,
@@ -65,6 +67,7 @@ import { sendMothershipMessage } from '@/lib/mothership/events'
  */
 import {
   SnapshotBoundary,
+  SnapshotLoadFailure,
   SnapshotModalFallback,
 } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/snapshot-boundary'
 import { FileCards } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/file-download'
@@ -83,6 +86,7 @@ import {
   TriggerBadge,
   workflowEditorPath,
 } from '@/app/workspace/[workspaceId]/logs/utils'
+import { useLogTraceSpans } from '@/hooks/queries/logs'
 import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { formatCost } from '@/providers/utils'
@@ -313,10 +317,23 @@ export type LogDetailsTab = 'overview' | 'trace'
 interface LogDetailsContentProps {
   log: WorkflowLogRow
   onActiveTabChange?: (tab: LogDetailsTab) => void
+  /**
+   * Controls the run snapshot's open state, for a parent that reads the log in full while the
+   * snapshot shows it. Without these the content keeps its own state.
+   */
+  isExecutionSnapshotOpen?: boolean
+  onExecutionSnapshotOpenChange?: (open: boolean) => void
 }
 
-export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentProps) {
-  const [isExecutionSnapshotOpen, setIsExecutionSnapshotOpen] = useState(false)
+export function LogDetailsContent({
+  log,
+  onActiveTabChange,
+  isExecutionSnapshotOpen: controlledSnapshotOpen,
+  onExecutionSnapshotOpenChange,
+}: LogDetailsContentProps) {
+  const [localSnapshotOpen, setLocalSnapshotOpen] = useState(false)
+  const isExecutionSnapshotOpen = controlledSnapshotOpen ?? localSnapshotOpen
+  const setIsExecutionSnapshotOpen = onExecutionSnapshotOpenChange ?? setLocalSnapshotOpen
   const [activeTab, setActiveTab] = useQueryState(logDetailsTabParam.key, {
     ...logDetailsTabParam.parser,
     ...logDetailsTabUrlKeys,
@@ -363,10 +380,18 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
     isWorkflowExecutionLog && !!log.executionId && log.trigger !== 'mothership' && canViewTrace
 
   const showTraceTab = canViewTrace && isLikelyExecution
-  // double-cast-allowed: contract schema makes duration/startTime optional for legacy persisted JSON; runtime data always supplies them.
-  const traceSpans = log.executionData?.traceSpans as unknown as TraceSpan[] | undefined
 
   const resolvedTab: LogDetailsTab = activeTab === 'trace' && !showTraceTab ? 'overview' : activeTab
+
+  const traceContent = useLogTraceSpans(
+    log,
+    workspaceId,
+    resolvedTab === 'trace' || isExecutionSnapshotOpen
+  )
+  // The contract schema makes duration/startTime optional for legacy persisted JSON; runtime data always supplies them.
+  const traceSpans = (traceContent.status === 'ready' ? traceContent.traceSpans : undefined) as
+    | TraceSpan[]
+    | undefined
 
   useLayoutEffect(() => {
     onActiveTabChange?.(resolvedTab)
@@ -681,15 +706,26 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
         {/* Trace Tab */}
         {showTraceTab && resolvedTab === 'trace' && (
           <div className='mt-3 min-h-0 flex-1 overflow-hidden focus-visible:outline-hidden'>
-            {traceSpans?.length ? (
-              <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
-            ) : log.executionData ? (
-              <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>No trace for this run</span>
+            {traceContent.status === 'loading' ? (
+              <div className='flex h-full items-center justify-center gap-2 px-4 text-[var(--text-tertiary)]'>
+                <Loader className='size-[14px]' animate />
+                <span className='text-sm'>Loading trace...</span>
               </div>
+            ) : traceContent.status === 'error' ? (
+              <div className='flex h-full flex-col items-center justify-center gap-2 px-4 text-center'>
+                <div className='flex items-center gap-2 text-[var(--text-error)]'>
+                  <CircleAlert className='size-[14px]' />
+                  <span className='text-sm'>Failed to load trace</span>
+                </div>
+                <Chip variant='border' onClick={traceContent.retry}>
+                  Retry
+                </Chip>
+              </div>
+            ) : traceSpans?.length ? (
+              <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
             ) : (
               <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>Loading trace...</span>
+                <span className='text-[var(--text-tertiary)] text-sm'>No trace for this run</span>
               </div>
             )}
           </div>
@@ -711,13 +747,19 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
               />
             }
           >
-            <ExecutionSnapshot
-              executionId={log.executionId}
-              traceSpans={traceSpans}
-              isModal
-              isOpen={isExecutionSnapshotOpen}
-              onClose={() => setIsExecutionSnapshotOpen(false)}
-            />
+            {isExecutionSnapshotOpen && traceContent.status === 'loading' ? (
+              <SnapshotModalFallback isOpen onClose={() => setIsExecutionSnapshotOpen(false)} />
+            ) : isExecutionSnapshotOpen && traceContent.status === 'error' ? (
+              <SnapshotLoadFailure error={traceContent.error} />
+            ) : (
+              <ExecutionSnapshot
+                executionId={log.executionId}
+                traceSpans={traceSpans}
+                isModal
+                isOpen={isExecutionSnapshotOpen}
+                onClose={() => setIsExecutionSnapshotOpen(false)}
+              />
+            )}
           </Suspense>
         </SnapshotBoundary>
       )}
@@ -736,6 +778,8 @@ interface LogDetailsProps {
   onRetryExecution?: () => void
   isRetryPending?: boolean
   onActiveTabChange?: (tab: LogDetailsTab) => void
+  isExecutionSnapshotOpen?: boolean
+  onExecutionSnapshotOpenChange?: (open: boolean) => void
 }
 
 export const LogDetails = memo(function LogDetails({
@@ -749,6 +793,8 @@ export const LogDetails = memo(function LogDetails({
   onRetryExecution,
   isRetryPending = false,
   onActiveTabChange,
+  isExecutionSnapshotOpen,
+  onExecutionSnapshotOpenChange,
 }: LogDetailsProps) {
   const activeTabRef = useRef<LogDetailsTab>('overview')
 
@@ -848,7 +894,12 @@ export const LogDetails = memo(function LogDetails({
             </div>
           </div>
 
-          <LogDetailsContent log={log} onActiveTabChange={handleActiveTabChange} />
+          <LogDetailsContent
+            log={log}
+            onActiveTabChange={handleActiveTabChange}
+            isExecutionSnapshotOpen={isExecutionSnapshotOpen}
+            onExecutionSnapshotOpenChange={onExecutionSnapshotOpenChange}
+          />
         </div>
       )}
     </DetailsPanel>

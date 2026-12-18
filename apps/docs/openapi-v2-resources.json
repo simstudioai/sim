@@ -13515,7 +13515,7 @@
       "post": {
         "operationId": "moveRetiredWorkspaceItems",
         "summary": "Move retired workspace items",
-        "description": "Move files and knowledge bases out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner; public links to moved files stop working. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Move workflows, files, knowledge bases and tables out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner. Each item's `kind` says what changes for it. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organization.retired_workspaces.items.move",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
@@ -13567,14 +13567,23 @@
                     "targetWorkspaceId": "workspace-456",
                     "items": [
                       {
+                        "kind": "workflow",
+                        "id": "workflow-123"
+                      },
+                      {
                         "kind": "knowledge_base",
                         "id": "kb-123"
+                      },
+                      {
+                        "kind": "table",
+                        "id": "tbl_123"
                       },
                       {
                         "kind": "file",
                         "id": "file-123"
                       }
-                    ]
+                    ],
+                    "clearCredentials": true
                   }
                 }
               }
@@ -13609,14 +13618,33 @@
                         "targetWorkspaceId": "workspace-456",
                         "items": [
                           {
+                            "kind": "workflow",
+                            "id": "workflow-123",
+                            "name": "Lead router",
+                            "clearedCredentials": [
+                              {
+                                "id": "credential-123",
+                                "name": "Sales inbox"
+                              }
+                            ]
+                          },
+                          {
                             "kind": "knowledge_base",
                             "id": "kb-123",
-                            "name": "Playbooks"
+                            "name": "Playbooks",
+                            "clearedCredentials": []
+                          },
+                          {
+                            "kind": "table",
+                            "id": "tbl_123",
+                            "name": "leads",
+                            "clearedCredentials": []
                           },
                           {
                             "kind": "file",
                             "id": "file-123",
-                            "name": "Q3 pipeline (2).csv"
+                            "name": "Q3 pipeline (2).csv",
+                            "clearedCredentials": []
                           }
                         ]
                       }
@@ -19269,7 +19297,7 @@
         }
       },
       "RetiredItemsNotMovable": {
-        "description": "Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`), `not_found`, `already_moved`, `busy` (retry once its sync, import or indexing ends), `too_many_documents` (move fewer knowledge bases at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large`, `unchecked_content` (too much markup to find the files it displays). Without `items`, something else changed in the workspace during the move, such as a name being taken; retry the request.",
+        "description": "Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`; when `clearable` is true, everything missing is an account that `clearCredentials` would clear), `not_found`, `already_moved`, `busy` (retry once its run, sync, import, indexing, table job or column run ends), `too_many_documents` (move fewer knowledge bases, or fewer generated documents with long version histories, at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large` (for a workflow, too many values to check what it uses), `unchecked_content` (too much markup to find the files it displays). Without `items`, something else changed in the workspace during the move, such as a name being taken; retry the request.",
         "content": {
           "application/json": {
             "schema": {
@@ -19293,7 +19321,8 @@
                           "id": "file-456",
                           "name": "chart.png"
                         }
-                      ]
+                      ],
+                      "clearable": false
                     }
                   ]
                 }
@@ -26883,7 +26912,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -27515,7 +27544,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -28054,7 +28083,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -33419,6 +33448,10 @@
                 "minimum": 0,
                 "maximum": 9007199254740991,
                 "description": "Rows in it."
+              },
+              "startsWorkflows": {
+                "type": "boolean",
+                "description": "Whether changes to its rows start a deployed workflow of the retired workspace once it is active again. Moving the table ends that: the workflow stays behind."
               }
             },
             "required": [
@@ -33431,7 +33464,8 @@
               "lastUsedAt",
               "usage",
               "deletesAt",
-              "rowCount"
+              "rowCount",
+              "startsWorkflows"
             ],
             "additionalProperties": false
           },
@@ -33617,7 +33651,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["knowledge_base", "file"],
+                  "enum": ["workflow", "knowledge_base", "table", "file"],
                   "description": "Kind of item."
                 },
                 "id": {
@@ -33627,9 +33661,28 @@
                 "name": {
                   "type": "string",
                   "description": "Name in the destination, which has a number added when the name was already taken there."
+                },
+                "clearedCredentials": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Credential identifier."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Credential name."
+                      }
+                    },
+                    "required": ["id", "name"],
+                    "additionalProperties": false
+                  },
+                  "description": "Accounts of the retired workspace the item no longer uses, cleared because `clearCredentials` was set. Empty otherwise."
                 }
               },
-              "required": ["kind", "id", "name"],
+              "required": ["kind", "id", "name", "clearedCredentials"],
               "additionalProperties": false
             },
             "description": "The moved items, in the order they were requested."
@@ -33659,14 +33712,33 @@
               "targetWorkspaceId": "workspace-456",
               "items": [
                 {
+                  "kind": "workflow",
+                  "id": "workflow-123",
+                  "name": "Lead router",
+                  "clearedCredentials": [
+                    {
+                      "id": "credential-123",
+                      "name": "Sales inbox"
+                    }
+                  ]
+                },
+                {
                   "kind": "knowledge_base",
                   "id": "kb-123",
-                  "name": "Playbooks"
+                  "name": "Playbooks",
+                  "clearedCredentials": []
+                },
+                {
+                  "kind": "table",
+                  "id": "tbl_123",
+                  "name": "leads",
+                  "clearedCredentials": []
                 },
                 {
                   "kind": "file",
                   "id": "file-123",
-                  "name": "Q3 pipeline (2).csv"
+                  "name": "Q3 pipeline (2).csv",
+                  "clearedCredentials": []
                 }
               ]
             }
@@ -33691,8 +33763,8 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["knowledge_base", "file"],
-                  "description": "Kind of item."
+                  "enum": ["workflow", "knowledge_base", "table", "file"],
+                  "description": "Kind of item. A workflow with a run in progress is refused until it ends. One that moves arrives undeployed with its version history: its schedules, webhooks, chats, MCP tools and public API stop, and its paused runs are cancelled. Its past runs’ logs follow over the next minutes; files from those runs stay behind. Public links to a moved file stop working, and workflows left behind no longer start when a moved table changes."
                 },
                 "id": {
                   "type": "string",
@@ -33704,7 +33776,12 @@
               "required": ["kind", "id"],
               "additionalProperties": false
             },
-            "description": "Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move."
+            "description": "Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts, variables or older versions are not checked."
+          },
+          "clearCredentials": {
+            "default": false,
+            "description": "Move items whose only missing dependencies are accounts connected in the retired workspace, with those references cleared so the destination can connect its own. The response lists what was cleared. Without it, such items are refused. A workflow’s versions older than its live one may still name a cleared account, which Sim refuses to use outside the workspace it belongs to.",
+            "type": "boolean"
           }
         },
         "required": ["targetWorkspaceId", "items"],
@@ -33716,14 +33793,23 @@
             "targetWorkspaceId": "workspace-456",
             "items": [
               {
+                "kind": "workflow",
+                "id": "workflow-123"
+              },
+              {
                 "kind": "knowledge_base",
                 "id": "kb-123"
+              },
+              {
+                "kind": "table",
+                "id": "tbl_123"
               },
               {
                 "kind": "file",
                 "id": "file-123"
               }
-            ]
+            ],
+            "clearCredentials": true
           }
         ]
       },
@@ -34892,7 +34978,7 @@
                   },
                   "hideApiKeysTab": {
                     "type": "boolean",
-                    "description": "Prevent members from viewing, creating, or revoking workspace API keys."
+                    "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys."
                   },
                   "hideInboxTab": {
                     "type": "boolean",

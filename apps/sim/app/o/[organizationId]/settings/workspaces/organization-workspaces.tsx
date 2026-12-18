@@ -227,7 +227,11 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                       onClick: () => void setParams({ report: workspace.id }, { history: 'push' }),
                       clickLabel: `Open the report for ${workspace.name}`,
                     }
-                  : { href: `/workspace/${workspace.id}`, clickLabel: `Open ${workspace.name}` })}
+                  : {
+                      href: `/workspace/${workspace.id}`,
+                      prefetch: false,
+                      clickLabel: `Open ${workspace.name}`,
+                    })}
                 badge={
                   group === 'inactive' || workspace.kind === 'managed' ? (
                     <ChipTag variant='gray'>

@@ -13,6 +13,7 @@ import {
   createCopilotChatPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import type { AgentCliRawResult, AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
 import type { ResourceChange } from '@/lib/mothership/generated/resources'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
@@ -51,6 +52,7 @@ async function executeBoundAgentCliRequest(
     userId: context.userId,
     workspaceId: context.workspaceId,
     chatId: context.chatId,
+    secretAuthority: runSecretAuthority(context),
   }
   const { endpoint, sessionKey, files, resources } = prepareCliSession(context)
   const identity = {

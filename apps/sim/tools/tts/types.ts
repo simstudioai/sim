@@ -1,5 +1,5 @@
 import type { UserFile } from '@/executor/types'
-import type { ToolResponse } from '@/tools/types'
+import type { ToolOutputProperty, ToolResponse } from '@/tools/types'
 
 export type TtsProvider =
   | 'openai'
@@ -119,12 +119,18 @@ export interface PlayHtTtsParams {
   apiKey: string // AUTHORIZATION header
 }
 
+/** No text-to-speech tool returns a duration; see {@link ToolOutputProperty.hiddenFromDisplay}. */
+export const TTS_UNRETURNED_DURATION = {
+  type: 'number',
+  description: 'Audio duration in seconds',
+  hiddenFromDisplay: true,
+} as const satisfies ToolOutputProperty
+
 // Unified Response Type for block outputs
 export interface TtsBlockResponse extends ToolResponse {
   output: {
     audioUrl: string
     audioFile?: UserFile
-    duration?: number
     characterCount?: number
     format?: string
     provider?: TtsProvider
@@ -135,7 +141,6 @@ export interface TtsBlockResponse extends ToolResponse {
 export interface TtsResponse {
   audioUrl: string
   audioFile?: UserFile
-  duration?: number
   characterCount?: number
   format?: string
   provider?: TtsProvider

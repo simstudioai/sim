@@ -1,9 +1,10 @@
-import type {
-  DocxDocument,
-  DocxElement,
-  DocxPageSize,
-  DocxSection,
-  DocxStyle,
+import {
+  type DocxDocument,
+  type DocxElement,
+  type DocxPageSize,
+  type DocxSection,
+  type DocxStyle,
+  INLINE_WRAPPERS,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-document'
 
 /** `explicit` is a break the author typed; `rendered` is where Word last started a page. */
@@ -18,7 +19,6 @@ const MAX_INLINE_DEPTH = 4
 /** Far past any real chain of based-on styles, which a damaged file can loop. */
 const MAX_STYLE_DEPTH = 32
 
-const INLINE_CONTAINERS = new Set(['run', 'hyperlink', 'smartTag', 'inserted'])
 /** Types that leave nothing on the page, or only white space. */
 const BLANK_TYPES = new Set([
   'break',
@@ -32,44 +32,59 @@ const BLANK_TYPES = new Set([
   'deletedText',
 ])
 
+/** Whether Word recorded where it started each page, which `paginateDocx` then follows. */
+export function hasRecordedPages({ documentPart }: DocxDocument): boolean {
+  const hasBreak = (element: DocxElement): boolean =>
+    isRenderedBreak(element) || (element.children ?? []).some(hasBreak)
+  return hasBreak(documentPart.body)
+}
+
+/** A page `paginateDocx` laid out. */
+export interface DocxPage {
+  size?: DocxPageSize
+  /** The sections on the page in order: the one it starts in, then any that start on it. */
+  sections: DocxSection[]
+}
+
 /**
- * Makes the document's pages start where Word last started them, and returns each page's size. Only
- * Word records that, so a document without rendered breaks is left as it is, and returns `null`.
+ * Makes the document's pages start where Word last started them, or where `startPagesAt` says a
+ * page fills up, and returns each page's size and section. A document with more breaks than a real one has is
+ * left as it is, and returns `null`.
  *
  * docx-preview reads those breaks too, but splits a paragraph only once, never looks in tables, and
  * adds a page when a break, a paragraph and a section all start the same one. So every page start is
  * settled here and left as a paragraph of its own holding one page break, with the causes removed.
  * Section sizes are one of them: docx-preview also ends a page once it has seen the size change.
  */
-export function paginateDocx({
-  documentPart,
-  stylesPart,
-}: DocxDocument): (DocxPageSize | undefined)[] | null {
+export function paginateDocx({ documentPart, stylesPart }: DocxDocument): DocxPage[] | null {
   const { body } = documentPart
-  const renderedBreaks = countRenderedBreaks(body)
-  if (renderedBreaks === 0 || renderedBreaks > MAX_RENDERED_BREAKS) return null
+  if (countRenderedBreaks(body) > MAX_RENDERED_BREAKS) return null
 
-  const styles = new Map<string | null, DocxStyle>(
-    stylesPart?.styles.map((style) => [style.id, style])
-  )
+  const styles = styleMap(stylesPart)
   const source = body.children ?? []
-  const sections = source.flatMap(({ sectionProps }) => sectionProps ?? [])
-  sections.push(body.props)
+  const sections = sectionsOf(body)
   let sectionIndex = 0
 
   const blocks: DocxElement[] = []
-  const pageSizes = [sections[0].pageSize]
+  const pageOf = (section: DocxSection): DocxPage => ({
+    size: section.pageSize,
+    sections: [section],
+  })
+  const pages = [pageOf(sections[0])]
   let pageIsEmpty = true
   let pageHasContent = false
   const startPage = () => {
     blocks.push(createPageBreak())
-    pageSizes.push(sections[sectionIndex].pageSize)
+    pages.push(pageOf(sections[sectionIndex]))
     pageIsEmpty = true
     pageHasContent = false
   }
 
   for (const block of source) {
-    const { sectionProps, pageBreakBefore = styleStartsPage(styles, block.styleName) } = block
+    const {
+      sectionProps,
+      pageBreakBefore = styleSetting(styles, block.styleName, 'pageBreakBefore'),
+    } = block
     block.sectionProps = undefined
     block.pageBreakBefore = false
     if (pageBreakBefore && !pageIsEmpty) startPage()
@@ -86,9 +101,9 @@ export function paginateDocx({
 
     if (!sectionProps) continue
     sectionIndex++
-    const { pageSize } = sections[sectionIndex]
-    if (pageIsEmpty) pageSizes[pageSizes.length - 1] = pageSize
+    if (pageIsEmpty) pages[pages.length - 1] = pageOf(sections[sectionIndex])
     else if (startsOnNewPage(sections[sectionIndex], sectionProps)) startPage()
+    else pages[pages.length - 1].sections.push(sections[sectionIndex])
     /** The section ends with the page, or with this paragraph when the next one shares the page. */
     blocks[blocks.length - 1].sectionProps = sectionProps
   }
@@ -98,7 +113,7 @@ export function paginateDocx({
   }
   for (const section of sections) section.pageSize = undefined
   body.children = blocks
-  return pageSizes
+  return pages
 }
 
 function countRenderedBreaks(element: DocxElement): number {
@@ -112,17 +127,113 @@ function isRenderedBreak(element: DocxElement): boolean {
 }
 
 /** A style without the setting takes it from the style it is based on. */
-function styleStartsPage(
+function styleSetting(
   styles: Map<string | null, DocxStyle>,
-  styleName: string | undefined
+  styleName: string | undefined,
+  setting: 'pageBreakBefore' | 'keepNext'
 ): boolean {
   let style = styleName === undefined ? undefined : styles.get(styleName)
   for (let depth = 0; style && depth < MAX_STYLE_DEPTH; depth++) {
-    const startsPage = style.paragraphProps?.pageBreakBefore
-    if (startsPage !== undefined) return startsPage
+    const value = style.paragraphProps?.[setting]
+    if (value !== undefined) return value
     style = style.basedOn === null ? undefined : styles.get(style.basedOn)
   }
   return false
+}
+
+function styleMap(stylesPart: DocxDocument['stylesPart']): Map<string | null, DocxStyle> {
+  return new Map(stylesPart?.styles.map((style) => [style.id, style]))
+}
+
+/** Each section's properties in order. The last section's are on the body. */
+function sectionsOf(body: DocxDocument['documentPart']['body']): DocxSection[] {
+  const sections = (body.children ?? []).flatMap(({ sectionProps }) => sectionProps ?? [])
+  sections.push(body.props)
+  return sections
+}
+
+/** How a block of the body meets the pages around it, as `paginateDocx` places it. */
+export interface BlockFlow {
+  type: string
+  /** A break, or a section that starts on a new page, puts it at the top of one. */
+  startsPage: boolean
+  /** It holds a typed page break, so what follows it starts a page. */
+  endsPage: boolean
+  keepWithNext: boolean
+  /** On a table: how many of its first rows each page it runs onto repeats. */
+  headerRows: number
+}
+
+/** The flow of each block of the body. Read it before `paginateDocx` moves them. */
+export function describeBlockFlow({ documentPart, stylesPart }: DocxDocument): BlockFlow[] {
+  const { body } = documentPart
+  const styles = styleMap(stylesPart)
+  const sections = sectionsOf(body)
+  let sectionIndex = 0
+  let sectionStartsPage = false
+  return (body.children ?? []).map((block) => {
+    const isParagraph = block.type === 'paragraph'
+    const flow: BlockFlow = {
+      type: block.type,
+      startsPage:
+        sectionStartsPage ||
+        (block.pageBreakBefore ?? styleSetting(styles, block.styleName, 'pageBreakBefore')),
+      endsPage: isParagraph && splitInline(block, true).breaks.includes('explicit'),
+      keepWithNext:
+        isParagraph && (block.keepNext ?? styleSetting(styles, block.styleName, 'keepNext')),
+      headerRows: block.type === 'table' ? headerRowsOf(block).length : 0,
+    }
+    sectionStartsPage = false
+    if (block.sectionProps) {
+      sectionIndex++
+      sectionStartsPage = startsOnNewPage(sections[sectionIndex], block.sectionProps)
+    }
+    return flow
+  })
+}
+
+/** Where a page starts: before a block of the body, or before a row of a table there. */
+export interface PageStart {
+  block: number
+  row?: number
+}
+
+/**
+ * Records page starts the way Word does, as a rendered break at the start of the block, or of a
+ * cell of the row, for `paginateDocx` to follow. A row whose cells all start with something else,
+ * such as a nested table, gets a hidden paragraph holding only the break.
+ */
+export function startPagesAt({ documentPart }: DocxDocument, starts: PageStart[]): void {
+  const blocks = documentPart.body.children ?? []
+  const withBreak = (children: DocxElement[] = []): DocxElement[] => [
+    { type: 'break', break: 'lastRenderedPageBreak' },
+    ...children,
+  ]
+  for (const { block, row = 0 } of starts) {
+    const element = blocks[block]
+    if (element?.type === 'paragraph') {
+      element.children = withBreak(element.children)
+      continue
+    }
+    const cells = element?.type === 'table' ? (element.children?.[row]?.children ?? []) : []
+    if (cells.length === 0 || isTooWide(element, cells)) continue
+    const paragraph = cells
+      .map((cell) => cell.children?.[0])
+      .find((first) => first?.type === 'paragraph')
+    if (paragraph) paragraph.children = withBreak(paragraph.children)
+    else {
+      const hidden: DocxElement = {
+        type: 'paragraph',
+        cssStyle: { display: 'none' },
+        children: withBreak(),
+      }
+      cells[0].children = [hidden, ...(cells[0].children ?? [])]
+    }
+  }
+}
+
+function isInline(element: DocxElement): boolean {
+  return element.type === 'run' || INLINE_WRAPPERS.has(element.type)
 }
 
 /** A hidden paragraph that docx-preview ends the page at. */
@@ -146,7 +257,7 @@ function startsOnNewPage(section: DocxSection, previous: DocxSection): boolean {
 function isVisible(element: DocxElement): boolean {
   if (element.type === 'text') return Boolean(element.text?.trim())
   if (BLANK_TYPES.has(element.type) || element.fieldRun) return false
-  if (element.type === 'paragraph' || INLINE_CONTAINERS.has(element.type)) {
+  if (element.type === 'paragraph' || isInline(element)) {
     return element.children?.some(isVisible) ?? false
   }
   return true
@@ -224,7 +335,7 @@ function splitInline(element: DocxElement, splitExplicit: boolean, depth = 0): I
       split('rendered', [])
     } else if (splitExplicit && child.break === 'page') {
       split('explicit', [])
-    } else if (depth < MAX_INLINE_DEPTH && INLINE_CONTAINERS.has(child.type)) {
+    } else if (depth < MAX_INLINE_DEPTH && isInline(child)) {
       const inner = splitInline(child, splitExplicit, depth + 1)
       children.push(inner.pieces[0])
       inner.breaks.forEach((pageBreak, index) => split(pageBreak, [inner.pieces[index + 1]]))
@@ -245,8 +356,21 @@ interface MergedText {
   rest: DocxElement[][]
 }
 
+/** The rows a table repeats on each page it runs onto. A table of only those repeats nothing. */
+function headerRowsOf(table: DocxElement): DocxElement[] {
+  const rows = table.children ?? []
+  const count = rows.findIndex((row) => !row.isHeader)
+  return count < 0 ? [] : rows.slice(0, count)
+}
+
+/** A table or row wider than Word allows is left whole. */
+function isTooWide(table: DocxElement, cells: DocxElement[] = []): boolean {
+  return (table.columns?.length ?? 0) > MAX_TABLE_COLUMNS || cells.length > MAX_TABLE_COLUMNS
+}
+
 function splitTable(table: DocxElement): (DocxElement | PageBreak)[] {
-  if (table.columns && table.columns.length > MAX_TABLE_COLUMNS) return [table]
+  if (isTooWide(table)) return [table]
+  const headerRows = headerRowsOf(table)
   const parts: (DocxElement | PageBreak)[] = []
   let rows: DocxElement[] = []
   const endPart = () => {
@@ -263,7 +387,7 @@ function splitTable(table: DocxElement): (DocxElement | PageBreak)[] {
     mergedTexts.delete(column)
   }
 
-  for (const row of table.children ?? []) {
+  for (const [rowIndex, row] of (table.children ?? []).entries()) {
     const { startsPage, pieces, mergedRests } = splitRow(row)
     if (startsPage) endPart()
     pieces.forEach((piece, pieceIndex) => {
@@ -286,6 +410,7 @@ function splitTable(table: DocxElement): (DocxElement | PageBreak)[] {
         }
         column += cell.span ?? 1
       })
+      if (continuesTable && rowIndex >= headerRows.length) rows.push(...headerRows)
       rows.push(piece)
     })
   }
@@ -306,7 +431,7 @@ interface RowSplit {
  */
 function splitRow(row: DocxElement): RowSplit {
   const cells = row.children ?? []
-  if (cells.length > MAX_TABLE_COLUMNS) return { startsPage: false, pieces: [row], mergedRests: [] }
+  if (isTooWide(row, cells)) return { startsPage: false, pieces: [row], mergedRests: [] }
 
   const mergedRests: DocxElement[][][] = []
   const splits = cells.map((cell, index) => {

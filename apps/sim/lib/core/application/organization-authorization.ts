@@ -32,7 +32,7 @@ import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertion
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
   getUserPermissionConfigForOrganization,
-  resolveSearchApiAccess,
+  resolvePersonalKeyAccess,
 } from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
@@ -129,7 +129,7 @@ export async function requireOrganizationSubjectMembership(
   if (minimumRole === 'admin' && !isOrgAdminRole(role)) throw new OrganizationAdminRequiredError()
   const searchApi =
     options.searchApi && userCredential?.kind === 'personal_api_key'
-      ? await resolveSearchApiAccess(userId, organizationId, options.executor)
+      ? await resolvePersonalKeyAccess(userId, organizationId, options.executor)
       : null
   const config = searchApi
     ? searchApi.config
@@ -140,7 +140,7 @@ export async function requireOrganizationSubjectMembership(
         : await getUserPermissionConfigForOrganization(organizationId)
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
-      if (!searchApi.granted) throw new SearchApiNotGrantedError()
+      if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
     } else if (capabilityDeniedBy('personal_api_key.use', config)) {
       refuseCapability('personal_api_key.use')
     }

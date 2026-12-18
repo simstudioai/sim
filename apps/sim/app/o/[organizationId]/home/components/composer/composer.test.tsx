@@ -30,36 +30,17 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   contexts: vi.fn(),
   upload: vi.fn(),
-  skillQuery: vi.fn(),
+  organizationSkills: vi.fn(),
   resourceMenu: vi.fn(),
   openResourceMenu: vi.fn(),
-  workspaces: [
-    {
-      id: 'workspace-a',
-      name: 'Team',
-      organizationId: 'organization-a',
-      workspaceMode: 'grandfathered_shared',
-    },
-    {
-      id: 'workspace-other',
-      name: 'Other org',
-      organizationId: 'organization-b',
-      workspaceMode: 'organization',
-    },
-  ],
 }))
 
 vi.mock('@/lib/core/config/deployment-shape', () => deploymentShapeMock)
-vi.mock('@/hooks/queries/workspace', () => ({
-  useWorkspacesQuery: () => ({ data: mocks.workspaces }),
-}))
-vi.mock('@/hooks/queries/skills', () => ({
+vi.mock('@/hooks/queries/skills', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useSkills: () => ({ data: [] }),
-  getSkillsQueryOptions: (workspaceId: string) => ({
-    queryKey: ['composer-test-skills', workspaceId],
-    queryFn: () => mocks.skillQuery(workspaceId),
-    staleTime: Number.POSITIVE_INFINITY,
-  }),
+  useOrganizationSkills: (organizationId: string, options: { enabled: boolean }) =>
+    mocks.organizationSkills(organizationId, options),
 }))
 vi.mock('@/hooks/queries/mcp', () => ({ useMcpToolServers: () => ({ data: [] }) }))
 vi.mock('@/blocks/integration-matcher', () => integrationMatcherMock)
@@ -109,33 +90,14 @@ beforeEach(() => {
   useMothershipPlanEffortStore.getState().reset()
   mocks.plan = false
   vi.clearAllMocks()
-  mocks.workspaces = [
-    {
-      id: 'workspace-a',
-      name: 'Team',
-      organizationId: 'organization-a',
-      workspaceMode: 'grandfathered_shared',
-    },
-    {
-      id: 'workspace-other',
-      name: 'Other org',
-      organizationId: 'organization-b',
-      workspaceMode: 'organization',
-    },
-  ]
-  mocks.skillQuery.mockResolvedValue([
-    {
-      id: 'skill-a',
-      workspaceId: 'workspace-a',
-      userId: 'user-a',
-      name: 'review',
-      description: 'Review a draft',
-      content: 'Review carefully.',
-      canEdit: true,
-      createdAt: '',
-      updatedAt: '',
-    },
-  ])
+  mocks.organizationSkills.mockImplementation(
+    (_organizationId: string, { enabled }: { enabled: boolean }) => ({
+      data: enabled
+        ? [{ id: 'skill-a', name: 'review', workspaceId: 'workspace-a', workspaceName: 'Team' }]
+        : undefined,
+      isLoading: false,
+    })
+  )
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   HTMLElement.prototype.scrollIntoView = vi.fn()
@@ -250,6 +212,12 @@ async function render(
   )
 }
 
+function sendButton(): HTMLButtonElement {
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')
+  if (!button) throw new Error('The Send button did not render')
+  return button
+}
+
 function fileList(files: File[]): FileList {
   return Object.assign(files, { item: (index: number) => files[index] ?? null })
 }
@@ -351,8 +319,109 @@ it.each([false, true])(
   }
 )
 
+/** Renders an agent composer whose organization skills stay loading until `finishLoading`. */
+async function renderWhileSkillsLoad() {
+  let loaded = false
+  mocks.organizationSkills.mockImplementation(
+    (_organizationId: string, { enabled }: { enabled: boolean }) => ({
+      data:
+        enabled && loaded
+          ? [{ id: 'skill-a', name: 'review', workspaceId: 'workspace-a', workspaceName: 'Team' }]
+          : undefined,
+      isLoading: enabled && !loaded,
+      failureCount: 0,
+    })
+  )
+  let restore: (text: string) => void = () => {}
+  let rerender: () => void = () => {}
+  function Harness() {
+    const [value, setValue] = useState('')
+    const [, setRevision] = useState(0)
+    restore = setValue
+    rerender = () => setRevision((revision) => revision + 1)
+    const submission = useComposerSubmission({ mode: 'agent' })
+    const files = useFileAttachments({
+      userId: 'user-a',
+      organizationId: 'organization-a',
+      requestMode: 'agent',
+      disabled: submission.pending,
+    })
+    return (
+      <Composer
+        requestMode='agent'
+        submission={submission}
+        value={value}
+        onChange={setValue}
+        files={files}
+        isInitialView={false}
+        isSending={false}
+        onStop={() => {}}
+        onSubmit={(text, contexts) => {
+          mocks.submit(text)
+          mocks.contexts(contexts)
+        }}
+      />
+    )
+  }
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <FeatureFlagsProvider
+          flags={{
+            dashboards: false,
+            'workflow-tests': false,
+            changelog: false,
+            'mothership-model-selector': false,
+            'mothership-plan-mode': false,
+          }}
+        >
+          <Harness />
+        </FeatureFlagsProvider>
+      </QueryClientProvider>
+    )
+  )
+  return {
+    restore: (text: string) => act(async () => restore(text)),
+    finishLoading: () => {
+      loaded = true
+      return act(async () => rerender())
+    },
+  }
+}
+
+async function pressEnter() {
+  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')
+  if (!input) throw new Error('The composer input did not render')
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  )
+}
+
+it('holds a skill in restored text until the organization skills it triggered load, then chips it', async () => {
+  const skills = await renderWhileSkillsLoad()
+  await skills.restore('/review the draft')
+
+  expect(sendButton().disabled).toBe(true)
+  await pressEnter()
+  expect(mocks.submit).not.toHaveBeenCalled()
+
+  await skills.finishLoading()
+  await pressEnter()
+  expect(mocks.contexts).toHaveBeenLastCalledWith([
+    { kind: 'skill', skillId: 'skill-a', label: 'review', workspaceId: 'workspace-a' },
+  ])
+})
+
+it('sends restored text whose slashes are a link while the organization skills load', async () => {
+  const skills = await renderWhileSkillsLoad()
+  await skills.restore('see https://a/b')
+
+  await pressEnter()
+  expect(mocks.submit).toHaveBeenLastCalledWith('see https://a/b')
+})
+
 it('shows global built-ins once with no workspace label and submits no invented workspace', async () => {
-  mocks.workspaces = []
+  mocks.organizationSkills.mockReturnValue({ data: [], isLoading: false })
   await render(true, '', 'agent')
   await act(async () =>
     container.querySelector<HTMLButtonElement>('button[aria-label="Skills"]')!.click()
@@ -361,7 +430,6 @@ it('shows global built-ins once with no workspace label and submits no invented 
   const research = rows.filter((row) => row.textContent === 'research')
   expect(research).toHaveLength(1)
   expect(rows).toHaveLength(4)
-  expect(mocks.skillQuery).not.toHaveBeenCalled()
   await act(async () => research[0].click())
   await act(async () =>
     container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click()
@@ -369,6 +437,25 @@ it('shows global built-ins once with no workspace label and submits no invented 
   expect(mocks.contexts).toHaveBeenLastCalledWith([
     { kind: 'skill', skillId: 'builtin-research', label: 'research' },
   ])
+})
+
+it('holds Enter and Send on a typed skill while the organization skills load, choosing no built-in', async () => {
+  mocks.organizationSkills.mockReturnValue({ data: undefined, isLoading: true, failureCount: 0 })
+  await render(true, '', 'agent')
+  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')
+  if (!input) throw new Error('The composer input did not render')
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+      input,
+      '/table'
+    )
+    input.setSelectionRange(6, 6)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await pressEnter()
+  await act(async () => sendButton().click())
+  expect(mocks.submit).not.toHaveBeenCalled()
+  expect(input.value).toBe('/table')
 })
 
 it.each([

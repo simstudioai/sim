@@ -196,8 +196,33 @@ describe('organization activity rollup', () => {
   }, 120_000)
 
   it('runs one pass at a time and rewrites nothing when run again', async () => {
-    const results = await Promise.all([runPass(), runPass()])
-    expect(results.map((result) => result.status).sort()).toEqual(['leased', 'ran'])
+    /** Parks the first pass mid-read, lease held, so the second one certainly overlaps it. */
+    const PARKED_PASS_LOCK = 7_101_983
+    const hour = await reopenLastSettledHour()
+    const holder = await connection.reserve()
+    await holder`SELECT pg_advisory_lock(${PARKED_PASS_LOCK})`
+    await gateHour(hour, `PERFORM pg_advisory_xact_lock_shared(${PARKED_PASS_LOCK});`)
+    let first: ReturnType<typeof runPass> | undefined
+    try {
+      first = runPass()
+      await expect
+        .poll(async () => {
+          const [{ parked }] = await connection<{ parked: number }[]>`
+            SELECT count(*)::int AS parked FROM pg_locks
+            WHERE locktype = 'advisory' AND objid = ${PARKED_PASS_LOCK} AND NOT granted
+              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`
+          return parked
+        })
+        .toBe(1)
+      expect((await runPass()).status).toBe('leased')
+      await holder`SELECT pg_advisory_unlock(${PARKED_PASS_LOCK})`
+      expect((await first).status).toBe('ran')
+    } finally {
+      await holder`SELECT pg_advisory_unlock_all()`
+      holder.release()
+      await first?.catch(() => {})
+      await ungateHour()
+    }
     const before = await connection.unsafe(
       `SELECT * FROM workflow_activity_hourly ORDER BY 1, 2, 3, 4`
     )

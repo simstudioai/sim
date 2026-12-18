@@ -96,7 +96,6 @@ export const elevenLabsSttTool: InternalToolConfig<SttParams, SttResponse> = {
         segments: data.segments,
         language: data.language,
         duration: data.duration,
-        confidence: data.confidence,
       },
     }
   },
@@ -106,7 +105,11 @@ export const elevenLabsSttTool: InternalToolConfig<SttParams, SttResponse> = {
     segments: { type: 'array', description: 'Timestamped segments' },
     language: { type: 'string', description: 'Detected or specified language' },
     duration: { type: 'number', description: 'Audio duration in seconds' },
-    confidence: { type: 'number', description: 'Overall confidence score' },
+    confidence: {
+      type: 'number',
+      description: 'Overall confidence score',
+      hiddenFromDisplay: true,
+    },
   },
 }
 

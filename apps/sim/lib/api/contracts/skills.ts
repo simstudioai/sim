@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const skillSchema = z.object({
@@ -86,6 +87,33 @@ export const deleteSkillQuerySchema = z.object({
   id: z.string().min(1),
   workspaceId: z.string().min(1),
   source: z.enum(['settings', 'tool_input']).optional(),
+})
+
+/**
+ * One skill as the organization Assistant's `/` menu lists it: only what the menu shows and what a
+ * chosen skill's context carries. The body stays on the server, which reads it when the message runs.
+ */
+const organizationSkillSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  workspaceId: z.string(),
+  workspaceName: z.string(),
+})
+
+export type OrganizationSkill = z.output<typeof organizationSkillSchema>
+
+/** The skills of every workspace in the organization that the caller can open, built-ins left out. */
+export const listOrganizationSkillsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/skills',
+  params: z.object({ id: organizationIdSchema }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      success: z.literal(true),
+      data: z.array(organizationSkillSchema),
+    }),
+  },
 })
 
 export const listSkillsContract = defineRouteContract({

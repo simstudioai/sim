@@ -37,6 +37,7 @@ vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
 
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { cancelTableExportUseCase, createTableExportUseCase } from '@/lib/table/application/exports'
 
@@ -111,14 +112,14 @@ describe('table export application use cases', () => {
       { userId: 'actor', workspaceId: 'workspace-1', chatId: 'chat' },
       'sim:tables'
     )
-    markCopilotWorkspaceInvocation(delegated)
+    markCopilotWorkspaceInvocation(delegated, NO_SECRET_AUTHORITY)
     const input = { tableId: 'table-1', workspaceId: 'workspace-1', format: 'csv' as const }
     await expect(
       createTableExportUseCase.execute({ principal: delegated, input })
     ).resolves.toEqual({ export: record })
     expect(createTableExportUseCase.delegationAudience).toBe('sim:tables')
     const narrower = { ...delegated, resourceScope: { chatId: 'chat', tableId: 'other-table' } }
-    markCopilotWorkspaceInvocation(narrower)
+    markCopilotWorkspaceInvocation(narrower, NO_SECRET_AUTHORITY)
     mocks.create.mockClear()
     await expect(
       createTableExportUseCase.execute({ principal: narrower, input })

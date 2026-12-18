@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
 import { v2TimestampSchema } from '@/lib/api/contracts/v2/shared'
 import { MANAGED_MCP_CONNECTOR_IDS } from '@/lib/credential-groups/managed-mcp-connectors'
+import { MCP_OAUTH_CALLBACK_PATH } from '@/lib/mcp/oauth/redirect-url'
 import type { McpToolSchema, McpToolSchemaProperty } from '@/lib/mcp/types'
 
 const MAX_MCP_REFRESH_SERVER_IDS = 100
@@ -479,7 +480,7 @@ const mcpOauthCallbackQuerySchema = z.object({
 
 export const mcpOauthCallbackContract = defineRouteContract({
   method: 'GET',
-  path: '/api/mcp/oauth/callback',
+  path: MCP_OAUTH_CALLBACK_PATH,
   query: mcpOauthCallbackQuerySchema,
   response: { mode: 'text' },
 })

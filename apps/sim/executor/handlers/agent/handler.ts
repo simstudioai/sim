@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isPlainRecord, isRecordLike, omit } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
@@ -12,7 +12,6 @@ import {
 } from '@/lib/execution/model-input-provenance'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import { readAvailableCustomToolsByIdsAsExecutor } from '@/lib/internal/custom-tools/read-available-by-id-or-title'
-import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
 import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
 import {
   readWorkflowInputFieldsForTool,
@@ -37,20 +36,17 @@ import {
   SIM_AUTO_SYSTEM_PREAMBLE,
   widenAutoRouting,
 } from '@/lib/model-router/resolve'
-import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
   getContentType,
   getFileExtension,
   MODEL_SUPPORTED_IMAGE_MIME_TYPES,
   processFilesToUserFiles,
   type RawFileInput,
-  tryInferContextFromKey,
 } from '@/lib/uploads/utils/file'
 import {
   appendUnavailableAttachmentNotice,
   selectModelBoundFileInputPaths,
 } from '@/lib/uploads/utils/model-input'
-import { hydrateUserFilesWithBase64 } from '@/lib/uploads/utils/user-file-base64.server'
 import {
   type FallbackModelCandidate,
   resolveFallbackTuning,
@@ -117,6 +113,7 @@ import {
   resolveFallbackApiKey,
   walkModelCandidates,
 } from '@/executor/utils/model-fallbacks'
+import { hydrateFilesForModel, prepareEvaluationFiles } from '@/executor/utils/model-files.server'
 import { projectResolvedSecretDiagnosticContent } from '@/executor/utils/resolved-secret-content-projection'
 import { prepareResolvedSecretProjectedInputs } from '@/executor/utils/resolved-secret-input-projection'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
@@ -144,6 +141,7 @@ import {
   canUseProviderLargeFilePath,
   getInlineHydrationMaxBytes,
 } from '@/providers/file-attachments.server'
+import { isProviderKeyRejection } from '@/providers/key-rejection'
 import {
   getModelSuccessor,
   isAutoModel,
@@ -278,6 +276,8 @@ interface ExecuteAcrossModelsConfig {
   messages: Message[] | undefined
   /** Provider id to hydrated messages; seeded with the primary, filled per fallback provider. */
   hydratedByProvider: Map<string, Message[] | undefined>
+  /** A decision model's files, already read ({@link prepareEvaluationFiles}). */
+  evaluationFiles: UserFile[] | undefined
   fileProjection: ReturnType<AgentBlockHandler['projectFileNamesForModel']>
   modelInputs: AgentInputs
   /**
@@ -402,20 +402,6 @@ function describeProviderTransportFailure(error: Error): string | null {
   return null
 }
 
-function hasKeyRejectionStatus(value: unknown): boolean {
-  const status = isRecordLike(value) ? value.status : undefined
-  return status === 401 || status === 402 || status === 403
-}
-
-/**
- * A provider's 401, 402 or 403, on the thrown value itself (which need not be an `Error`) or
- * anywhere in its cause chain, where adapters keep the SDK error.
- */
-function isProviderKeyRejection(error: unknown): boolean {
-  if (hasKeyRejectionStatus(error)) return true
-  return findCause(error, (link): link is Error => hasKeyRejectionStatus(link)) !== undefined
-}
-
 /**
  * Handler for Agent blocks that process LLM requests with optional tools.
  */
@@ -437,6 +423,7 @@ export class AgentBlockHandler implements BlockHandler {
           apiKey: inputs.apiKey,
           evaluationState: inputs.evaluationState,
           evaluationQuestions: inputs.evaluationQuestions,
+          evaluationFiles: inputs.files,
           ...Object.fromEntries(
             [...PROVIDER_FAMILY_CREDENTIAL_FIELDS, ...BLOCK_MODEL_CREDENTIAL_FIELDS].map(
               (field) => [field, inputs[field]]
@@ -494,6 +481,12 @@ export class AgentBlockHandler implements BlockHandler {
         'Agent structural model inputs cannot contain secret references'
       )
       const fileProjection = this.projectFileNamesForModel(ctx, filteredInputs)
+      /** A decision model's files keep the `files` input paths the registry recorded them under. */
+      const evaluationFileNames =
+        filteredInputs.evaluationFiles === undefined
+          ? undefined
+          : this.projectFileNamesForModel(ctx, { files: filteredInputs.evaluationFiles })
+              .projectedFiles
       const coreModelInputPaths = this.getModelInputPaths(filteredInputs)
       const modelInputProjection = projectResolvedModelInput(
         ctx.resolvedSecretTraceRegistry,
@@ -715,8 +708,16 @@ export class AgentBlockHandler implements BlockHandler {
        * The primary hydrates before the registries settle and fork, as it always
        * has: hydration imports file provenance into the live registry, and the
        * result fork below must carry it. Fallbacks on another provider hydrate
-       * inside the chain and re-fork there.
+       * inside the chain and re-fork there. A decision model has no fallbacks.
        */
+      const evaluationFiles = isEvaluationModel(model)
+        ? await prepareEvaluationFiles(
+            ctx,
+            filteredInputs.evaluationFiles,
+            model,
+            evaluationFileNames
+          )
+        : undefined
       const hydratedByProvider = new Map<string, Message[] | undefined>([
         [
           providerId,
@@ -762,6 +763,7 @@ export class AgentBlockHandler implements BlockHandler {
         primaryProviderId: providerId,
         messages: messagesWithInputFiles,
         hydratedByProvider,
+        evaluationFiles,
         fileProjection,
         modelInputs,
         fallbackSystemPrompt: autoRouting ? projectedSystemPrompt : undefined,
@@ -1920,50 +1922,9 @@ export class AgentBlockHandler implements BlockHandler {
         continue
       }
 
-      const unsafeGeneratedDocumentFiles = new Set<string>()
-      const groups = new Map<boolean, Array<{ file: UserFile; index: number }>>()
-      files.forEach((file, index) => {
-        const workspaceFile =
-          ctx.principal?.kind === 'system' && tryInferContextFromKey(file.key) === 'workspace'
-        const group = groups.get(workspaceFile) ?? []
-        group.push({ file, index })
-        groups.set(workspaceFile, group)
-      })
-      const hydratedFiles = [...files]
-      await Promise.all(
-        [...groups.values()].map(async (group) => {
-          const hydrated = await hydrateUserFilesWithBase64(
-            group.map(({ file }) => file),
-            {
-              ...(await resolveExecutorFileMaterializationContext(ctx, group[0].file)),
-              logger,
-              maxBytes: inlineMaxBytes,
-              onServableFileContributors: async (file, contributors) => {
-                if (!ctx.workspaceId) return
-                for (const identity of contributors) {
-                  const safe = await importWorkspaceFileSecretProvenanceForModelView({
-                    workspaceId: ctx.workspaceId,
-                    identity,
-                    registry: ctx.resolvedSecretTraceRegistry,
-                    view: 'opaque',
-                    ...(ctx.userId ? { actorUserId: ctx.userId } : {}),
-                  })
-                  if (!safe) {
-                    unsafeGeneratedDocumentFiles.add(`${file.key}:${file.id}`)
-                    return
-                  }
-                }
-              },
-            }
-          )
-          group.forEach(({ index }, fileIndex) => {
-            hydratedFiles[index] = hydrated[fileIndex]
-          })
-        })
-      )
-
+      const hydratedFiles = await hydrateFilesForModel(ctx, files, { maxBytes: inlineMaxBytes })
       const modelSafeHydratedFiles = hydratedFiles.flatMap((file, fileIndex) => {
-        if (unsafeGeneratedDocumentFiles.has(`${file.key}:${file.id}`)) return []
+        if (file === null) return []
 
         const sourceFile = files[fileIndex]
         const nameProjection = sourceFile ? projectedNameByFile.get(sourceFile) : undefined
@@ -2848,6 +2809,7 @@ export class AgentBlockHandler implements BlockHandler {
           model: candidate.model,
           messages: usesFallbackPrompt ? stripAutoPreamble(messages) : messages,
           inputs,
+          evaluationFiles: config.evaluationFiles,
           formattedTools: config.formattedTools,
           responseFormat: config.responseFormat,
           streaming: config.streaming,
@@ -2977,12 +2939,22 @@ export class AgentBlockHandler implements BlockHandler {
     model: string
     messages: Message[] | undefined
     inputs: AgentInputs
+    evaluationFiles: UserFile[] | undefined
     formattedTools: any[]
     responseFormat: any
     streaming: boolean
   }) {
-    const { ctx, providerId, model, messages, inputs, formattedTools, responseFormat, streaming } =
-      config
+    const {
+      ctx,
+      providerId,
+      model,
+      messages,
+      inputs,
+      evaluationFiles,
+      formattedTools,
+      responseFormat,
+      streaming,
+    } = config
 
     const validMessages = this.validateMessages(messages)
     const configuredHistoryTokens = Number(inputs.slidingWindowTokens)
@@ -2993,7 +2965,11 @@ export class AgentBlockHandler implements BlockHandler {
       provider: providerId,
       model,
       evaluation: isEvaluationModel(model)
-        ? { state: inputs.evaluationState, questions: inputs.evaluationQuestions }
+        ? {
+            state: inputs.evaluationState,
+            questions: inputs.evaluationQuestions,
+            ...(evaluationFiles && { files: evaluationFiles }),
+          }
         : undefined,
       systemPrompt: validMessages ? undefined : inputs.systemPrompt,
       context: validMessages || isEvaluationModel(model) ? undefined : stringifyJSON(messages),

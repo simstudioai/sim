@@ -26,7 +26,7 @@ export interface DeploymentSetting {
   key: string
   kind: DeploymentSettingKind
   services: readonly DeploymentSettingService[]
-  /** Whether each service in `services` refuses to work without it. */
+  /** Whether a deployment must set it: without it a service fails, or runs unsafely or partly. */
   required: boolean
 }
 
@@ -38,9 +38,10 @@ export const DEPLOYMENT_SETTINGS = [
   { key: 'ENCRYPTION_KEY', kind: 'hexKey', services: ['app', 'realtime'], required: true },
   { key: 'INTERNAL_API_SECRET', kind: 'secret', services: ['app', 'realtime'], required: true },
   { key: 'REDIS_URL', kind: 'redisUrl', services: ['app', 'realtime'], required: true },
-  { key: 'API_ENCRYPTION_KEY', kind: 'hexKey', services: ['app'], required: false },
+  /** Encrypts stored Sim API keys; without it they are stored in plain text. */
+  { key: 'API_ENCRYPTION_KEY', kind: 'hexKey', services: ['app'], required: true },
   /** Authenticates the scheduler against the job endpoints; without it no scheduled work runs. */
-  { key: 'CRON_SECRET', kind: 'secret', services: ['app'], required: false },
+  { key: 'CRON_SECRET', kind: 'secret', services: ['app'], required: true },
   { key: 'TRUSTED_ORIGINS', kind: 'list', services: ['app', 'realtime'], required: false },
 ] as const satisfies readonly DeploymentSetting[]
 
@@ -78,4 +79,12 @@ export function requiredDeploymentSettingKeys(
 /** Settings setup generates as random values. */
 export function isGeneratedSetting(setting: DeploymentSetting): boolean {
   return setting.kind === 'secret' || setting.kind === 'hexKey'
+}
+
+/**
+ * Secrets held to 32 characters: the ones realtime reads, which refuses to start on a shorter one.
+ * Any other secret works at any length.
+ */
+export function isLengthCheckedSecret(setting: DeploymentSetting): boolean {
+  return setting.kind === 'secret' && setting.services.includes('realtime')
 }

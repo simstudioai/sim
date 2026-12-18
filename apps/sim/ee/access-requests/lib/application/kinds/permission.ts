@@ -6,7 +6,10 @@ import {
   loadPolicyReview,
   preparePolicyReview,
 } from '@/ee/access-requests/lib/application/kinds/policy-review'
-import { decisionFromPreview } from '@/ee/access-requests/lib/application/kinds/shared'
+import {
+  decisionFromPreview,
+  lockApproverAndRequester,
+} from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/ee/access-requests/lib/application/kinds/types'
 
 /**
@@ -18,6 +21,7 @@ export const permissionKind: AccessRequestKindResolver = {
   label: 'permission',
   applyField: null,
   prepare: preparePolicyReview,
+  lock: lockApproverAndRequester,
   async review(args) {
     const { preview, policy } = await loadPolicyReview(args)
     return {
