@@ -71,15 +71,17 @@
   text-wrap: pretty;
 }
 
-/* The Sim logotype at its own height, on the xl line beside the mode choices. */
+/* The Sim logotype on the xl line beside the mode choices, a hairline past the greeting's capitals
+ * on each side (decision of 2026-12-17), centered on the switch. */
 .wordmark {
   display: flex;
   align-items: center;
   block-size: var(--leading-xl);
   color: var(--color-text);
+  font-size: var(--text-xl);
 }
 .wordmark svg {
-  block-size: var(--size-logo);
+  block-size: calc(1cap + 2 * var(--stroke-border));
 }
 
 /* `--gap-block` from the composer to Recents, as between every Home block (L269). */

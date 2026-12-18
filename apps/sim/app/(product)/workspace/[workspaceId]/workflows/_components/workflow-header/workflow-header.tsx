@@ -319,7 +319,7 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
               icon: 'I136' as const,
               disabled: !hasBlocks || workflowLocked,
               disabledReason: workflowLocked
-                ? 'Workflow is locked. Unlock it from the workflow notification or folder menu.'
+                ? 'Unlock this workflow from its notification or folder menu'
                 : undefined,
               onSelect: toggleLock,
             },

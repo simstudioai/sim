@@ -315,7 +315,8 @@ export function AppLaunchNotice({ notice, onRespond }: AppLaunchNoticeProps) {
             Open
           </Button>
           <Button
-            label={`Don't open ${notice.appName}`}
+            label="Don't open"
+            aria-label={`Don't open ${notice.appName}`}
             iconLeft='I105'
             size='sm'
             onClick={() => respond({ allowed: false })}

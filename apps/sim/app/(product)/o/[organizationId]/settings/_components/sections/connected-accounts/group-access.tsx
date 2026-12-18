@@ -8,8 +8,8 @@ import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { parseAsString, useQueryState } from 'nuqs'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   ActionRow,
   FieldStack,
@@ -128,7 +128,7 @@ export function GroupAccess({
                   </Button>
                   <Menu
                     icon='I108'
-                    label={`${workspace.name} actions`}
+                    label='Workspace actions'
                     actions={[
                       {
                         id: 'remove',

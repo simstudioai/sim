@@ -1,12 +1,13 @@
 /**
  * @vitest-environment jsdom
  *
- * The live Integrations index over one workspace. Failure modes: the app list painting before the
- * workspace's credentials load, so every connected app shows as Available and then jumps; a Skills
+ * The live Integrations index over one workspace. Failure modes: a Connected section painted empty
+ * before the workspace's credentials load, rather than joining above Available once they do; a Skills
  * tab offered with no workspace to hold a skill; tabs and secrets links the viewer's permission
- * group withholds in Settings (MCP tools, skills, the Secrets section) offered here anyway; and the
- * MCPs tab listing servers Search manages for a connected account or managed connector; and
- * Create skill, Connect MCP or Create secret offered to a read-only member, whom the server refuses;
+ * group withholds in Settings (MCP tools, skills, the Secrets section) offered here anyway; the
+ * MCPs tab listing servers Search manages for a connected account or managed connector as Connected,
+ * or taking a hosted server out of Available because Search manages one at its address; and
+ * Create skill, Connect MCP or Create credential offered to a read-only member, whom the server refuses;
  * an open skill mounting its own discard dialog beside the shell's, so leaving a draft stacks two;
  * and a workspace secret created here never listing in Credentials, opening anywhere but its own
  * page here, or losing the description typed with it.
@@ -242,16 +243,13 @@ function offeredTabs() {
   })
 }
 
-it('shows the sections’ empty lines until the workspace’s credentials load, then lists the app connected', async () => {
+it('holds Connected back until the workspace’s credentials load, then lists the app connected', async () => {
   let release = () => {}
   credentialsHeld = new Promise((resolve) => {
     release = resolve
   })
   await render('')
-  expect(linksIn('Connected')).toEqual([])
-  expect(container.querySelector('section[aria-label="Connected"]')?.textContent).toContain(
-    'No connected apps yet'
-  )
+  expect(container.querySelector('section[aria-label="Connected"]')).toBeNull()
 
   release()
   await settle()
@@ -270,23 +268,27 @@ it('withholds the tabs and secret creation the viewer’s permission group withh
   await render('?tab=credentials')
   expect(offeredTabs()).not.toContain('skills')
   expect(offeredTabs()).not.toContain('mcps')
-  expect(buttonNamed('Create secret')).toBeUndefined()
+  expect(buttonNamed('Create credential')).toBeUndefined()
 })
 
 it('offers the tabs and secret creation a permission group leaves open', async () => {
   await render('?tab=credentials')
   expect(offeredTabs()).toEqual(expect.arrayContaining(['skills', 'mcps']))
-  expect(buttonNamed('Create secret')).toBeDefined()
+  expect(buttonNamed('Create credential')).toBeDefined()
 })
 
 it('lists only the workspace’s own MCP servers, not those Search manages', async () => {
   mcpServers = [
     mcpServer('own'),
     mcpServer('account', { credentialGroupId: 'group-1' }),
-    mcpServer('connector', { managedConnectorId: 'granola' }),
+    {
+      ...mcpServer('connector', { managedConnectorId: 'granola' }),
+      url: 'https://mcp.granola.ai/mcp',
+    },
   ]
   await render('?tab=mcps')
-  expect(linksIn('Shared').map((url) => url.searchParams.get('resource'))).toEqual(['own'])
+  expect(linksIn('Connected').map((url) => url.searchParams.get('resource'))).toEqual(['own'])
+  expect(linksIn('Available').map((url) => url.searchParams.get('resource'))).toContain('granola')
 })
 
 function buttonNamed(name: string) {
@@ -319,16 +321,18 @@ it('offers no Connect MCP to a read-only member', async () => {
   expect(buttonNamed('Connect MCP')).toBeUndefined()
 })
 
-it('offers no Create secret to a read-only member', async () => {
+it('offers no Create credential to a read-only member', async () => {
   viewerPermission = 'read'
   await render('?tab=credentials')
-  expect(buttonNamed('Create secret')).toBeUndefined()
+  expect(buttonNamed('Create credential')).toBeUndefined()
 })
 
 it('lists a workspace secret in Credentials and opens its page there', async () => {
   workspaceCredentials = [GMAIL_CREDENTIAL, SECRET_CREDENTIAL]
   await render('?tab=credentials')
-  const link = linksIn('Shared').find((url) => url.searchParams.get('account') === 'cred-secret')
+  const link = linksIn('Standalone').find(
+    (url) => url.searchParams.get('account') === 'cred-secret'
+  )
   expect(link?.pathname).toBe('/o/org/connect')
   expect(link?.searchParams.get('tab')).toBe('credentials')
 
@@ -343,8 +347,8 @@ it('lists a workspace secret in Credentials and opens its page there', async () 
 
 it('creates a secret from Credentials with its value and description', async () => {
   await render('?tab=credentials')
-  const create = buttonNamed('Create secret')
-  if (!(create instanceof HTMLButtonElement)) throw new Error('Create secret is not offered')
+  const create = buttonNamed('Create credential')
+  if (!(create instanceof HTMLButtonElement)) throw new Error('Create credential is not offered')
   act(() => create.click())
   await settle()
   const dialog = document.querySelector('dialog[open]')
@@ -368,7 +372,7 @@ it('creates a secret from Credentials with its value and description', async () 
   fill('Value', 'sk-secret')
   fill('Description (optional)', 'Embeddings')
   const confirm = [...dialog.querySelectorAll('button')].find(
-    (button) => button.textContent?.trim() === 'Create secret'
+    (button) => button.textContent?.trim() === 'Create credential'
   )
   act(() => confirm?.click())
   await settle()
@@ -394,7 +398,6 @@ it('opens a new skill read-only for a read-only member', async () => {
   await render('?tab=skills&resource=new')
   expect(container.querySelector('form[aria-label="Skill details"]')).not.toBeNull()
   expect(buttonNamed('Create skill')).toBeUndefined()
-  expect(buttonNamed('Import')).toBeUndefined()
 })
 
 it('opens a new skill editable for a member who can write', async () => {

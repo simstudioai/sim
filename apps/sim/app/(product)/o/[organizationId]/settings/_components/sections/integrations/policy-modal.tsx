@@ -47,6 +47,7 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
   const [sourceId, setSourceId] = useState(integration.policy?.sourceId ?? '')
   const [error, setError] = useState('')
   const supportsServiceAccount = LIVE_SEARCH_SERVICE_PROVIDERS.includes(provider)
+  const managesOnProviderPage = provider === 'github' || provider === 'gitlab'
   const needsServiceSetup =
     accessMode === 'service_account' &&
     (provider === 'github'
@@ -94,9 +95,18 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
         if (!open && !update.pending) onClose()
       }}
       title={connectorDisplayName(provider)}
+      footerStartAction={
+        accessMode === 'service_account' && managesOnProviderPage && integration.approved
+          ? {
+              label:
+                provider === 'github' ? 'Manage GitHub repositories' : 'Manage GitLab connections',
+              onClick: () => router.push(providerHref),
+            }
+          : undefined
+      }
       confirmLabel={
         update.pending
-          ? 'Saving'
+          ? 'Saving…'
           : needsServiceSetup
             ? provider === 'github'
               ? 'Add repository'
@@ -135,35 +145,20 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
           <Muted>Member accounts</Muted>
         )}
       </FieldFrame>
-      {accessMode === 'service_account' &&
-        (provider === 'gitlab' || provider === 'github' ? (
-          <FieldFrame
-            label={provider === 'github' ? 'Repositories' : 'Connections and permissions'}
-          >
-            {integration.approved ? (
-              <div>
-                <Button width='full' href={providerHref}>
-                  {provider === 'github'
-                    ? 'Manage GitHub repositories'
-                    : 'Manage GitLab connections'}
-                </Button>
-              </div>
-            ) : null}
-          </FieldFrame>
-        ) : (
-          <ServiceAccountSource
-            organizationId={organizationId}
-            sourceHref={(sourceId) =>
-              surfaceHref(surface, `/settings/integrations/sources/${encodeURIComponent(sourceId)}`)
-            }
-            provider={provider}
-            sourceId={sourceId}
-            onChange={setSourceId}
-            canManage={integration.approved}
-            onAdd={() => save(true)}
-            disabled={update.pending}
-          />
-        ))}
+      {accessMode === 'service_account' && !managesOnProviderPage && (
+        <ServiceAccountSource
+          organizationId={organizationId}
+          sourceHref={(sourceId) =>
+            surfaceHref(surface, `/settings/integrations/sources/${encodeURIComponent(sourceId)}`)
+          }
+          provider={provider}
+          sourceId={sourceId}
+          onChange={setSourceId}
+          canManage={integration.approved}
+          onAdd={() => save(true)}
+          disabled={update.pending}
+        />
+      )}
       {message && <InlineNotice intent='danger' message={message} />}
     </Dialog>
   )

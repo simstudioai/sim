@@ -98,13 +98,14 @@ export function SecretField({
         trailing={
           <>
             <Button
-              label={`${revealed ? 'Hide' : 'Show'} ${label}`}
+              label={revealed ? 'Hide' : 'Show'}
+              aria-label={`${revealed ? 'Hide' : 'Show'} ${label}`}
               iconLeft={revealed ? 'eye-off' : 'eye'}
               size='sm'
               disabled={disabled}
               onClick={() => setRevealed((current) => !current)}
             />
-            {copyable && value && <CopyButton label={`Copy ${label}`} text={value} />}
+            {copyable && value && <CopyButton label='Copy' text={value} />}
           </>
         }
       />

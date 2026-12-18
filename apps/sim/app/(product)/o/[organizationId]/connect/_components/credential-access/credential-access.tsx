@@ -143,7 +143,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
         empty={
           term || view.accessRole !== 'all' ? 'No matching people' : 'No people with access yet'
         }
-        toolbar={
+        search={
           <CredentialAccessSearch
             value={view.accessQ}
             onChange={(accessQ) => {
@@ -178,7 +178,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                     <Button
                       variant='destructive'
                       disabled={!proposed(selectedKeys, null)}
-                      disabledReason='Keep at least one directly assigned admin with access.'
+                      disabledReason='Keep at least one directly assigned admin with access'
                       onClick={() => setRemovingIds(selectedKeys)}
                     >
                       Remove access
@@ -193,8 +193,8 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                         label,
                         disabled: !proposed(selectedKeys, value),
                         disabledReason: selectedKeys.length
-                          ? 'Keep at least one directly assigned admin with access.'
-                          : 'Select people to change their access.',
+                          ? 'Keep at least one directly assigned admin with access'
+                          : 'Select people to change their access',
                         onSelect: () => update(selectedKeys, value),
                       }))}
                     />
@@ -233,7 +233,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                       value={member.role}
                       options={ROLES}
                       disabled={!editable || Boolean(reason)}
-                      disabledReason={reason ?? 'Only credential admins can change access.'}
+                      disabledReason={reason ?? 'Only credential admins can change access'}
                       onValueChange={(value) =>
                         update([member.id], value === 'admin' ? 'admin' : 'member')
                       }
@@ -246,9 +246,8 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
             action:
               access && shareable && (own || editable) ? (
                 <Menu
-                  label={`Manage access for ${member.name}`}
+                  label='Manage access'
                   icon='I108'
-                  triggerSize='default'
                   align='end'
                   actions={[
                     {
@@ -261,7 +260,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                       destructive: true,
                       disabled: !proposed([member.id], null),
                       disabledReason:
-                        reason ?? 'Keep at least one directly assigned admin with access.',
+                        reason ?? 'Keep at least one directly assigned admin with access',
                       onSelect: () => setRemovingIds([member.id]),
                     },
                   ]}

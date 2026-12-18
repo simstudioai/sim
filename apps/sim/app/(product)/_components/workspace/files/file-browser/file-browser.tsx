@@ -1000,11 +1000,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
         </Button>
       )}
       {canEdit && (
-        <Button
-          variant='outline'
-          disabled={uploading || creatingFile}
-          onClick={() => void handleCreateFile()}
-        >
+        <Button disabled={uploading || creatingFile} onClick={() => void handleCreateFile()}>
           New file
         </Button>
       )}

@@ -13,6 +13,7 @@ import { ComposerSession } from '@/app/(product)/_components/session/composer-ho
 import { InterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import { SidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import type { Scenario } from '@/app/(product)/_fixtures'
+import { useTimeZoneCookie } from '@/app/(product)/_lib/data/home'
 import { useShell } from '@/app/(product)/_lib/data/shell-context'
 import type { Appearance } from '@/app/(product)/_lib/navigation'
 import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
@@ -73,7 +74,10 @@ export function SessionTree({
   )
 }
 
-/** A live session's shell, over the data `LiveProviders` holds. */
+/**
+ * A live session's shell, over the data `LiveProviders` holds. Every page under it names the browser's
+ * time zone for Home's server-rendered greeting.
+ */
 export function ProductSession({
   routePrefix,
   banner,
@@ -81,6 +85,7 @@ export function ProductSession({
   children,
 }: SessionFrameProps) {
   const { data } = useShell()
+  useTimeZoneCookie()
   return (
     <SessionTree
       routePrefix={routePrefix}

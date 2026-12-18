@@ -12,12 +12,9 @@ import {
 } from '@/hooks/queries/organization'
 import { organizationAccountsQueryOptions } from '@/hooks/queries/organization-accounts'
 import { organizationPlanSeatsOptions } from '@/hooks/queries/organization-plan-seats'
-import { peopleListQueryOptions } from '@/hooks/queries/people'
+import { peopleGraphQueryOptions } from '@/hooks/queries/people'
 import { searchIntegrationsQueryOptions } from '@/hooks/queries/search-integrations'
-import {
-  dropFailedSpeculativeQuery,
-  prefetchQueryOnIntent,
-} from '@/hooks/queries/utils/prefetch-query-on-intent'
+import { prefetchQueryOnIntent } from '@/hooks/queries/utils/prefetch-query-on-intent'
 
 const NAV_WARM_DWELL_MS = 80
 
@@ -60,12 +57,8 @@ export function useNavWarmers() {
         prefetchQueryOnIntent(queryClient, organizationAccountsQueryOptions(organizationId))
         prefetchQueryOnIntent(queryClient, searchIntegrationsQueryOptions(organizationId))
       }
-      if (destination === 'people' && isAdmin) {
-        const options = peopleListQueryOptions(organizationId, '', '', { scope: 'roots' })
-        void queryClient
-          .prefetchInfiniteQuery(options)
-          .then(() => dropFailedSpeculativeQuery(queryClient, options.queryKey))
-      }
+      if (destination === 'people' && isAdmin)
+        prefetchQueryOnIntent(queryClient, peopleGraphQueryOptions(organizationId))
     }
 
     return {

@@ -143,7 +143,7 @@ export function MeetingsPage({ organizationId }: MeetingsPageProps) {
                 id: meeting.id,
                 values: meetingRowValues(meeting),
                 menu: {
-                  label: `Actions for ${meeting.title}`,
+                  label: 'Meeting actions',
                   actions: () => rowActions(meeting),
                 },
                 cells:

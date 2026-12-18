@@ -26,7 +26,8 @@ export function McpIssueBadge({ issue, onOpenSettings }: McpIssueBadgeProps) {
         intent={getIssueBadgeVariant(issue) === 'red' ? 'danger' : 'warning'}
       />
       <Button
-        label={`${issue.message}: open server settings`}
+        label='Open server settings'
+        aria-label={`${issue.message}: open server settings`}
         iconLeft='I116'
         size='sm'
         onClick={(event) => {

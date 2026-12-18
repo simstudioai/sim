@@ -1,0 +1,35 @@
+/* Registry tokens (@sim/emcn/styles/system.css). The control bar (L367–377): search on the left,
+ * buttons and menus on the right, space between, and the bar `--gap-icon` below the tabs. Its search
+ * and actions are the data table's toolbar's own. */
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+}
+.leading {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-inline-size: min(var(--size-menu), 100%);
+  gap: var(--gap-item);
+}
+.leading > * {
+  min-inline-size: 0;
+}
+.search {
+  composes: search from "@sim/emcn/data-display/toolbar.shared.module.css";
+}
+/* A trail keeps its own length beside the search and takes what is left of the line. */
+.leading[data-trail] {
+  flex: 1 1 auto;
+}
+.trail {
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.actions {
+  composes: actions from "@sim/emcn/data-display/toolbar.shared.module.css";
+}

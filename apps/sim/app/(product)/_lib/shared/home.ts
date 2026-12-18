@@ -23,6 +23,17 @@ export interface HomeConnectOption {
   id: string
   label: string
   icon: IconName
+  /**
+   * The viewer's own accounts on the same sign-in, saved for another source (a Google account used
+   * for Drive, say), that connecting can start from; empty when there are none.
+   */
+  signIns: readonly HomeSignIn[]
+}
+
+/** A saved account offered by its email, so connecting only asks the provider for consent. */
+export interface HomeSignIn {
+  id: string
+  email: string
 }
 
 /**
@@ -62,10 +73,33 @@ export type HomeActivityState =
   | { status: 'error'; retrying: boolean }
   | { status: 'ready'; points: readonly ActivityPoint[] }
 
+/** One calendar Change calendar offers, under the account it belongs to. */
+export interface HomeCalendarOption {
+  accountId: string
+  accountLabel: string
+  id: string
+  name: string
+  /** The account's own calendar, which Home reads until another is picked. */
+  primary: boolean
+  /** Whether Home reads this calendar for its account now. */
+  shown: boolean
+}
+
+/** Change calendar: its list is read once the widget's menu opens, and a pick holds in this browser. */
+export interface HomeCalendarChoice {
+  state: HomeListState<HomeCalendarOption>
+  open: () => void
+  choose: (calendar: HomeCalendarOption) => void
+  retry: () => void
+}
+
 export interface HomeWidgetActions {
   /** Absent while the connection cannot be started, which disables its button. */
-  connect?: (optionId: string) => void
+  /** `signInId` starts from one of the option's saved sign-ins; without it the provider asks which. */
+  connect?: (optionId: string, signInId?: string) => void
   reconnect?: (accountId: string) => void
   disconnect: (accountId: string) => void | Promise<void>
   retry: () => void
+  /** Only a connected calendar offers Change calendar. */
+  calendars?: HomeCalendarChoice
 }

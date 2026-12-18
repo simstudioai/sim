@@ -101,7 +101,8 @@ export function FilterRuleRow({
           <>
             <Button label='Add condition' iconLeft='I074' size='sm' onClick={onAdd} />
             <Button
-              label={`Delete ${name.toLowerCase()}`}
+              label='Delete condition'
+              aria-label={`Delete ${name.toLowerCase()}`}
               iconLeft='I105'
               size='sm'
               onClick={() => onRemove(rule.id)}

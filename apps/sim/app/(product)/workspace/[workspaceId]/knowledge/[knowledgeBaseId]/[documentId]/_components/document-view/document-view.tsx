@@ -9,11 +9,11 @@ import { Pagination } from '@sim/emcn/pagination'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusText } from '@sim/emcn/status'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { toast } from '@/lib/toast/sink'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { DocumentTagsModal } from '@/app/(product)/_components/workspace/knowledge/document-tags-modal/document-tags-modal'
 import {
@@ -567,7 +567,6 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           )}
           {(creating || editable) && (
             <Button
-              variant='outline'
               size='sm'
               disabled={!dirty || (creating ? createStatus : saveStatus) === 'saving'}
               onClick={() => void save().catch(() => {})}
@@ -591,13 +590,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
             }}
           />
           <Menu label='Sort chunks' icon='I050' actions={sortActions} />
-          <Button
-            variant='outline'
-            size='sm'
-            iconLeft='I074'
-            disabled={newChunkDisabled}
-            onClick={startNewChunk}
-          >
+          <Button size='sm' iconLeft='I074' disabled={newChunkDisabled} onClick={startNewChunk}>
             New chunk
           </Button>
         </>

@@ -737,11 +737,7 @@ export function TableList({ workspaceId }: TableListProps) {
         </Button>
       )}
       {canCreateTable && (
-        <Button
-          variant='outline'
-          disabled={createTable.isPending}
-          onClick={() => void handleCreateTable()}
-        >
+        <Button disabled={createTable.isPending} onClick={() => void handleCreateTable()}>
           New table
         </Button>
       )}

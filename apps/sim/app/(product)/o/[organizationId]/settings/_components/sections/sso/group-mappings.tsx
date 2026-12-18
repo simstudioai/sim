@@ -230,7 +230,7 @@ export function GroupMappings({
                   description={mapping.source === 'automatic' ? 'Automatic' : undefined}
                 >
                   <Menu
-                    label={`${target} actions`}
+                    label='Mapping actions'
                     icon='I108'
                     actions={[
                       {

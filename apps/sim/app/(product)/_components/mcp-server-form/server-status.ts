@@ -64,6 +64,20 @@ export function getRefreshActionState({
   return { label: 'Refresh tools', disabled: false }
 }
 
+/** The add form's starting values for a server whose name, and usually address, are known. */
+export function buildAddInitialData(
+  name: string,
+  url = ''
+): ComponentProps<typeof McpServerFormModal>['initialData'] {
+  return {
+    name,
+    transport: 'streamable-http',
+    url,
+    timeout: 30000,
+    headers: [{ key: '', value: '' }],
+  }
+}
+
 /** The edit form's starting values, with the trailing empty header row the form keeps. */
 export function buildEditInitialData(
   server: McpServer

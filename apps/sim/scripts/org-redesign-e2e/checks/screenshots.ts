@@ -83,11 +83,7 @@ const STATE_SHOTS: readonly StateShot[] = [
   {
     name: 'menu-row-actions',
     path: org.settingsSection('members'),
-    open: (page) =>
-      page
-        .getByRole('button', { name: /^Actions for / })
-        .first()
-        .click(),
+    open: (page) => page.getByRole('button', { name: 'Member actions' }).first().click(),
   },
   {
     name: 'flyout-organization',

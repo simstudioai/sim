@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { addCalendarDays, getBrowserTimezone } from '@sim/utils/timezone'
 import { useQueryState } from 'nuqs'
@@ -17,7 +17,10 @@ import {
   type HomeConnection,
   localDate,
   settleReadAccounts,
+  TIME_ZONE_COOKIE,
   toCalendarDay,
+  toCalendarOptions,
+  toCalendarPicks,
   toEmailItems,
   toHomeConnection,
   toReadAccounts,
@@ -35,6 +38,7 @@ import { wallClockMinute } from '@/app/(product)/_lib/shared/calendar-meeting'
 import type {
   HomeAccountView,
   HomeActivityState,
+  HomeCalendarChoice,
   HomeCalendarDay,
   HomeListState,
   HomeWidgetActions,
@@ -47,6 +51,7 @@ import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationActivitySummary } from '@/hooks/queries/organization-activity'
 import {
   useOrganizationHomeCalendar,
+  useOrganizationHomeCalendars,
   useOrganizationHomeEmail,
 } from '@/hooks/queries/organization-home'
 import { useSearchActivity } from '@/hooks/queries/search-activity'
@@ -88,6 +93,7 @@ function useHomeIntegrations(organization: PlatformOrganization) {
       accounts.data?.assistantProviders ?? [],
       policies.data ?? []
     ),
+    viewerAccounts: accounts.data?.viewerAccounts ?? [],
     failure,
     retrying: accounts.isFetching || policies.isFetching,
     retry: () => {
@@ -117,7 +123,7 @@ function useConnectionActions(
     useIntegrationActions(organizationId, { enabled: allowed })
   return {
     actions: {
-      connect: connecting ? undefined : (optionId) => connect({ optionId }),
+      connect: connecting ? undefined : (optionId, signInId) => connect({ optionId }, signInId),
       reconnect: connecting ? undefined : reconnect,
       disconnect: async (credentialId) => {
         await disconnect(credentialId)
@@ -174,6 +180,20 @@ interface HomeClock {
 /** Paging through days only reads the day the viewer stops on: each read costs provider requests. */
 const CALENDAR_DAY_SETTLE_MS = 250
 
+interface HomeCalendarRead extends HomeWidgetRead<HomeCalendarDay> {
+  calendars?: HomeCalendarChoice
+}
+
+/** A viewer's Home choices are kept under their user and organization, so two never share them. */
+function useHomeViewerKey(organizationId: string): string | null {
+  const userId = useSession().data?.user?.id
+  return userId ? `${userId}:${organizationId}` : null
+}
+
+/**
+ * The day's meetings, from the calendar picked for each account (its primary until one is picked).
+ * Change calendar's list is read only once the widget's menu opens: it costs provider requests.
+ */
 function useHomeCalendar(
   organizationId: string,
   connection: HomeConnection,
@@ -182,20 +202,42 @@ function useHomeCalendar(
   selectedDay: string | null,
   timeZone: string,
   hidden: boolean
-): HomeWidgetRead<HomeCalendarDay> {
+): HomeCalendarRead {
   const date = selectedDay ?? clock.today
   const settledDate = useDebounce(date, CALENDAR_DAY_SETTLE_MS)
+  const viewer = useHomeViewerKey(organizationId)
+  const stored = useOrganizationHomeStore((state) => (viewer ? state.calendars[viewer] : undefined))
+  const setCalendar = useOrganizationHomeStore((state) => state.setCalendar)
+  const [listing, setListing] = useState(false)
+  const connected = connection.status === 'connected' && !hidden
   // Keyed by the shown day throughout: the header moves at once, a day already read shows at once,
   // and any other reads as loading until it settles.
-  const read = useOrganizationHomeCalendar(organizationId, date, timeZone, {
-    enabled: connection.status === 'connected' && !hidden && settledDate === date,
-  })
+  const read = useOrganizationHomeCalendar(
+    organizationId,
+    date,
+    timeZone,
+    connection.status === 'connected' ? toCalendarPicks(stored, connection.accounts) : undefined,
+    { enabled: connected && settledDate === date }
+  )
+  const list = useOrganizationHomeCalendars(organizationId, { enabled: connected && listing })
   const retry = () => void read.refetch()
   if (connection.status !== 'connected') return { state: connection, retry: retryConnection }
+  const calendars: HomeCalendarChoice | undefined = viewer
+    ? {
+        state: list.data
+          ? { status: 'ready', items: toCalendarOptions(list.data, stored) }
+          : withoutResult(list),
+        open: () => setListing(true),
+        choose: (calendar) =>
+          setCalendar(viewer, calendar.accountId, calendar.primary ? null : calendar.id),
+        retry: () => void list.refetch(),
+      }
+    : undefined
   const nowMinute = date === clock.today ? wallClockMinute(clock.nowMs, timeZone) : null
   const ready = (day: HomeCalendarDay, accounts: readonly HomeAccountView[]) => ({
     state: { status: 'ready' as const, data: day, accounts },
     retry,
+    calendars,
   })
   const withoutData = (status: HomeCalendarDay['status'], accounts = connection.accounts) =>
     ready({ date, nowMinute, status, meetings: [], allDay: [] }, accounts)
@@ -306,9 +348,7 @@ interface HiddenHomeWidgets {
  */
 export function useHiddenHomeWidgets(): HiddenHomeWidgets | null {
   const hydrated = useHydrated()
-  const organizationId = useOrganization().organization.id
-  const userId = useSession().data?.user?.id
-  const viewer = userId ? `${userId}:${organizationId}` : null
+  const viewer = useHomeViewerKey(useOrganization().organization.id)
   const stored = useOrganizationHomeStore((state) =>
     viewer ? state.hiddenWidgets[viewer] : undefined
   )
@@ -324,15 +364,38 @@ function firstNameOf(user: { name?: string | null; email?: string | null } | nul
   return user?.name && user.name !== user.email ? user.name.split(/\s/u)[0] : undefined
 }
 
+/** The New link dialog that Recents' Add link opens. */
+interface HomeNewLink {
+  organizationId: string
+  close: () => void
+}
+
+const TIME_ZONE_COOKIE_MAX_AGE_SECONDS = 31536000
+
+/**
+ * Names the browser's time zone to the server in `TIME_ZONE_COOKIE`. The product shell calls it on
+ * every page, so whichever page a browser opens first, its next Home is greeted in its zone on first
+ * paint.
+ */
+export function useTimeZoneCookie() {
+  useEffect(() => {
+    document.cookie = `${TIME_ZONE_COOKIE}=${encodeURIComponent(getBrowserTimezone())}; path=/; max-age=${TIME_ZONE_COOKIE_MAX_AGE_SECONDS}; samesite=lax`
+  }, [])
+}
+
 /**
  * Home's view and actions. Every widget reads the same member inventory Connect reads,
  * so the two cannot disagree on what is offered. A hidden widget reads nothing.
- * Until hydration the greeting, which needs the viewer's zone and clock, is empty.
+ * Until hydration the greeting is the one the server rendered in the zone it could tell.
  */
-export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
+export function useLiveHome(
+  hiddenWidgets: readonly HomeWidget[],
+  serverGreeting: string
+): {
   view: HomeView
   actions: HomeActions
   savedConnection: HomeSavedConnection | null
+  newLink: HomeNewLink | null
 } {
   const organization = useOrganization()
   const { data: session } = useSession()
@@ -381,13 +444,14 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
     hiddenWidgets.includes('Activity')
   )
   const recents = useHomeRecents(organization, session?.user?.id)
+  const [addingLink, setAddingLink] = useState(false)
   const showDay = (day: string | null) =>
     void setSelectedDay(day === today ? null : day, { history: 'replace', scroll: false })
 
   return {
     view: {
       asOf: nowMs,
-      greeting: hydrated ? greetingAt(nowMs, timeZone) : '',
+      greeting: hydrated ? greetingAt(nowMs, timeZone) : serverGreeting,
       firstName: firstNameOf(session?.user),
       /** Build counts the organization's runs; Search counts the viewer's own searches. */
       // Research and Search both chart the viewer's searches.
@@ -398,7 +462,7 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
     },
     actions: {
       email: { ...connectionActions, retry: email.retry },
-      calendar: { ...connectionActions, retry: calendar.retry },
+      calendar: { ...connectionActions, retry: calendar.retry, calendars: calendar.calendars },
       openEmail: (mail) => {
         if (mail.url) window.open(mail.url, '_blank', 'noopener,noreferrer')
       },
@@ -413,7 +477,9 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
       },
       retryRecents: recents.retry,
       removeRecent: recents.remove,
+      addLink: organization.navFlags.simLinks ? () => setAddingLink(true) : undefined,
     },
     savedConnection,
+    newLink: addingLink ? { organizationId, close: () => setAddingLink(false) } : null,
   }
 }

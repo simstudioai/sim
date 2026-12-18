@@ -16,6 +16,7 @@ import {
   appCredentials,
   appSecretName,
   GITLAB_TOKEN_CONNECTION,
+  takesAppSecret,
   type WorkspaceAppConnection,
   type WorkspaceAppDetail,
 } from '@/app/(product)/_lib/integrations/workspace-catalog'
@@ -56,10 +57,7 @@ export function useWorkspaceAppCredentials(
   const selected = connected?.find((credential) => credential.id === accountId)
   const dataverse = useDataverseReconnect(selected)
   const connections = scope?.app.connections ?? []
-  const takesApiKey =
-    scope?.app.access === 'available' &&
-    scope.app.credentialProviders.length === 0 &&
-    scope.canAddSecret
+  const takesApiKey = Boolean(scope && takesAppSecret(scope.app) && scope.canAddSecret)
   const oauthFor = (providerId: string | null) =>
     connections.find(
       (connection) => connection.kind === 'oauth' && connection.providerId === providerId

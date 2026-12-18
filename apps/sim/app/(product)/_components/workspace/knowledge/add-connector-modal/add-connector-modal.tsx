@@ -147,8 +147,7 @@ export function AddConnectorModal({
           form.docsUrl
             ? {
                 label: 'Setup guide',
-                variant: 'default',
-                onClick: () => window.open(form.docsUrl, '_blank', 'noopener,noreferrer'),
+                href: form.docsUrl,
               }
             : undefined
         }

@@ -10,8 +10,8 @@ import { Menu } from '@sim/emcn/menu'
 import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   ActionRow,
   FieldStack,
@@ -104,7 +104,7 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
                   <StatusTag label={status.label} intent={status.intent} />
                   <Menu
                     icon='I108'
-                    label={`${person.email} actions`}
+                    label='Person actions'
                     actions={
                       revoked
                         ? [

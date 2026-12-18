@@ -15,7 +15,11 @@ type CredentialListProps = {
    * credential first linked to another app.
    */
   providerId: string
-  credentials: readonly IntegrationCredential[]
+  /**
+   * Absent until they read, and when that fails: the header and its actions stand, with no rows and
+   * no empty line, since nothing is known yet to be missing.
+   */
+  credentials: readonly IntegrationCredential[] | undefined
   /** Docs and Connect, always both, on the header's right (L423–425). */
   actions: ReactNode
   /** Why nothing is listed, where the viewer cannot connect their own. */
@@ -40,8 +44,13 @@ export function CredentialList({
 }: CredentialListProps) {
   return (
     <PageOverflow>
-      <Section label='Connected credentials' size='default' empty={empty} actions={actions}>
-        {credentials.map((credential) => (
+      <Section
+        label='Connected credentials'
+        size='default'
+        empty={credentials ? empty : ''}
+        actions={actions}
+      >
+        {credentials?.map((credential) => (
           <CredentialRow
             key={credential.id}
             providerId={providerId}

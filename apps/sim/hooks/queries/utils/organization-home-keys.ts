@@ -8,8 +8,21 @@ export const organizationHomeKeys = {
   organization: (organizationId: string) => [...organizationHomeKeys.all, organizationId] as const,
   email: (organizationId: string) =>
     [...organizationHomeKeys.organization(organizationId), 'email'] as const,
-  calendar: (organizationId: string, date: string, timeZone: string) =>
-    [...organizationHomeKeys.organization(organizationId), 'calendar', date, timeZone] as const,
+  calendar: (
+    organizationId: string,
+    date: string,
+    timeZone: string,
+    calendars: Readonly<Record<string, string>> | undefined
+  ) =>
+    [
+      ...organizationHomeKeys.organization(organizationId),
+      'calendar',
+      date,
+      timeZone,
+      calendars ?? null,
+    ] as const,
+  calendars: (organizationId: string) =>
+    [...organizationHomeKeys.organization(organizationId), 'calendars'] as const,
   workspaceActivity: (organizationId: string) =>
     [...organizationHomeKeys.organization(organizationId), 'workspace-activity'] as const,
 }

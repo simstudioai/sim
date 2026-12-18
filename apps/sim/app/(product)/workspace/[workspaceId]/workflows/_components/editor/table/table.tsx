@@ -161,7 +161,8 @@ export function Table({
             <span className={styles.action}>
               {rows.length > 1 && (
                 <Button
-                  label={`Delete row ${rowIndex + 1}`}
+                  label='Delete row'
+                  aria-label={`Delete row ${rowIndex + 1}`}
                   iconLeft='I105'
                   onClick={() => deleteRow(rowIndex)}
                 />

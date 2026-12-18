@@ -1,13 +1,23 @@
 import type { ReactNode } from 'react'
 import { Button } from '#emcn/components/button/button'
 import { Icon, type IconName } from '#emcn/components/icon/icon'
+import { Menu, type MenuAction } from '#emcn/components/menu/menu'
 import styles from '#emcn/components/widget/widget.module.css'
 
 type WidgetIcon = IconName | { providerId: string }
 
 interface ConnectionPromptProps {
   title: string
-  options: readonly { label: string; icon: WidgetIcon; onConnect?: () => void }[]
+  options: readonly {
+    label: string
+    icon: WidgetIcon
+    onConnect?: () => void
+    /**
+     * Choices behind the option, such as accounts the person already signed in with elsewhere: the
+     * button opens them as a menu instead of connecting at once.
+     */
+    actions?: readonly [MenuAction, ...MenuAction[]]
+  }[]
   /** The source's setup guide, offered as Docs before the options. */
   setupGuideUrl?: string
 }
@@ -33,17 +43,29 @@ export function ConnectionPrompt({ title, options, setupGuideUrl }: ConnectionPr
             Docs
           </Button>
         )}
-        {options.map((option) => (
-          <Button
-            key={option.label}
-            variant='outline'
-            iconLeft={option.icon}
-            disabled={!option.onConnect}
-            onClick={option.onConnect}
-          >
-            {option.label}
-          </Button>
-        ))}
+        {options.map((option) =>
+          option.actions ? (
+            <Menu
+              key={option.label}
+              label={option.label}
+              icon={option.icon}
+              triggerText={option.label}
+              triggerVariant='outline'
+              triggerSize='default'
+              actions={option.actions}
+            />
+          ) : (
+            <Button
+              key={option.label}
+              variant='outline'
+              iconLeft={option.icon}
+              disabled={!option.onConnect}
+              onClick={option.onConnect}
+            >
+              {option.label}
+            </Button>
+          )
+        )}
       </div>
     </div>
   )

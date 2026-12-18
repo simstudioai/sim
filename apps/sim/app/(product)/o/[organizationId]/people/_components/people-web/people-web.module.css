@@ -1,0 +1,164 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The People chart: one canvas of reporting
+ * lines and dots under the people in view, fading out at every edge. A lead whose team spreads out
+ * is an avatar over a name; someone in a list is a row, the name beside the avatar. */
+
+.web {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+
+/* Fades `--fade-size` deep on all four sides: the chart runs on past what the page shows. */
+.viewport {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      var(--color-background) var(--fade-size),
+      var(--color-background) calc(100% - var(--fade-size)),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      var(--color-background) var(--fade-size),
+      var(--color-background) calc(100% - var(--fade-size)),
+      transparent
+    );
+  mask-composite: intersect;
+}
+.viewport:active {
+  cursor: grabbing;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* A person, placed on their avatar's centre: a lead's name under the avatar, a row's beside it. */
+.person {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-item);
+  inline-size: var(--width-sm);
+  margin-block-start: calc(-0.5 * var(--size-logo));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  text-align: center;
+  cursor: pointer;
+  pointer-events: none;
+}
+/* Only the avatar and the words shown take the pointer, so a box never covers a neighbour's name. */
+.mark,
+.name,
+.title {
+  pointer-events: auto;
+}
+.person[data-row] {
+  flex-direction: row;
+  gap: var(--gap-icon);
+  inline-size: max-content;
+  max-inline-size: calc(var(--size-logo) + var(--gap-icon) + var(--width-md));
+  margin-inline-start: calc(-0.5 * var(--size-logo));
+  text-align: start;
+}
+.person:hover .name {
+  color: var(--color-text);
+}
+/* A name with no room beside its neighbours shows only while its person is pointed at or focused. */
+.person[data-quiet] .label {
+  opacity: 0;
+}
+.person[data-quiet] .name,
+.person[data-quiet] .title {
+  pointer-events: none;
+}
+.person:hover,
+.person:focus-visible {
+  z-index: var(--layer-raised);
+}
+.person[data-quiet]:hover .label,
+.person[data-quiet]:focus-visible .label {
+  opacity: 1;
+}
+.person[data-quiet]:hover .name,
+.person[data-quiet]:hover .title {
+  pointer-events: auto;
+}
+.person:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: var(--stroke-focus);
+}
+
+/* The person picked, above everyone near them: a lead's larger avatar over their name and title,
+ * or a row's name and title on its line. */
+.person[aria-current] {
+  z-index: var(--layer-raised);
+}
+.person[aria-current]:not([data-row]) {
+  inline-size: var(--width-md);
+  margin-block-start: calc(-0.5 * var(--size-control-lg));
+}
+.person[aria-current][data-row] {
+  max-inline-size: calc(var(--size-logo) + var(--gap-icon) + var(--width-lg));
+}
+
+/* The avatar and the name sit on the page's own ground, so reporting lines stop at their edges. */
+.mark {
+  display: grid;
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-background);
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-item);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.person[data-row] .label {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--gap-icon);
+}
+
+.name,
+.title {
+  display: flex;
+  justify-content: center;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+}
+.name {
+  color: var(--color-text-muted);
+}
+.person[aria-current] .name,
+.person[data-match] .name {
+  color: var(--color-text);
+}
+.title {
+  color: var(--color-text-muted);
+}

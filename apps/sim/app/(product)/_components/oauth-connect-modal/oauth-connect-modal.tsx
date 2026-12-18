@@ -48,15 +48,7 @@ export function OAuthConnectModal({
       confirmLabel={connect.isPending ? 'Connecting…' : connect.actionLabel}
       confirmDisabled={connect.confirmDisabled}
       pending={connect.isPending}
-      footerStartAction={
-        docsUrl
-          ? {
-              label: 'Setup guide',
-              variant: 'default',
-              onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
-            }
-          : undefined
-      }
+      footerStartAction={docsUrl ? { label: 'Setup guide', href: docsUrl } : undefined}
       onConfirm={async () => {
         const result = await connect.connect()
         if (result !== false) startedRef.current = true

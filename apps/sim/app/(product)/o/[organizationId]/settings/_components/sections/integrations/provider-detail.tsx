@@ -7,10 +7,10 @@ import { Button } from '@sim/emcn/button'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
   ActionRow,

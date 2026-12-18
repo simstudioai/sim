@@ -18,6 +18,8 @@ export async function startViewerCredentialGroupOAuth(input: {
   completionId: string
   origin?: 'integrations'
   connectionIntent?: CredentialGroupConnectionIntent
+  /** The email of one of the viewer's own accounts on the same sign-in, offered to the provider. */
+  loginHint?: string
 }): Promise<{ invitationLink: string; authorizationUrl: string }> {
   const { enrollment, invitationLink, invitationToken } =
     await createViewerCredentialGroupEnrollment(input)
@@ -39,6 +41,7 @@ export async function startViewerCredentialGroupOAuth(input: {
     origin: input.origin ?? 'search',
     completionId: input.completionId,
     connectionIntent: input.connectionIntent,
+    loginHint: input.loginHint,
   })
   return { invitationLink, authorizationUrl }
 }

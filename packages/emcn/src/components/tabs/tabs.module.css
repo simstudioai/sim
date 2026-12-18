@@ -21,10 +21,9 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+/* The actions beside the tabs are quiet buttons `--gap-item` apart, as the tabs are. */
 .contentActions {
-  display: flex;
+  composes: row from "../button/button-row.shared.module.css";
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gap-item);
   margin-inline-start: auto;
 }

@@ -55,7 +55,7 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
 }
 /* A small header's small actions sit centered where a default control would end the line, the
  * nested inset in from the end, so they share the column of its rows' options (L137). */

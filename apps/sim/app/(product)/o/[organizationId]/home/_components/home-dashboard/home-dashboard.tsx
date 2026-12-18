@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
+import { Section } from '@sim/emcn/section'
 import { FailureNotice } from '@sim/emcn/status'
 import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
@@ -113,7 +114,8 @@ export function HomeDashboard({
           </PageOverflow>
           <PlatformSurface theme='system'>
             <div className={styles.sections}>
-              {/* Recents always shows, as its empty line while it loads (L311–323). */}
+              {/* Recents' header always shows (L311–323); while it loads, its line holds the place
+                  blank, so neither No recent links nor Add link shows before the read settles. */}
               {view.recents.status === 'error' ? (
                 <FailureNotice
                   message='Recents could not load.'
@@ -122,11 +124,16 @@ export function HomeDashboard({
                 />
               ) : (
                 <PageOverflow>
-                  <RecentItems
-                    label='Recents'
-                    items={view.recents.status === 'ready' ? view.recents.items : []}
-                    onRemove={actions.removeRecent}
-                  />
+                  {view.recents.status === 'ready' ? (
+                    <RecentItems
+                      label='Recents'
+                      items={view.recents.items}
+                      onRemove={actions.removeRecent}
+                      onAdd={actions.addLink}
+                    />
+                  ) : (
+                    <Section label='Recents' layout='row' size='default' empty='' />
+                  )}
                 </PageOverflow>
               )}
               <PageOverflow>

@@ -9,6 +9,7 @@ import {
 import { openChatMenu, revealChat, withSeededChat } from '@/scripts/platform-e2e/live/support/chats'
 import { withLiveDatabase } from '@/scripts/platform-e2e/live/support/database'
 import { liveRoute } from '@/scripts/platform-e2e/routes'
+import { rowActions } from '@/scripts/platform-e2e/row-actions'
 import { test } from '@/scripts/platform-e2e/test'
 
 /** What a member does day to day beyond each section's own spec, against the real API. */
@@ -59,10 +60,10 @@ test('a workspace pins and renames through its row menu', async ({ page }) => {
   await signInAsAdmin(page, liveRoute('/home'))
   const list = workspaces(page)
   try {
-    await list.getByRole('button', { name: 'Actions for Marketing' }).click()
+    await rowActions(list.getByRole('link', { name: 'Marketing', exact: true })).click()
     await chooseAndSave(page, 'Pin', 'POST', /^\/api\/pinned-items$/)
     await page.reload()
-    await list.getByRole('button', { name: 'Actions for Marketing' }).click()
+    await rowActions(list.getByRole('link', { name: 'Marketing', exact: true })).click()
     await expect(page.getByRole('menuitem', { name: 'Unpin', exact: true })).toBeVisible()
     await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
     const dialog = page.getByRole('dialog')
@@ -141,10 +142,10 @@ test('a pending invite resends and revokes from its row', async ({ page }) => {
   await expect(dialog).toBeHidden()
   await page.reload()
   const row = page.getByRole('row').filter({ hasText: email })
-  await row.getByRole('button', { name: /^Actions for/ }).click()
+  await row.getByRole('button', { name: 'Invite actions' }).click()
   await chooseAndSave(page, 'Resend invite', 'POST', /^\/api\/invitations\/[^/]+\/resend$/)
   await expect(page.getByRole('menuitem', { name: 'Resend invite' })).toHaveCount(0)
-  await row.getByRole('button', { name: /^Actions for/ }).click()
+  await row.getByRole('button', { name: 'Invite actions' }).click()
   await page.getByRole('menuitem', { name: 'Revoke invite' }).click()
   const confirm = page.getByRole('dialog', { name: 'Revoke invite' })
   await expect(confirm).toContainText(email)

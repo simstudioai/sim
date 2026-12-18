@@ -210,7 +210,7 @@ function ConnectionDetails({ organizationId, connection }: ConnectionDetailsProp
             }`}
           >
             <Menu
-              label={`${credential.tokenPrefix} actions`}
+              label='Token actions'
               icon='I108'
               actions={[
                 {

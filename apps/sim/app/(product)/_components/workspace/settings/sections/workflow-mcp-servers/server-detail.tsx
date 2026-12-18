@@ -293,7 +293,7 @@ export function ServerDetail({
         >
           {canManage && (
             <Menu
-              label={`${tool.toolName} actions`}
+              label='Tool actions'
               icon='I108'
               align='end'
               actions={[

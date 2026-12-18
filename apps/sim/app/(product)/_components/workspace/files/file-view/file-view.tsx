@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@sim/emcn/icon'
 import type { MenuAction } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -26,7 +27,6 @@ import {
 import type { FileStreamProps, PreviewMode } from '@/components/file-viewer/types'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import {
   DirectoryBack,
@@ -352,11 +352,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       {access.canEdit && <Button onClick={() => setDialog('rename')}>Rename</Button>}
       <Button onClick={() => void download()}>Download</Button>
       <Button onClick={copyLink}>{linkCopied ? 'Copied' : 'Copy link'}</Button>
-      {canShare && (
-        <Button variant='outline' onClick={() => setDialog('share')}>
-          Invite
-        </Button>
-      )}
+      {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
     </>
   )
 

@@ -3,7 +3,7 @@
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { SearchField } from '@sim/emcn/search-field'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {

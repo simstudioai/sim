@@ -15,6 +15,10 @@ import {
   useMemberIntegrations,
 } from '@/app/(product)/_lib/data/integrations'
 import {
+  findHostedMcpServerView,
+  type WorkspaceMcpRow,
+} from '@/app/(product)/_lib/data/workspace-mcps'
+import {
   connectHref,
   connectPageParams,
   connectParams,
@@ -22,6 +26,7 @@ import {
 } from '@/app/(product)/_lib/integrations/connect-navigation'
 import {
   findWorkspaceApp,
+  takesAppSecret,
   type WorkspaceAppDetail,
 } from '@/app/(product)/_lib/integrations/workspace-catalog'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -36,7 +41,10 @@ import {
 import { CreateSecretModal } from '@/app/(product)/o/[organizationId]/connect/_components/create-secret-modal/create-secret-modal'
 import { IntegrationDetails } from '@/app/(product)/o/[organizationId]/connect/_components/integration-details/integration-details'
 import { IntegrationList } from '@/app/(product)/o/[organizationId]/connect/_components/integration-list/integration-list'
-import { McpDetails } from '@/app/(product)/o/[organizationId]/connect/_components/mcp-details/mcp-details'
+import {
+  HostedMcpDetails,
+  McpDetails,
+} from '@/app/(product)/o/[organizationId]/connect/_components/mcp-details/mcp-details'
 import { MemberSecrets } from '@/app/(product)/o/[organizationId]/connect/_components/member-secrets/member-secrets'
 import { ProviderHeading } from '@/app/(product)/o/[organizationId]/connect/_components/provider-heading/provider-heading'
 import { LiveGroup } from '@/app/(product)/o/[organizationId]/connect/_components/resource-list/resource-list'
@@ -128,7 +136,10 @@ export function ConnectRoute({
       {[
         { query: inventory, message: 'Could not load your connections' },
         { query: policies, message: 'Could not load Search connections' },
-        { query: secrets, message: 'Could not load secret connections' },
+        // The Generic Secrets source shows only on its own page, so only there does its read fail aloud.
+        ...(section === GENERIC_SECRETS_SEGMENT
+          ? [{ query: secrets, message: 'Could not load secret connections' }]
+          : []),
         { query: connections.credentials, message: 'Could not load workspace credentials' },
       ].map(
         ({ query, message }) =>
@@ -144,23 +155,43 @@ export function ConnectRoute({
     </>
   )
 
-  /** An MCP server opens in place on the MCPs tab, as a skill does on the Skills tab (L483). */
+  /**
+   * An MCP server opens in place on the MCPs tab, as a skill does on the Skills tab (L483): one the
+   * workspace added by its id, a hosted one it has yet to add by its app's id.
+   */
   const mcpLink = (resource: string | null) =>
     serializeConnectPage(hrefFor(pathname), { ...pageView, resource, resourceTab: null })
-  const openMcp = (resource: string | null) =>
+  const openMcp = (resource: string) =>
     void setPageView({ resource, resourceTab: null }, { history: 'push', scroll: false })
-  if (!section && tab === 'mcps' && resource && mcps && workspace)
+  const closeMcp = () =>
+    void setPageView({ resource: null, resourceTab: null }, { history: 'replace', scroll: false })
+  if (!section && tab === 'mcps' && resource && mcps && workspace) {
+    const hosted = findHostedMcpServerView(resource)
     return (
       <ConnectPage>
-        <McpDetails
-          key={`${workspace.id}:${resource}`}
-          workspaceId={workspace.id}
-          serverId={resource}
-          backHref={mcpLink(null)}
-          onBack={() => openMcp(null)}
-        />
+        {hosted ? (
+          <HostedMcpDetails
+            key={`${workspace.id}:${resource}`}
+            workspaceId={workspace.id}
+            server={hosted}
+            backHref={mcpLink(null)}
+            onBack={closeMcp}
+            onConnected={(serverId) =>
+              void setPageView({ resource: serverId, resourceTab: null }, { scroll: false })
+            }
+          />
+        ) : (
+          <McpDetails
+            key={`${workspace.id}:${resource}`}
+            workspaceId={workspace.id}
+            serverId={resource}
+            backHref={mcpLink(null)}
+            onBack={closeMcp}
+          />
+        )}
       </ConnectPage>
     )
+  }
 
   // A skill the URL opens waits for the permission group, so the index never shows first.
   if (!section && tab === 'skills' && resource && !restrictions.settled) return null
@@ -196,15 +227,13 @@ export function ConnectRoute({
 
   if (!section) {
     const term = q.trim().toLowerCase()
-    const servers = (mcps?.servers ?? [])
-      .filter((server) => `${server.name} ${server.description}`.toLowerCase().includes(term))
-      .sort((a, b) => (order === 'asc' ? 1 : -1) * compareText(a.name, b.name))
+    const mcpRows = (rows: readonly WorkspaceMcpRow[]) =>
+      rows
+        .filter((row) => `${row.name} ${row.description}`.toLowerCase().includes(term))
+        .sort((a, b) => (order === 'asc' ? 1 : -1) * compareText(a.name, b.name))
+        .map((row) => ({ ...row, href: mcpLink(row.id) }))
     const skillsTab: LiveTab | undefined = skills && {
-      actions: skills.canCreate && (
-        <Button variant='outline' onClick={() => skills.open('new')}>
-          Create skill
-        </Button>
-      ),
+      actions: skills.canCreate && <Button onClick={() => skills.open('new')}>Create skill</Button>,
       content: skills.query.error ? (
         <FailureNotice
           message='Could not load skills'
@@ -213,8 +242,8 @@ export function ConnectRoute({
         />
       ) : (
         <LiveGroup
-          title='Shared'
-          empty={q.trim() ? 'No matching skills' : 'No shared skills yet'}
+          title='Skills'
+          empty={q.trim() ? 'No matching skills' : 'No skills yet'}
           glyph='I044'
           rows={skills.rows}
           onOpen={(row) => skills.open(row.id)}
@@ -223,9 +252,7 @@ export function ConnectRoute({
     }
     const mcpTab: LiveTab | undefined = mcps && {
       actions: mcps.canConnect && (
-        <Button variant='outline' onClick={() => setConnectingMcp(true)}>
-          Connect MCP
-        </Button>
+        <Button onClick={() => setConnectingMcp(true)}>Connect MCP</Button>
       ),
       content: mcps.query.error ? (
         <FailureNotice
@@ -234,13 +261,28 @@ export function ConnectRoute({
           onRetry={() => void mcps.query.refetch()}
         />
       ) : (
-        <LiveGroup
-          title='Shared'
-          empty={q.trim() ? 'No matching MCPs' : 'No shared MCPs yet'}
-          glyph='I126'
-          rows={servers.map((server) => ({ ...server, href: mcpLink(server.id) }))}
-          onOpen={(server) => openMcp(server.id)}
-        />
+        mcps.connected &&
+        mcps.available && (
+          <>
+            {/* Connected joins above Available once the workspace has added a server, as on Apps. */}
+            {mcps.connected.length > 0 && (
+              <LiveGroup
+                title='Connected'
+                empty='No matching MCPs'
+                glyph='I126'
+                rows={mcpRows(mcps.connected)}
+                onOpen={(row) => openMcp(row.id)}
+              />
+            )}
+            <LiveGroup
+              title='Available'
+              empty={term || mcps.available.length ? 'No matching MCPs' : 'Every MCP is connected'}
+              glyph='I126'
+              rows={mcpRows(mcps.available)}
+              onOpen={(row) => openMcp(row.id)}
+            />
+          </>
+        )
       ),
     }
     return (
@@ -253,24 +295,10 @@ export function ConnectRoute({
           integrations={integrations}
           workspaceApps={directory.summaries}
           workspaceCredentials={directory.credentialLinks}
-          secrets={genericSecrets}
           integrationHref={directory.appHref}
-          secretsHref={
-            genericSecrets?.mode === 'member'
-              ? memberSecretsHref
-              : directory.appHref(GENERIC_SECRETS_SEGMENT)
-          }
           skills={skillsTab}
           mcps={mcpTab}
           onCreateSecret={directory.canAddSecrets ? () => setCreatingSecret(true) : undefined}
-          scope={
-            workspace && {
-              label: 'Workspace',
-              choices: directory.workspaces.map((item) => ({ label: item.name, value: item.id })),
-              selected: workspace.id,
-              onChange: view.chooseWorkspace,
-            }
-          }
         />
         {connectingMcp && workspace && (
           <ConnectMcp workspaceId={workspace.id} onClose={() => setConnectingMcp(false)} />
@@ -278,9 +306,10 @@ export function ConnectRoute({
         {creatingSecret && workspace && (
           <CreateSecretModal
             workspaceId={workspace.id}
-            title='Create secret'
-            confirmLabel='Create secret'
+            title='Create credential'
+            confirmLabel='Create credential'
             describe
+            apps={workspaceScope.apps.filter(takesAppSecret)}
             onClose={() => setCreatingSecret(false)}
           />
         )}
@@ -298,12 +327,20 @@ export function ConnectRoute({
 
   const integration = integrations.find((item) => item.id === section)
   const named = integration ?? workspaceDetail
-  const back = account && named ? { href: directory.appHref(named.id) } : { href: indexHref }
+  // An open credential closes to where it opened: the Credentials tab, or else its app's page.
+  const fromCredentials = pageView.credentialFrom === 'credentials'
+  const back = {
+    href: account && named && !fromCredentials ? directory.appHref(named.id) : indexHref,
+  }
+  const closeCredential = () => {
+    if (fromCredentials) router.replace(indexHref)
+    else clearAccount()
+  }
   const disconnect = async (credentialId: string) => {
     if (integration?.accounts.some((item) => item.id === credentialId))
       await actions.disconnect(credentialId)
     else await connections.disconnect(credentialId)
-    if (account === credentialId) clearAccount()
+    if (account === credentialId) closeCredential()
   }
   const unavailable = <EmptyState title='This integration is no longer available.' />
 
@@ -334,8 +371,7 @@ export function ConnectRoute({
     workspace &&
     workspaceDetail &&
     !directory.integrationsWithheld &&
-    workspaceDetail.access !== 'restricted' &&
-    !connections.credentials.error
+    workspaceDetail.access !== 'restricted'
       ? {
           app: workspaceDetail,
           workspace,
@@ -376,15 +412,11 @@ export function ConnectRoute({
               onConnect={onConnect}
               onReconnect={actions.reconnect}
               onDisconnect={disconnect}
-              onLeave={clearAccount}
+              onLeave={closeCredential}
               renderToolPermissions={renderToolPermissions}
             />
           ) : (
-            !memberPending &&
-            !inventory.error &&
-            !policies.error &&
-            !connections.credentials.error &&
-            unavailable
+            !memberPending && !inventory.error && !policies.error && unavailable
           ))}
       </ConnectPage>
       {actions.savedConnection && (

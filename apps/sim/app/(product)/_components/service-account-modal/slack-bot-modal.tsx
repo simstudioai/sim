@@ -223,7 +223,8 @@ function SlashCommandsEditor({
                 />
               </div>
               <Button
-                label={`Remove slash command ${index + 1}`}
+                label='Remove slash command'
+                aria-label={`Remove slash command ${index + 1}`}
                 iconLeft='trash'
                 onClick={() => onRemove(entry.id)}
               />

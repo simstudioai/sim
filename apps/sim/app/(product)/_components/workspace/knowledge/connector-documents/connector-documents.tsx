@@ -146,7 +146,8 @@ export function ConnectorDocuments({
                 <span className={styles.actions}>
                   {document.sourceUrl && (
                     <Button
-                      label={`Open ${document.filename}`}
+                      label='Open'
+                      aria-label={`Open ${document.filename}`}
                       iconLeft='I030'
                       href={document.sourceUrl}
                     />

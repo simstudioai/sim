@@ -100,7 +100,8 @@ export function FileField({
         {selection && onClear && (
           <span className={styles.fileRemove}>
             <Button
-              label={`Remove ${selection.name}`}
+              label='Remove'
+              aria-label={`Remove ${selection.name}`}
               iconLeft='I105'
               disabled={disabled}
               onClick={onClear}

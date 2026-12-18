@@ -9,7 +9,7 @@ import { ProviderHeading } from '@/app/(product)/o/[organizationId]/connect/_com
 
 interface MemberSecretsEditorProps {
   organizationId: string
-  /** The Connect list the member came from, with its search kept. */
+  /** The Generic Secrets page the member opened this from, with its view kept. */
   backHref: string
 }
 

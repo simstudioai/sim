@@ -8,7 +8,11 @@ import { useParams } from 'next/navigation'
 import { useSocket } from '@/components/workspace-providers/socket-provider'
 import { toast } from '@/lib/toast/sink'
 import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
-import { useWorkspacePermissionsQuery, type WorkspacePermissions } from '@/hooks/queries/workspace'
+import {
+  useWorkspacePermissionsQuery,
+  useWorkspacesQuery,
+  type WorkspacePermissions,
+} from '@/hooks/queries/workspace'
 import { useStableFlag } from '@/hooks/use-stable-flag'
 import { useUserPermissions, type WorkspaceUserPermissions } from '@/hooks/use-user-permissions'
 import { useOperationQueueStore } from '@/stores/operation-queue/store'
@@ -165,6 +169,10 @@ export function WorkspacePermissionsProvider({
   } = useWorkspacePermissionsQuery(workspaceId)
 
   const permissionsError = permissionsErrorObj?.message ?? null
+  // Read only from the cache: the shell seeds the list into the document, and this never fetches it.
+  const { data: workspaces } = useWorkspacesQuery(false)
+  const listedPermission =
+    workspaces?.find((workspace) => workspace.id === workspaceId)?.permissions ?? null
 
   const updatePermissions = useCallback(
     (newPermissions: WorkspacePermissions) => {
@@ -181,7 +189,8 @@ export function WorkspacePermissionsProvider({
   const baseUserPermissions = useUserPermissions(
     workspacePermissions ?? null,
     permissionsLoading,
-    permissionsError
+    permissionsError,
+    listedPermission
   )
 
   const userPermissions = useMemo((): WorkspaceUserPermissions & { isOfflineMode?: boolean } => {

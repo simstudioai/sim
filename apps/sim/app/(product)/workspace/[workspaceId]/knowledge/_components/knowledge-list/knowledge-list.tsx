@@ -758,11 +758,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           New folder
         </Button>
       )}
-      {canCreateBase && (
-        <Button variant='outline' onClick={() => setCreating(true)}>
-          New base
-        </Button>
-      )}
+      {canCreateBase && <Button onClick={() => setCreating(true)}>New base</Button>}
     </>
   )
 
@@ -869,7 +865,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
                     disabled: !deletableSelection || bulkMove.isPending || bulkDelete.isPending,
                     disabledReason: deletableSelection
                       ? undefined
-                      : 'Only an admin can delete the workspace search index.',
+                      : 'Only an admin can delete the workspace search index',
                     onSelect: requestBulkDelete,
                   },
                 ]

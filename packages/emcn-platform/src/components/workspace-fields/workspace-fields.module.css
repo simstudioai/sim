@@ -47,6 +47,19 @@
   overscroll-behavior: contain;
 }
 
+/* In a dialog the field grows with its addresses up to six lines, as a text area does (SIM-1569). */
+dialog .recipientViewport {
+  block-size: auto;
+  max-block-size: calc(
+    6 *
+    var(--leading-base) +
+    2 *
+    var(--padding-control) -
+    2 *
+    var(--stroke-border)
+  );
+}
+
 .recipientViewport input {
   min-width: min(100%, var(--width-sm));
   block-size: 1lh;

@@ -9,8 +9,8 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
-import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { useSavedTokenExpiryLabel } from '@/app/(product)/_lib/data/saved-token-expiry'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/connect-model'
 import { canShareCredential } from '@/app/(product)/_lib/integrations/credential-access'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
@@ -103,6 +103,23 @@ export function CredentialDetail({
     setDescription(saved.description)
     setError(undefined)
   }
+  useSettingsUnsavedGuard({ isDirty: dirty, navigationBlocked: saving, onDiscard: discard })
+  async function save() {
+    if (!onSaveDetails || !editable || !dirty || saving || !displayName.trim()) return
+    const next = { displayName: displayName.trim(), description: description.trim() }
+    setSaving(true)
+    try {
+      await onSaveDetails(next)
+      setSaved(next)
+      setDisplayName(next.displayName)
+      setDescription(next.description)
+      setError(undefined)
+    } catch (error) {
+      setError(getErrorMessage(error, 'Could not save this credential.'))
+    } finally {
+      setSaving(false)
+    }
+  }
   const existing = new Set(
     credential.members
       .filter((member) => member.status !== 'revoked')
@@ -128,21 +145,20 @@ export function CredentialDetail({
                   {credential.type === 'secret' ? 'Delete' : 'Disconnect'}
                 </Button>
               )}
-              {manageable && onReplace && (
-                <Button variant='outline' onClick={onReplace}>
-                  Replace value
-                </Button>
-              )}
-              {manageable && onReconnect && (
-                <Button variant='outline' onClick={onReconnect}>
-                  Reconnect
+              {manageable && onReplace && <Button onClick={onReplace}>Replace value</Button>}
+              {manageable && onReconnect && <Button onClick={onReconnect}>Reconnect</Button>}
+              {editable && (
+                <Button
+                  disabled={!dirty || saving || !displayName.trim()}
+                  onClick={() => void save()}
+                >
+                  {saving ? 'Saving…' : 'Save'}
                 </Button>
               )}
               {canInvite && (
                 <Button
-                  variant='outline'
                   disabled={!invitable.length}
-                  disabledReason='Everyone who can use this credential already has access.'
+                  disabledReason='Everyone who can use this credential already has access'
                   onClick={() => setInviting(true)}
                 >
                   Invite
@@ -173,22 +189,9 @@ export function CredentialDetail({
               <form
                 className={styles.form}
                 aria-label='Credential details'
-                onSubmit={async (event) => {
+                onSubmit={(event) => {
                   event.preventDefault()
-                  if (!onSaveDetails || !editable || !displayName.trim()) return
-                  const next = { displayName: displayName.trim(), description: description.trim() }
-                  setSaving(true)
-                  try {
-                    await onSaveDetails(next)
-                    setSaved(next)
-                    setDisplayName(next.displayName)
-                    setDescription(next.description)
-                    setError(undefined)
-                  } catch (error) {
-                    setError(getErrorMessage(error, 'Could not save this credential.'))
-                  } finally {
-                    setSaving(false)
-                  }
+                  void save()
                 }}
               >
                 <TextField
@@ -246,14 +249,6 @@ export function CredentialDetail({
                 {fields}
                 {credential.scope.kind === 'organization-managed' && (
                   <p className={styles.managed}>Managed by {credential.scope.name}</p>
-                )}
-                {editable && (
-                  <SettingsSaveBar
-                    dirty={dirty}
-                    saving={saving}
-                    blocked={!displayName.trim()}
-                    onDiscard={discard}
-                  />
                 )}
               </form>
             ),

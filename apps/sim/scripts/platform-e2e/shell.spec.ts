@@ -1,5 +1,6 @@
 import { expect, type Locator } from '@playwright/test'
 import { fixtureUrl } from '@/scripts/platform-e2e/routes'
+import { rowActions } from '@/scripts/platform-e2e/row-actions'
 import { test } from '@/scripts/platform-e2e/test'
 
 test.use({
@@ -153,7 +154,7 @@ test('a keyboard search navigates to the matching chat and shell edits survive t
   await expect(page).toHaveURL(/\/chat\/weekly-review\?state=full&theme=dark/)
   const collection = page.getByRole('region', { name: 'Chats', exact: true })
   await collection.getByRole('link', { name: 'Review the renewal brief' }).hover()
-  await collection.getByRole('button', { name: 'Actions for Review the renewal brief' }).click()
+  await rowActions(collection.getByRole('link', { name: 'Review the renewal brief' })).click()
   await page.getByRole('menuitem', { name: 'Rename' }).click()
   await page.getByRole('textbox', { name: 'Chat name' }).fill('Renewal follow-up')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -181,7 +182,7 @@ test('a keyboard search navigates to the matching chat and shell edits survive t
   await expect(collection.getByRole('link', { name: 'Renewal follow-up' })).toBeVisible()
   await expect(workspaces.getByRole('link', { name: 'Workspace' })).toBeHidden()
   await collection.getByRole('link', { name: 'Renewal follow-up' }).hover()
-  await collection.getByRole('button', { name: 'Actions for Renewal follow-up' }).click()
+  await rowActions(collection.getByRole('link', { name: 'Renewal follow-up' })).click()
   await page.getByRole('menuitem', { name: 'Archive' }).click()
   await page
     .getByRole('dialog', { name: 'Archive Renewal follow-up' })
@@ -263,14 +264,14 @@ test('sidebar and panel row actions share a hit area and act independently of th
   const panel = page.getByRole('complementary', { name: 'Chat panel' })
   await page.getByRole('button', { name: 'Open chat panel' }).click()
   const workspace = sidebar.getByRole('link', { name: 'Workspace', exact: true })
-  const menu = sidebar.getByRole('button', { name: 'Actions for Workspace' })
+  const menu = rowActions(workspace)
   const recent = panel.getByRole('button', { name: 'Renewal brief', exact: true })
   const remove = panel.getByRole('button', { name: 'Remove Renewal brief', exact: true })
   const pairs = [
     [workspace, menu, false],
     [
       sidebar.getByRole('link', { name: 'Review the renewal brief' }),
-      sidebar.getByRole('button', { name: 'Actions for Review the renewal brief' }),
+      rowActions(sidebar.getByRole('link', { name: 'Review the renewal brief' })),
       false,
     ],
     [
@@ -343,7 +344,7 @@ test('the inbox filters unread items and each notification can be dismissed sepa
   await expect(notices.getByRole('article', { name: 'Email hidden' })).toBeVisible()
   await page.getByRole('menuitemcheckbox', { name: 'Calendar', exact: true }).click()
   await page.keyboard.press('Escape')
-  await notices.getByRole('button', { name: 'Notifications 4' }).click()
+  await notices.getByRole('button', { name: '4 notifications' }).click()
   await notices.getByRole('button', { name: 'Dismiss Syncing knowledge' }).click()
   const chats = page.getByRole('region', { name: 'Chats', exact: true })
   const names = await chats.getByRole('link').allTextContents()
@@ -352,16 +353,16 @@ test('the inbox filters unread items and each notification can be dismissed sepa
   await page.getByRole('button', { name: 'Emir Karabeg' }).click()
   await page.getByRole('button', { name: 'Back to app' }).click()
   await expect(chats.getByRole('link')).toHaveText([...names].sort((a, b) => a.localeCompare(b)))
-  await expect(notices.getByRole('button', { name: 'Notifications 3' })).toBeVisible()
+  await expect(notices.getByRole('button', { name: '3 notifications' })).toBeVisible()
   await notices
     .getByRole('article', { name: 'Email hidden' })
     .getByRole('button', { name: 'Undo' })
     .click()
   await expect(page.getByRole('heading', { name: 'Email', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toHaveCount(0)
-  await notices.getByRole('button', { name: 'Notifications 2' }).click()
+  await notices.getByRole('button', { name: '2 notifications' }).click()
   await expect(notices.getByRole('button', { name: 'Dismiss Workspace updated' })).toHaveCount(0)
-  await notices.getByRole('button', { name: 'Notifications 2' }).click()
+  await notices.getByRole('button', { name: '2 notifications' }).click()
   await expect(notices.getByRole('button', { name: 'Dismiss Workspace updated' })).toBeVisible()
 })
 
@@ -376,7 +377,7 @@ test('an open menu stays actionable above expanded notifications as the viewport
   await page.getByRole('menuitemcheckbox', { name: 'Email', exact: true }).click()
   await calendar.click()
   await page.keyboard.press('Escape')
-  await notices.getByRole('button', { name: 'Notifications 4' }).click()
+  await notices.getByRole('button', { name: '4 notifications' }).click()
   await customize.click()
   for (const [width, height] of [
     [1280, 800],

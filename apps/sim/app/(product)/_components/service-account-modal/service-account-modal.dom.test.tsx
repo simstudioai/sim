@@ -262,7 +262,9 @@ it('adds a keyless AWS role: shows what to paste into AWS and submits the signed
     'arn:aws:iam::123456789012:oidc-provider/oidc.sim.test'
   )
   expect(policy.Statement[0].Condition.StringEquals['oidc.sim.test:sub']).toBe(TRUST.subject)
-  expect(dialog.querySelector('button[aria-label="Copy Subject"]')).not.toBeNull()
+  expect(
+    input(dialog, 'Subject').parentElement?.querySelector('button[aria-label="Copy"]')
+  ).not.toBeNull()
 
   await confirm(dialog, 'Add credential')
 

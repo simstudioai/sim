@@ -1,0 +1,76 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The chart's details card: a notification's
+ * card, larger, standing in the People section's end beside the chart, its details set as a run's
+ * facts are in Logs. It slides in from that end; under a narrow section it floats over the chart's
+ * end, keeping the page's margin at its start, and the chart frames people in the room it leaves. */
+
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  /* A popover's measure inside the padding and border, so the details keep their label column. */
+  inline-size: calc(var(--size-popover) + 2 * var(--padding-dialog) + 2 * var(--stroke-border));
+  min-block-size: 0;
+  margin-block-end: var(--padding-page-block);
+  margin-inline-end: var(--padding-page-inline);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  background: linear-gradient(var(--color-surface), var(--color-surface)), var(--color-background);
+  animation: enter var(--duration-fade) var(--ease-standard);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--gap-block));
+  }
+}
+
+/* The avatar, the name over the title, and the X on the name's line, as a notification sets them. */
+.header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--gap-icon);
+  padding: var(--padding-dialog);
+}
+
+.subject {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+
+.name,
+.role {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+}
+.name {
+  color: var(--color-text);
+}
+.role {
+  color: var(--color-text-muted);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gap-section);
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: 0 var(--padding-dialog) var(--padding-dialog);
+}
+
+@container (width < 640px) {
+  .card {
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-raised);
+    max-inline-size: calc(100% - 2 * var(--padding-page-inline));
+    margin-inline-start: auto;
+    box-shadow: var(--shadow-popup);
+  }
+}

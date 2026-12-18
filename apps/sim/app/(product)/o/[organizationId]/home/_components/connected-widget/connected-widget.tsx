@@ -10,6 +10,8 @@ import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { Widget } from '@sim/emcn/widget'
 import type {
   HomeAccountView,
+  HomeCalendarChoice,
+  HomeConnectOption,
   HomeWidgetActions,
   HomeWidgetState,
 } from '@/app/(product)/_lib/shared/home'
@@ -85,6 +87,70 @@ function AccountNotices({ accounts, onReconnect, onRetry }: AccountNoticesProps)
   })
 }
 
+/**
+ * A connect button, or, when the viewer already signed in with this provider for another source, a
+ * menu of those emails and Use another account: picking an email only asks the provider for consent.
+ */
+function connectOption(
+  { id, label, icon, signIns }: HomeConnectOption,
+  connect: HomeWidgetActions['connect']
+) {
+  if (!connect) return { label, icon }
+  const onConnect = () => connect(id)
+  const [first, ...rest] = signIns.map(
+    (signIn): MenuAction => ({
+      id: signIn.id,
+      label: signIn.email,
+      onSelect: () => connect(id, signIn.id),
+    })
+  )
+  if (!first) return { label, icon, onConnect }
+  const actions: [MenuAction, ...MenuAction[]] = [
+    first,
+    ...rest,
+    { id: 'another', label: 'Use another account', separatorBefore: true, onSelect: onConnect },
+  ]
+  return { label, icon, onConnect, actions }
+}
+
+/**
+ * Change calendar: one muted line while the list loads, then each account's calendars with the one
+ * Home reads checked, under the account's name when there are several.
+ */
+function changeCalendarAction({ state, choose, retry }: HomeCalendarChoice): MenuAction {
+  const group = { id: 'change-calendar', label: 'Change calendar' }
+  if (state.status === 'loading' || (state.status === 'error' && state.retrying))
+    return { ...group, loading: true, children: [] }
+  if (state.status === 'error')
+    return {
+      ...group,
+      children: [
+        {
+          id: 'retry',
+          label: 'Try again',
+          headingBefore: 'Your calendars could not load',
+          onSelect: retry,
+        },
+      ],
+    }
+  const several = new Set(state.items.map((calendar) => calendar.accountId)).size > 1
+  const [first, ...rest] = state.items.map(
+    (calendar, index): MenuAction => ({
+      id: `${calendar.accountId}:${calendar.id}`,
+      label: calendar.name,
+      checked: calendar.shown,
+      headingBefore:
+        several && calendar.accountId !== state.items[index - 1]?.accountId
+          ? calendar.accountLabel
+          : undefined,
+      onSelect: () => choose(calendar),
+    })
+  )
+  return first
+    ? { ...group, children: [first, ...rest] }
+    : { ...group, children: [{ id: 'none', label: 'No calendars', disabled: true }] }
+}
+
 export function ConnectedWidget<T>({
   title,
   state,
@@ -98,13 +164,17 @@ export function ConnectedWidget<T>({
   const several = connected.length > 1
   // Menu copy is sentence case: "Hide email", capitalized only for a product name such as
   // "Hide Google Calendar" (docs/platform-brief.md L327).
+  // The host offers Change calendar for as long as the calendar is connected, so it stays while a
+  // day loads or fails to.
+  const choice = actions.calendars
   const menu: MenuAction[] = [{ id: 'hide', label: `Hide ${noun}`, onSelect: onHide }]
+  if (choice) menu.push(changeCalendarAction(choice))
   for (const account of connected) {
     menu.push({
       id: `disconnect-${account.id}`,
       destructive: true,
       label: `Disconnect ${several ? account.label : noun}`,
-      separatorBefore: menu.length === 1,
+      separatorBefore: account === connected[0],
       onSelect: () => setDisconnecting(account),
     })
   }
@@ -114,16 +184,22 @@ export function ConnectedWidget<T>({
     <Widget
       label={title}
       icon={icon}
-      action={<Menu label={`${title} options`} icon='I108' align='end' actions={menu} />}
+      action={
+        <Menu
+          label={`${title} actions`}
+          icon='I108'
+          align='end'
+          actions={menu}
+          onOpenChange={(open) => {
+            if (open) choice?.open()
+          }}
+        />
+      }
       connect={
         state.status === 'not_connected'
           ? {
               title: `Connect your ${noun}`,
-              options: state.options.map(({ id, label, icon: mark }) => ({
-                label,
-                icon: mark,
-                onConnect: actions.connect ? () => actions.connect?.(id) : undefined,
-              })),
+              options: state.options.map((option) => connectOption(option, actions.connect)),
             }
           : undefined
       }

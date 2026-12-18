@@ -10,26 +10,6 @@
 .area[data-drop-target] {
   background: var(--color-subtle);
 }
-/* Search and the breadcrumbs lead the toolbar; beside a trail, search keeps a field's width. */
-.leading {
-  display: flex;
-  align-items: center;
-  min-inline-size: 0;
-  gap: var(--gap-item);
-}
-.leading > * {
-  min-inline-size: 0;
-}
-.search {
-  flex: 1;
-}
-.leading[data-trail] > .search {
-  flex: 0 1 var(--size-menu);
-}
-.trail {
-  display: flex;
-  flex: 1 1 auto;
-}
 .folder {
   display: flex;
   flex: none;

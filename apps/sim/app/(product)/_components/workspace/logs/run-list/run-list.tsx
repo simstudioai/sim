@@ -292,7 +292,6 @@ export function RunList({
       />
       {exportAction && (
         <Button
-          variant='outline'
           disabled={exportAction.disabled}
           href={exportAction.disabled ? undefined : exportAction.href}
         >
@@ -363,9 +362,7 @@ export function RunList({
               </span>
             ),
           },
-          menu: rowActions
-            ? { label: `Actions for the ${run.workflow.name} run`, actions: () => rowMenu(run) }
-            : undefined,
+          menu: rowActions ? { label: 'Run actions', actions: () => rowMenu(run) } : undefined,
         }))}
       />
       {read?.status !== 'pending' && (

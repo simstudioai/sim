@@ -201,7 +201,9 @@ function rename(displayName: string) {
     )
     name.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  const submit = form.querySelector('button[type="submit"]')
+  const submit = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Save'
+  )
   if (!(submit instanceof HTMLButtonElement)) throw new Error('Save is not offered')
   act(() => submit.click())
   return name

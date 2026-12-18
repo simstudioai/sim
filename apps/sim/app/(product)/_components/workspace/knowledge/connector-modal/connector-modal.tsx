@@ -119,8 +119,7 @@ function ConnectorDialog({
           form.docsUrl && tab === 'settings'
             ? {
                 label: 'Setup guide',
-                variant: 'default',
-                onClick: () => window.open(form.docsUrl, '_blank', 'noopener,noreferrer'),
+                href: form.docsUrl,
               }
             : undefined
         }

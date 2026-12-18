@@ -41,7 +41,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: end;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
   max-inline-size: 100%;
 }
 .copy {

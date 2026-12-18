@@ -150,7 +150,7 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
               leading={<Avatar name={name} src={member.userImage ?? undefined} />}
             >
               <Menu
-                label={`${name} actions`}
+                label='Member actions'
                 icon='I108'
                 actions={[
                   {

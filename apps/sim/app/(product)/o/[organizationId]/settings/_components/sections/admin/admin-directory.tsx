@@ -8,7 +8,7 @@ import { Menu } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { ActionRow, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
@@ -64,7 +64,7 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
                 Impersonate
               </Button>
               <Menu
-                label={`${user.email} actions`}
+                label='User actions'
                 icon='I108'
                 align='end'
                 actions={[

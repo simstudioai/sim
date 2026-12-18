@@ -96,7 +96,7 @@ interface CredentialGroupProps {
   onNavigate: (href: string) => void
 }
 
-/** One sharing group of the Credentials tab. */
+/** One group of the Credentials tab: the credentials tied to an app, or the standalone ones. */
 export function CredentialGroup({ title, empty, links, onNavigate }: CredentialGroupProps) {
   return (
     <ConnectSection title={title} empty={empty}>
@@ -112,7 +112,14 @@ interface LiveGroupProps {
   empty: string
   /** The kind's glyph: the slash for skills, the plug for MCP servers. */
   glyph: 'I044' | 'I126'
-  rows: readonly { id: string; name: string; description: string; href: string }[]
+  /** Each row; one with `providerId` carries its app's mark in place of the kind's glyph. */
+  rows: readonly {
+    id: string
+    name: string
+    description: string
+    href: string
+    providerId?: string
+  }[]
   onOpen: (row: { id: string; href: string }) => void
 }
 
@@ -128,7 +135,9 @@ export function LiveGroup({ title, empty, glyph, rows, onOpen }: LiveGroupProps)
             event.preventDefault()
             onOpen(row)
           }}
-          leading={<Icon name={glyph} />}
+          leading={
+            row.providerId ? <BrandMark providerId={row.providerId} /> : <Icon name={glyph} />
+          }
           title={row.name}
           detail={row.description}
         />

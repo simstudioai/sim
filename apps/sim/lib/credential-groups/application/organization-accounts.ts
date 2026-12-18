@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
-import { credentialGroup as credentialGroupTable } from '@sim/db/schema'
+import { credential, credentialGroup as credentialGroupTable } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type {
   OrganizationAccountsSettings,
@@ -32,6 +32,11 @@ import {
   listConfiguredCredentialGroupProviders,
   listConfiguredManagedMcpConnectors,
 } from '@/lib/credential-groups/provider-availability'
+import {
+  type CredentialGroupProvider,
+  credentialGroupSignIn,
+  getCredentialGroupProviderId,
+} from '@/lib/credential-groups/providers'
 import { countNeedsReconnectByIntegration } from '@/lib/credential-groups/reconnect-counts'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { createViewerCredentialGroupEnrollment } from '@/lib/credential-groups/self-enrollment'
@@ -280,6 +285,30 @@ export const updateOrganizationAccountsSettings = defineOrganizationAccountsUseC
   }),
 })
 
+/**
+ * The email to hint for a connection: one of the viewer's own accounts in this organization, on the
+ * same sign-in as `provider`. Another member's account, a workspace credential, or one on another
+ * sign-in is refused, and no token moves: the provider still asks the person for consent.
+ */
+async function viewerLoginHint(
+  context: OrganizationMembershipContext,
+  provider: CredentialGroupProvider,
+  credentialId: string
+): Promise<string> {
+  const [account] = await listViewerOrganizationAccounts({
+    organizationId: context.organizationId,
+    userId: context.userId,
+    matching: eq(credential.id, credentialId),
+  })
+  if (
+    !account ||
+    credentialGroupSignIn(account.providerId) !==
+      credentialGroupSignIn(getCredentialGroupProviderId(provider))
+  )
+    throw new OrchestrationError('not_found', 'This account is no longer connected')
+  return account.displayName
+}
+
 export const startOrganizationAccountConnection = defineOrganizationAccountsUseCase({
   operation: organizationAccountOperations.connect,
   async execute({
@@ -323,11 +352,11 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
         }),
       }
     }
-    if (
-      !group.options.some((option) => option.id === input.optionId && option.status === 'active')
-    ) {
+    const option = group.options.find(
+      (candidate) => candidate.id === input.optionId && candidate.status === 'active'
+    )
+    if (!option)
       throw new OrchestrationError('not_found', 'This account option is no longer available')
-    }
     if (input.oauthCompletionId) {
       return startViewerCredentialGroupOAuth({
         organizationId: context.organizationId,
@@ -337,6 +366,9 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
         completionId: input.oauthCompletionId,
         origin: input.origin,
         connectionIntent: input.connectionIntent ?? { kind: 'create' },
+        loginHint: input.loginHintCredentialId
+          ? await viewerLoginHint(context, option.provider, input.loginHintCredentialId)
+          : undefined,
       })
     }
     const { invitationLink, invitationToken } = await createViewerCredentialGroupEnrollment({

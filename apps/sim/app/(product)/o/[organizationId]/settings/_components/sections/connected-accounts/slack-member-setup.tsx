@@ -1,6 +1,5 @@
 'use client'
 
-import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame } from '@sim/emcn/field'
@@ -36,12 +35,24 @@ export function SlackMemberSetup({
 
   if (setup.hidden) return null
 
+  const showsAppPicker =
+    !setup.checkingSetup && !setup.failure && !setup.sharedAppWithoutBot && !needsApp
+
   return (
     <>
       <Dialog
         open
         onOpenChange={setup.handleOpenChange}
         title='Set up Slack app'
+        footerStartAction={
+          showsAppPicker && selectedApp
+            ? {
+                label: 'Manage Sim Search app',
+                disabled: setup.pending,
+                onClick: setup.openAppSetup,
+              }
+            : undefined
+        }
         cancelLabel={dismissOnly ? 'Close' : undefined}
         confirmLabel={needsApp ? 'Install Sim Search' : dismissOnly ? 'Done' : setup.primaryLabel}
         confirmDisabled={needsApp || dismissOnly ? false : setup.primaryDisabled}
@@ -101,13 +112,6 @@ export function SlackMemberSetup({
                   : 'Verify member permissions. Members will need to reconnect if their app or permissions change.'}
               </Muted>
             </FieldFrame>
-            {selectedApp && (
-              <div>
-                <Button size='sm' disabled={setup.pending} onClick={setup.openAppSetup}>
-                  Manage Sim Search app
-                </Button>
-              </div>
-            )}
           </>
         )}
       </Dialog>

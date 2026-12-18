@@ -157,7 +157,7 @@ export function ConnectorAccessField({
               label: text,
             }))}
             disabled
-            disabledReason='Add a new connection to change the sync method.'
+            disabledReason='Add a new connection to change the sync method'
           />
         ) : field.showModeSelector ? (
           <ToggleGroup

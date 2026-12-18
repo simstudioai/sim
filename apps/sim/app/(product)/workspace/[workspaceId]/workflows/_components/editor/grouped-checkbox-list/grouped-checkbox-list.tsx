@@ -95,26 +95,26 @@ export function GroupedCheckboxList({
       >
         {noneSelected ? 'Configure PII types' : `Configure PII types ${selectedValues.length}`}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen} title='Select PII types to detect'>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title='Select PII types to detect'
+        footerStartAction={{
+          label: noneSelected ? 'Clear' : `Clear ${selectedValues.length}`,
+          disabled: !editable || noneSelected,
+          onClick: () => setStoreValue([]),
+        }}
+      >
         <div className={styles.body}>
-          <div className={styles.bulk}>
-            <Checkbox
-              label='Select all'
-              checked={allSelected}
-              indeterminate={!allSelected && !noneSelected}
-              disabled={!editable}
-              onCheckedChange={(checked) => {
-                if (editable) setStoreValue(checked ? options.map((option) => option.id) : [])
-              }}
-            />
-            <Button
-              size='sm'
-              disabled={!editable || noneSelected}
-              onClick={() => setStoreValue([])}
-            >
-              {noneSelected ? 'Clear' : `Clear ${selectedValues.length}`}
-            </Button>
-          </div>
+          <Checkbox
+            label='Select all'
+            checked={allSelected}
+            indeterminate={!allSelected && !noneSelected}
+            disabled={!editable}
+            onCheckedChange={(checked) => {
+              if (editable) setStoreValue(checked ? options.map((option) => option.id) : [])
+            }}
+          />
           {groupedOptions.map(([groupName, groupOptions]) => (
             <section key={groupName} className={styles.group} aria-label={groupName}>
               <h3 className={styles.groupTitle} data-type='T052'>

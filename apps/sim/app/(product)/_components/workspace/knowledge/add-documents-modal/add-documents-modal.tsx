@@ -174,14 +174,16 @@ export function AddDocumentsModal({
                     <>
                       {isFailed && (
                         <Button
-                          label={`Retry ${file.name}`}
+                          label='Retry'
+                          aria-label={`Retry ${file.name}`}
                           iconLeft='I055'
                           disabled={upload.isUploading}
                           onClick={() => void send([file]).catch(() => {})}
                         />
                       )}
                       <Button
-                        label={`Remove ${file.name}`}
+                        label='Remove'
+                        aria-label={`Remove ${file.name}`}
                         iconLeft='I105'
                         disabled={upload.isUploading}
                         onClick={() => remove(file)}

@@ -37,7 +37,6 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
     } catch {
       notify({
         id: generateId(),
-        variant: 'error',
         title: 'Failed to save your choice. Try again.',
       })
     }

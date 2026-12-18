@@ -52,11 +52,7 @@ export function PersonalTokenModal({ workspaceId, replacing, onClose }: Personal
           domain: host.trim(),
         })
       }}
-      footerStartAction={{
-        label: 'Create a token',
-        variant: 'default',
-        onClick: () => window.open(TOKEN_GUIDE_URL, '_blank', 'noopener,noreferrer'),
-      }}
+      footerStartAction={{ label: 'Create a token', href: TOKEN_GUIDE_URL }}
     >
       {(!replacing || replacing.instanceUrl) && (
         <TextField

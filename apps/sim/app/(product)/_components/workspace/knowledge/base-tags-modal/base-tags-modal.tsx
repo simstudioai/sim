@@ -189,7 +189,7 @@ export function BaseTagsModal({
                 value: type,
                 label: `${FIELD_TYPE_LABELS[type] ?? type} (${used}/${max})`,
                 disabled: used >= max,
-                disabledReason: used >= max ? 'Every slot of this type is in use.' : undefined,
+                disabledReason: used >= max ? 'Every slot of this type is in use' : undefined,
               }
             })}
             error={typeFull ? 'No slots are left for this type. Choose another.' : undefined}
@@ -262,7 +262,7 @@ export function BaseTagsModal({
                   onOpen: () => showDocuments(tag),
                   action: (
                     <Menu
-                      label={`${tag.displayName} options`}
+                      label='Tag actions'
                       icon='I108'
                       align='end'
                       actions={[

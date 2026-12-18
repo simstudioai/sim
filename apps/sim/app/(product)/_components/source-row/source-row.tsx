@@ -16,18 +16,16 @@ export interface SourceActionsProps {
 }
 
 interface SourceActionsMenuProps {
-  row: SourceRowData
   actions: readonly MenuAction[]
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
 
-export function SourceActionsMenu({ row, actions, open, onOpenChange }: SourceActionsMenuProps) {
+export function SourceActionsMenu({ actions, open, onOpenChange }: SourceActionsMenuProps) {
   return (
     <Menu
-      label={`Actions for ${row.title}`}
+      label='Source actions'
       icon='I108'
-      triggerSize='default'
       actions={actions}
       open={open}
       onOpenChange={onOpenChange}
@@ -35,8 +33,8 @@ export function SourceActionsMenu({ row, actions, open, onOpenChange }: SourceAc
   )
 }
 
-function BaseSourceActions({ row, actions }: SourceActionsProps) {
-  return <SourceActionsMenu row={row} actions={actions} />
+function BaseSourceActions({ actions }: SourceActionsProps) {
+  return <SourceActionsMenu actions={actions} />
 }
 
 const ActionsHost = createContext<ComponentType<SourceActionsProps> | null>(null)
@@ -82,7 +80,7 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
       ]}
     />
   ) : (
-    summarize.length > 0 && <SourceActionsMenu row={row} actions={summarize} />
+    summarize.length > 0 && <SourceActionsMenu actions={summarize} />
   )
   const detail = [row.meta, row.snippet].filter(Boolean).join(' · ') || undefined
   // A result is a link row with its "…" on the right, as a search's results are (L313, Emir's

@@ -5,7 +5,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {

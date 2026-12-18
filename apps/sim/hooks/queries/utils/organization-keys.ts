@@ -27,6 +27,6 @@ export const organizationKeys = {
   workspaces: (id: string) => [...organizationKeys.detail(id), 'workspaces'] as const,
   workspaceSearch: (id: string, search: string) =>
     [...organizationKeys.workspaces(id), 'search', search] as const,
-  removalImpact: (id: string, userId: string) =>
-    [...organizationKeys.detail(id), 'removal-impact', userId] as const,
+  removalImpact: (id: string, userIds: readonly string[]) =>
+    [...organizationKeys.detail(id), 'removal-impact', userIds] as const,
 }

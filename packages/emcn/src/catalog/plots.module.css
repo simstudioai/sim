@@ -10,7 +10,7 @@
 .line {
   fill: none;
   stroke: var(--color-plot-neutral);
-  stroke-width: var(--stroke-icon);
+  stroke-width: var(--stroke-border);
   stroke-linecap: round;
   stroke-linejoin: round;
 }

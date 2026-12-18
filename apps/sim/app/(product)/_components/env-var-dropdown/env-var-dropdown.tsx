@@ -20,6 +20,8 @@ interface EnvVarDropdownProps {
   onClose: () => void
   workspaceId?: string
   inputRef: RefObject<HTMLTextAreaElement | HTMLInputElement | null>
+  /** The list opened when an empty field took focus, not at a typed `{{`: Tab leaves the field. */
+  openedOnFocus?: boolean
 }
 
 /**
@@ -35,6 +37,7 @@ export function EnvVarDropdown({
   onClose,
   workspaceId,
   inputRef,
+  openedOnFocus,
 }: EnvVarDropdownProps) {
   const {
     filteredEnvVars,
@@ -51,6 +54,7 @@ export function EnvVarDropdown({
     cursorPosition,
     onClose,
     workspaceId,
+    openedOnFocus,
   })
   useActiveRowIntoView(visible, selectedIndex)
 

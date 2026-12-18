@@ -185,8 +185,10 @@ interface DataTableProps {
   titleHidden?: boolean
   control?: ReactNode
   tabs?: TableTabs
-  /** Search controls in the leading toolbar group. */
-  toolbar?: ReactNode
+  /** The toolbar's search, one width on every page, as a control bar's is. */
+  search?: ReactNode
+  /** What follows the search, such as a breadcrumb trail, taking what is left of its line. */
+  trail?: ReactNode
   /** Persistent trailing controls, after any selection actions. */
   toolbarEnd?: ReactNode
   selection?: TableSelection
@@ -352,7 +354,6 @@ const TableRowView = memo(function TableRowView({
               <Menu
                 label={menu.label}
                 icon='I108'
-                triggerSize='default'
                 align='end'
                 actions={menu.actions}
                 onOpenChange={menu.onOpenChange}
@@ -624,7 +625,8 @@ export function DataTable({
   titleHidden,
   control,
   tabs,
-  toolbar,
+  search,
+  trail,
   toolbarEnd,
   selection,
   locale = 'en-US',
@@ -662,7 +664,7 @@ export function DataTable({
       checked={selectable.length > 0 && selectedCount === selectable.length}
       indeterminate={selectedCount > 0 && selectedCount < selectable.length}
       disabled={!selectable.length}
-      disabledReason={rows.length ? 'No selectable rows in this view.' : undefined}
+      disabledReason={rows.length ? 'No selectable rows in this view' : undefined}
       onCheckedChange={(checked) => {
         const next = new Set(selectedIds)
         for (const row of selectable) {
@@ -675,9 +677,14 @@ export function DataTable({
   ) : undefined
   const content = (
     <div className={styles.body}>
-      {(toolbar || toolbarEnd || selection) && (
+      {(search || trail || toolbarEnd || selection) && (
         <div className={styles.toolbar}>
-          {toolbar && <div className={styles.toolbarControls}>{toolbar}</div>}
+          {(search || trail) && (
+            <div className={styles.toolbarControls}>
+              {search && <div className={styles.toolbarSearch}>{search}</div>}
+              {trail && <div className={styles.toolbarTrail}>{trail}</div>}
+            </div>
+          )}
           {(selection || toolbarEnd) && (
             <div className={styles.toolbarEnd}>
               {selection && (

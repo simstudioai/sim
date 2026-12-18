@@ -2,8 +2,6 @@
  * apart, in one row that scrolls under the shared edge fade rather than wrapping or showing arrows.
  * Every tab row draws it inside `TabRow` (tabs.tsx). */
 .lane {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-item);
+  composes: row from "../button/button-row.shared.module.css";
   inline-size: max-content;
 }

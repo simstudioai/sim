@@ -14,17 +14,11 @@ import {
 } from '@/app/(product)/_lib/data/secrets'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
-import { coreTriggerLabel } from '@/app/(product)/_lib/shared/trigger-labels'
+import { coreTriggerLabel, triggerLabel } from '@/app/(product)/_lib/shared/trigger-labels'
 
-function triggerLabel(trigger: string) {
-  return (
-    coreTriggerLabel(trigger) ??
-    BLOCK_NAMES[trigger] ??
-    trigger
-      .split(/[-_]/)
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ')
-  )
+/** A core trigger's label, then an integration trigger's block name, then its id in words. */
+function usageTriggerLabel(trigger: string) {
+  return coreTriggerLabel(trigger) ?? BLOCK_NAMES[trigger] ?? triggerLabel(trigger)
 }
 
 /** What used the secret, in the reader's terms rather than the storage enum's. */
@@ -80,7 +74,7 @@ export function SecretUsage({ workspaceId, secretName, scope }: SecretUsageProps
         id: entry.id,
         values: {
           timestamp: formatTimestamp(new Date(entry.lastUsedAt).getTime()),
-          trigger: triggerLabel(entry.lastTrigger ?? entry.source),
+          trigger: usageTriggerLabel(entry.lastTrigger ?? entry.source),
           usedBy: entry.useCount > 1 ? `${usedBy(entry)} · ${entry.useCount} runs` : usedBy(entry),
           actor: entry.actorName ?? 'Unknown',
         },

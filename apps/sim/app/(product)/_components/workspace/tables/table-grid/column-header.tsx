@@ -38,7 +38,7 @@ function ColumnTypeGlyph({ type, isWorkflowColumn, sourceInfo }: ColumnTypeGlyph
   if (!isWorkflowColumn) return <Icon name={columnTypeGlyph(type)} />
   if (sourceInfo?.blockMissing) {
     return (
-      <Tooltip label="This column's source block no longer exists in the workflow.">
+      <Tooltip label="This column's source block no longer exists in the workflow">
         <span className={styles.headerGlyph}>
           <Icon name='workflow-x' />
         </span>

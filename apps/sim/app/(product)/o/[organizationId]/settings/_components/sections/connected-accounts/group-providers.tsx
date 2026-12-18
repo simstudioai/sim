@@ -12,8 +12,8 @@ import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { StatusTag } from '@sim/emcn/status'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { parseAsString, useQueryState } from 'nuqs'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   ActionRow,
   FieldStack,
@@ -254,7 +254,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                   )}
                   <Menu
                     icon='I108'
-                    label={`${item.name} actions`}
+                    label='Integration actions'
                     actions={[
                       ...(connectLink
                         ? [

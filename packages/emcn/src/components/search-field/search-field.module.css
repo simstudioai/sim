@@ -19,9 +19,21 @@
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
 }
+/* A quiet search reacts only over its icon and its text (decision of 2026-12-17): the blank slot
+ * beside the placeholder stays inert, and focus still draws the underline across the whole slot. */
 .search[data-variant="quiet"] {
+  pointer-events: none;
   box-shadow: none;
   background: transparent;
+}
+.search[data-variant="quiet"] > :not(.queryFrame),
+.search[data-variant="quiet"] .query {
+  pointer-events: auto;
+}
+.search[data-variant="quiet"] .query {
+  flex: none;
+  max-inline-size: 100%;
+  field-sizing: content;
 }
 .queryFrame {
   position: relative;

@@ -9,6 +9,7 @@ import { Pagination } from '@sim/emcn/pagination'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
@@ -16,7 +17,6 @@ import {
   type PageCommand,
   usePageCommands,
 } from '@/app/(product)/_components/command-menu/page-commands'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { AddConnectorModal } from '@/app/(product)/_components/workspace/knowledge/add-connector-modal/add-connector-modal'
 import { AddDocumentsModal } from '@/app/(product)/_components/workspace/knowledge/add-documents-modal/add-documents-modal'
@@ -601,7 +601,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         </Button>
       )}
       {canUploadDocuments && canEdit && (
-        <Button variant='outline' size='sm' iconLeft='I117' onClick={() => setUploading(true)}>
+        <Button size='sm' iconLeft='I117' onClick={() => setUploading(true)}>
           New documents
         </Button>
       )}

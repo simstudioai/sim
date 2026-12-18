@@ -26,17 +26,32 @@ export interface WorkspaceUserPermissions {
  * @param workspacePermissions - The workspace permissions data
  * @param permissionsLoading - Whether permissions are currently loading
  * @param permissionsError - Any error from fetching permissions
+ * @param listedPermission - The viewer's permission as the already-loaded workspace list states it,
+ *   which answers while the roster is still loading, so a page knows what the viewer may do at
+ *   first paint instead of adding its edit controls once the roster arrives
  * @returns Object containing permission flags and utility properties
  */
 export function useUserPermissions(
   workspacePermissions: WorkspacePermissions | null,
   permissionsLoading = false,
-  permissionsError: string | null = null
+  permissionsError: string | null = null,
+  listedPermission: PermissionType | null = null
 ): WorkspaceUserPermissions {
   const { data: session, isPending: sessionLoading } = useSession()
 
   const userPermissions = useMemo((): WorkspaceUserPermissions => {
     const sessionEmail = session?.user?.email
+    const pendingPermission = permissionsLoading ? listedPermission : null
+    if (pendingPermission && sessionEmail) {
+      return {
+        canRead: true,
+        canEdit: pendingPermission === 'write' || pendingPermission === 'admin',
+        canAdmin: pendingPermission === 'admin',
+        userPermissions: pendingPermission,
+        isLoading: false,
+        error: null,
+      }
+    }
     if (permissionsLoading || sessionLoading || !sessionEmail) {
       return {
         canRead: false,
@@ -99,7 +114,14 @@ export function useUserPermissions(
       isLoading: false,
       error: permissionsError,
     }
-  }, [session, sessionLoading, workspacePermissions, permissionsLoading, permissionsError])
+  }, [
+    session,
+    sessionLoading,
+    workspacePermissions,
+    permissionsLoading,
+    permissionsError,
+    listedPermission,
+  ])
 
   return userPermissions
 }

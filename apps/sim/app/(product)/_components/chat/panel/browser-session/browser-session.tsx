@@ -124,7 +124,7 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
         {browser.downloads && <DownloadsMenu downloads={browser.downloads} />}
         <span ref={menuAnchor} className={styles.menu}>
           <Menu
-            label='Browser menu'
+            label='Browser actions'
             icon='I108'
             align='end'
             open={menu.open}

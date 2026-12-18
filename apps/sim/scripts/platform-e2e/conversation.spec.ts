@@ -16,7 +16,7 @@ test('Home can hide, undo, disconnect and reconnect widgets without losing the r
   await expect(email).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
-  await email.getByRole('button', { name: 'Email options' }).click()
+  await email.getByRole('button', { name: 'Email actions' }).click()
   await page.getByRole('menuitem', { name: 'Disconnect Email' }).click()
   await page
     .getByRole('dialog', { name: 'Disconnect Email' })

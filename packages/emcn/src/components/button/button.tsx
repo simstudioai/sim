@@ -231,7 +231,7 @@ export function Button({
           )}
           {options && (
             <span className={styles.options}>
-              <Menu label={`Actions for ${name}`} icon='I108' actions={options} />
+              <Menu label='Actions' icon='I108' actions={options} />
             </span>
           )}
           {onRemove && removeAt === 'end' && (

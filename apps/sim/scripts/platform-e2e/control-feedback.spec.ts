@@ -1,6 +1,7 @@
 import { expect, type Locator } from '@playwright/test'
 import sharp from 'sharp'
 import { fixtureUrl } from '@/scripts/platform-e2e/routes'
+import { rowActions } from '@/scripts/platform-e2e/row-actions'
 import { test } from '@/scripts/platform-e2e/test'
 
 test('either half of a binary mode control switches the composer without breaking keyboard selection', async ({
@@ -59,7 +60,7 @@ test('a notice stays actionable while hovered and can be reopened after its feed
   await page.getByRole('heading', { name: 'Tasks run' }).hover()
   await page.clock.fastForward(5000)
   await expect(undo).toBeHidden()
-  const count = tray.getByRole('button', { name: /^Notifications? \d+$/ })
+  const count = tray.getByRole('button', { name: /^\d+ notifications?$/ })
   await count.click()
   // A window no taller than the expanded tray leaves it less room than its notices need, so they
   // scroll inside the surface.
@@ -153,7 +154,7 @@ for (const theme of ['light', 'dark']) {
       page,
     }) => {
       const chat = page.getByRole('link', { name: 'Review the renewal brief', exact: true })
-      const options = page.getByRole('button', { name: 'Actions for Review the renewal brief' })
+      const options = rowActions(chat)
       await chat.hover()
       await options.click()
       const rename = page.getByRole('menuitem', { name: 'Rename' })

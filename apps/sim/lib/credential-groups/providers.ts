@@ -3,7 +3,7 @@ import {
   CREDENTIAL_GROUP_STANDARD_OAUTH_PROVIDER_IDS,
 } from '@/lib/credential-groups/provider-ids'
 import type { OAuthServiceConfig } from '@/lib/oauth'
-import { getServiceConfigByServiceId } from '@/lib/oauth'
+import { getServiceConfigByServiceId, parseProvider } from '@/lib/oauth'
 
 export type CredentialGroupStandardOAuthProvider =
   (typeof CREDENTIAL_GROUP_STANDARD_OAUTH_PROVIDER_IDS)[number]
@@ -246,6 +246,14 @@ export function credentialGroupTenantRecordedLater(provider: CredentialGroupProv
 
 export function getCredentialGroupProviderId(provider: CredentialGroupProvider): string {
   return getCredentialGroupProviderService(provider).providerId
+}
+
+/**
+ * The sign-in behind an OAuth provider id: every Google service shares one Google account, and every
+ * Microsoft service one Microsoft account, so an account saved for one names a login for the others.
+ */
+export function credentialGroupSignIn(providerId: string): string {
+  return parseProvider(providerId).baseProvider
 }
 
 /**

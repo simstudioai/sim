@@ -24,7 +24,7 @@ const COLUMNS = [
   { key: 'credits', label: 'Credits', kind: 'number' },
 ] as const
 
-const UNATTRIBUTED_INFO = 'Includes organization-wide activity and charges from deleted workspaces.'
+const UNATTRIBUTED_INFO = 'Includes organization-wide activity and charges from deleted workspaces'
 
 function ConsumerName({
   row,
@@ -99,7 +99,7 @@ export function UsageConsumers({
             action:
               onManageCredits && row.id ? (
                 <Menu
-                  label={`${row.label} actions`}
+                  label='Member actions'
                   icon='I108'
                   align='end'
                   actions={[

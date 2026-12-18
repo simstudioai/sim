@@ -1,5 +1,8 @@
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
+import { mapSettledWithConcurrency } from '@sim/utils/concurrency'
+import { getErrorMessage } from '@sim/utils/errors'
 import type {
+  OrganizationPlanSeatsResponse,
   OrganizationRoster,
   RosterMember,
   RosterPendingInvitation,
@@ -7,10 +10,9 @@ import type {
 } from '@/lib/api/contracts/organization'
 import { workspaceRoleLockReason } from '@/lib/workspaces/permissions/role-lock'
 import { plural } from '@/app/(product)/_lib/shared/plural'
-import type { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 
 type OrganizationRole = RosterMember['role']
-type PlanSeats = NonNullable<ReturnType<typeof useOrganizationPlanSeats>['data']>['data']
+type PlanSeats = OrganizationPlanSeatsResponse['data']
 export type WorkspacePermission = RosterWorkspaceAccess['permission']
 
 /** Assignable roles, the default first. */
@@ -275,6 +277,27 @@ export function inviteSeatHint(
 
 function matches(row: { name: string; email: string }, query: string): boolean {
   return row.name.toLowerCase().includes(query) || row.email.toLowerCase().includes(query)
+}
+
+/** Requests a bulk member change sends at once, so a large selection never floods the server. */
+const BULK_CONCURRENCY = 4
+
+/**
+ * Runs a bulk member change, `BULK_CONCURRENCY` items at a time, attempting every item even after
+ * one fails. Resolves with the items that failed and the first failure's reason, null when none did.
+ */
+export async function settleEach<T>(
+  items: readonly T[],
+  run: (item: T) => Promise<unknown>
+): Promise<{ failed: T[]; reason: string | null }> {
+  const results = await mapSettledWithConcurrency(items, BULK_CONCURRENCY, run)
+  const rejection = results.find(
+    (result): result is PromiseRejectedResult => result.status === 'rejected'
+  )
+  return {
+    failed: items.filter((_, index) => results[index].status === 'rejected'),
+    reason: rejection ? getErrorMessage(rejection.reason, 'Try again.') : null,
+  }
 }
 
 /** Narrows every section to `query`; a section with no match leaves the result while searching. */

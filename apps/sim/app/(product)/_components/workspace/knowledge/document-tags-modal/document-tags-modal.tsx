@@ -387,7 +387,7 @@ export function DocumentTagsModal({
             onOpen: () => startEdit(tag),
             action: (
               <Menu
-                label={`${tag.displayName} options`}
+                label='Tag actions'
                 icon='I108'
                 align='end'
                 actions={[

@@ -1,6 +1,6 @@
 [data-emcn] {
   --ui-canvas: var(--color-light-canvas);
-  --ui-ink: var(--color-app-text-primary);
+  --ui-ink: var(--color-text);
   --ui-strong: var(--color-light-text-strong);
   --ui-secondary: var(--color-app-text-secondary);
   --ui-muted: var(--color-app-text-muted);
@@ -23,7 +23,7 @@
 
 [data-emcn][data-theme="dark"] {
   --ui-canvas: var(--color-dark-canvas);
-  --ui-ink: var(--color-app-dark-text-primary);
+  --ui-ink: var(--color-text);
   --ui-strong: var(--color-dark-text-primary);
   --ui-secondary: var(--color-app-dark-text-secondary);
   --ui-muted: var(--color-app-dark-text-muted);
@@ -202,7 +202,7 @@
 
 [data-emcn][data-theme="dark"] {
   --control-on-solid: var(--color-dark-canvas);
-  --control-primary-fill: var(--ui-ink);
+  --control-primary-fill: var(--color-primary);
   --control-solid-step: 0.1;
   --control-danger: var(--color-dark-red);
   --control-danger-soft: var(--color-dark-red-soft);

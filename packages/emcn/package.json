@@ -158,6 +158,7 @@
     "./combobox": "./src/components/picker/combobox.tsx",
     "./command-palette": "./src/components/command-palette/command-palette.tsx",
     "./data-display": "./src/components/data-display/data-display.tsx",
+    "./data-display/toolbar.shared.module.css": "./src/components/data-display/toolbar.shared.module.css",
     "./dialog": "./src/components/dialog/dialog.tsx",
     "./dialog/parts": "./src/components/dialog/parts.tsx",
     "./dialog/popup": "./src/components/dialog/popup.tsx",

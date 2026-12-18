@@ -13,6 +13,7 @@ import { Tabs } from '@sim/emcn/tabs'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
+import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import { McpServerFormModal } from '@/app/(product)/_components/mcp-server-form/mcp-server-form'
 import {
   buildEditInitialData,
@@ -38,6 +39,11 @@ import {
   useUpdateMcpServer,
 } from '@/app/(product)/_lib/data/mcp'
 import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
+import {
+  type HostedMcpServerView,
+  hostedMcpAppIdAt,
+} from '@/app/(product)/_lib/data/workspace-mcps'
+import { ConnectMcp } from '@/app/(product)/o/[organizationId]/connect/_components/connect-mcp/connect-mcp'
 import styles from '@/app/(product)/o/[organizationId]/connect/_components/mcp-details/mcp-details.module.css'
 
 interface McpDetailsProps {
@@ -125,12 +131,13 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
     workflowsUpdated: refresh.data?.workflowsUpdated,
   })
   const needsAuthorization = server.authType === 'oauth' && server.connectionStatus !== 'connected'
+  const appId = hostedMcpAppIdAt(server.url)
 
   return (
     <>
       {back}
       <DirectorySubject
-        leading={<Icon name='I126' />}
+        leading={appId ? <BrandMark providerId={appId} /> : <Icon name='I126' />}
         title={name}
         detail={`${formatTransportLabel(server.transport)} · ${statusText(server)}`}
         actions={
@@ -143,11 +150,8 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
               >
                 Delete
               </Button>
-              <Button variant='outline' onClick={() => setEditing(true)}>
-                Edit
-              </Button>
+              <Button onClick={() => setEditing(true)}>Edit</Button>
               <Button
-                variant='outline'
                 disabled={refreshState.disabled}
                 onClick={() =>
                   void refresh
@@ -162,7 +166,7 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
                 {refreshState.label}
               </Button>
               {needsAuthorization && (
-                <Button variant='outline' onClick={() => void startOauthForServer(server.id)}>
+                <Button onClick={() => void startOauthForServer(server.id)}>
                   {connectingServers.has(server.id) ? 'Reopen authorization' : 'Authorize'}
                 </Button>
               )}
@@ -268,6 +272,83 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
           onBack()
         }}
       />
+    </>
+  )
+}
+
+interface HostedMcpDetailsProps {
+  workspaceId: string
+  server: HostedMcpServerView
+  backHref: string
+  onBack: () => void
+  /** Opens the server the workspace just added. */
+  onConnected: (serverId: string) => void
+}
+
+/**
+ * A hosted server the workspace has yet to add, in an added server's anatomy: Back, the server with
+ * Connect on its right, then its Details. Connect fills in the Connect MCP dialog with its name and
+ * address.
+ */
+export function HostedMcpDetails({
+  workspaceId,
+  server,
+  backHref,
+  onBack,
+  onConnected,
+}: HostedMcpDetailsProps) {
+  const { canEdit } = useWorkspaceRole(workspaceId)
+  const [connecting, setConnecting] = useState(false)
+  return (
+    <>
+      <DirectoryBack
+        href={backHref}
+        onNavigate={(event) => {
+          event.preventDefault()
+          onBack()
+        }}
+      />
+      <DirectorySubject
+        leading={<BrandMark providerId={server.appId} />}
+        title={server.name}
+        detail={server.description}
+        actions={
+          <Button
+            disabled={!canEdit}
+            disabledReason='You need write access to this workspace to connect a server'
+            onClick={() => setConnecting(true)}
+          >
+            Connect
+          </Button>
+        }
+      />
+      <Tabs
+        label='MCP server details'
+        current='details'
+        onSelect={() => undefined}
+        items={[
+          {
+            id: 'details',
+            label: 'Details',
+            content: (
+              <div className={styles.fields}>
+                {server.url && (
+                  <TextField label='URL' placeholder='URL' value={server.url} viewOnly />
+                )}
+                <TextField label='Sign-in' placeholder='Sign-in' value={server.signIn} viewOnly />
+              </div>
+            ),
+          },
+        ]}
+      />
+      {connecting && (
+        <ConnectMcp
+          workspaceId={workspaceId}
+          preset={server}
+          onConnected={onConnected}
+          onClose={() => setConnecting(false)}
+        />
+      )}
     </>
   )
 }

@@ -143,6 +143,23 @@ export function flattenFieldErrors<TFields extends string>(
 export const noInputSchema = z.object({}).strict()
 
 /**
+ * Query-param transport for a structured value: `requestJson` serializes
+ * objects/arrays into a single JSON-string param, and this decodes it before
+ * the real schema runs. Non-JSON strings pass through untouched so the inner
+ * schema produces the real error; already-parsed values (POST bodies reusing a
+ * schema) are untouched too.
+ */
+export const jsonQueryValue = <S extends z.ZodType>(schema: S) =>
+  z.preprocess((value) => {
+    if (typeof value !== 'string' || value === '') return value
+    try {
+      return JSON.parse(value)
+    } catch {
+      return value
+    }
+  }, schema)
+
+/**
  * `literal`, or a whole-value `{{NAME}}` environment-variable reference that
  * `literal` would refuse. A refused non-reference reports `literal`'s own
  * messages. Built as one refined string rather than a union so the field keeps a

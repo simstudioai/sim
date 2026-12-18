@@ -77,31 +77,33 @@
   gap: var(--gap-icon);
   margin-inline: calc(-1 * var(--padding-control));
 }
+/* The search and what follows it, such as a breadcrumb trail, which takes what is left, up to the
+ * toolbar's widest. */
 .toolbarControls {
-  flex: 1 1 0;
-  min-inline-size: var(--width-sm);
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-inline-size: min(var(--size-menu), 100%);
   max-inline-size: var(--width-xl);
+  gap: var(--gap-item);
 }
-/* Most destructive on the left, sorting on the right (L453, L465). */
-/* Filters, sort and actions move to a new line rather than shrink a control's label (L463). */
+.toolbarSearch {
+  composes: search from "./toolbar.shared.module.css";
+}
+.toolbarTrail {
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
 .toolbarEnd {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--gap-item);
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  margin-inline-start: auto;
+  composes: actions from "./toolbar.shared.module.css";
 }
+/* The selection's count and actions are the toolbar's own row of quiet buttons, `--gap-item` apart. */
 .selectionActions {
-  display: flex;
+  composes: row from "../button/button-row.shared.module.css";
   flex-wrap: wrap;
-  min-inline-size: 0;
-  align-items: center;
   justify-content: flex-end;
-  gap: var(--gap-item);
+  min-inline-size: 0;
 }
 /* With nothing selected the group takes no room, so search keeps the toolbar's line; the filters and
  * sort stay put, anchored to the end. */
@@ -238,11 +240,12 @@
   z-index: var(--layer-raised);
   content: "";
 }
-/* A row's "…" mirrors select-all (L467): its glyph sits on the text edge, as the checkbox does. */
+/* A row's "…" is the sidebar row's (L311): a small button nested --inset-control-nested from the
+ * row's edge, which puts its glyph on the text edge, as select-all's checkbox is (L467). */
 .table [data-kind="action"] {
   position: relative;
   inline-size: calc(var(--size-control) + var(--padding-control));
-  padding-inline: 0 calc(var(--padding-control) - (var(--size-control) - var(--size-icon)) / 2);
+  padding-inline: 0 var(--inset-control-nested);
   text-align: end;
 }
 .table [data-kind="selection"] {

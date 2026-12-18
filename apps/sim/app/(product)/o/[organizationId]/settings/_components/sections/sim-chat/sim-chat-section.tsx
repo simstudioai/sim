@@ -120,7 +120,7 @@ export default function SimChatSection() {
                   description={keyDescription(key)}
                 >
                   <Menu
-                    label={`Actions for ${key.name ?? 'this key'}`}
+                    label='Key actions'
                     icon='I108'
                     align='end'
                     actions={[

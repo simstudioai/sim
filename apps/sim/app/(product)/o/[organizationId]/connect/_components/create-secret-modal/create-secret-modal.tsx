@@ -1,10 +1,18 @@
 'use client'
 
 import { useState } from 'react'
+import { Combobox } from '@sim/emcn/combobox'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
+import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import { useCreateWorkspaceSecret } from '@/app/(product)/_lib/data/create-workspace-secret'
+import { appSecretName } from '@/app/(product)/_lib/integrations/workspace-catalog'
+
+interface LinkableApp {
+  id: string
+  name: string
+}
 
 interface CreateSecretModalProps {
   workspaceId: string
@@ -14,13 +22,18 @@ interface CreateSecretModalProps {
   defaultName?: string
   /** Whether the dialog asks for a description, which a standalone secret carries. */
   describe?: boolean
+  /**
+   * The apps a new credential may be linked to: given, the dialog offers them, and a linked
+   * credential is named for its app (`ONEPASSWORD_API_KEY`), which is what ties it to the app.
+   */
+  apps?: readonly LinkableApp[]
   onClose: () => void
 }
 
 /**
- * Saves a workspace secret from Connect: an app's API key, or a standalone secret from the
- * Credentials tab. The name is what blocks reference, so a save checks it first; its verdict stays
- * on the field until the name changes, even once the saved secret has taken that name.
+ * Saves a workspace secret from Connect: an app's API key, or a credential from the Credentials tab,
+ * standalone or linked to an app. The name is what blocks reference, so a save checks it first; its
+ * verdict stays on the field until the name changes, even once the saved secret has taken that name.
  */
 export function CreateSecretModal({
   workspaceId,
@@ -28,6 +41,7 @@ export function CreateSecretModal({
   confirmLabel,
   defaultName = '',
   describe = false,
+  apps,
   onClose,
 }: CreateSecretModalProps) {
   const secrets = useCreateWorkspaceSecret(workspaceId)
@@ -35,6 +49,16 @@ export function CreateSecretModal({
   const [value, setValue] = useState('')
   const [description, setDescription] = useState('')
   const [nameError, setNameError] = useState<string>()
+  const [appId, setAppId] = useState<string | null>(null)
+  const linkedApp = apps?.find((app) => app.id === appId)
+
+  /** Picking an app names the credential for it, unless the viewer has typed a name of their own. */
+  const linkApp = (next: string | null) => {
+    const untouched = !name.trim() || (appId !== null && name === appSecretName(appId))
+    if (untouched) setName(next ? appSecretName(next) : '')
+    setNameError(undefined)
+    setAppId(next)
+  }
 
   return (
     <Dialog
@@ -46,7 +70,7 @@ export function CreateSecretModal({
       confirmLabel={confirmLabel}
       confirmDisabled={!secrets.ready || !name.trim() || !value.trim()}
       onConfirm={() => {
-        const refused = secrets.nameError(name)
+        const refused = secrets.nameError(name, linkedApp)
         setNameError(refused)
         if (refused) return false
         return secrets.save({ name, value, description })
@@ -54,7 +78,7 @@ export function CreateSecretModal({
     >
       <TextField
         label='Name'
-        placeholder='SECRET_NAME'
+        placeholder='CREDENTIAL_NAME'
         value={name}
         onChange={(next) => {
           setName(next)
@@ -74,10 +98,28 @@ export function CreateSecretModal({
         autoComplete='new-password'
         required
       />
+      {apps && (
+        <Combobox
+          label='App'
+          searchLabel='Search apps'
+          placeholder='None'
+          value={appId ?? ''}
+          selectedLeading={linkedApp && <BrandMark providerId={linkedApp.id} />}
+          onValueChange={(next) => linkApp(next || null)}
+          options={[
+            { value: '', label: 'None' },
+            ...apps.map((app) => ({
+              value: app.id,
+              label: app.name,
+              leading: <BrandMark providerId={app.id} />,
+            })),
+          ]}
+        />
+      )}
       {describe && (
         <TextAreaField
           label='Description'
-          placeholder='What will you use this secret for?'
+          placeholder='What will you use this credential for?'
           value={description}
           onChange={setDescription}
           maxLength={500}

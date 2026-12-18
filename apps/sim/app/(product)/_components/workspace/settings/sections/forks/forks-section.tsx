@@ -6,10 +6,10 @@ import { Button } from '@sim/emcn/button'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { InlineNotice } from '@sim/emcn/status'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { workspaceEntry } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -217,7 +217,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
                 <SettingsSection title='Parent'>
                   <SettingsRow label={parent.name}>
                     <Menu
-                      label={`${parent.name} actions`}
+                      label='Workspace actions'
                       icon='I108'
                       align='end'
                       actions={[
@@ -251,7 +251,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
                 {filteredForks.map((fork) => (
                   <SettingsRow key={fork.id} label={fork.name}>
                     <Menu
-                      label={`${fork.name} actions`}
+                      label='Workspace actions'
                       icon='I108'
                       align='end'
                       actions={rowActions(fork)}

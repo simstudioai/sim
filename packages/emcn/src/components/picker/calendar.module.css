@@ -82,7 +82,7 @@
   display: flex;
   align-items: center;
   justify-content: end;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
 }
 
 .panel {

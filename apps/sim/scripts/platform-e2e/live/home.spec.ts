@@ -446,7 +446,7 @@ test.describe('Home with connected accounts', () => {
       })
       await signIn(page, person.email, liveRoute('/home'))
       const email = page.getByRole('region', { name: 'Email', exact: true })
-      await email.getByRole('button', { name: 'Email options' }).click()
+      await email.getByRole('button', { name: 'Email actions' }).click()
       // Menu and dialog copy is sentence case (docs/platform-brief.md L327).
       await page.getByRole('menuitem', { name: 'Disconnect email', exact: true }).click()
       const dialog = page.getByRole('dialog', { name: 'Disconnect email', exact: true })

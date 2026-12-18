@@ -2,7 +2,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { CountedLabel } from '@sim/emcn/overflow-text/counted-label'
 import { SearchField } from '@sim/emcn/search-field'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import type {
   ToolPermissionChange,
   ToolPermissionsModel,

@@ -41,15 +41,15 @@ interface IntegrationDetailsProps {
   onReconnect: (accountId: string) => void
   /** Removes a member account or a workspace credential, whichever the id names. */
   onDisconnect: (credentialId: string) => Promise<unknown>
-  /** Back to the app once the viewer leaves an open workspace credential. */
+  /** Closes an open workspace credential, to where it opened, once the viewer leaves it. */
   onLeave: () => void
   renderToolPermissions: (accountId: string) => ReactNode
 }
 
 /**
- * An app's page: the member's own accounts and the chosen workspace's credentials in one list, each
- * opening to its details, access and tool permissions, the ways to connect either, and the
- * workspace's suggested skills and templates for the app.
+ * An app's page: its heading and ways to connect, at once; the member's own accounts and the chosen
+ * workspace's credentials in one list once both read, each opening to its details, access and tool
+ * permissions; and the workspace's suggested skills and templates for the app.
  */
 export function IntegrationDetails({
   integration,

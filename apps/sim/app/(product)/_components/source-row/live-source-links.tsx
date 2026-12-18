@@ -28,7 +28,6 @@ function SourceLinkActions({ row, actions, onLeave }: SourceActionsProps) {
   })
   return (
     <SourceActionsMenu
-      row={row}
       actions={link ? [...actions, link] : actions}
       open={open}
       onOpenChange={setOpen}

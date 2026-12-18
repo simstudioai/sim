@@ -125,9 +125,9 @@ function view() {
 }
 
 async function choose(row: string, item: string) {
-  const trigger = container.querySelector<HTMLButtonElement>(
-    `button[aria-label="Actions for ${row}"]`
-  )
+  const trigger = [...container.querySelectorAll<HTMLTableRowElement>('tr')]
+    .find((candidate) => candidate.textContent?.includes(row))
+    ?.querySelector<HTMLButtonElement>('button[aria-label="Teammate actions"]')
   await act(async () => {
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
       trigger?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))

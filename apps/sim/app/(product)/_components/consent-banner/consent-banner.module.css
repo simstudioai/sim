@@ -60,5 +60,5 @@
 }
 
 .actions {
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
 }

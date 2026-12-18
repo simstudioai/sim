@@ -21,7 +21,6 @@ export interface InboxItem extends ShellItem {
 
 export interface ShellNotice extends ShellItem {
   description?: string
-  icon: IconName
   action?: string
   href?: string
 }

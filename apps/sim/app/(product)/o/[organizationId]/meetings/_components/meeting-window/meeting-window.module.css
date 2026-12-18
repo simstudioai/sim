@@ -40,7 +40,7 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
   margin-inline-start: auto;
 }
 .views {

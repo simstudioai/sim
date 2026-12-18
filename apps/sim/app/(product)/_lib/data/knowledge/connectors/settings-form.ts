@@ -172,7 +172,6 @@ export function useConnectorSettingsForm({
     connector.accessMode === 'members' ? connector.credentialId : null
   )
   const [browseCredentialId, setBrowseCredentialId] = useState<string | null>(null)
-  const [showMore, setShowMore] = useState(false)
   const [addingServiceAccount, setAddingServiceAccount] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const gitlabPermissions = useGitLabPermissionForm(
@@ -530,8 +529,6 @@ export function useConnectorSettingsForm({
     config: { ...config, isFieldVisible: isAuthFieldVisible },
     hiddenCapFieldIds,
     isOptionalSetupField,
-    showMore,
-    setShowMore,
     syncInterval,
     setSyncInterval,
     accessMode,

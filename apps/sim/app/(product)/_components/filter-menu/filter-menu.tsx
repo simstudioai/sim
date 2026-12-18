@@ -25,24 +25,15 @@ interface ListFilter {
   onChange: (next: string[]) => void
 }
 
-/** The one value a list always shows within, such as a workspace: its own submenu, which All keeps. */
-export interface FilterScope {
-  label: string
-  choices: readonly FilterChoice[]
-  selected: string
-  onChange: (value: string) => void
-}
-
 interface FilterMenuProps {
   /** Names the menu for assistive technology, such as Filter runs. */
   label: string
   filters: readonly ListFilter[]
-  scope?: FilterScope
 }
 
-function submenu(label: string, rows: MenuAction[], separatorBefore = false): MenuAction[] {
+function submenu(label: string, rows: MenuAction[]): MenuAction[] {
   const [first, ...rest] = rows
-  return first ? [{ id: label, label, separatorBefore, children: [first, ...rest] }] : []
+  return first ? [{ id: label, label, children: [first, ...rest] }] : []
 }
 
 function summary(active: readonly ListFilter[]) {
@@ -58,7 +49,7 @@ function summary(active: readonly ListFilter[]) {
  * a category, status or owner is never a control of its own. The trigger reads All, the one value
  * picked, how many are picked in one filter, or how many filters narrow the list.
  */
-export function FilterMenu({ label, filters, scope }: FilterMenuProps) {
+export function FilterMenu({ label, filters }: FilterMenuProps) {
   const [open, setOpen] = useState(false)
   const active = filters.filter((filter) => filter.selected.length > 0)
 
@@ -97,21 +88,6 @@ export function FilterMenu({ label, filters, scope }: FilterMenuProps) {
     },
     ...filters.flatMap((filter) => (filter.inline ? rows(filter) : [])),
     ...filters.flatMap((filter) => (filter.inline ? [] : submenu(filter.label, rows(filter)))),
-    ...(scope
-      ? submenu(
-          scope.label,
-          scope.choices.map((choice) => ({
-            id: `${scope.label}:${choice.value}`,
-            label: choice.label,
-            checked: scope.selected === choice.value,
-            onSelect: () => {
-              scope.onChange(choice.value)
-              setOpen(false)
-            },
-          })),
-          true
-        )
-      : []),
   ]
 
   return (

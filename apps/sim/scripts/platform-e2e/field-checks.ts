@@ -20,7 +20,7 @@ export async function checkCredentialFields(
     .click()
   const field = page.getByRole('textbox', { name: 'Credential ID', exact: true })
   await expect(field).toHaveAttribute('readonly', '')
-  const copy = page.getByRole('button', { name: 'Copy Credential ID', exact: true })
+  const copy = field.locator('..').getByRole('button', { name: 'Copy', exact: true })
   await page.mouse.move(0, 0)
   await expect
     .poll(() => copy.evaluate((element) => element.checkVisibility({ opacityProperty: true })))

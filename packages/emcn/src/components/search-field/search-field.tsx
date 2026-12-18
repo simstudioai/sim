@@ -74,7 +74,7 @@ export function SearchField({
     onValueChange?.(next)
   }
   return (
-    <div className={styles.search} data-variant={variant}>
+    <label className={styles.search} data-variant={variant}>
       <Icon name='I089' />
       <span className={styles.queryFrame}>
         <input
@@ -105,6 +105,6 @@ export function SearchField({
           </kbd>
         )
       )}
-    </div>
+    </label>
   )
 }

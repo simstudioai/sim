@@ -381,7 +381,10 @@ function runLink(page: Page): Locator {
 }
 
 function folderActions(page: Page): Locator {
-  return page.getByRole('button', { name: `Actions for ${folderName}`, exact: true })
+  return page
+    .getByRole('row')
+    .filter({ hasText: folderName })
+    .getByRole('button', { name: 'Actions', exact: true })
 }
 
 /** React Flow's wrapper, the workflow editor's canvas. */
@@ -1324,7 +1327,7 @@ async function exerciseViewport(
               name: 'This workflow is locked',
               exact: true,
             })
-            const showAll = notifications.getByRole('button', { name: /^Notifications?\b/ })
+            const showAll = notifications.getByRole('button', { name: /^\d+ notifications?$/ })
             await expect
               .poll(async () => (await notice.isVisible()) || (await showAll.isVisible()))
               .toBe(true)

@@ -74,6 +74,8 @@ const UNEXPORTED_VARIANT_OWNERS: ReasonedAllowlist = {
 const LOADING_COPY_OWNERS: ReasonedAllowlist = {
   '../../packages/emcn/src/components/scroll-area/load-more-footer.tsx':
     "The design owner's LoadMoreFooter (b5a30e9744) names a paged list's pending next page",
+  '../../packages/emcn/src/components/menu/menu.tsx':
+    "The design owner's direction (SIM-1580): a menu group whose rows load once it opens, such as Change calendar, shows one muted Loading… line until they arrive",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.tsx`]:
     "The document editor's save status reports a write, not a pending read",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.tsx`]:
@@ -494,6 +496,7 @@ const seamHelpers: ReasonedAllowlist = {
       'hooks/use-github-installation-setup',
       'stores/connector-setup/store',
       'lib/credential-groups/managed-mcp-connectors',
+      'lib/mcp/hosted-servers',
       'lib/credential-groups/member-integrations',
       'lib/sim-search/live/provider-catalog',
       'lib/sim-search/live/policy-schema',

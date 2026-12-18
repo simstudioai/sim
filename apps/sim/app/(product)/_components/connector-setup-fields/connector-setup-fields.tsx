@@ -1,7 +1,6 @@
 'use client'
 
 import { Checkbox } from '@sim/emcn/checkbox'
-import { Collapsible } from '@sim/emcn/collapsible'
 import { SelectField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
 import { FailureNotice } from '@sim/emcn/status'
@@ -94,8 +93,6 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
       </>
     ) : null
   const tagDefinitions = meta.tagDefinitions ?? []
-  const hasMore =
-    form.hasOptionalSetupFields || Boolean(contentCredentialField) || tagDefinitions.length > 0
   const fields = (isFieldVisible: (field: ConnectorConfigField) => boolean) => (
     <ConnectorFields
       scope={form.scope}
@@ -251,46 +248,31 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
           {form.showGitLabPermissions && (
             <GitLabPermissionUploads form={form.gitlabPermissions} disabled={disabled} />
           )}
-          {hasMore && (
-            <Collapsible
-              label={
-                form.isSearchIndex || form.hasOptionalSetupFields
-                  ? 'More options'
-                  : 'Document details (optional)'
-              }
-              open={form.showMore}
-              onOpenChange={form.setShowMore}
-            >
-              <div className={styles.more}>
-                {form.isSearchIndex && contentCredentialField}
-                {form.hasOptionalSetupFields && fields(form.isOptionalSetupField)}
-                {tagDefinitions.length > 0 && (
-                  <DetailsField label='Metadata tags'>
-                    <div className={styles.tags}>
-                      {tagDefinitions.map((tag) => (
-                        <Checkbox
-                          key={tag.id}
-                          label={tag.displayName}
-                          disabled={disabled}
-                          checked={!form.disabledTagIds.has(tag.id)}
-                          onCheckedChange={(checked) =>
-                            form.setDisabledTagIds((previous) => {
-                              const next = new Set(previous)
-                              if (checked) next.delete(tag.id)
-                              else next.add(tag.id)
-                              return next
-                            })
-                          }
-                        />
-                      ))}
-                    </div>
-                  </DetailsField>
-                )}
-                {form.hasOptionalSetupFields && syncFrequency}
+          {form.isSearchIndex && contentCredentialField}
+          {form.hasOptionalSetupFields && fields(form.isOptionalSetupField)}
+          {tagDefinitions.length > 0 && (
+            <DetailsField label='Metadata tags'>
+              <div className={styles.tags}>
+                {tagDefinitions.map((tag) => (
+                  <Checkbox
+                    key={tag.id}
+                    label={tag.displayName}
+                    disabled={disabled}
+                    checked={!form.disabledTagIds.has(tag.id)}
+                    onCheckedChange={(checked) =>
+                      form.setDisabledTagIds((previous) => {
+                        const next = new Set(previous)
+                        if (checked) next.delete(tag.id)
+                        else next.add(tag.id)
+                        return next
+                      })
+                    }
+                  />
+                ))}
               </div>
-            </Collapsible>
+            </DetailsField>
           )}
-          {!form.hasOptionalSetupFields && syncFrequency}
+          {syncFrequency}
         </>
       )}
     </>

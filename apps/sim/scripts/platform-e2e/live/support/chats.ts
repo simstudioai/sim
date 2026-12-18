@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { generateId } from '@sim/utils/id'
 import { organizationId } from '@/scripts/platform-e2e/live/session'
 import { withLiveDatabase } from '@/scripts/platform-e2e/live/support/database'
+import { rowActions } from '@/scripts/platform-e2e/row-actions'
 
 /** The sidebar's Chats section. */
 const chatList = (page: Page) => page.getByRole('region', { name: 'Chats', exact: true })
@@ -16,10 +17,9 @@ export async function revealChat(page: Page, title: string) {
 
 /** Opens a chat row's options menu once its row lists: the button appears on hover. */
 export async function openChatMenu(page: Page, title: string) {
-  await (await revealChat(page, title)).hover()
-  await chatList(page)
-    .getByRole('button', { name: `Actions for ${title}`, exact: true })
-    .click()
+  const link = await revealChat(page, title)
+  await link.hover()
+  await rowActions(link).click()
 }
 
 /** A chat made for one check, which {@link withSeededChat} deletes afterwards. */

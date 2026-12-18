@@ -50,7 +50,7 @@ export function ConnectPage({ data, section, templates }: ConnectPageProps) {
 function ConnectContent({ data, section, templates }: ConnectPageProps) {
   const search = useSearchParams()
   const scope = useSurfaceScope()
-  const [{ credential: accountId }] = useQueryStates(credentialParams)
+  const [{ credential: accountId, credentialFrom }] = useQueryStates(credentialParams)
   const href = (path: string) => connectHref(platformHref(surfaceHref(scope, path), search), search)
   const indexHref = href('/connect')
   const appHref = (id: string) => href(`/connect/${encodeURIComponent(id)}`)
@@ -59,7 +59,9 @@ function ConnectContent({ data, section, templates }: ConnectPageProps) {
   if (app) {
     const integrationHref = appHref(app.providerId)
     return (
-      <PageFrame back={{ href: accountId ? integrationHref : indexHref }}>
+      <PageFrame
+        back={{ href: accountId && credentialFrom !== 'credentials' ? integrationHref : indexHref }}
+      >
         <LiveIntegrationDetails
           app={app}
           credentials={app.credentials}
@@ -94,7 +96,10 @@ function ConnectContent({ data, section, templates }: ConnectPageProps) {
       const summary = pastedSecretSummary(
         credential,
         { id: entry.providerId, name: entry.name, category: entry.category },
-        serializeCredential(appHref(entry.providerId), { credential: credential.id })
+        serializeCredential(appHref(entry.providerId), {
+          credential: credential.id,
+          credentialFrom: 'credentials',
+        })
       )
       if (summary) credentials.set(credential.id, summary)
     }

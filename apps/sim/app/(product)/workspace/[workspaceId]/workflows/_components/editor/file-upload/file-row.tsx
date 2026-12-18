@@ -60,7 +60,8 @@ export function FileRow({
             </span>
           ) : (
             <Button
-              label={`Remove ${name}`}
+              label='Remove'
+              aria-label={`Remove ${name}`}
               iconLeft='I105'
               size='sm'
               disabled={removeDisabled}

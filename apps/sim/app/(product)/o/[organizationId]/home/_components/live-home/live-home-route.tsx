@@ -1,4 +1,6 @@
 import { HydrationBoundary } from '@tanstack/react-query'
+import { cookies, headers } from 'next/headers'
+import { greetingInZone } from '@/app/(product)/_lib/data/home-model'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { prefetchHome } from '@/app/(product)/_lib/data/prefetch-home'
 import { followProductRoute, productLocation } from '@/app/(product)/_lib/data/route-resolution'
@@ -18,9 +20,15 @@ export async function LiveHomeRoute({ searchParams }: LiveHomeRouteProps) {
     surface.organization,
     productLocation(surfaceHref(surface.organization, '/home'), searchParams)
   )
+  const [state, cookieStore, headerStore] = await Promise.all([
+    prefetchHome(surface.organization),
+    cookies(),
+    headers(),
+  ])
+  const greeting = greetingInZone(Date.now(), { cookies: cookieStore, headers: headerStore })
   return (
-    <HydrationBoundary state={await prefetchHome(surface.organization)}>
-      <LiveHome />
+    <HydrationBoundary state={state}>
+      <LiveHome serverGreeting={greeting} />
     </HydrationBoundary>
   )
 }

@@ -12,7 +12,13 @@ import {
 } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
-import { PEOPLE_IMPORT_MAX_ROWS, type Person, type PersonSummary } from '@/lib/api/contracts/people'
+import {
+  PEOPLE_GRAPH_MAX_PEOPLE,
+  PEOPLE_IMPORT_MAX_ROWS,
+  type PeopleGraph,
+  type Person,
+  type PersonSummary,
+} from '@/lib/api/contracts/people'
 import {
   type CursorKey,
   type KeysetPage,
@@ -516,6 +522,65 @@ export async function getChartBranch(
     FROM person CROSS JOIN pagination pg
   `)
   return row ? { ...row, person: toPerson(row.person) } : null
+}
+
+/** The deepest reporting chain a graph read follows; anyone further down is listed after it. */
+const MAX_GRAPH_DEPTH = 64
+/** A graph node's text is cut to this length, and a longer image link is dropped, so a full graph stays small. */
+const GRAPH_TEXT_MAX_LENGTH = 120
+const GRAPH_IMAGE_MAX_LENGTH = 1024
+
+type PeopleGraphPerson = PeopleGraph['people'][number]
+
+/**
+ * Everyone in the organization's reporting structure, at most {@link PEOPLE_GRAPH_MAX_PEOPLE}, read
+ * from the same edges every chart read uses. Each level comes before the next, so a cut at the cap
+ * drops the deepest people first and never keeps someone whose manager it dropped. A manager the
+ * graph doesn't hold (suspended, or in a reporting loop the cut broke) reads as none.
+ */
+export async function getPeopleGraph(
+  organizationId: string,
+  viewerUserId: string
+): Promise<PeopleGraph> {
+  const rows = await db.execute<PeopleGraphPerson & { viewer: boolean }>(sql`
+    WITH RECURSIVE ${identityRelations(organizationId)},
+    graph_links AS MATERIALIZED (
+      SELECT DISTINCT ON (l.id) l.id, l.member_id, l.directory_id, l.manager_id, l.sort_name
+      FROM links l ORDER BY l.id
+    ),
+    levels(id, depth) AS (
+      SELECT g.id, 0 FROM graph_links g
+      WHERE g.manager_id IS NULL OR NOT EXISTS (SELECT 1 FROM graph_links m WHERE m.id = g.manager_id)
+      UNION ALL
+      SELECT g.id, v.depth + 1 FROM levels v JOIN graph_links g ON g.manager_id = v.id
+      WHERE v.depth < ${MAX_GRAPH_DEPTH}
+    ),
+    ranked AS MATERIALIZED (
+      SELECT g.*, v.depth FROM graph_links g
+      LEFT JOIN (SELECT id, min(depth) AS depth FROM levels GROUP BY id) v ON v.id = g.id
+      ORDER BY v.depth NULLS LAST, g.sort_name, g.id LIMIT ${PEOPLE_GRAPH_MAX_PEOPLE + 1}
+    ),
+    ${profileRelations(sql`ranked`)}
+    SELECT p.id AS "memberId", p.manager_id AS "managerId", left(p.name, ${GRAPH_TEXT_MAX_LENGTH}) AS name,
+      left(p.title, ${GRAPH_TEXT_MAX_LENGTH}) AS title, left(p.department, ${GRAPH_TEXT_MAX_LENGTH}) AS department,
+      CASE WHEN length(p.image) <= ${GRAPH_IMAGE_MAX_LENGTH} THEN p.image END AS image,
+      coalesce(p.user_id = ${viewerUserId}, false) AS viewer
+    FROM people p ORDER BY p.depth NULLS LAST, p.sort_name, p.id
+  `)
+  const kept = rows.slice(0, PEOPLE_GRAPH_MAX_PEOPLE)
+  const ids = new Set(kept.map((person) => person.memberId))
+  return {
+    people: kept.map(({ memberId, managerId, name, title, department, image }) => ({
+      memberId,
+      managerId: managerId && ids.has(managerId) ? managerId : null,
+      name,
+      title,
+      department,
+      image,
+    })),
+    truncated: rows.length > PEOPLE_GRAPH_MAX_PEOPLE,
+    viewerId: kept.find((person) => person.viewer)?.memberId ?? null,
+  }
 }
 
 /**

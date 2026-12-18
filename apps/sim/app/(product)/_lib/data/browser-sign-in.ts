@@ -4,10 +4,7 @@ import { useSyncExternalStore } from 'react'
 import type { BrowserBringBackResult, BrowserContinueSignInResult } from '@sim/desktop-bridge'
 import type { MutationState } from '@tanstack/react-query'
 import { toast } from '@/lib/toast/sink'
-import type {
-  BrowserImportError,
-  BrowserImportProfile,
-} from '@/app/(product)/_lib/data/desktop/model'
+import type { BrowserImportError, BrowserImportProfile } from '@/app/(product)/_lib/data/desktop'
 import {
   supportsContinueSignIn,
   useBringSignInBack,

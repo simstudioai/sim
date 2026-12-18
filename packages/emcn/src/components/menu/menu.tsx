@@ -17,7 +17,7 @@ import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { Toolbar } from '@base-ui/react/toolbar'
 import Link from 'next/link'
-import { Button, type ButtonSize } from '#emcn/components/button/button'
+import { Button, type ButtonIcon, type ButtonSize } from '#emcn/components/button/button'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import type { IconName } from '#emcn/components/icon/icon'
 import { Icon } from '#emcn/components/icon/icon'
@@ -45,9 +45,15 @@ export type MenuAction = {
   headingBefore?: string
   separatorBefore?: boolean
 } & (
-  | { children: readonly [MenuAction, ...MenuAction[]]; onSelect?: never }
+  | { children: readonly [MenuAction, ...MenuAction[]]; loading?: never; onSelect?: never }
+  /**
+   * A group whose rows load once it is asked for, such as an account's calendars: it opens on one
+   * muted Loading… line, set as the menu's other quiet lines are, and holds no rows until they arrive.
+   */
+  | { children: readonly []; loading: true; onSelect?: never }
   | {
       children?: never
+      loading?: never
       onSelect?: () => void
       /** A row that navigates, such as a collapsed breadcrumb, as a link rather than a command. */
       href?: string
@@ -79,8 +85,11 @@ interface TriggeredMenuProps {
   disabled?: boolean
   disabledReason?: string
   actions: MenuActions
-  /** A row or toolbar trigger's glyph. Omitted or `null` draws the label as a text button instead. */
-  icon?: IconName | null
+  /**
+   * A row or toolbar trigger's glyph, drawn alone; with `triggerText` it leads that text, as a
+   * provider's mark leads its name. Omitted or `null` draws the label as a text button instead.
+   */
+  icon?: ButtonIcon | null
   open?: boolean
   onOpenChange?: (open: boolean) => void
   align?: 'start' | 'end'
@@ -180,7 +189,13 @@ function actionRows(actions: readonly MenuAction[]): ReactNode {
       )}
       {action.children ? (
         <MenuSubmenu label={action.label} icon={action.icon}>
-          {actionRows(action.children)}
+          {action.loading ? (
+            <div className={popup.loading} role='presentation'>
+              Loading…
+            </div>
+          ) : (
+            actionRows(action.children)
+          )}
         </MenuSubmenu>
       ) : (
         <MenuItem
@@ -223,27 +238,33 @@ function TriggeredMenu({
 }: TriggeredMenuProps) {
   const { trigger, container, opener } = usePopoverContainer()
   const empty = typeof actions !== 'function' && !actions.length && !search
-  const control = icon ? (
-    <ButtonSlot.Provider value={{ render: <BaseMenu.Trigger ref={trigger} /> }}>
-      <Button
-        size={triggerSize}
-        shape={triggerShape}
-        label={label}
-        iconLeft={icon}
-        disabled={disabled || empty}
-      />
-    </ButtonSlot.Provider>
-  ) : (
-    <ButtonSlot.Provider
-      value={{
-        render: <BaseMenu.Trigger ref={trigger} aria-label={triggerText ? label : undefined} />,
-      }}
-    >
-      <Button variant={triggerVariant} size={triggerSize} disabled={disabled || empty}>
-        {triggerText ?? label}
-      </Button>
-    </ButtonSlot.Provider>
-  )
+  const control =
+    icon && !triggerText ? (
+      <ButtonSlot.Provider value={{ render: <BaseMenu.Trigger ref={trigger} /> }}>
+        <Button
+          size={triggerSize}
+          shape={triggerShape}
+          label={label}
+          iconLeft={icon}
+          disabled={disabled || empty}
+        />
+      </ButtonSlot.Provider>
+    ) : (
+      <ButtonSlot.Provider
+        value={{
+          render: <BaseMenu.Trigger ref={trigger} aria-label={triggerText ? label : undefined} />,
+        }}
+      >
+        <Button
+          variant={triggerVariant}
+          size={triggerSize}
+          iconLeft={icon ?? undefined}
+          disabled={disabled || empty}
+        >
+          {triggerText ?? label}
+        </Button>
+      </ButtonSlot.Provider>
+    )
   const menu = (
     <BaseMenu.Root
       modal={false}

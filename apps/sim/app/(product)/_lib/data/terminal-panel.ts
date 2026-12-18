@@ -47,7 +47,7 @@ import {
   writeToTerminal,
 } from '@/lib/terminal/transport'
 import { toast } from '@/lib/toast/sink'
-import { DESKTOP_THEME_OPTIONS } from '@/app/(product)/_lib/data/desktop/model'
+import { DESKTOP_THEME_OPTIONS } from '@/app/(product)/_lib/data/desktop'
 import { useSurfaceColorMode } from '@/app/(product)/_lib/data/surface-theme'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
@@ -15,6 +16,7 @@ import {
   useUpsertFileShare,
   type WorkspaceFileRecord,
 } from '@/app/(product)/_lib/data/files'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 const ACCESS_LABEL: Record<ShareAuthType, string> = {
   public: 'Public link',
@@ -22,6 +24,8 @@ const ACCESS_LABEL: Record<ShareAuthType, string> = {
   email: 'Email code',
   sso: 'SSO',
 }
+
+const LAST_ENTRY_REASON = 'Keep one address or domain, or unshare the file'
 
 interface FileAccessProps {
   workspaceId: string
@@ -58,15 +62,18 @@ function accessRows(share: ShareRecord | null): AccessRow[] {
 /**
  * A file's Access tab (docs/platform-brief.md L637): who its share reaches, in the credential
  * Access tab's DataTable. A link share is one row; an email or SSO share lists each allowed address
- * or domain. Removing an address or unsharing asks first; Invite, in the file's subject row, opens
- * the share flow.
+ * or domain. Removing addresses, one or a selection in a single share update, or unsharing asks
+ * first; Invite, in the file's subject row, opens the share flow.
  */
 export function FileAccess({ workspaceId, file, canEdit }: FileAccessProps) {
   const share = useFileShare(workspaceId, file.id)
   const upsert = useUpsertFileShare()
-  const [removing, setRemoving] = useState<AccessRow | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [removing, setRemoving] = useState<readonly AccessRow[] | null>(null)
   const saved = share.data ?? file.share ?? null
   const rows = share.isPending && !file.share ? [] : accessRows(saved)
+  const selected = rows.filter((row) => selectedIds.includes(row.id))
+  const unsharing = removing?.some((row) => row.kind === 'link')
 
   if (share.isError && !saved)
     return (
@@ -88,6 +95,29 @@ export function FileAccess({ workspaceId, file, canEdit }: FileAccessProps) {
           { key: 'name', label: 'Name', kind: 'text', primary: true },
           { key: 'access', label: 'Access', kind: 'status', width: 'compact' },
         ]}
+        selection={
+          canEdit
+            ? {
+                selectedIds: selected.map((row) => row.id),
+                onChange: setSelectedIds,
+                rowLabel: (row) => String(row.values.name ?? ''),
+                actions: selected.some((row) => row.kind === 'link') ? (
+                  <Button variant='destructive' onClick={() => setRemoving(selected)}>
+                    Unshare
+                  </Button>
+                ) : (
+                  <Button
+                    variant='destructive'
+                    disabled={selected.length >= rows.length}
+                    disabledReason={LAST_ENTRY_REASON}
+                    onClick={() => setRemoving(selected)}
+                  >
+                    Remove access
+                  </Button>
+                ),
+              }
+            : undefined
+        }
         rows={rows.map((row) => ({
           id: row.id,
           values: { name: row.name, access: row.access },
@@ -111,22 +141,22 @@ export function FileAccess({ workspaceId, file, canEdit }: FileAccessProps) {
           },
           menu: canEdit
             ? {
-                label: `Manage access for ${row.name}`,
+                label: 'Manage access',
                 actions: [
                   row.kind === 'link'
                     ? {
                         id: 'unshare',
                         label: 'Unshare',
                         destructive: true,
-                        onSelect: () => setRemoving(row),
+                        onSelect: () => setRemoving([row]),
                       }
                     : {
                         id: 'remove',
                         label: 'Remove',
                         destructive: true,
                         disabled: rows.length <= 1,
-                        disabledReason: 'Keep one address or domain, or unshare the file.',
-                        onSelect: () => setRemoving(row),
+                        disabledReason: LAST_ENTRY_REASON,
+                        onSelect: () => setRemoving([row]),
                       },
                 ],
               }
@@ -136,30 +166,41 @@ export function FileAccess({ workspaceId, file, canEdit }: FileAccessProps) {
       <AlertDialog
         target={removing}
         onClose={() => setRemoving(null)}
-        title={(target) => (target.kind === 'link' ? 'Unshare file' : `Remove ${target.name}`)}
-        description={(target) =>
-          target.kind === 'link'
-            ? 'Anyone with the link will lose access.'
-            : 'They will no longer be able to open the shared link.'
+        title={(targets) =>
+          targets.some((target) => target.kind === 'link')
+            ? 'Unshare file'
+            : targets.length === 1
+              ? `Remove ${targets[0].name}`
+              : `Remove ${plural(targets.length, 'entry', 'entries')}`
         }
-        confirmLabel={removing?.kind === 'link' ? 'Unshare' : 'Remove'}
-        pendingLabel={removing?.kind === 'link' ? 'Unsharing…' : 'Removing…'}
-        onConfirm={async (target) => {
+        description={(targets) =>
+          targets.some((target) => target.kind === 'link')
+            ? 'Anyone with the link will lose access'
+            : 'They will no longer be able to open the shared link'
+        }
+        confirmLabel={unsharing ? 'Unshare' : 'Remove'}
+        pendingLabel={unsharing ? 'Unsharing…' : 'Removing…'}
+        onConfirm={async (targets) => {
           if (!saved) return
           if (
-            target.kind === 'link' ||
+            targets.some((target) => target.kind === 'link') ||
             saved.authType === 'public' ||
             saved.authType === 'password'
-          )
+          ) {
             await upsert.mutateAsync({ workspaceId, fileId: file.id, isActive: false })
-          else
-            await upsert.mutateAsync({
-              workspaceId,
-              fileId: file.id,
-              isActive: true,
-              authType: saved.authType,
-              allowedEmails: saved.allowedEmails.filter((entry) => entry !== target.id),
-            })
+            return setSelectedIds([])
+          }
+          const removed = new Set(targets.map((target) => target.id))
+          const allowedEmails = saved.allowedEmails.filter((entry) => !removed.has(entry))
+          if (!allowedEmails.length) throw new Error(LAST_ENTRY_REASON)
+          await upsert.mutateAsync({
+            workspaceId,
+            fileId: file.id,
+            isActive: true,
+            authType: saved.authType,
+            allowedEmails,
+          })
+          setSelectedIds((current) => current.filter((id) => !removed.has(id)))
         }}
       />
     </>

@@ -27,7 +27,7 @@ import {
   useWorkspaceCapabilities,
   useWorkspaceRole,
 } from '@/app/(product)/_lib/data/workspace-capabilities'
-import { LOCALE } from '@/app/(product)/_lib/shared/time'
+import { compareText, LOCALE } from '@/app/(product)/_lib/shared/time'
 import { CORE_TRIGGER_LABELS, triggerLabel } from '@/app/(product)/_lib/shared/trigger-labels'
 import {
   queryRead,
@@ -645,7 +645,7 @@ export function useRunFilterOptions(workspaceId: string) {
   const workflows = useQuery(getWorkflowListQueryOptions(workspaceId)).data ?? []
   const folders = useFolderMap(workspaceId).data ?? {}
   const byLabel = (left: { label: string }, right: { label: string }) =>
-    left.label.localeCompare(right.label)
+    compareText(left.label, right.label)
   return {
     workflows: workflows
       .map((workflow) => ({ value: workflow.id, label: workflow.name }))

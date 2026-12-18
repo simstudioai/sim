@@ -1,14 +1,8 @@
 'use client'
 
-import { type ChangeEvent, type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
-import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
+import { type ReactNode, useRef } from 'react'
 import styles from '@/app/(product)/_components/mcp-server-form/mcp-server-form.module.css'
-import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
-
-interface SecretPicker {
-  searchTerm: string
-  cursor: number
-}
+import { SecretPicker } from '@/app/(product)/_components/secret-picker/secret-picker'
 
 const SECRET_REFERENCE = /\{\{[^{}]+\}\}/g
 
@@ -53,11 +47,13 @@ interface EnvVarInputProps {
   describedBy?: string
   /** Header names take the bare secret name rather than its `{{NAME}}` reference. */
   stripReferenceBraces?: boolean
+  /** A header value is usually a whole secret: focusing the empty field offers the secrets. */
+  openOnFocus?: boolean
 }
 
 /**
- * A single-line form field outside any block whose `{{` opens the secret picker at the caret, with
- * references highlighted over the typed text.
+ * A single-line form field outside any block whose `{{` opens the secret picker at the caret (and,
+ * with `openOnFocus`, so does focusing it empty), with references highlighted over the typed text.
  */
 export function EnvVarInput({
   id,
@@ -71,88 +67,51 @@ export function EnvVarInput({
   invalid,
   describedBy,
   stripReferenceBraces,
+  openOnFocus = false,
 }: EnvVarInputProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
   const overlayRef = useRef<HTMLSpanElement>(null)
-  const [picker, setPicker] = useState<SecretPicker | null>(null)
-
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const next = event.target.value
-    const cursor = event.target.selectionStart ?? next.length
-    const trigger = checkEnvVarTrigger(next, cursor)
-    setPicker(trigger.show ? { searchTerm: trigger.searchTerm, cursor } : null)
-    onChange(next)
-  }
-
-  const handleSelect = (newValue: string, newCursorPosition: number) => {
-    const next = stripReferenceBraces ? newValue.replace(/[{}]/g, '') : newValue
-    const caret = stripReferenceBraces ? next.length : newCursorPosition
-    setPicker(null)
-    onChange(next)
-    requestAnimationFrame(() => {
-      inputRef.current?.focus()
-      inputRef.current?.setSelectionRange(caret, caret)
-    })
-  }
-
-  // The picker owns Escape and Enter while it is open, so neither reaches the dialog.
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!picker) return
-    if (event.key === 'Escape' || event.key === 'Enter') {
-      event.preventDefault()
-      event.stopPropagation()
-      if (event.key === 'Escape') setPicker(null)
-    }
-  }
 
   return (
-    <span
-      className={styles.envFrame}
-      data-disabled={disabled || undefined}
-      data-invalid={invalid || undefined}
+    <SecretPicker
+      value={value}
+      onPick={onChange}
+      rewrite={stripReferenceBraces ? (text) => text.replace(/[{}]/g, '') : undefined}
+      workspaceId={workspaceId}
+      openOnFocus={openOnFocus}
     >
-      <input
-        ref={inputRef}
-        id={id}
-        className={styles.envInput}
-        data-type='T043'
-        type='text'
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        placeholder={placeholder}
-        value={value}
-        disabled={disabled}
-        autoComplete='off'
-        autoCorrect='off'
-        autoCapitalize='off'
-        spellCheck={false}
-        data-lpignore='true'
-        data-form-type='other'
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        onBlur={() => setPicker(null)}
-        onScroll={(event) => {
-          if (overlayRef.current) overlayRef.current.scrollLeft = event.currentTarget.scrollLeft
-        }}
-      />
-      <span ref={overlayRef} className={styles.envOverlay} data-type='T043' aria-hidden='true'>
-        <span className={styles.envOverlayText}>
-          {highlightSecretReferences(value, availableEnvVars)}
+      <span
+        className={styles.envFrame}
+        data-disabled={disabled || undefined}
+        data-invalid={invalid || undefined}
+      >
+        <input
+          id={id}
+          className={styles.envInput}
+          data-type='T043'
+          type='text'
+          aria-label={label}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          placeholder={placeholder}
+          value={value}
+          disabled={disabled}
+          autoComplete='off'
+          autoCorrect='off'
+          autoCapitalize='off'
+          spellCheck={false}
+          data-lpignore='true'
+          data-form-type='other'
+          onChange={(event) => onChange(event.target.value)}
+          onScroll={(event) => {
+            if (overlayRef.current) overlayRef.current.scrollLeft = event.currentTarget.scrollLeft
+          }}
+        />
+        <span ref={overlayRef} className={styles.envOverlay} data-type='T043' aria-hidden='true'>
+          <span className={styles.envOverlayText}>
+            {highlightSecretReferences(value, availableEnvVars)}
+          </span>
         </span>
       </span>
-      {picker && (
-        <EnvVarDropdown
-          visible
-          onSelect={handleSelect}
-          searchTerm={picker.searchTerm}
-          inputValue={value}
-          cursorPosition={picker.cursor}
-          onClose={() => setPicker(null)}
-          workspaceId={workspaceId}
-          inputRef={inputRef}
-        />
-      )}
-    </span>
+    </SecretPicker>
   )
 }

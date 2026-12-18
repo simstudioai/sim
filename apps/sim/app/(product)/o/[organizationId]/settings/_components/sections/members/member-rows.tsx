@@ -125,7 +125,7 @@ export function memberRow(row: MemberRowModel, context: MemberRowHandlers): Memb
         />
       </RoleCell>
     ) : undefined,
-    menuLabel: `Actions for ${row.name}`,
+    menuLabel: 'Member actions',
     actions: () => [
       copyEmail(copy, row.email),
       ...(context.onOpenWorkspace && row.role !== 'external'
@@ -216,7 +216,7 @@ export function invitationRow(
           />
         </RoleCell>
       ),
-    menuLabel: `Actions for ${row.email}`,
+    menuLabel: 'Invite actions',
     actions: invitationMenu(row, context),
   })
 }
@@ -253,7 +253,7 @@ export function workspaceMemberRow(
         />
       </RoleCell>
     ),
-    menuLabel: `Actions for ${row.name}`,
+    menuLabel: 'Member actions',
     actions: () => [
       copyEmail(copy, row.email),
       ...(row.canRemoveFromWorkspace
@@ -302,7 +302,7 @@ export function workspaceInvitationRow(
         />
       </RoleCell>
     ),
-    menuLabel: `Actions for ${row.email}`,
+    menuLabel: 'Invite actions',
     actions: invitationMenu(row, context),
   })
 }

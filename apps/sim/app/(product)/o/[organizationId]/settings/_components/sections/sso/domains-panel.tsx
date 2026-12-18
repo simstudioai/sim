@@ -61,7 +61,7 @@ function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
             intent={isVerified ? 'success' : 'neutral'}
           />
           <Menu
-            label={`${domain.domain} actions`}
+            label='Domain actions'
             icon='I108'
             actions={[
               {

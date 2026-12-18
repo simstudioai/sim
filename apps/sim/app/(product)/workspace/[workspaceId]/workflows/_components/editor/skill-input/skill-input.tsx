@@ -152,7 +152,8 @@ export function SkillInput({
                   actions={
                     editable && (
                       <Button
-                        label={`Remove ${skillName}`}
+                        label='Remove'
+                        aria-label={`Remove ${skillName}`}
                         iconLeft='I105'
                         size='sm'
                         onClick={() => removeSkill(stored.skillId)}

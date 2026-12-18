@@ -57,7 +57,7 @@ export function useLiveSkills(workspaceId: string | undefined) {
         : undefined,
     detailBackHref: linkTo(null),
     closeDetail: () =>
-      void setView({ resource: null, resourceTab: null }, { history: 'push', scroll: false }),
+      void setView({ resource: null, resourceTab: null }, { history: 'replace', scroll: false }),
     created: (resource: string) =>
       void setView({ resource, resourceTab: null }, { history: 'replace', scroll: false }),
   }

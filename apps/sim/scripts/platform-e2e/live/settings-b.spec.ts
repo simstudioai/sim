@@ -123,7 +123,12 @@ test.describe('governance settings', () => {
       // The provider's detail shows the saved secret as a masked fact, never as a value.
       await expect(page.getByRole('heading', { level: 1, name: providerId })).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'Client secret (saved)' })).toBeVisible()
-      await expect(page.getByRole('button', { name: /Copy Client secret/ })).toHaveCount(0)
+      await expect(
+        page
+          .getByRole('textbox', { name: 'Client secret (saved)' })
+          .locator('..')
+          .getByRole('button', { name: 'Copy', exact: true })
+      ).toHaveCount(0)
       for (const input of await page.locator('input').all())
         expect(await input.inputValue()).not.toContain(clientSecret)
 

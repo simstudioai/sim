@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@sim/emcn/button'
 import { Collapsible } from '@sim/emcn/collapsible'
 import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
@@ -52,6 +51,15 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
       title={model?.title ?? 'Review access request'}
       confirmLabel={label}
       destructive={pending && declining}
+      footerStartAction={
+        pending
+          ? {
+              label: declining ? 'Back to approval' : 'Decline instead',
+              variant: declining ? 'default' : 'destructive',
+              onClick: () => setDeclining(!declining),
+            }
+          : undefined
+      }
       confirmDisabled={
         pending && (review.fetching || (declining ? !decisionReason.trim() : !canApply))
       }
@@ -183,17 +191,6 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
               value={decisionReason}
               onChange={setDecisionReason}
             />
-          )}
-          {pending && (
-            <div>
-              <Button
-                variant={declining ? undefined : 'destructive'}
-                size='sm'
-                onClick={() => setDeclining(!declining)}
-              >
-                {declining ? 'Back to approval' : 'Decline instead'}
-              </Button>
-            </div>
           )}
         </>
       )}

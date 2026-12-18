@@ -117,6 +117,8 @@ export async function startCredentialGroupOAuth(
     completionId?: string
     origin?: CredentialGroupOAuthOrigin
     returnTo?: ConnectReturnDestination
+    /** The email of the account the person already chose, so the provider skips its chooser. */
+    loginHint?: string
   } = {}
 ): Promise<string> {
   if (!context.credentialOwnerId) throw new CredentialGroupInvitationUnavailableError()
@@ -143,7 +145,7 @@ export async function startCredentialGroupOAuth(
     returnTo: options.returnTo,
     invitationToken,
   })
-  return await prepared.buildAuthorizationUrl({ state, nonce })
+  return await prepared.buildAuthorizationUrl({ state, nonce, loginHint: options.loginHint })
 }
 
 async function persistGrant(

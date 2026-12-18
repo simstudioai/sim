@@ -106,10 +106,8 @@
   overflow-wrap: anywhere;
 }
 .actions {
-  display: flex;
+  composes: row from "../button/button-row.shared.module.css";
   flex: none;
-  align-items: center;
-  gap: var(--gap-item);
 }
 /* A subject row drops its buttons below, wrapping them as they need, only once its mark and title
  * would get less than `--width-sm`, rather than pushing the page wider. Until then they sit on the

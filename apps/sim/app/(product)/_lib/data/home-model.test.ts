@@ -56,6 +56,7 @@ const connection = (
     failure: undefined,
     retrying: false,
     sources: HOME_EMAIL_SOURCES,
+    viewerAccounts: [],
   })
 
 describe('where a widget stands', () => {

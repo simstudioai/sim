@@ -137,10 +137,10 @@ function render() {
 }
 
 /** Opens the `index`th menu with this label and picks an item. */
-async function choose(label: string, item: string, index = 0) {
-  const trigger = container.querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`)[
-    index
-  ]
+async function choose(row: string, label: string, item: string) {
+  const trigger = [...container.querySelectorAll<HTMLTableRowElement>('tr')]
+    .find((candidate) => candidate.textContent?.includes(row))
+    ?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
   await act(async () => {
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
       trigger?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
@@ -163,7 +163,7 @@ async function confirm(label: string) {
 it('removes a member from a workspace only once the viewer confirms', async () => {
   seam.workspaceId = 'ws'
   render()
-  await choose('Actions for Ada', 'Remove from workspace')
+  await choose('Ada', 'Member actions', 'Remove from workspace')
   expect(seam.removeFromWorkspace).not.toHaveBeenCalled()
   await confirm('Remove')
   expect(seam.removeFromWorkspace).toHaveBeenCalledWith('ada', 'ws')
@@ -171,7 +171,7 @@ it('removes a member from a workspace only once the viewer confirms', async () =
 
 it('revokes an invite only once the viewer confirms', async () => {
   render()
-  await choose('Actions for grace@sim.test', 'Revoke invite')
+  await choose('grace@sim.test', 'Invite actions', 'Revoke invite')
   expect(seam.revokeInvitation).not.toHaveBeenCalled()
   await confirm('Revoke')
   expect(seam.revokeInvitation).toHaveBeenCalledWith('inv-1')

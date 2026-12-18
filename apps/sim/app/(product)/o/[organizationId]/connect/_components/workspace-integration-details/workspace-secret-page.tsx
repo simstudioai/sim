@@ -45,7 +45,7 @@ export function WorkspaceSecretPage({
           key={secret.id}
           workspaceId={workspace.id}
           credential={secret}
-          appName='Workspace secret'
+          appName='Standalone credential'
           onDisconnect={() => setDeleting(secret)}
           onLeft={onLeft}
         />

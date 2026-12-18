@@ -96,7 +96,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
 }
 
 .progress {
@@ -111,7 +111,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
   margin-inline-start: auto;
 }
 

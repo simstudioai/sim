@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
-import { Collapsible } from '@sim/emcn/collapsible'
 import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, fieldDescription, TextAreaField, TextField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
@@ -122,7 +121,6 @@ export function McpServerFormModal({
   const [jsonInput, setJsonInput] = useState('')
   const [jsonError, setJsonError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [showAdvanced, setShowAdvanced] = useState(false)
   const [oauthClientSecretTouched, setOauthClientSecretTouched] = useState(false)
 
   const { testResult, isTestingConnection, testConnection, clearTestResult } = useMcpServerTest()
@@ -136,7 +134,6 @@ export function McpServerFormModal({
     setJsonInput('')
     setJsonError(null)
     setIsSubmitting(false)
-    setShowAdvanced(!!(data.oauthClientId || data.oauthClientSecret || data.hasOauthClientSecret))
     setOauthClientSecretTouched(false)
   }
   if (open !== prevOpen) {
@@ -368,46 +365,38 @@ export function McpServerFormModal({
                     onChange={(value) => setHeaderCell(index, 'value', value)}
                     workspaceId={workspaceId}
                     availableEnvVars={availableEnvVars}
+                    openOnFocus
                   />
                 </div>
               ))}
             </div>
           </FieldFrame>
-          <Collapsible
-            label='Advanced settings'
-            open={showAdvanced}
-            onOpenChange={setShowAdvanced}
-            chevron
-          >
-            <div className={styles.advanced}>
-              <TextField
-                label='Client ID'
-                optional
-                name='mcp_oauth_client_id'
-                value={formData.oauthClientId || ''}
-                onChange={(oauthClientId) => {
-                  clearFeedback()
-                  setFormData((prev) => ({ ...prev, oauthClientId }))
-                }}
-                placeholder='OAuth client ID'
-                autoComplete='off'
-              />
-              <SecretField
-                label='Client secret'
-                optional
-                name='mcp_oauth_client_secret'
-                value={formData.oauthClientSecret || ''}
-                onChange={(oauthClientSecret) => {
-                  clearFeedback()
-                  setOauthClientSecretTouched(oauthClientSecret.length > 0)
-                  setFormData((prev) => ({ ...prev, oauthClientSecret }))
-                }}
-                placeholder='OAuth client secret'
-                autoComplete='new-password'
-                hint="Only needed for servers that don't support automatic client registration."
-              />
-            </div>
-          </Collapsible>
+          <TextField
+            label='Client ID'
+            optional
+            name='mcp_oauth_client_id'
+            value={formData.oauthClientId || ''}
+            onChange={(oauthClientId) => {
+              clearFeedback()
+              setFormData((prev) => ({ ...prev, oauthClientId }))
+            }}
+            placeholder='OAuth client ID'
+            autoComplete='off'
+          />
+          <SecretField
+            label='Client secret'
+            optional
+            name='mcp_oauth_client_secret'
+            value={formData.oauthClientSecret || ''}
+            onChange={(oauthClientSecret) => {
+              clearFeedback()
+              setOauthClientSecretTouched(oauthClientSecret.length > 0)
+              setFormData((prev) => ({ ...prev, oauthClientSecret }))
+            }}
+            placeholder='OAuth client secret'
+            autoComplete='new-password'
+            hint="Only needed for servers that don't support automatic client registration."
+          />
         </>
       )}
       {domainPolicyError && <InlineNotice intent='danger' message={domainPolicyError} />}

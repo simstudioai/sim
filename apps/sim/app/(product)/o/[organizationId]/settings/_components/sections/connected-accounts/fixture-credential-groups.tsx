@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { Dialog } from '@sim/emcn/dialog'
+import { useRouter } from 'next/navigation'
 import { toast } from '@/lib/toast/sink'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
@@ -66,6 +66,7 @@ interface FixtureSlackSetupProps {
 
 /** The example's Slack setup: choosing the installed workspace adds the provider to the draft. */
 function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSlackSetupProps) {
+  const router = useRouter()
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
   const [team, setTeam] = useState<string | null>(null)
@@ -77,6 +78,10 @@ function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSl
         if (!open) onClose()
       }}
       title='Set up Slack app'
+      footerStartAction={{
+        label: selectedTeam ? 'Manage Sim Search app' : 'Install Sim Search',
+        onClick: () => router.push(hrefFor(surfaceHref(scope, '/settings/search-slack'))),
+      }}
       confirmLabel={!slackTeams.length || configured ? 'Done' : 'Verify and add'}
       confirmDisabled={slackTeams.length > 1 && !selectedTeam}
       onConfirm={() => {
@@ -109,9 +114,6 @@ function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSl
             description='Verify member permissions. Members will need to reconnect if their app or permissions change'
           />
         )}
-        <Button href={hrefFor(surfaceHref(scope, '/settings/search-slack'))}>
-          {selectedTeam ? 'Manage Sim Search app' : 'Install Sim Search'}
-        </Button>
       </FieldStack>
     </Dialog>
   )

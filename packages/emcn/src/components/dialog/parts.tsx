@@ -59,6 +59,9 @@ export function DialogBody({ children, label, inactive, onInput }: DialogBodyPro
   )
 }
 
+/** Arrow up right: the action leaves the dialog for another page. */
+const EXTERNAL_LINK_ICON: IconName = 'I030'
+
 interface DialogFooterProps {
   /** Absent for a dialog whose rows act on their own, which only closes. */
   confirmLabel?: string
@@ -75,6 +78,11 @@ interface DialogFooterProps {
     icon?: IconName
     disabled?: boolean
     onClick?: () => void
+    /**
+     * A page outside the dialog, such as its docs: it opens in a new tab, with the arrow up right
+     * after the label, so every dialog's way to its docs reads the same (decision of 2026-12-17).
+     */
+    href?: string
   }
 }
 
@@ -95,6 +103,9 @@ export function DialogFooter({
           <Button
             variant={footerStartAction.variant}
             iconLeft={footerStartAction.icon}
+            iconRight={footerStartAction.href ? EXTERNAL_LINK_ICON : undefined}
+            href={footerStartAction.href}
+            target={footerStartAction.href ? '_blank' : undefined}
             disabled={cancelDisabled || footerStartAction.disabled}
             onClick={footerStartAction.onClick}
           >

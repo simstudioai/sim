@@ -116,7 +116,7 @@ export default function WorkspacesSection({ organization }: SettingsSectionProps
     ...(inactive
       ? {
           menu: {
-            label: `Actions for ${workspace.name}`,
+            label: 'Workspace actions',
             actions: [
               {
                 id: 'delete',
@@ -130,7 +130,7 @@ export default function WorkspacesSection({ organization }: SettingsSectionProps
       : workspace.retiredAt
         ? {
             menu: {
-              label: `Actions for ${workspace.name}`,
+              label: 'Workspace actions',
               actions: [
                 { id: 'transfer', label: 'Transfer', onSelect: () => setTransferring(workspace) },
                 {
@@ -175,7 +175,7 @@ export default function WorkspacesSection({ organization }: SettingsSectionProps
                 current: list.group,
                 onSelect: list.setGroup,
               }}
-              toolbar={
+              search={
                 <SearchField
                   variant='quiet'
                   label='Search workspaces'

@@ -111,7 +111,3 @@
 .secondary {
   color: var(--color-text-muted);
 }
-
-.textEntry {
-  display: contents;
-}

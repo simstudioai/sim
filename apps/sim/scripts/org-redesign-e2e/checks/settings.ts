@@ -245,7 +245,7 @@ async function organizationSectionChecks() {
         await restore()
       })
       await expect(page.getByText('Enabled', { exact: true })).toBeVisible()
-      const actions = page.getByRole('button', { name: 'Sim Search actions', exact: true })
+      const actions = page.getByRole('button', { name: 'Connection actions', exact: true })
       await actions.click()
       await menuEntry(page, 'Disable').click()
       await expect
@@ -451,7 +451,7 @@ export async function settingsChecks() {
             await route.fulfill({ status: 500, json: { message: 'Ban refused' } })
           })
           await page.goto(`${settingsUrl('admin')}?${new URLSearchParams({ q: MEMBER.email })}`)
-          await page.getByRole('button', { name: `${MEMBER.email} actions` }).click()
+          await page.getByRole('button', { name: 'User actions', exact: true }).click()
           await page.getByRole('menuitem', { name: 'Ban', exact: true }).click()
           const modal = dialog(page, `Ban ${MEMBER.name}`)
           const reason = modal.getByRole('textbox', { name: 'Reason' })
@@ -493,7 +493,7 @@ export async function settingsChecks() {
           // Those presses spent the activation, so this `cancel` cannot be prevented: state follows it.
           await page.keyboard.press('Escape')
           await expect(modal, 'Escape left a refused ban open').toHaveCount(0)
-          await page.getByRole('button', { name: `${MEMBER.email} actions` }).click()
+          await page.getByRole('button', { name: 'User actions', exact: true }).click()
           await page.getByRole('menuitem', { name: 'Ban', exact: true }).click()
           await expect(
             modal,

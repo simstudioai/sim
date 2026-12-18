@@ -201,9 +201,7 @@ test('removal holds on its disclosure, keeps the dialog on failure, then removes
     async (person) => {
       const target = person.email
       await openMembers(page)
-      await memberRow(page, target)
-        .getByRole('button', { name: /^Actions for/ })
-        .click()
+      await memberRow(page, target).getByRole('button', { name: 'Member actions' }).click()
       await page.getByRole('menuitem', { name: 'Remove', exact: true }).click()
       const dialog = page.getByRole('dialog', { name: 'Remove Live removable' })
       const confirm = dialog.getByRole('button', { name: 'Remove', exact: true })

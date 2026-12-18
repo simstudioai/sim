@@ -12,6 +12,7 @@ import {
   connectHref,
   withConnectWorkspace,
 } from '@/app/(product)/_lib/integrations/connect-navigation'
+import { serializeCredential } from '@/app/(product)/_lib/integrations/credential-navigation'
 import {
   appCredentials,
   isAppSecret,
@@ -37,7 +38,7 @@ export interface ConnectWorkspaceScope {
  * the view that shows it: `tab` is the index tab the URL asks for, `null` on an app's page. A group
  * that hides Integrations withholds the workspace's apps and credentials, which are then not read.
  * A secret that holds an app's API key opens on that app's page; any other opens on the Credentials
- * tab.
+ * tab. Either one's Back returns to the Credentials tab it was opened from.
  * The server sends no apps where the viewer's group hides Integrations. Data and actions; the route
  * renders them.
  */
@@ -72,6 +73,11 @@ export function useWorkspaceDirectory(
   const appHref = (id: string) =>
     keep(connectHref(`${indexPath}/${encodeURIComponent(id)}`, params))
   const credentialsHref = keep(connectHref(indexPath, params))
+  /** A credential the Credentials tab lists on its app's page, whose Back returns to the tab. */
+  const appCredentialHref = (appId: string, credentialId: string) =>
+    serializeCredential(view.serialize(appHref(appId), { account: credentialId }), {
+      credentialFrom: 'credentials',
+    })
 
   const summaries: AppSummary[] = apps.map((app) => {
     if (app.access === 'restricted')
@@ -105,9 +111,11 @@ export function useWorkspaceDirectory(
         {
           id: credential.id,
           providerId: app?.id,
-          href: view.serialize(app ? appHref(app.id) : credentialsHref, { account: credential.id }),
+          href: app
+            ? appCredentialHref(app.id, credential.id)
+            : view.serialize(credentialsHref, { account: credential.id }),
           name: credential.envKey ?? credential.displayName,
-          description: credential.description || app?.name || 'Workspace secret',
+          description: credential.description || app?.name || 'Standalone credential',
           category: app?.category ?? 'Credentials',
           connected: true,
           scope: 'shared',
@@ -121,16 +129,11 @@ export function useWorkspaceDirectory(
         item.credentialProviders.includes(credential.providerId)
     )
     if (!app) return []
-    const summary = pastedSecretSummary(
-      credential,
-      app,
-      view.serialize(appHref(app.id), { account: credential.id })
-    )
+    const summary = pastedSecretSummary(credential, app, appCredentialHref(app.id, credential.id))
     return summary ? [summary] : []
   })
   return {
     workspace,
-    workspaces,
     view,
     connections,
     credentials,
@@ -144,7 +147,8 @@ export function useWorkspaceDirectory(
     appHref,
     keep,
     summaries,
-    credentialLinks: secretCredentials,
+    /** The Credentials tab's rows, absent until the workspace's credentials have been read. */
+    credentialLinks: credentials ? secretCredentials : undefined,
     /**
      * Whether the viewer may save a workspace secret, from the Credentials tab or as an app's API
      * key: they can write to the workspace and their permission group leaves its secrets open.

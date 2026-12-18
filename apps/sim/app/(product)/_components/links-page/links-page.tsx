@@ -12,7 +12,7 @@ import { OverflowText } from '@sim/emcn/overflow-text'
 import type { LoadMoreState } from '@sim/emcn/scroll-area/use-load-more'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { LinkEditor } from '@/app/(product)/_components/links-page/link-editor'
 import { accessLabel, LinkNameCell } from '@/app/(product)/_components/links-page/link-name-cell'
 import {
@@ -90,7 +90,7 @@ const LinksTable = memo(function LinksTable({
         onOpen: () => openLink(link.name),
         action: (
           <Menu
-            label={`${link.name} actions`}
+            label='Link actions'
             icon='I108'
             align='end'
             actions={linkActions(link, { onCopy, onEdit, onDelete })}

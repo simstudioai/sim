@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { canReadMemberIntegrations } from '@/lib/credential-groups/member-integrations-access'
 import {
-  integrationsListHref,
+  genericSecretsHref,
   readGenericSecretSourceMode,
 } from '@/app/(product)/_lib/data/generic-secrets-source'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
@@ -25,7 +25,7 @@ export async function LiveMemberSecretsRoute({ searchParams }: LiveMemberSecrets
   return (
     <MemberSecretsEditor
       organizationId={organization.organization.id}
-      backHref={integrationsListHref(organization, searchParams)}
+      backHref={genericSecretsHref(organization, searchParams)}
     />
   )
 }

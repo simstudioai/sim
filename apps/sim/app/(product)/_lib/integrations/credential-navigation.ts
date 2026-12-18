@@ -26,6 +26,10 @@ export type CredentialAccessView = inferParserType<typeof credentialAccessParams
 
 export const credentialParams = {
   credential: parseAsString.withDefault(''),
+  /**
+   * Where a credential's page opened from, which its Back returns to: the Credentials tab, which
+   * marks its links, or else its app's page, the page that lists every credential of the app.
+   */
   credentialFrom: parseAsStringLiteral(['app', 'credentials']).withDefault('app'),
   ...credentialDetailParams,
   ...credentialAccessParams,

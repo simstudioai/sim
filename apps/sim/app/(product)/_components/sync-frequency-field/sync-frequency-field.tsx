@@ -47,7 +47,7 @@ export function SyncFrequencyField({
           value: String(interval.value),
           label: locked ? `${interval.label} (Max)` : interval.label,
           disabled: locked,
-          disabledReason: locked ? 'Live sync is available on the Max plan.' : undefined,
+          disabledReason: locked ? 'Live sync is available on the Max plan' : undefined,
         }
       })}
     />

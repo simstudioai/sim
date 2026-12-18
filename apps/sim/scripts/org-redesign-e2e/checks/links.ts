@@ -171,7 +171,7 @@ export async function linksChecks() {
         await menuEntry(page, 'Copy link').click()
         await expect.poll(() => clipboard(page)).toBe(url(simLinkPath(NAMED_LINKS.handbook.name)))
         await expect(page.getByText('Link copied')).toBeVisible()
-        await row.getByRole('button', { name: `${NAMED_LINKS.handbook.name} actions` }).click()
+        await row.getByRole('button', { name: 'Link actions' }).click()
         await expect(menuEntry(page, 'Edit')).toBeVisible()
       })
     }

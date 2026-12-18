@@ -24,6 +24,9 @@ import { useFixtureSettings } from '@/app/(product)/_lib/data/settings-providers
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import {
   inviteSeatHint,
+  isAssignableOrganizationRole,
+  isWorkspacePermission,
+  settleEach,
   toRosterModel,
   toSeatsModel,
   type WorkspacePermission,
@@ -37,7 +40,7 @@ import {
 } from '@/hooks/queries/invitations'
 import {
   useCancelInvitation,
-  useMemberRemovalImpact,
+  useMemberRemovalImpacts,
   useOrganizationDefaultMemberUsageLimit,
   useOrganizationMemberUsageLimit,
   useOrganizationRoster,
@@ -54,6 +57,16 @@ import { useOpenBillingPortal } from '@/hooks/queries/subscription'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
 export type SettingsRoster = OrganizationRoster
+
+/** A selected row's role or access change, for the selection's Change role and Change access. */
+export type SelectionChange =
+  | { key: string; kind: 'member'; userId: string }
+  | { key: string; kind: 'invitation'; invitationId: string }
+  | { key: string; kind: 'workspace-member'; userId: string; workspaceId: string }
+  | { key: string; kind: 'workspace-invitation'; invitationId: string; workspaceId: string }
+
+type WorkspaceMemberChange = Extract<SelectionChange, { kind: 'workspace-member' }>
+type SingleChange = Exclude<SelectionChange, WorkspaceMemberChange>
 
 /**
  * The viewer's standing and the roster's rows. The role comes from the viewer's own roster row and
@@ -78,6 +91,26 @@ export function useMembers(organization: PlatformOrganization) {
   const cancelInvitation = useCancelInvitation()
   const resendInvitation = useResendInvitation()
   const openMemberWorkspace = useOpenMemberWorkspace(organizationId)
+
+  /** One row's change, rejecting on failure; a value the row cannot hold changes nothing. */
+  const changeOne = (change: SingleChange, value: string): Promise<unknown> => {
+    if (change.kind === 'workspace-invitation')
+      return isWorkspacePermission(value)
+        ? updateInvitation.mutateAsync({
+            orgId: organizationId,
+            invitationId: change.invitationId,
+            grants: [{ workspaceId: change.workspaceId, permission: value }],
+          })
+        : Promise.resolve()
+    if (!isAssignableOrganizationRole(value)) return Promise.resolve()
+    return change.kind === 'member'
+      ? updateRole.mutateAsync({ orgId: organizationId, userId: change.userId, role: value })
+      : updateInvitation.mutateAsync({
+          orgId: organizationId,
+          invitationId: change.invitationId,
+          role: value,
+        })
+  }
 
   return {
     viewerId,
@@ -141,6 +174,47 @@ export function useMembers(organization: PlatformOrganization) {
           organizationId,
           updates: [{ userId, permissions }],
         }),
+      /**
+       * Gives every selected row `value` and resolves with the keys of the rows that kept their old
+       * one. A workspace's members change in one request, whose mutation reports its own failure;
+       * the other rows change a few at a time under one failure toast.
+       */
+      changeSelection: async (changes: readonly SelectionChange[], value: string) => {
+        const members = changes.filter(
+          (change): change is WorkspaceMemberChange => change.kind === 'workspace-member'
+        )
+        const singles = changes.filter(
+          (change): change is SingleChange => change.kind !== 'workspace-member'
+        )
+        const workspaces = [...new Set(members.map(({ workspaceId }) => workspaceId))]
+        const batches = await settleEach(workspaces, (workspaceId) =>
+          isWorkspacePermission(value)
+            ? updatePermissions.mutateAsync({
+                workspaceId,
+                organizationId,
+                updates: members.flatMap((member) =>
+                  member.workspaceId === workspaceId
+                    ? [{ userId: member.userId, permissions: value }]
+                    : []
+                ),
+              })
+            : Promise.resolve()
+        )
+        const rows = await settleEach(singles, (change) => changeOne(change, value))
+        if (rows.reason !== null) {
+          const subject = singles[0].kind === 'workspace-invitation' ? 'access' : 'the role'
+          toast.error(
+            singles.length === 1
+              ? `Couldn't change ${subject}`
+              : `Couldn't change ${subject} for ${rows.failed.length} of ${singles.length}`,
+            { description: rows.reason }
+          )
+        }
+        return [
+          ...members.filter(({ workspaceId }) => batches.failed.includes(workspaceId)),
+          ...rows.failed,
+        ].map(({ key }) => key)
+      },
       /** Rejects on failure, for the confirm that asked to show it. */
       removeFromWorkspace: (userId: string, workspaceId: string) =>
         removeFromWorkspace.mutateAsync({ userId, workspaceId, organizationId }),
@@ -187,25 +261,46 @@ function useLeaveOrganization(organization: PlatformOrganization) {
 }
 
 /**
- * The disclosure a removal needs and the removal itself. `checking` holds the confirm through any
- * refetch so the admin never consents to a stale list; a failed check cautions and still allows it.
+ * Removing members from the organization: the credentials they own that stop working, checked for
+ * every target before the confirm, then the removals a few at a time. `checking` holds the confirm
+ * through any refetch so the admin never consents to a stale list; a failed check cautions and
+ * still allows it. Removing yourself leaves.
  */
-export function useMemberRemoval(target: { userId: string; isSelf: boolean } | null) {
+export function useMemberRemoval<T extends { userId: string; isSelf: boolean }>(
+  targets: readonly T[] | null,
+  /** After a partial failure, the targets still to remove, so a retry sends only those. */
+  onRemaining: (targets: T[]) => void
+) {
   const organization = useOrganization()
   const leave = useLeaveOrganization(organization)
   const organizationId = organization.organization.id
-  const impact = useMemberRemovalImpact(organizationId, target?.userId, {
-    enabled: target !== null,
-  })
+  /** The targets whose removal has started: the removals' own invalidations never re-read it. */
+  const [removing, setRemoving] = useState<readonly T[] | null>(null)
+  const impact = useMemberRemovalImpacts(
+    organizationId,
+    (targets ?? []).map((target) => target.userId),
+    removing !== targets
+  )
   const remove = useRemoveMember()
   return {
     credentials: [...new Set(impact.data?.map((credential) => credential.displayName) ?? [])],
     checking: impact.isFetching,
     checkFailed: impact.isError,
+    /** Removes every target, then rejects naming how many could not be removed. */
     confirm: async () => {
-      if (!target) return
-      await remove.mutateAsync({ memberId: target.userId, orgId: organizationId })
-      if (target.isSelf) leave()
+      if (!targets?.length) return
+      setRemoving(targets)
+      const { failed, reason } = await settleEach(targets, (target) =>
+        remove.mutateAsync({ memberId: target.userId, orgId: organizationId })
+      )
+      if (targets.some((target) => target.isSelf && !failed.includes(target))) leave()
+      if (reason === null) return
+      onRemaining(failed)
+      throw new Error(
+        targets.length === 1
+          ? reason
+          : `Couldn't remove ${failed.length} of ${targets.length}. ${reason}`
+      )
     },
   }
 }

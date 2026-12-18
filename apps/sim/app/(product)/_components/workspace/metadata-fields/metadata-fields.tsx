@@ -50,7 +50,7 @@ export function MetadataFields({ label, fields, onFieldContextMenu }: MetadataFi
               )}
               {field.copyable && (
                 <span className={styles.action}>
-                  <CopyButton label={`Copy ${field.label.toLowerCase()}`} text={field.value} />
+                  <CopyButton label='Copy' text={field.value} />
                 </span>
               )}
             </dd>

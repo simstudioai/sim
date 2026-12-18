@@ -146,7 +146,8 @@ function VariableEntry({
       onToggle={onToggle}
       actions={
         <Button
-          label={`Delete ${variable.name || `variable ${index + 1}`}`}
+          label='Delete variable'
+          aria-label={`Delete ${variable.name || `variable ${index + 1}`}`}
           iconLeft='trash'
           size='sm'
           disabled={readOnly}

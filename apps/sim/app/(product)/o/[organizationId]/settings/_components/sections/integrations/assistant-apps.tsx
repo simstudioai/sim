@@ -181,7 +181,7 @@ function AccountActions({
         </Button>
       ))}
       <Menu
-        label={`${integrationName} integration actions`}
+        label='Integration actions'
         icon='I108'
         actions={[
           ...accounts.map((account) => ({

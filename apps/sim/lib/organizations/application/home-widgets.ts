@@ -4,6 +4,7 @@ import { addCalendarDays, zonedWallClockToUtc } from '@sim/utils/timezone'
 import type {
   HomeWidgetAccount,
   OrganizationHomeCalendar,
+  OrganizationHomeCalendars,
   OrganizationHomeEmail,
 } from '@/lib/api/contracts/organization-home'
 import {
@@ -36,9 +37,12 @@ import {
   type GmailThreadCursor,
   gmailThreadsStillNeeded,
   type HomeCalendarEvent,
+  type HomeCalendarOption,
   type HomeCalendarWindow,
   type HomeEmailThread,
   HomeProviderReadError,
+  listGoogleCalendars,
+  listOutlookCalendars,
   readGmailThreads,
   readGoogleCalendarDay,
   readMoreGmailThreads,
@@ -64,6 +68,12 @@ export const organizationHomeOperations = {
   }),
   readCalendar: defineOrganizationOperation({
     id: 'organization_home.calendar.read',
+    minimumRole: 'member',
+    principalKinds: ['session'],
+    capability: 'integrations.manage',
+  }),
+  listCalendars: defineOrganizationOperation({
+    id: 'organization_home.calendars.list',
     minimumRole: 'member',
     principalKinds: ['session'],
     capability: 'integrations.manage',
@@ -116,8 +126,9 @@ type ViewerAccountReader<T> = (accessToken: string, account: ViewerAccountRead) 
 
 /**
  * Reads the viewer's own accounts for a widget. The account list is scoped to the acting user's
- * enrollments and no input names a credential, so a request cannot reach another member's grant;
- * each one then proves a verified owner and a live binding again before its token is resolved.
+ * enrollments and no input chooses which accounts are read, so a request cannot reach another
+ * member's grant; each one then proves a verified owner and a live binding again before its token
+ * is resolved.
  */
 async function readViewerAccounts<T>(
   context: OrganizationMembershipContext,
@@ -291,21 +302,57 @@ function dayWindow(date: string, timeZone: string): HomeCalendarWindow {
   }
 }
 
-/** One day of the viewer's meetings across the calendar accounts they connected. */
+/**
+ * Reads the picked calendar, or the primary one when the account no longer has the pick (the
+ * provider's 404 for a calendar it unsubscribed from or lost), so a gone pick never fails the day.
+ */
+async function readPickedCalendar(
+  calendarId: string | undefined,
+  read: (calendarId?: string) => Promise<HomeCalendarEvent[]>
+): Promise<HomeCalendarEvent[]> {
+  if (calendarId === undefined) return read()
+  try {
+    return await read(calendarId)
+  } catch (error) {
+    if (error instanceof HomeProviderReadError && error.httpStatus === 404) return read()
+    throw error
+  }
+}
+
+/**
+ * One day of the viewer's meetings across the calendar accounts they connected. `calendars` names
+ * the calendar picked for an account by its credential; it only chooses among that account's own
+ * calendars, and an id naming an account outside the read is never looked at.
+ */
 export const readOrganizationHomeCalendar = defineOrganizationAccountsUseCase({
   operation: organizationHomeOperations.readCalendar,
   async execute({
     input,
     context,
   }: {
-    input: { organizationId: string; date: string; timeZone: string }
+    input: {
+      organizationId: string
+      date: string
+      timeZone: string
+      calendars?: Record<string, string>
+    }
     context: OrganizationMembershipContext
   }): Promise<OrganizationHomeCalendar> {
     const signal = AbortSignal.timeout(READ_TIMEOUT_MS)
     const window = dayWindow(input.date, input.timeZone)
+    const pick = ({ credentialId }: ViewerAccountRead) =>
+      input.calendars && Object.hasOwn(input.calendars, credentialId)
+        ? input.calendars[credentialId]
+        : undefined
     const { accounts, rows } = await readViewerAccounts<HomeCalendarEvent>(context, {
-      'google-calendar': (accessToken) => readGoogleCalendarDay({ accessToken, signal, window }),
-      outlook: (accessToken) => readOutlookCalendarDay({ accessToken, signal, window }),
+      'google-calendar': (accessToken, account) =>
+        readPickedCalendar(pick(account), (calendarId) =>
+          readGoogleCalendarDay({ accessToken, signal, window, calendarId })
+        ),
+      outlook: (accessToken, account) =>
+        readPickedCalendar(pick(account), (calendarId) =>
+          readOutlookCalendarDay({ accessToken, signal, window, calendarId })
+        ),
     })
     return {
       accounts,
@@ -314,5 +361,18 @@ export const readOrganizationHomeCalendar = defineOrganizationAccountsUseCase({
         .sort((left, right) => compareStrings(left.startAt, right.startAt))
         .slice(0, HOME_CALENDAR_EVENT_LIMIT),
     }
+  },
+})
+
+/** Each connected calendar account's calendars, for Change calendar to offer. */
+export const listOrganizationHomeCalendars = defineOrganizationAccountsUseCase({
+  operation: organizationHomeOperations.listCalendars,
+  async execute({ context }): Promise<OrganizationHomeCalendars> {
+    const signal = AbortSignal.timeout(READ_TIMEOUT_MS)
+    const { accounts, rows } = await readViewerAccounts<HomeCalendarOption>(context, {
+      'google-calendar': (accessToken) => listGoogleCalendars({ accessToken, signal }),
+      outlook: (accessToken) => listOutlookCalendars({ accessToken, signal }),
+    })
+    return { accounts, calendars: rows }
   },
 })

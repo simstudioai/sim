@@ -85,7 +85,7 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
                 />
                 <Menu
                   icon='I108'
-                  label={`${botName(bot)} actions`}
+                  label='Connection actions'
                   actions={[
                     {
                       id: 'connect',

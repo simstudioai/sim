@@ -170,7 +170,7 @@ export function Versions({
       },
       action: (
         <Menu
-          label={`Actions for v${version.version}`}
+          label='Version actions'
           icon='I108'
           align='end'
           triggerSize='sm'

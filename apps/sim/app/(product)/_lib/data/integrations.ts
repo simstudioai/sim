@@ -15,7 +15,6 @@ import {
   toOrganizationIntegrations,
   toToolPermissions,
 } from '@/app/(product)/_lib/data/integrations-model'
-import { connectWorkspaceParams } from '@/app/(product)/_lib/integrations/connect-navigation'
 import type {
   OrganizationIntegration,
   ToolPermissionChange,
@@ -83,8 +82,14 @@ export function useIntegrationActions(organizationId: string, options?: { enable
     pending: connecting || disconnect.isPending || removeSaved.isPending,
     savedConnection,
     closeSavedConnection: () => setSavedConnection(null),
-    connect: (target: NonNullable<OrganizationIntegration['connectionTarget']>) => {
+    /** `loginHintCredentialId` is one of the viewer's accounts on the same sign-in, to sign in as. */
+    connect: (
+      target: NonNullable<OrganizationIntegration['connectionTarget']>,
+      loginHintCredentialId?: string
+    ) => {
       if ('savedProviderId' in target) setSavedConnection({ providerId: target.savedProviderId })
+      else if ('optionId' in target)
+        connect.mutate({ organizationId, ...target, loginHintCredentialId }, { onError })
       else connect.mutate({ organizationId, ...target }, { onError })
     },
     reconnect: (credentialId: string) => {
@@ -137,21 +142,13 @@ export function defaultIntegrationPaths(organizationId: string) {
   return { index: routes.connect, memberSecrets: routes.memberSecrets }
 }
 
-/**
- * The page's URL state: the account a detail page opens, and the workspace every tab lists within.
- * Choosing a workspace reloads the server's verdict on which apps that workspace may use.
- */
+/** The page's URL state: the account a detail page opens. */
 export function useIntegrationsView() {
   const [{ account }, setParams] = useQueryStates(integrationViewParsers)
-  const [, setWorkspace] = useQueryStates(connectWorkspaceParams, {
-    history: 'push',
-    shallow: false,
-  })
   return {
     account,
     clearAccount: () => void setParams({ account: null, tools: null }),
     serialize: serializeIntegrationView,
-    chooseWorkspace: (workspace: string) => void setWorkspace({ workspace }),
   }
 }
 

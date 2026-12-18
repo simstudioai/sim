@@ -23,7 +23,7 @@ export const glyphs = {
           vectorEffect='non-scaling-stroke'
           fill='none'
           stroke='var(--color-plot-neutral)'
-          strokeWidth='var(--stroke-icon)'
+          strokeWidth='var(--stroke-border)'
           strokeLinecap='round'
           strokeLinejoin='round'
         />
@@ -41,7 +41,7 @@ export const glyphs = {
           vectorEffect='non-scaling-stroke'
           fill='none'
           stroke='var(--color-plot-neutral)'
-          strokeWidth='var(--stroke-icon)'
+          strokeWidth='var(--stroke-border)'
           strokeLinecap='round'
         />
       </>
@@ -304,7 +304,7 @@ export const glyphs = {
           vectorEffect='non-scaling-stroke'
           fill='none'
           stroke='var(--color-plot-neutral)'
-          strokeWidth='var(--stroke-icon)'
+          strokeWidth='var(--stroke-border)'
           strokeLinecap='round'
           strokeLinejoin='round'
         />
@@ -541,7 +541,7 @@ export const glyphs = {
   I105: {
     label: 'x',
     viewBox: '-2 -2 24 24',
-    draw: (): ReactNode => <path d='M15.25 4.75L4.75 15.25 M4.75 4.75L15.25 15.25' />,
+    draw: (): ReactNode => <path d='M18.4 1.6L1.6 18.4 M1.6 1.6L18.4 18.4' />,
   },
   I106: {
     label: 'bell',

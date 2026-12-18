@@ -82,9 +82,7 @@ function render(apps: readonly AppSummary[], integrations: OrganizationIntegrati
           integrations={integrations}
           workspaceApps={apps}
           workspaceCredentials={[]}
-          secrets={null}
           integrationHref={(id) => `/o/org/connect/${id}`}
-          secretsHref='/o/org/connect/secrets'
         />
       </NuqsTestingAdapter>
     )

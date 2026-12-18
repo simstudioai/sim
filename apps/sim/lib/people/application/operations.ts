@@ -41,6 +41,13 @@ export const peopleOperations = {
     ...session,
   }),
   // permission-group-exempt: the application enforces organization.member_directory for ordinary members.
+  graph: defineOrganizationOperation({
+    id: 'organization.people.graph',
+    minimumRole: 'member',
+    capability: 'none',
+    ...session,
+  }),
+  // permission-group-exempt: the application enforces organization.member_directory for ordinary members.
   get: defineOrganizationOperation({
     id: 'organization.people.get',
     minimumRole: 'member',

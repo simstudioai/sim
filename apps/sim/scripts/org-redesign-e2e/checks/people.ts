@@ -66,39 +66,45 @@ export async function peoplePhaseChecks() {
     })
   })
   await check(
-    'a member reads that an organization admin connects the directory, and no name',
+    'a member sees the whole organization as one chart, opening on themself',
     async () => {
       await withSession(MEMBER, async (session) => {
         const { page } = session
         await page.goto(url(org.people))
         await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible()
-        await expect(page.getByText(/organization admin/i).first()).toBeVisible()
-        await session.settle()
-        await expect(page.getByText(ADMIN.name, { exact: true })).toHaveCount(0)
-        await expect(page.getByRole('button', { name: 'Directory sync' })).toHaveCount(0)
-        await expect(page.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0)
-        await expect(page.getByRole('button', { name: 'Connect Okta' })).toHaveCount(0)
+        const chart = page.getByRole('region', { name: 'Org chart' })
+        await expect(chart).toBeVisible()
+        await expect(
+          chart.locator('button[aria-current="true"]', { hasText: MEMBER.name })
+        ).toBeVisible()
+        await expect(
+          page
+            .getByRole('complementary', { name: 'Person details' })
+            .getByRole('heading', { name: MEMBER.name })
+        ).toBeVisible()
+        await expect(page.getByRole('navigation', { name: 'Reporting path' })).toHaveCount(0)
       })
     }
   )
-  await check('an admin can set up provisioning from the empty state', async () => {
-    await withSession(ADMIN, async ({ page }) => {
-      await page.goto(url(org.people))
-      await expect(page.getByRole('link', { name: 'Set up provisioning' })).toBeVisible()
-    })
-  })
-  await check('search finds a person and moves the chart to them', async () => {
+  await check('search finds a person and Enter focuses the chart on them', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await page.goto(url(org.people))
+      // Arriving names the member themself, so Enter must name someone else.
+      await expect(page).toHaveURL(/[?&]focus=/)
+      const arrived = page.url()
       const search = page.getByRole('searchbox', { name: 'Search people' })
       await search.fill(ADMIN.name)
-      await page
-        .getByRole('table', { name: 'Matching people' })
-        .getByText(ADMIN.name, { exact: true })
-        .first()
-        .click()
-      await expect(page).toHaveURL(/[?&]focus=/)
+      await expect(
+        page.getByRole('status').filter({ hasText: /^\d[\d,]* (person|people)$/ })
+      ).toBeVisible()
+      await search.press('Enter')
+      await expect(page).not.toHaveURL(arrived)
       await expect(search).toHaveValue('')
+      await expect(
+        page
+          .getByRole('region', { name: 'Org chart' })
+          .locator('button[aria-current="true"]', { hasText: ADMIN.name })
+      ).toBeVisible()
     })
   })
   await walkPeopleRoutes()

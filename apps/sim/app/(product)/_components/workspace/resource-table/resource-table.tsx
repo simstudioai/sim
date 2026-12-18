@@ -209,7 +209,7 @@ export function ResourceTable({
           ],
       menu: rowActions
         ? {
-            label: `Actions for ${rowLabel}`,
+            label: 'Actions',
             actions: () => rowActions(row),
             onOpenChange: (open) => {
               if (open && selection && !selection.selected.has(row.id)) selection.replace([row.id])
@@ -243,14 +243,8 @@ export function ResourceTable({
         title={label}
         titleHidden
         empty={pending ? '' : empty}
-        toolbar={
-          search || trail ? (
-            <div className={styles.leading} data-trail={trail ? '' : undefined}>
-              {search && <div className={styles.search}>{search}</div>}
-              {trail && <div className={styles.trail}>{trail}</div>}
-            </div>
-          ) : undefined
-        }
+        search={search}
+        trail={trail}
         toolbarEnd={controls}
         rowActions={Boolean(rowActions)}
         columns={tableColumns}

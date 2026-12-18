@@ -157,11 +157,7 @@ export function Input({
       <ButtonSlot.Provider value={NESTED}>
         {viewOnly ? (
           <span className={styles.copyAction}>
-            <CopyButton
-              label={`Copy ${label}`}
-              text={value ?? defaultValue ?? ''}
-              disabled={disabled}
-            />
+            <CopyButton label='Copy' text={value ?? defaultValue ?? ''} disabled={disabled} />
           </span>
         ) : (
           trailing && <span className={styles.trailing}>{trailing}</span>
@@ -224,11 +220,7 @@ export function TextArea({
       {viewOnly && (
         <ButtonSlot.Provider value={NESTED}>
           <span className={styles.copyAction}>
-            <CopyButton
-              label={`Copy ${label}`}
-              text={value ?? defaultValue ?? ''}
-              disabled={disabled}
-            />
+            <CopyButton label='Copy' text={value ?? defaultValue ?? ''} disabled={disabled} />
           </span>
         </ButtonSlot.Provider>
       )}

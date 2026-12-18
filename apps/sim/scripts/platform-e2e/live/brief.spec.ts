@@ -3,6 +3,7 @@ import { generateId } from '@sim/utils/id'
 import { adminEmail, requireEnv, signIn, signInAsAdmin } from '@/scripts/platform-e2e/live/session'
 import { withLiveDatabase } from '@/scripts/platform-e2e/live/support/database'
 import { liveRoute } from '@/scripts/platform-e2e/routes'
+import { rowActions } from '@/scripts/platform-e2e/row-actions'
 import { test } from '@/scripts/platform-e2e/test'
 
 /**
@@ -262,21 +263,18 @@ test.describe('Sidebar (L103–250)', () => {
     page,
   }) => {
     await open(page, liveRoute('/home'))
-    await sidebar(page).getByRole('button', { name: 'Actions for Operations' }).click()
-    await expectMenu(page, 'Actions for Operations', [
-      'Pin',
-      'Rename',
-      'Copy link',
-      'Open in new tab',
-    ])
+    await rowActions(sidebar(page).getByRole('link', { name: 'Operations', exact: true })).click()
+    await expectMenu(page, 'Actions', ['Pin', 'Rename', 'Copy link', 'Open in new tab'])
   })
 
   test('L111, L123, L189–195: a chat row offers its six actions and archives, never deletes', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
-    await sidebar(page).getByRole('button', { name: 'Actions for Quarterly review' }).click()
-    await expectMenu(page, 'Actions for Quarterly review', [
+    await rowActions(
+      sidebar(page).getByRole('link', { name: 'Quarterly review', exact: true })
+    ).click()
+    await expectMenu(page, 'Actions', [
       'Pin',
       'Rename',
       'Mark unread',
@@ -305,8 +303,8 @@ test.describe('Sidebar (L103–250)', () => {
     for (const [trigger, menu] of [
       [sidebar(page).getByRole('button', { name: 'Help' }), 'Help'],
       [
-        sidebar(page).getByRole('button', { name: 'Actions for Quarterly review' }),
-        'Actions for Quarterly review',
+        rowActions(sidebar(page).getByRole('link', { name: 'Quarterly review', exact: true })),
+        'Actions',
       ],
       [main(page).getByRole('button', { name: 'Customize Home' }), 'Customize Home'],
     ] as const) {
@@ -512,8 +510,11 @@ test.describe('Home (L251–352)', () => {
 
   test('L323: a widget menu says "Hide calendar"', async ({ page }) => {
     await open(page, liveRoute('/home'))
-    await main(page).getByRole('button', { name: 'Calendar options' }).click()
-    await expectMenu(page, 'Calendar options', ['Hide calendar'])
+    await main(page)
+      .getByRole('region', { name: 'Calendar', exact: true })
+      .getByRole('button', { name: 'Calendar actions' })
+      .click()
+    await expectMenu(page, 'Calendar actions', ['Hide calendar'])
   })
 
   test('L331: the connect screen is a bordered box in its widget, centered, with border-shadow buttons', async ({
@@ -565,8 +566,12 @@ test.describe('Connect (L353–492)', () => {
     const control = await token(page, '--size-control')
     const barTop = search.y + search.height / 2 - control / 2
     near(barTop - (tabs.y + tabs.height), await token(page, '--gap-icon'), 'control bar')
-    const connected = await box(main(page).getByRole('region', { name: 'Connected', exact: true }))
-    near(connected.y - (barTop + control), await token(page, '--gap-section'), 'first section')
+    const first = await box(
+      main(page)
+        .getByRole('region', { name: /^(Connected|Available)$/ })
+        .first()
+    )
+    near(first.y - (barTop + control), await token(page, '--gap-section'), 'first section')
   })
 
   test('L365: the tabs are buttons in a scroll area, with no arrows', async ({ page }) => {
@@ -576,13 +581,11 @@ test.describe('Connect (L353–492)', () => {
     await expect(tabs.getByRole('button')).toHaveCount(0)
   })
 
-  test('L377, L387–391: sections list apps in two columns, and an empty one says so', async ({
+  test('L377, L387–391: sections list apps in two columns, and Connected waits for a connection', async ({
     page,
   }) => {
     await open(page, liveRoute('/connect'))
-    await expect(main(page).getByRole('region', { name: 'Connected', exact: true })).toContainText(
-      'No connected apps yet'
-    )
+    await expect(main(page).getByRole('region', { name: 'Connected', exact: true })).toHaveCount(0)
     const items = main(page)
       .getByRole('region', { name: 'Available', exact: true })
       .getByRole('listitem')
@@ -670,8 +673,11 @@ test.describe('Connect (L353–492)', () => {
       'Access',
       'Permissions',
     ])
-    await expect(main(page).getByRole('textbox', { name: 'Credential ID' })).not.toBeEditable()
-    await expect(main(page).getByRole('button', { name: 'Copy Credential ID' })).toBeVisible()
+    const credentialId = main(page).getByRole('textbox', { name: 'Credential ID' })
+    await expect(credentialId).not.toBeEditable()
+    await expect(
+      credentialId.locator('..').getByRole('button', { name: 'Copy', exact: true })
+    ).toBeVisible()
     await tabs.getByRole('tab', { name: 'Access' }).click()
     await expect(main(page).getByRole('table')).toBeVisible()
     await expect(main(page).getByRole('searchbox')).toBeVisible()
@@ -699,13 +705,13 @@ test.describe('Connect (L353–492)', () => {
     expect(await css(exportButton, 'cursor')).toBe('not-allowed')
   })
 
-  test('L471, L473, L483–485: MCPs connect here, and Credentials creates a secret in a modal', async ({
+  test('L471, L473, L483–485: MCPs connect here, and Credentials creates a credential in a modal', async ({
     page,
   }) => {
     await open(page, liveRoute('/connect?tab=mcps'))
     await expect(main(page).getByRole('button', { name: 'Connect MCP' })).toBeVisible()
     await page.goto(liveRoute('/connect?tab=credentials'))
-    await main(page).getByRole('button', { name: 'Create secret' }).click()
+    await main(page).getByRole('button', { name: 'Create credential' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
   })
 

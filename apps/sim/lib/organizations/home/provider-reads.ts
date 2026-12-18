@@ -7,6 +7,8 @@ import { hasRateLimitEvidence } from '@/lib/knowledge/documents/utils'
 import {
   HOME_CALENDAR_ATTENDEE_LIMIT,
   HOME_CALENDAR_EVENT_LIMIT,
+  HOME_CALENDAR_ID_LIMIT,
+  HOME_CALENDAR_LIST_LIMIT,
   HOME_EMAIL_THREAD_LIMIT,
   HOME_TEXT_LIMITS,
 } from '@/lib/organizations/home/limits'
@@ -19,8 +21,10 @@ import {
 import { gmailGetThreadV2Tool } from '@/tools/gmail/get_thread'
 import { gmailListThreadsV2Tool } from '@/tools/gmail/list_threads'
 import { listV2Tool as googleCalendarListTool } from '@/tools/google_calendar/list'
+import { listCalendarsV2Tool as googleCalendarListCalendarsTool } from '@/tools/google_calendar/list_calendars'
 import { outlookCalendarListEventsTool } from '@/tools/outlook/calendar_list_events'
 import { flattenGraphEvent } from '@/tools/outlook/calendar-utils'
+import { outlookListCalendarsTool } from '@/tools/outlook/list_calendars'
 import { outlookReadTool } from '@/tools/outlook/read'
 import type { CleanedOutlookEvent, GraphEvent } from '@/tools/outlook/types'
 import type { ToolConfig } from '@/tools/types'
@@ -88,6 +92,14 @@ export interface HomeCalendarEvent {
 export interface HomeCalendarWindow {
   startAt: string
   endAt: string
+}
+
+/** One calendar an account can read events on, as Change calendar lists it. */
+export interface HomeCalendarOption {
+  id: string
+  name: string
+  /** The account's own calendar, which Home reads until the member picks another. */
+  primary: boolean
 }
 
 interface ProviderReadInput {
@@ -364,19 +376,70 @@ function attendees(people: readonly (string | null | undefined)[]) {
 
 interface CalendarReadInput extends ProviderReadInput {
   window: HomeCalendarWindow
+  /** The calendar the member picked for this account; absent, its primary one is read. */
+  calendarId?: string
 }
 
-/** One day of the member's primary Google calendar, with recurring events expanded. */
+/** Primary first, then in the provider's own order, which is the order its calendar app lists. */
+function calendarOptions(
+  calendars: readonly { id: string | null; name: string | null; primary: boolean }[]
+): HomeCalendarOption[] {
+  return calendars
+    .flatMap(({ id, name, primary }) =>
+      id && id.length <= HOME_CALENDAR_ID_LIMIT
+        ? [{ id, name: bounded(name, HOME_TEXT_LIMITS.title) || 'Untitled calendar', primary }]
+        : []
+    )
+    .sort((left, right) => Number(right.primary) - Number(left.primary))
+    .slice(0, HOME_CALENDAR_LIST_LIMIT)
+}
+
+/** The Google calendars the member can read events on; hidden ones stay out, as in Google Calendar. */
+export async function listGoogleCalendars({
+  accessToken,
+  signal,
+}: ProviderReadInput): Promise<HomeCalendarOption[]> {
+  const { output } = await runTool(
+    googleCalendarListCalendarsTool,
+    { accessToken, minAccessRole: 'reader', maxResults: HOME_CALENDAR_LIST_LIMIT },
+    signal
+  )
+  return calendarOptions(
+    output.calendars.map((calendar) => ({
+      id: calendar.id,
+      name: calendar.summary,
+      primary: calendar.primary === true,
+    }))
+  )
+}
+
+/** The mailbox's Outlook calendars, its default one first. */
+export async function listOutlookCalendars({
+  accessToken,
+  signal,
+}: ProviderReadInput): Promise<HomeCalendarOption[]> {
+  const { output } = await runTool(outlookListCalendarsTool, { accessToken }, signal)
+  return calendarOptions(
+    output.results.map((calendar) => ({
+      id: calendar.id,
+      name: calendar.name,
+      primary: calendar.isDefaultCalendar === true,
+    }))
+  )
+}
+
+/** One day of the member's picked Google calendar, or their primary one, with recurrences expanded. */
 export async function readGoogleCalendarDay({
   accessToken,
   signal,
   window,
+  calendarId = 'primary',
 }: CalendarReadInput): Promise<HomeCalendarEvent[]> {
   const { output } = await runTool(
     googleCalendarListTool,
     {
       accessToken,
-      calendarId: 'primary',
+      calendarId,
       timeMin: window.startAt,
       timeMax: window.endAt,
       maxResults: HOME_CALENDAR_EVENT_LIMIT,
@@ -411,16 +474,18 @@ function graphInstant(value: CleanedOutlookEvent['start']) {
   return value?.timeZone === 'UTC' && value.dateTime ? isoOrNull(`${value.dateTime}Z`) : null
 }
 
-/** One day of the mailbox's default Outlook calendar, with cancelled occurrences removed. */
+/** One day of the mailbox's picked or default Outlook calendar, cancelled occurrences removed. */
 export async function readOutlookCalendarDay({
   accessToken,
   signal,
   window,
+  calendarId,
 }: CalendarReadInput): Promise<HomeCalendarEvent[]> {
   const response = await requestTool(
     outlookCalendarListEventsTool,
     {
       accessToken,
+      calendarId,
       startDateTime: window.startAt,
       endDateTime: window.endAt,
       maxResults: HOME_CALENDAR_EVENT_LIMIT,

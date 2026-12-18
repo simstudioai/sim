@@ -257,7 +257,8 @@ export function SelectorCombobox({
                   actions={
                     interactive && (
                       <Button
-                        label={`Remove ${selectedLabels[id]}`}
+                        label='Remove'
+                        aria-label={`Remove ${selectedLabels[id]}`}
                         iconLeft='I105'
                         size='sm'
                         onClick={() =>

@@ -78,6 +78,16 @@ function staticParams(
   return value ?? {}
 }
 
+/** A login hint has already chosen the account, so the provider's account chooser would only ask again. */
+function withoutAccountChooser(prompt: string | undefined): string | undefined {
+  return (
+    prompt
+      ?.split(' ')
+      .filter((value) => value !== 'select_account')
+      .join(' ') || undefined
+  )
+}
+
 async function resolveOAuthEndpoints(
   connector: ConnectorProviderConfig,
   providerName: string
@@ -269,7 +279,8 @@ export function createStandardOAuthCredentialGroupProviderAdapter(
       return {
         redirectUri,
         ...(codeVerifier ? { codeVerifier } : {}),
-        buildAuthorizationUrl: async ({ state, nonce }) => {
+        buildAuthorizationUrl: async ({ state, nonce, loginHint }) => {
+          const prompt = managed.prompt ?? current.connector.prompt
           const authorizationUrl = await createAuthorizationURL({
             id: current.connector.providerId,
             options: {
@@ -282,7 +293,8 @@ export function createStandardOAuthCredentialGroupProviderAdapter(
             ...(codeVerifier ? { codeVerifier } : {}),
             scopes: current.requestedScopes,
             redirectURI: redirectUri,
-            prompt: managed.prompt ?? current.connector.prompt,
+            prompt: loginHint ? withoutAccountChooser(prompt) : prompt,
+            loginHint,
             accessType: current.connector.accessType,
             responseType: current.connector.responseType,
             responseMode: current.connector.responseMode,

@@ -3,6 +3,7 @@
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { formatQuotedNameList } from '@sim/utils/string'
 import { useMemberRemoval } from '@/app/(product)/_lib/data/members'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/members.module.css'
 
 const MAX_LISTED_CREDENTIALS = 3
@@ -13,8 +14,11 @@ export type RemovalTarget =
   | { userId: string; isSelf: false; name: string; isExternal: boolean }
 
 interface RemoveMemberModalProps {
-  target: RemovalTarget | null
+  /** One member, yourself leaving, or several members selected together. */
+  targets: readonly RemovalTarget[] | null
   onClose: () => void
+  /** After a partial failure, the members still to remove: the confirm stays open on them. */
+  onRemaining: (targets: RemovalTarget[]) => void
 }
 
 function describeImpact(
@@ -31,7 +35,14 @@ function describeImpact(
   return `${subject} ${who} (${formatQuotedNameList([...credentials], MAX_LISTED_CREDENTIALS)}) will stop working in organization workspaces until another member reconnects ${pronoun}.`
 }
 
-function removalCopy(target: RemovalTarget | null) {
+function removalCopy(targets: readonly RemovalTarget[] | null) {
+  if (targets && targets.length > 1)
+    return {
+      title: `Remove ${plural(targets.length, 'person', 'people')}`,
+      confirmLabel: 'Remove',
+      body: 'They lose access to everything in this organization',
+    }
+  const target = targets?.[0]
   if (target?.isSelf)
     return {
       title: 'Leave organization',
@@ -52,18 +63,19 @@ function removalCopy(target: RemovalTarget | null) {
 }
 
 /** Removal discloses what stops working first, holding the confirm until that check has answered. */
-export function RemoveMemberModal({ target, onClose }: RemoveMemberModalProps) {
-  const removal = useMemberRemoval(target)
-  const copy = removalCopy(target)
-  const impact = describeImpact(target?.isSelf ?? false, removal.credentials, removal.checkFailed)
+export function RemoveMemberModal({ targets, onClose, onRemaining }: RemoveMemberModalProps) {
+  const removal = useMemberRemoval(targets, onRemaining)
+  const copy = removalCopy(targets)
+  const leaving = targets?.length === 1 && targets[0].isSelf
+  const impact = describeImpact(leaving, removal.credentials, removal.checkFailed)
   return (
     <AlertDialog
-      target={target}
+      target={targets}
       onClose={onClose}
       title={copy.title}
       description={copy.body}
       confirmLabel={copy.confirmLabel}
-      pendingLabel={target?.isSelf ? 'Leaving…' : 'Removing…'}
+      pendingLabel={leaving ? 'Leaving…' : 'Removing…'}
       confirmDisabled={removal.checking}
       onConfirm={removal.confirm}
     >

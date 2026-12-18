@@ -47,7 +47,7 @@ async function offered(canEdit: boolean) {
       <BaseTagsModal open onOpenChange={() => undefined} knowledgeBaseId='kb' canEdit={canEdit} />
     )
   )
-  const trigger = document.querySelector<HTMLButtonElement>('button[aria-label="Region options"]')
+  const trigger = document.querySelector<HTMLButtonElement>('button[aria-label="Tag actions"]')
   await act(async () => {
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
       trigger?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))

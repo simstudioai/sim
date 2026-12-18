@@ -388,15 +388,20 @@ export async function integrationChecks() {
   })
 
   section('3 Generic Secrets')
-  await check('member mode opens the personal editor and keeps q on the way back', async () => {
+  await check('Credentials lists no Generic Secrets row', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await page.goto(url(`${org.connect}?tab=credentials&q=secret`))
-      const row = page
-        .getByRole('region', { name: 'Personal', exact: true })
-        .getByRole('link')
-        .filter({ hasText: /Secrets/ })
-      await expect(row).toBeVisible()
-      await row.click()
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('link')
+          .filter({ hasText: /Generic Secrets/ })
+      ).toHaveCount(0)
+    })
+  })
+  await check('member mode opens the personal editor and keeps q on the way back', async () => {
+    await withSession(MEMBER, async ({ page }) => {
+      await page.goto(url(`${org.memberSecrets}?q=secret`))
       await expect(page).toHaveURL(
         (address) =>
           address.pathname === org.memberSecrets && address.searchParams.get('q') === 'secret'
@@ -412,14 +417,7 @@ export async function integrationChecks() {
   await check('organization mode lists a read-only view under the organization', async () => {
     await sql`update organization_secret_source set mode = 'organization' where organization_id = ${ORGANIZATION_ID}`
     await withSession(MEMBER, async ({ page }) => {
-      await page.goto(url(`${org.connect}?tab=credentials&q=secret`))
-      // The chosen workspace's own Secrets lists under Shared too; this is the organization's.
-      const row = page
-        .getByRole('region', { name: 'Shared', exact: true })
-        .getByRole('link')
-        .filter({ hasText: /Generic Secrets/ })
-      await expect(row).toBeVisible()
-      await row.click()
+      await page.goto(url(org.integration('generic-secrets')))
       await expect(page).toHaveURL(
         (address) => address.pathname === org.integration('generic-secrets')
       )

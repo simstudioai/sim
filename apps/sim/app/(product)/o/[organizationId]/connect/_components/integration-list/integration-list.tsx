@@ -1,9 +1,5 @@
-import type { FilterScope } from '@/app/(product)/_components/filter-menu/filter-menu'
 import type { AppSummary } from '@/app/(product)/_lib/integrations/connect-model'
-import type {
-  GenericSecrets,
-  OrganizationIntegration,
-} from '@/app/(product)/_lib/shared/integrations'
+import type { OrganizationIntegration } from '@/app/(product)/_lib/shared/integrations'
 import {
   ConnectDirectory,
   type LiveTab,
@@ -16,32 +12,28 @@ interface IntegrationListProps {
    * connects for Search lists once, counting both kinds of credential.
    */
   workspaceApps: readonly AppSummary[]
-  /** The workspace's secrets and pasted-secret credentials, for the Credentials tab. */
-  workspaceCredentials: readonly AppSummary[]
-  secrets: GenericSecrets | null
+  /**
+   * The workspace's credentials, each tied to an app or standalone, for the Credentials tab; absent
+   * until they have been read.
+   */
+  workspaceCredentials?: readonly AppSummary[]
   integrationHref: (id: string) => string
-  secretsHref: string
   /** The workspace's skills. */
   skills?: LiveTab
   /** The workspace's custom MCP servers. */
   mcps?: LiveTab
   /** Opens the dialog that creates a workspace secret from the Credentials tab. */
   onCreateSecret?: () => void
-  /** The workspace every tab lists within, a submenu of the filter. */
-  scope?: FilterScope
 }
 
 export function IntegrationList({
   integrations,
   workspaceApps,
   workspaceCredentials,
-  secrets,
   integrationHref,
-  secretsHref,
   skills,
   mcps,
   onCreateSecret,
-  scope,
 }: IntegrationListProps) {
   const workspaceById = new Map(workspaceApps.map((app) => [app.id, app]))
   const memberApps: AppSummary[] = integrations.map((item) => {
@@ -66,30 +58,13 @@ export function IntegrationList({
   })
   const memberIds = new Set(integrations.map((item) => item.id))
   const apps = [...memberApps, ...workspaceApps.filter((app) => !memberIds.has(app.id))]
-  const credentials: AppSummary[] = [
-    ...(secrets
-      ? [
-          {
-            id: 'generic-secrets',
-            href: secretsHref,
-            name: secrets.name,
-            description: secrets.description,
-            category: 'Credentials',
-            scope: secrets.mode === 'organization' ? ('shared' as const) : ('personal' as const),
-            connected: secrets.mode === 'organization',
-          },
-        ]
-      : []),
-    ...workspaceCredentials,
-  ]
   return (
     <ConnectDirectory
       apps={apps}
-      credentials={credentials}
+      credentials={workspaceCredentials}
       skills={skills}
       mcps={mcps}
       onCreateSecret={onCreateSecret}
-      scope={scope}
     />
   )
 }

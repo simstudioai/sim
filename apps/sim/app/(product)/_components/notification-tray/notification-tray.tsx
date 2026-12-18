@@ -3,7 +3,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { useFeedbackExpiry } from '@sim/emcn/feedback/use-feedback-expiry'
-import { Icon } from '@sim/emcn/icon'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotificationsProvider } from '@sim/emcn/status'
 import { generateId } from '@sim/utils/id'
@@ -13,10 +12,9 @@ import { createFailureSink } from '@/app/(product)/_components/notification-tray
 import styles from '@/app/(product)/_components/notification-tray/notification-tray.module.css'
 import { useTrayLift } from '@/app/(product)/_components/notification-tray/tray-clearance'
 import type { ShellNotice } from '@/app/(product)/_lib/data/models/shell'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 type Notice = Omit<ShellNotice, 'href'> & {
-  /** An `error` notice sets its mark in the destructive ink, as a failed read or action reads. */
-  variant?: 'success' | 'error'
   onAction?: () => void
   /**
    * Runs when the reader closes the notice or takes its action, as the legacy toaster does, so a
@@ -25,12 +23,9 @@ type Notice = Omit<ShellNotice, 'href'> & {
   onUserDismiss?: () => void
 }
 
-/** What a view raises. The icon follows from the variant unless the notice names its own. */
-type NoticeInput = Omit<Notice, 'icon'> & { icon?: Notice['icon'] }
-
 /** Where a view's notices go: this shell's tray. */
 export interface PlatformNotices {
-  notify: (notice: NoticeInput) => void
+  notify: (notice: Notice) => void
   dismiss: (id: string) => void
 }
 type TrayDisplay = 'hidden' | 'latest' | 'expanded' | 'minimized'
@@ -40,11 +35,7 @@ function useNoticeState() {
     edits: new Map<string, Notice | null>(),
     display: 'hidden' as TrayDisplay,
   }))
-  function notify(input: NoticeInput) {
-    const notice: Notice = {
-      ...input,
-      icon: input.icon ?? (input.variant === 'error' ? 'I047' : 'I106'),
-    }
+  function notify(notice: Notice) {
     setTray(({ edits, display }) => {
       const next = new Map(edits)
       next.delete(notice.id)
@@ -101,14 +92,12 @@ function useToastNotices() {
   useEffect(
     () =>
       connectToastSink({
-        show({ message, description, variant, action, noticeId, onUserDismiss }) {
+        show({ message, description, action, noticeId, onUserDismiss }) {
           const id = noticeId ?? generateId()
           notify({
             id,
             title: message,
             description,
-            variant: variant === 'error' ? 'error' : undefined,
-            icon: variant === 'warning' ? 'I047' : undefined,
             action: action?.label,
             onAction: action?.onClick,
             onUserDismiss,
@@ -161,13 +150,12 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
       className={styles.stack}
       aria-live='polite'
     >
-      {display !== 'latest' && (
+      {(display !== 'latest' || items.length > 1) && (
         <Button
           variant='outline'
-          iconLeft='I106'
           onClick={() => setDisplay(display === 'expanded' ? 'minimized' : 'expanded')}
         >
-          {`${items.length === 1 ? 'Notification' : 'Notifications'} ${items.length}`}
+          {plural(items.length, 'notification')}
         </Button>
       )}
       {shown.length > 0 && (
@@ -179,27 +167,25 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                 aria-label={item.title}
                 className={styles.notice}
                 data-elevation='menu'
-                data-intent={'variant' in item && item.variant === 'error' ? 'danger' : undefined}
               >
-                {display === 'latest' && items.length > 1 ? (
-                  <span className={styles.markControl}>
-                    <Button
-                      label='View all notifications'
-                      iconLeft={item.icon}
-                      onClick={() => setDisplay('expanded')}
-                    />
-                  </span>
-                ) : (
-                  <span className={styles.mark}>
-                    <Icon name={item.icon} />
-                  </span>
-                )}
                 <div className={styles.copy}>
                   <p className={styles.title}>{item.title}</p>
                   {item.description && <p className={styles.description}>{item.description}</p>}
                 </div>
-                <div className={styles.actions}>
-                  {item.action && (
+                <span className={styles.dismiss}>
+                  <Button
+                    size='sm'
+                    label='Dismiss'
+                    aria-label={`Dismiss ${item.title}`}
+                    iconLeft='I105'
+                    onClick={() => {
+                      dismiss(item.id)
+                      if ('onUserDismiss' in item) item.onUserDismiss?.()
+                    }}
+                  />
+                </span>
+                {item.action && (
+                  <div className={styles.action}>
                     <Button
                       variant='outline'
                       size='sm'
@@ -212,17 +198,8 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                     >
                       {item.action}
                     </Button>
-                  )}
-                  <Button
-                    size='sm'
-                    label={`Dismiss ${item.title}`}
-                    iconLeft='I105'
-                    onClick={() => {
-                      dismiss(item.id)
-                      if ('onUserDismiss' in item) item.onUserDismiss?.()
-                    }}
-                  />
-                </div>
+                  </div>
+                )}
               </article>
             ))}
           </div>

@@ -5,6 +5,7 @@ import { ROOM_TYPES } from '@sim/realtime-protocol/rooms'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import type { FolderResourceType } from '@/lib/api/contracts/folders'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 import { useFolders } from '@/hooks/queries/folders'
 import { getCanonicalFolderPath } from '@/hooks/queries/utils/folder-tree'
 import {
@@ -123,7 +124,7 @@ export function useResourceFolders(
         path,
       })
     }
-    folders.sort((a, b) => a.path.localeCompare(b.path))
+    folders.sort((a, b) => compareText(a.path, b.path))
     return { folders, byPath: new Map(folders.map((folder) => [folder.path, folder])) }
   }, [rows])
 

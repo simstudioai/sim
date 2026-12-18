@@ -84,7 +84,8 @@ export function SortRuleRow({
           <>
             <Button label='Add sort' iconLeft='I074' size='sm' onClick={onAdd} />
             <Button
-              label={`Delete ${name.toLowerCase()}`}
+              label='Delete sort'
+              aria-label={`Delete ${name.toLowerCase()}`}
               iconLeft='I105'
               size='sm'
               onClick={() => onRemove(rule.id)}

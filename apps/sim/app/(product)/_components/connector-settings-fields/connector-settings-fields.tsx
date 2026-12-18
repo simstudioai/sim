@@ -1,7 +1,6 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { Collapsible } from '@sim/emcn/collapsible'
 import { SelectField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
@@ -260,15 +259,10 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
             disabled={busy || !form.canAdmin}
           />
           <GitLabDiscoveryProgress wait={form.gitlabPermissions.discovery} />
-          <Collapsible label='More options' open={form.showMore} onOpenChange={form.setShowMore}>
-            <div className={styles.more}>
-              {fields(form.isOptionalSetupField)}
-              {syncFrequency}
-            </div>
-          </Collapsible>
+          {fields(form.isOptionalSetupField)}
         </>
       )}
-      {!form.showGitLabPermissions && syncFrequency}
+      {syncFrequency}
       {form.saveBlockedReason && <InlineNotice intent='warning' message={form.saveBlockedReason} />}
       {form.error && <InlineNotice intent='danger' message={form.error} />}
       {form.addingServiceAccount && form.serviceAccount && (

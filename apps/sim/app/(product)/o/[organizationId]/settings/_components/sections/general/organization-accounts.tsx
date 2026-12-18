@@ -60,7 +60,7 @@ export function OrganizationAccounts() {
             },
             action: account.canDisconnect ? (
               <Menu
-                label={`${account.name} actions`}
+                label='Account actions'
                 icon='I108'
                 align='end'
                 actions={[

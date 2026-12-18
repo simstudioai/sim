@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { DataTable } from '@sim/emcn/data-display'
@@ -28,8 +28,6 @@ import {
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import {
   isSkillNameConflictError,
-  readSkillFile,
-  SKILL_IMPORT_ACCEPT,
   type SkillDefinition,
   useCreateSkill,
   useDeleteSkill,
@@ -42,6 +40,7 @@ import {
 } from '@/app/(product)/_lib/data/skills'
 import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { resourceDetailParams } from '@/app/(product)/_lib/integrations/connect-navigation'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import styles from '@/app/(product)/o/[organizationId]/connect/_components/skill-details/skill-details.module.css'
 
 const EMPTY_DRAFT: SkillDraft = { name: '', description: '', content: '' }
@@ -91,8 +90,6 @@ export function SkillDetails({
   const [errors, setErrors] = useState<SkillErrors>({})
   const [deleting, setDeleting] = useState(false)
   const [inviting, setInviting] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const fileInput = useRef<HTMLInputElement>(null)
   const dirty =
     editable &&
     (draft.name !== saved.name ||
@@ -113,21 +110,6 @@ export function SkillDetails({
       for (const field of changed) delete remaining[field]
       return remaining
     })
-  }
-
-  async function importFile(file: File) {
-    setImporting(true)
-    try {
-      const parsed = await readSkillFile(file)
-      setDraft({ name: parsed.name, description: parsed.description, content: parsed.content })
-      setErrors({})
-    } catch (error) {
-      toast.error('Could not import the skill', {
-        description: getErrorMessage(error, 'Try a .md or .zip file.'),
-      })
-    } finally {
-      setImporting(false)
-    }
   }
 
   async function save() {
@@ -224,7 +206,7 @@ export function SkillDetails({
         actions={
           editable ? (
             <>
-              {skill ? (
+              {skill && (
                 <Button
                   variant='destructive'
                   disabled={remove.isPending}
@@ -232,26 +214,12 @@ export function SkillDetails({
                 >
                   Delete
                 </Button>
-              ) : (
-                <Button
-                  variant='outline'
-                  disabled={importing || pending}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  Import
-                </Button>
               )}
-              <Button
-                variant='outline'
-                disabled={!dirty || pending || !workspaceId}
-                onClick={() => void save()}
-              >
+              <Button disabled={!dirty || pending || !workspaceId} onClick={() => void save()}>
                 {skill ? 'Save' : 'Create skill'}
               </Button>
               {skill && workspaceId && !builtin && (
-                <Button variant='outline' onClick={() => setInviting(true)}>
-                  Invite
-                </Button>
+                <Button onClick={() => setInviting(true)}>Invite</Button>
               )}
             </>
           ) : undefined
@@ -288,17 +256,6 @@ export function SkillDetails({
           }
         />
       </form>
-      <input
-        ref={fileInput}
-        type='file'
-        accept={SKILL_IMPORT_ACCEPT}
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (file) void importFile(file)
-        }}
-      />
       {inviting && skill && workspaceId && (
         <SkillInvite workspaceId={workspaceId} skill={skill} onClose={() => setInviting(false)} />
       )}
@@ -394,6 +351,8 @@ function SkillInvite({ workspaceId, skill, onClose }: SkillInviteProps) {
   )
 }
 
+const ADMIN_EDITOR_REASON = 'Workspace admins are automatically skill editors'
+
 interface SkillEditorsProps {
   workspaceId: string
   skill: SkillDefinition
@@ -407,7 +366,10 @@ interface SkillEditorsProps {
 function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
   const editors = useSkillMembers(skill.id)
   const removeEditor = useRemoveSkillMember()
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const roster = editors.data ?? []
+  const chosen = new Set(selectedIds)
+  const selected = roster.filter((editor) => chosen.has(editor.id) && !editor.isWorkspaceAdmin)
 
   async function removeFromRoster(userId: string) {
     try {
@@ -417,6 +379,26 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
         description: getErrorMessage(error, 'Try again.'),
       })
     }
+  }
+
+  /** Clears the selection at once, then selects again whoever could not be removed. */
+  async function removeSelected() {
+    const targets = selected
+    setSelectedIds([])
+    const results = await Promise.allSettled(
+      targets.map((editor) =>
+        removeEditor.mutateAsync({ skillId: skill.id, workspaceId, userId: editor.userId })
+      )
+    )
+    const reasons = results.flatMap((result) =>
+      result.status === 'rejected' ? [result.reason] : []
+    )
+    if (!reasons.length) return
+    const failed = targets.filter((_, index) => results[index].status === 'rejected')
+    setSelectedIds((current) => [...new Set([...current, ...failed.map((editor) => editor.id)])])
+    toast.error(`Couldn't remove ${plural(failed.length, 'editor')}`, {
+      description: getErrorMessage(reasons[0], 'Try again.'),
+    })
   }
 
   return (
@@ -437,11 +419,27 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
             { key: 'name', label: 'Name', kind: 'text', primary: true, width: 'regular' },
             { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
           ]}
+          selection={
+            canEdit
+              ? {
+                  selectedIds: selected.map((editor) => editor.id),
+                  onChange: setSelectedIds,
+                  rowLabel: (row) => String(row.values.name ?? ''),
+                  actions: (
+                    <Button variant='destructive' onClick={() => void removeSelected()}>
+                      Remove access
+                    </Button>
+                  ),
+                }
+              : undefined
+          }
           rows={roster.map((editor) => {
             const name = editor.userName ?? editor.userEmail ?? ''
             return {
               id: editor.id,
               values: { name, email: editor.userEmail ?? undefined },
+              selectionDisabled: editor.isWorkspaceAdmin,
+              selectionDisabledReason: ADMIN_EDITOR_REASON,
               cells: {
                 name: (
                   <PersonCell
@@ -454,9 +452,8 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
               },
               action: canEdit ? (
                 <Menu
-                  label={`Manage ${name}`}
+                  label='Editor actions'
                   icon='I108'
-                  triggerSize='default'
                   align='end'
                   actions={[
                     {
@@ -464,7 +461,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
                       label: 'Remove',
                       destructive: true,
                       disabled: editor.isWorkspaceAdmin,
-                      disabledReason: 'Workspace admins are automatically skill editors',
+                      disabledReason: ADMIN_EDITOR_REASON,
                       onSelect: () => void removeFromRoster(editor.userId),
                     },
                   ]}

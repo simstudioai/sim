@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useQueryStates } from 'nuqs'
 import {
   boundedSearch,
@@ -8,16 +8,11 @@ import {
   peopleUrlKeys,
   serializePeopleView,
 } from '@/lib/people/search-params'
-import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { buildPeopleTree, searchPeopleWeb } from '@/app/(product)/_lib/shared/people-web'
 import { isRefusal } from '@/app/(product)/_lib/shared/query-view'
-import { serializeSsoSettings } from '@/ee/sso/search-params'
-import { usePeople, usePeopleChart, usePerson } from '@/hooks/queries/people'
-import { useDebounce } from '@/hooks/use-debounce'
-import { useIsMobile } from '@/hooks/use-is-mobile'
-
-type PeoplePickerScope = 'roots' | 'members'
+import { usePeopleGraph, usePerson } from '@/hooks/queries/people'
 
 function usePeopleUrl() {
   return useQueryStates(peopleParsers, peopleUrlKeys)
@@ -42,114 +37,89 @@ function peopleViewHref(
   })
 }
 
-/** Who is viewing, and whether they may reach the provisioning settings. */
-export function usePeopleViewer() {
-  const surface = useOrganization()
-  return {
-    isAdmin: surface.viewer.isAdmin,
-    canOpenProvisioningSettings: surface.settingsSections.includes('sso'),
-    provisioningSettingsHref: serializeSsoSettings(surfaceHref(surface, '/settings/sso'), {
-      tab: 'provisioning',
-    }),
-  }
-}
-
 /** Where People lives on this host. */
 export function usePeoplePath(): string {
   return surfaceHref(useOrganization(), '/people')
 }
 
-/** Paginated directory search for the chart's pickers and for choosing a manager. */
-export function usePeoplePicker(
-  organizationId: string,
-  scope?: PeoplePickerScope,
-  excludeMemberId?: string
-) {
-  const [open, setOpen] = useState(false)
-  const [term, setTerm] = useState('')
-  const debounced = useDebounce(term.trim(), SEARCH_DEBOUNCE_MS)
-  const query = usePeople(organizationId, debounced, '', { scope, enabled: open })
-  const waiting = term.trim() !== debounced || query.isPlaceholderData
-  const pages = waiting || query.isRefetchError ? undefined : query.data?.pages
-  const people = useMemo(
-    () =>
-      (pages ?? []).flatMap((page) =>
-        page.people.filter((person) => person.memberId !== excludeMemberId)
-      ),
-    [pages, excludeMemberId]
+const NO_MATCHES: readonly number[] = []
+
+/**
+ * The whole organization as one reporting tree, and who is picked, with their details card open:
+ * the person the URL names, or, with no one named, the viewer. Arriving that way, by the People link
+ * or a reload, writes the viewer into the URL in place, so it adds no history entry. Putting the card
+ * away picks no one, recorded as the chart view with no one named; only a load of the page or the
+ * People link, which names no view, turns that back into the viewer. A name the graph doesn't hold,
+ * such as someone since removed, picks no one, as does a viewer with no place in the chart. Picking
+ * someone and putting their card away are history entries, so Back retraces them. The search
+ * spotlights matches without picking anyone.
+ */
+export function usePeopleWeb(organizationId: string) {
+  const peoplePath = usePeoplePath()
+  const [origin, setView] = usePeopleUrl()
+  const graph = usePeopleGraph(organizationId)
+  const data = graph.data
+  const tree = useMemo(() => (data ? buildPeopleTree(data.people) : undefined), [data])
+  const [putAway, setPutAway] = useState(false)
+  const viewer = !origin.focus && (!putAway || origin.view !== 'chart') ? data?.viewerId : undefined
+  const picked = origin.focus || viewer
+  /** Who is picked; -1 for no one, or for someone the graph doesn't hold. */
+  const focusIndex = (picked ? tree?.indexOf.get(picked) : undefined) ?? -1
+  useEffect(() => {
+    if (viewer) void setView({ view: 'chart', focus: viewer }, { history: 'replace' })
+  }, [viewer, setView])
+
+  const query = useDeferredValue(origin.search)
+  const matches = useMemo(
+    () => (data && query.trim() ? searchPeopleWeb(data.people, query) : NO_MATCHES),
+    [data, query]
   )
-  const options = useMemo(
-    () =>
-      people.map((person) => ({
-        value: person.memberId,
-        label: [person.name, person.title, person.email].filter(Boolean).join(' · '),
-      })),
-    [people]
-  )
+
   return {
-    people,
-    options,
-    onOpenChange: setOpen,
+    people: data?.people,
+    tree,
+    truncated: data?.truncated ?? false,
+    focusIndex,
+    matches,
+    error: graph.error,
+    retry: () => void graph.refetch(),
     search: {
-      query: term,
-      onQueryChange: (next: string) => setTerm(boundedSearch(next)),
-      hasMore: query.hasNextPage && !waiting,
-      loading: waiting || query.isFetching,
-      error: waiting ? undefined : query.error?.message,
-      onLoadMore: () => void query.fetchNextPage(),
-      onRetry: () => void query.refetch(),
-      emptyMessage:
-        scope === 'roots' && !term.trim()
-          ? 'No top-level teams with reporting lines yet'
-          : 'No matching people',
+      query: origin.search,
+      onQueryChange: (next: string) => void setView({ search: boundedSearch(next) }),
+    },
+    /** Picks someone, opening their details card, and ends the search, as one history entry. */
+    pick: (memberId: string) =>
+      void setView(
+        { view: 'chart', focus: memberId, page: null, search: null },
+        { history: 'push' }
+      ),
+    card: {
+      /** Puts the card away and picks no one, as a history entry Back undoes. */
+      close: () => {
+        setPutAway(true)
+        void setView({ view: 'chart', focus: null, page: null }, { history: 'push' })
+      },
+      /** A link that picks someone, for the card's own people. */
+      personHref: (memberId: string) =>
+        peopleViewHref(peoplePath, origin, {
+          view: 'chart',
+          focus: memberId,
+          page: null,
+          search: null,
+        }),
     },
   }
 }
 
-const CHART_MAX_PAGE = 1_000_000
-
-/**
- * The branch around the person in focus, with a page of their reports: four on a wide screen, one
- * on a phone. A page past the end shows the last one, as the server answers it.
- */
-export function useOrgChart(organizationId: string) {
-  const [origin, setView] = usePeopleUrl()
-  const { focus, page } = origin
-  const compact = useIsMobile()
-  const size = compact ? 1 : 4
-  const chart = usePeopleChart(
-    organizationId,
-    focus,
-    Math.max(1, Math.min(page, CHART_MAX_PAGE)),
-    size
-  )
-  const branch = isRefusal(chart.error) ? undefined : chart.data
-  const pageCount = branch ? Math.max(1, Math.ceil(branch.totalReports / size)) : 1
+/** A person's details and first fifty reports, for the chart's details card. */
+export function usePersonDetails(organizationId: string, memberId: string) {
+  const query = usePerson(organizationId, memberId)
+  const loadError = query.data && !isRefusal(query.error) ? null : query.error
   return {
-    setView,
-    focus,
-    page,
-    pageCount,
-    compact,
-    branch,
-    error: chart.error,
-    retry: () => void chart.refetch(),
-    profileQuery: profileOriginQuery(origin, {
-      view: 'chart',
-      focus: branch?.person.memberId ?? focus,
-      page: branch?.page ?? page,
-    }),
-  }
-}
-
-/** Whether any reporting line exists yet, and the first team to offer someone who has none. */
-export function useChartRoots(organizationId: string, enabled = true) {
-  const roots = usePeople(organizationId, '', '', { scope: 'roots', enabled })
-  const firstTeam = roots.data?.pages[0]?.people[0]
-  return {
-    firstTeam,
-    emptyOrganization: Boolean(roots.data) && !firstTeam,
-    settled: !roots.isPending,
+    data: loadError ? undefined : query.data,
+    error: loadError,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
   }
 }
 

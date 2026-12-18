@@ -42,7 +42,12 @@ export interface VerifiedCredentialGroupGrant {
 interface PreparedCredentialGroupAuthorization {
   redirectUri: string
   codeVerifier?: string
-  buildAuthorizationUrl(params: { state: string; nonce: string }): string | Promise<string>
+  /** `loginHint` is the email of the account the person already chose, so no chooser asks again. */
+  buildAuthorizationUrl(params: {
+    state: string
+    nonce: string
+    loginHint?: string
+  }): string | Promise<string>
 }
 
 export interface CredentialGroupProviderAdapter {

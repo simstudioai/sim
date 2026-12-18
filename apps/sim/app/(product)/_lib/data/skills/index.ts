@@ -2,8 +2,6 @@ export {
   isSkillNameConflictError,
   type ParsedSkill,
   parseSkillMarkdown,
-  readSkillFile,
-  SKILL_IMPORT_ACCEPT,
   validateSkillName,
 } from '@/lib/skills/authoring'
 export { SKILL_DESCRIPTION_MAX_LENGTH } from '@/lib/skills/copy'

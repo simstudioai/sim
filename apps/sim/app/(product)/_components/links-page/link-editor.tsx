@@ -1,14 +1,13 @@
 'use client'
 
-import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, TextField } from '@sim/emcn/field'
 import styles from '@/app/(product)/_components/links-page/links-page.module.css'
 import {
+  LINK_DOCS_URL,
   LINK_LIMITS,
   type LinkRecord,
-  openLinkDocs,
   useLinkEditor,
 } from '@/app/(product)/_lib/data/links'
 
@@ -47,6 +46,7 @@ export function LinkEditor({
       }}
       title={link ? `Edit ${link.name}` : 'New link'}
       confirmLabel={link ? 'Save' : 'Create link'}
+      footerStartAction={{ label: 'Docs', href: LINK_DOCS_URL }}
       onConfirm={editor.save}
     >
       <TextField
@@ -107,11 +107,6 @@ export function LinkEditor({
           />
         </div>
       </FieldFrame>
-      <div>
-        <Button size='sm' iconRight='I030' onClick={openLinkDocs}>
-          Learn more
-        </Button>
-      </div>
     </Dialog>
   )
 }

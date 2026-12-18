@@ -6,9 +6,9 @@ import { Button } from '@sim/emcn/button'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -61,7 +61,7 @@ function ApiKeyRow({ apiKey, overridden = false, canDelete, onDelete }: ApiKeyRo
         {apiKey.access === 'read' && <StatusTag label='Read only' />}
         {overridden && <StatusTag label='Overridden' intent='danger' />}
         <Menu
-          label={`Actions for ${apiKey.name}`}
+          label='API key actions'
           icon='I108'
           align='end'
           actions={[

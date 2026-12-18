@@ -4,7 +4,7 @@ import {
   importErrorMessage,
   signInHintHost,
 } from '@/app/(product)/_lib/data/browser-sign-in'
-import type { BrowserImportError } from '@/app/(product)/_lib/data/desktop/model'
+import type { BrowserImportError } from '@/app/(product)/_lib/data/desktop'
 
 const APP_ORIGIN = 'https://www.sim.ai'
 

@@ -94,7 +94,7 @@ const NO_IDS: string[] = []
 /** Legacy's rename inputs: a workflow's name takes 100 characters, a folder's 50. */
 const WORKFLOW_NAME_MAX = 100
 const FOLDER_NAME_MAX = 50
-const LAST_WORKFLOW_REASON = 'A workspace keeps at least one workflow.'
+const LAST_WORKFLOW_REASON = 'A workspace keeps at least one workflow'
 
 const SORT_COLUMNS = ['name', 'created', 'updated'] as const
 /** A clean URL lists the most recently updated first, as Tables does. */
@@ -511,9 +511,9 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     icon: 'lock',
     disabled: !canAdmin || options.inherited,
     disabledReason: !canAdmin
-      ? 'Only workspace admins can lock or unlock.'
+      ? 'Only workspace admins can lock or unlock'
       : options.inherited
-        ? `A folder above this ${options.noun} is locked.`
+        ? `A folder above this ${options.noun} is locked`
         : undefined,
     onSelect: options.onToggle,
   })
@@ -599,7 +599,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         label: 'Rename',
         icon: 'I036',
         disabled: !canEdit || locked,
-        disabledReason: canEdit && locked ? 'Unlock it to rename it.' : undefined,
+        disabledReason: canEdit && locked ? 'Unlock it to rename it' : undefined,
         onSelect: () => listRename.startRename(workflow.id, workflow.name),
       },
       lockActions({
@@ -652,7 +652,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     const locked = isFolderEffectivelyLocked(folder, folderMap)
     const inherited = isFolderOrAncestorLocked(folder.parentId, folderMap)
     const exportable = nonEmptyFolders.has(folder.id)
-    const lockedReason = canEdit && locked ? 'Unlock the folder first.' : undefined
+    const lockedReason = canEdit && locked ? 'Unlock the folder first' : undefined
     return [
       ...(inList
         ? [
@@ -704,7 +704,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         disabledReason: !canEdit
           ? undefined
           : !exportable
-            ? 'This folder has no workflows.'
+            ? 'This folder has no workflows'
             : duplicateLocked([], [folder.id])
               ? 'Unlock the containing folder to duplicate'
               : undefined,
@@ -715,7 +715,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         label: 'Export',
         icon: 'I049',
         disabled: !canEdit || exporting || !exportable,
-        disabledReason: canEdit && !exportable ? 'This folder has no workflows.' : undefined,
+        disabledReason: canEdit && !exportable ? 'This folder has no workflows' : undefined,
         onSelect: () => void exportWorkflows([], [folder.id]),
       },
       ...(inList && canEdit && !locked ? [selectionMove([folder.id], [])] : []),
@@ -863,7 +863,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       )}
       {canEdit && (
         <Button
-          variant='outline'
           disabled={currentLocked || ops.isCreatingWorkflow}
           onClick={() => ops.createWorkflow(folderId)}
         >

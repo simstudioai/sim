@@ -1,13 +1,11 @@
 'use client'
 
-import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { Input, TextArea } from '@sim/emcn/field/inputs'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
-import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
-import styles from '@/app/(product)/_components/workspace/settings/sections/forks/forks.module.css'
-import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
+import { SecretPicker } from '@/app/(product)/_components/secret-picker/secret-picker'
 import {
   applyDependentRepick,
   CUSTOM_BLOCK_UNSUPPORTED_HINT,
@@ -134,8 +132,7 @@ interface DependentTextFieldProps {
 
 /**
  * A typed dependent value. `{{` offers the secrets of the workspace the value is written INTO, so
- * the suggestion is one that resolves there at run time. A host around the EMCN control finds its
- * text element and follows the caret through the bubbling select event.
+ * the suggestion is one that resolves there at run time.
  */
 function DependentTextField({
   title,
@@ -144,86 +141,28 @@ function DependentTextField({
   workspaceId,
   multiline,
 }: DependentTextFieldProps) {
-  const field = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
-  /** The caret the suggestions follow; `null` once they are dismissed or a secret is chosen. */
-  const [caret, setCaret] = useState<number | null>(null)
-  const trigger = caret === null ? null : checkEnvVarTrigger(value, caret)
-  const suggesting = Boolean(trigger?.show)
-
-  /** While suggestions show, Escape closes them rather than anything around the field. */
-  useEffect(() => {
-    const element = field.current
-    if (!suggesting || !element) return
-    const holdEscape = (event: Event) => {
-      if (!(event instanceof KeyboardEvent) || event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      setCaret(null)
-    }
-    element.addEventListener('keydown', holdEscape)
-    return () => element.removeEventListener('keydown', holdEscape)
-  }, [suggesting])
-
-  const change = (next: string) => {
-    onChange(next)
-    setCaret(field.current?.selectionStart ?? next.length)
-  }
   const placeholder = multiline ? `Enter ${title} as JSON` : `Enter ${title}`
-
   return (
-    <>
-      <span
-        className={styles.textEntry}
-        ref={(host) => {
-          field.current =
-            host?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea') ?? null
-        }}
-        onSelect={(event) => {
-          const target = event.target
-          if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-            setCaret(target.selectionStart ?? value.length)
-          }
-        }}
-      >
-        {multiline ? (
-          <TextArea
-            label={title}
-            placeholder={placeholder}
-            value={value}
-            onChange={change}
-            spellCheck={false}
-          />
-        ) : (
-          <Input
-            label={title}
-            placeholder={placeholder}
-            value={value}
-            onChange={change}
-            autoComplete='off'
-            spellCheck={false}
-          />
-        )}
-      </span>
-      {trigger?.show && caret !== null && (
-        <EnvVarDropdown
-          visible
-          searchTerm={trigger.searchTerm}
-          inputValue={value}
-          cursorPosition={caret}
-          workspaceId={workspaceId}
-          inputRef={field}
-          onClose={() => setCaret(null)}
-          onSelect={(next, cursor) => {
-            onChange(next)
-            setCaret(null)
-            requestAnimationFrame(() => {
-              field.current?.focus()
-              field.current?.setSelectionRange(cursor, cursor)
-            })
-          }}
+    <SecretPicker value={value} onPick={onChange} workspaceId={workspaceId} openOnFocus={false}>
+      {multiline ? (
+        <TextArea
+          label={title}
+          placeholder={placeholder}
+          value={value}
+          onChange={onChange}
+          spellCheck={false}
+        />
+      ) : (
+        <Input
+          label={title}
+          placeholder={placeholder}
+          value={value}
+          onChange={onChange}
+          autoComplete='off'
+          spellCheck={false}
         />
       )}
-    </>
+    </SecretPicker>
   )
 }
 

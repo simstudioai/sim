@@ -5,7 +5,7 @@ import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { ActionRow, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -134,7 +134,7 @@ export function SourcesList({
                       </Button>
                     ))}
                   <Menu
-                    label={`${row.name} source actions`}
+                    label='Source actions'
                     icon='I108'
                     actions={[
                       ...row.more.map(menuAction),

@@ -1,0 +1,9 @@
+/* Registry tokens (styles/system.css). Quiet buttons and menus side by side, `--gap-item` apart as
+ * tabs are (decision of 2026-12-17). The tabs and the actions beside them, a subject row's buttons,
+ * and a control bar's and a table's actions and selection actions all compose it, so every row of
+ * buttons reads as one style. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+}

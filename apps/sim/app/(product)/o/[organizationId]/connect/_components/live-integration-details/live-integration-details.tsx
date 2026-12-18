@@ -27,7 +27,7 @@ interface LiveIntegrationDetailsProps {
     description: string
     docsUrl: string
   }
-  /** Every credential the viewer holds for this app; absent until they load. */
+  /** Every credential the viewer holds for this app; absent until they read, and when that fails. */
   credentials: readonly IntegrationCredential[] | undefined
   /** The credential the URL opens. */
   accountId: string | null
@@ -57,7 +57,8 @@ interface LiveIntegrationDetailsProps {
 /**
  * An app's page (docs/platform-brief.md L405–427): the app as a non-selectable activity row, its
  * connected credentials under a header with Docs and Connect, then its skills and agent templates;
- * or one open credential's own page.
+ * or one open credential's own page. Only the credentials wait for their read: the rest is the
+ * catalog's and paints at once.
  */
 export function LiveIntegrationDetails({
   app,
@@ -106,7 +107,7 @@ export function LiveIntegrationDetails({
   const [only] = methods
   const connect =
     methods.length === 1 && only ? (
-      <Button variant='outline' disabled={pending} onClick={only.onSelect}>
+      <Button disabled={pending} onClick={only.onSelect}>
         {only.oauth ? 'Connect' : only.label}
       </Button>
     ) : methods.length > 1 ? (
@@ -124,9 +125,8 @@ export function LiveIntegrationDetails({
       />
     ) : (
       <Button
-        variant='outline'
         disabled
-        disabledReason={unavailableReason ?? emptyNotice ?? 'Nothing here can be connected.'}
+        disabledReason={unavailableReason ?? emptyNotice ?? 'Nothing here can be connected'}
       >
         Connect
       </Button>
@@ -141,7 +141,7 @@ export function LiveIntegrationDetails({
       />
       <CredentialList
         providerId={app.providerId}
-        credentials={credentials ?? []}
+        credentials={credentials}
         credentialHref={credentialHref}
         empty={emptyNotice}
         actions={

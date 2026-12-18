@@ -58,4 +58,6 @@ export interface HomeActions {
   retryActivity: () => void
   retryRecents: () => void
   removeRecent: (id: string) => void
+  /** Opens the New link dialog; unset for a viewer who cannot create Sim links. */
+  addLink?: () => void
 }

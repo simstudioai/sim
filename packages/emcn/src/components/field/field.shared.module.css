@@ -131,6 +131,26 @@ textarea.input {
 .textareaFrame[data-default-size="large"] {
   block-size: calc(11 * var(--leading-base) + 2 * var(--padding-control));
 }
+
+/* In a dialog, every text area and address field starts at the regular three lines, grows with what
+ * is in it, and scrolls past six (SIM-1569). */
+dialog :is(.textareaFrame, .textareaFrame[data-default-size]) {
+  block-size: auto;
+  min-block-size: calc(3 * var(--leading-base) + 2 * var(--padding-control));
+}
+
+dialog textarea.input {
+  height: auto;
+  max-block-size: calc(
+    6 *
+    var(--leading-base) +
+    2 *
+    var(--padding-control) -
+    2 *
+    var(--stroke-border)
+  );
+  field-sizing: content;
+}
 .switchField {
   display: flex;
   align-items: center;

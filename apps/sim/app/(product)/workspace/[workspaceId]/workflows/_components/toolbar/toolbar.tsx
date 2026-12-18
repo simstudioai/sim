@@ -919,7 +919,7 @@ export const Toolbar = memo(
               label='Access required'
               initiallyOpen
               actions={
-                <SectionInfo description='Ask your organization admin for access to these blocks.' />
+                <SectionInfo description='Ask your organization admin for access to these blocks' />
               }
             >
               <div className={styles.items}>

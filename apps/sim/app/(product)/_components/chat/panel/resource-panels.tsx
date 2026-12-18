@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import type { IconName } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
+import { Section } from '@sim/emcn/section'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
 import { generateShortId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
@@ -95,7 +96,15 @@ function LiveLauncher({
   const recentItems = recents.state.status === 'ready' ? recents.state.items : []
   const launcher = (
     <PanelLauncher
-      recents={<RecentItems label='Recents' items={recentItems} onRemove={recents.remove} />}
+      recents={
+        // As on Home, the line holds its place blank until the read settles, so No recent links
+        // never shows before it.
+        recents.state.status === 'loading' ? (
+          <Section label='Recents' layout='row' size='default' empty='' />
+        ) : (
+          <RecentItems label='Recents' items={recentItems} onRemove={recents.remove} />
+        )
+      }
       workspaces={workspaces.map((option) => ({ id: option.id, name: option.name }))}
       page={(workspaceId, href, onNavigate) =>
         selected && (
@@ -124,7 +133,7 @@ function LiveLauncher({
           links={recentItems.flatMap((item) => (item.href ? [item.href] : []))}
           onVisit={(address) => openPanelBrowser(desktopScopeId, address)}
         />
-        <Menu label='Browser menu' icon='I108' align='end' actions={NEW_PAGE_MENU} />
+        <Menu label='Browser actions' icon='I108' align='end' actions={NEW_PAGE_MENU} />
       </div>
       {launcher}
     </>
@@ -277,7 +286,8 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
               currentResource.workspaceId && (
                 <Button
                   iconLeft='I030'
-                  label={`Open ${currentResource.title}`}
+                  label='Open'
+                  aria-label={`Open ${currentResource.title}`}
                   href={currentResource.href}
                 />
               )

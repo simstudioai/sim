@@ -1,5 +1,6 @@
-/* The tray (Paper NotificationStack): its toggle heads the notices a header's gap above them, and
- * each notice is its own floating card, the same gap from the next, so every card keeps its edge. */
+/* The tray (Paper NotificationStack): its toggle, the count of notices, heads them a header's gap
+ * above whenever there is more than one, and each notice is its own floating card, the same gap from
+ * the next, so every card keeps its edge. */
 .stack {
   display: flex;
   flex-direction: column;
@@ -49,15 +50,17 @@
   margin: calc(-1 * var(--padding-dialog));
 }
 
-/* A notice (Paper Notification/with-action) is a popup: the popup's border, corner and drop. Its mark
- * and text sit where a menu row's do inside a popup, the popup's inset plus the row's, so every side
- * keeps one padding; the title sits over its detail.
+/* A notice (Paper Notification/with-action) is a popup: the popup's border, corner and drop. Its text
+ * sits where a menu row's does inside a popup, the popup's inset plus the row's, so every side keeps
+ * one padding; the title sits over its detail. The text keeps the card's full measure however long it
+ * runs: only the quiet dismiss shares its first line, and the action starts a row under it.
  * The list's edge fade is a mask, which leaves a card's backdrop blur nothing to sample once the list
  * scrolls, so each card paints the glass as it reads over the page, opaque, and the page never shows
  * through it. */
 .notice {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--gap-icon);
   padding: calc(var(--padding-popup) + var(--padding-control));
   border: var(--stroke-border) solid var(--color-subtle);
@@ -65,37 +68,8 @@
   background: linear-gradient(var(--color-surface), var(--color-surface)), var(--color-background);
   pointer-events: auto;
 }
-/* The mark is centered on the title's line, as an activity row's is. */
-.mark,
-.markControl {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-}
-.mark {
-  inline-size: var(--size-icon);
-  block-size: var(--leading-base);
-}
-.mark > svg {
-  inline-size: var(--size-icon);
-  block-size: var(--size-icon);
-}
-/* In a collapsed stack the View all button takes the mark's place: a control around the same glyph,
- * its overhang taken back on every side, so the glyph and the text never move. */
-.markControl {
-  inline-size: var(--size-control);
-  block-size: var(--size-control);
-  margin-block: calc((var(--leading-base) - var(--size-control)) / 2);
-  margin-inline: calc((var(--size-icon) - var(--size-control)) / 2);
-}
-/* A failed read or action marks itself in the destructive ink, as StatusText reads a failure. */
-.notice[data-intent="danger"] :is(.mark, .markControl) svg {
-  color: var(--color-destructive);
-}
 .copy {
   display: grid;
-  flex: 1;
   gap: var(--gap-item);
   min-inline-size: 0;
   overflow-wrap: anywhere;
@@ -112,13 +86,14 @@
   color: var(--color-text-muted);
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
-/* The action, an outline Undo or Retry (L349), and the quiet dismiss, both small, centered on the
- * title's line; the dismiss sits as far from the card's side as from its top. */
-.actions {
+/* The dismiss, small, is centered on the title's line and sits as far from the card's side as from
+ * its top. */
+.dismiss {
   display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--gap-item);
   margin-block: calc((var(--leading-base) - var(--size-control-sm)) / 2);
   margin-inline-end: calc((var(--leading-base) - var(--size-control-sm)) / 2);
+}
+/* The action, an outline Undo or Retry (L349), small, on the text's edge. */
+.action {
+  display: flex;
 }

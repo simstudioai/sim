@@ -581,7 +581,7 @@ function InlineSelectEditor({ value, column, readOnly, onSave, onCancel }: Inlin
   return (
     <span className={styles.selectAnchor}>
       <Menu
-        label={`Edit ${column.name}`}
+        label='Edit value'
         icon='I051'
         open={open}
         onOpenChange={(next) => {

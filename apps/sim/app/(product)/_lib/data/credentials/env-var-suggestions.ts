@@ -18,6 +18,11 @@ interface EnvVarSuggestionsOptions {
   cursorPosition: number
   onClose?: () => void
   workspaceId?: string
+  /**
+   * The list opened by itself when an empty field took focus, not at a typed `{{`: Tab then leaves
+   * the field instead of choosing a secret, so tabbing through a form never fills one in.
+   */
+  openedOnFocus?: boolean
 }
 
 /**
@@ -34,6 +39,7 @@ export function useEnvVarSuggestions({
   cursorPosition,
   onClose,
   workspaceId,
+  openedOnFocus = false,
 }: EnvVarSuggestionsOptions) {
   const { data: personalEnv = {} } = usePersonalEnvironment()
   const { data: workspaceEnvData } = useWorkspaceEnvironment(workspaceId ?? '')
@@ -119,7 +125,7 @@ export function useEnvVarSuggestions({
           break
         case 'Enter':
         case 'Tab': {
-          if (event.key === 'Tab' && event.shiftKey) break
+          if (event.key === 'Tab' && (event.shiftKey || openedOnFocus)) break
           const envVar = filteredEnvVars[selectedIndex]
           if (envVar) {
             event.preventDefault()

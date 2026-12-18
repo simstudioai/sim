@@ -4,11 +4,11 @@ import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
 import { usePathname, useRouter } from 'next/navigation'
 import { type Nullable, useQueryStates } from 'nuqs'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
-import { FilterMenu, type FilterScope } from '@/app/(product)/_components/filter-menu/filter-menu'
+import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
 import type { AppSummary, ConnectTab } from '@/app/(product)/_lib/integrations/connect-model'
 import {
   CONNECT_TABS,
@@ -40,8 +40,6 @@ interface ConnectDirectoryProps {
   mcps?: LiveTab
   /** Opens the dialog that creates a workspace secret, the Credentials tab's Create. */
   onCreateSecret?: () => void
-  /** The choice every tab lists within, such as the workspace whose credentials and skills it shows. */
-  scope?: FilterScope
 }
 
 const NOUN = { apps: 'apps', skills: 'skills', mcps: 'MCPs', credentials: 'credentials' } as const
@@ -50,11 +48,10 @@ const NOUN = { apps: 'apps', skills: 'skills', mcps: 'MCPs', credentials: 'crede
 export function ConnectDirectory({
   heading,
   apps,
-  credentials = [],
+  credentials,
   skills,
   mcps,
   onCreateSecret,
-  scope,
 }: ConnectDirectoryProps) {
   const pathname = usePathname()
   const router = useRouter()
@@ -80,8 +77,6 @@ export function ConnectDirectory({
       tab: tab.id,
       q: null,
       category: null,
-      connection: null,
-      scope: null,
       resource: null,
       resourceTab: null,
     }),
@@ -90,24 +85,20 @@ export function ConnectDirectory({
   const term = view.q.trim().toLowerCase()
   const compare = (a: { name: string }, b: { name: string }) =>
     (view.order === 'asc' ? 1 : -1) * compareText(a.name, b.name)
+  const anyConnected = apps.some((app) => app.connected)
   const categories = [...new Set(apps.map((app) => app.category))].sort()
   const visibleApps = apps
     .filter(
       (app) =>
         (view.category === 'all' || app.category === view.category) &&
-        (view.connection === 'all' || app.connected === (view.connection === 'connected')) &&
         `${app.name} ${app.description} ${app.category} ${app.searchable ?? ''}`
           .toLowerCase()
           .includes(term)
     )
     .sort(compare)
     .map((app) => ({ ...app, href: serializeConnect(app.href, { ...view, resource: null }) }))
-  const credentialLinks = credentials
-    .filter(
-      (item) =>
-        (view.scope === 'all' || item.scope === view.scope) &&
-        `${item.name} ${item.description}`.toLowerCase().includes(term)
-    )
+  const credentialLinks = (credentials ?? [])
+    .filter((item) => `${item.name} ${item.description}`.toLowerCase().includes(term))
     .sort(compare)
     .map((app) => ({ ...app, href: serializeConnect(app.href, { ...view, resource: null }) }))
   const live = current === 'skills' ? skills : current === 'mcps' ? mcps : undefined
@@ -139,55 +130,17 @@ export function ConnectDirectory({
               />
             }
           >
-            {(current === 'apps' || !live || scope) && (
+            {current === 'apps' && (
               <FilterMenu
-                label={`Filter ${NOUN[current]}`}
-                filters={
-                  current === 'apps'
-                    ? [
-                        {
-                          label: 'Connection',
-                          inline: true,
-                          choices: [
-                            { value: 'connected', label: 'Connected' },
-                            { value: 'available', label: 'Available' },
-                          ],
-                          selected: view.connection === 'all' ? [] : [view.connection],
-                          onChange: ([next]) =>
-                            void setView({
-                              connection:
-                                next === 'connected' || next === 'available' ? next : 'all',
-                            }),
-                        },
-                        {
-                          label: 'Categories',
-                          choices: categories.map((category) => ({
-                            value: category,
-                            label: category,
-                          })),
-                          selected: view.category === 'all' ? [] : [view.category],
-                          onChange: ([next]) => void setView({ category: next ?? 'all' }),
-                        },
-                      ]
-                    : live
-                      ? []
-                      : [
-                          {
-                            label: 'Access',
-                            inline: true,
-                            choices: [
-                              { value: 'shared', label: 'Shared' },
-                              { value: 'personal', label: 'Personal' },
-                            ],
-                            selected: view.scope === 'all' ? [] : [view.scope],
-                            onChange: ([next]) =>
-                              void setView({
-                                scope: next === 'shared' || next === 'personal' ? next : 'all',
-                              }),
-                          },
-                        ]
-                }
-                scope={scope}
+                label='Filter apps'
+                filters={[
+                  {
+                    label: 'Categories',
+                    choices: categories.map((category) => ({ value: category, label: category })),
+                    selected: view.category === 'all' ? [] : [view.category],
+                    onChange: ([next]) => void setView({ category: next ?? 'all' }),
+                  },
+                ]}
               />
             )}
             <Menu
@@ -211,9 +164,7 @@ export function ConnectDirectory({
             />
             {live?.actions}
             {current === 'credentials' && onCreateSecret && (
-              <Button variant='outline' onClick={onCreateSecret}>
-                Create secret
-              </Button>
+              <Button onClick={onCreateSecret}>Create credential</Button>
             )}
           </ControlBar>
         </div>
@@ -222,16 +173,15 @@ export function ConnectDirectory({
             live.content
           ) : current === 'apps' ? (
             <>
-              <AppGroup
-                title='Connected'
-                empty={
-                  term || apps.some((app) => app.connected)
-                    ? 'No matching apps'
-                    : 'No connected apps yet'
-                }
-                apps={visibleApps.filter((app) => app.connected)}
-                onNavigate={navigate}
-              />
+              {/* Connected joins above Available once something is connected. */}
+              {anyConnected && (
+                <AppGroup
+                  title='Connected'
+                  empty='No matching apps'
+                  apps={visibleApps.filter((app) => app.connected)}
+                  onNavigate={navigate}
+                />
+              )}
               <AppGroup
                 title='Available'
                 empty={
@@ -246,15 +196,30 @@ export function ConnectDirectory({
               />
             </>
           ) : (
-            (['shared', 'personal'] as const).map((group) => (
-              <CredentialGroup
-                key={group}
-                title={group === 'shared' ? 'Shared' : 'Personal'}
-                empty={term ? 'No matching credentials' : `No ${group} credentials yet`}
-                links={credentialLinks.filter((item) => item.scope === group)}
-                onNavigate={navigate}
-              />
-            ))
+            // Nothing paints until the credentials are read, so the empty line never stands in for loading.
+            credentials && (
+              <>
+                {/* A credential is tied to the app it signs in to, or stands alone for any use. */}
+                {credentials.some((item) => item.providerId) && (
+                  <CredentialGroup
+                    title='App credentials'
+                    empty='No matching credentials'
+                    links={credentialLinks.filter((item) => item.providerId)}
+                    onNavigate={navigate}
+                  />
+                )}
+                <CredentialGroup
+                  title='Standalone'
+                  empty={
+                    term || credentials.some((item) => !item.providerId)
+                      ? 'No matching credentials'
+                      : 'No standalone credentials yet'
+                  }
+                  links={credentialLinks.filter((item) => !item.providerId)}
+                  onNavigate={navigate}
+                />
+              </>
+            )
           )}
         </div>
       </div>

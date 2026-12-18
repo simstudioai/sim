@@ -173,7 +173,8 @@ export function SelectOptionsEditor({ options, onChange, readOnly }: SelectOptio
           />
           {!readOnly && (
             <Button
-              label={`Remove ${option.name || 'option'}`}
+              label='Remove option'
+              aria-label={`Remove ${option.name || 'option'}`}
               iconLeft='I105'
               onClick={() => remove(option.id)}
             />

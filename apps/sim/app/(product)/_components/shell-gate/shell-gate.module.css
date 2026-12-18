@@ -13,5 +13,5 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
 }

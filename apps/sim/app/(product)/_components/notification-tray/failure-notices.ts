@@ -52,7 +52,6 @@ export function createFailureSink(
       id: noticeId(failure.key),
       title: failure.title,
       description: failure.description,
-      variant: 'error',
       action: failure.retry ? 'Retry' : undefined,
       onAction: failure.retry ? () => void retry(failure.key) : undefined,
       onUserDismiss: () => shown.delete(failure.key),

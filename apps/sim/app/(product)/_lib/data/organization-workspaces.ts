@@ -14,6 +14,7 @@ import { toast } from '@/lib/toast/sink'
 import { formatFileSize } from '@/lib/uploads/utils/file-size'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import {
   useArchiveOrganizationWorkspace,
@@ -106,10 +107,6 @@ export function useOpenMemberWorkspace(organizationId: string) {
       })
     }
   }
-}
-
-function plural(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
 /** An inactive workspace's owner, last visit and run, and what it still holds, as table values. */

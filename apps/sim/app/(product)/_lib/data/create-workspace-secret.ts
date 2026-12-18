@@ -1,6 +1,7 @@
 'use client'
 
 import { isCredentialEnvKey, normalizeCredentialEnvKey } from '@/lib/api/contracts/credentials'
+import { appSecretPrefix } from '@/app/(product)/_lib/integrations/workspace-catalog'
 import { useCreateWorkspaceCredential, useWorkspaceCredentials } from '@/hooks/queries/credentials'
 
 interface WorkspaceSecretDraft {
@@ -26,12 +27,18 @@ export function useCreateWorkspaceSecret(workspaceId: string) {
   return {
     /** Whether the workspace's secret names have been read, so a taken one can be refused. */
     ready: credentials.isSuccess,
-    /** Why a name cannot be saved, or `undefined` when it can. */
-    nameError(name: string): string | undefined {
+    /**
+     * Why a name cannot be saved, or `undefined` when it can. A secret linked to an app is tied to
+     * it by its name, so that name has to start with the app's prefix (`ONEPASSWORD_`).
+     */
+    nameError(name: string, linkedApp?: { id: string; name: string }): string | undefined {
       const key = normalizeCredentialEnvKey(name)
       if (!key) return 'Enter a name.'
       if (!isCredentialEnvKey(key)) return 'Use only letters, numbers and underscores.'
       if (taken.has(key)) return 'A secret with this name already exists.'
+      const prefix = linkedApp && appSecretPrefix(linkedApp.id)
+      if (prefix && !key.startsWith(prefix))
+        return `Start the name with ${prefix} to link it to ${linkedApp.name}.`
       return undefined
     },
     async save({ name, value, description }: WorkspaceSecretDraft) {

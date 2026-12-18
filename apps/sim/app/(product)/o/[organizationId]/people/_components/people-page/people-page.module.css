@@ -1,0 +1,30 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The page frame's heading and control bar
+ * over the chart, which takes every pixel below them, edge to edge, beside the details card. */
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+  padding-block-start: var(--padding-page-block);
+}
+
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-block);
+}
+
+.count {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* The chart and, at its end, the details card; a narrow stage lets the card cover the chart. */
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  container-type: inline-size;
+}

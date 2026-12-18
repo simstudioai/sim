@@ -85,13 +85,6 @@
   gap: var(--gap-icon);
 }
 
-.advanced {
-  display: flex;
-  flex-direction: column;
-  padding-block-start: var(--gap-form);
-  gap: var(--gap-form);
-}
-
 .reference {
   color: var(--color-accent);
 }

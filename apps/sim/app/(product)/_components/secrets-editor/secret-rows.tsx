@@ -13,10 +13,10 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SearchField } from '@sim/emcn/search-field'
 import { InlineNotice } from '@sim/emcn/status'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   NewRow,
   SavedRow,

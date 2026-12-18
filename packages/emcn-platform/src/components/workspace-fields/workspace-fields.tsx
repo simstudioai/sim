@@ -31,7 +31,8 @@ export function RecipientTag({ address, invalid, onRemove }: RecipientTagProps) 
           <Button
             size='sm'
             shape='round'
-            label={`Remove ${address}`}
+            label='Remove'
+            aria-label={`Remove ${address}`}
             iconLeft='I105'
             onClick={() => onRemove(address)}
           />

@@ -163,13 +163,21 @@ const APP_CREDENTIAL_TYPES: ReadonlySet<string> = new Set([
 ])
 
 /** What every secret an app keeps is named after: its id in capitals and an underscore. */
-function appSecretPrefix(appId: string) {
+export function appSecretPrefix(appId: string) {
   return `${appId.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_`
 }
 
 /** The name an app's API key is saved under unless the viewer changes it: `ONEPASSWORD_API_KEY`. */
 export function appSecretName(appId: string) {
   return `${appSecretPrefix(appId)}API_KEY`
+}
+
+/**
+ * Whether an app keeps its API key as a workspace secret: one the viewer may use that the catalog
+ * lists no connection for, such as 1Password.
+ */
+export function takesAppSecret(app: Pick<WorkspaceApp, 'access' | 'credentialProviders'>) {
+  return app.access === 'available' && app.credentialProviders.length === 0
 }
 
 /**

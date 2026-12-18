@@ -12,14 +12,12 @@ export const connectParams = {
   tab: parseAsStringLiteral(['apps', 'skills', 'mcps', 'credentials']).withDefault('apps'),
   q: parseAsString.withDefault(''),
   category: parseAsString.withDefault('all'),
-  connection: parseAsStringLiteral(['all', 'connected', 'available']).withDefault('all'),
-  scope: parseAsStringLiteral(['all', 'shared', 'personal']).withDefault('all'),
   order: parseAsStringLiteral(['asc', 'desc']).withDefault('asc'),
   resource: parseAsString,
 }
 
-/** The workspace every Integrations tab lists within: its apps, credentials, skills and MCPs. */
-export const connectWorkspaceParams = {
+/** The workspace Connect lists within, carried on its links; the page offers no choice of it. */
+const connectWorkspaceParams = {
   workspace: parseAsString,
 }
 

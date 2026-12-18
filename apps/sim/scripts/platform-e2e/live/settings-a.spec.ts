@@ -8,6 +8,7 @@ import {
 } from '@/scripts/platform-e2e/live/session'
 import { withLiveDatabase, withPerson } from '@/scripts/platform-e2e/live/support/database'
 import { liveRoute } from '@/scripts/platform-e2e/routes'
+import { rowActions } from '@/scripts/platform-e2e/row-actions'
 import { test } from '@/scripts/platform-e2e/test'
 
 const settings = (path = '') => liveRoute(`/settings${path}`)
@@ -200,13 +201,13 @@ test('links: create, find, open, edit and delete on the Platform', async ({ page
   await expect(await opened).toHaveURL('https://example.com/')
   await (await opened).close()
 
-  await page.getByRole('button', { name: `${name} actions` }).click()
+  await rowActions(row, 'Link actions').click()
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Description').fill('Edited live')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.getByRole('button', { name: `${name} actions` }).click()
+  await rowActions(row, 'Link actions').click()
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'No matching links' })).toBeVisible()

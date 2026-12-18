@@ -62,15 +62,7 @@ export function ServiceAccountDialog({
       confirmDisabled={confirmDisabled}
       pending={pending}
       onConfirm={onConfirm}
-      footerStartAction={
-        docsUrl
-          ? {
-              label: 'Setup guide',
-              variant: 'default',
-              onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
-            }
-          : undefined
-      }
+      footerStartAction={docsUrl ? { label: 'Setup guide', href: docsUrl } : undefined}
     >
       {children}
       <TextField

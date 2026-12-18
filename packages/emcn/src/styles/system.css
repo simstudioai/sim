@@ -17,11 +17,11 @@
   --padding-control: 0.5rem; /* inside every button and row, before the icon and after the label; the sidebar on every side, the chat header and the panel (brief L107, L495, L503) */
 
   /* Gaps — between siblings. */
-  --gap-item: 2px; /* div-gap: items in a list or group, buttons in a row (L149); text gap: a title and its description, an activity row's two lines (L231–233) */
+  --gap-item: 2px; /* div-gap: items in a list or group, icon buttons in a toolbar (L149), and quiet buttons side by side: tabs, a details page's subject buttons, a control bar's and a table toolbar's actions and a table's selection actions, through button-row.shared.module.css (decision of 2026-12-17); text gap: a title and its description, an activity row's two lines (L231–233) */
   --gap-form: 0.75rem; /* form spacing: between fields, 1.5 × the icon gap (L237) */
   --gap-section: 1rem; /* between sections: the sidebar's (the organization menu to Home, Workspaces, Chats), the palette's groups and a page's Section groups (L131, L149) */
   --gap-block: 2rem; /* between a page's blocks: Home's greeting, Sim row, composer, Recents and widgets, the page frame's heading, tabs and content, and a chat's turns (L269) */
-  --gap-icon: 0.5rem; /* an icon and its text, in buttons, rows and tags; section header spacing: a header or label and what it heads (L229) */
+  --gap-icon: 0.5rem; /* an icon and its text, in buttons, rows and tags; a dialog's, save bar's, selection bar's or section's labelled buttons side by side, so a button's edges never touch (decision of 2026-12-17); section header spacing: a header or label and what it heads (L229) */
 
   /* Type — one family, four sizes, two weights. */
   --font-sans: "EMCN Geist", ui-sans-serif, system-ui, sans-serif;
@@ -35,7 +35,7 @@
   --leading-lg: 1.75rem;
   --leading-xl: 2rem;
   --tracking-tight: -0.02em; /* lg and xl only */
-  --font-weight-regular: 425; /* the default for everything: a touch above the old 400 (L113), not as heavy as 450 */
+  --font-weight-regular: 400; /* the default for everything; the near-solid text ink gives it the weight L113 asked for */
   --font-weight-medium: 500; /* headers (L225) */
 
   /* Sizes — controls and icons. */
@@ -57,7 +57,7 @@
   --size-dialog: 35rem; /* every dialog's width */
   --size-widget: 16.125rem; /* every Home widget's one height: the activity chart's; lists scroll inside it */
   --size-page: 81rem; /* a reading page's widest text column */
-  --size-menu: 15rem; /* every menu's one width (L203) */
+  --size-menu: 15rem; /* every menu's one width (L203), and every page search's */
   --size-popover: 20rem; /* a popover's widest and a scrolling list's tallest, as a menu caps its height (L531) */
   --size-reading: 42.5rem; /* a document's reading measure: a file, a chunk editor, a page notice */
 
@@ -66,7 +66,7 @@
   --width-sm: 6.5rem; /* a number or status column; a metric; a toolbar's narrowest controls */
   --width-md: 11.25rem; /* a compact text column, a trace's timeline, a settings control */
   --width-lg: 19rem; /* a side rail's default width: connectors, a run's inspector (L644, L650) */
-  --width-xl: 30rem; /* a control bar's search at its widest; a side rail's widest (L650) */
+  --width-xl: 30rem; /* a search and its breadcrumb trail together; a side rail's widest (L650) */
 
   /* Popups — where a menu, select or popover opens. */
   --offset-popup: 0.25rem; /* between a trigger and the popup it opens (L239: one value, adjusted once) */
@@ -83,11 +83,10 @@
   --shell-titlebar-inset: 5rem; /* desktop: the native window controls' clearance (L27) */
 
   /* Brand. */
-  --size-logo: var(--text-xl); /* the Sim logotype's height, i-dot to baseline: the xl type size it is listed under (L265, L283); "search" beside it shares it */
+  --size-logo: var(--text-xl); /* a mark at the xl type size (L265): an avatar, a settings row's leading mark */
 
   /* Strokes. */
-  --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */
-  --stroke-border: 1px; /* surface edges: the sidebar, panel splits, dividers */
+  --stroke-border: 1px; /* every hairline, on the device grid: surface edges, the sidebar, panel splits, dividers, and the lines of every interface icon (L111) */
   --stroke-focus: 2px; /* the keyboard focus ring */
 
   /* Color — neutral surfaces. */
@@ -97,9 +96,9 @@
   --color-subtle: #0a0a0a0f; /* the one neutral tint: hover and selected fills (L125), and every line: surface edges, dividers, separators, gridlines and the outline ring */
 
   /* Color — neutral ink. */
-  --color-text: #0a0a0acc;
+  --color-text: #0a0a0aef; /* near-solid: #191919 on the page */
   --color-text-muted: #0a0a0a8f; /* placeholders, descriptions, "(optional)", section and menu headers (L293) */
-  --color-icon: #919191; /* every interface icon: a step lighter than the muted ink, still 3:1 on the page for an icon-only control (L293); solid, so a glyph's touching strokes never darken where they overlap */
+  --color-icon: #767676; /* every interface icon: the muted ink on the page (L293), held solid so a glyph's touching strokes never darken where they overlap */
 
   /* Color — primary: the solid ink fill and what sits on it. */
   --color-primary: #3b3b3b; /* the primary button, the tooltip (L243) */
@@ -168,9 +167,9 @@
 [data-emcn][data-theme="dark"] {
   --color-background: #141414;
   --color-surface: #242424eb;
-  --color-text: #e6e6e6;
+  --color-text: #f0f0f0;
   --color-text-muted: #9e9e9e;
-  --color-icon: #838383;
+  --color-icon: #9e9e9e;
   --color-subtle: #ffffff0f;
   --color-raised: #333;
   --color-primary: #e6e6e6;

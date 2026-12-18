@@ -6,8 +6,8 @@ import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { SearchField } from '@sim/emcn/search-field'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { toast } from '@/lib/toast/sink'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   DetailHeader,
   ResourceList,

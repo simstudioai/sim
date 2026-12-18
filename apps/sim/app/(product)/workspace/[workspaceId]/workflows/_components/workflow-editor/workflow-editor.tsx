@@ -1,8 +1,8 @@
 'use client'
 
 import { type RefObject, useRef } from 'react'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { ReactFlowProvider } from '@xyflow/react'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { WorkflowCanvas } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/workflow-canvas'
 import {
   GlobalCommandsProvider,

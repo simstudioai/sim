@@ -30,6 +30,7 @@ import {
 } from '@/lib/sim-links/validation'
 import { toast } from '@/lib/toast/sink'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { openLinkInNewTab } from '@/app/(product)/_lib/shared/row-links'
 import {
   useCreateSimLink,
   useDeleteSimLink,
@@ -44,7 +45,8 @@ import { useUrlSort } from '@/hooks/use-url-sort'
 const logger = createLogger('SimLinks')
 const COPY_NOTICE_ID = 'sim-link-copy'
 
-const SIM_LINKS_DOCS_URL = `${SIM_DOCS_URL}/search/sim-links`
+/** The docs page on links, which the link dialog opens from its footer. */
+export const LINK_DOCS_URL = `${SIM_DOCS_URL}/search/sim-links`
 
 const SORT_OPTIONS = [
   { id: 'name', label: 'Name' },
@@ -53,16 +55,8 @@ const SORT_OPTIONS = [
 
 type LinkField = 'name' | 'url' | 'defaultUrl' | 'description'
 
-function openLinkInNewTab(href: string) {
-  window.open(href, '_blank', 'noopener,noreferrer')
-}
-
 export function openChromeStore() {
   openLinkInNewTab(SIM_FOR_CHROME_URL)
-}
-
-export function openLinkDocs() {
-  openLinkInNewTab(SIM_LINKS_DOCS_URL)
 }
 
 export function openLink(name: string) {

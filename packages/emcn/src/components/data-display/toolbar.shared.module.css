@@ -1,0 +1,21 @@
+/* Registry tokens (styles/system.css). A page's toolbar (L367–377, L459–469): the data table's and
+ * the control bar's compose it, so both keep one search width and one row of actions. */
+
+/* A page search is one width, a menu's (decision of 2026-12-17): it never stretches with the page,
+ * and the actions wrap to the next line before it narrows. */
+.search {
+  flex: none;
+  inline-size: var(--size-menu);
+  max-inline-size: 100%;
+}
+/* Toward the end, most destructive first and sorting last (L453, L465), moving to a new line rather
+ * than shrinking a control's label (L463). */
+.actions {
+  composes: row from "../button/button-row.shared.module.css";
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}

@@ -1,19 +1,29 @@
 import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
-import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
+import {
+  jsonQueryValue,
+  organizationIdSchema,
+  workspaceIdSchema,
+} from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   HOME_CALENDAR_ATTENDEE_LIMIT,
   HOME_CALENDAR_EVENT_LIMIT,
+  HOME_CALENDAR_ID_LIMIT,
+  HOME_CALENDAR_LIST_LIMIT,
+  HOME_CALENDAR_PICK_LIMIT,
   HOME_EMAIL_THREAD_LIMIT,
   HOME_TEXT_LIMITS,
+  HOME_WIDGET_ACCOUNT_LIMIT,
   HOME_WORKSPACE_ACTIVITY_LIMIT,
 } from '@/lib/organizations/home/limits'
 
 const paramsSchema = z.object({ id: organizationIdSchema })
+const credentialIdSchema = z.string().min(1).max(128)
+const calendarIdSchema = z.string().min(1).max(HOME_CALENDAR_ID_LIMIT)
 
 const homeWidgetAccountSchema = z.object({
-  credentialId: z.string().min(1).max(128),
+  credentialId: credentialIdSchema,
   displayName: z.string().max(512),
   /**
    * What this read found for the account. `not_offered` means the organization or the viewer's
@@ -26,7 +36,7 @@ export type HomeWidgetAccount = z.output<typeof homeWidgetAccountSchema>
 
 const homeEmailThreadSchema = z.object({
   id: z.string().min(1).max(512),
-  credentialId: z.string().min(1).max(128),
+  credentialId: credentialIdSchema,
   sender: z.string().max(HOME_TEXT_LIMITS.name),
   subject: z.string().max(HOME_TEXT_LIMITS.title),
   excerpt: z.string().max(HOME_TEXT_LIMITS.excerpt),
@@ -54,7 +64,7 @@ export type OrganizationHomeEmail = z.output<
 
 const homeCalendarEventSchema = z.object({
   id: z.string().min(1).max(1024),
-  credentialId: z.string().min(1).max(128),
+  credentialId: credentialIdSchema,
   title: z.string().max(HOME_TEXT_LIMITS.title),
   allDay: z.boolean(),
   startAt: z.iso.datetime(),
@@ -76,6 +86,14 @@ export const getOrganizationHomeCalendarContract = defineRouteContract({
       .min(1)
       .max(64)
       .refine(isValidTimezone, 'Expected an IANA timezone such as America/Los_Angeles'),
+    /** The calendar picked for an account, by its credential; an account left out reads its primary one. */
+    calendars: jsonQueryValue(
+      z
+        .record(credentialIdSchema, calendarIdSchema)
+        .refine((picks) => Object.keys(picks).length <= HOME_CALENDAR_PICK_LIMIT, {
+          message: `Expected at most ${HOME_CALENDAR_PICK_LIMIT} calendar picks`,
+        })
+    ).optional(),
   }),
   response: {
     mode: 'json',
@@ -89,6 +107,32 @@ export const getOrganizationHomeCalendarContract = defineRouteContract({
 })
 export type OrganizationHomeCalendar = z.output<
   typeof getOrganizationHomeCalendarContract.response.schema
+>
+
+const homeCalendarOptionSchema = z.object({
+  credentialId: credentialIdSchema,
+  id: calendarIdSchema,
+  name: z.string().max(HOME_TEXT_LIMITS.title),
+  /** The account's own calendar, which Home reads until the viewer picks another. */
+  primary: z.boolean(),
+})
+
+export const getOrganizationHomeCalendarsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/home/calendars',
+  params: paramsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      accounts: z.array(homeWidgetAccountSchema),
+      calendars: z
+        .array(homeCalendarOptionSchema)
+        .max(HOME_CALENDAR_LIST_LIMIT * HOME_WIDGET_ACCOUNT_LIMIT),
+    }),
+  },
+})
+export type OrganizationHomeCalendars = z.output<
+  typeof getOrganizationHomeCalendarsContract.response.schema
 >
 
 const homeWorkspaceActivitySchema = z.object({

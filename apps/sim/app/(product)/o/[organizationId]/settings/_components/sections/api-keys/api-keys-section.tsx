@@ -155,7 +155,7 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
                       <StatusTag key={scope} label={organizationApiKeyScopeLabel(scope)} />
                     ))}
                     <Menu
-                      label={`Actions for ${key.name}`}
+                      label='API key actions'
                       icon='I108'
                       align='end'
                       actions={[

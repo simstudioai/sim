@@ -1,11 +1,7 @@
-.panel,
-.more {
+.panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-form);
-}
-.more {
-  padding-block-start: var(--gap-form);
 }
 .apply {
   display: grid;
@@ -14,7 +10,7 @@
 .buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
 }
 .note {
   margin: 0;

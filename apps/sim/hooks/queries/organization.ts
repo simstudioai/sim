@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
@@ -134,20 +135,29 @@ async function fetchMemberRemovalImpact(
   return data.credentials
 }
 
+/** Users one removal-impact check reads at once, so a large selection never floods the server. */
+const REMOVAL_IMPACT_CONCURRENCY = 4
+
 /**
- * Identity-bound credentials the target user owns in organization workspaces —
- * the set that stops working after removal. Fetched lazily while the
- * remove-member dialog is open.
+ * Identity-bound credentials the target users own in organization workspaces —
+ * the set that stops working after removal. Read while the remove-member dialog
+ * is open, a few users at a time. `enabled: false` pauses it, so the removals'
+ * own invalidations do not re-read it while they run.
  */
-export function useMemberRemovalImpact(
+export function useMemberRemovalImpacts(
   orgId: string | undefined | null,
-  userId: string | undefined | null,
-  options?: { enabled?: boolean }
+  userIds: readonly string[],
+  enabled: boolean
 ) {
   return useQuery({
-    queryKey: organizationKeys.removalImpact(orgId ?? '', userId ?? ''),
-    queryFn: ({ signal }) => fetchMemberRemovalImpact(orgId as string, userId as string, signal),
-    enabled: Boolean(orgId) && Boolean(userId) && (options?.enabled ?? true),
+    queryKey: organizationKeys.removalImpact(orgId ?? '', userIds),
+    queryFn: async ({ signal }) => {
+      const impacts = await mapWithConcurrency(userIds, REMOVAL_IMPACT_CONCURRENCY, (userId) =>
+        fetchMemberRemovalImpact(orgId as string, userId, signal)
+      )
+      return impacts.flat()
+    },
+    enabled: Boolean(orgId) && userIds.length > 0 && enabled,
     staleTime: ORGANIZATION_REMOVAL_IMPACT_STALE_TIME,
   })
 }

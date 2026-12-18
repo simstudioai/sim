@@ -7,7 +7,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { useAuthorizedAppsList } from '@/app/(product)/_lib/data/account'
 
 const TITLE = 'Authorized apps'
@@ -59,7 +59,7 @@ export function AuthorizedApps() {
             values: { name: app.name, access: app.access, authorized: app.authorized },
             action: (
               <Menu
-                label={`${app.name} actions`}
+                label='App actions'
                 icon='I108'
                 align='end'
                 actions={[

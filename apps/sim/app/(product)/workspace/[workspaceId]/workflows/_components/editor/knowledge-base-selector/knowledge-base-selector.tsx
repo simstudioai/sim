@@ -149,7 +149,8 @@ export function KnowledgeBaseSelector({
                 actions={
                   editable && (
                     <Button
-                      label={`Remove ${labelOf(knowledgeBase)}`}
+                      label='Remove'
+                      aria-label={`Remove ${labelOf(knowledgeBase)}`}
                       iconLeft='I105'
                       size='sm'
                       onClick={() =>

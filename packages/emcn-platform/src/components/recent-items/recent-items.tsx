@@ -17,6 +17,8 @@ interface RecentItemsProps {
   /** Opens an item in place, such as the chat panel; without it an item follows its `href`. */
   onSelect?: (id: string) => void
   onRemove?: (id: string) => void
+  /** With no items, a chip in the items' own style that adds a link takes the empty line's place. */
+  onAdd?: () => void
   items: readonly RecentItem[]
 }
 
@@ -24,9 +26,21 @@ interface RecentItemsProps {
  * Recents (L311–317): a section whose items scroll horizontally as wrap buttons. Hovering an
  * item's icon turns it into the × that removes it.
  */
-export function RecentItems({ label, title = label, items, onSelect, onRemove }: RecentItemsProps) {
+export function RecentItems({
+  label,
+  title = label,
+  items,
+  onSelect,
+  onRemove,
+  onAdd,
+}: RecentItemsProps) {
   return (
     <Section label={title} layout='row' size='default' empty='No recent links'>
+      {items.length === 0 && onAdd && (
+        <Button iconLeft='I074' onClick={onAdd}>
+          Add link
+        </Button>
+      )}
       {items.map((item) => (
         <Button
           key={item.id}

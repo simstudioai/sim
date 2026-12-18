@@ -1496,7 +1496,7 @@ try {
         'https://example.com/qa-evidence'
       )
       await shell.bringToFront()
-      await dialog.getByRole('button', { name: 'Actions for QA evidence' }).click()
+      await dialog.getByRole('button', { name: 'Source actions' }).click()
       await frame().getByRole('menuitem', { name: 'Copy link', exact: true }).click()
       await expect(dialog.getByRole('button', { name: 'Link copied', exact: true })).toBeVisible()
       await screenshot('source-link-copied')

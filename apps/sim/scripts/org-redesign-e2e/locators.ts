@@ -75,7 +75,7 @@ export const railRow = (page: Page, label: string) =>
   sidebar(page)
     .locator('span')
     .filter({ has: page.getByRole('link', { name: label, exact: true }) })
-    .filter({ has: page.getByRole('button', { name: `Actions for ${label}`, exact: true }) })
+    .filter({ has: page.getByRole('button', { name: 'Actions', exact: true }) })
 
 /**
  * Takes the pointer and focus off the rail. A row hides its state glyph under its options while
@@ -114,10 +114,8 @@ export async function openRowMenu(page: Page, label: string) {
   const link = railLink(page, label)
   await hydrated(page)
   await link.hover()
-  await sidebar(page)
-    .getByRole('button', { name: `Actions for ${label}`, exact: true })
-    .click()
-  return page.getByRole('menu', { name: `Actions for ${label}` })
+  await railRow(page, label).getByRole('button', { name: 'Actions', exact: true }).click()
+  return page.getByRole('menu', { name: 'Actions', exact: true })
 }
 
 /**

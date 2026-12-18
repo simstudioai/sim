@@ -28,12 +28,12 @@ const NO_ACTIVITY = { status: 'ready', points: [] } as const
 
 const CONNECT_OPTIONS = {
   Email: [
-    { id: 'Gmail', label: 'Gmail', icon: 'I005' },
-    { id: 'Microsoft 365', label: 'Microsoft 365', icon: 'I085' },
+    { id: 'Gmail', label: 'Gmail', icon: 'I005', signIns: [] },
+    { id: 'Microsoft 365', label: 'Microsoft 365', icon: 'I085', signIns: [] },
   ],
   Calendar: [
-    { id: 'Google Calendar', label: 'Google Calendar', icon: 'I088' },
-    { id: 'Outlook', label: 'Outlook', icon: 'I120' },
+    { id: 'Google Calendar', label: 'Google Calendar', icon: 'I088', signIns: [] },
+    { id: 'Outlook', label: 'Outlook', icon: 'I120', signIns: [] },
   ],
 } as const satisfies Record<string, readonly HomeConnectOption[]>
 

@@ -142,7 +142,6 @@ export function useAddConnectorForm({
   const [disabledTagIds, setDisabledTagIds] = useState<ReadonlySet<string>>(
     () => new Set(draft?.disabledTagIds)
   )
-  const [showMore, setShowMore] = useState(false)
   /** The provider sign-in that connects a new account, open over the form. */
   const [connecting, setConnecting] = useState(false)
   /** Which picker a new service account fills once it is added. */
@@ -373,7 +372,6 @@ export function useAddConnectorForm({
     setApiKey('')
     setUseApiKey(!isSearchIndex)
     setDisabledTagIds(new Set())
-    setShowMore(false)
     config.setCanonicalModes({})
     setSearchTerm('')
     setStep('configure')
@@ -552,8 +550,6 @@ export function useAddConnectorForm({
     gitlabPermissions,
     disabledTagIds,
     setDisabledTagIds,
-    showMore,
-    setShowMore,
     syncInterval,
     setSyncInterval,
     creating: createConnector.isPending,

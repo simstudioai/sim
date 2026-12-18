@@ -141,8 +141,18 @@ export const startOrganizationAccountConnectionBodySchema = z.union([
     .object({
       optionId: z.string().min(1).max(128),
       oauthCompletionId: z.string().uuid().optional(),
+      /**
+       * One of the viewer's own accounts on the same sign-in (any Google or Microsoft service): the
+       * provider is told its email, so the person only confirms consent. Needs `oauthCompletionId`,
+       * the connection that goes straight to the provider (a popup, or the desktop app's browser).
+       */
+      loginHintCredentialId: z.string().min(1).max(128).optional(),
     })
-    .strict(),
+    .strict()
+    .refine((body) => !body.loginHintCredentialId || body.oauthCompletionId, {
+      message: 'A login hint needs an OAuth completion id',
+      path: ['loginHintCredentialId'],
+    }),
   z
     .object({
       mcpServerId: z.string().min(1).max(128),
