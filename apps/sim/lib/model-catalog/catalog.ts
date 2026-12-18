@@ -875,8 +875,10 @@ function describeModelCapabilities(model: CatalogModel): string {
   const verb = model.retired ? 'supported' : 'supports'
   const memory =
     model.capabilities.memory === false ? ' It does not support Agent block memory.' : ''
-  if (model.capabilities.evaluation)
-    return `${model.displayName} is an evaluation model: it answers questions about a supplied state rather than chat messages, and ${model.retired ? 'did' : 'does'} not use tools, files, or Agent block memory.`
+  if (model.capabilities.evaluation) {
+    const readsFiles = (model.capabilities.inputs?.length ?? 0) > 0
+    return `${model.displayName} is an evaluation model: it answers questions about a supplied state${readsFiles ? ' and attached files' : ''} rather than chat messages, and ${model.retired ? 'did' : 'does'} not use tools${readsFiles ? '' : ', files,'} or Agent block memory.`
+  }
   return phrases.length > 0
     ? `${model.displayName} ${verb} ${joinWithAnd(phrases)} in Sim.${memory}`
     : `${model.displayName} ${verb} standard text generation in Sim. Sim lists no additional capabilities, such as tool choice or structured outputs, for it.${memory}`

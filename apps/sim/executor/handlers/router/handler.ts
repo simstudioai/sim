@@ -24,6 +24,7 @@ import {
 } from '@/executor/handlers/router/decision'
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'
 import { executeModelRequestWithFallbacks } from '@/executor/utils/model-fallback-request'
+import { prepareEvaluationFiles } from '@/executor/utils/model-files.server'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ResolvedSecretInputPath } from '@/executor/utils/resolved-secret-trace-registry'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
@@ -283,6 +284,9 @@ export class RouterBlockHandler implements BlockHandler {
 
       await validateModelProvider(ctx.userId, ctx.workspaceId, resolved.model, ctx)
       const providerId = getProviderFromModel(resolved.model)
+      const files = isDecision
+        ? await prepareEvaluationFiles(ctx, inputs.files, resolved.model)
+        : undefined
 
       const providerRequest: ProviderRequest = {
         model: resolved.model,
@@ -301,6 +305,7 @@ export class RouterBlockHandler implements BlockHandler {
               evaluation: {
                 state: toDecisionState(routerConfig.context),
                 questions: buildRouteQuestion(modelRoutes),
+                ...(files && { files }),
               },
             }
           : {

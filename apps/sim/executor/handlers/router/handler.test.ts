@@ -43,6 +43,7 @@ vi.mock('@/lib/model-router/resolve', () => ({
   SIM_AUTO_SYSTEM_PREAMBLE: 'Sim auto system preamble',
 }))
 
+import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
 import { generateRouterPrompt, generateRouterV2Prompt } from '@/blocks/blocks/router'
 import { BlockType } from '@/executor/constants'
 import { RouterBlockHandler } from '@/executor/handlers/router/handler'
@@ -868,6 +869,97 @@ describe('RouterBlockHandler V2', () => {
       expect(providerRequestBody().evaluation).toMatchObject({
         state: '{{SECRET}}',
         questions: { route: { criteria: { route_1: '{{SECRET}}' } } },
+      })
+    })
+
+    describe('with files', () => {
+      const photo = {
+        id: 'photo',
+        name: 'parcel.png',
+        url: '/files/parcel.png',
+        size: 8,
+        type: 'image/png',
+        key: 'execution/ws/wf/exec/parcel.png',
+        base64: 'Zm9yZ2Vk',
+      }
+      const stored = 'iVBORw0KGgo='
+      const hydrateFromStorage = () =>
+        vi.spyOn(userFileBase64, 'hydrateUserFilesWithBase64').mockImplementation(
+          async (value) =>
+            (value as (typeof photo)[]).map((file) => ({
+              ...file,
+              base64: stored,
+            })) as typeof value
+        )
+
+      it('sends a decision model the bytes of its files from storage', async () => {
+        const hydrate = hydrateFromStorage()
+        decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
+        await handler.execute(mockContext, mockRouterV2Block, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [photo],
+        })
+        expect(hydrate.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ key: photo.key, base64: undefined }),
+        ])
+        expect(providerRequestBody().evaluation).toMatchObject({
+          state: 'I was charged twice',
+          files: [{ name: 'parcel.png', key: photo.key, base64: stored }],
+        })
+      })
+
+      it('fails instead of dropping a file that is not stored in Sim', async () => {
+        await expect(
+          handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [photo, { name: 'linked.png', url: 'https://example.com/linked.png' }],
+          })
+        ).rejects.toThrow('File "linked.png" is not stored in Sim')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+
+      it('reads each file only up to what is left of the limit', async () => {
+        const tenMiB = Buffer.alloc(10 * 1024 * 1024)
+        Buffer.from(stored, 'base64').copy(tenMiB)
+        const hydrate = vi.spyOn(userFileBase64, 'hydrateUserFilesWithBase64').mockImplementation(
+          async (value, { maxBytes = 0 }) =>
+            (value as (typeof photo)[]).map((file) => ({
+              ...file,
+              base64: tenMiB.length <= maxBytes ? tenMiB.toString('base64') : undefined,
+            })) as typeof value
+        )
+        await expect(
+          handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [photo, { ...photo, id: 'second', key: 'execution/ws/wf/exec/second.png' }],
+          })
+        ).rejects.toThrow('File "parcel.png" could not be read')
+        expect(hydrate.mock.calls.map(([, options]) => options.maxBytes)).toEqual([
+          15 * 1024 * 1024,
+          5 * 1024 * 1024,
+        ])
+      })
+
+      it('fails when a file reference resolves to text instead of a file', async () => {
+        await expect(
+          handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: 'https://example.com/parcel.png',
+          })
+        ).rejects.toThrow('Files must be file objects')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+
+      it('ignores files saved under a model chosen before one that reads none', async () => {
+        const hydrate = hydrateFromStorage()
+        decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
+        await handler.execute(mockContext, mockRouterV2Block, { ...inputs, files: [photo] })
+        expect(hydrate).not.toHaveBeenCalled()
+        expect(providerRequestBody().evaluation).not.toHaveProperty('files')
       })
     })
 

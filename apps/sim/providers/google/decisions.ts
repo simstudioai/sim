@@ -58,10 +58,16 @@ function toGeminiQuestion(question: EvaluationQuestion) {
 export const geminiDecisionsFormat: Pick<EvaluationAdapter, 'buildBody' | 'parseResponse'> = {
   buildBody: (call) => {
     assertDecisionLimits(call, GEMINI_DECISION_LIMITS)
-    const { model, state, questions } = call
+    const { model, state, questions, media } = call
     return {
       model,
-      input: toEvaluationText(state),
+      input:
+        media.length === 0
+          ? toEvaluationText(state)
+          : [
+              { type: 'text', text: toEvaluationText(state) },
+              ...media.map(({ type, data, mimeType }) => ({ type, data, mime_type: mimeType })),
+            ],
       questions: Object.fromEntries(
         Object.entries(questions).map(([id, question]) => [id, toGeminiQuestion(question)])
       ),

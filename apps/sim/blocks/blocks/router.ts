@@ -5,13 +5,14 @@ import { AuthMode, type BlockConfig } from '@/blocks/types'
 import {
   BEDROCK_SAVED_CREDENTIAL_INPUTS,
   getDecisionModelOptions,
+  getModelCapabilityCondition,
   getModelOptionsWithAuto,
   getProviderCredentialSubBlocks,
   PROVIDER_CREDENTIAL_INPUTS,
   resolveModelProviderId,
 } from '@/blocks/utils'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import { getEvaluationModels } from '@/providers/models'
+import { getEvaluationModels, getFileReadingEvaluationModels } from '@/providers/models'
 
 interface TargetBlock {
   id: string
@@ -120,6 +121,7 @@ Respond with a JSON object containing:
 }
 
 const EVALUATION_MODELS = getEvaluationModels()
+const FILE_READING_EVALUATION_MODELS = getFileReadingEvaluationModels()
 
 /**
  * Legacy Router Block (block-based routing).
@@ -244,6 +246,28 @@ export const RouterV2Block: BlockConfig = {
       required: true,
     },
     {
+      id: 'attachmentFiles',
+      title: 'Files',
+      type: 'file-upload',
+      canonicalParamId: 'files',
+      placeholder: 'Upload images or PDFs to route on',
+      multiple: true,
+      checksModelInputs: true,
+      mode: 'basic',
+      required: false,
+      condition: getModelCapabilityCondition(FILE_READING_EVALUATION_MODELS),
+    },
+    {
+      id: 'files',
+      title: 'Files',
+      type: 'short-input',
+      canonicalParamId: 'files',
+      placeholder: 'Reference files from previous blocks',
+      mode: 'advanced',
+      required: false,
+      condition: getModelCapabilityCondition(FILE_READING_EVALUATION_MODELS),
+    },
+    {
       id: 'routes',
       type: 'router-input',
     },
@@ -270,6 +294,7 @@ export const RouterV2Block: BlockConfig = {
   },
   inputs: {
     context: { type: 'string', description: 'Context for routing decision' },
+    files: { type: 'array', description: 'Files a decision model reads beside the context' },
     routes: { type: 'json', description: 'Route definitions with descriptions' },
     model: { type: 'string', description: 'AI model to use' },
     ...PROVIDER_CREDENTIAL_INPUTS,

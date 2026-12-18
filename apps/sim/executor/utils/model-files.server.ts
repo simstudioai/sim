@@ -1,0 +1,139 @@
+import { createLogger } from '@sim/logger'
+import { isPlainRecord } from '@sim/utils/object'
+import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
+import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
+import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
+import {
+  processFilesToUserFiles,
+  type RawFileInput,
+  tryInferContextFromKey,
+} from '@/lib/uploads/utils/file'
+import { hydrateUserFilesWithBase64 } from '@/lib/uploads/utils/user-file-base64.server'
+import { normalizeFileInput } from '@/blocks/utils'
+import type { ExecutionContext, UserFile } from '@/executor/types'
+import { findUnreadableAttachment } from '@/providers/attachments'
+import {
+  describeOversizedEvaluationFiles,
+  MAX_EVALUATION_FILE_BYTES,
+  toDecodedSize,
+} from '@/providers/evaluation/files'
+import { getModelInputs } from '@/providers/models'
+
+const logger = createLogger('ModelFiles')
+
+/**
+ * Reads files' bytes for a model request, as the run may read them. A file built from other
+ * workspace files brings those files' secret provenance into the run's registry, and comes back
+ * `null` when it holds a secret the model may not see. A file the run cannot read, or one over
+ * `maxBytes`, comes back without `base64`.
+ */
+export async function hydrateFilesForModel(
+  ctx: ExecutionContext,
+  files: UserFile[],
+  maxBytes: number
+): Promise<Array<UserFile | null>> {
+  const withheld = new Set<string>()
+  const groups = new Map<boolean, Array<{ file: UserFile; index: number }>>()
+  files.forEach((file, index) => {
+    const workspaceFile =
+      ctx.principal?.kind === 'system' && tryInferContextFromKey(file.key) === 'workspace'
+    const group = groups.get(workspaceFile) ?? []
+    group.push({ file, index })
+    groups.set(workspaceFile, group)
+  })
+  const hydratedFiles = [...files]
+  await Promise.all(
+    [...groups.values()].map(async (group) => {
+      const hydrated = await hydrateUserFilesWithBase64(
+        group.map(({ file }) => file),
+        {
+          ...(await resolveExecutorFileMaterializationContext(ctx, group[0].file)),
+          logger,
+          maxBytes,
+          onServableFileContributors: async (file, contributors) => {
+            if (!ctx.workspaceId) return
+            for (const identity of contributors) {
+              const safe = await importWorkspaceFileSecretProvenanceForModelView({
+                workspaceId: ctx.workspaceId,
+                identity,
+                registry: ctx.resolvedSecretTraceRegistry,
+                view: 'opaque',
+                ...(ctx.userId ? { actorUserId: ctx.userId } : {}),
+              })
+              if (!safe) {
+                withheld.add(`${file.key}:${file.id}`)
+                return
+              }
+            }
+          },
+        }
+      )
+      group.forEach(({ index }, fileIndex) => {
+        hydratedFiles[index] = hydrated[fileIndex]
+      })
+    })
+  )
+  return hydratedFiles.map((file) => (withheld.has(`${file.key}:${file.id}`) ? null : file))
+}
+
+/**
+ * Reads a decision model's Files input into files carrying their bytes. Bytes always come from
+ * Sim storage, read as the run may read them: inline `base64` on the input is dropped. Fails,
+ * rather than leaving a file out, when one cannot be read or verified, because an answer about
+ * part of the evidence reads as an answer about all of it. A model that reads no files ignores
+ * the input, which its block hides but keeps from a model chosen before.
+ */
+export async function prepareEvaluationFiles(
+  ctx: ExecutionContext,
+  input: unknown,
+  model: string
+): Promise<UserFile[] | undefined> {
+  if (getModelInputs(model).length === 0) return undefined
+  const raw = normalizeFileInput(input)
+  if (!raw) {
+    // A reference that resolved to text, such as a URL, is not a file and must not vanish.
+    if (typeof input === 'string' && !['', '[]'].includes(input.trim())) {
+      throw new NonRetryableExecutionError('Files must be file objects from an upload or a block')
+    }
+    return undefined
+  }
+  const requestId = ctx.executionId || ctx.workflowId || 'evaluation-files'
+  const files = (raw as RawFileInput[]).map((entry) => {
+    const [file] = processFilesToUserFiles([entry], requestId, logger)
+    if (!file) {
+      const name = isPlainRecord(entry) && typeof entry.name === 'string' ? entry.name : 'a file'
+      throw new NonRetryableExecutionError(
+        `File "${name}" is not stored in Sim, so a decision model cannot read it`
+      )
+    }
+    return { ...file, base64: undefined }
+  })
+
+  const unreadable = findUnreadableAttachment(model, files)
+  if (unreadable) throw new NonRetryableExecutionError(unreadable)
+  const declaredOversize = describeOversizedEvaluationFiles(
+    files.map(({ name, size }) => ({ name, bytes: Number.isFinite(size) ? size : 0 }))
+  )
+  if (declaredOversize) throw new NonRetryableExecutionError(declaredOversize)
+
+  // One file at a time, each capped at what is left of the limit, so a wrong declared size never
+  // reads past it.
+  const hydrated: UserFile[] = []
+  let readBytes = 0
+  for (const file of files) {
+    const [read] = await hydrateFilesForModel(ctx, [file], MAX_EVALUATION_FILE_BYTES - readBytes)
+    if (read === null) {
+      throw new NonRetryableExecutionError(
+        `File "${file.name}" could not be verified for model use`
+      )
+    }
+    if (!read.base64) {
+      throw new NonRetryableExecutionError(
+        `File "${file.name}" could not be read. It may no longer be accessible, or take the files past the ${MAX_EVALUATION_FILE_BYTES / (1024 * 1024)}MB limit for decision models.`
+      )
+    }
+    readBytes += toDecodedSize(read).bytes
+    hydrated.push(read)
+  }
+  return hydrated
+}
