@@ -139,6 +139,14 @@ export default function LoginPage({
   }>({ type: null, message: '' })
 
   const [email, setEmail] = useState('')
+  const [emailErrors, setEmailErrors] = useState<string[]>([])
+  const [showEmailValidationError, setShowEmailValidationError] = useState(false)
+  const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(() =>
+    searchParams?.get('resetSuccess') === 'true'
+      ? 'Password reset. Sign in with your new password.'
+      : null
+  )
+
   const formRef = useRef<HTMLFormElement>(null)
   /**
    * Text typed or autofilled before hydration stays in the inputs, and React fires no change for
@@ -153,13 +161,6 @@ export default function LoginPage({
     if (typeof filledEmail === 'string' && filledEmail) setEmail(filledEmail)
     if (typeof filledPassword === 'string' && filledPassword) setPassword(filledPassword)
   }, [])
-  const [emailErrors, setEmailErrors] = useState<string[]>([])
-  const [showEmailValidationError, setShowEmailValidationError] = useState(false)
-  const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(() =>
-    searchParams?.get('resetSuccess') === 'true'
-      ? 'Password reset. Sign in with your new password.'
-      : null
-  )
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newEmail = e.target.value

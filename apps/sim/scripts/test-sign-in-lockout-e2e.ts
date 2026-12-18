@@ -170,18 +170,22 @@ try {
       releaseScripts = resolve
     })
     await page.route('**/_next/static/chunks/**', async (route) => {
-      await scriptsHeld
+      if (route.request().resourceType() === 'script') await scriptsHeld
       await route.continue()
     })
-    await page.goto(new URL('/login', baseUrl).href, {
-      waitUntil: 'commit',
-      timeout: PAGE_LOAD_TIMEOUT_MS,
-    })
-    await page.locator('#email').fill(email)
-    await page.locator('#password').fill(wrongPassword)
-    releaseScripts()
-    await expect(signInButton(page)).toBeEnabled({ timeout: PAGE_LOAD_TIMEOUT_MS })
-    await page.unrouteAll()
+    try {
+      await page.goto(new URL('/login', baseUrl).href, {
+        waitUntil: 'commit',
+        timeout: PAGE_LOAD_TIMEOUT_MS,
+      })
+      await page.locator('#email').fill(email)
+      await page.locator('#password').fill(wrongPassword)
+      releaseScripts()
+      await expect(signInButton(page)).toBeEnabled({ timeout: PAGE_LOAD_TIMEOUT_MS })
+    } finally {
+      releaseScripts()
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+    }
   })
 
   await check('wrong passwords lock the address with the lockout response', page, async () => {
