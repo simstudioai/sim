@@ -38,15 +38,17 @@ import {
 } from '@/lib/api/contracts/workspace-files'
 import { uploadWorkspaceFileSession } from '@/lib/uploads/client/session-upload'
 import {
+  type FileSampleKind,
   type FileText,
   type FileTextEncoding,
   FileTextSizeError,
-  isTextSample,
   readFileText,
   readResponseSample,
+  sampleKind,
   TEXT_SAMPLE_BYTES,
 } from '@/lib/uploads/client/text-content'
 import type { UploadProgressEvent } from '@/lib/uploads/client/types'
+import { readZipListing, type ZipListing, ZipListingError } from '@/lib/uploads/client/zip-listing'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { extractEmbeddedFileRef, storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
 import { storageKeyOfStoredValue } from '@/lib/uploads/utils/file'
@@ -918,7 +920,7 @@ export function useWorkspaceFileContent(
   }
 }
 
-async function fetchIsTextFile(url: string, signal?: AbortSignal): Promise<boolean> {
+async function fetchSampleKind(url: string, signal?: AbortSignal): Promise<FileSampleKind> {
   // boundary-raw-fetch: byte-range read of a file's first bytes, response is not JSON
   const response = await fetch(url, {
     signal,
@@ -931,14 +933,15 @@ async function fetchIsTextFile(url: string, signal?: AbortSignal): Promise<boole
     throw new Error('Failed to fetch file content')
   }
 
-  return isTextSample(await readResponseSample(response, TEXT_SAMPLE_BYTES))
+  return sampleKind(await readResponseSample(response, TEXT_SAMPLE_BYTES))
 }
 
 /**
- * Whether a file the viewer has no preview for is text, judged from its first bytes. A source that
- * ignores the range still sends only what is read before the rest is cancelled.
+ * What a file the viewer has no preview for is, judged from its first bytes: text, a zip archive,
+ * or other binary data. A source that ignores the range still sends only what is read before the
+ * rest is cancelled.
  */
-export function useWorkspaceFileIsText(
+export function useWorkspaceFileSampleKind(
   workspaceId: string,
   fileId: string,
   key: string,
@@ -950,7 +953,7 @@ export function useWorkspaceFileIsText(
     queryKey: workspaceFilesKeys.content(workspaceId, fileId, 'sample', key),
     queryFn: async ({ signal }) => {
       try {
-        return await fetchIsTextFile(source.buildUrl(key, { bust: true }), signal)
+        return await fetchSampleKind(source.buildUrl(key, { bust: true }), signal)
       } catch (error) {
         recoverStaleKey(error)
         throw error
@@ -959,6 +962,65 @@ export function useWorkspaceFileIsText(
     enabled: !!workspaceId && !!fileId && !!key && (options?.enabled ?? true),
     staleTime: WORKSPACE_FILE_SAMPLE_STALE_TIME,
     retry: (failureCount, error) => failureCount < 1 && !(error instanceof StaleStorageKeyError),
+  })
+  return {
+    data: query.data,
+    ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
+  }
+}
+
+/** Fetch bytes `start` through `end` of a file, inclusive. */
+async function fetchFileRange(
+  url: string,
+  start: number,
+  end: number,
+  signal?: AbortSignal
+): Promise<Uint8Array> {
+  // boundary-raw-fetch: byte-range read of an archive's table of contents, response is not JSON
+  const response = await fetch(url, {
+    signal,
+    cache: 'no-store',
+    headers: { Range: `bytes=${start}-${end}` },
+  })
+
+  if (response.status === 404) throw new StaleStorageKeyError()
+  if (response.status !== 206) {
+    await response.body?.cancel().catch(() => {})
+    throw new Error('Failed to fetch file content')
+  }
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+/**
+ * The files of a zip archive, read from its table of contents in two byte ranges, so an archive of
+ * any size is listed without downloading it or decompressing anything.
+ */
+export function useWorkspaceZipListing(
+  workspaceId: string,
+  fileId: string,
+  key: string,
+  size: number,
+  options?: { enabled?: boolean }
+) {
+  const source = useFileContentSource()
+  const recoverStaleKey = useStaleKeyRecovery(workspaceId, fileId)
+  const query = useQuery<ZipListing>({
+    queryKey: workspaceFilesKeys.content(workspaceId, fileId, 'listing', key),
+    queryFn: async ({ signal }) => {
+      const url = source.buildUrl(key, { bust: true })
+      try {
+        return await readZipListing((start, end) => fetchFileRange(url, start, end, signal), size)
+      } catch (error) {
+        recoverStaleKey(error)
+        throw error
+      }
+    },
+    enabled: !!workspaceId && !!fileId && !!key && size > 0 && (options?.enabled ?? true),
+    staleTime: WORKSPACE_FILE_SAMPLE_STALE_TIME,
+    retry: (failureCount, error) =>
+      failureCount < 1 &&
+      !(error instanceof StaleStorageKeyError) &&
+      !(error instanceof ZipListingError),
   })
   return {
     data: query.data,

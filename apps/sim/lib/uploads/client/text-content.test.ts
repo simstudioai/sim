@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isTextSample,
   MAX_TEXT_PREVIEW_BYTES,
   readFileText,
   readResponseSample,
   restoreByteOrderMark,
+  sampleKind,
   TEXT_PREVIEW_SIZE_MESSAGE,
 } from '@/lib/uploads/client/text-content'
 
@@ -136,11 +136,18 @@ describe('telling text from binary by a file sample', () => {
     ['UTF-16 LE text', Uint8Array.from([0xff, 0xfe, 0x43, 0])],
     ['UTF-16 BE text', Uint8Array.from([0xfe, 0xff, 0, 0x43])],
   ])('reads %s as text', (_name, sample) => {
-    expect(isTextSample(sample)).toBe(true)
+    expect(sampleKind(sample)).toBe('text')
   })
 
-  it('reads a zip archive as binary', () => {
-    expect(isTextSample(Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0]))).toBe(false)
+  it.each([
+    ['an archive', [0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0]],
+    ['an empty archive', [0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0]],
+  ])('reads %s as a zip', (_name, bytes) => {
+    expect(sampleKind(Uint8Array.from(bytes))).toBe('zip')
+  })
+
+  it('reads other data with NUL bytes as binary', () => {
+    expect(sampleKind(Uint8Array.from([0x00, 0x01, 0x00, 0x00, 0x00, 0x0f]))).toBe('binary')
   })
 
   it('stops reading at the limit and cancels the rest of the body', async () => {

@@ -11,6 +11,7 @@ import {
 } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { resolveMediaMimeType } from '@/lib/uploads/utils/file'
+import { ArchivePreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/archive-preview'
 import {
   isCsvStreamOnly,
   isMarkdownFile,
@@ -23,7 +24,7 @@ import { useStoredBytesProbe } from '@/app/workspace/[workspaceId]/files/compone
 import {
   useWorkspaceFileBinary,
   useWorkspaceFileContent,
-  useWorkspaceFileIsText,
+  useWorkspaceFileSampleKind,
   useWorkspaceImageDimensionsAdapter,
 } from '@/hooks/queries/workspace-files'
 import {
@@ -287,34 +288,39 @@ function FileViewerContent({
   return <UnknownTypePreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
 }
 
-/**
- * A file of no type the viewer knows. Subtitles, logs, scripts and data files often arrive with
- * no text type, so one whose first bytes are text shows as read-only text; it stays read-only
- * because nothing says how the file may be written. Anything else offers a download.
- */
 interface UnknownTypePreviewProps {
   file: WorkspaceFileRecord
   workspaceId: string
   autoFocus?: boolean
 }
 
+/**
+ * A file of no type the viewer knows, shown by what its first bytes are. Subtitles, logs, scripts
+ * and data files often arrive with no text type, so text shows as read-only text; it stays
+ * read-only because nothing says how the file may be written. A zip archive, including bundles
+ * such as `.plugin` and `.skill`, lists its files where the source serves byte ranges. Anything
+ * else offers a download.
+ */
 const UnknownTypePreview = memo(function UnknownTypePreview({
   file,
   workspaceId,
   autoFocus,
 }: UnknownTypePreviewProps) {
-  const isText = useWorkspaceFileIsText(workspaceId, file.id, file.key, {
-    enabled: file.size > 0 && file.size <= MAX_TEXT_PREVIEW_BYTES,
+  const source = useFileContentSource()
+  const kind = useWorkspaceFileSampleKind(workspaceId, file.id, file.key, {
+    enabled: file.size > 0,
   })
 
-  const sampleError = resolvePreviewError(isText.error, null)
+  const sampleError = resolvePreviewError(kind.error, null)
   if (sampleError) return <PreviewError label='file' error={sampleError} />
-  if (isText.isLoading) {
+  if (kind.isLoading) {
     return <PreviewLoadingFrame className='min-h-0 flex-1' tone='surface' />
   }
-  if (isText.data) {
+  if (kind.data === 'text' && file.size <= MAX_TEXT_PREVIEW_BYTES) {
     return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
   }
+  if (kind.data === 'zip' && source.servesByteRanges)
+    return <ArchivePreview file={file} workspaceId={workspaceId} />
   return <UnsupportedPreview name={file.name} />
 })
 
