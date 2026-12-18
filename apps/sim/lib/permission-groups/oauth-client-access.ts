@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { oauthClient } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 
@@ -17,6 +18,12 @@ const RULE = CAPABILITY_RULES['oauth_apps.client']
  * with loopback callbacks, so any local program can present its client id. A
  * client with no row or no callbacks is refused while a restriction is set,
  * since nothing about it can be allowed.
+ *
+ * Sim's own MCP callback passes any list that allows at least one app: it is
+ * where Sim receives the code when a workspace connects an MCP server Sim
+ * hosts, such as Sim Search, so no outside app receives a code sent there. The
+ * member who starts that sign-in can still read the code, as with any allowed
+ * web callback, so an empty list, which allows no app, refuses it too.
  */
 export async function isOAuthClientDenied(
   config: PermissionGroupConfig | null,
@@ -31,7 +38,8 @@ export async function isOAuthClientDenied(
     .where(eq(oauthClient.clientId, clientId))
     .limit(1)
   if (!client?.redirectUris.length) return true
-  return client.redirectUris.some((uri) => RULE.deniedBy(config, uri))
+  const ownCallback = config.allowedOAuthApps.length > 0 ? getMcpOauthRedirectUrl() : null
+  return client.redirectUris.some((uri) => uri !== ownCallback && RULE.deniedBy(config, uri))
 }
 
 /** Throws the `oauth_apps.client` refusal when {@link isOAuthClientDenied}. */

@@ -127,7 +127,7 @@ Restricting **Tool Auto-Approval** prevents remembering approval for future call
 
 Leave **OAuth App Access** on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Gemini, Perplexity, Mistral, Devin, Notion, Antigravity, Replit, Lovable, Dust, v0, Make, Command-line apps, Cursor, VS Code, and Grok. Add any other app, such as your Databricks workspace, by its HTTPS address; a pasted callback URL is saved as its address.
 
-Sim recognizes each app by where it receives its sign-in code, not by the name it registers. An app is allowed only when every callback it registered is allowed. Removing an app ends its existing grants on their next request.
+Sim recognizes each app by where it receives its sign-in code, not by the name it registers. An app is allowed only when every callback it registered is allowed. Removing an app ends its existing grants on their next request. Sim itself is allowed whenever the list allows at least one app, so a workspace can still add Sim Search or the Sim MCP server as an MCP server.
 
 | Choice | What it allows |
 | --- | --- |
