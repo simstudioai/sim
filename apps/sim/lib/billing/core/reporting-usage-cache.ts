@@ -77,10 +77,11 @@ function sharedReportingUsageKey(key: string): string {
  *
  * The prefix freezes the rows before its cutoff, and the ledger only grows (see
  * {@link REPORTING_USAGE_CACHE_TTL_MS}), so prefix plus tail never exceeds the true sum. A
- * top-up to a row old enough to sit in a prefix — a long-running cumulative charge — discards
- * the payer's prefixes once it commits (`invalidatePayerPrefixesForTopUp`), so the next read
- * sums the window again and sees it as soon as it would have without the prefix. What a prefix
- * still omits until it is summed again is a row whose transaction outlived
+ * top-up to a row old enough to sit in a prefix — a long-running cumulative charge — marks the
+ * payer's prefixes topped up once it commits (`markPayerPrefixesToppedUp`). A topped-up prefix
+ * is still a lower bound, so it keeps being served, and is summed again once it is
+ * {@link TOPPED_UP_PREFIX_REFRESH_AFTER_MS} old, on top of the lag the cached sums add. What a
+ * prefix still omits until it is summed again is a row whose transaction outlived
  * {@link PREFIX_CUTOFF_LAG_MS}. While a payer is being read that takes about this interval; after
  * an idle gap, or while refreshes fail, the stored prefix is older, up to its shape's `retainMs`.
  * Deleting a user is the one write that lowers the ledger; it discards every prefix through
@@ -89,12 +90,20 @@ function sharedReportingUsageKey(key: string): string {
 const PREFIX_REFRESH_AFTER_MS = 3 * 60_000
 
 /**
+ * How long after it was summed a topped-up prefix is summed again. A long-running charge marks the
+ * payer every few seconds, so refreshing on each mark would rescan the window back to back; this
+ * bounds it to one scan per payer, window and shape per interval, and adds at most this interval
+ * plus the sum's own duration to a top-up's lag.
+ */
+const TOPPED_UP_PREFIX_REFRESH_AFTER_MS = REPORTING_USAGE_CACHE_TTL_MS
+
+/**
  * The refresh lease is held for as long as one ledger sum may run, so a second process starts
  * the same sum only once the first has certainly ended, and a holder that died frees it then.
  * Nothing tells a stranded lease from a live one, and nothing needs to: while it is held, every
  * other reader serves the stored prefix or, with none, sums the whole window. Its holder
- * releases it once the new prefix is stored, so a prefix discarded by an epoch bump right after
- * is refreshed by the next read rather than leaving every reader summing the whole window.
+ * releases it once the new prefix is stored, so a prefix discarded by a global epoch bump right
+ * after is refreshed by the next read rather than leaving every reader summing the whole window.
  */
 const PREFIX_LEASE_MS = USAGE_LEDGER_STATEMENT_TIMEOUT_MS
 
@@ -107,11 +116,19 @@ interface PrefixEpochs {
 /**
  * The window's usage before `cutoff`, as one process summed it under the epochs it read first.
  * Stored in Redis as `<epoch>:<payer epoch>:<cutoff ms>:<encoded value>`, keyed like the full sum,
- * so it only ever serves that payer's same window, and only while both epochs are still current.
+ * so it only ever serves that payer's same window, and only while the global epoch is current.
  */
 interface LedgerPrefix<V> extends PrefixEpochs {
   cutoff: number
   value: V
+}
+
+/**
+ * A prefix read back from Redis. `toppedUp` when the payer's epoch moved since it was summed: a
+ * top-up has raised a row it holds, so it is a lower bound due for an early refresh.
+ */
+interface StoredPrefix<V> extends Omit<LedgerPrefix<V>, keyof PrefixEpochs> {
+  toppedUp: boolean
 }
 
 /**
@@ -142,8 +159,8 @@ interface PrefixShape<V> {
   /**
    * The prefix sums this process holds the lease for, by window, while they run, for a shape
    * whose readers are not already coalesced: a same-process reader that finds none stored and
-   * would sum the whole window anyway waits on it instead, while the epochs it was summed under
-   * are still current.
+   * would sum the whole window anyway waits on it instead, while the global epoch it was summed
+   * under is still current: like a stored prefix, one the payer topped up since is a lower bound.
    */
   pending?: LRUCache<string, PendingPrefix<V>>
 }
@@ -252,14 +269,16 @@ async function sumReportingUsageCost(
 interface StoredPrefixState<V> {
   /** The epochs current now, which a prefix summed by this read is stored under. */
   epochs: PrefixEpochs
-  /** The stored prefix, when there is one for this window under both current epochs. */
-  prefix: LedgerPrefix<V> | null
+  /** The stored prefix, when there is one for this window under the current global epoch. */
+  prefix: StoredPrefix<V> | null
 }
 
 /**
  * The stored prefix and the current epochs in one round trip, or `undefined` when Redis did not
  * answer in time or failed, which ends the prefix path for this read. A prefix summed under an
- * earlier global or payer epoch, or that does not fit this window, is no prefix.
+ * earlier global epoch, or that does not fit this window, is no prefix: a deletion may have
+ * lowered the ledger below it. One summed under an earlier payer epoch is served as topped up,
+ * since a top-up only raises the rows it holds.
  */
 async function readStoredPrefix<V>(
   redis: Redis,
@@ -289,8 +308,8 @@ async function readStoredPrefix<V>(
       cutoff < period.end.getTime() &&
       value !== undefined
     ) {
-      const current = storedEpoch === epochs.epoch && storedPayerEpoch === epochs.payerEpoch
-      return { epochs, prefix: current ? { ...epochs, cutoff, value } : null }
+      if (storedEpoch !== epochs.epoch) return { epochs, prefix: null }
+      return { epochs, prefix: { cutoff, value, toppedUp: storedPayerEpoch !== epochs.payerEpoch } }
     }
     logger.warn('Discarding unreadable shared reporting usage prefix', { key })
     return { epochs, prefix: null }
@@ -364,16 +383,19 @@ interface ResolvedPrefix<V> {
   value: V | Promise<V>
 }
 
-/** A prefix sum still running, with the epochs it is summed under. */
-interface PendingPrefix<V> extends ResolvedPrefix<V>, PrefixEpochs {}
+/** A prefix sum still running, with the global epoch it is summed under. */
+interface PendingPrefix<V> extends ResolvedPrefix<V> {
+  epoch: string
+}
 
 /**
  * The window's usage before a recent cutoff, shared across processes, or `undefined` to sum the
  * whole window: Redis is not ready or failing, the window does not span the cutoff, or no
- * prefix is stored and another process holds the lease. A fresh stored prefix is served as is.
- * Otherwise the process that takes the lease sums a new prefix, and the rest serve the stored one
- * while it does; the lease holder waits for it alongside its tail, unless the shape refreshes in
- * the background and a stored prefix can be served meanwhile. A reader that sums less than the
+ * prefix is stored and another process holds the lease. A fresh stored prefix is served as is,
+ * and so is a topped-up one younger than {@link TOPPED_UP_PREFIX_REFRESH_AFTER_MS}. Otherwise
+ * the process that takes the lease sums a new prefix, and the rest serve the stored one while it
+ * does; the lease holder waits for it alongside its tail, unless the shape refreshes in the
+ * background and a stored prefix can be served meanwhile. A reader that sums less than the
  * whole window itself (`awaitWholeWindow` off) never waits on a new prefix: with none stored, it
  * starts the sum in the background, if it takes the lease, and sums its own share exactly.
  */
@@ -397,7 +419,8 @@ async function resolveLedgerPrefix<V>(
   const state = await readStoredPrefix(redis, key, entity, period, shape)
   if (!state) return undefined
   const { epochs, prefix: stored } = state
-  if (stored && cutoff - stored.cutoff < shape.refreshAfterMs) return stored
+  const refreshAfterMs = stored?.toppedUp ? TOPPED_UP_PREFIX_REFRESH_AFTER_MS : shape.refreshAfterMs
+  if (stored && cutoff - stored.cutoff < refreshAfterMs) return stored
 
   const lease = await acquirePrefixLease(redis, key, shape.keyPrefix)
   if (lease) {
@@ -413,14 +436,12 @@ async function resolveLedgerPrefix<V>(
         })
       )
     }
-    if (!stored) trackPendingPrefix(shape, key, { ...epochs, cutoff, value })
+    if (!stored) trackPendingPrefix(shape, key, { epoch: epochs.epoch, cutoff, value })
     return inBackground ? (stored ?? undefined) : { cutoff, value }
   }
   if (stored || !awaitWholeWindow) return stored ?? undefined
   const pending = shape.pending?.get(key)
-  return pending?.epoch === epochs.epoch && pending.payerEpoch === epochs.payerEpoch
-    ? pending
-    : undefined
+  return pending?.epoch === epochs.epoch ? pending : undefined
 }
 
 /** Records a prefix sum this process runs, until it settles, for same-process readers to join. */

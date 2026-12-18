@@ -34,7 +34,7 @@ import {
   resolveSubscriptionUsagePeriod,
   type UsagePeriodSource,
 } from '@/lib/billing/core/reporting-period'
-import { invalidatePayerPrefixesForTopUp } from '@/lib/billing/core/reporting-usage-epoch'
+import { markPayerPrefixesToppedUp } from '@/lib/billing/core/reporting-usage-epoch'
 import { apportionCredits } from '@/lib/billing/credits/conversion'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 import type { InternalUsageLogSource } from '@/lib/billing/usage-sources'
@@ -1113,7 +1113,7 @@ export async function recordCumulativeUsage(
     })
     succeeded = true
     if (toppedUpRowCreatedAt) {
-      invalidatePayerPrefixesForTopUp(billingContext.billingEntity, toppedUpRowCreatedAt)
+      markPayerPrefixesToppedUp(billingContext.billingEntity, toppedUpRowCreatedAt)
     }
     return result
   } catch (error) {
