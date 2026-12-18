@@ -16,6 +16,50 @@ async function zipOf(
   return zip.generateAsync({ type: 'uint8array', comment: options?.comment })
 }
 
+interface RawEntry {
+  name: Uint8Array
+  size: number
+  utf8?: boolean
+  extra?: Uint8Array
+}
+
+/** A central directory and end record only, which is all the parser reads. */
+function rawZip(entries: RawEntry[], comment = new Uint8Array()): Uint8Array {
+  const records = entries.map((entry) => {
+    const extra = entry.extra ?? new Uint8Array()
+    const record = new Uint8Array(46 + entry.name.length + extra.length)
+    const view = new DataView(record.buffer)
+    view.setUint32(0, 0x02014b50, true)
+    view.setUint16(8, entry.utf8 ? 0x0800 : 0, true)
+    view.setUint32(24, entry.size, true)
+    view.setUint16(28, entry.name.length, true)
+    view.setUint16(30, extra.length, true)
+    record.set(entry.name, 46)
+    record.set(extra, 46 + entry.name.length)
+    return record
+  })
+  const directorySize = records.reduce((total, record) => total + record.length, 0)
+  const end = new Uint8Array(22 + comment.length)
+  const view = new DataView(end.buffer)
+  view.setUint32(0, 0x06054b50, true)
+  view.setUint16(8, entries.length, true)
+  view.setUint16(10, entries.length, true)
+  view.setUint32(12, directorySize, true)
+  view.setUint32(16, 0, true)
+  view.setUint16(20, comment.length, true)
+  end.set(comment, 22)
+  const bytes = new Uint8Array(directorySize + end.length)
+  let offset = 0
+  for (const record of records) {
+    bytes.set(record, offset)
+    offset += record.length
+  }
+  bytes.set(end, offset)
+  return bytes
+}
+
+const ascii = (text: string) => new TextEncoder().encode(text)
+
 /** Serves byte ranges of `bytes`, recording each range read. */
 function rangeReader(bytes: Uint8Array) {
   const reads: [number, number][] = []
@@ -121,5 +165,47 @@ describe('readZipListing', () => {
     expect(listing.truncated).toBe(true)
     expect(listing.files.length).toBeLessThan(count)
     expect(listing.files[0].path).toBe(name(0))
+  })
+
+  it('skips an end-record signature at the end of an archive comment', async () => {
+    const fake = new Uint8Array(22)
+    new DataView(fake.buffer).setUint32(0, 0x06054b50, true)
+    const comment = new Uint8Array([...ascii('note '), ...fake])
+    const bytes = rawZip([{ name: ascii('real.txt'), size: 5 }], comment)
+
+    const listing = await readZipListing(rangeReader(bytes).read, bytes.byteLength)
+
+    expect(listing.files).toEqual([{ path: 'real.txt', size: 5 }])
+  })
+
+  it('reads names without the UTF-8 flag as code page 437', async () => {
+    const bytes = rawZip([
+      { name: Uint8Array.from([...ascii('caf'), 0x82, ...ascii('.txt')]), size: 1 },
+    ])
+
+    const listing = await readZipListing(rangeReader(bytes).read, bytes.byteLength)
+
+    expect(listing.files).toEqual([{ path: 'café.txt', size: 1 }])
+  })
+
+  it('takes an entry size marked as ZIP64 from its extra field', async () => {
+    const extra = new Uint8Array(12)
+    const view = new DataView(extra.buffer)
+    view.setUint16(0, 0x0001, true)
+    view.setUint16(2, 8, true)
+    view.setBigUint64(4, 5_000_000_000n, true)
+    const bytes = rawZip([{ name: ascii('huge.bin'), size: 0xffffffff, extra }])
+
+    const listing = await readZipListing(rangeReader(bytes).read, bytes.byteLength)
+
+    expect(listing.files).toEqual([{ path: 'huge.bin', size: 5_000_000_000 }])
+  })
+
+  it('refuses an entry size marked as ZIP64 with no extra field to read it from', async () => {
+    const bytes = rawZip([{ name: ascii('huge.bin'), size: 0xffffffff }])
+
+    await expect(readZipListing(rangeReader(bytes).read, bytes.byteLength)).rejects.toThrow(
+      ZipListingError
+    )
   })
 })

@@ -1,6 +1,7 @@
 'use client'
 
-import { memo } from 'react'
+import { memo, useState } from 'react'
+import { cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { ZipListingError } from '@/lib/uploads/client/zip-listing'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { formatFileSize } from '@/lib/uploads/utils/file'
@@ -30,6 +31,8 @@ export const ArchivePreview = memo(function ArchivePreview({
   workspaceId,
 }: ArchivePreviewProps) {
   const listing = useWorkspaceZipListing(workspaceId, file.id, file.key, file.size)
+  const [listElement, setListElement] = useState<HTMLUListElement | null>(null)
+  const listEdges = useScrollEdges(listElement)
 
   if (listing.error instanceof ZipListingError) {
     return (
@@ -47,7 +50,6 @@ export const ArchivePreview = memo(function ArchivePreview({
 
   const { files, truncated } = listing.data
   const shown = files.slice(0, MAX_LISTED_FILES)
-  const totalSize = files.reduce((total, entry) => total + entry.size, 0)
 
   return (
     <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
@@ -58,10 +60,18 @@ export const ArchivePreview = memo(function ArchivePreview({
         </PreviewNotice>
       )}
       <p className='shrink-0 border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'>
-        {files.length.toLocaleString()} {files.length === 1 ? 'file' : 'files'}
-        {truncated ? ' listed' : ''} · {formatFileSize(totalSize, { includeBytes: true })} unpacked
+        {truncated
+          ? `${files.length.toLocaleString()} files listed`
+          : `${files.length.toLocaleString()} ${files.length === 1 ? 'file' : 'files'} · ${formatFileSize(
+              files.reduce((total, entry) => total + entry.size, 0),
+              { includeBytes: true }
+            )} unpacked`}
       </p>
-      <ul className='min-h-0 flex-1 overflow-auto py-1'>
+      <ul
+        ref={setListElement}
+        className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-auto py-1')}
+        {...scrollFadeAttributes(listEdges)}
+      >
         {shown.map((entry, index) => {
           const slash = entry.path.lastIndexOf('/')
           return (
