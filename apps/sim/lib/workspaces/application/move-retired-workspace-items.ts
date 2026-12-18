@@ -147,15 +147,13 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
       input.workspaceId,
       canGoAhead ? idsOf(input.items, 'workflow') : []
     )
-    const icons =
-      canGoAhead && target
-        ? await copyCustomBlockIcons({
-            sourceWorkspaceId: input.workspaceId,
-            targetWorkspaceId: input.targetWorkspaceId,
-            ownerId: target.billedAccountUserId,
-            workflowIds: [...workflows.keys()],
-          })
-        : []
+    const icons = canGoAhead
+      ? await copyCustomBlockIcons({
+          sourceWorkspaceId: input.workspaceId,
+          targetWorkspaceId: input.targetWorkspaceId,
+          workflowIds: [...workflows.keys()],
+        })
+      : []
     const cellRunLimitMs =
       canGoAhead && idsOf(input.items, 'table').length > 0
         ? getAsyncExecutionTimeoutForBillingAttribution(
@@ -337,7 +335,7 @@ async function moveInTx(
       (await rehomeFiles(tx, scope, files))
     cancelled = await rehomeTables(tx, scope, tables)
     stopped = await rehomeWorkflows(tx, scope, workflows, workflowCheck)
-    await repointCustomBlockIcons(tx, prepared.icons)
+    await repointCustomBlockIcons(tx, scope, prepared.icons)
     await moveStorageUsage(tx, scope, storageBytes)
   }
 

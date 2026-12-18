@@ -8,8 +8,9 @@ import type { DbTransaction } from '@/lib/db/types'
 import { getServeStoragePrefix } from '@/lib/uploads/config'
 import { buildStorageKeySegment } from '@/lib/uploads/core/storage-key'
 import { downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
-import { getFileMetadataByKey } from '@/lib/uploads/server/metadata'
+import { getFileMetadataByKey, insertImmutableFileMetadata } from '@/lib/uploads/server/metadata'
 import { storageKeyOfStoredValue } from '@/lib/uploads/utils/file'
+import type { MoveScope } from '@/lib/workspaces/retirement/move/scope'
 
 const logger = createLogger('MovedCustomBlockIcons')
 
@@ -18,12 +19,21 @@ const ICON_CONTEXT = 'workspace-logos'
 /** Largest icon the move copies; an upload is far smaller. */
 const MAX_ICON_BYTES = 10 * 1024 * 1024
 
-/** A custom block's icon as the move found it, and where it points once the move commits. */
+/** The bytes of an icon copied into the target, not yet recorded as one of its files. */
+interface CopiedIcon {
+  url: string
+  key: string
+  originalName: string
+  contentType: string
+  size: number
+}
+
+/** A custom block's icon as the move found it, and its copy in the target workspace. */
 export interface MovedCustomBlockIcon {
   customBlockId: string
   from: string
-  /** The copy in the target workspace, or null when the icon could not be read. */
-  to: string | null
+  /** Null when the icon could not be read; the block then shows the default icon. */
+  copy: CopiedIcon | null
 }
 
 /**
@@ -31,13 +41,17 @@ export interface MovedCustomBlockIcon {
  * of the transaction, which must not wait on object storage. An uploaded icon is stored under the
  * workspace it was uploaded in and deleted with it, so one kept in the source would vanish with the
  * retired workspace. Icons stored elsewhere (a link, another workspace) are left as they are; one
- * that cannot be read is dropped, and the block shows the default icon. A copy whose move then
- * fails stays unused in the target's storage.
+ * that cannot be read is dropped, and the block shows the default icon.
+ *
+ * Only the bytes are written here. The file row that makes them the target's is written in the
+ * move's transaction ({@link repointCustomBlockIcons}), so a refused move leaves bytes that nothing
+ * names. Nothing reads those, and the target's storage sweep deletes every key under its
+ * `workspace-logos/<workspace>/` prefix that no row names once the workspace is erased, as it does
+ * for the other bytes a move copies ahead of its transaction.
  */
 export async function copyCustomBlockIcons(input: {
   sourceWorkspaceId: string
   targetWorkspaceId: string
-  ownerId: string
   workflowIds: readonly string[]
 }): Promise<MovedCustomBlockIcon[]> {
   if (input.workflowIds.length === 0) return []
@@ -56,7 +70,7 @@ export async function copyCustomBlockIcons(input: {
     icons.push({
       customBlockId: block.id,
       from: block.iconUrl,
-      to: await copyIcon(key, input).catch((error: unknown) => {
+      copy: await copyIcon(key, input).catch((error: unknown) => {
         logger.warn('Could not copy a moved custom block icon; it falls back to the default', {
           customBlockId: block.id,
           error: toError(error).message,
@@ -70,8 +84,8 @@ export async function copyCustomBlockIcons(input: {
 
 async function copyIcon(
   key: string,
-  { targetWorkspaceId, ownerId }: { targetWorkspaceId: string; ownerId: string }
-): Promise<string | null> {
+  { targetWorkspaceId }: { targetWorkspaceId: string }
+): Promise<CopiedIcon | null> {
   const source = await getFileMetadataByKey(key, ICON_CONTEXT)
   if (!source) return null
   const bytes = await downloadFile({ key, context: ICON_CONTEXT, maxBytes: MAX_ICON_BYTES })
@@ -86,24 +100,44 @@ async function copyIcon(
     context: ICON_CONTEXT,
     preserveKey: true,
     customKey: copyKey,
-    metadata: {
-      workspaceId: targetWorkspaceId,
-      userId: ownerId,
-      originalName: source.originalName,
-    },
+    persistMetadata: false,
   })
-  return `/api/files/serve/${getServeStoragePrefix()}/${encodeURIComponent(copied.key)}?context=${ICON_CONTEXT}`
+  return {
+    url: `/api/files/serve/${getServeStoragePrefix()}/${encodeURIComponent(copied.key)}?context=${ICON_CONTEXT}`,
+    key: copied.key,
+    originalName: source.originalName,
+    contentType: source.contentType,
+    size: bytes.length,
+  }
 }
 
-/** Points each block at its copied icon, unless the block's icon changed since it was read. */
+/**
+ * Points each block at its copied icon and records the copy as a file of the target workspace,
+ * owned by its billing owner, unless the block's icon changed since it was read.
+ */
 export async function repointCustomBlockIcons(
   tx: DbTransaction,
+  { targetWorkspaceId, ownerId }: Pick<MoveScope, 'targetWorkspaceId' | 'ownerId'>,
   icons: readonly MovedCustomBlockIcon[]
 ): Promise<void> {
   for (const icon of icons) {
-    await tx
+    const repointed = await tx
       .update(customBlock)
-      .set({ iconUrl: icon.to, updatedAt: new Date() })
+      .set({ iconUrl: icon.copy?.url ?? null, updatedAt: new Date() })
       .where(and(eq(customBlock.id, icon.customBlockId), eq(customBlock.iconUrl, icon.from)))
+      .returning({ id: customBlock.id })
+    if (repointed.length === 0 || !icon.copy) continue
+    await insertImmutableFileMetadata(
+      {
+        key: icon.copy.key,
+        userId: ownerId,
+        workspaceId: targetWorkspaceId,
+        context: ICON_CONTEXT,
+        originalName: icon.copy.originalName,
+        contentType: icon.copy.contentType,
+        size: icon.copy.size,
+      },
+      tx
+    )
   }
 }

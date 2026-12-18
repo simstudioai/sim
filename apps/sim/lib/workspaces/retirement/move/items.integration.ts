@@ -1973,9 +1973,21 @@ describe('moving items out of a retired workspace', () => {
           iconUrl: `/api/files/serve/s3/${encodeURIComponent(`workspace-logos/${sourceId}/gone.png`)}?context=workspace-logos`,
         },
       ])
+      /** Refused first: the table it reads stays behind. */
+      const table = await insertTable()
+      await addBlock(router.id, 'reads', 'function', { note: table.id })
       await retire()
+      const targetIcons = () =>
+        db
+          .select({ id: workspaceFiles.id })
+          .from(workspaceFiles)
+          .where(sql`${workspaceFiles.key} LIKE ${`workspace-logos/${targetId}/%`}`)
 
-      await move([router])
+      expect(await refusal([router])).toEqual([
+        blocked(router, 'missing_dependency', [{ kind: 'table', id: table.id, name: 'leads' }]),
+      ])
+      expect(await targetIcons()).toEqual([])
+      await move([router, table])
       await archiveWorkspace(sourceId, { requestId: 'move-test', actor: { kind: 'system' } })
 
       const blocks = await db
@@ -1992,6 +2004,7 @@ describe('moving items out of a retired workspace', () => {
         .from(workspaceFiles)
         .where(eq(workspaceFiles.key, copyKey))
       expect(copy).toEqual({ workspaceId: targetId, deletedAt: null })
+      expect(await targetIcons()).toHaveLength(1)
       expect(await downloadFile({ key: copyKey, context: 'workspace-logos' })).toEqual(PNG)
     })
 
