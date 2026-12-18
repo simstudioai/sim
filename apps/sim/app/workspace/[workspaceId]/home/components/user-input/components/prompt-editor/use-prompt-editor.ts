@@ -50,7 +50,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
 import { getIntegrationMatcher } from '@/blocks/integration-matcher'
 import { type McpServer, useMcpToolServers } from '@/hooks/queries/mcp'
-import { type SkillOption, useSkills } from '@/hooks/queries/skills'
+import { isSkillListLoading, type SkillOption, useSkills } from '@/hooks/queries/skills'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
 import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 
@@ -214,14 +214,11 @@ export function usePromptEditor({
 }: UsePromptEditorProps) {
   const contextsEnabledRef = useRef(contextsEnabled)
   contextsEnabledRef.current = contextsEnabled
-  const {
-    data: queriedSkills = [],
-    isPlaceholderData: skillsAreStale,
-    isLoading: queriedSkillsLoading,
-  } = useSkills(contextsEnabled ? workspaceId : '')
+  const skillsQuery = useSkills(contextsEnabled ? workspaceId : '')
+  const { data: queriedSkills = [], isPlaceholderData: skillsAreStale } = skillsQuery
   const skills: SkillOption[] =
     availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
-  const skillsLoading = availableSkills ? availableSkillsLoading : queriedSkillsLoading
+  const skillsLoading = availableSkills ? availableSkillsLoading : isSkillListLoading(skillsQuery)
   const skillsLoadingRef = useRef(skillsLoading)
   skillsLoadingRef.current = skillsLoading
   const { data: allMcpServers = [] } = useMcpToolServers(

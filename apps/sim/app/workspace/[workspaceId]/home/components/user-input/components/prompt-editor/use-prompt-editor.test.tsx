@@ -8,10 +8,13 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 const workspaceSkills = vi.hoisted(() => ({
-  current: { data: [] as { id: string; name: string }[], isLoading: false },
+  current: { data: [] as { id: string; name: string }[], isLoading: false, failureCount: 0 },
 }))
 
-vi.mock('@/hooks/queries/skills', () => ({ useSkills: () => workspaceSkills.current }))
+vi.mock('@/hooks/queries/skills', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSkills: () => workspaceSkills.current,
+}))
 const workspaceMcpServers = vi.hoisted(() => ({
   current: [] as { id: string; name: string; enabled: boolean; workspaceId: string }[],
 }))
@@ -638,7 +641,7 @@ function renderSubmittingEditor() {
           ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
       }),
     unmount: () => {
-      workspaceSkills.current = { data: [], isLoading: false }
+      workspaceSkills.current = { data: [], isLoading: false, failureCount: 0 }
       workspaceMcpServers.current = []
       act(() => root.unmount())
       container.remove()
@@ -647,7 +650,7 @@ function renderSubmittingEditor() {
 }
 
 it('holds Enter on a seeded skill while the workspace skills load, then chips and sends it', () => {
-  workspaceSkills.current = { data: [], isLoading: true }
+  workspaceSkills.current = { data: [], isLoading: true, failureCount: 0 }
   const view = renderSubmittingEditor()
   try {
     act(() => view.editor().setValue('/review the draft', { seed: true }))
@@ -655,7 +658,11 @@ it('holds Enter on a seeded skill while the workspace skills load, then chips an
     view.enter()
     expect(view.onSubmit).not.toHaveBeenCalled()
 
-    workspaceSkills.current = { data: [{ id: 'review', name: 'review' }], isLoading: false }
+    workspaceSkills.current = {
+      data: [{ id: 'review', name: 'review' }],
+      isLoading: false,
+      failureCount: 0,
+    }
     view.rerender()
     expect(view.editor().skillsResolving).toBe(false)
     expect(view.editor().getActiveContexts()).toEqual([
@@ -672,7 +679,7 @@ it.each([
   ['sends a loaded MCP server', '/github list my issues', true],
   ['holds a name that may still be a skill', '/github-review list my issues', false],
 ])('%s while the workspace skills load', (_name, text, sent) => {
-  workspaceSkills.current = { data: [], isLoading: true }
+  workspaceSkills.current = { data: [], isLoading: true, failureCount: 0 }
   workspaceMcpServers.current = [
     { id: 'mcp-github', name: 'GitHub', enabled: true, workspaceId: 'ws-1' },
   ]
