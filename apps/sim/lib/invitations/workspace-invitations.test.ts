@@ -217,8 +217,11 @@ describe('createWorkspaceInvitation', () => {
     'rejects inviting an organization %s who already inherits workspace access',
     async (role) => {
       queueTableRows(userTable, [{ id: 'user-2', email: 'member@example.com' }])
-      queueTableRows(member, [{ role: 'owner' }])
-      queueTableRows(member, [{ role }])
+      /** The inviter's and invitee's rows, locked in one statement. */
+      queueTableRows(member, [
+        { id: 'member-1', userId: 'user-1', role: 'owner' },
+        { id: 'member-2', userId: 'user-2', role: role },
+      ])
       mockGetUserOrganization.mockResolvedValueOnce({
         organizationId: 'org-1',
         memberId: 'member-2',
@@ -247,8 +250,10 @@ describe('createWorkspaceInvitation', () => {
     'preserves current membership after a concurrent demotion in ordinary %s invitations',
     async (membership) => {
       queueTableRows(userTable, [{ id: 'user-2' }])
-      queueTableRows(member, [{ role: 'member' }])
-      queueTableRows(member, [{ role: 'member' }])
+      queueTableRows(member, [
+        { id: 'member-1', userId: 'user-1', role: 'member' },
+        { id: 'member-2', userId: 'user-2', role: 'member' },
+      ])
       mockGetUserOrganization.mockResolvedValueOnce({
         organizationId: 'org-1',
         memberId: 'member-2',
@@ -278,8 +283,10 @@ describe('createWorkspaceInvitation', () => {
 
   it('reconciles workspace access when an inherited admin was demoted before the locked check', async () => {
     queueTableRows(userTable, [{ id: 'user-2' }])
-    queueTableRows(member, [{ role: 'member' }])
-    queueTableRows(member, [{ role: 'member' }])
+    queueTableRows(member, [
+      { id: 'member-1', userId: 'user-1', role: 'member' },
+      { id: 'member-2', userId: 'user-2', role: 'member' },
+    ])
     mockGetUserOrganization.mockResolvedValueOnce({
       organizationId: 'org-1',
       memberId: 'member-2',

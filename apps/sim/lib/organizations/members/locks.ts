@@ -14,7 +14,12 @@ export async function lockOrganizationMemberRows(
   userIds: readonly string[]
 ) {
   return tx
-    .select({ userId: member.userId, role: member.role, createdAt: member.createdAt })
+    .select({
+      id: member.id,
+      userId: member.userId,
+      role: member.role,
+      createdAt: member.createdAt,
+    })
     .from(member)
     .where(and(eq(member.organizationId, organizationId), inArray(member.userId, [...userIds])))
     .orderBy(member.userId)
