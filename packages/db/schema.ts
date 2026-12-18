@@ -4418,12 +4418,18 @@ export const workspaceFiles = pgTable(
      * The walk must also compare its cursor row-wise (`(type, owner, id) > (:type, :owner, :id)`)
      * to seek with this index; an `OR` of per-column comparisons is only ever a filter. See
      * `seedBackfillPage`.
+     *
+     * The trailing `project_id` and `workspace_id` keys never change the order, since `id` is
+     * unique, but they hold every column the walk reads, so each page is an index-only scan
+     * instead of a heap visit per file returned.
      */
-    ownerSearchKeysetIdx: index('workspace_files_search_owner_keyset_idx')
+    ownerSearchCoverIdx: index('workspace_files_search_owner_cover_idx')
       .on(
         sql`(CASE WHEN ${table.projectId} IS NOT NULL THEN 'project' ELSE 'workspace' END)`,
         sql`coalesce(${table.projectId}, ${table.workspaceId})`,
-        table.id
+        table.id,
+        table.projectId,
+        table.workspaceId
       )
       .where(
         sql`${table.deletedAt} IS NULL AND ((${table.context} = 'workspace' AND ${table.workspaceId} IS NOT NULL) OR (${table.context} = 'project' AND ${table.projectId} IS NOT NULL))`
@@ -4433,7 +4439,7 @@ export const workspaceFiles = pgTable(
      * Served the pre-project backfill walk, which paged live workspace files by
      * `(workspace_id, id)` and compared its cursor row-wise to seek with this index.
      *
-     * contract-pending(after owner-aware search dispatchers are fully deployed): retire workspace_files_workspace_active_keyset_idx — the backfill now walks `workspace_files_search_owner_keyset_idx`, and `workspace_files_workspace_active_uploaded_idx` (same predicate, leading `workspace_id`) serves every workspace-scoped read this index serves while id lookups have the primary key; retire it once its idx_scan stops growing after that index deploys.
+     * contract-pending(after owner-aware search dispatchers are fully deployed): retire workspace_files_workspace_active_keyset_idx — the backfill now walks `workspace_files_search_owner_cover_idx`, and `workspace_files_workspace_active_uploaded_idx` (same predicate, leading `workspace_id`) serves every workspace-scoped read this index serves while id lookups have the primary key; retire it once its idx_scan stops growing after that index deploys.
      */
     workspaceActiveKeysetIdx: index('workspace_files_workspace_active_keyset_idx')
       .on(table.workspaceId, table.id)

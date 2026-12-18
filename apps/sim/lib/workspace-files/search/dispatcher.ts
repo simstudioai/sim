@@ -272,9 +272,10 @@ function staleClaim(now: Date): SQL | undefined {
  *
  * Three things keep this page cheap, and losing any one reintroduces a dispatch that times out.
  *
- * `workspace_files_search_owner_keyset_idx` supplies the `(owner type, owner id, id)` order under
+ * `workspace_files_search_owner_cover_idx` supplies the `(owner type, owner id, id)` order under
  * this exact filter, spelled with the same owner expressions. Without it nothing does, so the page
- * sorts every remaining row instead of reading only the thousand it returns.
+ * sorts every remaining row instead of reading only the thousand it returns. It also holds every
+ * file column the page reads, so the page is an index-only scan.
  *
  * The cursor is then compared row-wise so that order becomes a seek. The equivalent
  * `owner > :owner OR (owner = :owner AND id > :id)` spelling is not something the planner
