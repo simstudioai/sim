@@ -15,7 +15,7 @@ vi.mock('@/lib/mothership/request/http', async (importOriginal) => ({
 }))
 
 import { db } from '@sim/db'
-import { copilotChats, permissions, user, workspace } from '@sim/db/schema'
+import { copilotChats, permissions, user, workflow, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
@@ -31,6 +31,10 @@ const inWorkspace: string[] = []
 /** Visible chats outside any workspace, newest first and newer than every workspace chat. */
 const noWorkspace: string[] = []
 let hidden = ''
+/** The oldest visible chat: a workflow chat with no workspace of its own. */
+let workflowChat = ''
+/** A chat in the caller's workspace about a workflow in a workspace they cannot open. */
+let closedWorkflowChat = ''
 
 async function list(query = '') {
   const response = await GET(new NextRequest(`http://localhost/api/copilot/chats${query}`), {
@@ -90,10 +94,41 @@ describe('GET /api/copilot/chats in PostgreSQL', () => {
     }
     noWorkspace.push(...(await insert(null, [1, 2, 3])))
     inWorkspace.push(...(await insert(workspaceId, [4, 5, 6, 7])))
+    const [openWorkflowId, closedWorkflowId] = [generateId(), generateId()]
+    await db.insert(workflow).values(
+      [
+        [openWorkflowId, workspaceId],
+        [closedWorkflowId, closedWorkspaceId],
+      ].map(([id, inWorkspaceId]) => ({
+        id,
+        workspaceId: inWorkspaceId,
+        userId,
+        name: 'Chat list fixture',
+        lastSynced: now,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    const [open, closedWorkflow] = await db
+      .insert(copilotChats)
+      .values([
+        { userId, workflowId: openWorkflowId, type: 'copilot', updatedAt: at(8) },
+        {
+          userId,
+          workflowId: closedWorkflowId,
+          workspaceId,
+          type: 'copilot',
+          updatedAt: at(9),
+        },
+      ])
+      .returning({ id: copilotChats.id })
+    workflowChat = open?.id ?? ''
+    closedWorkflowChat = closedWorkflow?.id ?? ''
   })
 
   afterAll(async () => {
     await db.delete(copilotChats).where(eq(copilotChats.userId, userId))
+    await db.delete(workflow).where(eq(workflow.userId, userId))
     await deleteWorkspaceFixture(db, inArray(workspace.id, [workspaceId, closedWorkspaceId]))
     await db.delete(user).where(eq(user.id, userId))
   })
@@ -101,7 +136,9 @@ describe('GET /api/copilot/chats in PostgreSQL', () => {
   it('returns every visible chat, newest first, without a limit', async () => {
     const { status, body } = await list()
     expect(status).toBe(200)
-    expect(ids(body)).toEqual([...noWorkspace, ...inWorkspace])
+    /** A workflow chat is judged by its workflow's workspace, not the one stored on the chat. */
+    expect(ids(body)).toEqual([...noWorkspace, ...inWorkspace, workflowChat])
+    expect(ids(body)).not.toContain(closedWorkflowChat)
   })
 
   it('returns the most recently updated visible chats up to the limit', async () => {

@@ -23,7 +23,7 @@ import {
 } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, lte, type SQLWrapper, sql } from 'drizzle-orm'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
@@ -2062,8 +2062,8 @@ export async function listPendingInvitationsForEmail(
  * Pending grants for these workspaces. Terminal invitations were filtered on the client, so
  * accepted and revoked rows — and the addresses on them — left the server for no reason.
  */
-export async function listInvitationsForWorkspaces(workspaceIds: string[]) {
-  if (workspaceIds.length === 0) return []
+export async function listInvitationsForWorkspaces(workspaceIds: string[] | SQLWrapper) {
+  if (Array.isArray(workspaceIds) && workspaceIds.length === 0) return []
   return db
     .select({
       id: invitation.id,

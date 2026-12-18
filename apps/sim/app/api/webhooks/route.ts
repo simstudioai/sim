@@ -37,7 +37,7 @@ import { getProviderHandler } from '@/lib/webhooks/providers'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 import { mergeNonUserFields } from '@/lib/webhooks/utils'
 import { findConflictingWebhookPathOwner } from '@/lib/webhooks/utils.server'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 const logger = createLogger('WebhooksAPI')
 
@@ -156,12 +156,6 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       return NextResponse.json({ webhooks: [] }, { status: 200 })
     }
 
-    const accessibleRows = await listAccessibleWorkspaceRowsForUser(session.user.id, 'all')
-    const workspaceIds = accessibleRows.map((row) => row.workspace.id)
-    if (workspaceIds.length === 0) {
-      return NextResponse.json({ webhooks: [] }, { status: 200 })
-    }
-
     const webhooks = await db
       .select({
         webhook: webhook,
@@ -172,7 +166,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       })
       .from(webhook)
       .innerJoin(workflow, eq(webhook.workflowId, workflow.id))
-      .where(and(inArray(workflow.workspaceId, workspaceIds), isNull(webhook.archivedAt)))
+      .where(
+        and(
+          inArray(workflow.workspaceId, accessibleWorkspaceIdsQuery(session.user.id, 'all')),
+          isNull(webhook.archivedAt)
+        )
+      )
 
     logger.info(`Retrieved ${webhooks.length} workspace-accessible webhooks`)
     return NextResponse.json({ webhooks }, { status: 200 })
