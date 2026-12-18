@@ -19,10 +19,10 @@ import {
 import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
-import { uploadFile } from '@/lib/uploads/core/storage-service'
+import { deleteFile, uploadFile } from '@/lib/uploads/core/storage-service'
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
 import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
@@ -743,6 +743,11 @@ describe('authorized fork and sync against PostgreSQL', () => {
       })
     const target = async () =>
       (await db.select().from(document).where(eq(document.id, childDocId)))[0]
+    onTestFinished(async () => {
+      const copiedKey = (await target()).storageKey
+      for (const key of copiedKey ? [storageKey, copiedKey] : [storageKey])
+        await deleteFile({ key, context: 'knowledge-base' })
+    })
     /** Bytes charged to the target workspace and to its payer. */
     const charged = async () => {
       const [usage] = await db
