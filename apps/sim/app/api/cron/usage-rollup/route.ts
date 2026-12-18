@@ -12,8 +12,8 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 /**
- * Leaves the route's `maxDuration` room for a step started at the deadline: a fold batch, or a
- * backfill transaction whose largest payer-period key takes seconds.
+ * The pass starts no step after this, and cuts any statement still running 15 seconds past it, so
+ * it ends inside the route's `maxDuration`.
  */
 const USAGE_ROLLUP_PASS_BUDGET_MS = 40_000
 

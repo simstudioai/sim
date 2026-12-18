@@ -110,7 +110,7 @@ function verificationFailure(
   mismatches: RollupComparison[]
 ): string | null {
   if (!state.backfillComplete) return 'The backfill is not complete'
-  if (comparisons.length === 0) return 'Nothing was compared: no payer has folded usage in 30 days'
+  if (comparisons.length === 0) return 'Nothing was compared: no payer has usage in 30 days'
   if (mismatches.length > 0) return `${mismatches.length} window(s) differ from the ledger`
   return null
 }
@@ -119,9 +119,10 @@ function verificationFailure(
  * Compares the rollup with the ledger for the `limit` payers with the most usage in the last 30
  * days, over each one's two latest Stripe periods (the current one, and the one just closed and
  * being invoiced) and over the last 30 days, whose ragged start reads the partial first day from
- * the ledger. Run it once the backfill is complete and before setting `reads_enabled`; enable
- * reads only when `failure` is `null`, and re-reconcile first on a mismatch (see
- * `usageLogCostRollupState`).
+ * the ledger. Payers and periods are chosen from the ledger, never from the rollup under test, so
+ * a payer or period the rollup lacks entirely is still compared, and differs. Run it once the
+ * backfill is complete and before setting `reads_enabled`; enable reads only when `failure` is
+ * `null`, and re-reconcile first on a mismatch (see `usageLogCostRollupState`).
  */
 export async function verifyUsageRollup(limit: number): Promise<UsageRollupVerification> {
   const state = await readRollupState()
@@ -135,8 +136,8 @@ export async function verifyUsageRollup(limit: number): Promise<UsageRollupVerif
   }>(sql`
     WITH top AS (
       SELECT billing_entity_type, billing_entity_id, sum(cost) AS cost
-      FROM usage_log_daily_cost
-      WHERE day >= ${since.toISOString()}::timestamp
+      FROM usage_log
+      WHERE billing_entity_type IS NOT NULL AND created_at >= ${since.toISOString()}::timestamp
       GROUP BY 1, 2
       ORDER BY 3 DESC
       LIMIT ${limit}
@@ -146,9 +147,9 @@ export async function verifyUsageRollup(limit: number): Promise<UsageRollupVerif
            to_char(latest.billing_period_end, ${ISO_TIMESTAMP_FORMAT}) AS "periodEnd"
     FROM top
     CROSS JOIN LATERAL (
-      SELECT DISTINCT billing_period_start, billing_period_end FROM usage_log_daily_cost d
-      WHERE d.billing_entity_type = top.billing_entity_type
-        AND d.billing_entity_id = top.billing_entity_id
+      SELECT DISTINCT billing_period_start, billing_period_end FROM usage_log l
+      WHERE l.billing_entity_type = top.billing_entity_type
+        AND l.billing_entity_id = top.billing_entity_id
       ORDER BY billing_period_start DESC, billing_period_end DESC
       LIMIT 2
     ) latest

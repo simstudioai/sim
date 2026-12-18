@@ -10,8 +10,9 @@
  *
  *   UPDATE usage_log_cost_rollup_state SET reads_enabled = true WHERE id = 'usage_log';
  *
- * Each comparison sums the payer's ledger rows for the window, as reads did before the rollup, so
- * run it off-peak with a small limit first.
+ * Payers are chosen by summing the last 30 days of the ledger, and each comparison sums the
+ * payer's ledger rows for the window, as reads did before the rollup, so run it off-peak with a
+ * small limit first.
  *
  * Usage:
  *   cd apps/sim && DATABASE_URL=... bun scripts/verify-usage-rollup.ts [--limit=20]

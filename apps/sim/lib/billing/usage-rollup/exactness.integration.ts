@@ -49,6 +49,8 @@ const WINDOWS: UsageQueryPeriod[] = [
 ]
 
 const userId = generateId()
+/** Every payer the suite writes for, so teardown can clear their rollup rows too. */
+const payerIds: string[] = []
 
 beforeAll(async () => {
   const now = new Date()
@@ -65,6 +67,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.delete(user).where(eq(user.id, userId))
+  // The rollup tables have no user key, so the cascade leaves the payers' days and the changes
+  // its deletes logged.
+  await db.delete(usageLogCostChanges).where(inArray(usageLogCostChanges.billingEntityId, payerIds))
+  await db.delete(usageLogDailyCost).where(inArray(usageLogDailyCost.billingEntityId, payerIds))
   await setRollupState({ complete: true, readsEnabled: true })
 })
 
@@ -235,6 +241,7 @@ describe('usage cost rollup', () => {
 
   beforeEach(() => {
     payer = { type: 'organization', id: generateId() }
+    payerIds.push(payer.id)
   })
 
   it('matches the ledger under concurrent writers across day boundaries while folds run', async () => {
@@ -457,7 +464,9 @@ describe('usage cost rollup', () => {
             const [{ waiting }] = await db.execute<{ waiting: boolean }>(sql`
               SELECT EXISTS (
                 SELECT 1 FROM pg_locks
-                WHERE NOT granted AND relation = 'usage_log_cost_changes'::regclass
+                WHERE NOT granted
+                  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                  AND relation = 'usage_log_cost_changes'::regclass
               ) AS waiting`)
             expect(waiting).toBe(true)
           },
@@ -574,6 +583,32 @@ describe('usage cost rollup', () => {
     }
   })
 
+  it('verifies a payer the rollup lacks entirely, choosing payers from the ledger', async () => {
+    const today = new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS)
+    await insertRows(payer, [
+      { cost: '5.00', createdAt: new Date(today.getTime() - 23 * HOUR_MS), period: PERIOD_B },
+    ])
+    await foldAll()
+    await forgetFoldedDays(payer)
+    try {
+      const verification = await verifyUsageRollup(10_000)
+      expect(verification.failure).toMatch(/differ from the ledger/)
+      const flagged = verification.mismatches.filter((mismatch) => mismatch.entity.id === payer.id)
+      expect(flagged.map((mismatch) => mismatch.window).sort()).toEqual([
+        'last-30-days',
+        'stripe-period',
+      ])
+    } finally {
+      await setRollupState({ complete: false, readsEnabled: true, cursor: cursorBefore(payer) })
+      await backfillAll()
+    }
+    expect(
+      (await verifyUsageRollup(10_000)).mismatches.filter(
+        (mismatch) => mismatch.entity.id === payer.id
+      )
+    ).toEqual([])
+  })
+
   it('clears the rollup and restarts the backfill when the ledger is truncated', async () => {
     await insertRows(payer, [{ cost: '8.00', createdAt: at(2, 2) }])
     await foldAll()
@@ -600,7 +635,8 @@ describe('usage cost rollup', () => {
             const [{ waiting }] = await db.execute<{ waiting: boolean }>(sql`
               SELECT EXISTS (
                 SELECT 1 FROM pg_stat_activity
-                WHERE wait_event_type = 'Lock' AND query LIKE 'TRUNCATE usage_log%'
+                WHERE datname = current_database()
+                  AND wait_event_type = 'Lock' AND query LIKE 'TRUNCATE usage_log%'
               ) AS waiting`)
             expect(waiting || settled).toBe(true)
           },

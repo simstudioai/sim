@@ -43,12 +43,18 @@ const CHANGE_LOG_COUNT_CAP = 1_000_000
 
 /**
  * Bounds each maintenance statement. A backfill key is one payer's rows for one period, read
- * index-only, so the largest takes seconds; this stays inside the cron route's duration.
+ * index-only, so the largest takes seconds.
  */
 const MAINTENANCE_STATEMENT_TIMEOUT_MS = 50_000
 
+/**
+ * How long past its deadline a pass may still run a statement it started in time. Every statement
+ * is cut at that point, so a pass given the cron route's budget ends inside the route's duration.
+ */
+const PAST_DEADLINE_ALLOWANCE_MS = 15_000
+
 /** One payer-period key, with its timestamps as PostgreSQL prints them so none loses precision. */
-interface RollupKey {
+type RollupKey = {
   entityType: BillingEntityType
   entityId: string
   periodStart: string
@@ -66,8 +72,15 @@ interface UsageRollupMaintenanceResult {
   budgetExhausted: boolean
 }
 
-async function setMaintenanceTimeout(tx: DbTransaction): Promise<void> {
-  await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${MAINTENANCE_STATEMENT_TIMEOUT_MS}ms'`))
+/**
+ * Bounds the next statements on `tx` by {@link MAINTENANCE_STATEMENT_TIMEOUT_MS}, or by the time
+ * left before `stopAt` when that is shorter. Never 0, which would turn the timeout off.
+ */
+async function setMaintenanceTimeout(tx: DbTransaction, stopAt: number): Promise<void> {
+  const timeoutMs = Math.min(MAINTENANCE_STATEMENT_TIMEOUT_MS, stopAt - Date.now())
+  await tx.execute(
+    sql.raw(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(timeoutMs))}ms'`)
+  )
 }
 
 /**
@@ -75,9 +88,9 @@ async function setMaintenanceTimeout(tx: DbTransaction): Promise<void> {
  * `null` when another fold holds the lock: two folds upserting the same days in different orders
  * could deadlock, so they take turns.
  */
-async function foldUsageCostChanges(): Promise<number | null> {
+async function foldUsageCostChanges(stopAt: number): Promise<number | null> {
   return db.transaction(async (tx) => {
-    await setMaintenanceTimeout(tx)
+    await setMaintenanceTimeout(tx, stopAt)
     if (!(await tryAcquireAdvisoryXactLock(tx, 'usage_rollup_fold', 'usage-log-cost-fold'))) {
       return null
     }
@@ -198,32 +211,23 @@ async function backfillRollupKey(tx: DbTransaction, key: RollupKey): Promise<voi
 }
 
 type BackfillStep =
+  | { status: 'busy' }
+  | { status: 'complete'; backfilled: number }
   | { status: 'more'; backfilled: number; cursor: RollupKey | null }
-  | { status: 'complete' | 'busy' }
+  | { status: 'stalled'; backfilled: number; cursor: RollupKey | null }
 
 /**
- * The key a backfill transaction is summing (`null` between keys) and how many keys it finished,
- * for its failure log.
- */
-interface BackfillProgress {
-  key: RollupKey | null
-  finished: number
-}
-
-/**
- * Backfills up to `keysPerTransaction` keys after the stored cursor and stores the new cursor, all
- * in one transaction; with no key left, marks the backfill complete. The state row is locked
+ * Backfills up to {@link BACKFILL_KEYS_PER_TRANSACTION} keys after the stored cursor and stores the
+ * new cursor, all in one transaction; with no key left, marks the backfill complete. Each key runs
+ * in its own savepoint, so a key that fails (one past its statement timeout) rolls back alone: the
+ * keys before it commit with the cursor, and the step is `stalled` at it. The state row is locked
  * without waiting, so a second pass running at once leaves it to the first (`busy`, as is a
  * database whose migration wrote no state row, where reads never use the rollup). Never writes
  * `reads_enabled`.
  */
-async function backfillStep(
-  deadline: number,
-  keysPerTransaction: number,
-  progress: BackfillProgress
-): Promise<BackfillStep> {
+async function backfillStep(deadline: number, stopAt: number): Promise<BackfillStep> {
   return db.transaction(async (tx) => {
-    await setMaintenanceTimeout(tx)
+    await setMaintenanceTimeout(tx, stopAt)
     const [state] = await tx
       .select({
         completedAt: usageLogCostRollupState.backfillCompletedAt,
@@ -236,7 +240,7 @@ async function backfillStep(
       .where(eq(usageLogCostRollupState.id, USAGE_ROLLUP_STATE_ID))
       .for('update', { skipLocked: true })
     if (!state) return { status: 'busy' }
-    if (state.completedAt) return { status: 'complete' }
+    if (state.completedAt) return { status: 'complete', backfilled: 0 }
 
     let cursor: RollupKey | null =
       state.entityType && state.entityId && state.periodStart && state.periodEnd
@@ -247,24 +251,45 @@ async function backfillStep(
             periodEnd: state.periodEnd,
           }
         : null
-    let complete = false
-    while (progress.finished < keysPerTransaction && Date.now() < deadline) {
+    let backfilled = 0
+    let outcome: 'complete' | 'more' | 'stalled' = 'more'
+    while (backfilled < BACKFILL_KEYS_PER_TRANSACTION && Date.now() < deadline) {
       const keyStartedAt = Date.now()
-      const key = await nextRollupKey(tx, cursor)
-      if (!key) {
-        complete = true
+      let key: RollupKey | null = null
+      try {
+        const after = cursor
+        key = await tx.transaction(async (savepoint) => {
+          await setMaintenanceTimeout(savepoint, stopAt)
+          return nextRollupKey(savepoint, after)
+        })
+        if (!key) {
+          outcome = 'complete'
+          break
+        }
+        const found = key
+        await tx.transaction(async (savepoint) => {
+          await setMaintenanceTimeout(savepoint, stopAt)
+          await backfillRollupKey(savepoint, found)
+        })
+      } catch (error) {
+        logger.error('Usage cost rollup backfill key failed', {
+          key,
+          after: cursor,
+          keysCommitted: backfilled,
+          error: getErrorMessage(error),
+        })
+        outcome = 'stalled'
         break
       }
-      progress.key = key
-      await backfillRollupKey(tx, key)
       const keyMs = Date.now() - keyStartedAt
       if (keyMs >= SLOW_BACKFILL_KEY_MS)
         logger.warn('Slow usage cost rollup backfill key', { key, keyMs })
       cursor = key
-      progress.key = null
-      progress.finished++
+      backfilled++
     }
 
+    // This transaction already holds the state row, so writing it cannot wait on another.
+    await setMaintenanceTimeout(tx, Number.POSITIVE_INFINITY)
     await tx
       .update(usageLogCostRollupState)
       .set({
@@ -272,15 +297,15 @@ async function backfillStep(
         cursorEntityId: cursor?.entityId ?? null,
         cursorPeriodStart: cursor ? sql`${cursor.periodStart}::timestamp` : null,
         cursorPeriodEnd: cursor ? sql`${cursor.periodEnd}::timestamp` : null,
-        ...(complete ? { backfillCompletedAt: sql`now()` } : {}),
+        ...(outcome === 'complete' ? { backfillCompletedAt: sql`now()` } : {}),
         updatedAt: sql`now()`,
       })
       .where(eq(usageLogCostRollupState.id, USAGE_ROLLUP_STATE_ID))
-    if (complete)
-      logger.info('Usage cost rollup backfill complete', { backfilled: progress.finished })
-    return complete
-      ? { status: 'complete' }
-      : { status: 'more', backfilled: progress.finished, cursor }
+    if (outcome === 'complete') {
+      logger.info('Usage cost rollup backfill complete', { backfilled })
+      return { status: 'complete', backfilled }
+    }
+    return { status: outcome, backfilled, cursor }
   })
 }
 
@@ -295,53 +320,51 @@ async function countPendingChanges(): Promise<number> {
 /**
  * One maintenance pass within `budgetMs`: folds the log until it is empty, then backfills until
  * it is complete, then compares a few payers' day with the ledger. A fold or backfill transaction
- * started before the deadline runs to its end, and one another pass holds is left to it.
+ * started before the deadline runs to its end, with every statement cut
+ * {@link PAST_DEADLINE_ALLOWANCE_MS} past it, and one another pass holds is left to it.
  *
- * A backfill transaction that fails (a key past the statement timeout) is logged with the key it
- * was on; the pass then backfills one key per transaction, so the keys before that one commit, and
- * ends at the key that fails alone. Reads stay on the ledger meanwhile, since the backfill is not
- * complete, and every pass logs the key again until it is dealt with.
+ * A backfill key that fails (one past its statement timeout) is logged and rolled back alone: the
+ * keys before it commit, and the pass ends there. Reads stay on the ledger meanwhile, since the
+ * backfill is not complete, and every pass logs the key again until it is dealt with; a key that
+ * failed only for want of time left before the stop is the first of the next pass, with the full
+ * timeout.
  */
 export async function runUsageRollupMaintenance(
   budgetMs: number
 ): Promise<UsageRollupMaintenanceResult> {
   const deadline = Date.now() + budgetMs
+  const stopAt = deadline + PAST_DEADLINE_ALLOWANCE_MS
   let folded = 0
   let backfilled = 0
   let backfillComplete = false
   let cursor: RollupKey | null = null
 
   while (Date.now() < deadline) {
-    const moved = await foldUsageCostChanges()
+    const moved = await foldUsageCostChanges(stopAt)
     if (moved === null) break
     folded += moved
     if (moved < FOLD_BATCH_SIZE) break
   }
 
-  let keysPerTransaction = BACKFILL_KEYS_PER_TRANSACTION
   while (Date.now() < deadline) {
-    const progress: BackfillProgress = { key: null, finished: 0 }
     let step: BackfillStep
     try {
-      step = await backfillStep(deadline, keysPerTransaction, progress)
+      step = await backfillStep(deadline, stopAt)
     } catch (error) {
       logger.error('Usage cost rollup backfill transaction failed', {
-        key: progress.key,
-        keysPerTransaction,
-        keysRolledBack: progress.finished,
+        after: cursor,
         error: getErrorMessage(error),
       })
-      if (keysPerTransaction === 1 || progress.finished === 0) break
-      keysPerTransaction = 1
-      continue
-    }
-    if (step.status === 'complete') {
-      backfillComplete = true
       break
     }
     if (step.status === 'busy') break
     backfilled += step.backfilled
+    if (step.status === 'complete') {
+      backfillComplete = true
+      break
+    }
     cursor = step.cursor
+    if (step.status === 'stalled') break
   }
 
   // Within the budget only: its comparisons are bounded, so a pass still ends inside its route.
