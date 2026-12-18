@@ -80,6 +80,17 @@ const { model, dispatch, listRuns, outbox, flags, usage, detached } = vi.hoisted
   }
 })
 
+/** The time a start waits passes for the summary requests rather than for the test. */
+vi.mock('@sim/utils/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sim/utils/helpers')>()),
+  sleep: async (ms: number) => {
+    await db
+      .update(outboxEvent)
+      .set({ availableAt: sql`${outboxEvent.availableAt} - make_interval(secs => ${ms / 1000})` })
+      .where(eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT))
+  },
+}))
+
 vi.mock('@/lib/core/utils/background', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/utils/background')>()
   return {
@@ -1124,6 +1135,18 @@ describe('starting a summary', () => {
     outbox.failAfterEnqueue = false
     await stop(id)
     expect(await requests(id)).toHaveLength(1)
+  })
+
+  it('gives notes typed right before Stop time to save before it starts', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    const stoppedAt = Date.now()
+    await stop(id)
+    const [request] = await requests(id)
+    expect(request.availableAt.getTime() - stoppedAt).toBeGreaterThan(5_000)
+    expect(await deliver(request.id)).toBe('pending')
+    await startsFinished()
+    expect(dispatch).toHaveBeenCalledTimes(1)
   })
 
   it('starts it once, however the stop and the outbox race', async () => {
