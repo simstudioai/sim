@@ -53,7 +53,7 @@ export function transcriptRows(
     if (line.kind === 'gap') {
       // Each failed session, on each track, reports its own part of one outage.
       const previous = rows.at(-1)
-      if (previous?.kind === 'gap') {
+      if (previous?.kind === 'gap' && previous.line.capture === line.capture) {
         previous.line = {
           ...previous.line,
           startMs: Math.min(previous.line.startMs, line.startMs),

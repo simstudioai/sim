@@ -67,6 +67,22 @@ describe('transcriptRows', () => {
       rows.map((row) => (row.kind === 'gap' ? [row.line.startMs, row.line.endMs] : row.kind))
     ).toEqual(['speech', [0, 29_000], 'speech', [40_000, 45_000]])
   })
+
+  it('keeps an outage from before a resume apart from one after it', () => {
+    const rows = transcriptRows(
+      [
+        line(0),
+        line(1, { capture: 2 }),
+        line(2, { capture: 2, kind: 'gap', text: '', startMs: 0, endMs: 5_000 }),
+        line(3, { kind: 'gap', text: '', startMs: 60_000, endMs: 70_000 }),
+      ],
+      'Me',
+      null
+    )
+    expect(
+      rows.map((row) => (row.kind === 'gap' ? [row.line.capture, row.line.endMs] : row.kind))
+    ).toEqual(['speech', 'resumed', 'speech', [2, 5_000], [1, 70_000]])
+  })
 })
 
 describe('microphoneName', () => {

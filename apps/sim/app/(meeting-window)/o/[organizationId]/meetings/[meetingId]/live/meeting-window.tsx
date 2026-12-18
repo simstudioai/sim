@@ -316,7 +316,7 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
   const [line, setLine] = useState<number | null>(null)
   const { mothershipAvailable, searchAccess } = useOrganizationContext()
   const canAsk = mothershipAvailable && searchAccess.memberScoped
-  const transcriptChip = meeting && !canAsk && (
+  const transcriptChip = meeting && !canAsk && meeting.transcriptUnavailable === null && (
     <Chip
       leftIcon={FileText}
       active={panel === 'transcript'}

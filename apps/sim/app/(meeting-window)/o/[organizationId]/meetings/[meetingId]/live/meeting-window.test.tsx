@@ -53,7 +53,12 @@ interface TranscriptProps {
   heard: LiveTranscript
 }
 
-const MEETING = { id: 'meeting-1', title: 'Design review', status: 'recording' }
+const MEETING = {
+  id: 'meeting-1',
+  title: 'Design review',
+  status: 'recording',
+  transcriptUnavailable: null,
+}
 const RECORDING = {
   organizationId: 'org-1',
   meetingId: MEETING.id,
