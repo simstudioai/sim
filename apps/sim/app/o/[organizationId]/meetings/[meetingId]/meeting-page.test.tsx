@@ -185,7 +185,6 @@ describe('a meeting this Mac recorded', () => {
   afterEach(() => {
     act(() => root.unmount())
     container.remove()
-    vi.unstubAllGlobals()
   })
 
   it('reads the meeting again each time its recording on this Mac moves on', async () => {
