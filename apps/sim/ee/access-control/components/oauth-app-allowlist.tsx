@@ -41,7 +41,7 @@ interface OAuthAppAllowlistProps {
  * Command-line apps are stored as exactly the ids an admin checked. Checking
  * the group itself stores `'command-line'`, which also allows any other app on
  * a member's device. A saved `'command-line'` is kept until an admin changes
- * the group.
+ * the group or one of its apps.
  */
 export function OAuthAppAllowlist({
   value,
@@ -214,17 +214,16 @@ interface CommandLineAppsProps {
   onChange: (allowed: string[] | 'command-line') => void
 }
 
-/** `'command-line'` as a group over each command-line app, which shows checked while it is listed. */
+/**
+ * `'command-line'` as a group over each command-line app: checked only while
+ * `'command-line'` itself is listed, partly checked while any app is listed alone.
+ */
 function CommandLineApps({ idPrefix, value, disabled, onChange }: CommandLineAppsProps) {
-  const allowed = value.includes('command-line')
+  const groupListed = value.includes('command-line')
+  const allowed = groupListed
     ? [...COMMAND_LINE_APP_IDS]
     : COMMAND_LINE_APP_IDS.filter((id) => value.includes(id))
-  const groupState =
-    allowed.length === COMMAND_LINE_APP_IDS.length
-      ? true
-      : allowed.length > 0
-        ? 'indeterminate'
-        : false
+  const groupState = groupListed ? true : allowed.length > 0 ? 'indeterminate' : false
 
   return (
     <div className='flex flex-col gap-0.5'>
