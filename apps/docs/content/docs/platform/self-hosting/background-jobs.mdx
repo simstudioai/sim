@@ -19,7 +19,7 @@ The shipped schedulers call the app's internal address; keep these endpoints off
 
 ## Kubernetes
 
-The chart runs one `cron` Deployment from the `simstudioai/cron` image: [supercronic](https://github.com/aptible/supercronic) with the schedule in `docker/crontab`, calling the app Service. It is on by default (`cron.enabled`); with inline secrets, the chart refuses to render without `CRON_SECRET`. Its image follows `app.image.tag`, so the schedule matches the app release. Each call has the request timeout of its line (`curl -m`), and a job whose previous run is still going skips that tick.
+The chart runs one `cron` Deployment from the `simstudioai/cron` image: [supercronic](https://github.com/aptible/supercronic) with the schedule in `docker/crontab`, calling the app Service. It is on by default (`cron.enabled`); with inline secrets, the chart refuses to render without `CRON_SECRET`. Its image is tagged with the chart's `appVersion`; when you pin `app.image.tag`, set `cron.image.tag` to the same release. Each call has the request timeout of its line (`curl -m`), and a job whose previous run is still going skips that tick.
 
 ```bash
 kubectl logs -n simstudio deploy/sim-cron -f

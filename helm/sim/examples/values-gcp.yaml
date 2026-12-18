@@ -138,6 +138,7 @@ ingress:
   className: gce
 
   annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null  # Drop the chart's nginx default; allow-http below keeps traffic on HTTPS
     kubernetes.io/ingress.class: gce
     kubernetes.io/ingress.global-static-ip-name: "simstudio-ip"
     networking.gke.io/managed-certificates: "simstudio-ssl-cert"

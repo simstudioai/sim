@@ -940,7 +940,7 @@ the scheme is wrong, so such installs set NEXT_PUBLIC_APP_URL themselves.
 {{- define "sim.ingressAppUrl" -}}
 {{- $ingress := .Values.ingress -}}
 {{- if and $ingress.enabled $ingress.app.host (ne (toString $ingress.app.host) "localhost") -}}
-{{- printf "%s://%s" (ternary "https" "http" (eq (toString (dig "tls" "enabled" false $ingress)) "true")) $ingress.app.host -}}
+{{- printf "%s://%s" (ternary "https" "http" (dig "tls" "enabled" false $ingress)) $ingress.app.host -}}
 {{- end -}}
 {{- end }}
 

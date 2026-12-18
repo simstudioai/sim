@@ -1821,7 +1821,7 @@
         },
         "className": {
           "type": "string",
-          "description": "IngressClass name; empty uses the cluster's default IngressClass"
+          "description": "Ingress class name"
         },
         "app": {
           "type": "object",
@@ -2505,7 +2505,7 @@
             },
             "tag": {
               "type": "string",
-              "description": "Defaults to app.image.tag, else the chart's appVersion"
+              "description": "Defaults to the chart's appVersion; pin it to the app's release when you pin app.image.tag"
             },
             "digest": {
               "type": "string"

@@ -69,3 +69,22 @@ tests:
     asserts:
       - matchRegexRaw:
           pattern: "WARNING: networkPolicy.enabled allows outbound traffic only on port 443"
+
+  # max_connections 200 holds about five app pods; an HPA can scale past that.
+  - it: warns when the app can scale past the bundled PostgreSQL's connection limit
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      autoscaling.enabled: true
+      app.storage.allowLocalWithReplicas: true
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: up to 10 app pods can open about 370 database connections"
+
+  - it: does not warn about connections for a default install
+    template: NOTES.txt
+    set:
+      <<: *defaults
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "database connections"

@@ -40,7 +40,7 @@ SIM_RELEASE=$(helm show chart oci://ghcr.io/simstudioai/charts/sim --version "$C
 echo "chart $CHART_VERSION installs Sim $SIM_RELEASE"
 ```
 
-Leave the `image.tag` of app, realtime, and migrations unset so they follow the chart's `appVersion` together; the cron image follows the app's. A chart installed from a source checkout has no release to follow: its images run the moving `latest` tag, so install the published chart or set those tags to one release. `crane ls ghcr.io/simstudioai/charts/sim` lists every published version, and `helm show values oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"` prints every value with its comment.
+Leave the `image.tag` of app, realtime, migrations, and cron unset so all four follow the chart's `appVersion` together. A chart installed from a source checkout has no release to follow: its images run the moving `latest` tag, so install the published chart or set those tags to one release. `crane ls ghcr.io/simstudioai/charts/sim` lists every published version, and `helm show values oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"` prints every value with its comment.
 
 ## 2. Choose where secrets live [#secret-stores]
 
@@ -93,7 +93,7 @@ Store them durably before installing. The chart refuses to render without `BETTE
 
 ## 5. Write your values [#key-configuration]
 
-Save as `my-values.yaml`, replacing the host:
+Save as `my-values.yaml`, replacing the host and ingress class:
 
 ```yaml
 app:
@@ -102,7 +102,9 @@ app:
 
 ingress:
   enabled: true
-  className: ""                         # empty uses the cluster's default IngressClass
+  className: "<your-ingress-class>"
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null
   app:
     host: sim.yourdomain.com
   tls:
@@ -118,7 +120,7 @@ postgresql:
 - With External Secrets, put non-secret settings such as `NEXT_PUBLIC_CHAT_DISABLED` in `app.envDefaults` instead; see the [External Secrets example](#secret-store-examples).
 - Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS` (and, outside production, `http://localhost:3000` and `3001`). In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`; a realtime image older than the chart also needs `BETTER_AUTH_URL` there.
 - Realtime is served on the app host under `/socket.io`. For a separate realtime host, set `ingress.realtime.host`; the chart points the app at it with `NEXT_PUBLIC_SOCKET_URL` (in existing-Secret mode, set that yourself). Cover both hosts with the certificate.
-- The chart adds no controller-specific annotations. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings in `ingress.annotations`; see [Networking](/platform/self-hosting/networking).
+- The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).
 - Add [object storage](/platform/self-hosting/object-storage), [email](/platform/self-hosting/email), and model provider keys through the same secret strategy. The chart [refuses more than one app replica](/platform/self-hosting/object-storage#more-than-one-app-replica) without object storage.
 - [Chat](/platform/self-hosting/chat) needs `COPILOT_API_KEY` or your own Mothership. Until you connect one, `NEXT_PUBLIC_CHAT_DISABLED` hides it.
 - With `networkPolicy.enabled`, pods reach only port 443 outside the cluster. Allow an external database or Redis in `networkPolicy.egress`; see [Security](/platform/self-hosting/security).
@@ -212,7 +214,7 @@ curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHAR
 
 ## Ingress controllers
 
-The chart renders Ingress objects; it does not install a controller or Gateway API resources. It names no controller: with `ingress.className` empty, the cluster's default IngressClass serves the Ingress. ingress-nginx [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/), so use a maintained controller. [Networking](/platform/self-hosting/networking) covers the body-size, timeout, and streaming settings each controller needs, including ALB and GKE.
+The chart renders Ingress objects; it does not install a controller or Gateway API resources. Its defaults still name ingress-nginx, which [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/). Use a maintained controller and set its class in `ingress.className`. [Networking](/platform/self-hosting/networking) covers the body-size, timeout, and streaming settings each controller needs, including ALB and GKE.
 
 ## Air-gapped installs
 

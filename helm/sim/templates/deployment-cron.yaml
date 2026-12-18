@@ -1,6 +1,7 @@
 {{- /* The scheduler calls the app Service, which renders only with app.enabled. */}}
 {{- if and .Values.app.enabled .Values.cron.enabled }}
-{{- with .Values.cron.crontab }}
+{{- $crontab := .Values.cron.crontab }}
+{{- with $crontab }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -32,7 +33,7 @@ spec:
       annotations:
         {{- /* CRON_SECRET is read at start, so a changed app Secret rolls the scheduler, as it does the app. */}}
         checksum/secret: {{ include "sim.appSecretChecksum" . }}
-        {{- with .Values.cron.crontab }}
+        {{- with $crontab }}
         checksum/crontab: {{ . | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
@@ -58,8 +59,7 @@ spec:
       {{- include "sim.affinity" .Values | nindent 6 }}
       containers:
         - name: cron
-          {{- /* The schedule must match the app release, so an app.image.tag pin also pins it. */}}
-          image: {{ include "sim.image" (dict "imageRoot" .Values.cron.image "global" .Values.global "chartAppVersion" (.Values.app.image.tag | default .Chart.AppVersion)) }}
+          image: {{ include "sim.image" (dict "imageRoot" .Values.cron.image "global" .Values.global "chartAppVersion" .Chart.AppVersion) }}
           imagePullPolicy: {{ .Values.cron.image.pullPolicy }}
           env:
             - name: SIM_URL
@@ -71,7 +71,7 @@ spec:
                   key: CRON_SECRET
           {{- include "sim.resources" .Values.cron | nindent 10 }}
           {{- include "sim.containerSecurityContext" .Values.cron | nindent 10 }}
-          {{- if .Values.cron.crontab }}
+          {{- if $crontab }}
           volumeMounts:
             - name: crontab
               mountPath: /etc/sim/crontab

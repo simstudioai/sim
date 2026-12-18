@@ -964,13 +964,22 @@ pii:
 # Ensure specific paths (e.g., /socket.io, /copilot) come before catch-all paths (/).
 ingress:
   enabled: false
-  # IngressClass of your controller. Empty uses the cluster's default IngressClass.
-  className: ""
+  className: nginx
 
-  # Controller-specific settings (HTTPS redirect, upload size, timeouts for streaming responses
-  # and WebSockets). See https://docs.sim.ai/platform/self-hosting/networking for each controller.
-  # cert-manager issues the TLS Secret with e.g. cert-manager.io/cluster-issuer: letsencrypt-prod.
-  annotations: {}
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # Production recommendations (uncomment & adjust to your environment):
+    #
+    # Automatic TLS via cert-manager. Issuer name varies per cluster
+    # (e.g. letsencrypt-prod, letsencrypt-staging, internal-ca).
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+    #
+    # Allow larger uploads (knowledge base / file ingestion).
+    # nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    #
+    # Long timeouts for streaming SSE / LLM responses.
+    # nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    # nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
 
   # Main application (use / as catch-all)
   app:
@@ -1004,8 +1013,7 @@ ingress:
 # Same path ordering rules apply as above.
 ingressInternal:
   enabled: false
-  # Empty uses the cluster's default IngressClass.
-  className: ""
+  className: nginx
   annotations: {}
 
   app:
@@ -1416,7 +1424,8 @@ cron:
   # polling triggers and cleanup never run.
   enabled: true
 
-  # tag defaults to app.image.tag, else Chart.AppVersion, so the schedule matches the app release.
+  # tag defaults to Chart.AppVersion, so the schedule matches the app release. When you pin
+  # app.image.tag, pin this to the same release.
   image:
     repository: simstudioai/cron
     tag: ""

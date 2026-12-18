@@ -26,7 +26,7 @@ The `cron` image shares no schema and follows `latest` unless `SIM_CRON_VERSION`
   </Tab>
   <Tab value="Kubernetes (Helm)">
 
-Pin the chart with `--version`. Each chart version installs its `appVersion` release on all three images, and the background job scheduler follows the app's. Leave the `image.tag` of app, realtime, and migrations unset unless you need a digest (`image.digest`), and then set the same release on app, realtime, and migrations.
+Pin the chart with `--version`. Each chart version installs its `appVersion` release on all four images. Leave the `image.tag` of app, realtime, migrations, and cron unset unless you need a digest (`image.digest`), and then set the same release on all four.
 
   </Tab>
 </Tabs>

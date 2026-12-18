@@ -6,8 +6,8 @@
 #
 # Prerequisites:
 #   - AKS cluster (Kubernetes 1.25+)
-#   - an Ingress controller: set `ingress.className` to its IngressClass, or leave it
-#     empty for the cluster's default class
+#   - an Ingress controller for the chart's default `nginx` IngressClass
+#     (set `ingress.className` to use another)
 #   - cert-manager installed with a ClusterIssuer (issues the ingress TLS secret)
 #   - (optional) GPU node pool tainted with sku=gpu:NoSchedule for Ollama
 #
@@ -126,7 +126,6 @@ postgresql:
 # Ingress configuration
 ingress:
   enabled: true
-  # className: "<your-ingress-class>"  # empty uses the cluster's default IngressClass
   annotations:
     # cert-manager issues the certificate into ingress.tls.secretName below —
     # without this annotation (and cert-manager installed) the TLS Secret is never

@@ -71,25 +71,24 @@ tests:
                 name: my-app-secrets
                 key: CRON_SECRET
 
-  - it: a pinned cron image tag wins over the app tag
+  - it: follows a pinned cron image tag
     template: deployment-cron.yaml
     set:
-      app.image.tag: v1.0.0
       cron.image.tag: v1.2.3
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/simstudioai/cron:v1.2.3
 
-  # The schedule must match the app release, or it calls endpoints the app does not have.
-  - it: follows a pinned app image tag
+  # A custom app build has no matching simstudioai/cron tag, so the scheduler keeps the release's.
+  - it: keeps the chart's release when only the app image is pinned
     template: deployment-cron.yaml
     set:
-      app.image.tag: v1.0.0
+      app.image.tag: my-build-123
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/simstudioai/cron:v1.0.0
+          value: ghcr.io/simstudioai/cron:v9.9.9
 
   # The Helm way to add, drop or reschedule jobs, like a mounted crontab on Compose.
   - it: replaces the built-in schedule with cron.crontab

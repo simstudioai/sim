@@ -44,7 +44,7 @@ tests:
             enabled: false
     asserts:
       - failedTemplate:
-          errorPattern: "^cronjobs \\(you set jobs\\) was replaced in chart 1\\.26\\.0 by cron: .*Delete the cronjobs block"
+          errorPattern: "^cronjobs \\(you set jobs\\) was replaced in chart 1\\.26\\.0 by cron: .*Delete the cronjobs block \\(with helm upgrade --reuse-values.*--reset-then-reuse-values"
 
   # cronjobs.enabled=false meant no background jobs; ignoring it would start the scheduler.
   - it: fails on cronjobs.enabled, pointing at cron.enabled

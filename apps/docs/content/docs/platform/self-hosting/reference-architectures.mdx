@@ -144,7 +144,7 @@ Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; se
   </Tab>
   <Tab value="Azure (AKS)">
 
-`values-azure.yaml` configures `managed-csi` storage, node targeting, and GPU tolerations. Set `ingress.className` to your controller's IngressClass, or leave it empty for the cluster default, and add that controller's own settings.
+`values-azure.yaml` configures `managed-csi` storage, node targeting, and GPU tolerations. Its ingress-nginx settings are legacy; use a maintained controller and its own settings.
 
 | You provision | Notes |
 | --- | --- |
