@@ -261,7 +261,7 @@ export const EMAIL_SETUP = defineCapabilitySetup(EMAIL_CAPABILITY, {
   actions: {
     none: {
       label: 'None',
-      hint: 'emails are logged to the console — fine for local',
+      hint: 'emails are not sent',
     },
   },
   providers: {

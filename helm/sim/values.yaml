@@ -111,8 +111,9 @@ app:
     # Generate secure 32-character secrets using: openssl rand -hex 32
     BETTER_AUTH_SECRET: ""  # REQUIRED - set via --set flag or external secret manager
     ENCRYPTION_KEY: ""      # REQUIRED - exactly 64 hex characters (openssl rand -hex 32); set via --set flag or external secret manager
-    # A 64-hex ENCRYPTION_KEY also seals stored OAuth account tokens, and the migrations init
-    # container seals the ones stored before. To opt out, set ENCRYPT_ACCOUNT_TOKENS to "false"
+    # A 64-hex ENCRYPTION_KEY also seals stored OAuth account tokens (ENCRYPT_ACCOUNT_TOKENS) and
+    # secrets typed into workflow fields and webhook configs (ENCRYPT_WORKFLOW_SECRETS), and the
+    # migrations init container seals those stored before. To opt out, set either to "false"
     # or "0" wherever the app reads its env: here (inline or existingSecret mode), as a key in the
     # pre-created Secret, mapped in externalSecrets.remoteRefs.app (External Secrets mode), or in
     # app.envDefaults / extraEnvVars. The init container resolves it the same way as the app.
@@ -251,7 +252,7 @@ app:
     DISABLE_PUBLIC_API: ""                               # Set to "true" to disable public API toggle globally
 
     # SSO Configuration (Enterprise Single Sign-On)
-    # Set to "true" AFTER running the SSO registration script
+    # Set to "true", then register providers in Settings → Single sign-on
     SSO_ENABLED: ""                                       # Enable SSO authentication ("true" to enable)
     SCIM_ENABLED: ""                                      # Enable SCIM directory provisioning; needs SSO ("true" to enable)
     # Self-hosted only: trust every organization owner/admin to verify domains without DNS proof.
@@ -302,7 +303,7 @@ app:
     AWS_ACCESS_KEY_ID: ""                                 # AWS access key ID
     AWS_SECRET_ACCESS_KEY: ""                             # AWS secret access key
     S3_BUCKET_NAME: ""                                    # S3 bucket for every file type except execution files
-    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required: unset, it is the bucket sim-execution-files, which you do not own)
+    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required with S3)
     # Optional per-type buckets: S3_{KB,CHAT,COPILOT,PROFILE_PICTURES,OG_IMAGES,WORKSPACE_LOGOS}_BUCKET_NAME
     S3_ENDPOINT: ""                                       # Custom endpoint for S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2). Leave empty for AWS S3
     S3_FORCE_PATH_STYLE: ""                               # Set to "true" for path-style addressing (MinIO/Ceph RGW). Leave empty for AWS S3 and R2
@@ -337,6 +338,9 @@ app:
     # Node environment
     NODE_ENV: "production"
     NEXT_TELEMETRY_DISABLED: "1"
+
+    # The app logs only errors in production unless this is set
+    LOG_LEVEL: "INFO"
 
     # Email defaults
     EMAIL_VERIFICATION_ENABLED: "false"
@@ -483,6 +487,7 @@ realtime:
   envDefaults:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
     NODE_ENV: "production"
+    LOG_LEVEL: "INFO"
 
   # Service configuration
   service:
@@ -1617,11 +1622,11 @@ cronjobs:
       path: "/api/cron/cleanup-credential-group-links"
 
     # Deletes organization adoption history past its retention (daily member activity and
-    # Search MCP call metadata after 400 days).
+    # Search MCP call metadata after 400 days) and People directory changes after 90 days.
     cleanupActivityHistory:
       enabled: true
       name: cleanup-activity-history
-      description: "Deletes organization activity history past its 400-day retention"
+      description: "Deletes organization activity history after 400 days and directory changes after 90"
       schedule: "45 4 * * *"
       path: "/api/cron/cleanup-activity-history"
       requestTimeoutSeconds: 120
@@ -2200,6 +2205,9 @@ externalSecrets:
       # Path to ENCRYPT_ACCOUNT_TOKENS in external store (optional; "false" or "0" opts out of
       # account token sealing)
       ENCRYPT_ACCOUNT_TOKENS: ""
+      # Path to ENCRYPT_WORKFLOW_SECRETS in external store (optional; "false" or "0" opts out of
+      # workflow secret sealing)
+      ENCRYPT_WORKFLOW_SECRETS: ""
       # Path to MSHIP_SYSPROMPT_OVERRIDE in external store (optional)
       MSHIP_SYSPROMPT_OVERRIDE: ""
       # Path to REDIS_URL in external store (required when redis.enabled=false; overrides the bundled Redis)

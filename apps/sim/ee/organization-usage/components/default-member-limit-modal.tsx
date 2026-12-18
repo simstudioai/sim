@@ -124,7 +124,8 @@ function DefaultMemberLimitForm({
   const trimmed = draft.trim()
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
   const isValid =
-    trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
+    trimmed === '' ||
+    (parsedLimit !== null && Number.isSafeInteger(parsedLimit) && parsedLimit >= 0)
   const isDirty = parsedLimit !== seededLimit
   const isSaving = updateLimit.isPending
 

@@ -1,0 +1,30 @@
+diff --git a/dist/docx-preview.js b/dist/docx-preview.js
+--- a/dist/docx-preview.js
++++ b/dist/docx-preview.js
+@@ -2574,9 +2574,9 @@
+             if (after)
+                 style["margin-bottom"] = after;
+             if (line !== null) {
+-                switch (lineRule) {
++                switch (lineRule ?? "auto") {
+                     case "auto":
+-                        style["line-height"] = `${(line / 240).toFixed(2)}`;
++                        style["line-height"] = `${(line / 240 * 1.15).toFixed(2)}`;
+                         break;
+                     case "atLeast":
+                         style["line-height"] = `calc(100% + ${line / 20}pt)`;
+diff --git a/dist/docx-preview.mjs b/dist/docx-preview.mjs
+--- a/dist/docx-preview.mjs
++++ b/dist/docx-preview.mjs
+@@ -2570,9 +2570,9 @@
+         if (after)
+             style["margin-bottom"] = after;
+         if (line !== null) {
+-            switch (lineRule) {
++            switch (lineRule ?? "auto") {
+                 case "auto":
+-                    style["line-height"] = `${(line / 240).toFixed(2)}`;
++                    style["line-height"] = `${(line / 240 * 1.15).toFixed(2)}`;
+                     break;
+                 case "atLeast":
+                     style["line-height"] = `calc(100% + ${line / 20}pt)`;

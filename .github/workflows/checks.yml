@@ -577,9 +577,9 @@ jobs:
 
   # Desktop tools exercise the real Electron app against the shared production build.
   # Hosted 4-vCPU runs passed both shards within 14 seconds of 8-vCPU; production peak ~4 GB.
-  # Three runners: the lease-lapse test sleeps through a long import and then a lease (~3 min) and
-  # the long-import test through an import past the tool budget (~2 min), each as long as or longer
-  # than every other test together, so sharing a runner they set the time for every run.
+  # Three runners: the lease-lapse test waits out a lease and the long-import test an import past the
+  # tool budget (each just under 2 min), each longer than every other test together, so sharing a
+  # runner they set the time for every run.
   # Starts beside build (e2e): setup, migrations, Electron's libraries and its bundle overlap the
   # build, and the job then waits for the build's artifact.
   desktop-live:
@@ -1098,9 +1098,8 @@ jobs:
 
       # Vitest's transformed modules, a third of the suite's time. Their default home is inside
       # node_modules, a sticky disk every job shares with the last writer winning, and lint commits
-      # after the tests do, so the cache never survived a run. Entries are keyed by file content and
-      # config, and a lockfile change clears them. Vitest clears by removing its cache folder, which
-      # fails on a mount point, so the run points it at a folder inside the mount.
+      # after the tests do. Vitest clears a cache by removing its folder, which fails on a mount
+      # point, so each run uses a folder inside the mount; scripts/vitest-cache-folder.ts picks it.
       - name: Mount Vitest module cache
         if: matrix.shard != 0
         uses: ./.github/actions/cache
@@ -1108,6 +1107,13 @@ jobs:
           provider: ${{ vars.CI_PROVIDER }}
           key: ${{ github.repository }}-vitest-cache-test-${{ matrix.shard }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && '-fork' || '' }}
           path: ./.vitest-cache
+
+      - name: Pick the Vitest module cache folder
+        id: vitest-cache
+        if: matrix.shard != 0
+        run: |
+          folder=$(bun scripts/vitest-cache-folder.ts .vitest-cache)
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
 
       # cloud-review-tools.test.ts runs the real helper on the runner, which shells
       # out to rg. Blacksmith's image ships it, GitHub's doesn't.
@@ -1141,6 +1147,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.changes.outputs.test_shards }}
           UNIT_DURATIONS_REPORT_PATH: ${{ runner.temp }}/unit-durations/unit-durations.json
+          VITEST_CACHE_FOLDER: ${{ steps.vitest-cache.outputs.folder }}
         run: |
           if [ "$SHARD" = 0 ]; then
             bun run test:scripts
@@ -1151,7 +1158,7 @@ jobs:
               bunx turbo run test "${filters[@]}" --filter='!@sim/app'
             fi
           else
-            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
+            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$VITEST_CACHE_FOLDER"
           fi
 
       # Per-file seconds for `scripts/update-unit-durations.ts`, which refreshes the weights the app
@@ -1278,18 +1285,19 @@ jobs:
           # lint's type-check and the `build` job's own `next build` (generated route types too)
           # already enforce.
           NEXT_BUILD_SKIP_TYPE_CHECK: 'true'
+          # Maps only serve stack traces and devtools, which the suites never read; generating them
+          # added about 30 s to the build.
           NEXT_BUILD_SKIP_SOURCE_MAPS: 'true'
         run: bunx turbo run build --filter=@sim/app
 
       # Everything `next start` reads, including the spreadsheet parse worker it spawns (named, so a
       # missing bundle fails packaging as it fails docker/app.Dockerfile); node_modules and the source
       # tree come from e2e-production's own checkout and setup, at the same workspace path and
-      # lockfile. Source maps are over half the build and only serve stack traces and devtools, which
-      # the suite never reads.
+      # lockfile.
       - name: Package the build for e2e-production
         run: >-
           tar -I 'zstd -T0' -cf "$RUNNER_TEMP/next-build.tar.zst" -C apps/sim
-          --exclude .next/cache --exclude .next/trace --exclude '*.map' .next dist/xlsx-worker.mjs
+          --exclude .next/cache --exclude .next/trace .next dist/xlsx-worker.mjs
 
       # Already zstd-compressed, so stored without zip compression. `overwrite` lets a re-run of
       # this job replace the earlier attempt's build; three days covers re-running a failed shard

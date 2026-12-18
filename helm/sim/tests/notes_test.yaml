@@ -33,3 +33,38 @@ tests:
     asserts:
       - matchRegexRaw:
           pattern: "helm test t --namespace sim --logs --timeout 10m\\n"
+
+  - it: warns that the network policy blocks an external database
+    set:
+      <<: *defaults
+      networkPolicy.enabled: true
+      postgresql.enabled: false
+      externalDatabase.enabled: true
+      externalDatabase.host: db.example.com
+      externalDatabase.password: xxxxxxxx
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: networkPolicy.enabled allows outbound traffic only on port 443"
+
+  - it: stays quiet about the network policy once networkPolicy.egress has rules
+    set:
+      <<: *defaults
+      networkPolicy.enabled: true
+      networkPolicy.egress:
+        - ports: [{ protocol: TCP, port: 5432 }]
+      postgresql.enabled: false
+      externalDatabase.enabled: true
+      externalDatabase.host: db.example.com
+      externalDatabase.password: xxxxxxxx
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "networkPolicy.enabled allows"
+
+  - it: warns that the network policy blocks a Redis set through REDIS_URL alone
+    set:
+      <<: *defaults
+      networkPolicy.enabled: true
+      app.env.REDIS_URL: rediss://redis.example.com:6380
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: networkPolicy.enabled allows outbound traffic only on port 443"

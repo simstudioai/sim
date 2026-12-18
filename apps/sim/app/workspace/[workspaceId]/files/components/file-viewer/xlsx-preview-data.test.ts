@@ -1,9 +1,11 @@
+import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import { SHEET_GRID_MAX_COLUMNS } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid-data'
 import {
   readXlsxPreviewData,
   readXlsxWorkbook,
+  visibleSheetNames,
   XLSX_MAX_ROWS,
   type XlsxPreviewData,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/xlsx-preview-data'
@@ -12,12 +14,28 @@ function texts(rows: XlsxPreviewData['rows']): string[][] {
   return rows.map((row) => row.cells.map((cell) => cell.text))
 }
 
-/** Writes and re-reads a sheet so it carries what an uploaded file does. */
+/** Writes and re-reads a workbook so it carries what an uploaded file does. */
+function roundTripWorkbook(workbook: XLSX.WorkBook): XLSX.WorkBook {
+  const bytes: ArrayBuffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })
+  return readXlsxWorkbook(XLSX, bytes)
+}
+
 function roundTrip(sheet: XLSX.WorkSheet): XLSX.WorkSheet {
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, sheet, 'Sheet1')
-  const bytes: ArrayBuffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })
-  return readXlsxWorkbook(XLSX, bytes).Sheets.Sheet1
+  return roundTripWorkbook(workbook).Sheets.Sheet1
+}
+
+/** A file holding one sheet with the given row, as written by a tool that is not Excel. */
+async function readRow(cells: string): Promise<XLSX.WorkSheet> {
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['x']]), 'Sheet1')
+  const zip = await JSZip.loadAsync(XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }))
+  zip.file(
+    'xl/worksheets/sheet1.xml',
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${cells}</row></sheetData></worksheet>`
+  )
+  return readXlsxWorkbook(XLSX, await zip.generateAsync({ type: 'arraybuffer' })).Sheets.Sheet1
 }
 
 describe('readXlsxPreviewData', () => {
@@ -154,5 +172,36 @@ describe('readXlsxPreviewData', () => {
     const [row] = readXlsxPreviewData(XLSX, sheet).rows
 
     expect(row.cells.map((cell) => cell.numeric)).toEqual([false, true, true])
+  })
+
+  it('starts at the first value and holds no cell for a blank that only has a format', async () => {
+    const sheet = await readRow(
+      '<c r="A1" s="0"/><c r="B1" s="0"/><c r="C1"><v>7</v></c><c r="D1" s="0"/>'
+    )
+
+    const { columns, rows } = readXlsxPreviewData(XLSX, sheet)
+
+    expect(Object.keys(sheet).filter((key) => !key.startsWith('!'))).toEqual(['C1'])
+    expect(columns).toEqual(['C'])
+    expect(texts(rows)).toEqual([['7']])
+  })
+})
+
+describe('visibleSheetNames', () => {
+  const workbookWith = (hidden: (0 | 1 | 2)[]) => {
+    const workbook = XLSX.utils.book_new()
+    hidden.forEach((_, index) =>
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[index]]), `S${index}`)
+    )
+    workbook.Workbook = { Sheets: hidden.map((Hidden) => ({ Hidden })) }
+    return workbook
+  }
+
+  it('leaves out the sheets Excel hides, also those only a macro can show', () => {
+    expect(visibleSheetNames(roundTripWorkbook(workbookWith([1, 0, 2, 0])))).toEqual(['S1', 'S3'])
+  })
+
+  it('shows every sheet when a file hides them all', () => {
+    expect(visibleSheetNames(workbookWith([1, 2]))).toEqual(['S0', 'S1'])
   })
 })

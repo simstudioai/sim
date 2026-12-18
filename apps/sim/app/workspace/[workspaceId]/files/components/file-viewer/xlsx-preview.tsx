@@ -18,6 +18,7 @@ import { useDocPreviewBinary } from '@/app/workspace/[workspaceId]/files/compone
 import {
   readXlsxPreviewData,
   readXlsxWorkbook,
+  visibleSheetNames,
   type XlsxPreviewData,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/xlsx-preview-data'
 
@@ -53,7 +54,7 @@ export const XlsxPreview = memo(function XlsxPreview({
         const workbook = readXlsxWorkbook(XLSX, data)
         if (!cancelled) {
           workbookRef.current = workbook
-          setSheetNames(workbook.SheetNames)
+          setSheetNames(visibleSheetNames(workbook))
           setActiveSheet(0)
         }
       } catch (err) {

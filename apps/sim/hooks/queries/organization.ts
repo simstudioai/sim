@@ -351,7 +351,7 @@ async function fetchOrganizationMemberUsageLimit(
 
 /**
  * Hook to fetch a single member's per-org credit usage + cap (values in credits).
- * Lazily enabled so it only fires while the Manage Credits modal is open.
+ * Lazily enabled so it only fires while a modal that shows it is open.
  */
 export function useOrganizationMemberUsageLimit(orgId?: string, userId?: string, enabled = true) {
   return useQuery({
@@ -380,12 +380,13 @@ export function useUpdateOrganizationMemberUsageLimit() {
         body: { creditLimit },
       })
     },
+    /** Returned, so the modal closes on the refetched limit and never reopens on the old one. */
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
-        queryKey: organizationKeys.memberUsageLimit(variables.orgId, variables.userId),
-      })
-      queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(variables.orgId),
+      })
+      return queryClient.invalidateQueries({
+        queryKey: organizationKeys.memberUsageLimit(variables.orgId, variables.userId),
       })
     },
   })

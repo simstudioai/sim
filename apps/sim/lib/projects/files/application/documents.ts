@@ -12,6 +12,7 @@ import {
   hashMarkdown,
   loadCollabDocState,
   type PreparedCollabDocState,
+  readCollabDocId,
   saveCollabDocStateInTx,
 } from '@/lib/collab-doc/state'
 import type { AuthorizingUseCase } from '@/lib/core/application/authorized-workspace-use-case'
@@ -27,7 +28,6 @@ import {
   readProjectFileContent,
   updateProjectFileContent,
 } from '@/lib/projects/files/application/content'
-import { readProjectFileDocIdInTx } from '@/lib/projects/files/application/document-lifecycle'
 import { projectFileOperations } from '@/lib/projects/files/application/operations'
 import { isMarkdownFile } from '@/lib/uploads/utils/file'
 import { MAX_WORKSPACE_FILE_CONTENT_BYTES } from '@/lib/workspace-files/orchestration'
@@ -70,7 +70,7 @@ export const getProjectFileDocAccess = defineAuthorizedProjectFileUseCase<
       ...input,
       canRead: true as const,
       canWrite: context.canWrite,
-      docId: await readProjectFileDocIdInTx(tx, input.fileId),
+      docId: await readCollabDocId(tx, input.fileId),
     }
   },
 })

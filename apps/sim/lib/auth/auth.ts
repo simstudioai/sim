@@ -354,6 +354,11 @@ export const auth = betterAuth({
     ipAddress: {
       ...(trustedProxies.length > 0 ? { trustedProxies } : {}),
     },
+    /**
+     * Better Auth keeps a started provider sign-in for 10 minutes but its cookie for 5, which
+     * refuses anyone who spends longer than that at the provider.
+     */
+    cookies: { state: { attributes: { maxAge: 10 * 60 } } },
   },
   user: {
     /**
@@ -909,6 +914,8 @@ export const auth = betterAuth({
   ),
   emailVerification: {
     autoSignInAfterVerification: true,
+    /** The login form sends an unverified account to a page that says a code was emailed. */
+    sendOnSignIn: true,
     afterEmailVerification: async (user) => {
       if (isHosted && user.email) {
         try {

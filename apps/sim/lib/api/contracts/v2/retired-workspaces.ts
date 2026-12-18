@@ -24,6 +24,16 @@ export const RETIRED_WORKSPACE_REPORT_KINDS = [
 ] as const
 export type RetiredWorkspaceReportKind = (typeof RETIRED_WORKSPACE_REPORT_KINDS)[number]
 
+/** The kinds an administrator can move out of a retired workspace on their own. */
+export const MOVABLE_RETIRED_ITEM_KINDS = [
+  'knowledge_base',
+  'file',
+] as const satisfies readonly RetiredWorkspaceReportKind[]
+export type MovableRetiredItemKind = (typeof MOVABLE_RETIRED_ITEM_KINDS)[number]
+
+/** Items one move request may name. */
+export const MAX_RETIRED_ITEMS_PER_MOVE = 100
+
 /** `pending` until someone moves the item out (`moved`) or it is deleted (`deleted`). */
 const RETIRED_WORKSPACE_ITEM_STATUSES = ['pending', 'moved', 'deleted'] as const
 export type RetiredWorkspaceItemStatus = (typeof RETIRED_WORKSPACE_ITEM_STATUSES)[number]
@@ -223,4 +233,103 @@ export const v2ListRetiredWorkspaceItemsContract = defineRouteContract({
   params: v2RetiredWorkspaceParamsSchema,
   query: v2RetiredWorkspaceItemsQuerySchema,
   response: { mode: 'json', schema: v2CursorListResponse(v2RetiredWorkspaceItemSchema) },
+})
+
+const movableKindSchema = z.enum(MOVABLE_RETIRED_ITEM_KINDS)
+
+export const v2MoveRetiredWorkspaceItemsBodySchema = z
+  .object({
+    targetWorkspaceId: nonEmptyIdSchema
+      .max(255)
+      .describe(
+        'Workspace to move the items to: an active workspace of the same organization, shared or a member’s own.'
+      ),
+    items: z
+      .array(
+        z
+          .object({
+            kind: movableKindSchema.describe('Kind of item.'),
+            id: nonEmptyIdSchema.max(255).describe('Item identifier.'),
+          })
+          .strict()
+      )
+      .min(1, 'items must name at least one item')
+      .max(
+        MAX_RETIRED_ITEMS_PER_MOVE,
+        `items cannot name more than ${MAX_RETIRED_ITEMS_PER_MOVE} items`
+      )
+      .refine(
+        (items) => new Set(items.map((item) => `${item.kind}:${item.id}`)).size === items.length,
+        'items cannot name the same item twice'
+      )
+      .describe(
+        'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move.'
+      ),
+  })
+  .strict()
+
+export const v2MovedRetiredWorkspaceItemsSchema = z
+  .object({
+    workspaceId: z.string().describe('Identifier of the retired workspace.'),
+    targetWorkspaceId: z.string().describe('Workspace the items are in now.'),
+    items: z
+      .array(
+        z.object({
+          kind: movableKindSchema.describe('Kind of item.'),
+          id: z.string().describe('Item identifier, unchanged by the move.'),
+          name: z
+            .string()
+            .describe(
+              'Name in the destination, which has a number added when the name was already taken there.'
+            ),
+        })
+      )
+      .describe('The moved items, in the order they were requested.'),
+  })
+  .meta({
+    id: 'V2MovedRetiredWorkspaceItems',
+    title: 'Moved retired workspace items',
+    description: 'Items moved out of a retired workspace and where they are now.',
+  })
+export type MovedRetiredWorkspaceItems = z.output<typeof v2MovedRetiredWorkspaceItemsSchema>
+
+/** An item that cannot be moved. The `409` response in the OpenAPI document explains each `reason`. */
+const retiredItemBlockerSchema = z.object({
+  kind: movableKindSchema,
+  id: z.string(),
+  /** Null for an item that is not in the workspace. */
+  name: z.string().nullable(),
+  reason: z.enum([
+    'missing_dependency',
+    'not_found',
+    'already_moved',
+    'busy',
+    'search_index',
+    'source_permissions',
+    'too_large',
+    'too_many_documents',
+    'unchecked_content',
+  ]),
+  missing: z.array(
+    z.object({ kind: z.enum(['file', 'credential']), id: z.string(), name: z.string() })
+  ),
+})
+export type RetiredItemBlocker = z.output<typeof retiredItemBlockerSchema>
+
+export const RETIRED_ITEMS_NOT_MOVABLE_CODE = 'RETIRED_ITEMS_NOT_MOVABLE'
+
+/** The `details` of the `409` that refuses a move, on both the v2 and the internal route. */
+export const retiredItemsNotMovableDetailsSchema = z.object({
+  code: z.literal(RETIRED_ITEMS_NOT_MOVABLE_CODE),
+  items: z.array(retiredItemBlockerSchema),
+})
+export type RetiredItemsNotMovableDetails = z.output<typeof retiredItemsNotMovableDetailsSchema>
+
+export const v2MoveRetiredWorkspaceItemsContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move',
+  params: v2RetiredWorkspaceParamsSchema,
+  query: noInputSchema,
+  body: v2MoveRetiredWorkspaceItemsBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2MovedRetiredWorkspaceItemsSchema) },
 })

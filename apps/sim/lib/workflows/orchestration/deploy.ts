@@ -381,22 +381,14 @@ function canonicalizeDeploymentWorkflowState(
 /**
  * The request's idempotency hash, stored with the operation (`storedDigest`: keyed while workflow
  * secrets are sealed, since a deploy request carries the workflow's typed secrets), and the
- * idempotency key bound to it, each with its other form so a retry from a process on the other
- * side of the switch still finds the operation.
+ * idempotency key bound to it.
  */
 function createDeploymentRequestIdentity(
   value: Record<string, unknown>,
   idempotencyKey: string
-): Pick<PrepareWorkflowDeploymentParams, 'requestHash' | 'idempotencyKey' | 'alternateRequest'> {
-  const digest = storedDigest(normalizedStringify(value), 'deployment-request')
-  const bind = (requestHash: string) => `${idempotencyKey}:request:${requestHash}`
-  return {
-    requestHash: digest.value,
-    idempotencyKey: bind(digest.value),
-    alternateRequest: digest.alternate
-      ? { requestHash: digest.alternate, idempotencyKey: bind(digest.alternate) }
-      : null,
-  }
+): Pick<PrepareWorkflowDeploymentParams, 'requestHash' | 'idempotencyKey'> {
+  const requestHash = storedDigest(normalizedStringify(value), 'deployment-request').value
+  return { requestHash, idempotencyKey: `${idempotencyKey}:request:${requestHash}` }
 }
 
 function mapPrepareFailureCode(

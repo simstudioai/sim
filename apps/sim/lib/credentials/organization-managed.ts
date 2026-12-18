@@ -7,12 +7,16 @@ import {
 } from '@/lib/core/resource-scope.server'
 import { isManagedCredentialGroupBindingLive } from '@/lib/credential-groups/credentials'
 
-/** Lists only a verified person's currently usable organization grants, without token material. */
+/**
+ * Lists only a verified person's currently usable organization grants, without token material.
+ * `includeExpired` adds those that would be usable once the person authorizes them again.
+ */
 export async function getOwnOrganizationManagedOAuthCredentials(input: {
   organizationId: string
   userId: string
   providerId?: string
   credentialId?: string
+  includeExpired?: boolean
 }) {
   const rows = await db
     .select({
@@ -55,7 +59,10 @@ export async function getOwnOrganizationManagedOAuthCredentials(input: {
     row.providerId &&
     row.managedOauthStatus &&
     isManagedCredentialGroupBindingLive({
-      managedOauthStatus: row.managedOauthStatus,
+      managedOauthStatus:
+        input.includeExpired && row.managedOauthStatus === 'needs_reauth'
+          ? 'active'
+          : row.managedOauthStatus,
       enrollmentStatus: row.enrollmentStatus,
       groupStatus: row.groupStatus,
       optionStatus: row.options.find((option) => option.id === row.optionId)?.status ?? null,
@@ -66,6 +73,7 @@ export async function getOwnOrganizationManagedOAuthCredentials(input: {
             displayName: row.displayName,
             providerId: row.providerId,
             scopes: row.grantedScopes ?? [],
+            needsReauth: row.managedOauthStatus === 'needs_reauth',
           },
         ]
       : []

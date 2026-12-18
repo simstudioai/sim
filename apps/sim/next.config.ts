@@ -11,13 +11,15 @@ import {
   getMainCSPPolicy,
 } from './lib/core/security/csp'
 
+const skipSourceMaps = isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS)
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
   // Safe here since this repo's source is already fully public on GitHub -
   // no additional exposure versus Next's default (disabled to avoid leaking
   // source on the client).
-  productionBrowserSourceMaps: !isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS),
+  productionBrowserSourceMaps: !skipSourceMaps,
   turbopack: {
     root: path.join(import.meta.dirname, '../..'),
   },
@@ -154,6 +156,12 @@ const nextConfig: NextConfig = {
      * never seen, so it only pays for writing the cache back (15-37s) on a disk that is discarded.
      */
     turbopackFileSystemCacheForBuild: false,
+    /**
+     * `productionBrowserSourceMaps: false` alone still leaves Turbopack generating maps for every
+     * server chunk and reading its inputs' maps. Set only to turn them off, so every other build
+     * keeps Next's defaults.
+     */
+    ...(skipSourceMaps && { turbopackSourceMaps: false, turbopackInputSourceMaps: false }),
     /**
      * TypeScript 7 ships no JavaScript compiler API until 7.1, so Next's default
      * checker cannot load it — this shells out to the project-local `tsc` instead.

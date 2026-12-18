@@ -1,8 +1,8 @@
 import * as schema from '@sim/db/schema'
-import { account, mothershipInboxWebhook, webhook } from '@sim/db/schema'
+import { account, mcpServers, mothershipInboxWebhook, ssoProvider, webhook } from '@sim/db/schema'
 import { SEALED_JSON_CONTEXT, sealedJson } from '@sim/db/sealed-json'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
-import { seal } from '@sim/security/encryption'
+import { seal, unseal } from '@sim/security/encryption'
 import { generateId } from '@sim/utils/id'
 import { sql as dsql, eq } from 'drizzle-orm'
 import { pgTable, text } from 'drizzle-orm/pg-core'
@@ -13,13 +13,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const databaseUrl = readTestDatabaseUrl()
 const KEY_HEX = 'd'.repeat(64)
 const KEY = Buffer.from(KEY_HEX, 'hex')
-const TABLES = ['account', 'webhook', 'mothership_inbox_webhook'] as const
+const TABLES = [
+  'account',
+  'webhook',
+  'mothership_inbox_webhook',
+  'mcp_servers',
+  'sso_provider',
+] as const
 
 /**
- * The columns whose readers ship before their writers seal (SIM-1390), read and written through
- * Drizzle against copies of their real tables in an isolated schema.
+ * The sealed columns added after account tokens (SIM-1390), read and written through Drizzle against
+ * copies of their real tables in an isolated schema.
  */
-describe('reading sealed values from columns whose writes are not sealed yet', () => {
+describe('sealed id tokens, inbox secrets and JSON columns', () => {
   let sql: Sql
   let admin: Sql
   let db: PostgresJsDatabase<typeof schema>
@@ -28,6 +34,8 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
   beforeAll(async () => {
     vi.stubEnv('ENCRYPTION_KEY', KEY_HEX)
     vi.stubEnv('ENCRYPT_ACCOUNT_TOKENS', undefined)
+    /** These cases read legacy and hand-sealed JSON; sealing JSON writes is covered elsewhere. */
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
     admin = postgres(databaseUrl, { max: 1, onnotice: () => undefined })
     await admin.unsafe(`CREATE SCHEMA "${schemaName}"`)
     for (const table of TABLES) {
@@ -62,11 +70,11 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
   })
 
   beforeEach(async () => {
-    await sql`TRUNCATE account, webhook, mothership_inbox_webhook`
+    await sql`TRUNCATE account, webhook, mothership_inbox_webhook, mcp_servers, sso_provider`
   })
 
   describe('account.id_token', () => {
-    it('stores a written id token as plaintext while sealing stays off for it', async () => {
+    it('stores a written id token sealed for its column and reads it back', async () => {
       const id = generateId()
       await db.insert(account).values({
         id,
@@ -79,9 +87,14 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
         updatedAt: new Date(),
       })
 
-      const [stored] = await sql`SELECT id_token, access_token FROM account WHERE id = ${id}`
-      expect(stored.id_token).toBe('header.claims.signature')
-      expect(stored.access_token).toMatch(/^enc:v1:/)
+      const [stored] = await sql`SELECT id_token FROM account WHERE id = ${id}`
+      const [read] = await db
+        .select({ idToken: account.idToken })
+        .from(account)
+        .where(eq(account.id, id))
+      expect(stored.id_token).toMatch(/^enc:v1:/)
+      expect(unseal(stored.id_token, KEY, 'account.id_token')).toBe('header.claims.signature')
+      expect(read.idToken).toBe('header.claims.signature')
     })
 
     it('opens an id token a later release sealed, through select and the query API', async () => {
@@ -110,25 +123,79 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
     })
   })
 
+  /** Read support ships one release before writes seal (SIM-1562). */
+  describe('columns that open sealed values but do not seal yet', () => {
+    const headers = { Authorization: 'Bearer header-secret', 'X-Env': '{{KEY}}' }
+    const oidcConfig = JSON.stringify({ clientId: 'client', clientSecret: 'oidc-secret' })
+
+    beforeEach(() => {
+      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
+      return () => vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
+    })
+
+    it('stores MCP headers as given, so an older process can still send them', async () => {
+      const id = generateId()
+      await db
+        .insert(mcpServers)
+        .values({ id, workspaceId: 'workspace', name: 'server', transport: 'http', headers })
+
+      const [stored] = await sql`SELECT headers FROM mcp_servers WHERE id = ${id}`
+      expect(stored.headers).toEqual(headers)
+    })
+
+    it('opens the sealed values of MCP headers', async () => {
+      const id = generateId()
+      const sealed = {
+        ...headers,
+        Authorization: seal(JSON.stringify(headers.Authorization), KEY, SEALED_JSON_CONTEXT),
+      }
+      await sql`INSERT INTO mcp_servers (id, headers) VALUES (${id}, ${JSON.stringify(sealed)}::json)`
+
+      const [read] = await db
+        .select({ headers: mcpServers.headers })
+        .from(mcpServers)
+        .where(eq(mcpServers.id, id))
+      expect(read.headers).toEqual(headers)
+    })
+
+    it('stores an OIDC config as given and opens a sealed one', async () => {
+      const id = generateId()
+      await db.insert(ssoProvider).values({
+        id,
+        issuer: 'https://idp.test',
+        domain: 'idp.test',
+        providerId: 'idp',
+        userId: 'user',
+        oidcConfig,
+      })
+      const [stored] = await sql`SELECT oidc_config FROM sso_provider WHERE id = ${id}`
+      expect(stored.oidc_config).toBe(oidcConfig)
+
+      await sql`UPDATE sso_provider
+        SET oidc_config = ${seal(oidcConfig, KEY, 'sso_provider.oidc_config')} WHERE id = ${id}`
+      const read = await db.query.ssoProvider.findFirst({ where: eq(ssoProvider.id, id) })
+      expect(read?.oidcConfig).toBe(oidcConfig)
+    })
+  })
+
   describe('mothership_inbox_webhook.secret', () => {
-    it('stores a written secret as plaintext and opens a sealed one', async () => {
+    it('stores a written secret sealed and still opens one stored in plaintext', async () => {
       const plainId = generateId()
       const sealedId = generateId()
+      await sql`INSERT INTO mothership_inbox_webhook (id, secret) VALUES (${plainId}, 'whsec_plain')`
       await db.insert(mothershipInboxWebhook).values({
-        id: plainId,
+        id: sealedId,
         workspaceId: 'workspace',
         webhookId: 'hook',
-        secret: 'whsec_plain',
+        secret: 'whsec_sealed',
       })
-      await sql`INSERT INTO mothership_inbox_webhook (id, secret)
-        VALUES (${sealedId}, ${seal('whsec_sealed', KEY, 'mothership_inbox_webhook.secret')})`
 
-      const [stored] = await sql`SELECT secret FROM mothership_inbox_webhook WHERE id = ${plainId}`
+      const [stored] = await sql`SELECT secret FROM mothership_inbox_webhook WHERE id = ${sealedId}`
       const rows = await db
         .select({ id: mothershipInboxWebhook.id, secret: mothershipInboxWebhook.secret })
         .from(mothershipInboxWebhook)
 
-      expect(stored.secret).toBe('whsec_plain')
+      expect(stored.secret).toMatch(/^enc:v1:/)
       expect(Object.fromEntries(rows.map((row) => [row.id, row.secret]))).toEqual({
         [plainId]: 'whsec_plain',
         [sealedId]: 'whsec_sealed',

@@ -292,23 +292,19 @@ true
 {{- end }}
 
 {{/*
-The app env keys the chart wires to the in-cluster Mothership, comma-joined, or empty. They are
-chart-computed defaults, so they follow the envDefaults rules: none in existingSecret mode (the
-pre-created Secret is the source of truth), and a key is skipped when app.env sets it or, under
-ESO, externalSecrets.remoteRefs.app maps it, since an inline env entry would mask that value.
+"true" when the chart gives the app its COPILOT_API_KEY from the in-cluster Mothership's Secret.
+It is an inline env entry, which would mask every other source, so it is skipped in existingSecret
+mode (the pre-created Secret may hold the key), when app.env sets it, and, under ESO, when
+externalSecrets.remoteRefs.app maps it. The address needs no such rule: configmap-app-copilot.yaml.
 */}}
-{{- define "sim.app.copilotWiredKeys" -}}
+{{- define "sim.app.copilotKeyWired" -}}
 {{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) -}}
 {{- if and .Values.copilot.enabled (not $useExistingSecret) -}}
 {{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).app -}}
-{{- $keys := list -}}
-{{- range $key := list "SIM_AGENT_API_URL" "MOTHERSHIP_SIM_TRANSPORT" "COPILOT_API_KEY" -}}
-{{- $mapped := and $.Values.externalSecrets.enabled (index $remoteRefs $key) -}}
-{{- if not (or (include "sim.nonEmptyEnv" (list $.Values.app.env $key)) $mapped) -}}
-{{- $keys = append $keys $key -}}
+{{- $mapped := and .Values.externalSecrets.enabled (index $remoteRefs "COPILOT_API_KEY") -}}
+{{- if not (or (include "sim.nonEmptyEnv" (list .Values.app.env "COPILOT_API_KEY")) $mapped) -}}
+true
 {{- end -}}
-{{- end -}}
-{{- join "," $keys -}}
 {{- end -}}
 {{- end }}
 
@@ -858,7 +854,8 @@ the chart cannot read it. A pre-created app Secret is unreadable and not conside
 Inline env entries for a component's envDefaults (dict "root" $ "component" "app"|"realtime").
 Kubernetes `env` beats `envFrom`, so a default is skipped where it would mask a value the operator
 supplies through the Secret: app.env or realtime.env sets the key (see sim.secretEnvs), or External
-Secrets maps it in remoteRefs.app. None are inlined in existingSecret mode: the pre-created Secret
+Secrets maps it in remoteRefs.app. One that extraEnvVars names is skipped too, so no name is listed
+twice. None are inlined in existingSecret mode: the pre-created Secret
 is the source of truth there, and app.env (inlined in that mode) carries overrides.
 */}}
 {{- define "sim.envDefaultsEntries" -}}
@@ -873,6 +870,11 @@ is the source of truth there, and app.env (inlined in that mode) carries overrid
 {{- $masked := index $remoteRefs $key -}}
 {{- range $env := $maskingEnvs -}}
 {{- if include "sim.nonEmptyEnv" (list $env $key) -}}
+{{- $masked = true -}}
+{{- end -}}
+{{- end -}}
+{{- range $values.extraEnvVars | default list -}}
+{{- if eq (toString .name) $key -}}
 {{- $masked = true -}}
 {{- end -}}
 {{- end -}}
@@ -944,6 +946,21 @@ would route every app request to realtime. Takes (list <ingress values> "<values
 {{- end }}
 
 {{/*
+Fail when the public ingress serves a real host but the component (dict "root" $ "component"
+"app"|"realtime") still has the localhost default as its public URL, which breaks sign-in and live
+editing. The URL is not derived from the ingress: with TLS terminated in front of it, the chart
+cannot tell http from https. A URL the chart cannot read (existingSecret mode, secret references)
+is trusted.
+*/}}
+{{- define "sim.validatePublicUrl" -}}
+{{- $ingress := .root.Values.ingress -}}
+{{- $url := include "sim.envValue" (dict "root" .root "key" "NEXT_PUBLIC_APP_URL" "component" .component) -}}
+{{- if and $ingress.enabled (ne (toString $ingress.app.host) "localhost") (hasPrefix "http://localhost" $url) -}}
+{{- fail (printf "ingress serves %s, but NEXT_PUBLIC_APP_URL on the %s pod is %s. Set app.env.NEXT_PUBLIC_APP_URL to the address people open, such as https://%s (under External Secrets, set app.envDefaults.NEXT_PUBLIC_APP_URL and realtime.envDefaults.NEXT_PUBLIC_APP_URL)." $ingress.app.host .component $url $ingress.app.host) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 NEXT_PUBLIC_SOCKET_URL for the app when the public ingress serves realtime on its own host and the
 operator set the URL nowhere the chart can see. Browsers otherwise connect to the page's origin,
 which that ingress does not route to realtime. The scheme is https when ingress.tls.enabled or the
@@ -972,37 +989,47 @@ pre-created Secret may hold it).
 {{- end }}
 
 {{/*
-"true" when the app stores uploads on its container filesystem: STORAGE_PROVIDER is "local", or it
-is unset and no object store has the keys the app needs to select it (packages/deployment-config
+The store the app puts uploads in, from the settings the chart can see (sim.envValue):
+STORAGE_PROVIDER, else the first one with the keys the app needs to select it (packages/deployment-config
 STORAGE_CAPABILITY: azure = AZURE_STORAGE_CONTAINER_NAME + AZURE_CONNECTION_STRING or
-AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY, s3 = AWS_REGION + S3_BUCKET_NAME, gcs = GCS_BUCKET_NAME).
-Keys resolve through sim.envValue. A pre-created app Secret cannot be read, so it is trusted, and a
-volume mounted at the uploads directory keeps the files.
+AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY, s3 = AWS_REGION + S3_BUCKET_NAME, gcs = GCS_BUCKET_NAME),
+else "local". Empty when the app is off or a pre-created app Secret, which cannot be read, may set it.
+*/}}
+{{- define "sim.storageProvider" -}}
+{{- $root := . -}}
+{{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) -}}
+{{- if and .Values.app.enabled (not $useExistingSecret) -}}
+{{- $set := dict -}}
+{{- range $key := list "STORAGE_PROVIDER" "AWS_REGION" "S3_BUCKET_NAME" "AZURE_STORAGE_CONTAINER_NAME" "AZURE_CONNECTION_STRING" "AZURE_ACCOUNT_NAME" "AZURE_ACCOUNT_KEY" "GCS_BUCKET_NAME" -}}
+{{- $_ := set $set $key (include "sim.envValue" (dict "root" $root "key" $key "component" "app")) -}}
+{{- end -}}
+{{- if $set.STORAGE_PROVIDER -}}
+{{- lower $set.STORAGE_PROVIDER -}}
+{{- else if and $set.AZURE_STORAGE_CONTAINER_NAME (or $set.AZURE_CONNECTION_STRING (and $set.AZURE_ACCOUNT_NAME $set.AZURE_ACCOUNT_KEY)) -}}
+azure
+{{- else if and $set.AWS_REGION $set.S3_BUCKET_NAME -}}
+s3
+{{- else if $set.GCS_BUCKET_NAME -}}
+gcs
+{{- else -}}
+local
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+"true" when uploads stay on the app container's filesystem (sim.storageProvider), unless a volume
+mounted at the uploads directory keeps the files.
 */}}
 {{- define "sim.localStorageInUse" -}}
-{{- $root := . -}}
-{{- $values := .Values -}}
-{{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
 {{- $uploadsMounted := false -}}
-{{- range concat ($values.extraVolumeMounts | default list) ($values.app.extraVolumeMounts | default list) -}}
+{{- range concat (.Values.extraVolumeMounts | default list) (.Values.app.extraVolumeMounts | default list) -}}
 {{- if eq (trimSuffix "/" (toString .mountPath)) "/app/apps/sim/uploads" -}}
 {{- $uploadsMounted = true -}}
 {{- end -}}
 {{- end -}}
-{{- if and $values.app.enabled (not $useExistingSecret) (not $uploadsMounted) -}}
-{{- $present := dict -}}
-{{- range $key := list "AWS_REGION" "S3_BUCKET_NAME" "AZURE_STORAGE_CONTAINER_NAME" "AZURE_CONNECTION_STRING" "AZURE_ACCOUNT_NAME" "AZURE_ACCOUNT_KEY" "GCS_BUCKET_NAME" -}}
-{{- if include "sim.envValue" (dict "root" $root "key" $key "component" "app") -}}
-{{- $_ := set $present $key true -}}
-{{- end -}}
-{{- end -}}
-{{- $provider := include "sim.envValue" (dict "root" $root "key" "STORAGE_PROVIDER" "component" "app") -}}
-{{- $azureReady := and (hasKey $present "AZURE_STORAGE_CONTAINER_NAME") (or (hasKey $present "AZURE_CONNECTION_STRING") (and (hasKey $present "AZURE_ACCOUNT_NAME") (hasKey $present "AZURE_ACCOUNT_KEY"))) -}}
-{{- $s3Ready := and (hasKey $present "AWS_REGION") (hasKey $present "S3_BUCKET_NAME") -}}
-{{- $gcsReady := hasKey $present "GCS_BUCKET_NAME" -}}
-{{- if or (eq (lower $provider) "local") (and (eq $provider "") (not (or $azureReady $s3Ready $gcsReady))) -}}
+{{- if and (eq (include "sim.storageProvider" .) "local") (not $uploadsMounted) -}}
 true
-{{- end -}}
 {{- end -}}
 {{- end }}
 
@@ -1015,6 +1042,16 @@ with, always reports an install), unless app.storage.allowLocalWithReplicas acce
 {{- $allowLocal := and .Values.app.storage .Values.app.storage.allowLocalWithReplicas -}}
 {{- if and (not $allowLocal) (or (gt (int .Values.app.replicaCount) 1) .Values.autoscaling.enabled) (include "sim.localStorageInUse" .) -}}
 {{- fail "More than one app replica (app.replicaCount > 1 or autoscaling.enabled) needs object storage: uploads on each pod's filesystem are not shared and are lost on restart. Configure S3, Azure Blob, or GCS in app.env (see STORAGE_PROVIDER in values.yaml), mount a ReadWriteMany volume at /app/apps/sim/uploads, or set app.storage.allowLocalWithReplicas=true." -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Fail when uploads go to S3 without S3_EXECUTION_FILES_BUCKET_NAME: the app then uses a bucket named
+sim-execution-files, which on AWS belongs to another account.
+*/}}
+{{- define "sim.validateS3Buckets" -}}
+{{- if and (eq (include "sim.storageProvider" .) "s3") (not (include "sim.envValue" (dict "root" . "key" "S3_EXECUTION_FILES_BUCKET_NAME" "component" "app"))) -}}
+{{- fail "S3 storage needs a second bucket for workflow execution files. Set app.env.S3_EXECUTION_FILES_BUCKET_NAME to a bucket you own (under External Secrets, app.envDefaults.S3_EXECUTION_FILES_BUCKET_NAME)." -}}
 {{- end -}}
 {{- end }}
 

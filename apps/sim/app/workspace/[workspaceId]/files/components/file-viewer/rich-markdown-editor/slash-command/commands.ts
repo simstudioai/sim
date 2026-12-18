@@ -49,6 +49,8 @@ export interface SlashCommandContext {
  */
 export interface SlashCommandStorage {
   insertImage: ((at: number) => void) | null
+  /** Set by a host outside a workspace, which has no tables for a chart to read. */
+  withoutCharts?: boolean
 }
 
 export interface SlashCommandItem {
@@ -205,14 +207,17 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
 /**
  * Filters commands by a case-insensitive match against title or aliases. Order is preserved so the
  * menu stays stable as the query narrows. The Image command is dropped when image insertion isn't
- * available (`allowImages: false`) — e.g. the modal field editors, which have no upload affordance.
+ * available (`allowImages: false`) — e.g. the modal field editors, which have no upload affordance —
+ * and the Chart command where there are no tables to chart (`allowCharts: false`).
  */
 export function filterSlashCommands(
   query: string,
-  options?: { allowImages?: boolean }
+  options?: { allowImages?: boolean; allowCharts?: boolean }
 ): SlashCommandItem[] {
-  const allowImages = options?.allowImages ?? true
-  const available = allowImages ? SLASH_COMMANDS : SLASH_COMMANDS.filter((c) => c.title !== 'Image')
+  const { allowImages = true, allowCharts = true } = options ?? {}
+  const available = SLASH_COMMANDS.filter(
+    ({ title }) => (allowImages || title !== 'Image') && (allowCharts || title !== 'Chart')
+  )
   const q = query.trim().toLowerCase()
   if (!q) return [...available]
   return available.filter(

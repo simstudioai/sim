@@ -11,7 +11,7 @@ import { and, eq, isNull, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { failureClause, parseServiceAccountConfig } from '@/lib/credentials/service-account-config'
 import {
   storedAudienceField,
@@ -451,8 +451,9 @@ export async function getAwsCredentialConfig(
   )
     throw unavailable()
   try {
-    const { decrypted } = await decryptSecret(row.encryptedServiceAccountKey)
-    const { config } = storedSecretSchema.parse(JSON.parse(decrypted))
+    const { config } = storedSecretSchema.parse(
+      await decryptSecretJson(row.encryptedServiceAccountKey)
+    )
     return {
       config,
       owner: row.workspaceId

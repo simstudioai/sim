@@ -24,6 +24,7 @@ import { USER_TABLE_ROWS_SQL_NAME } from '@/lib/table/constants'
 import { isExecCancelledAfter } from '@/lib/table/deps'
 import { appendTableEvent } from '@/lib/table/events'
 import { type DbExecutor, type DbTransaction, withSeqscanOff } from '@/lib/table/planner'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { updateTableRowsWithDerivedSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import { buildFilterClause } from '@/lib/table/sql'
 import type {
@@ -162,7 +163,7 @@ export async function bulkClearWorkflowGroupCells(input: {
     )
     const filters: SQL[] = [
       eq(userTableRows.tableId, tableId),
-      eq(userTableRows.workspaceId, workspaceId),
+      tableInWorkspace(tableId, workspaceId),
     ]
     if (rowScope) filters.push(inArray(userTableRows.id, rowScope))
     if (excluded) filters.push(notInArray(userTableRows.id, excluded))
@@ -180,7 +181,7 @@ export async function bulkClearWorkflowGroupCells(input: {
           SELECT ${userTableRows.id}
           FROM ${userTableRows}
           WHERE ${userTableRows.tableId} = ${tableId}
-            AND ${userTableRows.workspaceId} = ${workspaceId}
+            AND ${tableInWorkspace(tableId, workspaceId)}
         )`,
       ]
       if (rowScope) execFilters.push(inArray(tableRowExecutions.rowId, rowScope))
@@ -208,7 +209,7 @@ export async function bulkClearWorkflowGroupCells(input: {
       )`
       const filters: SQL[] = [
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         reRunnable,
       ]
       if (rowScope) filters.push(inArray(userTableRows.id, rowScope))
@@ -231,7 +232,7 @@ export async function bulkClearWorkflowGroupCells(input: {
           SELECT ${userTableRows.id}
           FROM ${userTableRows}
           WHERE ${userTableRows.tableId} = ${tableId}
-            AND ${userTableRows.workspaceId} = ${workspaceId}
+            AND ${tableInWorkspace(tableId, workspaceId)}
         )`,
       ]
       if (rowScope) execFilters.push(inArray(tableRowExecutions.rowId, rowScope))

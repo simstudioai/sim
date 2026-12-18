@@ -586,8 +586,12 @@ jobs:
       - *inject-version
 
       # Lint and type-check are platform-independent and run in the macOS
-      # build; the unit suite runs here for the Windows code paths.
+      # build; the unit suite runs here for the Windows code paths. Its temp files go
+      # on the work disk: the system disk is slow enough to time tests out.
       - name: Verify desktop source
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: bun run --cwd apps/desktop test
 
       - *bundle-desktop

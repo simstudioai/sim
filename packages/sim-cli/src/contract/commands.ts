@@ -1699,6 +1699,10 @@ blocks you add from it.`,
       { header: 'last used', path: 'lastUsedAt', format: 'timestamp' },
     ],
   },
+  moveRetiredWorkspaceItems: {
+    command: 'organizations retired-workspaces move',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   listOrganizationMembers: {
     command: 'organizations members list',
     pathFlags: ORGANIZATION_FLAG,

@@ -190,7 +190,7 @@ export function OrganizationMemberLists({
                 },
               ]
             : []),
-          ...(canManage && !isOwner
+          ...(canManage
             ? [
                 {
                   label: 'Manage credits',

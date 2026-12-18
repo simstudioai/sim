@@ -1,6 +1,13 @@
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 
 const member = { minimumRole: 'member', principalKinds: ['session'] } as const
+/** Only the realtime relay, for the person whose socket it is. No request of theirs reaches these. */
+const relay = {
+  minimumRole: 'member',
+  principalKinds: ['organization_delegated'],
+  delegationAudience: 'sim:meeting-documents',
+  delegatedServices: ['realtime'],
+} as const
 const admin = { minimumRole: 'admin', principalKinds: ['session'] } as const
 /** What the public API also serves, to a personal API key or an OAuth app acting for a member. */
 const reader = {
@@ -69,6 +76,24 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  // permission-group-exempt: people read only their own calendar, for a meeting they recorded.
+  listCalendarEvents: defineOrganizationOperation({
+    id: 'organization.meetings.calendar_events.list',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people change only meetings they recorded.
+  linkCalendarEvent: defineOrganizationOperation({
+    id: 'organization.meetings.calendar_event.link',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people change only meetings they recorded.
+  unlinkCalendarEvent: defineOrganizationOperation({
+    id: 'organization.meetings.calendar_event.unlink',
+    capability: 'none',
+    ...member,
+  }),
   // permission-group-exempt: people change only meetings they recorded.
   delete: defineOrganizationOperation({
     id: 'organization.meetings.delete',
@@ -127,6 +152,18 @@ export const meetingOperations = {
     id: 'organization.meetings.summary.retry',
     capability: 'none',
     ...member,
+  }),
+  // permission-group-exempt: people open only documents of meetings they own.
+  readDocument: defineOrganizationOperation({
+    id: 'organization.meetings.documents.read',
+    capability: 'none',
+    ...relay,
+  }),
+  // permission-group-exempt: people edit only documents of meetings they own.
+  updateDocument: defineOrganizationOperation({
+    id: 'organization.meetings.documents.update',
+    capability: 'none',
+    ...relay,
   }),
   openChat: defineOrganizationOperation({
     id: 'organization.meetings.chat.open',

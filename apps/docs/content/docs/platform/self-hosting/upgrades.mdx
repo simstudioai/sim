@@ -35,6 +35,12 @@ Pin the chart with `--version`. Each chart version installs its `appVersion` rel
 
 Read every entry between your current release and the target. Chart-only value changes are in the chart's [README](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md) for the current version and its [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md) for earlier ones; read every chart version you cross.
 
+### v0.9.84
+
+| Change | What to do |
+| --- | --- |
+| Secrets typed into workflow fields and webhook configs are sealed with `ENCRYPTION_KEY` (follows `ENCRYPT_WORKFLOW_SECRETS`), so are id tokens and inbox signing secrets (follow `ENCRYPT_ACCOUNT_TOKENS`). Realtime opens them with the app's key: without it, realtime starts but cannot open sealed values. Releases before v0.9.82 cannot read them. | Upgrade to v0.9.82 first and let every app, realtime, and worker pod run it, give realtime the app's `ENCRYPTION_KEY`, then upgrade. Never roll back below v0.9.82 afterwards. To keep writing them unsealed, set `ENCRYPT_WORKFLOW_SECRETS=false` (and `ENCRYPT_ACCOUNT_TOKENS=false` for id tokens and inbox secrets) everywhere. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
+
 ### v0.9.81
 
 | Change | What to do |
@@ -174,9 +180,12 @@ Moving an existing Helm release onto a cloud example values file keeps its data 
 3. Deploy the previous release on app, realtime, and migrations, then start the scheduler again.
 4. Run [Verify your install](/platform/self-hosting/verify) before reopening traffic.
 
+The restore below deletes the current database first: a backup loaded over an existing one fails on every object that is already there. Check that the backup file is complete before you run it.
+
 ```bash
 # Compose restore into the bundled database
-docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"' < pre-upgrade-<date>.sql
+docker compose -f docker-compose.prod.yml stop simstudio realtime cron
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB" && psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 "$POSTGRES_DB"' < pre-upgrade-<date>.sql
 ```
 
 ## When a migration fails

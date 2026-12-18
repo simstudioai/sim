@@ -5,6 +5,7 @@ import {
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
+import { runDetached } from '@/lib/core/utils/background'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import {
   type MeetingInput,
@@ -12,8 +13,8 @@ import {
   requireEnabled,
 } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
-import { listAttendees } from '@/lib/meetings/attendees'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
+import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
@@ -117,12 +118,7 @@ export const getMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.get,
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
-    const reader = await loadMeetingReader(context)
-    const [meeting, attendees] = await Promise.all([
-      repository.getMeeting(reader, input.meetingId),
-      listAttendees(reader, input.meetingId),
-    ])
-    return { ...meeting, attendees }
+    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
   },
 })
 
@@ -150,7 +146,8 @@ export const deleteMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.delete,
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
-    await repository.deleteMeeting(context, input.meetingId)
+    const events = await repository.deleteMeeting(context, input.meetingId)
+    runDetached('meeting-documents-retire', () => Promise.all(events.map(deliverMeetingDocEvent)))
   },
   /** Leaves out the title, as sharing does: admins read the audit log but cannot open meetings. */
   projectAudit: ({ input }) => ({

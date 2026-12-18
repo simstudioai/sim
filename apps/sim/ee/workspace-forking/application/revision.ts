@@ -23,6 +23,7 @@ import {
   workspaceSandbox,
 } from '@sim/db/schema'
 import { and, type SQL, sql } from 'drizzle-orm'
+import type { StoredDigest } from '@/lib/core/security/keyed-digest'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireFolderMutationLock } from '@/lib/folders/locks'
 import { activeWorkspaceFileConditions } from '@/lib/workspace-files/query-scope'
@@ -42,7 +43,7 @@ export interface ForkRevisionScope {
 export interface ForkMutationAdmission {
   workspaceId: string
   requestId: string
-  requestHash: string
+  requestHash: StoredDigest
   previewFingerprint: string
   choices: Record<string, unknown>
 }

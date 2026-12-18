@@ -58,6 +58,17 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
       description:
         'The one matching person with managerChain, directReports, totalDirectReports and totalOrgSize',
     },
+    changes: {
+      type: 'array',
+      description:
+        'With changedSince, the directory changes, newest first: change (joined, changed or no_longer_in_directory), at, personId, name, email, title, department, manager, returned, and changes with each field before and after',
+      optional: true,
+    },
+    counts: {
+      type: 'json',
+      description: 'With changedSince, the number of changes of each kind, on the first page only',
+      optional: true,
+    },
     nextCursor: { type: 'string', description: 'Cursor for the next page of the same query' },
     total: {
       type: 'number',
@@ -102,7 +113,7 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
         'With startedAfter or startedBefore: people left out for having no start date, on a count or a listing’s first page',
       optional: true,
     },
-    note: { type: 'string', description: 'Guidance when no one matches' },
+    note: { type: 'string', description: 'Guidance when no one matches, or about change times' },
   },
   search_experts: {
     experts: {

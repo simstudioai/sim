@@ -59,6 +59,7 @@ import { USER_TABLE_ROWS_SQL_NAME } from '@/lib/table/constants'
 import { areGroupDepsSatisfied, areOutputsFilled, isExecInFlight } from '@/lib/table/deps'
 import { resolveTableDispatchConcurrency } from '@/lib/table/dispatch-concurrency'
 import type { DispatchLimit, DispatchMode } from '@/lib/table/dispatcher'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { buildFilterClause } from '@/lib/table/sql'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
 
@@ -638,7 +639,7 @@ export async function cancelWorkflowGroupRuns(
             .where(
               and(
                 eq(userTableRowsTable.tableId, tableId),
-                eq(userTableRowsTable.workspaceId, table.workspaceId),
+                tableInWorkspace(tableId, table.workspaceId),
                 filterClause
               )
             )

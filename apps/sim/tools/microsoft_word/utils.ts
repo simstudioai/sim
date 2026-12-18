@@ -9,11 +9,7 @@ import type {
 import { toIdentity } from '@/tools/onedrive/utils'
 import type { OutputProperty } from '@/tools/types'
 
-/**
- * Output properties of the metadata object every Word document operation returns.
- * Spread it into an inline object (`properties: { ...DOCUMENT_METADATA_PROPERTIES }`):
- * the integration docs generator reads tool files statically and only expands spreads.
- */
+/** Output properties of the metadata object every Word document operation returns. */
 export const DOCUMENT_METADATA_PROPERTIES: Record<string, OutputProperty> = {
   documentId: { type: 'string', description: 'The drive item ID of the document' },
   name: { type: 'string', description: 'The document file name', optional: true },

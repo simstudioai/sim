@@ -76,6 +76,7 @@ import {
   getModelOptions,
   getModelOptionsWithAuto,
   getProviderCredentialSubBlocks,
+  getRouterModelOptions,
   getSelectedBedrockCredential,
   parseOptionalBooleanInput,
   parseOptionalJsonInput,
@@ -415,6 +416,15 @@ describe('model options', () => {
     expect(ids(getAgentModelOptions())).toEqual(['sim-auto', 'gpt-4o'])
   })
 
+  it('lists evaluation models after every chat model, whichever source lists them first', () => {
+    mockProviders.value.base.models = ['jev-latest', 'gpt-4o']
+    mockProviders.value.ollama = { models: ['llama3.1:8b'], isLoading: false }
+    for (const options of [getAgentModelOptions(), getRouterModelOptions()]) {
+      expect(ids(options)).toEqual(['gpt-4o', 'llama3.1:8b', 'jev-latest'])
+    }
+    expect(ids(getModelOptionsWithAuto())).toEqual(['gpt-4o', 'llama3.1:8b'])
+  })
+
   it('never offers Auto on self-hosted Sim', () => {
     expect(ids(getModelOptionsWithAuto())).toEqual(['gpt-4o'])
     expect(ids(getAgentModelOptions())).toEqual(['gpt-4o'])
@@ -717,23 +727,12 @@ describe('getApiKeyRequiredCondition', () => {
     ).not.toHaveProperty('not', true)
   })
 
-  it('still requires the key for a BYOK-only provider on self-hosted Sim', () => {
+  it('leaves the key optional on self-hosted Sim only where a workspace key runs the model', () => {
     setEnvFlags({ isHosted: false })
-    expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(true)
-  })
-
-  it('decides self-hosted without reading values, so the SDK catalog can project it', () => {
-    setEnvFlags({ isHosted: false })
-    const values = new Proxy(
-      {},
-      {
-        get: () => {
-          throw new Error('read a value')
-        },
-      }
-    )
-    const condition = getApiKeyRequiredCondition()(values)
-    expect(evaluateSubBlockCondition(condition, { model: 'openrouter/any' })).toBe(true)
+    expect(isRequired('claude-sonnet-4-5')).toBe(false)
+    expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(false)
+    expect(isRequired('openrouter/any')).toBe(true)
+    expect(isRequired('<start.model>')).toBe(true)
   })
 
   it('reads the provider from the namespace when the model is a reference under it', () => {

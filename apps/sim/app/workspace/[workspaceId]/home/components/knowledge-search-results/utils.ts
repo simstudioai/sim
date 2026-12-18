@@ -71,6 +71,19 @@ export function handleResultsKeyDown(event: React.KeyboardEvent<HTMLDivElement>)
   links[next].focus()
 }
 
+/** Word count at which a query reads as a question rather than keywords. */
+const QUESTION_WORD_COUNT = 8
+
+/**
+ * Whether a query reads as a natural-language question. Connected apps match
+ * keywords, so a long question often finds nothing that Assistant could answer.
+ */
+export function isQuestionLikeQuery(query: string): boolean {
+  const trimmed = query.trim()
+  if (!trimmed) return false
+  return trimmed.endsWith('?') || trimmed.split(/\s+/).length >= QUESTION_WORD_COUNT
+}
+
 /** What each backend's results view is handed by `KnowledgeSearchResults`. */
 export interface SearchResultsProps {
   suppliedFilters?: WorkspaceSearchFilters
@@ -81,5 +94,7 @@ export interface SearchResultsProps {
   query: string
   /** Binds the Assistant turn to the selected canonical document. */
   onSummarize?: (prompt: string, filters: WorkspaceSearchFilters) => void
+  /** Sends the query itself to Assistant, bound to the same filters. */
+  onAskAssistant?: (query: string, filters: WorkspaceSearchFilters) => void
   onSearchChange?: (search: SearchResource) => void
 }

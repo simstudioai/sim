@@ -720,9 +720,10 @@ export const validateGammaServiceAccount = tokenCheckValidator({
 })
 
 /**
- * Reads the caller's own record (`/employees/0`), which also answers when the key's user has no
- * employee record. BambooHR answers 401 to an unknown key and 403 once repeated
- * unknown keys have paused API access, so both reject it.
+ * Reads the company's basic information, which BambooHR gives to any authenticated caller whatever
+ * the user's access level, so a refusal is about the key: 401 for an unknown one, and 403 once
+ * repeated unknown keys have paused API access.
+ * https://documentation.bamboohr.com/reference/get-company-information
  * https://documentation.bamboohr.com/docs/getting-started
  */
 export const validateBambooHRServiceAccount = tokenCheckValidator({
@@ -733,7 +734,7 @@ export const validateBambooHRServiceAccount = tokenCheckValidator({
     return companyDomain
   },
   request: ({ apiToken, domain = '' }) => ({
-    url: bambooHRUrl({ domain }, '/api/v1/employees/0'),
+    url: bambooHRUrl({ domain }, '/api/v1/company_information'),
     headers: bambooHRHeaders({ accessToken: apiToken, credentialType: 'service_account' }),
   }),
 })

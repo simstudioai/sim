@@ -124,6 +124,13 @@ Retrieve the execution results of every run in a Trigger.dev batch, including ou
 | --------- | ---- | ----------- |
 | `id` | string | ID of the batch \(starts with batch_\) |
 | `items` | array | Execution results for each run in the batch |
+|   ↳ `ok` | boolean | Whether the run completed successfully |
+|   ↳ `id` | string | ID of the run \(starts with run_\) |
+|   ↳ `taskIdentifier` | string | Identifier of the task the run executed |
+|   ↳ `output` | json | Output returned by the run, parsed when the output type is JSON |
+|   ↳ `outputType` | string | Content type of the serialized output \(e.g., application/json\) |
+|   ↳ `error` | json | Error details when the run failed |
+|   ↳ `durationMs` | number | Duration of the run in milliseconds |
 
 </ReferenceDetails>
 
@@ -320,6 +327,7 @@ Retrieve the log and span events of a Trigger.dev run, including messages, level
 |   ↳ `events` | array | Span events \(e.g., exceptions\) that occurred during this event |
 |     ↳ `name` | string | Event name |
 |     ↳ `time` | string | When the event occurred |
+|     ↳ `properties` | json | Event-specific properties |
 
 </ReferenceDetails>
 
@@ -372,6 +380,27 @@ List Trigger.dev runs in the environment of the API key, with optional filters f
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `runs` | array | Runs matching the filters |
+|   ↳ `id` | string | Unique ID of the run \(starts with run_\) |
+|   ↳ `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+|   ↳ `taskIdentifier` | string | Identifier of the task the run executes |
+|   ↳ `version` | string | Worker version the run executes on |
+|   ↳ `idempotencyKey` | string | Idempotency key the run was triggered with |
+|   ↳ `isTest` | boolean | Whether the run is a test run |
+|   ↳ `createdAt` | string | ISO timestamp when the run was created |
+|   ↳ `updatedAt` | string | ISO timestamp when the run was last updated |
+|   ↳ `startedAt` | string | ISO timestamp when the run started executing |
+|   ↳ `finishedAt` | string | ISO timestamp when the run finished |
+|   ↳ `delayedUntil` | string | ISO timestamp the run is delayed until |
+|   ↳ `ttl` | string | Time-to-live before an unstarted run expires |
+|   ↳ `expiredAt` | string | ISO timestamp when the run expired |
+|   ↳ `tags` | array | Tags attached to the run |
+|   ↳ `costInCents` | number | Compute cost of the run in cents |
+|   ↳ `baseCostInCents` | number | Base invocation cost of the run in cents |
+|   ↳ `durationMs` | number | Compute duration of the run in milliseconds |
+|   ↳ `env` | object | Environment the run executes in |
+|     ↳ `id` | string | Environment ID |
+|     ↳ `name` | string | Environment name |
+|     ↳ `user` | string | Username for dev environments |
 | `pagination` | object | Cursor pagination details |
 |   ↳ `next` | string | Run ID to start the next page after |
 |   ↳ `previous` | string | Run ID to start the previous page before |
@@ -1189,6 +1218,20 @@ List Trigger.dev deployments in the environment of the API key, with optional st
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `deployments` | array | Deployments matching the filters |
+|   ↳ `id` | string | Unique ID of the deployment |
+|   ↳ `status` | string | Deployment status \(PENDING, INSTALLING, BUILDING, DEPLOYING, DEPLOYED, FAILED, CANCELED, or TIMED_OUT\) |
+|   ↳ `version` | string | Deployment version \(e.g., "20250228.1"\) |
+|   ↳ `shortCode` | string | Short code of the deployment |
+|   ↳ `createdAt` | string | ISO timestamp when the deployment was created |
+|   ↳ `deployedAt` | string | ISO timestamp when the deployment was promoted to DEPLOYED |
+|   ↳ `runtime` | string | Runtime used by the deployment \(e.g., "node"\) |
+|   ↳ `runtimeVersion` | string | Runtime version of the deployment |
+|   ↳ `git` | json | Git metadata associated with the deployment |
+|   ↳ `error` | json | Error details when the deployment failed |
+|   ↳ `tasks` | array | Tasks registered by the deployed worker |
+|     ↳ `id` | string | Task ID |
+|     ↳ `slug` | string | Task identifier |
+|     ↳ `filePath` | string | File path of the task in the project |
 | `pagination` | object | Cursor pagination details |
 |   ↳ `next` | string | Cursor to pass as the page-after parameter for the next page |
 
@@ -1438,6 +1481,18 @@ List Trigger.dev waitpoint tokens in the environment of the API key, with option
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tokens` | array | Waitpoint tokens matching the filters |
+|   ↳ `id` | string | Unique ID of the waitpoint token \(starts with waitpoint_\) |
+|   ↳ `url` | string | HTTP callback URL; a POST request to this URL completes the waitpoint without an API key |
+|   ↳ `status` | string | Status of the waitpoint token \(WAITING, COMPLETED, or TIMED_OUT\) |
+|   ↳ `idempotencyKey` | string | Idempotency key used when creating the token |
+|   ↳ `idempotencyKeyExpiresAt` | string | ISO timestamp when the idempotency key expires |
+|   ↳ `timeoutAt` | string | ISO timestamp when the token times out |
+|   ↳ `completedAt` | string | ISO timestamp when the token was completed |
+|   ↳ `output` | json | Data passed when completing the token, parsed when the output type is JSON |
+|   ↳ `outputType` | string | Content type of the serialized output \(e.g., application/json\) |
+|   ↳ `outputIsError` | boolean | Whether the output represents an error \(e.g., a timeout\) |
+|   ↳ `tags` | array | Tags attached to the waitpoint |
+|   ↳ `createdAt` | string | ISO timestamp when the token was created |
 | `pagination` | object | Cursor pagination details |
 |   ↳ `next` | string | Waitpoint ID to start the next page after |
 |   ↳ `previous` | string | Waitpoint ID to start the previous page before |

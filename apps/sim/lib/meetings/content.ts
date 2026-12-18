@@ -3,9 +3,10 @@ import { meeting, meetingNote, meetingSegment, meetingSummary, user } from '@sim
 import { and, asc, desc, eq, gte, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type MeetingReader, readableMeetings, transcriptUnavailable } from '@/lib/meetings/access'
-import { listAttendees } from '@/lib/meetings/attendees'
+import { selectAttendees } from '@/lib/meetings/attendees'
 import {
   MEETING_IMPORT_SOURCE_NAMES,
+  MEETING_INVITE_MAX_LENGTH,
   MEETING_LINE_OVERHEAD_BYTES,
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
 } from '@/lib/meetings/constants'
@@ -16,7 +17,6 @@ import { formatOffset } from '@/lib/meetings/offset'
 /** Characters shown of what a person can write without limit. */
 const SUMMARY_CHARACTERS = 100_000
 const NOTES_CHARACTERS = 100_000
-const INVITE_CHARACTERS = 20_000
 const GIST_CHARACTERS = 2_000
 const EARLIER_LEFT_OUT = '[Earlier lines are left out: the meeting is too long to show whole.]'
 const LATER_LEFT_OUT = '[Later lines are left out: the meeting is too long to show whole.]'
@@ -90,7 +90,7 @@ export async function readMeetingContent(
         notes: leading(meetingNote.content, NOTES_CHARACTERS),
         invite: leading(
           sql`CASE WHEN ${isOwner} THEN ${meeting.calendarEvent} ->> 'description' END`,
-          INVITE_CHARACTERS
+          MEETING_INVITE_MAX_LENGTH
         ),
       })
       .from(meeting)
@@ -98,7 +98,7 @@ export async function readMeetingContent(
       .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
       .leftJoin(meetingNote, and(eq(meetingNote.meetingId, meeting.id), isOwner))
       .where(readable),
-    listAttendees(reader, meetingId),
+    selectAttendees(readable),
     transcriptLines(and(readable, isNull(transcriptUnavailable(reader))), fromLine),
   ])
   if (!row) throw new MeetingNotFoundError()

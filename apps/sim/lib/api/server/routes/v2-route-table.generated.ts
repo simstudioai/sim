@@ -478,6 +478,13 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/move',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move/route'
+      ),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report',
     load: () =>
       import(

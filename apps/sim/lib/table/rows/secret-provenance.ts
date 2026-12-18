@@ -16,6 +16,7 @@ import {
 } from '@/lib/execution/provenance-limits'
 import type { DbExecutor, DbTransaction } from '@/lib/table/planner'
 import { readCurrentRowsVersion } from '@/lib/table/row-changes'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import type { RowData, TableRowSecretProvenanceWrite } from '@/lib/table/types'
 import {
   isResolvedSecretTraceProvenanceV1,
@@ -808,7 +809,7 @@ export async function getTableSnapshotModelMountSafety(options: {
     .where(
       and(
         eq(userTableRows.tableId, options.tableId),
-        eq(userTableRows.workspaceId, options.workspaceId)
+        tableInWorkspace(options.tableId, options.workspaceId)
       )
     )
 

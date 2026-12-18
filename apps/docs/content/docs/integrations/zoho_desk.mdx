@@ -89,6 +89,91 @@ List tickets from a Zoho Desk organization with optional filters. Returns a list
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tickets` | array | List of tickets |
+|   ↳ `sentiment` | string | Sentiment |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `createdBy` | string | Created by |
+|   ↳ `tagCount` | string | Tag count |
+|   ↳ `followerCount` | string | Follower count |
+|   ↳ `productId` | string | ID of the product to associate the ticket |
+|   ↳ `language` | string | Language preference of the ticket |
+|   ↳ `sourceTicket` | object | The source ticket for this operation. Only a locked ticket can be specified as the source ticket. |
+|     ↳ `id` | string | Id |
+|     ↳ `subject` | string | Subject |
+|   ↳ `entitySkills` | array | Entity skills |
+|   ↳ `isArchived` | boolean | Is archived |
+|   ↳ `onholdTime` | string | Onhold time |
+|   ↳ `source` | object | Source |
+|     ↳ `appName` | string | App name |
+|     ↳ `extId` | string | Ext ID |
+|     ↳ `permalink` | string | Permalink |
+|     ↳ `type` | string | Type |
+|     ↳ `appPhotoURL` | string | App photo url |
+|     ↳ `uuid` | string | Uuid |
+|   ↳ `approvalCount` | string | Number of approvals associated with the ticket |
+|   ↳ `timeEntryCount` | string | Number of time entries recorded in the ticket |
+|   ↳ `channelRelatedInfo` | object | Channel related info |
+|     ↳ `topicId` | string | Topic ID |
+|     ↳ `isTopicDeleted` | boolean | Is topic deleted |
+|     ↳ `forumStatus` | string | Forum status |
+|     ↳ `sourceLink` | string | Source link |
+|     ↳ `topicType` | string | Topic type |
+|   ↳ `isDeleted` | boolean | Indicates whether the ticket has been deleted Allowed values: true: Ticket is deleted false: Ticket is not deleted |
+|   ↳ `isTrashed` | boolean | Indicates whether the ticket is in the trash Allowed values: true: Ticket has been moved to trash false: Ticket is not in trash |
+|   ↳ `modifiedBy` | string | Modified by |
+|   ↳ `isResponseOverdue` | boolean | Is response overdue |
+|   ↳ `channelCode` | string | Channel code |
+|   ↳ `secondaryContacts` | array | Secondary contacts |
+|   ↳ `taskCount` | string | Number of tasks associated with the ticket |
+|   ↳ `teamId` | string | ID of the team to assign the ticket |
+|   ↳ `attachmentCount` | string | Number of attachments in the ticket |
+|   ↳ `slaId` | string | Sla ID |
+|   ↳ `sharedDepartments` | array | Shared departments |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `layoutId` | string | Layout ID of Ticket |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
+|   ↳ `lockedTime` | string | Time at which the ticket was locked |
+|   ↳ `product` | object | Product |
+|     ↳ `id` | string | Id |
+|     ↳ `productName` | string | Product name |
+|   ↳ `contact` | object | Contact |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `firstName` | string | First name |
+|     ↳ `phone` | string | Phone |
+|     ↳ `mobile` | string | Mobile |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|     ↳ `account` | object | Account |
+|       ↳ `website` | string | Website |
+|       ↳ `accountName` | string | Account name |
+|       ↳ `id` | string | Id |
+|     ↳ `isSpam` | boolean | Is spam |
+|   ↳ `assignee` | object | Assignee |
+|     ↳ `firstName` | string | First name |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|     ↳ `email` | string | Email |
+|   ↳ `department` | object | Department |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|   ↳ `isRead` | boolean | Is read |
+|   ↳ `team` | object | Team |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `logoUrl` | string | Logo url |
+|   ↳ `skillsInfo` | array | Skills info |
+|     ↳ `weightage` | string | Weightage |
+|     ↳ `skillName` | string | Skill name |
+|     ↳ `skillId` | string | Skill ID |
+|     ↳ `skillTypeId` | string | Skill type ID |
+|     ↳ `mappingType` | string | Mapping type |
+|     ↳ `skillTypeName` | string | Skill type name |
+|   ↳ `contractId` | string | Contract ID |
 |   ↳ `id` | string | Ticket ID |
 |   ↳ `ticketNumber` | string | Human-readable ticket number |
 |   ↳ `subject` | string | Ticket subject |
@@ -144,6 +229,91 @@ Retrieve a single Zoho Desk ticket by ID.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `ticket` | object | The ticket |
+|   ↳ `sentiment` | string | Sentiment |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `createdBy` | string | Created by |
+|   ↳ `tagCount` | string | Tag count |
+|   ↳ `followerCount` | string | Follower count |
+|   ↳ `productId` | string | ID of the product to associate the ticket |
+|   ↳ `language` | string | Language preference of the ticket |
+|   ↳ `sourceTicket` | object | The source ticket for this operation. Only a locked ticket can be specified as the source ticket. |
+|     ↳ `id` | string | Id |
+|     ↳ `subject` | string | Subject |
+|   ↳ `entitySkills` | array | Entity skills |
+|   ↳ `isArchived` | boolean | Is archived |
+|   ↳ `onholdTime` | string | Onhold time |
+|   ↳ `source` | object | Source |
+|     ↳ `appName` | string | App name |
+|     ↳ `extId` | string | Ext ID |
+|     ↳ `permalink` | string | Permalink |
+|     ↳ `type` | string | Type |
+|     ↳ `appPhotoURL` | string | App photo url |
+|     ↳ `uuid` | string | Uuid |
+|   ↳ `approvalCount` | string | Number of approvals associated with the ticket |
+|   ↳ `timeEntryCount` | string | Number of time entries recorded in the ticket |
+|   ↳ `channelRelatedInfo` | object | Channel related info |
+|     ↳ `topicId` | string | Topic ID |
+|     ↳ `isTopicDeleted` | boolean | Is topic deleted |
+|     ↳ `forumStatus` | string | Forum status |
+|     ↳ `sourceLink` | string | Source link |
+|     ↳ `topicType` | string | Topic type |
+|   ↳ `isDeleted` | boolean | Indicates whether the ticket has been deleted Allowed values: true: Ticket is deleted false: Ticket is not deleted |
+|   ↳ `isTrashed` | boolean | Indicates whether the ticket is in the trash Allowed values: true: Ticket has been moved to trash false: Ticket is not in trash |
+|   ↳ `modifiedBy` | string | Modified by |
+|   ↳ `isResponseOverdue` | boolean | Is response overdue |
+|   ↳ `channelCode` | string | Channel code |
+|   ↳ `secondaryContacts` | array | Secondary contacts |
+|   ↳ `taskCount` | string | Number of tasks associated with the ticket |
+|   ↳ `teamId` | string | ID of the team to assign the ticket |
+|   ↳ `attachmentCount` | string | Number of attachments in the ticket |
+|   ↳ `slaId` | string | Sla ID |
+|   ↳ `sharedDepartments` | array | Shared departments |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `layoutId` | string | Layout ID of Ticket |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
+|   ↳ `lockedTime` | string | Time at which the ticket was locked |
+|   ↳ `product` | object | Product |
+|     ↳ `id` | string | Id |
+|     ↳ `productName` | string | Product name |
+|   ↳ `contact` | object | Contact |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `firstName` | string | First name |
+|     ↳ `phone` | string | Phone |
+|     ↳ `mobile` | string | Mobile |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|     ↳ `account` | object | Account |
+|       ↳ `website` | string | Website |
+|       ↳ `accountName` | string | Account name |
+|       ↳ `id` | string | Id |
+|     ↳ `isSpam` | boolean | Is spam |
+|   ↳ `assignee` | object | Assignee |
+|     ↳ `firstName` | string | First name |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|     ↳ `email` | string | Email |
+|   ↳ `department` | object | Department |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|   ↳ `isRead` | boolean | Is read |
+|   ↳ `team` | object | Team |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `logoUrl` | string | Logo url |
+|   ↳ `skillsInfo` | array | Skills info |
+|     ↳ `weightage` | string | Weightage |
+|     ↳ `skillName` | string | Skill name |
+|     ↳ `skillId` | string | Skill ID |
+|     ↳ `skillTypeId` | string | Skill type ID |
+|     ↳ `mappingType` | string | Mapping type |
+|     ↳ `skillTypeName` | string | Skill type name |
+|   ↳ `contractId` | string | Contract ID |
 |   ↳ `id` | string | Ticket ID |
 |   ↳ `ticketNumber` | string | Human-readable ticket number |
 |   ↳ `subject` | string | Ticket subject |
@@ -223,6 +393,91 @@ Update fields on an existing Zoho Desk ticket.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `ticket` | object | The updated ticket |
+|   ↳ `sentiment` | string | Sentiment |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `createdBy` | string | Created by |
+|   ↳ `tagCount` | string | Tag count |
+|   ↳ `followerCount` | string | Follower count |
+|   ↳ `productId` | string | ID of the product to associate the ticket |
+|   ↳ `language` | string | Language preference of the ticket |
+|   ↳ `sourceTicket` | object | The source ticket for this operation. Only a locked ticket can be specified as the source ticket. |
+|     ↳ `id` | string | Id |
+|     ↳ `subject` | string | Subject |
+|   ↳ `entitySkills` | array | Entity skills |
+|   ↳ `isArchived` | boolean | Is archived |
+|   ↳ `onholdTime` | string | Onhold time |
+|   ↳ `source` | object | Source |
+|     ↳ `appName` | string | App name |
+|     ↳ `extId` | string | Ext ID |
+|     ↳ `permalink` | string | Permalink |
+|     ↳ `type` | string | Type |
+|     ↳ `appPhotoURL` | string | App photo url |
+|     ↳ `uuid` | string | Uuid |
+|   ↳ `approvalCount` | string | Number of approvals associated with the ticket |
+|   ↳ `timeEntryCount` | string | Number of time entries recorded in the ticket |
+|   ↳ `channelRelatedInfo` | object | Channel related info |
+|     ↳ `topicId` | string | Topic ID |
+|     ↳ `isTopicDeleted` | boolean | Is topic deleted |
+|     ↳ `forumStatus` | string | Forum status |
+|     ↳ `sourceLink` | string | Source link |
+|     ↳ `topicType` | string | Topic type |
+|   ↳ `isDeleted` | boolean | Indicates whether the ticket has been deleted Allowed values: true: Ticket is deleted false: Ticket is not deleted |
+|   ↳ `isTrashed` | boolean | Indicates whether the ticket is in the trash Allowed values: true: Ticket has been moved to trash false: Ticket is not in trash |
+|   ↳ `modifiedBy` | string | Modified by |
+|   ↳ `isResponseOverdue` | boolean | Is response overdue |
+|   ↳ `channelCode` | string | Channel code |
+|   ↳ `secondaryContacts` | array | Secondary contacts |
+|   ↳ `taskCount` | string | Number of tasks associated with the ticket |
+|   ↳ `teamId` | string | ID of the team to assign the ticket |
+|   ↳ `attachmentCount` | string | Number of attachments in the ticket |
+|   ↳ `slaId` | string | Sla ID |
+|   ↳ `sharedDepartments` | array | Shared departments |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `layoutId` | string | Layout ID of Ticket |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
+|   ↳ `lockedTime` | string | Time at which the ticket was locked |
+|   ↳ `product` | object | Product |
+|     ↳ `id` | string | Id |
+|     ↳ `productName` | string | Product name |
+|   ↳ `contact` | object | Contact |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `firstName` | string | First name |
+|     ↳ `phone` | string | Phone |
+|     ↳ `mobile` | string | Mobile |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|     ↳ `account` | object | Account |
+|       ↳ `website` | string | Website |
+|       ↳ `accountName` | string | Account name |
+|       ↳ `id` | string | Id |
+|     ↳ `isSpam` | boolean | Is spam |
+|   ↳ `assignee` | object | Assignee |
+|     ↳ `firstName` | string | First name |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|     ↳ `email` | string | Email |
+|   ↳ `department` | object | Department |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|   ↳ `isRead` | boolean | Is read |
+|   ↳ `team` | object | Team |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `logoUrl` | string | Logo url |
+|   ↳ `skillsInfo` | array | Skills info |
+|     ↳ `weightage` | string | Weightage |
+|     ↳ `skillName` | string | Skill name |
+|     ↳ `skillId` | string | Skill ID |
+|     ↳ `skillTypeId` | string | Skill type ID |
+|     ↳ `mappingType` | string | Mapping type |
+|     ↳ `skillTypeName` | string | Skill type name |
+|   ↳ `contractId` | string | Contract ID |
 |   ↳ `id` | string | Ticket ID |
 |   ↳ `ticketNumber` | string | Human-readable ticket number |
 |   ↳ `subject` | string | Ticket subject |
@@ -280,6 +535,28 @@ List comments on a Zoho Desk ticket.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comments` | array | List of comments |
+|   ↳ `plainText` | string | Plain-text comment content when requested with include |
+|   ↳ `encodedContent` | string | Encoded content |
+|   ↳ `impersonatedUser` | object | Impersonated user |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `name` | string | Name |
+|     ↳ `roleName` | string | Role name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|   ↳ `mention` | array | Mention |
+|     ↳ `offSet` | string | Off set |
+|     ↳ `length` | string | Length |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `email` | string | Email |
+|     ↳ `zuid` | string | Zuid |
+|     ↳ `departmentId` | string | Department ID |
+|     ↳ `entityNumber` | string | Entity number |
 |   ↳ `id` | string | Comment ID |
 |   ↳ `content` | string | Comment content \(raw; may be HTML\) |
 |   ↳ `contentType` | string | Content type \(plainText/html\) |
@@ -327,6 +604,28 @@ Add a comment to a Zoho Desk ticket.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comment` | object | The created comment |
+|   ↳ `plainText` | string | Plain-text comment content when requested with include |
+|   ↳ `encodedContent` | string | Encoded content |
+|   ↳ `impersonatedUser` | object | Impersonated user |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `name` | string | Name |
+|     ↳ `roleName` | string | Role name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|   ↳ `mention` | array | Mention |
+|     ↳ `offSet` | string | Off set |
+|     ↳ `length` | string | Length |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `email` | string | Email |
+|     ↳ `zuid` | string | Zuid |
+|     ↳ `departmentId` | string | Department ID |
+|     ↳ `entityNumber` | string | Entity number |
 |   ↳ `id` | string | Comment ID |
 |   ↳ `content` | string | Comment content \(raw; may be HTML\) |
 |   ↳ `contentType` | string | Content type \(plainText/html\) |
@@ -372,6 +671,39 @@ List conversation threads on a Zoho Desk ticket, newest first (Zoho sorts by sen
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `threads` | array | List of threads |
+|   ↳ `source` | object | Source |
+|     ↳ `appName` | string | App name |
+|     ↳ `extId` | string | Ext ID |
+|     ↳ `permalink` | string | Permalink |
+|     ↳ `type` | string | Type |
+|     ↳ `appPhotoURL` | string | App photo url |
+|   ↳ `impersonatedUser` | object | Impersonated user |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|   ↳ `channelRelatedInfo` | object | Channel related info |
+|     ↳ `isDeleted` | boolean | Is deleted |
+|     ↳ `isBestSolution` | boolean | Is best solution |
+|     ↳ `externalLink` | string | External link |
+|   ↳ `readReceipts` | array | Read receipts |
+|     ↳ `senderName` | string | Sender name |
+|     ↳ `recipientType` | string | Recipient type |
+|     ↳ `from` | string | From |
+|     ↳ `statusVsTime` | array | Status vs time |
+|       ↳ `Status` | string | Status |
+|       ↳ `Time` | string | Time |
+|   ↳ `actions` | array | Actions |
+|     ↳ `method` | string | Method |
+|     ↳ `rel` | string | Rel |
+|     ↳ `href` | string | Href |
+|   ↳ `respondedIn` | string | Time taken by the agent to respond to the customer |
+|   ↳ `aspects` | string | Aspects |
+|   ↳ `keyWords` | string | Key words |
+|   ↳ `sentiment` | string | Sentiment |
 |   ↳ `id` | string | Thread ID |
 |   ↳ `channel` | string | Thread channel |
 |   ↳ `direction` | string | Direction \(in/out\) |
@@ -432,6 +764,39 @@ Retrieve the full content of a single Zoho Desk ticket thread.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `thread` | object | The thread |
+|   ↳ `source` | object | Source |
+|     ↳ `appName` | string | App name |
+|     ↳ `extId` | string | Ext ID |
+|     ↳ `permalink` | string | Permalink |
+|     ↳ `type` | string | Type |
+|     ↳ `appPhotoURL` | string | App photo url |
+|   ↳ `impersonatedUser` | object | Impersonated user |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|   ↳ `channelRelatedInfo` | object | Channel related info |
+|     ↳ `isDeleted` | boolean | Is deleted |
+|     ↳ `isBestSolution` | boolean | Is best solution |
+|     ↳ `externalLink` | string | External link |
+|   ↳ `readReceipts` | array | Read receipts |
+|     ↳ `senderName` | string | Sender name |
+|     ↳ `recipientType` | string | Recipient type |
+|     ↳ `from` | string | From |
+|     ↳ `statusVsTime` | array | Status vs time |
+|       ↳ `Status` | string | Status |
+|       ↳ `Time` | string | Time |
+|   ↳ `actions` | array | Actions |
+|     ↳ `method` | string | Method |
+|     ↳ `rel` | string | Rel |
+|     ↳ `href` | string | Href |
+|   ↳ `respondedIn` | string | Time taken by the agent to respond to the customer |
+|   ↳ `aspects` | string | Aspects |
+|   ↳ `keyWords` | string | Key words |
+|   ↳ `sentiment` | string | Sentiment |
 |   ↳ `id` | string | Thread ID |
 |   ↳ `channel` | string | Thread channel |
 |   ↳ `direction` | string | Direction \(in/out\) |
@@ -490,6 +855,38 @@ Retrieve a Zoho Desk contact by ID.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `contact` | object | The contact |
+|   ↳ `owner` | object | Owner |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|   ↳ `account` | object | Account |
+|     ↳ `website` | string | Website |
+|     ↳ `accountName` | string | Account name |
+|     ↳ `id` | string | Id |
+|   ↳ `twitter` | string | Twitter |
+|   ↳ `facebook` | string | Facebook |
+|   ↳ `modifiedTime` | string | Modified time |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `accountCount` | string | Account count |
+|   ↳ `layoutId` | string | Layout ID |
+|   ↳ `photoURL` | string | Photo url |
+|   ↳ `isAnonymous` | boolean | Is anonymous |
+|   ↳ `isDeleted` | boolean | Is deleted |
+|   ↳ `isTrashed` | boolean | Is trashed |
+|   ↳ `webUrl` | string | Web url |
+|   ↳ `createdTime` | string | Created time |
+|   ↳ `isEndUser` | boolean | Is end user |
+|   ↳ `zohoCRMContact` | object | Zoho crmcontact |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `customerHappiness` | object | Customer happiness |
+|     ↳ `badPercentage` | string | Bad percentage |
+|     ↳ `okPercentage` | string | Ok percentage |
+|     ↳ `goodPercentage` | string | Good percentage |
+|   ↳ `isSpam` | boolean | Is spam |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
 |   ↳ `id` | string | Contact ID |
 |   ↳ `firstName` | string | First name |
 |   ↳ `lastName` | string | Last name |
@@ -598,6 +995,91 @@ Create Ticket in Zoho Desk.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `ticket` | object | The ticket |
+|   ↳ `sentiment` | string | Sentiment |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `createdBy` | string | Created by |
+|   ↳ `tagCount` | string | Tag count |
+|   ↳ `followerCount` | string | Follower count |
+|   ↳ `productId` | string | ID of the product to associate the ticket |
+|   ↳ `language` | string | Language preference of the ticket |
+|   ↳ `sourceTicket` | object | The source ticket for this operation. Only a locked ticket can be specified as the source ticket. |
+|     ↳ `id` | string | Id |
+|     ↳ `subject` | string | Subject |
+|   ↳ `entitySkills` | array | Entity skills |
+|   ↳ `isArchived` | boolean | Is archived |
+|   ↳ `onholdTime` | string | Onhold time |
+|   ↳ `source` | object | Source |
+|     ↳ `appName` | string | App name |
+|     ↳ `extId` | string | Ext ID |
+|     ↳ `permalink` | string | Permalink |
+|     ↳ `type` | string | Type |
+|     ↳ `appPhotoURL` | string | App photo url |
+|     ↳ `uuid` | string | Uuid |
+|   ↳ `approvalCount` | string | Number of approvals associated with the ticket |
+|   ↳ `timeEntryCount` | string | Number of time entries recorded in the ticket |
+|   ↳ `channelRelatedInfo` | object | Channel related info |
+|     ↳ `topicId` | string | Topic ID |
+|     ↳ `isTopicDeleted` | boolean | Is topic deleted |
+|     ↳ `forumStatus` | string | Forum status |
+|     ↳ `sourceLink` | string | Source link |
+|     ↳ `topicType` | string | Topic type |
+|   ↳ `isDeleted` | boolean | Indicates whether the ticket has been deleted Allowed values: true: Ticket is deleted false: Ticket is not deleted |
+|   ↳ `isTrashed` | boolean | Indicates whether the ticket is in the trash Allowed values: true: Ticket has been moved to trash false: Ticket is not in trash |
+|   ↳ `modifiedBy` | string | Modified by |
+|   ↳ `isResponseOverdue` | boolean | Is response overdue |
+|   ↳ `channelCode` | string | Channel code |
+|   ↳ `secondaryContacts` | array | Secondary contacts |
+|   ↳ `taskCount` | string | Number of tasks associated with the ticket |
+|   ↳ `teamId` | string | ID of the team to assign the ticket |
+|   ↳ `attachmentCount` | string | Number of attachments in the ticket |
+|   ↳ `slaId` | string | Sla ID |
+|   ↳ `sharedDepartments` | array | Shared departments |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `layoutId` | string | Layout ID of Ticket |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
+|   ↳ `lockedTime` | string | Time at which the ticket was locked |
+|   ↳ `product` | object | Product |
+|     ↳ `id` | string | Id |
+|     ↳ `productName` | string | Product name |
+|   ↳ `contact` | object | Contact |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `firstName` | string | First name |
+|     ↳ `phone` | string | Phone |
+|     ↳ `mobile` | string | Mobile |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|     ↳ `account` | object | Account |
+|       ↳ `website` | string | Website |
+|       ↳ `accountName` | string | Account name |
+|       ↳ `id` | string | Id |
+|     ↳ `isSpam` | boolean | Is spam |
+|   ↳ `assignee` | object | Assignee |
+|     ↳ `firstName` | string | First name |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|     ↳ `email` | string | Email |
+|   ↳ `department` | object | Department |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|   ↳ `isRead` | boolean | Is read |
+|   ↳ `team` | object | Team |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `logoUrl` | string | Logo url |
+|   ↳ `skillsInfo` | array | Skills info |
+|     ↳ `weightage` | string | Weightage |
+|     ↳ `skillName` | string | Skill name |
+|     ↳ `skillId` | string | Skill ID |
+|     ↳ `skillTypeId` | string | Skill type ID |
+|     ↳ `mappingType` | string | Mapping type |
+|     ↳ `skillTypeName` | string | Skill type name |
+|   ↳ `contractId` | string | Contract ID |
 |   ↳ `id` | string | Ticket ID |
 |   ↳ `ticketNumber` | string | Human-readable ticket number |
 |   ↳ `subject` | string | Ticket subject |
@@ -687,6 +1169,91 @@ Search Tickets in Zoho Desk.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tickets` | array | Search Tickets results |
+|   ↳ `sentiment` | string | Sentiment |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `createdBy` | string | Created by |
+|   ↳ `tagCount` | string | Tag count |
+|   ↳ `followerCount` | string | Follower count |
+|   ↳ `productId` | string | ID of the product to associate the ticket |
+|   ↳ `language` | string | Language preference of the ticket |
+|   ↳ `sourceTicket` | object | The source ticket for this operation. Only a locked ticket can be specified as the source ticket. |
+|     ↳ `id` | string | Id |
+|     ↳ `subject` | string | Subject |
+|   ↳ `entitySkills` | array | Entity skills |
+|   ↳ `isArchived` | boolean | Is archived |
+|   ↳ `onholdTime` | string | Onhold time |
+|   ↳ `source` | object | Source |
+|     ↳ `appName` | string | App name |
+|     ↳ `extId` | string | Ext ID |
+|     ↳ `permalink` | string | Permalink |
+|     ↳ `type` | string | Type |
+|     ↳ `appPhotoURL` | string | App photo url |
+|     ↳ `uuid` | string | Uuid |
+|   ↳ `approvalCount` | string | Number of approvals associated with the ticket |
+|   ↳ `timeEntryCount` | string | Number of time entries recorded in the ticket |
+|   ↳ `channelRelatedInfo` | object | Channel related info |
+|     ↳ `topicId` | string | Topic ID |
+|     ↳ `isTopicDeleted` | boolean | Is topic deleted |
+|     ↳ `forumStatus` | string | Forum status |
+|     ↳ `sourceLink` | string | Source link |
+|     ↳ `topicType` | string | Topic type |
+|   ↳ `isDeleted` | boolean | Indicates whether the ticket has been deleted Allowed values: true: Ticket is deleted false: Ticket is not deleted |
+|   ↳ `isTrashed` | boolean | Indicates whether the ticket is in the trash Allowed values: true: Ticket has been moved to trash false: Ticket is not in trash |
+|   ↳ `modifiedBy` | string | Modified by |
+|   ↳ `isResponseOverdue` | boolean | Is response overdue |
+|   ↳ `channelCode` | string | Channel code |
+|   ↳ `secondaryContacts` | array | Secondary contacts |
+|   ↳ `taskCount` | string | Number of tasks associated with the ticket |
+|   ↳ `teamId` | string | ID of the team to assign the ticket |
+|   ↳ `attachmentCount` | string | Number of attachments in the ticket |
+|   ↳ `slaId` | string | Sla ID |
+|   ↳ `sharedDepartments` | array | Shared departments |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `layoutId` | string | Layout ID of Ticket |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
+|   ↳ `lockedTime` | string | Time at which the ticket was locked |
+|   ↳ `product` | object | Product |
+|     ↳ `id` | string | Id |
+|     ↳ `productName` | string | Product name |
+|   ↳ `contact` | object | Contact |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `firstName` | string | First name |
+|     ↳ `phone` | string | Phone |
+|     ↳ `mobile` | string | Mobile |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|     ↳ `account` | object | Account |
+|       ↳ `website` | string | Website |
+|       ↳ `accountName` | string | Account name |
+|       ↳ `id` | string | Id |
+|     ↳ `isSpam` | boolean | Is spam |
+|   ↳ `assignee` | object | Assignee |
+|     ↳ `firstName` | string | First name |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|     ↳ `email` | string | Email |
+|   ↳ `department` | object | Department |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|   ↳ `isRead` | boolean | Is read |
+|   ↳ `team` | object | Team |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `logoUrl` | string | Logo url |
+|   ↳ `skillsInfo` | array | Skills info |
+|     ↳ `weightage` | string | Weightage |
+|     ↳ `skillName` | string | Skill name |
+|     ↳ `skillId` | string | Skill ID |
+|     ↳ `skillTypeId` | string | Skill type ID |
+|     ↳ `mappingType` | string | Mapping type |
+|     ↳ `skillTypeName` | string | Skill type name |
+|   ↳ `contractId` | string | Contract ID |
 |   ↳ `id` | string | Ticket ID |
 |   ↳ `ticketNumber` | string | Human-readable ticket number |
 |   ↳ `subject` | string | Ticket subject |
@@ -780,6 +1347,39 @@ Send an email reply from a configured Zoho Desk sender address.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `thread` | object | The thread |
+|   ↳ `source` | object | Source |
+|     ↳ `appName` | string | App name |
+|     ↳ `extId` | string | Ext ID |
+|     ↳ `permalink` | string | Permalink |
+|     ↳ `type` | string | Type |
+|     ↳ `appPhotoURL` | string | App photo url |
+|   ↳ `impersonatedUser` | object | Impersonated user |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|   ↳ `channelRelatedInfo` | object | Channel related info |
+|     ↳ `isDeleted` | boolean | Is deleted |
+|     ↳ `isBestSolution` | boolean | Is best solution |
+|     ↳ `externalLink` | string | External link |
+|   ↳ `readReceipts` | array | Read receipts |
+|     ↳ `senderName` | string | Sender name |
+|     ↳ `recipientType` | string | Recipient type |
+|     ↳ `from` | string | From |
+|     ↳ `statusVsTime` | array | Status vs time |
+|       ↳ `Status` | string | Status |
+|       ↳ `Time` | string | Time |
+|   ↳ `actions` | array | Actions |
+|     ↳ `method` | string | Method |
+|     ↳ `rel` | string | Rel |
+|     ↳ `href` | string | Href |
+|   ↳ `respondedIn` | string | Time taken by the agent to respond to the customer |
+|   ↳ `aspects` | string | Aspects |
+|   ↳ `keyWords` | string | Key words |
+|   ↳ `sentiment` | string | Sentiment |
 |   ↳ `id` | string | Thread ID |
 |   ↳ `channel` | string | Thread channel |
 |   ↳ `direction` | string | Direction \(in/out\) |
@@ -842,6 +1442,38 @@ List Contacts in Zoho Desk.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `contacts` | array | Contacts records, including explicitly requested portal fields |
+|   ↳ `owner` | object | Owner |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|   ↳ `account` | object | Account |
+|     ↳ `website` | string | Website |
+|     ↳ `accountName` | string | Account name |
+|     ↳ `id` | string | Id |
+|   ↳ `twitter` | string | Twitter |
+|   ↳ `facebook` | string | Facebook |
+|   ↳ `modifiedTime` | string | Modified time |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `accountCount` | string | Account count |
+|   ↳ `layoutId` | string | Layout ID |
+|   ↳ `photoURL` | string | Photo url |
+|   ↳ `isAnonymous` | boolean | Is anonymous |
+|   ↳ `isDeleted` | boolean | Is deleted |
+|   ↳ `isTrashed` | boolean | Is trashed |
+|   ↳ `webUrl` | string | Web url |
+|   ↳ `createdTime` | string | Created time |
+|   ↳ `isEndUser` | boolean | Is end user |
+|   ↳ `zohoCRMContact` | object | Zoho crmcontact |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `customerHappiness` | object | Customer happiness |
+|     ↳ `badPercentage` | string | Bad percentage |
+|     ↳ `okPercentage` | string | Ok percentage |
+|     ↳ `goodPercentage` | string | Good percentage |
+|   ↳ `isSpam` | boolean | Is spam |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
 |   ↳ `id` | string | Contact ID |
 |   ↳ `firstName` | string | First name |
 |   ↳ `lastName` | string | Last name |
@@ -902,6 +1534,38 @@ Create Contact in Zoho Desk.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `contact` | object | The contact |
+|   ↳ `owner` | object | Owner |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|   ↳ `account` | object | Account |
+|     ↳ `website` | string | Website |
+|     ↳ `accountName` | string | Account name |
+|     ↳ `id` | string | Id |
+|   ↳ `twitter` | string | Twitter |
+|   ↳ `facebook` | string | Facebook |
+|   ↳ `modifiedTime` | string | Modified time |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `accountCount` | string | Account count |
+|   ↳ `layoutId` | string | Layout ID |
+|   ↳ `photoURL` | string | Photo url |
+|   ↳ `isAnonymous` | boolean | Is anonymous |
+|   ↳ `isDeleted` | boolean | Is deleted |
+|   ↳ `isTrashed` | boolean | Is trashed |
+|   ↳ `webUrl` | string | Web url |
+|   ↳ `createdTime` | string | Created time |
+|   ↳ `isEndUser` | boolean | Is end user |
+|   ↳ `zohoCRMContact` | object | Zoho crmcontact |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `customerHappiness` | object | Customer happiness |
+|     ↳ `badPercentage` | string | Bad percentage |
+|     ↳ `okPercentage` | string | Ok percentage |
+|     ↳ `goodPercentage` | string | Good percentage |
+|   ↳ `isSpam` | boolean | Is spam |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
 |   ↳ `id` | string | Contact ID |
 |   ↳ `firstName` | string | First name |
 |   ↳ `lastName` | string | Last name |
@@ -961,6 +1625,38 @@ Update Contact in Zoho Desk.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `contact` | object | The contact |
+|   ↳ `owner` | object | Owner |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|   ↳ `account` | object | Account |
+|     ↳ `website` | string | Website |
+|     ↳ `accountName` | string | Account name |
+|     ↳ `id` | string | Id |
+|   ↳ `twitter` | string | Twitter |
+|   ↳ `facebook` | string | Facebook |
+|   ↳ `modifiedTime` | string | Modified time |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `accountCount` | string | Account count |
+|   ↳ `layoutId` | string | Layout ID |
+|   ↳ `photoURL` | string | Photo url |
+|   ↳ `isAnonymous` | boolean | Is anonymous |
+|   ↳ `isDeleted` | boolean | Is deleted |
+|   ↳ `isTrashed` | boolean | Is trashed |
+|   ↳ `webUrl` | string | Web url |
+|   ↳ `createdTime` | string | Created time |
+|   ↳ `isEndUser` | boolean | Is end user |
+|   ↳ `zohoCRMContact` | object | Zoho crmcontact |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `customerHappiness` | object | Customer happiness |
+|     ↳ `badPercentage` | string | Bad percentage |
+|     ↳ `okPercentage` | string | Ok percentage |
+|     ↳ `goodPercentage` | string | Good percentage |
+|   ↳ `isSpam` | boolean | Is spam |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
 |   ↳ `id` | string | Contact ID |
 |   ↳ `firstName` | string | First name |
 |   ↳ `lastName` | string | Last name |
@@ -1023,6 +1719,38 @@ Search Contacts in Zoho Desk.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `contacts` | array | Search Contacts results |
+|   ↳ `owner` | object | Owner |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `id` | string | Id |
+|   ↳ `account` | object | Account |
+|     ↳ `website` | string | Website |
+|     ↳ `accountName` | string | Account name |
+|     ↳ `id` | string | Id |
+|   ↳ `twitter` | string | Twitter |
+|   ↳ `facebook` | string | Facebook |
+|   ↳ `modifiedTime` | string | Modified time |
+|   ↳ `isFollowing` | boolean | Is following |
+|   ↳ `accountCount` | string | Account count |
+|   ↳ `layoutId` | string | Layout ID |
+|   ↳ `photoURL` | string | Photo url |
+|   ↳ `isAnonymous` | boolean | Is anonymous |
+|   ↳ `isDeleted` | boolean | Is deleted |
+|   ↳ `isTrashed` | boolean | Is trashed |
+|   ↳ `webUrl` | string | Web url |
+|   ↳ `createdTime` | string | Created time |
+|   ↳ `isEndUser` | boolean | Is end user |
+|   ↳ `zohoCRMContact` | object | Zoho crmcontact |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|   ↳ `customerHappiness` | object | Customer happiness |
+|     ↳ `badPercentage` | string | Bad percentage |
+|     ↳ `okPercentage` | string | Ok percentage |
+|     ↳ `goodPercentage` | string | Good percentage |
+|   ↳ `isSpam` | boolean | Is spam |
+|   ↳ `layoutDetails` | object | Layout details |
+|     ↳ `id` | string | Id |
+|     ↳ `layoutName` | string | Layout name |
 |   ↳ `id` | string | Contact ID |
 |   ↳ `firstName` | string | First name |
 |   ↳ `lastName` | string | Last name |
@@ -1697,6 +2425,28 @@ Get Comment in Zoho Desk.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comment` | object | The comment |
+|   ↳ `plainText` | string | Plain-text comment content when requested with include |
+|   ↳ `encodedContent` | string | Encoded content |
+|   ↳ `impersonatedUser` | object | Impersonated user |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `name` | string | Name |
+|     ↳ `roleName` | string | Role name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|   ↳ `mention` | array | Mention |
+|     ↳ `offSet` | string | Off set |
+|     ↳ `length` | string | Length |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `email` | string | Email |
+|     ↳ `zuid` | string | Zuid |
+|     ↳ `departmentId` | string | Department ID |
+|     ↳ `entityNumber` | string | Entity number |
 |   ↳ `id` | string | Comment ID |
 |   ↳ `content` | string | Comment content \(raw; may be HTML\) |
 |   ↳ `contentType` | string | Content type \(plainText/html\) |
@@ -1743,6 +2493,28 @@ Update comment content or attachments; visibility can only be set when creating 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comment` | object | The comment |
+|   ↳ `plainText` | string | Plain-text comment content when requested with include |
+|   ↳ `encodedContent` | string | Encoded content |
+|   ↳ `impersonatedUser` | object | Impersonated user |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `name` | string | Name |
+|     ↳ `roleName` | string | Role name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `email` | string | Email |
+|   ↳ `mention` | array | Mention |
+|     ↳ `offSet` | string | Off set |
+|     ↳ `length` | string | Length |
+|     ↳ `name` | string | Name |
+|     ↳ `id` | string | Id |
+|     ↳ `type` | string | Type |
+|     ↳ `photoURL` | string | Photo url |
+|     ↳ `email` | string | Email |
+|     ↳ `zuid` | string | Zuid |
+|     ↳ `departmentId` | string | Department ID |
+|     ↳ `entityNumber` | string | Entity number |
 |   ↳ `id` | string | Comment ID |
 |   ↳ `content` | string | Comment content \(raw; may be HTML\) |
 |   ↳ `contentType` | string | Content type \(plainText/html\) |

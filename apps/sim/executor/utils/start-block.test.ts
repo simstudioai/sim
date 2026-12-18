@@ -169,6 +169,35 @@ describe('start-block utilities', () => {
     expect(output.files).toBeUndefined()
   })
 
+  it.concurrent('admits a key naming another workspace only when this run resolved it', () => {
+    const resolution = {
+      blockId: 'start',
+      block: createBlock('start_trigger', 'start'),
+      path: StartBlockPath.UNIFIED,
+    } as const
+    const file = (name: string) => ({
+      id: name,
+      name,
+      url: 'https://example.com/signed',
+      size: 1024,
+      type: 'application/pdf',
+      key: `workspace/${OTHER_WORKSPACE_ID}/${name}`,
+    })
+    const filesFrom = (...names: string[]) =>
+      buildStartBlockOutput({
+        resolution,
+        workspaceId: WORKSPACE_ID,
+        resolvedFileKeys: [file('moved-here.pdf').key],
+        workflowInput: { files: names.map(file) },
+      }).files
+
+    expect(filesFrom('moved-here.pdf')).toEqual([
+      { ...file('moved-here.pdf'), context: 'workspace' },
+    ])
+    expect(filesFrom('victim.pdf')).toBeUndefined()
+    expect(filesFrom('moved-here.pdf', 'victim.pdf')).toBeUndefined()
+  })
+
   /**
    * `context` selects the bucket a byte read targets, so it is derived from the
    * accepted key rather than read from the payload or the URL's `?context=`.

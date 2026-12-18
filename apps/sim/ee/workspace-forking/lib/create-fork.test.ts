@@ -277,7 +277,7 @@ describe('createFork storage headroom gate', () => {
       admission: {
         workspaceId: 'src-ws',
         requestId: 'req-1',
-        requestHash: 'hash-1',
+        requestHash: { value: 'hash-1', alternate: null },
         previewFingerprint: 'fp-1',
         choices: {},
       },

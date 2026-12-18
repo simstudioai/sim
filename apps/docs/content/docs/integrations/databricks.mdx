@@ -53,6 +53,8 @@ Execute a SQL statement against a Databricks SQL warehouse and return results in
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `statementId` | string | SQL statement ID of the query |
+| `status` | string | Statement status \(PENDING, RUNNING, SUCCEEDED, FAILED, CANCELED, CLOSED\) |
 | `totalChunks` | number | Number of result chunks |
 | `chunkIndex` | number | Index of this result chunk |
 | `rowOffset` | number | Starting row offset of this chunk |
@@ -66,8 +68,6 @@ Execute a SQL statement against a Databricks SQL warehouse and return results in
 | `data` | array | Result rows as a 2D array; each non-null value is a string and null values stay null |
 | `totalRows` | number | Total number of rows in the result |
 | `truncated` | boolean | Whether the result set was truncated |
-| `statementId` | string | SQL statement ID of the query |
-| `status` | string | Statement status \(PENDING, RUNNING, SUCCEEDED, FAILED, CANCELED, CLOSED\) |
 
 </ReferenceDetails>
 
@@ -88,6 +88,8 @@ Poll a SQL statement by its ID to retrieve status and results. Use this after Ex
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `statementId` | string | SQL statement ID of the query |
+| `status` | string | Statement status \(PENDING, RUNNING, SUCCEEDED, FAILED, CANCELED, CLOSED\) |
 | `totalChunks` | number | Number of result chunks |
 | `chunkIndex` | number | Index of this result chunk |
 | `rowOffset` | number | Starting row offset of this chunk |
@@ -101,8 +103,6 @@ Poll a SQL statement by its ID to retrieve status and results. Use this after Ex
 | `data` | array | Result rows as a 2D array; each non-null value is a string and null values stay null |
 | `totalRows` | number | Total number of rows in the result |
 | `truncated` | boolean | Whether the result set was truncated |
-| `statementId` | string | SQL statement ID of the query |
-| `status` | string | Statement status \(PENDING, RUNNING, SUCCEEDED, FAILED, CANCELED, CLOSED\) |
 
 </ReferenceDetails>
 
@@ -124,12 +124,12 @@ Retrieve one chunk of an INLINE SQL result using nextChunkIndex from Execute SQL
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `data` | array | Result rows as a 2D array; each non-null value is a string and null values stay null |
 | `chunkIndex` | number | Index of this result chunk |
 | `rowOffset` | number | Starting row offset of this chunk |
 | `rowCount` | number | Number of rows in this chunk |
 | `nextChunkIndex` | number | Next chunk to retrieve with Get Statement Chunk; null on the final chunk |
 | `nextChunkInternalLink` | string | Workspace-relative path to the next result chunk |
-| `data` | array | Result rows as a 2D array; each non-null value is a string and null values stay null |
 
 </ReferenceDetails>
 
@@ -432,11 +432,18 @@ Get the full definition and settings of a single Databricks job by its job ID.
 |       ↳ `max_workers` | number |  |
 | `description` | string | Job description |
 | `parameters` | array | Job parameter definitions |
+|   ↳ `name` | string |  |
+|   ↳ `default` | string |  |
 | `queue` | object | Job queue settings |
+|   ↳ `enabled` | boolean |  |
 | `triggerState` | object | Current file-arrival, table-update, or periodic trigger state |
 |   ↳ `file_arrival` | object |  |
+|     ↳ `using_file_events` | boolean |  |
 |   ↳ `table` | object |  |
+|     ↳ `using_scalable_monitoring` | boolean |  |
 |     ↳ `last_seen_table_states` | array |  |
+|       ↳ `table_name` | string |  |
+|       ↳ `has_seen_updates` | boolean |  |
 | `nextPageToken` | string | Token for the next page of tasks or job clusters |
 | `jobId` | number | The job ID |
 | `name` | string | Job name |
@@ -447,6 +454,9 @@ Get the full definition and settings of a single Databricks job by its job ID.
 | `maxConcurrentRuns` | number | Maximum number of concurrent runs |
 | `timeoutSeconds` | number | Job-level timeout in seconds \(0 or null means no timeout\) |
 | `schedule` | object | Cron schedule configuration \(quartz_cron_expression, timezone_id, pause_status\) |
+|   ↳ `quartz_cron_expression` | string |  |
+|   ↳ `timezone_id` | string |  |
+|   ↳ `pause_status` | string |  |
 | `tags` | object | Key-value tags applied to the job |
 
 </ReferenceDetails>
@@ -934,6 +944,9 @@ Get the status, timing, and details of a Databricks job run by its run ID.
 |     ↳ `message` | string |  |
 | `repairHistory` | array | Prior repairs; pass the latest id to Repair Run |
 |   ↳ `id` | number |  |
+|   ↳ `type` | string |  |
+|   ↳ `start_time` | number |  |
+|   ↳ `end_time` | number |  |
 |   ↳ `task_run_ids` | array |  |
 |   ↳ `status` | object | Run lifecycle and termination or queue details |
 |     ↳ `state` | string | Current lifecycle state |
@@ -945,6 +958,8 @@ Get the status, timing, and details of a Databricks job run by its run ID.
 |       ↳ `code` | string |  |
 |       ↳ `message` | string |  |
 | `jobParameters` | array | Resolved job parameter values |
+|   ↳ `name` | string |  |
+|   ↳ `value` | string |  |
 | `runDuration` | number | Run duration including repairs in milliseconds |
 | `nextPageToken` | string | Token for the next page of tasks or job clusters |
 | `runId` | number | The run ID |
@@ -992,9 +1007,20 @@ Get the output of a completed Databricks job run, including notebook results, er
 |   ↳ `artifacts_headers` | object | Headers required to fetch the artifact |
 | `sqlOutput` | object | SQL query, alert, or dashboard task results |
 |   ↳ `query_output` | object |  |
+|     ↳ `query_text` | string |  |
+|     ↳ `warehouse_id` | string |  |
+|     ↳ `output_link` | string |  |
 |   ↳ `alert_output` | object |  |
+|     ↳ `query_text` | string |  |
+|     ↳ `alert_state` | string |  |
+|     ↳ `output_link` | string |  |
 |   ↳ `dashboard_output` | object |  |
+|     ↳ `warehouse_id` | string |  |
 |     ↳ `widgets` | array |  |
+|       ↳ `widget_id` | string |  |
+|       ↳ `widget_title` | string |  |
+|       ↳ `status` | string |  |
+|       ↳ `output_link` | string |  |
 | `notebookOutput` | object | Notebook task output \(from dbutils.notebook.exit\(\)\) |
 |   ↳ `result` | string | Value passed to dbutils.notebook.exit\(\) \(max 5 MB\) |
 |   ↳ `truncated` | boolean | Whether the result was truncated |
@@ -1118,6 +1144,8 @@ List a page of clusters in a Databricks workspace including their state, configu
 |   ↳ `terminatedTime` | number | Cluster termination time in epoch milliseconds |
 |   ↳ `customTags` | object | Custom cluster tags |
 |   ↳ `terminationReason` | object | Reason for termination \(code, type, parameters\) |
+|     ↳ `code` | string |  |
+|     ↳ `type` | string |  |
 |     ↳ `parameters` | object | Provider-specific termination parameters |
 |   ↳ `clusterId` | string | Unique cluster identifier |
 |   ↳ `clusterName` | string | Cluster display name |
@@ -1159,6 +1187,8 @@ Get the state, configuration, and resource details of a single Databricks cluste
 |   ↳ `terminatedTime` | number | Cluster termination time in epoch milliseconds |
 |   ↳ `customTags` | object | Custom cluster tags |
 |   ↳ `terminationReason` | object | Reason for termination \(code, type, parameters\) |
+|     ↳ `code` | string |  |
+|     ↳ `type` | string |  |
 |     ↳ `parameters` | object | Provider-specific termination parameters |
 |   ↳ `clusterId` | string | Unique cluster identifier |
 |   ↳ `clusterName` | string | Cluster display name |
@@ -1788,7 +1818,6 @@ Ask a Databricks Genie space a question in natural language and wait for the ans
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `rowCount` | number | Number of rows the generated query returned |
 | `conversationId` | string | Genie conversation ID |
 | `messageId` | string | Genie message ID |
 | `status` | string | Message status \(SUBMITTED, FETCHING_METADATA, FILTERING_CONTEXT, ASKING_AI, PENDING_WAREHOUSE, EXECUTING_QUERY, COMPLETED, FAILED, CANCELLED, QUERY_RESULT_EXPIRED\) |
@@ -1800,6 +1829,7 @@ Ask a Databricks Genie space a question in natural language and wait for the ans
 | `queryDescription` | string | Plain-language description of the generated SQL |
 | `queryAttachmentId` | string | Attachment ID of the generated query, used to fetch or re-run its result |
 | `statementId` | string | SQL statement ID of the generated query |
+| `rowCount` | number | Number of rows the generated query returned |
 | `thoughts` | array | How Genie interpreted the question and built the SQL \(Public Preview\) |
 |   ↳ `type` | string | Thought category \(THOUGHT_TYPE_DESCRIPTION, THOUGHT_TYPE_UNDERSTANDING, THOUGHT_TYPE_DATA_SOURCING, THOUGHT_TYPE_INSTRUCTIONS, THOUGHT_TYPE_STEPS\) |
 |   ↳ `content` | string | Markdown-formatted thought |
@@ -1936,6 +1966,8 @@ Get the rows returned by the SQL query Genie generated for a message. Available 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `statementId` | string | SQL statement ID of the query |
+| `status` | string | Statement status \(PENDING, RUNNING, SUCCEEDED, FAILED, CANCELED, CLOSED\) |
 | `totalChunks` | number | Number of result chunks |
 | `chunkIndex` | number | Index of this result chunk |
 | `rowOffset` | number | Starting row offset of this chunk |
@@ -1949,8 +1981,6 @@ Get the rows returned by the SQL query Genie generated for a message. Available 
 | `data` | array | Result rows as a 2D array; each non-null value is a string and null values stay null |
 | `totalRows` | number | Total number of rows in the result |
 | `truncated` | boolean | Whether the result set was truncated |
-| `statementId` | string | SQL statement ID of the query |
-| `status` | string | Statement status \(PENDING, RUNNING, SUCCEEDED, FAILED, CANCELED, CLOSED\) |
 
 </ReferenceDetails>
 
@@ -1973,6 +2003,8 @@ Re-run the SQL query Genie generated for a message. Use this when the message's 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `statementId` | string | SQL statement ID of the query |
+| `status` | string | Statement status \(PENDING, RUNNING, SUCCEEDED, FAILED, CANCELED, CLOSED\) |
 | `totalChunks` | number | Number of result chunks |
 | `chunkIndex` | number | Index of this result chunk |
 | `rowOffset` | number | Starting row offset of this chunk |
@@ -1986,8 +2018,6 @@ Re-run the SQL query Genie generated for a message. Use this when the message's 
 | `data` | array | Result rows as a 2D array; each non-null value is a string and null values stay null |
 | `totalRows` | number | Total number of rows in the result |
 | `truncated` | boolean | Whether the result set was truncated |
-| `statementId` | string | SQL statement ID of the query |
-| `status` | string | Statement status \(PENDING, RUNNING, SUCCEEDED, FAILED, CANCELED, CLOSED\) |
 
 </ReferenceDetails>
 

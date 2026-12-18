@@ -89,8 +89,20 @@ Get the status and results of a background Flint agent task.
 | `taskId` | string | Identifier of the task |
 | `status` | string | Task status: running, completed, or failed |
 | `pagesCreated` | array | Pages created by the task \(populated when completed\) |
+|   ↳ `slug` | string | Page slug \(e.g., /about\) |
+|   ↳ `previewUrl` | string | Preview deployment URL for the page |
+|   ↳ `editUrl` | string | Flint editor URL for the page |
+|   ↳ `publishedUrl` | string | Published URL on the live domain \(present when publish is enabled\) |
 | `pagesModified` | array | Pages modified by the task \(populated when completed\) |
+|   ↳ `slug` | string | Page slug \(e.g., /about\) |
+|   ↳ `previewUrl` | string | Preview deployment URL for the page |
+|   ↳ `editUrl` | string | Flint editor URL for the page |
+|   ↳ `publishedUrl` | string | Published URL on the live domain \(present when publish is enabled\) |
 | `pagesDeleted` | array | Pages deleted by the task \(populated when completed\) |
+|   ↳ `slug` | string | Page slug \(e.g., /about\) |
+|   ↳ `previewUrl` | string | Preview deployment URL for the page |
+|   ↳ `editUrl` | string | Flint editor URL for the page |
+|   ↳ `publishedUrl` | string | Published URL on the live domain \(present when publish is enabled\) |
 | `errorMessage` | string | Error message when the task failed |
 
 </ReferenceDetails>

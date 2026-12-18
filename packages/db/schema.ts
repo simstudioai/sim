@@ -230,10 +230,10 @@ export const account = pgTable(
     accessToken: sealedText('account', 'access_token'),
     refreshToken: sealedText('account', 'refresh_token'),
     /**
-     * The provider's OIDC id token. Reads open sealed values; writes stay plaintext until every
-     * reader can open them (SIM-1390). Shopify kept its shop domain here before `tenant_domain`.
+     * The provider's OIDC id token, sealed at rest. Shopify keeps its shop domain here, the value its
+     * tools receive as `idToken`; installs are looked up by `tenant_domain`.
      */
-    idToken: sealedText('account', 'id_token', { sealWrites: false }),
+    idToken: sealedText('account', 'id_token'),
     /**
      * The provider tenant's host the account is bound to, for a provider that addresses each
      * install by host (Shopify's `<shop>.myshopify.com`), stored lowercase. Not a secret, so
@@ -2992,6 +2992,12 @@ export const peopleDirectoryEntry = pgTable(
     /** The worker type the source records, such as Employee or Contractor. */
     employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
+    /**
+     * The ID the source keeps for the person across its own records, when that is not
+     * `external_id`: a SCIM provider's `externalId`, which outlives the provider deleting and
+     * recreating the person. Change history knows a person by it, else by `external_id`.
+     */
+    sourceKey: text('source_key'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [
@@ -3040,6 +3046,7 @@ export const peopleDirectoryStage = pgTable(
     division: text('division'),
     employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
+    sourceKey: text('source_key'),
     reportsCursor: text('reports_cursor'),
     reportsComplete: boolean('reports_complete').notNull().default(false),
   },
@@ -3097,6 +3104,40 @@ export const peopleDirectoryIssue = pgTable(
     since: timestamp('since').notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.organizationId, table.externalId, table.kind] })]
+)
+
+/**
+ * What each directory publish changed: who joined, who left, and the published details before and
+ * after for everyone else whose details changed, kept 90 days. A row names its person by
+ * `person_key`, the entry's `source_key` or else its `external_id`, never by entry ID, which someone
+ * who returns gets anew. For a departure, a join or a manager change, `managers` holds the keys of
+ * everyone the person reported to at any level before or after it, which scopes an org's changes
+ * and decides who may see a departure; other changes are scoped by the chart as it is now. A join
+ * of someone the directory listed before holds their departure too, so it reads as a return for as
+ * long as it is kept, whatever happens to the departure's own row.
+ */
+export const peopleDirectoryChange = pgTable(
+  'people_directory_change',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => peopleDirectorySync.organizationId, { onDelete: 'cascade' }),
+    personKey: text('person_key').notNull(),
+    kind: text('kind').$type<'joined' | 'left' | 'changed'>().notNull(),
+    /** The person's published details before the change; for `joined`, when they last left, if they did. */
+    before: jsonb('before').$type<Record<string, string | null>>(),
+    /** The person's published details after the change; null for `left`. */
+    after: jsonb('after').$type<Record<string, string | null>>(),
+    managers: text('managers').array().notNull(),
+    /** For a return, the departure's `managers`, who alone may see it as one; null for anything else. */
+    departedManagers: text('departed_managers').array(),
+    publishedAt: timestamp('published_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('people_directory_change_published_idx').on(table.organizationId, table.publishedAt),
+    index('people_directory_change_expiry_idx').on(table.publishedAt),
+  ]
 )
 
 /**
@@ -6919,7 +6960,8 @@ export const mcpServers = pgTable(
      */
     oauthClientId: text('oauth_client_id'),
     oauthClientSecret: text('oauth_client_secret'),
-    headers: json('headers').default('{}'),
+    /** Reads open sealed values; writes stay as given until every reader can open them. */
+    headers: sealedJson('headers', { dataType: 'json' }).default('{}'),
     timeout: integer('timeout').default(30000),
     retries: integer('retries').default(3),
 
@@ -7043,7 +7085,11 @@ export const ssoProvider = pgTable(
     id: text('id').primaryKey(),
     issuer: text('issuer').notNull(),
     domain: text('domain').notNull(),
-    oidcConfig: text('oidc_config'),
+    /**
+     * Better Auth's OIDC settings as JSON text, including the client secret. Reads open sealed
+     * values; writes stay plaintext until every reader can open them.
+     */
+    oidcConfig: sealedText('sso_provider', 'oidc_config', { sealWrites: false }),
     samlConfig: text('saml_config'),
     userId: text('user_id')
       .notNull()
@@ -10075,8 +10121,8 @@ export const mothershipInboxWebhook = pgTable('mothership_inbox_webhook', {
     .unique()
     .references(() => workspace.id, { onDelete: 'cascade' }),
   webhookId: text('webhook_id').notNull(),
-  /** The AgentMail signing secret. Reads open sealed values; writes stay plaintext (SIM-1390). */
-  secret: sealedText('mothership_inbox_webhook', 'secret', { sealWrites: false }).notNull(),
+  /** The AgentMail signing secret, sealed at rest. */
+  secret: sealedText('mothership_inbox_webhook', 'secret').notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 
@@ -10740,6 +10786,14 @@ export const meetingEndedByEnum = pgEnum('meeting_ended_by', [
   'access_lost',
 ])
 
+/** Who gave a meeting its title. `owner` also stands for an import, and is never replaced. */
+export const meetingTitleSourceEnum = pgEnum('meeting_title_source', [
+  'automatic',
+  'summary',
+  'calendar',
+  'owner',
+])
+
 export const meetingSegmentKindEnum = pgEnum('meeting_segment_kind', ['speech', 'gap'])
 
 /** The audio a transcript line came from: the recorder's microphone, or the rest of the call. */
@@ -10750,11 +10804,20 @@ export interface MeetingCalendarEvent {
   provider: 'google' | 'microsoft'
   calendarId: string
   eventId: string
+  /** When it was linked, which also tells one linking of an event from the next. */
+  linkedAt: string
   iCalUid?: string
   recurringEventId?: string
   scheduledStart: string
   scheduledEnd: string
+  /** The event's own title and invite text, for the owner's eyes only. */
+  title?: string
   description?: string
+  /** What the meeting was called before the event named it, if it did. */
+  replacedTitle?: {
+    title: string
+    titleSource: (typeof meetingTitleSourceEnum.enumValues)[number]
+  }
 }
 
 export type ImportSource = (typeof IMPORT_SOURCES)[number]
@@ -10774,6 +10837,8 @@ export const meeting = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
+    /** Defaults to `owner`, so a title whose origin was not recorded is kept. */
+    titleSource: meetingTitleSourceEnum('title_source').notNull().default('owner'),
     titleSearch: tsvector('title_search').generatedAlwaysAs(
       (): SQL => sql`to_tsvector('simple', ${meeting.title})`
     ),
@@ -10967,6 +11032,28 @@ export const meetingSummary = pgTable(
     ),
   },
   (table) => [index('meeting_summary_search_idx').using('gin', table.search)]
+)
+
+/**
+ * The live editor's history of a meeting's notes or summary, as `workspace_file_collab_state` is of
+ * a file. The text itself is in `meeting_note` and `meeting_summary`; without this it opens afresh.
+ */
+export const meetingDocState = pgTable(
+  'meeting_doc_state',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    part: text('part').$type<'notes' | 'summary'>().notNull(),
+    docState: bytea('doc_state').notNull(),
+    /** sha256 (hex) of the Markdown `docState` was saved with. */
+    sourceHash: text('source_hash').notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_doc_state_pk', columns: [table.meetingId, table.part] }),
+    check('meeting_doc_state_part_check', sql`${table.part} IN ('notes', 'summary')`),
+  ]
 )
 
 /** The people a meeting is shared with. Reading it also takes current organization membership. */

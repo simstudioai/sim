@@ -392,7 +392,9 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         id: input.id,
         ownerUserId: actor.userId,
         organizationId: actor.organizationId,
-        title: input.title ?? automaticTitle({ startedAt: now, timeZone: input.timeZone }),
+        ...(input.title
+          ? { title: input.title, titleSource: 'owner' }
+          : automaticTitle({ startedAt: now, timeZone: input.timeZone })),
         timeZone: input.timeZone,
         recorderDeviceId: input.deviceId,
         sttModel: currentRealtimeSpeechModel('meeting'),

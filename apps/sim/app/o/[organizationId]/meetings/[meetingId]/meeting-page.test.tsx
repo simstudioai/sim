@@ -23,6 +23,8 @@ vi.mock('@/hooks/queries/meetings', () => ({
       owner: { id: 'user-1', name: 'Grace' },
       isOwner: false,
       summary: { gist: '', body: '' },
+      calendarEvent: null,
+      attendees: [],
     },
     error: null,
   }),
@@ -36,6 +38,9 @@ vi.mock('@/hooks/queries/meetings', () => ({
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/app/o/[organizationId]/meetings/use-record-meeting', () => ({
   useResumeMeeting: () => null,
+}))
+vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-document', () => ({
+  MeetingDocument: () => null,
 }))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary', () => ({
   MeetingSummary: () => null,

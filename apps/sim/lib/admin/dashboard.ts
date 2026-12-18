@@ -1975,6 +1975,11 @@ export async function transferDashboardOrganizationOwnership(
     resourceType: AuditResourceType.ORGANIZATION,
     resourceId: organizationId,
     description: 'Admin transferred organization ownership',
-    metadata: { previousOwnerUserId: currentOwner.userId, newOwnerUserId },
+    metadata: {
+      previousOwnerUserId: currentOwner.userId,
+      newOwnerUserId,
+      newOwnerCreditLimitCleared: result.newOwnerCreditLimitCleared,
+      formerOwnerSetToNoLimit: result.formerOwnerSetToNoLimit,
+    },
   })
 }

@@ -107,6 +107,8 @@ export const POST = withRouteHandler(
           billedAccountReassigned: transferResult.billedAccountReassigned,
           overageMigrated: transferResult.overageMigrated,
           billingBlockInherited: transferResult.billingBlockInherited,
+          newOwnerCreditLimitCleared: transferResult.newOwnerCreditLimitCleared,
+          formerOwnerSetToNoLimit: transferResult.formerOwnerSetToNoLimit,
         },
         request,
       })

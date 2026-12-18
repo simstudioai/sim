@@ -66,8 +66,9 @@ app:
     # (or set AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY instead of IRSA).
     STORAGE_PROVIDER: "s3"
     AWS_REGION: "us-west-2"
-    S3_BUCKET_NAME: "workspace-files"         # Workspace files
-    S3_EXECUTION_FILES_BUCKET_NAME: "execution-files"  # Workflow execution outputs
+    AWS_BEDROCK_REGION: "us-west-2"           # Bedrock uses us-east-1 unless this is set
+    S3_BUCKET_NAME: "acme-sim-workspace-files"       # Workspace files
+    S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files"  # Workflow execution outputs
     # For S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2) instead of AWS S3:
     #   S3_ENDPOINT: "https://<account>.r2.cloudflarestorage.com"  # custom endpoint; set AWS_REGION: "auto" for R2
     #   S3_FORCE_PATH_STYLE: "true"                                 # required for MinIO/Ceph; omit for AWS S3 and R2

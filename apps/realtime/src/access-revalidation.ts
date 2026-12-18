@@ -4,11 +4,11 @@ import { createLogger } from '@sim/logger'
 import { ROOM_MEMBERSHIP_ACTIONS, satisfiesRoomMembership } from '@sim/platform-authz/room-policy'
 import type { AccessRevokedBroadcast } from '@sim/realtime-protocol/events'
 import {
-  isProjectRoom,
   parseRoomName,
   ROOM_TYPES,
   type RoomRef,
   type RoomType,
+  roomAuthorizesConnection,
   roomName,
 } from '@sim/realtime-protocol/rooms'
 import { chunkArray, sleep } from '@sim/utils/helpers'
@@ -399,7 +399,7 @@ export function startAccessRevalidationSweep(roomManager: IRoomManager): AccessR
         // resolution keeps running in the background and is re-raced when the
         // rotation returns to this socket, so it is acted on once it settles.
         const role = await Promise.race([
-          isProjectRoom(room)
+          roomAuthorizesConnection(room)
             ? resolveCurrentRoomPermission(userId, room, fallbackRoleFor(room.type), socket.id)
             : resolveCurrentRoomPermission(userId, room, fallbackRoleFor(room.type)),
           sleep(Math.min(SCAN_SOCKET_TIMEOUT_MS, remainingBudget)).then(() => SCAN_TIMED_OUT),

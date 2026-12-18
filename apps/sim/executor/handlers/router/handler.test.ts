@@ -787,4 +787,108 @@ describe('RouterBlockHandler V2', () => {
       /Router could not determine a valid route/
     )
   })
+
+  describe('decision models', () => {
+    const inputs = {
+      context: 'I was charged twice',
+      model: 'jev-latest',
+      routes: [
+        { id: 'route-support', title: 'Support', value: 'Product problems' },
+        { id: 'route-sales', title: 'Sales', value: '' },
+      ],
+      fallbackModels: [{ model: 'claude-sonnet-5' }],
+    }
+    const decide = (route: unknown) =>
+      mockExecuteProviderRequest.mockResolvedValueOnce({
+        content: '{}',
+        model: 'jev-1.14.0',
+        answers: { route },
+        tokens: { input: 50, output: 0, total: 50 },
+        cost: { input: 0.001, output: 0, total: 0.001 },
+      })
+
+    it('asks one typed question and follows the chosen option to its route', async () => {
+      decide({ type: 'choice', choice: 'route_2', probabilities: {}, confidence: 0.83 })
+      const output = await handler.execute(mockContext, mockRouterV2Block, inputs)
+      expect(output).toMatchObject({
+        selectedRoute: 'route-sales',
+        selectedPath: { blockId: 'target-block-2' },
+        confidence: 0.83,
+        model: 'jev-1.14.0',
+      })
+      const request = providerRequestBody()
+      expect(request).toMatchObject({
+        model: 'jev-latest',
+        evaluation: {
+          state: 'I was charged twice',
+          questions: {
+            route: {
+              type: 'choice',
+              criteria: {
+                route_1: 'Product problems',
+                route_2: null,
+                no_match: expect.any(String),
+              },
+            },
+          },
+        },
+      })
+      for (const chatField of ['systemPrompt', 'context', 'responseFormat']) {
+        expect(request[chatField]).toBeUndefined()
+      }
+    })
+
+    it.each([
+      [
+        { type: 'choice', choice: 'no_match', probabilities: {}, confidence: 0.9 },
+        'could not determine a matching route',
+      ],
+      [{ type: 'refusal' }, 'declined to choose a route'],
+    ])('takes the error path for %j', async (answer, message) => {
+      decide(answer)
+      await expect(handler.execute(mockContext, mockRouterV2Block, inputs)).rejects.toThrow(message)
+    })
+
+    it('shows the decision model placeholders instead of secret values', async () => {
+      const secret = 'resolved-router-secret'
+      const registry = new ResolvedSecretTraceRegistry([
+        { name: 'SECRET', plaintext: secret, encryptedValue: 'encrypted-router-secret' },
+      ])
+      for (const path of [['context'], ['routes', '0', 'value']]) {
+        registry.recordResolvedAtInputPath('SECRET', secret, path)
+        registry.recordResolvedInputProjection(path, secret, '{{SECRET}}')
+      }
+      mockContext.resolvedSecretTraceRegistry = registry
+      decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
+      await handler.execute(mockContext, mockRouterV2Block, {
+        ...inputs,
+        context: secret,
+        routes: [{ ...inputs.routes[0], value: secret }],
+      })
+      expect(providerRequestBody().evaluation).toMatchObject({
+        state: '{{SECRET}}',
+        questions: { route: { criteria: { route_1: '{{SECRET}}' } } },
+      })
+    })
+
+    it('names the route limit instead of sending too many options', async () => {
+      const routes = Array.from({ length: 255 }, (_, index) => ({
+        id: `route-${index}`,
+        title: '',
+        value: 'Topic',
+      }))
+      await expect(
+        handler.execute(mockContext, mockRouterV2Block, { ...inputs, routes })
+      ).rejects.toThrow('up to 254 routes')
+      expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+    })
+
+    it('fails instead of sending a typed question to a saved chat fallback', async () => {
+      mockExecuteProviderRequest.mockRejectedValueOnce(new Error('overloaded'))
+      await expect(handler.execute(mockContext, mockRouterV2Block, inputs)).rejects.toThrow(
+        'overloaded'
+      )
+      expect(mockExecuteProviderRequest).toHaveBeenCalledTimes(1)
+    })
+  })
 })

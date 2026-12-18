@@ -96,10 +96,9 @@ npx sim-setup add chat
 npx sim-setup start
 ```
 
-Agent blocks also need access to a model provider. Configure provider keys in a
-workspace in the Sim UI, pass supported keys such as `OPENAI_API_KEY` or
-`ANTHROPIC_API_KEY` into the setup environment, or add deployment-wide model
-configuration later:
+Agent blocks also need access to a model provider. Save provider keys for a
+workspace under **Settings → BYOK** in Sim, or run them on AWS Bedrock with the
+deployment's own credentials:
 
 ```bash
 npx sim-setup add llm

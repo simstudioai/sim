@@ -376,11 +376,12 @@ try {
     'Search and Assistant preserve independent drafts across tabs and reloads',
     async () => {
       await page.goto(`${baseUrl.origin}${root}/search`)
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Search views' })
-          .getByRole('button', { name: 'Search', exact: true })
-      ).toHaveAttribute('aria-current', 'page')
+      const views = page.getByRole('navigation', { name: 'Search views' })
+      await expect(views.getByRole('button', { name: 'Assistant', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page'
+      )
+      await views.getByRole('button', { name: 'Search', exact: true }).click()
       const searchInput = page.getByRole('textbox', { name: 'Search your sources' })
       await searchInput.fill('Launch notes')
       await page

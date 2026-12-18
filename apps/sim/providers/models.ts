@@ -1272,6 +1272,19 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         releaseDate: '2026-09-22',
         speedOptimized: true,
       },
+      {
+        id: 'gpt-6-luna-decisions',
+        pricing: {
+          input: 0.1,
+          cachedInput: 0.01,
+          output: 0,
+          tiers: [{ aboveInputTokens: 272000, input: 0.2, cachedInput: 0.02, output: 0 }],
+          updatedAt: '2026-12-17',
+        },
+        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        contextWindow: 1050000,
+        releaseDate: '2026-10-06',
+      },
       // GPT-4.1 family
       {
         id: 'gpt-4.1',
@@ -2972,6 +2985,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         releaseDate: '2025-12-11',
         sunset: { status: 'deprecated', replacedBy: null },
       },
+      {
+        id: 'gemini-decision-2',
+        pricing: { input: 0.1, output: 0, updatedAt: '2026-12-17' },
+        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        contextWindow: 262144,
+        releaseDate: '2026-12-15',
+      },
     ],
   },
   vertex: {
@@ -3140,6 +3160,11 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         id: 'vertex/deep-research-pro-preview-12-2025',
         pricing: { updatedAt: '2026-06-11' },
         sunset: { status: 'deprecated', replacedBy: null },
+      },
+      {
+        mirrorOf: 'gemini-decision-2',
+        id: 'vertex/gemini-decision-2',
+        pricing: { updatedAt: '2026-12-17' },
       },
     ],
   },
@@ -7178,7 +7203,7 @@ export function getThinkingStreamVisibility(modelId: string): ThinkingStreamVisi
   return null
 }
 
-/** Models that consume native evaluation inputs in the Agent block. */
+/** Models that answer typed questions about a state in the Agent block, rather than chat. */
 export function getEvaluationModels(): string[] {
   return Object.values(PROVIDER_DEFINITIONS).flatMap((provider) =>
     provider.models.filter((model) => model.capabilities.evaluation).map((model) => model.id)

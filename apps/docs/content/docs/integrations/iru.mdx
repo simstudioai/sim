@@ -42,6 +42,30 @@ List devices in an Iru (formerly Kandji) tenant, optionally filtered by serial n
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `devices` | array | Devices on this page |
+|   ↳ `deviceId` | string | Iru device ID |
+|   ↳ `deviceName` | string | Device name |
+|   ↳ `model` | string | Hardware model |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `platform` | string | Mac, iPhone, iPad, AppleTV, Windows, or Android |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `lastCheckIn` | string | Last agent check-in time |
+|   ↳ `user` | json | Assigned directory user, or null when nobody is assigned |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|     ↳ `isArchived` | boolean | Whether the user is archived |
+|   ↳ `assetTag` | string | Asset tag |
+|   ↳ `blueprintId` | string | Assigned blueprint ID |
+|   ↳ `blueprintName` | string | Assigned blueprint name |
+|   ↳ `mdmEnabled` | boolean | Whether MDM is enabled |
+|   ↳ `agentInstalled` | boolean | Whether the Iru agent is installed |
+|   ↳ `agentVersion` | string | Iru agent version |
+|   ↳ `isMissing` | boolean | Whether the device is marked missing |
+|   ↳ `isRemoved` | boolean | Whether the device was removed from Iru |
+|   ↳ `firstEnrollment` | string | First enrollment time |
+|   ↳ `lastEnrollment` | string | Latest enrollment time |
+|   ↳ `lostModeStatus` | string | Lost Mode status \(iPhone and iPad only\) |
+|   ↳ `tags` | array | Tag names |
 | `count` | number | Number of devices on this page |
 | `hasMore` | boolean | Whether a full page came back, so more devices may follow at the next offset \(Iru returns no total\) |
 
@@ -64,6 +88,30 @@ Read the summary record of one Iru device: model, OS, user, blueprint, and tags.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `device` | json | Device record |
+|   ↳ `deviceId` | string | Iru device ID |
+|   ↳ `deviceName` | string | Device name |
+|   ↳ `model` | string | Hardware model |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `platform` | string | Mac, iPhone, iPad, AppleTV, Windows, or Android |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `lastCheckIn` | string | Last agent check-in time |
+|   ↳ `user` | json | Assigned directory user, or null when nobody is assigned |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|     ↳ `isArchived` | boolean | Whether the user is archived |
+|   ↳ `assetTag` | string | Asset tag |
+|   ↳ `blueprintId` | string | Assigned blueprint ID |
+|   ↳ `blueprintName` | string | Assigned blueprint name |
+|   ↳ `mdmEnabled` | boolean | Whether MDM is enabled |
+|   ↳ `agentInstalled` | boolean | Whether the Iru agent is installed |
+|   ↳ `agentVersion` | string | Iru agent version |
+|   ↳ `isMissing` | boolean | Whether the device is marked missing |
+|   ↳ `isRemoved` | boolean | Whether the device was removed from Iru |
+|   ↳ `firstEnrollment` | string | First enrollment time |
+|   ↳ `lastEnrollment` | string | Latest enrollment time |
+|   ↳ `lostModeStatus` | string | Lost Mode status \(iPhone and iPad only\) |
+|   ↳ `tags` | array | Tag names |
 
 </ReferenceDetails>
 
@@ -226,6 +274,30 @@ Change an Iru device's blueprint, assigned user, asset tag, or tags, or clear it
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `device` | json | Device record after the update |
+|   ↳ `deviceId` | string | Iru device ID |
+|   ↳ `deviceName` | string | Device name |
+|   ↳ `model` | string | Hardware model |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `platform` | string | Mac, iPhone, iPad, AppleTV, Windows, or Android |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `lastCheckIn` | string | Last agent check-in time |
+|   ↳ `user` | json | Assigned directory user, or null when nobody is assigned |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|     ↳ `isArchived` | boolean | Whether the user is archived |
+|   ↳ `assetTag` | string | Asset tag |
+|   ↳ `blueprintId` | string | Assigned blueprint ID |
+|   ↳ `blueprintName` | string | Assigned blueprint name |
+|   ↳ `mdmEnabled` | boolean | Whether MDM is enabled |
+|   ↳ `agentInstalled` | boolean | Whether the Iru agent is installed |
+|   ↳ `agentVersion` | string | Iru agent version |
+|   ↳ `isMissing` | boolean | Whether the device is marked missing |
+|   ↳ `isRemoved` | boolean | Whether the device was removed from Iru |
+|   ↳ `firstEnrollment` | string | First enrollment time |
+|   ↳ `lastEnrollment` | string | Latest enrollment time |
+|   ↳ `lostModeStatus` | string | Lost Mode status \(iPhone and iPad only\) |
+|   ↳ `tags` | array | Tag names |
 
 </ReferenceDetails>
 
@@ -581,6 +653,20 @@ List the users Iru imported from its directory integrations, optionally filtered
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `users` | array | Users on this page |
+|   ↳ `id` | string | User ID |
+|   ↳ `name` | string | User name |
+|   ↳ `email` | string | User email |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `active` | boolean | Whether the user is active |
+|   ↳ `archived` | boolean | Whether the user is archived |
+|   ↳ `deviceCount` | number | Number of devices assigned to the user |
+|   ↳ `createdAt` | string | When the user was created |
+|   ↳ `updatedAt` | string | When the user was last updated |
+|   ↳ `integration` | json | Directory integration the user comes from |
+|     ↳ `id` | string | Integration UUID |
+|     ↳ `name` | string | Integration name |
+|     ↳ `type` | string | Directory type, such as office365 |
 | `nextCursor` | string | Cursor for the next page, or null on the last page |
 
 </ReferenceDetails>
@@ -602,6 +688,20 @@ Read one Iru directory user, including how many devices are assigned to them.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | json | Directory user |
+|   ↳ `id` | string | User ID |
+|   ↳ `name` | string | User name |
+|   ↳ `email` | string | User email |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `active` | boolean | Whether the user is active |
+|   ↳ `archived` | boolean | Whether the user is archived |
+|   ↳ `deviceCount` | number | Number of devices assigned to the user |
+|   ↳ `createdAt` | string | When the user was created |
+|   ↳ `updatedAt` | string | When the user was last updated |
+|   ↳ `integration` | json | Directory integration the user comes from |
+|     ↳ `id` | string | Integration UUID |
+|     ↳ `name` | string | Integration name |
+|     ↳ `type` | string | Directory type, such as office365 |
 
 </ReferenceDetails>
 
@@ -624,6 +724,11 @@ List the blueprints in an Iru tenant with their device counts, optionally filter
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `blueprints` | array | Blueprints on this page \(enrollment codes are left out\) |
+|   ↳ `id` | string | Blueprint ID |
+|   ↳ `name` | string | Blueprint name |
+|   ↳ `description` | string | Blueprint description |
+|   ↳ `type` | string | Blueprint type: classic or map |
+|   ↳ `deviceCount` | number | Number of devices on the blueprint |
 | `count` | number | Total matching blueprints |
 | `hasMore` | boolean | Whether more blueprints follow this page |
 

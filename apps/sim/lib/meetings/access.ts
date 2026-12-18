@@ -125,3 +125,12 @@ export function transcriptUnavailable({
   const unshared = policy.transcriptSharing ? sql`false` : ne(meeting.ownerUserId, userId)
   return sql`CASE WHEN ${isNotNull(meeting.importSource)} THEN 'imported' WHEN ${expired} THEN 'retention' WHEN ${unshared} THEN 'sharing_off' END`
 }
+
+/** The organization whose rules decide who reaches a meeting. Knowing it grants nothing. */
+export async function findMeetingOrganizationId(meetingId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ organizationId: meeting.organizationId })
+    .from(meeting)
+    .where(eq(meeting.id, meetingId))
+  return row?.organizationId ?? null
+}

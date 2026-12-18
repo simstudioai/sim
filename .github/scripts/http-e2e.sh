@@ -3,7 +3,7 @@
 # CI groups, which reuse the production build from `e2e-build`.
 # The job extracts it into apps/sim/.next before running these suites.
 #
-# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes>   (run from apps/sim)
+# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|mobile|public-routes>   (run from apps/sim)
 #
 # The job provides DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY and a Redis on 127.0.0.1:6379
 # (Redis is required, so every app and realtime server gets REDIS_URL); each group sets the rest of
@@ -21,14 +21,14 @@
 # telemetry flush runs detached and still writes .next/dev).
 set -euo pipefail
 
-group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes>}
+group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|mobile|public-routes>}
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
 # install them while it waits for the production build rather than after it.
 case "$group" in
   scim) group_browsers=(chromium) ;;
-  assistant-actions|organization-search|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
+  assistant-actions|organization-search|workflow-code-ui|sign-in-lockout) group_browsers=(--only-shell chromium) ;;
   browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
   markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
   markdown-viewer-chromium) group_browsers=(--only-shell chromium) ;;
@@ -295,7 +295,7 @@ case "$group" in
         ASSISTANT_ACTIONS_E2E_REPORT_PATH="$report_dir/assistant-actions-ui-report.json" \
           bun --no-env-file scripts/test-assistant-actions-e2e.ts
         ;;
-      # The 500,000-identity import uploads 700 parts in order, so it runs beside the browser
+      # The 500,000-identity import uploads 300 parts in order, so it runs beside the browser
       # suite rather than ahead of it.
       search-permissions)
         GITLAB_CSV_E2E_BASE_URL="$local_app_url" \
@@ -386,6 +386,19 @@ JS
     WORKFLOW_CODE_UI_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
     WORKFLOW_CODE_UI_E2E_REPORT_PATH="$report_dir/workflow-code-ui-report.json" \
       bun run test:workflow-code-ui:e2e
+    ;;
+
+  # The production build, so Better Auth's own sign-in limiter is on as it is for users.
+  sign-in-lockout)
+    app_server=start
+    export NEXT_PUBLIC_FORCE_HOSTED=false
+    start_browser_install sign-in-lockout "${group_browsers[@]}"
+    start_app sign-in-lockout 3030 'sign-in lockout' record-http-status
+    wait_for_browsers
+    SIGN_IN_LOCKOUT_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
+    SIGN_IN_LOCKOUT_E2E_DATABASE_URL="$DATABASE_URL" \
+    SIGN_IN_LOCKOUT_E2E_REPORT_PATH="$report_dir/sign-in-lockout-ui-report.json" \
+      bun run test:sign-in-lockout:e2e
     ;;
 
   # MOBILE_E2E_BROWSER (chromium or webkit) narrows the job to one browser; unset runs both.

@@ -23,6 +23,8 @@ interface WorkspaceBudgetModalProps {
   onOpenChange: (open: boolean) => void
   organizationId: string
   workspaceId: string
+  /** Names the workspace in the title, for a page that lists several. */
+  workspaceName?: string
   /** False for a member or retired workspace, which can only have an old budget removed. */
   teamWorkspace: boolean
 }
@@ -36,6 +38,7 @@ export function WorkspaceBudgetModal({
   onOpenChange,
   organizationId,
   workspaceId,
+  workspaceName,
   teamWorkspace,
 }: WorkspaceBudgetModalProps) {
   /** Owned here so an in-flight save locks every exit, not only Cancel. */
@@ -45,14 +48,16 @@ export function WorkspaceBudgetModal({
     updateBudget.reset()
   }
 
+  const title = workspaceName ? `Monthly budget for ${workspaceName}` : 'Monthly budget'
+
   return (
     <ChipModal
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
       dismissDisabled={updateBudget.isPending}
-      srTitle='Monthly budget'
+      srTitle={title}
     >
-      <ChipModalHeader onClose={close}>Monthly budget</ChipModalHeader>
+      <ChipModalHeader onClose={close}>{title}</ChipModalHeader>
       {open && (
         <WorkspaceBudgetContent
           organizationId={organizationId}
@@ -146,7 +151,8 @@ function WorkspaceBudgetForm({
   const trimmed = draft.trim()
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
   const isValid =
-    trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
+    trimmed === '' ||
+    (parsedLimit !== null && Number.isSafeInteger(parsedLimit) && parsedLimit >= 0)
   const isDirty = edited && parsedLimit !== (savedLimit ?? null)
   const changedUnderneath = !isLoading && savedLimit !== seededLimit
   const isSaving = updateBudget.isPending

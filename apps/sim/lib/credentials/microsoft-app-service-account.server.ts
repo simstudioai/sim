@@ -18,7 +18,7 @@ import { z } from 'zod'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { getDeploymentMicrosoftCloud, readAadstsCode } from '@/lib/credentials/microsoft-endpoints'
 import { parseServiceAccountConfig } from '@/lib/credentials/service-account-config'
 import {
@@ -897,8 +897,7 @@ async function mintMicrosoftAppToken(
 
   // Concurrent block runs share one mint, so it is not tied to any one caller's signal.
   return coalesceLocally(`microsoft-app:${cacheKey}`, async () => {
-    const { decrypted } = await decryptSecret(stored.encryptedKey)
-    const { config } = storedSecretSchema.parse(JSON.parse(decrypted))
+    const { config } = storedSecretSchema.parse(await decryptSecretJson(stored.encryptedKey))
     const { resource, instanceUrl } = audience.select(config)
     let token: EntraToken
     try {

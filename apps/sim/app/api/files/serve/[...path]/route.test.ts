@@ -30,10 +30,6 @@ import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
-import {
-  workspaceFileManagerMock,
-  workspaceFileManagerMockFns,
-} from '@sim/testing/mocks/workspace-file-manager.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
@@ -111,8 +107,6 @@ vi.mock('@/lib/execution/sandbox/run-task', () => ({
     ),
 }))
 
-vi.mock('@/lib/uploads/contexts/workspace/file-manager', () => workspaceFileManagerMock)
-
 vi.mock('@/lib/workspace-files/api', () => ({
   internalWorkspaceFileServeAuth: { authenticate: mockAuthenticateWorkspaceFile },
 }))
@@ -148,10 +142,9 @@ vi.mock('@/app/api/files/utils', async (importOriginal) => ({
 
 import { GET } from '@/app/api/files/serve/[...path]/route'
 
-const mockResolveStoredFileContext = uploadsMetadataMockFns.mockResolveStoredFileContext
+const mockResolveStoredFileOwner = uploadsMetadataMockFns.mockResolveStoredFileOwner
 const mockVerifyFileAccess = filesAuthorizationMockFns.mockVerifyFileAccess
 const mockInferContextFromKey = fileUtilsMockFns.mockInferContextFromKey
-const mockParseWorkspaceFileKey = workspaceFileManagerMockFns.mockParseWorkspaceFileKey
 const mockDownloadCopilotFile = uploadsMockFns.mockDownloadCopilotFile
 const mockIsUsingCloudStorage = uploadsMockFns.mockIsUsingCloudStorage
 
@@ -173,8 +166,10 @@ describe('File Serve API Route', () => {
     // attachment carry; only the stored binding tells them apart, so the default
     // here is the attachment and the workspace cases opt in explicitly.
     mockInferContextFromKey.mockReturnValue('workspace')
-    mockResolveStoredFileContext.mockResolvedValue('mothership')
-    mockParseWorkspaceFileKey.mockReturnValue(undefined)
+    mockResolveStoredFileOwner.mockResolvedValue({
+      context: 'mothership',
+      workspaceId: undefined,
+    })
     mockAuthenticateWorkspaceFile.mockResolvedValue(
       createSessionPrincipal({ userId: 'test-user-id' })
     )
@@ -225,7 +220,10 @@ describe('File Serve API Route', () => {
   })
 
   it('requires authentication for execution downloads before reading bytes', async () => {
-    mockResolveStoredFileContext.mockResolvedValue('execution')
+    mockResolveStoredFileOwner.mockResolvedValue({
+      context: 'execution',
+      workspaceId: undefined,
+    })
     hybridAuthMockFns.mockCheckSessionOrInternalAuth.mockResolvedValue({
       success: false,
       error: 'Unauthorized',
@@ -244,7 +242,10 @@ describe('File Serve API Route', () => {
 
   it('bounds every buffered read at the shared transfer ceiling', async () => {
     mockIsUsingCloudStorage.mockReturnValue(true)
-    mockResolveStoredFileContext.mockResolvedValue('copilot')
+    mockResolveStoredFileOwner.mockResolvedValue({
+      context: 'copilot',
+      workspaceId: undefined,
+    })
     mockInferContextFromKey.mockReturnValue('copilot')
     mockDownloadCopilotFile.mockResolvedValue(Buffer.from('bytes'))
 
@@ -331,8 +332,10 @@ describe('File Serve API Route', () => {
       dependsOnReferencedFiles: boolean,
       method: 'GET' | 'HEAD' = 'GET'
     ) {
-      mockResolveStoredFileContext.mockResolvedValue('workspace')
-      mockParseWorkspaceFileKey.mockReturnValue('test-workspace-id')
+      mockResolveStoredFileOwner.mockResolvedValue({
+        context: 'workspace',
+        workspaceId: 'test-workspace-id',
+      })
       mockAuthenticateWorkspaceFile.mockResolvedValue(principal)
       fileUtilsServerMockFns.mockDownloadServableFileFromStorage.mockResolvedValue({
         buffer: Buffer.from('compiled'),
@@ -390,8 +393,10 @@ describe('File Serve API Route', () => {
       headers: Record<string, string> = {},
       query = ''
     ) {
-      mockResolveStoredFileContext.mockResolvedValue('workspace')
-      mockParseWorkspaceFileKey.mockReturnValue('test-workspace-id')
+      mockResolveStoredFileOwner.mockResolvedValue({
+        context: 'workspace',
+        workspaceId: 'test-workspace-id',
+      })
       mockAuthenticateWorkspaceFile.mockResolvedValue(principal)
       mockReadWorkspaceFileRecordByKey.mockResolvedValue({ file })
       const segments = file.key.split('/')

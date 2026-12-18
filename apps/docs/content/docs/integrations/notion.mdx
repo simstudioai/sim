@@ -46,12 +46,12 @@ Read content from a Notion page
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `content` | string | Page content in markdown format |
 | `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
+| `title` | string | Page title |
 | `url` | string | Notion page URL |
 | `created_time` | string | ISO 8601 creation timestamp |
 | `last_edited_time` | string | ISO 8601 last edit timestamp |
-| `content` | string | Page content in markdown format |
-| `title` | string | Page title |
 
 </ReferenceDetails>
 
@@ -73,11 +73,11 @@ Read database information and structure from Notion
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `id` | string | Database UUID |
+| `title` | string | Database title |
 | `url` | string | Notion database URL |
 | `created_time` | string | ISO 8601 creation timestamp |
 | `last_edited_time` | string | ISO 8601 last edit timestamp |
 | `properties` | object | Database properties schema |
-| `title` | string | Database title |
 
 </ReferenceDetails>
 
@@ -121,10 +121,10 @@ Create a new page in Notion
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `id` | string | Page UUID |
+| `title` | string | Page title |
 | `url` | string | Notion page URL |
 | `created_time` | string | ISO 8601 creation timestamp |
 | `last_edited_time` | string | ISO 8601 last edit timestamp |
-| `title` | string | Page title |
 
 </ReferenceDetails>
 
@@ -146,9 +146,9 @@ Update properties of a Notion page
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `id` | string | Page UUID |
+| `title` | string | Page title |
 | `url` | string | Notion page URL |
 | `last_edited_time` | string | ISO 8601 last edit timestamp |
-| `title` | string | Page title |
 
 </ReferenceDetails>
 
@@ -291,10 +291,10 @@ Create a new database in Notion with custom properties
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `id` | string | Database UUID |
+| `title` | string | Database title |
 | `url` | string | Notion database URL |
 | `created_time` | string | ISO 8601 creation timestamp |
 | `properties` | object | Database properties schema |
-| `title` | string | Database title |
 
 </ReferenceDetails>
 
@@ -318,9 +318,9 @@ Add a new row to a Notion database with specified properties
 | --------- | ---- | ----------- |
 | `id` | string | Page UUID |
 | `url` | string | Notion page URL |
+| `title` | string | Row title |
 | `created_time` | string | ISO 8601 creation timestamp |
 | `last_edited_time` | string | ISO 8601 last edit timestamp |
-| `title` | string | Row title |
 
 </ReferenceDetails>
 

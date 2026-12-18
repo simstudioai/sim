@@ -122,8 +122,10 @@ async function readLogsWithDatabase(
   })()
 
   const dir = sortOrder === 'asc' ? asc : desc
-  const nullsLast = sql`NULLS LAST`
-  const orderByClause = (expr: SQL): SQL => sql`${dir(expr)} ${nullsLast}`
+  // `started_at` is never null, and only its plain order lets a list of one workflow's runs read its
+  // newest page from `workflow_execution_logs_workflow_started_at_idx`.
+  const orderByClause = (expr: SQL): SQL =>
+    sortBy === 'date' ? dir(expr) : sql`${dir(expr)} NULLS LAST`
 
   const buildCursorCondition = (sortExpr: unknown, idCol: unknown): SQL | undefined =>
     buildLogSortCursorCondition(cursor, sortExpr, idCol, sortOrder)

@@ -3,10 +3,11 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { describe, expect, it, vi } from 'vitest'
 import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { searchCalendar, searchDrive, searchGmail } from '@/lib/sim-search/live/google'
+import { NATIVE_SEARCH_REQUEST_BUDGET } from '@/lib/sim-search/live/http'
 import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 import { filtersByPerson } from '@/lib/sim-search/live/providers'
 import { searchSlack } from '@/lib/sim-search/live/slack'
-import type { NativeClient } from '@/lib/sim-search/live/types'
+import type { NativeClient, NativeSearchInput } from '@/lib/sim-search/live/types'
 
 function client() {
   return {
@@ -60,6 +61,111 @@ describe('native search endpoints', () => {
     ])
     expect(new Set(result.documents.map((item) => item.dedupeKey)).size).toBe(1)
     expect(api.json.mock.calls[1][0]).toContain('member%40example.com')
+  })
+  describe('Calendar, which requires every word of a search', () => {
+    /** Two calendars searched the way Calendar does, plus the searches each one received. */
+    async function ask(query: string, titles: string[], extra: Partial<NativeSearchInput> = {}) {
+      const api = client()
+      const searches: string[] = []
+      api.json.mockImplementation(async (path, options) => {
+        if (path.endsWith('/calendarList'))
+          return { items: [{ id: 'me@example.com', primary: true }, { id: 'team@example.com' }] }
+        const q = String(options?.query?.q ?? '')
+        if (!path.includes('me%40example.com')) return { items: [] }
+        searches.push(q)
+        const words = q.toLowerCase().split(/\s+/)
+        return {
+          items: titles
+            .filter((title) => words.every((word) => title.toLowerCase().split(' ').includes(word)))
+            .map((summary, index) => ({
+              id: `e${index}`,
+              summary,
+              start: { dateTime: '2026-09-24T09:00:00Z' },
+            })),
+        }
+      })
+      const { documents } = await searchCalendar(api, { ...input, query, ...extra })
+      return { found: documents.map(({ title }) => title), searches }
+    }
+    it('finds a meeting named in a question once the question words are left out', async () => {
+      expect(await ask('when is the launch review', ['Launch review', 'Budget'])).toEqual({
+        found: ['Launch review'],
+        searches: ['when is the launch review', 'launch review'],
+      })
+    })
+    it('keeps a search that finds something exactly as it is', async () => {
+      expect(await ask('on call', ['On call', 'Sales call'])).toEqual({
+        found: ['On call'],
+        searches: ['on call'],
+      })
+    })
+    it('looks again within the request budget of one search, whatever the calendar count', async () => {
+      const api = client()
+      api.json.mockImplementation(async (path) =>
+        path.endsWith('/calendarList')
+          ? { items: Array.from({ length: 20 }, (_, index) => ({ id: `c${index}@example.com` })) }
+          : { items: [] }
+      )
+      const page = await searchCalendar(api, { ...input, query: 'when is the launch' })
+      expect(api.json.mock.calls.length).toBeGreaterThan(21)
+      /** Each calendar searched again may then need its own policy check. */
+      const again = api.json.mock.calls.length - 21
+      expect(21 + again * 2).toBeLessThanOrEqual(NATIVE_SEARCH_REQUEST_BUDGET)
+      expect(page).toMatchObject({ documents: [], partial: false })
+    })
+    it('says the search is incomplete when looking again fails', async () => {
+      const api = client()
+      api.json.mockImplementation(async (path, options) => {
+        if (path.endsWith('/calendarList'))
+          return { items: [{ id: 'me@example.com', primary: true }] }
+        if (options?.query?.q === 'launch') throw new Error('Calendar stopped answering')
+        return { items: [] }
+      })
+      const page = await searchCalendar(api, { ...input, query: 'when is the launch' })
+      expect(page).toMatchObject({ documents: [], partial: true })
+    })
+    it('looks again when the only match is a meeting the person declined', async () => {
+      const api = client()
+      const event = (summary: string, responseStatus: string) => ({
+        id: summary,
+        summary,
+        attendees: [{ email: 'me@example.com', responseStatus }],
+      })
+      api.json.mockImplementation(async (path, options) => {
+        if (path.endsWith('/primary')) return { id: 'me@example.com' }
+        if (path.endsWith('/calendarList'))
+          return { items: [{ id: 'me@example.com', primary: true }] }
+        return options?.query?.q === 'launch'
+          ? { items: [event('Launch', 'accepted')] }
+          : { items: [event('When is the launch', 'declined')] }
+      })
+      const query = 'when is the launch'
+      const { documents } = await searchCalendar(api, { ...input, query, involving: 'me' })
+      expect(documents.map(({ title }) => title)).toEqual(['Launch'])
+    })
+    it('offers no cursor for words the caller never sent', async () => {
+      const api = client()
+      api.json.mockImplementation(async (path, options) => {
+        if (path.endsWith('/primary')) return { id: 'me@example.com' }
+        if (path.endsWith('/calendarList'))
+          return { items: [{ id: 'me@example.com', primary: true }] }
+        return options?.query?.q === 'launch'
+          ? {
+              items: [{ id: 'e', summary: 'Launch', organizer: { email: 'me@example.com' } }],
+              nextPageToken: 'launch-page-2',
+            }
+          : { items: [] }
+      })
+      const query = 'when is the launch'
+      const page = await searchCalendar(api, { ...input, query, involving: 'me' })
+      expect(page.documents).toHaveLength(1)
+      expect(page).toMatchObject({ hasMore: true, nextCursor: undefined })
+    })
+    it('does not repeat a search that has no question words, or one written natively', async () => {
+      expect((await ask('launch review', ['Budget'])).searches).toEqual(['launch review'])
+      const native = { provider: 'google_calendar', query: 'when is the launch' } as const
+      expect((await ask('launch', ['Launch'], { native })).searches).toEqual(['when is the launch'])
+    })
   })
   it('interleaves GitHub kinds before batches so one kind cannot crowd out another', async () => {
     const api = client()

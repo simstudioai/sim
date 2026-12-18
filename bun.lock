@@ -882,6 +882,7 @@
       "dependencies": {
         "@sim/auth": "workspace:*",
         "@sim/deployment-config": "workspace:*",
+        "@sim/security": "workspace:*",
         "@sim/utils": "workspace:*",
       },
       "devDependencies": {
@@ -1046,6 +1047,7 @@
     "@better-auth/oauth-provider@1.6.27": "patches/@better-auth%2Foauth-provider@1.6.27.patch",
     "drizzle-kit@0.31.11": "patches/drizzle-kit@0.31.11.patch",
     "next@16.4.5": "patches/next@16.4.5.patch",
+    "docx-preview@0.4.1": "patches/docx-preview@0.4.1.patch",
   },
   "overrides": {
     "@ai-sdk/provider-utils": "3.0.28",

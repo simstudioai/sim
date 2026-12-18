@@ -3655,6 +3655,41 @@
       "when": 1797475110763,
       "tag": "0522_source_import",
       "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1797522417924,
+      "tag": "0523_meeting_doc_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1797527611080,
+      "tag": "0524_meeting_title_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 525,
+      "version": "7",
+      "when": 1797538230089,
+      "tag": "0525_workflow_log_list_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1797540151892,
+      "tag": "0526_retained_file_version_owner_move",
+      "breakpoints": true
+    },
+    {
+      "idx": 527,
+      "version": "7",
+      "when": 1797542873525,
+      "tag": "0527_people_directory_changes",
+      "breakpoints": true
     }
   ]
 }

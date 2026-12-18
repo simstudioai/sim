@@ -108,7 +108,7 @@ export function InviteModal({
   }
 
   const { data: session } = useSession()
-  const { billingEnabled } = useDeploymentShape()
+  const { billingEnabled, emailConfigured = true } = useDeploymentShape()
   const isOrganizationInvite = Boolean(organizationId)
   const organizationOnly = isOrganizationInvite && !workspaceId
 
@@ -239,7 +239,7 @@ export function InviteModal({
           }
           if (result.successful.length > 0) {
             parts.push(
-              `${result.successful.length} invite${result.successful.length === 1 ? '' : 's'} sent`
+              `${result.successful.length} invite${result.successful.length === 1 ? '' : 's'} ${emailConfigured ? 'sent' : 'created'}`
             )
           }
           if (result.requested.length > 0) {
@@ -247,6 +247,13 @@ export function InviteModal({
           }
           if (parts.length > 0) {
             toast.success(parts.join(' · '))
+          }
+          if (result.successful.length > 0 && !emailConfigured) {
+            toast.warning("Email isn't set up, so no invite was sent", {
+              description: organizationOnly
+                ? 'Ask your server admin to set up email.'
+                : 'Copy the invite link from Teammates and share it.',
+            })
           }
 
           if (result.failed.length > 0) {

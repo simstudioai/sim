@@ -1,6 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { FILE_DOC_TIMEOUTS } from '@sim/realtime-protocol/file-doc'
-import { type FileDocTarget, fileDocOwnerWireFields } from '@sim/realtime-protocol/file-doc-target'
+import {
+  type FileDocOwner,
+  type FileDocTarget,
+  fileDocOwnerWireFields,
+} from '@sim/realtime-protocol/file-doc-target'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { FolderResourceType } from '@/lib/api/contracts/folders'
 import { env } from '@/lib/core/config/env'
@@ -206,6 +210,14 @@ interface LiveFileDocMergeResponse {
 }
 
 /**
+ * Names the owner to the relay. Only a workspace's documents may leave it out: the relay reads an
+ * address without one as a workspace file's, so any other owner must always be sent.
+ */
+function liveDocOwnerFields(owner: FileDocOwner) {
+  return owner.entityType === 'workspace' ? {} : fileDocOwnerWireFields(owner)
+}
+
+/**
  * Applies one durable file version to the live collaboration document and surfaces delivery
  * failures to callers that own a retry policy, such as the transactional outbox.
  */
@@ -223,7 +235,7 @@ export async function applyEditToLiveFileDoc(
       fileId: target.fileId,
       markdown,
       version: order.version,
-      ...(target.owner.entityType === 'project' ? fileDocOwnerWireFields(target.owner) : {}),
+      ...liveDocOwnerFields(target.owner),
     }),
     signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
   })
@@ -264,7 +276,7 @@ export async function invalidateLiveFileDoc(
     body: JSON.stringify({
       fileId: target.fileId,
       version,
-      ...(target.owner.entityType === 'project' ? fileDocOwnerWireFields(target.owner) : {}),
+      ...liveDocOwnerFields(target.owner),
     }),
     signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
   })
@@ -288,7 +300,7 @@ export async function retireLiveFileDoc(
       fileId: target.fileId,
       retiredDocId: target.retiredDocId,
       replacementDocId: target.replacementDocId,
-      ...(target.owner.entityType === 'project' ? fileDocOwnerWireFields(target.owner) : {}),
+      ...liveDocOwnerFields(target.owner),
     }),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })

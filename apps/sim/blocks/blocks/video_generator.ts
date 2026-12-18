@@ -417,7 +417,7 @@ export const VideoGeneratorBlock: BlockConfig = {
   authMode: AuthMode.ApiKey,
   longDescription:
     'Generate high-quality videos from text prompts using leading AI providers. Supports multiple models, aspect ratios, resolutions, and provider-specific features like world consistency, camera controls, and audio generation.',
-  docsLink: 'https://docs.sim.ai/integrations/video-generator',
+  docsLink: 'https://docs.sim.ai/integrations/video_generator',
   category: 'blocks',
   integrationType: IntegrationType.AI,
   bgColor: '#181C1E',
@@ -2041,7 +2041,14 @@ export const VideoGeneratorV3Block: BlockConfig = {
   ),
   tools: {
     ...VideoGeneratorV2Block.tools,
-    access: [...VideoGeneratorV2Block.tools.access, 'video_higgsfield'],
+    access: [
+      'video_runway',
+      'video_veo',
+      'video_luma',
+      'video_minimax',
+      'video_falai',
+      'video_higgsfield',
+    ],
     config: {
       tool: (params) =>
         params.provider === 'higgsfield'

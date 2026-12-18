@@ -519,7 +519,7 @@ export const config = {
     // workspace source apply or plan are left out: running the proxy makes Next buffer the body,
     // cutting it off at its 10 MB proxy limit, and those bodies are whole files, document
     // snapshots or a workspace's source (each route caps its own body).
-    '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/project-file-doc/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
+    '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/(?:project-file-doc|meeting-doc)/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
     // Static public assets; Next's image optimizer fetches them without a User-Agent.
     '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|landing/|static/|favicon/|robots.txt).*)',
   ],

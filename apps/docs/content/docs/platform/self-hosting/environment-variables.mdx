@@ -35,14 +35,17 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 | `INTERNAL_API_BASE_URL` | Internal URL for server-side self-calls, such as `http://sim-app.simstudio.svc.cluster.local:3000`. Defaults to the public base URL |
 | `SOCKET_SERVER_URL` | Internal URL the app uses to reach realtime. Compose sets `http://realtime:3002` and Helm sets the realtime Service |
 | `INTERNAL_JWT_SECRET` | Separate signing key for the app's internal tokens, at least 32 characters. Falls back to `INTERNAL_API_SECRET` |
-| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` writes `INFO` |
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` sets `INFO`, and so does the Helm chart unless you use `app.secrets.existingSecret` |
 | `SIM_MCP_URL` | Public URL of the [Sim MCP server](/mcp/overview) when you serve it on its own host, such as `https://mcp.example.com/mcp`. Point that host at the app; Sim serves only the MCP endpoint and its OAuth metadata there, and stops serving `/api/mcp` on the app host so clients use one URL. Defaults to `<NEXT_PUBLIC_APP_URL>/api/mcp` |
 | `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` | `true` makes Sim identify itself to MCP OAuth servers that support it with a client ID metadata document, instead of registering a new client at each server. The server reads `<NEXT_PUBLIC_APP_URL>/api/mcp/oauth/client-metadata`, so turn it on only when that HTTPS URL is reachable from the internet. Off by default, and no effect while the app URL is not HTTPS. See [MCP client registration](/agents/mcp#oauth-client-registration) |
+| `ENCRYPT_WORKFLOW_SECRETS` | `false` stops sealing secrets typed into workflow fields and webhook configs on write and during `migrate`. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing) |
 | `ENCRYPT_ACCOUNT_TOKENS` | `false` stops sealing connected-account OAuth tokens on write and during `migrate`. See [Account token sealing](/platform/self-hosting/security#account-token-sealing) |
 | `DATABASE_REPLICA_URL` | Read-replica connection string for log listing, audit logs, and dashboard aggregations. Falls back to the primary |
 | `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload: `WEB` (the app's main pool), `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, or `AUTH` inside the app, and `REALTIME` for realtime. Each falls back to `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
 
 ## AI providers
+
+Agent blocks run on provider keys a workspace **Admin** saves under **Settings → BYOK**, or on a key entered in the block. Of the keys below, they use only the Together AI, Fireworks AI, and Baseten ones and the model servers. The OpenAI, Gemini, Mistral, and Cohere keys serve knowledge bases and other built-in AI features. To run Agent blocks on the deployment's own credentials, use [Amazon Bedrock](#aws-bedrock) or Azure.
 
 | Variable | Provider |
 |----------|----------|
