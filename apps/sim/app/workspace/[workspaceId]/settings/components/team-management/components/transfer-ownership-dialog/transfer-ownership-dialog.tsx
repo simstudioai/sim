@@ -206,7 +206,7 @@ export function TransferOwnershipDialog({
             />
 
             <div className='max-h-[280px] overflow-y-auto rounded-md border border-[var(--border-1)]'>
-              {searched.isError && !searched.isFetchNextPageError ? (
+              {searched.isLoadingError ? (
                 <SettingsQueryErrorState
                   error={searched.error}
                   fallback='Could not load members'
