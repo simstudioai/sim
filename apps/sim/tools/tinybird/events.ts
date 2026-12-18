@@ -1,4 +1,3 @@
-import { gzipSync } from 'zlib'
 import { createLogger } from '@sim/logger'
 import { TINYBIRD_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { TinybirdEventsParams, TinybirdEventsResponse } from '@/tools/tinybird/types'
@@ -86,10 +85,6 @@ export const eventsTool: ToolConfig<TinybirdEventsParams, TinybirdEventsResponse
         Authorization: `Bearer ${params.token.trim()}`,
       }
 
-      if (params.compression === 'gzip') {
-        headers['Content-Encoding'] = 'gzip'
-      }
-
       if (params.format === 'json') {
         headers['Content-Type'] = 'application/json'
       } else {
@@ -98,13 +93,8 @@ export const eventsTool: ToolConfig<TinybirdEventsParams, TinybirdEventsResponse
 
       return headers
     },
-    body: (params) => {
-      const data = params.data
-      if (params.compression === 'gzip') {
-        return gzipSync(Buffer.from(data, 'utf-8'))
-      }
-      return data
-    },
+    body: (params) => params.data,
+    bodyEncoding: (params) => (params.compression === 'gzip' ? 'gzip' : undefined),
   },
 
   transformResponse: async (response: Response) => {
