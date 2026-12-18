@@ -88,8 +88,10 @@ export interface AccessRequestKindResolver {
     target: StoredAccessRequestTarget
   ): Promise<PreparedAccessRequestReview>
   /**
-   * Locks taken first in a resolve's apply, ahead of the organization mutation lock: those the
-   * platform orders before it, and the rows a kind must hold before the workspace row.
+   * Locks taken first in a resolve's apply, before the use case takes the organization mutation
+   * lock: those the platform orders before that lock, and the rows a kind must hold before the
+   * workspace row. Member rows rank after the organization mutation lock, so a kind that locks
+   * them here takes that lock itself first, as `lockApproverAndRequester` does.
    */
   lock?(
     executor: DbTransaction,
