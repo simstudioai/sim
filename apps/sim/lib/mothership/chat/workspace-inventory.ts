@@ -5,12 +5,14 @@ import { listWorkspaceCredentials } from '@/lib/credentials/application/list-wor
 import { listWorkspaceCustomToolsUseCase } from '@/lib/custom-tools/application/use-cases'
 import { listKnowledgeBases } from '@/lib/knowledge/application/knowledge-bases'
 import { listMcpServersUseCase } from '@/lib/mcp/application/use-cases'
+import { readOrganizationName } from '@/lib/mothership/chat/organization-name'
 import type { WorkspaceInventory } from '@/lib/mothership/generated/protocol'
 import { listSecretsUseCase } from '@/lib/secrets/application/use-cases'
 import { listSkillsUseCase } from '@/lib/skills/application/use-cases'
 import { listTablesUseCase } from '@/lib/table/application/tables'
 import { listWorkflows } from '@/lib/workflows/application/list-workflows'
 import { queryWorkspaceFilePage } from '@/lib/workspace-files/application/list-workspace-files'
+import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { readWorkspaceIdentity } from '@/lib/workspaces/application/update-workspace'
 
 const logger = createLogger('WorkspaceInventory')
@@ -20,11 +22,11 @@ const WORLD_LIMIT = 100
 const FILE_LIMIT = 150
 
 /**
- * The workspace's name and what exists in it, by name and id, packed with every chat request so
- * the agent knows where it works and orients without a round of listings per world. Skills also
- * carry their description: the agent picks one from that catalog and loads its body with
- * `skills get <id>`. Same use cases, same principal, same authorization as the v2 listings the
- * agent would otherwise call one by one.
+ * The workspace's name, its organization's, and what exists in it, by name and id, packed with
+ * every chat request so the agent knows where it works and orients without a round of listings per
+ * world. Skills also carry their description: the agent picks one from that catalog and loads its
+ * body with `skills get <id>`. Same use cases, same principal, same authorization as the v2
+ * listings the agent would otherwise call one by one.
  *
  * Each world is read independently: a world that fails to list is left empty and
  * logged rather than failing the turn — the inventory is orientation, the CLI is truth.
@@ -51,6 +53,7 @@ export async function buildWorkspaceInventory(
 
   const [
     workspaceName,
+    organizationName,
     workflows,
     tables,
     knowledgeBases,
@@ -64,6 +67,16 @@ export async function buildWorkspaceInventory(
     world<string | undefined>(
       'identity',
       async () => (await readWorkspaceIdentity.execute({ principal, input: { workspaceId } })).name,
+      undefined
+    ),
+    world<string | undefined>(
+      'organization',
+      async () => {
+        const context = await resolveActiveWorkspaceApplicationContext(workspaceId)
+        return context.workspaceOrganizationId
+          ? readOrganizationName(principal, context.workspaceOrganizationId)
+          : undefined
+      },
       undefined
     ),
     world('workflows', async () => {
@@ -172,6 +185,7 @@ export async function buildWorkspaceInventory(
 
   return {
     workspaceName,
+    organizationName,
     workflows,
     tables,
     knowledgeBases,

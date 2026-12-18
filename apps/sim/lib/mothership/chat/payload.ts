@@ -4,6 +4,7 @@ import type { DesktopPlatform } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { isPermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
 import { toError } from '@sim/utils/errors'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import { LRUCache } from 'lru-cache'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
@@ -28,9 +29,11 @@ import {
   isAssistantIntegrationParameter,
   isAssistantIntegrationTool,
 } from '@/lib/mothership/assistant/tool-policy'
+import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { getBlockVisibilityForCopilot } from '@/lib/mothership/block-visibility'
 import type { AssistantImageContent } from '@/lib/mothership/chat/assistant-images'
 import { ASSISTANT_CONTEXT_KINDS } from '@/lib/mothership/chat/context-limits'
+import { readOrganizationName } from '@/lib/mothership/chat/organization-name'
 import { buildUploadedFileContext } from '@/lib/mothership/chat/upload-context'
 import { buildWorkspaceInventory } from '@/lib/mothership/chat/workspace-inventory'
 import { computeEntitlements } from '@/lib/mothership/entitlements'
@@ -59,6 +62,8 @@ const EMAIL_TAGLINE_CACHE_TTL_MS = 5_000
 const EMAIL_TAGLINE_CACHE_MAX_ENTRIES = 20_000
 /** One per schema surface and personal-accounts mode; the cap only backstops a new surface. */
 const INTEGRATION_TOOL_SCHEMA_VARIANT_MAX_ENTRIES = 8
+/** Long enough for any real name; the stored one is unbounded. */
+const ORGANIZATION_NAME_LIMIT = 200
 
 interface BuildPayloadParams {
   message: string
@@ -516,12 +521,36 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     !isAssistant && params.principal && params.workspaceId
       ? await buildWorkspaceInventory(params.principal, params.workspaceId)
       : undefined
-  const entitlements = await computeEntitlements({
-    principal: params.principal,
-    workspaceId: params.workspaceId,
-    organizationId: params.organizationId,
-    assistant: isAssistant,
-  })
+  const [entitlements, organizationName] = await Promise.all([
+    computeEntitlements({
+      principal: params.principal,
+      workspaceId: params.workspaceId,
+      organizationId: params.organizationId,
+      assistant: isAssistant,
+    }),
+    params.organizationId && chatId
+      ? readOrganizationName(
+          createTrustedOrganizationCopilotPrincipal(
+            {
+              userId,
+              organizationId: params.organizationId,
+              chatId,
+              delegationId: `chat-organization:${userMessageId}`,
+            },
+            { audience: 'sim:settings', ttlMs: 60_000 }
+          ),
+          params.organizationId
+        )
+      : undefined,
+  ])
+  /** Quoted as JSON, so a name made of quotes and line breaks still reads as one name. */
+  if (organizationName)
+    allContexts.push({
+      type: 'organization',
+      content: `This conversation belongs to the organization ${JSON.stringify(
+        truncateAtCodePoint(organizationName, ORGANIZATION_NAME_LIMIT)
+      )}.`,
+    })
   return {
     entitlements,
     message,
