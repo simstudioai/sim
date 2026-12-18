@@ -4,7 +4,8 @@ import { vi } from 'vitest'
  * Controllable mock functions for `@/lib/execution/payloads/large-value-metadata`.
  *
  * Bare `vi.fn()` except:
- * - `mockCollectLargeValueReferenceKeys` returns `[]` (neutral; NOT a port of the real traversal).
+ * - `mockCollectLargeValueReferenceKeys` returns `[]` and `mockCollectLargeValueReferenceKeysInWorkspace`
+ *   resolves `[]` (neutral; NOT a port of the real traversal).
  * - `mockReplaceLargeValueReferenceKeysWithClient`, `mockAddLargeValueReference`,
  *   `mockMarkLargeValuesDeleted` resolve `undefined` (async no-ops).
  * - `mockIsLargeValueInWorkspace` resolves `false` (no metadata row names the workspace).
@@ -23,6 +24,9 @@ import { vi } from 'vitest'
  */
 export const largeValueMetadataMockFns = {
   mockCollectLargeValueReferenceKeys: vi.fn((_value: unknown): string[] => []),
+  mockCollectLargeValueReferenceKeysInWorkspace: vi.fn(
+    async (_value: unknown, _workspaceId: string): Promise<string[]> => []
+  ),
   mockRegisterLargeValueOwner: vi.fn(),
   mockReplaceLargeValueReferenceKeysWithClient: vi.fn(
     async (..._args: unknown[]): Promise<void> => {}
@@ -53,6 +57,8 @@ export const largeValueMetadataMock = {
   MAX_LARGE_VALUE_REFERENCES_PER_SCOPE: 5_000,
   LIVE_PAUSED_REFERENCE_STATUSES: ['paused', 'partially_resumed', 'cancelling'] as const,
   collectLargeValueReferenceKeys: largeValueMetadataMockFns.mockCollectLargeValueReferenceKeys,
+  collectLargeValueReferenceKeysInWorkspace:
+    largeValueMetadataMockFns.mockCollectLargeValueReferenceKeysInWorkspace,
   registerLargeValueOwner: largeValueMetadataMockFns.mockRegisterLargeValueOwner,
   replaceLargeValueReferenceKeysWithClient:
     largeValueMetadataMockFns.mockReplaceLargeValueReferenceKeysWithClient,

@@ -10,7 +10,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { chunkArray } from '@sim/utils/helpers'
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
 import { consumeRowBudget } from '@/lib/cleanup/batch-delete'
 import type { CleanupBudgets } from '@/lib/cleanup/limits'
 import { collectLargeValueKeys } from '@/lib/execution/payloads/large-execution-value'
@@ -101,10 +101,25 @@ function getCount(rows: unknown): number {
   return Number((row as { count: unknown }).count) || 0
 }
 
-/** The stored-value keys `value` holds; which belong to a workspace is decided where they are recorded. */
+function collectStorageKeys(value: unknown): string[] {
+  return collectLargeValueKeys(value).filter((key) => parseLargeValueStorageKey(key) !== null)
+}
+
+/** Every stored-value key `value` holds, whichever workspace it belongs to. */
 export function collectLargeValueReferenceKeys(value: unknown): string[] {
+  return getBoundedUniqueKeys(collectStorageKeys(value), 'Large value reference set')
+}
+
+/**
+ * The stored-value keys `value` holds that belong to `workspaceId` (see
+ * {@link filterKeysInWorkspace}); only those count toward the reference limit.
+ */
+export async function collectLargeValueReferenceKeysInWorkspace(
+  value: unknown,
+  workspaceId: string
+): Promise<string[]> {
   return getBoundedUniqueKeys(
-    collectLargeValueKeys(value).filter((key) => parseLargeValueStorageKey(key) !== null),
+    await filterKeysInWorkspace(dbFor('exec'), collectStorageKeys(value), workspaceId),
     'Large value reference set'
   )
 }
@@ -136,7 +151,8 @@ async function filterKeysInWorkspace(
       .where(
         and(
           inArray(executionLargeValues.key, keyChunk),
-          eq(executionLargeValues.workspaceId, workspaceId)
+          eq(executionLargeValues.workspaceId, workspaceId),
+          isNull(executionLargeValues.deletedAt)
         )
       )
     owned.push(...moved.map((row) => row.key))
@@ -314,20 +330,20 @@ export async function replaceLargeValueReferenceKeysWithClient(
   }
 }
 
+/**
+ * Records that `scope`'s execution reads the stored value at `key`. The caller has admitted that
+ * read in `scope.workspaceId` (`assertLargeValueRefAccess`), which decides by the same rule as
+ * {@link filterKeysInWorkspace}, so the key is not looked up again.
+ */
 export async function addLargeValueReference(
   scope: LargeValueReferenceScope,
   key: string
 ): Promise<void> {
   const { workspaceId, workflowId, executionId, source } = scope
-  if (!workspaceId || !executionId) {
+  if (!workspaceId || !executionId || !parseLargeValueStorageKey(key)) {
     return
   }
-
   const execDb = dbFor('exec')
-  const [boundedKey] = await filterKeysInWorkspace(execDb, [key], workspaceId)
-  if (!boundedKey) {
-    return
-  }
 
   const [existingRef] = await execDb
     .select({ key: executionLargeValueReferences.key })
@@ -337,7 +353,7 @@ export async function addLargeValueReference(
         eq(executionLargeValueReferences.workspaceId, workspaceId),
         eq(executionLargeValueReferences.executionId, executionId),
         eq(executionLargeValueReferences.source, source),
-        eq(executionLargeValueReferences.key, boundedKey)
+        eq(executionLargeValueReferences.key, key)
       )
     )
     .limit(1)
@@ -367,7 +383,7 @@ export async function addLargeValueReference(
   await execDb
     .insert(executionLargeValueReferences)
     .values({
-      key: boundedKey,
+      key,
       workspaceId,
       workflowId: workflowId ?? null,
       executionId,

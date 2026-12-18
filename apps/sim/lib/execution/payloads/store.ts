@@ -18,7 +18,7 @@ import {
   assertInlineMaterializationSize,
   assertLargeValueRefAccess,
   isValidLargeValueKey,
-  readLargeValueRefFromStorage,
+  readAdmittedLargeValueRef,
 } from '@/lib/execution/payloads/materialization.server'
 import { generateLargeValuePayloadKey } from '@/lib/uploads/contexts/execution/utils'
 
@@ -277,14 +277,7 @@ export async function materializeLargeValueRef(
       return cached
     }
 
-    const stored = await readLargeValueRefFromStorage(ref, {
-      workspaceId: context.workspaceId,
-      workflowId: context.workflowId,
-      executionId: context.executionId,
-      largeValueExecutionIds: context.largeValueExecutionIds,
-      largeValueKeys: context.largeValueKeys,
-      allowLargeValueWorkflowScope: context.allowLargeValueWorkflowScope,
-      userId: context.userId,
+    const stored = await readAdmittedLargeValueRef(ref, {
       maxBytes: context.maxBytes ?? ref.size,
     })
     if (stored === undefined) {

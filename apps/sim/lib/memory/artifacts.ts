@@ -4,7 +4,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { decryptSecret, encryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
 import { stringifyBoundedJson } from '@/lib/core/utils/bounded-json'
 import {
-  collectLargeValueReferenceKeys,
+  collectLargeValueReferenceKeysInWorkspace,
   registerLargeValueOwner,
 } from '@/lib/execution/payloads/large-value-metadata'
 import { isLargeValueRef, type LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
@@ -81,7 +81,10 @@ export async function storeMemoryArtifact(
     .limit(1)
   if (!conversation) return undefined
 
-  const referencedKeys = collectLargeValueReferenceKeys(input.value)
+  const referencedKeys = await collectLargeValueReferenceKeysInWorkspace(
+    input.value,
+    input.workspaceId
+  )
   const envelope = { version: 1, encrypted: (await encryptSecret(json)).encrypted }
   const encoded = JSON.stringify(envelope)
   const size = Buffer.byteLength(encoded, 'utf8')

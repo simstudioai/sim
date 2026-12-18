@@ -160,19 +160,33 @@ export async function assertLargeValueRefAccess(
 }
 
 /**
- * Downloads and parses a durable large value. Callers admit reads by the declared `ref.size`, so
- * the stored bytes may never exceed it; `bytes` is the measured length for cache accounting.
+ * Downloads and parses a durable large value after admitting the read
+ * ({@link assertLargeValueRefAccess}). Callers admit reads by the declared `ref.size`, so the
+ * stored bytes may never exceed it; `bytes` is the measured length for cache accounting.
  */
 export async function readLargeValueRefFromStorage(
   ref: LargeValueRef,
   options: MaterializeLargeValueOptions = {}
 ): Promise<{ value: unknown; bytes: number } | undefined> {
-  const log = getLogger(options)
   if (!isLargeValueRef(ref) || !ref.key || !isValidLargeValueKey(ref)) {
     return undefined
   }
-
   await assertLargeValueRefAccess(ref, options)
+  return readAdmittedLargeValueRef(ref, options)
+}
+
+/**
+ * {@link readLargeValueRefFromStorage} for a ref whose read the caller has just admitted with
+ * {@link assertLargeValueRefAccess} in the same context, so it is not checked twice.
+ */
+export async function readAdmittedLargeValueRef(
+  ref: LargeValueRef,
+  options: Pick<MaterializeLargeValueOptions, 'maxBytes' | 'logger'>
+): Promise<{ value: unknown; bytes: number } | undefined> {
+  const log = getLogger(options)
+  if (!ref.key || !isValidLargeValueKey(ref)) {
+    return undefined
+  }
   assertInlineMaterializationSize(ref.size, options.maxBytes)
   const maxBytes = ref.size
 

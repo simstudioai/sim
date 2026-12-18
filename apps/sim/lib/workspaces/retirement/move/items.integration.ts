@@ -142,6 +142,7 @@ import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { createWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { processInputFileFields } from '@/lib/execution/files'
+import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import { unreferencedLargeValuePredicate } from '@/lib/execution/payloads/large-value-metadata'
 import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
 import {
@@ -2309,10 +2310,12 @@ describe('moving items out of a retired workspace', () => {
         return input.executionId
       }
 
+      /** Moves the workflow; the rerun then reads storage, as one in another process would. */
       async function moveAway(item: Item) {
         await retire()
         await move([item])
         await runRestamps(item)
+        clearLargeValueCacheForTests()
       }
 
       function rerunFromTail(item: Item, sourceRunId: string) {
@@ -2385,7 +2388,7 @@ describe('moving items out of a retired workspace', () => {
         await db
           .delete(workflowExecutionLogs)
           .where(eq(workflowExecutionLogs.executionId, sourceRunId))
-
+        /** The rerun's log keeps it through its trace, which holds the run state that names it. */
         const collectible = await db
           .select({ key: executionLargeValues.key })
           .from(executionLargeValues)
@@ -2415,6 +2418,30 @@ describe('moving items out of a retired workspace', () => {
           })
         ).rejects.toThrow('Large execution value is not available in this execution.')
       })
+    })
+
+    it('leaves a value another workspace keeps under the same run id where it is', async () => {
+      const router = await asItem()
+      const executionId = await insertLog(router.id)
+      const elsewhere = await insertWorkspace()
+      const value = { owner: 'elsewhere' }
+      const json = JSON.stringify(value)
+      const ref = await storeLargeValue(value, json, Buffer.byteLength(json), {
+        workspaceId: elsewhere,
+        workflowId: await insertWorkflow({ workspaceId: elsewhere }),
+        executionId,
+        userId: ownerId,
+      })
+      await retire()
+
+      await move([router])
+      await runRestamps(router)
+
+      const [row] = await db
+        .select({ workspaceId: executionLargeValues.workspaceId })
+        .from(executionLargeValues)
+        .where(eq(executionLargeValues.key, ref.key ?? ''))
+      expect(row).toEqual({ workspaceId: elsewhere })
     })
 
     it('leaves the files of old runs to the old workspace', async () => {

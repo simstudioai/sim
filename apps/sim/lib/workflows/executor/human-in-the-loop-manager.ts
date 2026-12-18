@@ -31,7 +31,7 @@ import {
   unregisterManualExecutionAborter,
 } from '@/lib/execution/manual-cancellation'
 import {
-  collectLargeValueReferenceKeys,
+  collectLargeValueReferenceKeysInWorkspace,
   replaceLargeValueReferenceKeysWithClient,
 } from '@/lib/execution/payloads/large-value-metadata'
 import { compactBlockLogs, compactExecutionPayload } from '@/lib/execution/payloads/serializer'
@@ -715,7 +715,7 @@ export class PauseResumeManager {
     const resumeMetadata = createPausedExecutionResumeMetadata(snapshotValue, executorUserId)
     const snapshotWorkspaceId = resumeMetadata.workspaceId
     const snapshotReferenceKeys = snapshotWorkspaceId
-      ? collectLargeValueReferenceKeys(snapshotReferenceValue)
+      ? await collectLargeValueReferenceKeysInWorkspace(snapshotReferenceValue, snapshotWorkspaceId)
       : []
 
     const pausePointsRecord = pausePoints.reduce<Record<string, any>>((acc, point) => {
@@ -2794,7 +2794,7 @@ export class PauseResumeManager {
     const snapshotWorkspaceId = getSnapshotWorkspaceId(snapshotData)
     const snapshotReferenceValue = { ...updatedSnapshot, snapshot: snapshotData }
     const snapshotReferenceKeys = snapshotWorkspaceId
-      ? collectLargeValueReferenceKeys(snapshotReferenceValue)
+      ? await collectLargeValueReferenceKeysInWorkspace(snapshotReferenceValue, snapshotWorkspaceId)
       : []
 
     await execDb.transaction(async (tx) => {
