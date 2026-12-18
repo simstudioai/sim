@@ -1,6 +1,5 @@
-import { toNumberOrNull } from '@sim/utils/coerce'
 import { isRecordLike } from '@sim/utils/object'
-import { backoffWithJitter } from '@sim/utils/retry'
+import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { isServer, QueryClient } from '@tanstack/react-query'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { isDesktopApp } from '@/lib/desktop'
@@ -20,12 +19,25 @@ function retryDelay(failureCount: number, error: unknown): number {
   if (!isApiClientError(error) || error.status !== 429) {
     return Math.min(1_000 * 2 ** failureCount, 30_000)
   }
-  const retryAt = isRecordLike(error.body) ? toNumberOrNull(error.body.retryAfter) : null
   return backoffWithJitter(
     failureCount + 1,
-    retryAt === null ? RATE_LIMIT_RETRY_DELAY_MS : retryAt - Date.now(),
+    rateLimitResetDelayMs(error.body) ?? RATE_LIMIT_RETRY_DELAY_MS,
     { baseMs: 1_000, maxMs: MAX_RATE_LIMIT_RETRY_DELAY_MS }
   )
+}
+
+/**
+ * How long until a 429's bucket refills, read from either body Sim's routes send: an internal
+ * route's `{ retryAfter: <epoch ms> }`, or the v2 envelope's `{ error: { details: { retryAfter:
+ * <ISO time> } } }`. `null` when the body names no reset time.
+ */
+function rateLimitResetDelayMs(body: unknown): number | null {
+  if (!isRecordLike(body)) return null
+  if (typeof body.retryAfter === 'number') return body.retryAfter - Date.now()
+  const details = isRecordLike(body.error) ? body.error.details : undefined
+  return isRecordLike(details) && typeof details.retryAfter === 'string'
+    ? parseRetryAfter(details.retryAfter, MAX_RATE_LIMIT_RETRY_DELAY_MS)
+    : null
 }
 
 function makeQueryClient() {

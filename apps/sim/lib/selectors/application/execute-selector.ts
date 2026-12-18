@@ -356,8 +356,10 @@ async function executeAuthorizedSelectorRequest(args: {
     kind: 'details',
     results: ids.map((id, index) => {
       const outcome = outcomes[index]
-      return outcome.status === 'fulfilled'
-        ? { id, item: outcome.value }
+      if (outcome.status === 'fulfilled') return { id, item: outcome.value }
+      return outcome.reason instanceof SelectorOptionsUnavailableError &&
+        outcome.reason.status === 429
+        ? { id, failed: true as const, status: 429 as const }
         : { id, failed: true as const }
     }),
   }

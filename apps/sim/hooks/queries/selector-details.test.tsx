@@ -178,6 +178,34 @@ describe('selector detail hydration', () => {
     expect(hook.result().data).toHaveLength(ids.length)
   })
 
+  it('waits out a rate limit on one id of a batch while the others resolve', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    mockRequestJson.mockResolvedValueOnce({
+      kind: 'details',
+      results: [
+        { id: 'file-a', item: { id: 'file-a', label: 'A' } },
+        { id: 'file-b', failed: true, status: 429 },
+      ],
+    })
+    answerWithCredentialLabels()
+
+    const hook = renderHook(() =>
+      useSelectorOptionDetails('google.drive', {
+        context: context('credential-1'),
+        detailIds: ['file-a', 'file-b'],
+        surfaceId: 'block-1:file',
+      })
+    )
+
+    await act(() => vi.advanceTimersByTimeAsync(4_000))
+    expect(mockRequestJson).toHaveBeenCalledOnce()
+    expect(hook.result().data.map((option) => option.label)).toEqual(['A'])
+
+    await act(() => vi.advanceTimersByTimeAsync(2_000))
+    expect(requestBodies()[1].request).toEqual({ kind: 'detail', id: 'file-b' })
+    expect(hook.result().data.map((option) => option.label)).toEqual(['A', 'credential-1:file-b'])
+  })
+
   it('waits out a rate limit until the bucket refills instead of retrying a second later', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const refillInMs = 30_000

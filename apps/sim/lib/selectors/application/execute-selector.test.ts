@@ -605,6 +605,25 @@ describe('executeSelector', () => {
       })
     })
 
+    it('marks an id the provider rate-limited as a 429 and keeps other failures opaque', async () => {
+      mocks.executeAttachment.mockImplementation(async ({ request }: ExecuteServerSelectorArgs) => {
+        if (request.kind === 'detail' && request.id === 'file-a') {
+          throw new SelectorOptionsUnavailableError(429)
+        }
+        if (request.kind === 'detail' && request.id === 'file-b') throw new Error('upstream down')
+        return { kind: 'detail', item: { id: 'file-c', label: 'C' } }
+      })
+
+      await expect(executeDetails(['file-a', 'file-b', 'file-c'])).resolves.toEqual({
+        kind: 'details',
+        results: [
+          { id: 'file-a', failed: true, status: 429 },
+          { id: 'file-b', failed: true },
+          { id: 'file-c', item: { id: 'file-c', label: 'C' } },
+        ],
+      })
+    })
+
     it('throws a refusal every id shares with its own error', async () => {
       mocks.authorizeCredential.mockRejectedValue(new SelectorConnectionUnavailableError())
 

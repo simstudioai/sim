@@ -173,7 +173,13 @@ const executeSelectorResponseSchema = z.discriminatedUnion('kind', [
             z
               .object({ id: selectorOptionIdSchema, item: selectorOptionSchema.nullable() })
               .strict(),
-            z.object({ id: selectorOptionIdSchema, failed: z.literal(true) }).strict(),
+            z
+              .object({
+                id: selectorOptionIdSchema,
+                failed: z.literal(true),
+                status: z.literal(429).optional(),
+              })
+              .strict(),
           ])
         )
         .max(MAX_SELECTOR_DETAIL_IDS),

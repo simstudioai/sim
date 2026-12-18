@@ -1,6 +1,7 @@
 'use client'
 
 import { canonicalJson } from '@sim/utils/object'
+import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { executeSelectorContract } from '@/lib/api/contracts/selectors/execute'
 import { localSelectorAttachments } from '@/lib/selectors/client/local'
@@ -85,6 +86,16 @@ async function requestDetailOutcomes(
   throw new Error('Selector returned an unexpected result')
 }
 
+/**
+ * The error one failed id of a batch rejects with. A rate-limited id gets the same 429 a single
+ * detail request answers, so the query client waits before retrying it.
+ */
+function detailFailure(status: 429 | undefined): Error {
+  if (status !== 429) return new Error('Selector option unavailable')
+  const error = 'Options temporarily unavailable'
+  return new ApiClientError({ status, message: error, body: { error } })
+}
+
 async function sendDetailBatch(key: string, batch: DetailBatch) {
   clearTimeout(batch.timer)
   pendingDetailBatches.delete(key)
@@ -98,7 +109,7 @@ async function sendDetailBatch(key: string, batch: DetailBatch) {
     for (const outcome of outcomes) {
       for (const waiter of batch.waiters.get(outcome.id) ?? []) {
         if ('item' in outcome) waiter.resolve(outcome.item)
-        else waiter.reject(new Error('Selector option unavailable'))
+        else waiter.reject(detailFailure(outcome.status))
       }
     }
   } catch (error) {
