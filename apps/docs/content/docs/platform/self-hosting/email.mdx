@@ -123,7 +123,7 @@ jq -c . service-account-key.json
 
 ## Apply configuration
 
-For Compose, save provider settings in `.env` beside the Compose file, then recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`).
+For Compose, save provider settings in `.env` beside the Compose file, then run `npx sim-setup restart` (or `docker compose up -d`).
 
 For a source checkout, save them in `apps/sim/.env` and restart the app.
 
@@ -157,7 +157,7 @@ A skipped send logs a warning, which appears only at `LOG_LEVEL=WARN` or lower; 
 kubectl logs -n simstudio -l app.kubernetes.io/component=app --tail=100 | grep -i mail
 ```
 
-For Compose, use `docker compose -f docker-compose.prod.yml logs simstudio`.
+For Compose, use `docker compose logs simstudio`.
 
 ## Troubleshooting
 

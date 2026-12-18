@@ -13,7 +13,7 @@ This guide covers the standard billing-disabled configuration. If billing is ena
 
 ## Enable the feature set
 
-Set the server flag, then recreate the app so it reads the new value (`docker compose -f docker-compose.prod.yml up -d`, or `helm upgrade`); a plain restart keeps the old one:
+Set the server flag, then apply it: `npx sim-setup restart` (or `docker compose up -d`) on Compose, or `helm upgrade`:
 
 ```bash
 ENTERPRISE_ENABLED=true

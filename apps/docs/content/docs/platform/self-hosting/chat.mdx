@@ -22,20 +22,20 @@ These are set on **Sim**, not on the Mothership.
 | --- | --- |
 | `COPILOT_API_KEY` | Sim Cloud: the API key you create on Sim Cloud. Your own: the Mothership's `COPILOT_INBOUND_API_KEY`. A runtime license is never an API key |
 | `SIM_AGENT_API_URL` | The Mothership origin as the Sim server reaches it. Defaults to `https://www.copilot.sim.ai`, the Mothership on Sim Cloud. A malformed value is not replaced: the app self-check reports it when asked for the Mothership check (`/api/cron/self-check?mothership=1`, which `helm test` adds when `copilot.enabled` is true) |
-| `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim collects workspace tool calls by polling the Mothership over outbound HTTPS, so the Mothership on Sim Cloud needs no route into Sim. A Mothership you run still reaches `SIM_ENDPOINT` for account validation and usage reporting with either transport. Self-hosted Sim defaults to `checkpoint` |
+| `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim collects workspace tool calls by polling the Mothership over outbound HTTPS, so the Mothership on Sim Cloud needs no route into Sim. A Mothership you run still reaches `SIM_ENDPOINT` for account validation and usage reporting with either transport. Self-hosted Sim defaults to `direct` when `SIM_AGENT_API_URL` points anywhere but Sim Cloud, and to `checkpoint` otherwise; set `checkpoint` when it points at a proxy or alias in front of Sim Cloud's Mothership |
 | `INTERNAL_API_SECRET` | Sim's internal secret. Your own Mothership uses the same value |
 
 ## Use the Mothership on Sim Cloud [#use-the-sim-hosted-service]
 
 1. Sign in to [sim.ai](https://www.sim.ai) with an account on a paid plan or with credits (Chat refuses a free account's key) and create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys). The page exists only on Sim Cloud, not on your deployment.
-2. Set `COPILOT_API_KEY` to it, keep the other defaults, and recreate the app. On Compose, `npx sim-setup add chat` writes it for you; with Helm, add it to your [app secrets](/platform/self-hosting/kubernetes#secret-stores).
-3. Remove `NEXT_PUBLIC_CHAT_DISABLED`, or set it to `false`.
+2. Set `COPILOT_API_KEY` to it, keep the other defaults, and recreate the app. On Compose, `npx sim-setup add chat` writes it for you; then run `npx sim-setup restart`. With Helm, add it to your [app secrets](/platform/self-hosting/kubernetes#secret-stores).
+3. If you set `NEXT_PUBLIC_CHAT_DISABLED=true`, remove it.
 
 Chat attachments are stored with your other uploads; see [Object storage](/platform/self-hosting/object-storage).
 
 ## Hide Chat
 
-Without a Mothership, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app. Workspaces then open on their first workflow, with no chats list or editor Chat panel. Chat is shown when it is unset; `npx sim-setup` sets it when you skip the Chat key.
+Self-hosted Sim shows Chat only once `COPILOT_API_KEY` is set. Without it, workspaces open on their first workflow, with no chats list or editor Chat panel. To hide Chat even with a key, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app.
 
 ## Run the Mothership
 
@@ -65,7 +65,7 @@ Each Mothership pod gets 120 seconds to hand its in-flight chats to another repl
   </Tab>
   <Tab value="Docker">
 
-Run the image from the release bundle as its `ENTERPRISE.md` describes, with a dedicated PostgreSQL 16+ database and Redis 7+, then set the [connection settings](#connection-settings) on Sim: `SIM_AGENT_API_URL` to the Mothership origin, `COPILOT_API_KEY` to its `COPILOT_INBOUND_API_KEY`, and `MOTHERSHIP_SIM_TRANSPORT=direct` when the Mothership can reach Sim.
+Run the image from the release bundle as its `ENTERPRISE.md` describes, with a dedicated PostgreSQL 16+ database and Redis 7+, then set the [connection settings](#connection-settings) on Sim: `SIM_AGENT_API_URL` to the Mothership origin and `COPILOT_API_KEY` to its `COPILOT_INBOUND_API_KEY`. The Mothership then calls Sim directly at its `SIM_ENDPOINT`.
 
   </Tab>
 </Tabs>

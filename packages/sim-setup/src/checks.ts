@@ -41,6 +41,7 @@ import {
   isSecretKey,
   isShortSecret,
   isUsableSecret,
+  LATE_REQUIRED_SECRET_KEYS,
   ROOT,
   readEnvFile,
   reconcileEnvValues,
@@ -163,22 +164,28 @@ const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   // interpolation default in docker-compose.*.yml. DATABASE_URL and
   // NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
   // them here would fail a healthy compose install that never wrote them.
-  root: deploymentSettingKeys((setting) => setting.required && isGeneratedSetting(setting)),
+  root: deploymentSettingKeys(
+    (setting) =>
+      setting.required &&
+      isGeneratedSetting(setting) &&
+      !LATE_REQUIRED_SECRET_KEYS.includes(setting.key)
+  ),
 }
 
-/** Required keys for `target`, including those only the production Compose file needs. */
+/** Required keys for `target`; only the production Compose file requires the late-required ones. */
 function requiredKeys(ctx: CheckContext, target: EnvTarget): readonly string[] {
   const keys = REQUIRED_KEYS[target] ?? []
-  return target === 'root' && ctx.composeFile ? [...keys, 'CRON_SECRET'] : keys
+  return target === 'root' && ctx.composeFile ? [...keys, ...LATE_REQUIRED_SECRET_KEYS] : keys
 }
 
 /** How to apply a missing key once doctor generates it, when recreating containers matters. */
 function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined {
-  if (key !== 'CRON_SECRET' || !ctx.composeFile) return undefined
-  const containers = /^ {2}cron:/m.test(readFileSync(ctx.composeFile, 'utf8'))
-    ? 'the app and cron containers'
-    : 'the app container'
-  return `doctor --fix generates it; then run npx sim-setup start to recreate ${containers}`
+  if (!LATE_REQUIRED_SECRET_KEYS.includes(key) || !ctx.composeFile) return undefined
+  const containers =
+    key === 'CRON_SECRET' && /^ {2}cron:/m.test(readFileSync(ctx.composeFile, 'utf8'))
+      ? 'the app and cron containers'
+      : 'the app container'
+  return `doctor --fix generates it; then run npx sim-setup restart to recreate ${containers}`
 }
 
 function rel(file: EnvFile): string {
@@ -267,8 +274,8 @@ function hasPlaceholderPassword(dsn: string): boolean {
 }
 
 /**
- * An optional encryption key such as `API_ENCRYPTION_KEY` is still rejected by the app when it is
- * set but malformed, so a set value gets the same check as a required one. It may be a damaged
+ * An encryption key `.env` need not hold, such as `API_ENCRYPTION_KEY` for the local Compose file,
+ * is still rejected by the app when it is set but malformed, so a set value gets the same check. It may be a damaged
  * copy of the key existing data was encrypted with, so doctor reports it rather than replacing it.
  */
 function checkOptionalHexKeys(
@@ -1080,7 +1087,7 @@ async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
       message: 'self-check: the app rejected CRON_SECRET',
       fix:
         ctx.layout === 'root'
-          ? 'the running app has a different CRON_SECRET: npx sim-setup start recreates it with the current value'
+          ? 'the running app has a different CRON_SECRET: npx sim-setup restart recreates it with the current value'
           : 'the running app has a different CRON_SECRET: restart it so it reads the current value',
     })
   }

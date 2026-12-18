@@ -75,21 +75,23 @@ const forceHosted = !isProd && isTruthyEnv(getEnv('NEXT_PUBLIC_FORCE_HOSTED'))
 export const isHosted = forceHosted || isSimHostedHostname(appHostname)
 
 /**
- * Are the Chat module's surfaces shown. On by default, so a deployment that
- * already has `COPILOT_API_KEY` keeps Chat without setting anything; the setup
- * wizard writes the opt-out when you skip the key.
+ * Are the Chat module's surfaces shown. On Sim Cloud always; on a self-hosted deployment only once
+ * `COPILOT_API_KEY` connects it to a Mothership, so an install without one shows no Chat surfaces
+ * that reject every message. `NEXT_PUBLIC_CHAT_DISABLED` hides Chat everywhere.
  *
- * This governs presentation only. Whether Chat can actually reach the mothership
- * is a separate question answered by `COPILOT_API_KEY`, which gates the paths
- * that need it (the Sim Chat block, prompt-job claims, inbox execution). Keeping
- * them separate is what lets this be a single variable: the secret key could
- * never be read in the browser, but `NEXT_PUBLIC_CHAT_DISABLED` can — no twin to
- * keep in sync.
+ * This governs presentation only; the paths that call the Mothership (the Sim Chat block,
+ * prompt-job claims, inbox execution) check `COPILOT_API_KEY` themselves. The key never reaches
+ * the browser, which reads the server's answer from the deployment-shape projection. A document
+ * without one (a bare 404 or `global-error` shell) shows Chat only on a Sim Cloud hostname.
  *
  * Read at module scope or inline during render only. Resolving it through
  * `useState`/`useEffect` would render chat surfaces before removing them.
  */
-export const isChatEnabled = !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
+export const isChatEnabled =
+  !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED')) &&
+  (typeof window === 'undefined'
+    ? isHosted || Boolean(env.COPILOT_API_KEY)
+    : (readProjectedBoolean('chatEnabled') ?? isSimHostedHostname(window.location.hostname)))
 
 /**
  * Forces the sidebar service-status notice into its critical preview state.

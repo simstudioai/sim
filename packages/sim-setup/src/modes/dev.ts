@@ -116,7 +116,7 @@ export async function runDevMode(
   Object.assign(values, mothershipOverride())
   const copilotKey = await promptCopilotKey(simAfter.vars.get('COPILOT_API_KEY'))
   if (copilotKey) values.COPILOT_API_KEY = copilotKey
-  Object.assign(values, chatFlagValues(copilotKey))
+  Object.assign(values, chatFlagValues(copilotKey, simAfter.vars.get('COPILOT_API_KEY')))
   Object.assign(values, await promptLlmKeys(detection, !quick, 'development'))
 
   // Redis is required: quick adopts or starts one with no questions, custom

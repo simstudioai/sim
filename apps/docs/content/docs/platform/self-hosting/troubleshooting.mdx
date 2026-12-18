@@ -22,19 +22,19 @@ On Compose, start with [`npx sim-setup doctor`](/platform/self-hosting/verify#si
 
 **`REDIS_URL` is required.** The app and realtime refuse to start without a `redis://` or `rediss://` URL, or with a `rediss://` IPv4 address and no `REDIS_TLS_SERVERNAME`. With `redis.enabled: false`, supply `REDIS_URL` through your secret strategy. See [Redis](/platform/self-hosting/redis).
 
-**Migrations fail.** The app waits for them. Read `docker compose -f docker-compose.prod.yml logs migrations` or `kubectl logs -n simstudio deploy/sim-app -c migrations`, then see [When a migration fails](/platform/self-hosting/upgrades#when-a-migration-fails). The bundled database image is `pgvector/pgvector:pg17`, not `postgres`.
+**Migrations fail.** The app waits for them. Read `docker compose logs migrations` or `kubectl logs -n simstudio deploy/sim-app -c migrations`, then see [When a migration fails](/platform/self-hosting/upgrades#when-a-migration-fails). The bundled database image is `pgvector/pgvector:pg17`, not `postgres`.
 
 **Compose: `required variable POSTGRES_PASSWORD is missing a value`.** Set the password the database volume was created with; installs created before it was required use `postgres`. See [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose).
 
 **Kubernetes: `ImagePullBackOff` or a pending PostgreSQL pod.** Check that the image tag exists and that a private registry has `global.imagePullSecrets` (and `global.useRegistryForAllImages: true` for mirrors). For a pending database, `kubectl describe pvc -n simstudio`: there is no default StorageClass, no provisioner, or no `ReadWriteOnce` support; set `global.storageClass`.
 
-**502 Bad Gateway.** The app is not running or not ready. Check `docker compose -f docker-compose.prod.yml ps simstudio` and its logs for out-of-memory kills and database errors.
+**502 Bad Gateway.** The app is not running or not ready. Check `docker compose ps simstudio` and its logs for out-of-memory kills and database errors.
 
 ## A feature fails when used
 
 **"`<capability>` is partially or incorrectly configured … Run npx sim-setup add `<id>`."** Some variables for a feature (Email, File storage, Remote sandbox, Async jobs, PDF OCR, or Knowledge embeddings) are set and others are missing or malformed; the message names them. The app still starts: a misconfigured sandbox provider logs this as a warning at boot, and the other features fail with it when first used.
 
-- **Compose:** run the printed `npx sim-setup add <id>` beside `.env`, or set or delete the named variables, then recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`).
+- **Compose:** run the printed `npx sim-setup add <id>` beside `.env`, or set or delete the named variables, then run `npx sim-setup restart` (or `docker compose up -d`).
 - **Helm:** complete or remove the named variables where you set them (`app.env`, your existing Secret, or `externalSecrets.remoteRefs.app`) and run `helm upgrade`. Set a key to `null` to remove it; an empty string does not.
 
 ## Sign-in fails or redirects to the wrong place
@@ -98,7 +98,7 @@ A CORS error means the bucket does not allow the Sim origin; browsers upload str
 
 ## Scheduled workflows and polling triggers never run
 
-Check the scheduler: `docker compose -f docker-compose.prod.yml logs --tail=50 cron`, or `kubectl logs -n simstudio deploy/sim-cron --tail=50`. A `401` means `CRON_SECRET` differs between the scheduler and the app. Call the endpoint from inside the pod, quoting so `$CRON_SECRET` expands there:
+Check the scheduler: `docker compose logs --tail=50 cron`, or `kubectl logs -n simstudio deploy/sim-cron --tail=50`. A `401` means `CRON_SECRET` differs between the scheduler and the app. Call the endpoint from inside the pod, quoting so `$CRON_SECRET` expands there:
 
 ```bash
 kubectl exec -n simstudio deploy/sim-app -- sh -c \

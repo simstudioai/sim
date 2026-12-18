@@ -36,12 +36,13 @@ services:
       - 'BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?is required. Create a .env file next to docker-compose.prod.yml and set it to the output of: openssl rand -hex 32}'
       - 'ENCRYPTION_KEY=${ENCRYPTION_KEY:?is required. Set it in .env to the output of: openssl rand -hex 32. It cannot be changed later without losing stored credentials.}'
       - 'INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?is required. Set it in .env to the output of: openssl rand -hex 32}'
-      - API_ENCRYPTION_KEY=${API_ENCRYPTION_KEY:-}
-      # Authenticates the cron service against the background job endpoints.
-      - CRON_SECRET=${CRON_SECRET:-}
+      # Without it Sim API keys are stored in plain text. Keys stored before it was set keep working.
+      - 'API_ENCRYPTION_KEY=${API_ENCRYPTION_KEY:?is required. Set it in .env to the output of: openssl rand -hex 32. Keep it: changing it later breaks the API keys encrypted with it.}'
+      # Authenticates the cron service against the background job endpoints; without it no
+      # scheduled workflow, polling trigger, or connector sync runs.
+      - 'CRON_SECRET=${CRON_SECRET:?is required. Set it in .env to the output of: openssl rand -hex 32}'
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - COPILOT_API_KEY=${COPILOT_API_KEY:-}
-      - MSHIP_SYSPROMPT_OVERRIDE=${MSHIP_SYSPROMPT_OVERRIDE:-}
       - NEXT_PUBLIC_CHAT_DISABLED=${NEXT_PUBLIC_CHAT_DISABLED:-}
       - SIM_AGENT_API_URL=${SIM_AGENT_API_URL:-}
       - OLLAMA_URL=${OLLAMA_URL:-}
@@ -167,13 +168,10 @@ services:
     # and shares no database schema with the app, so it does not need to move in
     # lockstep — and no cron tag exists for releases that predate it.
     image: ghcr.io/simstudioai/cron:${SIM_CRON_VERSION:-latest}
-    # on-failure, not unless-stopped: with no CRON_SECRET the container exits 0
-    # after explaining why, and stays stopped instead of crash-looping. Upgrades
-    # from a compose file that predates this service therefore still come up.
     restart: on-failure
     environment:
       - SIM_URL=http://simstudio:3000
-      - CRON_SECRET=${CRON_SECRET:-}
+      - 'CRON_SECRET=${CRON_SECRET:?is required and must match the value used by the simstudio service}'
       - TZ=${TZ:-UTC}
     depends_on:
       simstudio:

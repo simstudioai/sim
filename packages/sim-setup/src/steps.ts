@@ -120,15 +120,13 @@ export async function promptCopilotKey(existing?: string): Promise<string | null
     initialValue: true,
   })
   if (!wants) {
-    p.log.info(theme.muted('Skipping — the Chat module stays hidden until you re-run setup.'))
+    p.log.info(theme.muted('Skipping — Chat stays hidden until you run npx sim-setup add chat.'))
     return null
   }
   const key = await browserKeyFlow(process.env.SIM_CLI_AUTH_ORIGIN ?? DEFAULT_CLI_AUTH_ORIGIN)
   if (!key) {
-    // Both halves, because the caller writes the opt-out for a null key: a
-    // hand-set credential alone restores capability while Chat stays hidden.
     p.log.warn(
-      'No key received — re-run npx sim-setup to retry, or set COPILOT_API_KEY and NEXT_PUBLIC_CHAT_DISABLED=false yourself.'
+      'No key received — re-run npx sim-setup to retry, or set COPILOT_API_KEY yourself and remove NEXT_PUBLIC_CHAT_DISABLED=true if .env has it.'
     )
     return null
   }
@@ -136,15 +134,16 @@ export async function promptCopilotKey(existing?: string): Promise<string | null
 }
 
 /**
- * Hides the Chat module when the user skipped the chat key, so a fresh install
- * gets no Chat surfaces rather than ones that reject every message. Written in
- * both directions on every run, so obtaining a key later un-hides it.
- *
- * Only the wizard writes this. Chat is on by default everywhere else, which is
- * what keeps existing deployments unaffected.
+ * The Chat off switch for the key setup ends with: off once there is a key, so an install where an
+ * earlier setup wrote `NEXT_PUBLIC_CHAT_DISABLED=true` shows Chat again, and on when the operator
+ * declined an `existing` key, which stays in `.env` and would otherwise keep Chat showing.
  */
-export function chatFlagValues(copilotKey: string | null): Record<string, string> {
-  return { NEXT_PUBLIC_CHAT_DISABLED: copilotKey ? 'false' : 'true' }
+export function chatFlagValues(
+  copilotKey: string | null,
+  existing: string | undefined
+): Record<string, string> {
+  if (copilotKey) return { NEXT_PUBLIC_CHAT_DISABLED: 'false' }
+  return existing ? { NEXT_PUBLIC_CHAT_DISABLED: 'true' } : {}
 }
 
 /**
@@ -400,8 +399,8 @@ export async function promptSecurity(vars: Map<string, string>): Promise<Securit
   const existingEgressRanges = vars.get('EGRESS_ALLOWED_IP_RANGES')
   const egressRanges = await p.text({
     message:
-      'Address ranges on your private network that workflows may reach? (CIDRs, comma-separated)',
-    placeholder: '10.0.0.0/8,192.168.65.254/32',
+      'Addresses on your private network that workflows may reach? (CIDRs, comma-separated; prefer single hosts over whole ranges)',
+    placeholder: '10.0.0.5/32',
     initialValue: existingEgressRanges ?? '',
     defaultValue: '',
     validate: (value) => validateEgressEntries({ allowedRanges: value }),

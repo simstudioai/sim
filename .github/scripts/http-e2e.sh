@@ -325,6 +325,12 @@ case "$group" in
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
     export SIM_LINKS=true
     export API_ENCRYPTION_KEY="$ENCRYPTION_KEY"
+    # Self-hosted Sim shows Chat only with a Chat key. Intercepted runs use a fixture key; live Chat
+    # (EXTENSION_APP_E2E_LIVE_CHAT=1) keeps the real one. Direct transport skips the checkpoint
+    # receiver, which would otherwise poll the hosted Mothership.
+    export COPILOT_API_KEY="${COPILOT_API_KEY:-browser-extension-e2e-ci-local-copilot-key}"
+    export MOTHERSHIP_SIM_TRANSPORT=direct
+    export INTERNAL_API_SECRET=browser-extension-http-ci-local-secret-at-least-32-characters
     start_browser_install "$group" "${group_browsers[@]}"
     extension_identity=$(bun - <<'JS'
       import { generateKeyPairSync, createHash } from 'node:crypto'
@@ -411,6 +417,10 @@ JS
     app_server=start
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=mobile-http-ci-local-secret-at-least-32-characters
+    # Self-hosted Sim shows Chat only with a Chat key; the suite uses seeded conversations, not a real
+    # Mothership. Direct transport skips the checkpoint receiver, which would poll the hosted one.
+    export COPILOT_API_KEY=mobile-e2e-ci-local-copilot-key
+    export MOTHERSHIP_SIM_TRANSPORT=direct
     export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3025 SOCKET_SERVER_URL=http://127.0.0.1:3025
     read -ra browsers <<< "${MOBILE_E2E_BROWSER:-chromium webkit}"
     if [ "${PLAYWRIGHT_WEBKIT_WS_ENDPOINT+x}" = x ]; then

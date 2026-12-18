@@ -337,17 +337,20 @@ const generatedAppSetting = (setting: DeploymentSetting) =>
   isGeneratedSetting(setting) && setting.services.includes('app')
 
 /**
- * Generated secrets the app refuses to start without. They are reused as a set, together with the
+ * Generated secrets the app shares with realtime. They are reused as a set, together with the
  * database password: regenerating only some of them invalidates sessions and stored credentials
  * encrypted under the originals.
  */
 const REQUIRED_SECRET_KEYS = deploymentSettingKeys(
-  (setting) => generatedAppSetting(setting) && setting.required
+  (setting) => generatedAppSetting(setting) && setting.services.includes('realtime')
 )
 
-/** Optional generated secrets: each is kept when the release has it and generated when not. */
+/**
+ * The app's other generated secrets: each is kept when the release has it and generated when not,
+ * so a release that predates one keeps the set above.
+ */
 const OPTIONAL_SECRET_KEYS = deploymentSettingKeys(
-  (setting) => generatedAppSetting(setting) && !setting.required
+  (setting) => generatedAppSetting(setting) && !setting.services.includes('realtime')
 )
 
 /**
@@ -418,7 +421,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     ...secrets,
     ...overrides,
     ...(copilotKey ? { COPILOT_API_KEY: copilotKey } : {}),
-    ...chatFlagValues(copilotKey),
+    ...chatFlagValues(copilotKey, releaseValues?.app?.env?.COPILOT_API_KEY),
   }
   const stagedVars = new Map(Object.entries(releaseValues?.app?.env ?? {}))
   for (const [key, value] of Object.entries(appEnv)) stagedVars.set(key, value)
