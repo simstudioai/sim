@@ -4,6 +4,7 @@ import {
   listOrganizationSearchAppsContract,
   revokeOrganizationSearchAppContract,
 } from '@/lib/api/contracts/organization-search-apps'
+import { oauthProviderKeys } from '@/hooks/queries/oauth-provider'
 
 const ORGANIZATION_SEARCH_APPS_STALE_TIME = 30_000
 
@@ -35,6 +36,7 @@ export function useRevokeOrganizationSearchApp(organizationId: string) {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: organizationSearchAppKeys.list(organizationId) })
+      queryClient.invalidateQueries({ queryKey: oauthProviderKeys.authorizedApps() })
     },
   })
 }

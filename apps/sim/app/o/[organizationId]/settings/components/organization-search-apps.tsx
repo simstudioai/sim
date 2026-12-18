@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, toast } from '@sim/emcn'
+import { ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import type { OrganizationSearchApp } from '@/lib/api/contracts/organization-search-apps'
@@ -24,8 +24,12 @@ function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
+interface AppDescriptionProps {
+  app: OrganizationSearchApp
+}
+
 /** The registered names truncate first, so the member counts always show. */
-function AppDescription({ app }: { app: OrganizationSearchApp }) {
+function AppDescription({ app }: AppDescriptionProps) {
   const label = app.label.toLowerCase()
   const otherNames = app.names.filter((name) => name.toLowerCase() !== label)
   const counts = [
@@ -39,7 +43,11 @@ function AppDescription({ app }: { app: OrganizationSearchApp }) {
   return (
     <span className='flex min-w-0'>
       {otherNames.length > 0 && (
-        <span className='truncate'>{`Registered as ${otherNames.join(', ')}`}</span>
+        <OverflowText
+          label={`Registered as ${otherNames.join(', ')}`}
+          className='min-w-0'
+          focusTarget='nearest-interactive'
+        />
       )}
       <span className='shrink-0 whitespace-pre'>
         {otherNames.length > 0 ? ` · ${counts}` : counts}

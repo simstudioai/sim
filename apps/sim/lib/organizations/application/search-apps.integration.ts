@@ -148,6 +148,7 @@ describe('organization Sim Search apps in PostgreSQL', () => {
 
   /** Consents `userId` to `clientId` and issues a refresh family, returning its refresh token. */
   async function connect(userId: string, clientId: string, scopes = SCOPES) {
+    const tokenScopes = scopes.filter((scope) => scope !== 'search:read')
     await rt.adapter.create({
       model: 'oauthConsent',
       data: {
@@ -166,7 +167,7 @@ describe('organization Sim Search apps in PostgreSQL', () => {
         token: rt.hashOAuthToken(token),
         clientId,
         userId,
-        scopes: SCOPES,
+        scopes: tokenScopes,
         createdAt: new Date(),
         expiresAt: new Date(Date.now() + 86_400_000),
       },
@@ -177,7 +178,7 @@ describe('organization Sim Search apps in PostgreSQL', () => {
       clientId,
       userId,
       refreshId: family.id,
-      scopes: SCOPES,
+      scopes: tokenScopes,
       createdAt: new Date(),
       expiresAt: new Date(Date.now() + 3_600_000),
     })
@@ -361,11 +362,35 @@ describe('organization Sim Search apps in PostgreSQL', () => {
     ).rejects.toMatchObject({ code: 'not_found' })
   })
 
+  it('lists and revokes an app whose API grant authorizes Sim Search, though never used', async () => {
+    const partner = await seedClient('Partner', ['https://partner.example/oauth/callback'])
+    const memberToken = await connect(memberId, partner, ['offline_access', 'api:write'])
+
+    const { apps } = await rt.listOrganizationSearchApps.execute({
+      principal: session(adminId),
+      input: { organizationId },
+    })
+    expect(apps).toEqual([
+      expect.objectContaining({
+        key: 'https://partner.example',
+        activeMembers: 0,
+        connectedMembers: 1,
+      }),
+    ])
+    await expect(
+      rt.revokeOrganizationSearchApp.execute({
+        principal: session(adminId),
+        input: { organizationId, key: 'https://partner.example' },
+      })
+    ).resolves.toMatchObject({ revokedMembers: 1, revokedClients: 1 })
+    await expect(refresh(partner, memberToken)).resolves.toMatchObject({ success: false })
+  })
+
   it.each([
-    ['an app members hold but never connected to Sim Search', 'claude-code'],
+    ['an app members hold without access to Sim Search', 'claude-code'],
     ['a key that names no app the organization uses', "codex' OR 1=1 --"],
   ])('refuses to revoke %s', async (_case, key) => {
-    const memberToken = await connect(memberId, sharedClientId)
+    const memberToken = await connect(memberId, sharedClientId, ['offline_access'])
 
     await expect(
       rt.revokeOrganizationSearchApp.execute({

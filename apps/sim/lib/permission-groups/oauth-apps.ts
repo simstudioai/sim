@@ -203,7 +203,7 @@ export const OAUTH_APPS: Record<OAuthAppId, OAuthAppPreset> = {
   'command-line': {
     label: 'Command-line apps',
     description:
-      'Most are identified by the name they report, which another app could copy. Checking all also allows any other app on a member’s device.',
+      'Most are identified by the name they report, which another app could copy. Checking this group also allows any other app on a member’s device.',
   },
   /** Cursor's app link and cloud agents, plus the loopback callback it registers beside them. */
   cursor: {

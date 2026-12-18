@@ -38,9 +38,10 @@ interface OAuthAppAllowlistProps {
  * starts from every named app, and the last entry can't be removed: withholding
  * every app is what the OAuth App Access switch is for.
  *
- * Command-line apps are stored as their ids, or as `'command-line'` once all
- * of them are checked, which also allows any other app on a member's device.
- * A saved `'command-line'` is kept until an admin changes the group.
+ * Command-line apps are stored as exactly the ids an admin checked. Checking
+ * the group itself stores `'command-line'`, which also allows any other app on
+ * a member's device. A saved `'command-line'` is kept until an admin changes
+ * the group.
  */
 export function OAuthAppAllowlist({
   value,
@@ -65,10 +66,10 @@ export function OAuthAppAllowlist({
   const setApp = (entries: string[], id: OAuthAppId, allowed: boolean) =>
     update(allowed ? [...entries, id] : entries.filter((entry) => entry !== id))
 
-  const setCommandLineApps = (entries: string[], allowed: readonly string[]) => {
+  const setCommandLineApps = (entries: string[], allowed: readonly string[] | 'command-line') => {
     const others = entries.filter((entry) => entry !== 'command-line' && !isCommandLineAppId(entry))
     update(
-      allowed.length === COMMAND_LINE_APP_IDS.length
+      allowed === 'command-line'
         ? [...others, 'command-line']
         : [...others, ...COMMAND_LINE_APP_IDS.filter((id) => allowed.includes(id))]
     )
@@ -209,7 +210,8 @@ interface CommandLineAppsProps {
   idPrefix: string
   value: string[]
   disabled: boolean
-  onChange: (allowed: string[]) => void
+  /** `'command-line'` when the group itself is checked. */
+  onChange: (allowed: string[] | 'command-line') => void
 }
 
 /** `'command-line'` as a group over each command-line app, which shows checked while it is listed. */
@@ -231,7 +233,7 @@ function CommandLineApps({ idPrefix, value, disabled, onChange }: CommandLineApp
         app='command-line'
         checked={groupState}
         disabled={disabled}
-        onCheckedChange={(checked) => onChange(checked ? [...COMMAND_LINE_APP_IDS] : [])}
+        onCheckedChange={(checked) => onChange(checked ? 'command-line' : [])}
       />
       <div className='grid gap-0.5 sm:grid-cols-2'>
         {COMMAND_LINE_APP_IDS.map((id) => (

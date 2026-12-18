@@ -14,7 +14,7 @@ import {
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
-import { OAUTH_SEARCH_READ_SCOPE } from '@/lib/auth/oauth-provider'
+import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { countedSearchMcpCall } from '@/lib/knowledge/mcp/activity'
@@ -53,23 +53,16 @@ function addTo(map: Map<string, Set<string>>, key: string, value: string | null)
 }
 
 /**
- * The OAuth clients the organization's current members used with Sim Search
- * in the last {@link SEARCH_APP_ACTIVITY_DAYS} days, or granted Sim Search,
- * each with the app it belongs to.
- *
- * Every install of a command-line app registers its own client, so this reads
- * clients and leaves grouping them into apps to its callers. It reads at most
- * {@link ORGANIZATION_SEARCH_APP_CLIENTS_MAX}, the most recently used first;
- * `truncated` says when there were more.
+ * What the organization's current members did with OAuth clients: each
+ * client's Sim Search use in the last {@link SEARCH_APP_ACTIVITY_DAYS} days,
+ * and each consent they hold. A client shows in the listing when a member used
+ * it with Sim Search or holds a consent that satisfies `search:read`.
  *
  * Use comes from the replica, like the rest of adoption, because it scans the
- * invocation log. Grants come from the primary, so a revoke shows at once. A
- * member holds a client while they have its consent, a refresh family, or an
- * unexpired access token, which is exactly what revoking removes.
+ * invocation log. Consents come from the primary, so a revoke shows at once.
  */
-async function readSearchAppClients(organizationId: string) {
-  const members = organizationMemberIds(organizationId)
-  const [used, searchGrants] = await Promise.all([
+async function readMemberClientActivity(organizationId: string) {
+  const [used, consents] = await Promise.all([
     dbReplica
       .select({
         clientId: sql<string>`${organizationSearchMcpInvocation.oauthClientId}`,
@@ -101,14 +94,13 @@ async function readSearchAppClients(organizationId: string) {
         organizationSearchMcpInvocation.userId
       ),
     db
-      .selectDistinct({ clientId: oauthConsent.clientId })
+      .select({
+        clientId: oauthConsent.clientId,
+        userId: oauthConsent.userId,
+        scopes: oauthConsent.scopes,
+      })
       .from(oauthConsent)
-      .where(
-        and(
-          inArray(oauthConsent.userId, members),
-          sql`${OAUTH_SEARCH_READ_SCOPE} = ANY(${oauthConsent.scopes})`
-        )
-      ),
+      .where(inArray(oauthConsent.userId, organizationMemberIds(organizationId))),
   ])
 
   const lastUsed = new Map<string, Date>()
@@ -116,30 +108,50 @@ async function readSearchAppClients(organizationId: string) {
     const previous = lastUsed.get(clientId)
     if (lastUsedAt && (!previous || lastUsedAt > previous)) lastUsed.set(clientId, lastUsedAt)
   }
-  const candidates = [
-    ...new Set([...used.map((row) => row.clientId), ...searchGrants.map((row) => row.clientId)]),
+  const shown = [
+    ...new Set([
+      ...used.map((row) => row.clientId),
+      ...consents
+        .filter(({ scopes }) => oauthScopeSatisfies(scopes, OAUTH_SEARCH_READ_SCOPE))
+        .map((row) => row.clientId),
+    ]),
   ].sort(
     (left, right) =>
       (lastUsed.get(right)?.getTime() ?? 0) - (lastUsed.get(left)?.getTime() ?? 0) ||
       compareStrings(left, right)
   )
-  const clientIds = candidates.slice(0, ORGANIZATION_SEARCH_APP_CLIENTS_MAX)
-  const truncated = candidates.length > clientIds.length
+  return { used, consents, lastUsed, shown }
+}
+
+function readClientRegistrations(clientIds: string[]) {
+  return db
+    .select({
+      clientId: oauthClient.clientId,
+      name: oauthClient.name,
+      redirectUris: oauthClient.redirectUris,
+    })
+    .from(oauthClient)
+    .where(inArray(oauthClient.clientId, clientIds))
+}
+
+/**
+ * The clients the listing shows, each with the app it belongs to. Every
+ * install of a command-line app registers its own client, so this reads at
+ * most {@link ORGANIZATION_SEARCH_APP_CLIENTS_MAX}, the most recently used
+ * first; `truncated` says when there were more. A member holds a client while
+ * they have its consent, a refresh family, or an unexpired access token,
+ * which is exactly what revoking removes.
+ */
+async function readSearchAppClients(organizationId: string) {
+  const { used, consents, lastUsed, shown } = await readMemberClientActivity(organizationId)
+  const clientIds = shown.slice(0, ORGANIZATION_SEARCH_APP_CLIENTS_MAX)
+  const truncated = shown.length > clientIds.length
   if (clientIds.length === 0) return { clients: [], truncated }
 
-  const [registrations, ...grants] = await Promise.all([
-    db
-      .select({
-        clientId: oauthClient.clientId,
-        name: oauthClient.name,
-        redirectUris: oauthClient.redirectUris,
-      })
-      .from(oauthClient)
-      .where(inArray(oauthClient.clientId, clientIds)),
-    db
-      .selectDistinct({ clientId: oauthConsent.clientId, userId: oauthConsent.userId })
-      .from(oauthConsent)
-      .where(and(inArray(oauthConsent.clientId, clientIds), inArray(oauthConsent.userId, members))),
+  const members = organizationMemberIds(organizationId)
+  const listed = new Set(clientIds)
+  const [registrations, families, tokens] = await Promise.all([
+    readClientRegistrations(clientIds),
     db
       .selectDistinct({ clientId: oauthTokenFamily.clientId, userId: oauthTokenFamily.userId })
       .from(oauthTokenFamily)
@@ -162,7 +174,9 @@ async function readSearchAppClients(organizationId: string) {
   ])
 
   const holders = new Map<string, Set<string>>()
-  for (const { clientId, userId } of grants.flat()) addTo(holders, clientId, userId)
+  for (const { clientId, userId } of [...consents, ...families, ...tokens]) {
+    if (listed.has(clientId)) addTo(holders, clientId, userId)
+  }
   const activeMembers = new Map<string, Set<string>>()
   for (const { clientId, userId } of used) addTo(activeMembers, clientId, userId)
   const clients = registrations.map(
@@ -176,6 +190,38 @@ async function readSearchAppClients(organizationId: string) {
     })
   )
   return { clients, truncated }
+}
+
+/**
+ * Every client of the app `key` that the organization's current members used
+ * with Sim Search or hold a consent, refresh family or access token for, with
+ * no cap: revoking must reach every install, not just the ones a listing
+ * counts. `null` unless the listing would show the app, so revoke can't reach
+ * an app no member connected to Sim Search.
+ */
+async function resolveAppClients(organizationId: string, key: string) {
+  const members = organizationMemberIds(organizationId)
+  const [{ consents, shown }, families, tokens] = await Promise.all([
+    readMemberClientActivity(organizationId),
+    db
+      .selectDistinct({ clientId: oauthTokenFamily.clientId })
+      .from(oauthTokenFamily)
+      .where(inArray(oauthTokenFamily.userId, members)),
+    db
+      .selectDistinct({ clientId: oauthAccessToken.clientId })
+      .from(oauthAccessToken)
+      .where(inArray(oauthAccessToken.userId, members)),
+  ])
+  const clientIds = [
+    ...new Set([...shown, ...[...consents, ...families, ...tokens].map((row) => row.clientId)]),
+  ]
+  if (clientIds.length === 0) return null
+  const app = (await readClientRegistrations(clientIds))
+    .map((registration) => ({ clientId: registration.clientId, ...oauthAppOf(registration) }))
+    .filter((client) => client.key === key)
+  const isShown = new Set(shown)
+  if (!app.some(({ clientId }) => isShown.has(clientId))) return null
+  return { label: app[0].label, clientIds: app.map(({ clientId }) => clientId) }
 }
 
 /**
@@ -262,9 +308,10 @@ async function revokeClientGrants(
 
 /**
  * Signs every current member out of one app, every install of it, in one
- * transaction. `key` is only compared with the keys of the clients the listing
- * reads for this organization, so only an app it shows can be revoked and no
- * other client is reachable through the key. Revoking ends every grant members
+ * transaction. `key` is only compared in memory with the apps of the clients
+ * the organization's own members use or hold, so only an app the listing shows
+ * can be revoked and no other client is reachable through the key. Every
+ * matching client is revoked, however many installs past the listing's cap. Revoking ends every grant members
  * gave those clients, Sim Search or not, since a grant can't be split. The
  * clients' registrations are shared beyond the organization, so they are
  * never touched, and a member can connect the app again unless the
@@ -275,18 +322,13 @@ export const revokeOrganizationSearchApp = defineOrganizationConfigurationUseCas
   administratorError: ADMINISTRATOR_ERROR,
   async execute({ input }: { input: { organizationId: string; key: string } }) {
     const { organizationId, key } = input
-    const { clients } = await readSearchAppClients(organizationId)
-    const app = clients.filter((client) => client.key === key)
+    const app = await resolveAppClients(organizationId, key)
     const revoked =
-      app.length > 0 &&
+      app !== null &&
       (await db.transaction((tx) =>
-        revokeClientGrants(
-          tx,
-          app.map(({ clientId }) => clientId),
-          organizationMemberIds(organizationId)
-        )
+        revokeClientGrants(tx, app.clientIds, organizationMemberIds(organizationId))
       ))
-    if (!revoked || revoked.members === 0) {
+    if (!app || !revoked || revoked.members === 0) {
       throw new OrchestrationError(
         'not_found',
         'No member of this organization has connected this app to Sim Search'
@@ -294,7 +336,7 @@ export const revokeOrganizationSearchApp = defineOrganizationConfigurationUseCas
     }
     return {
       key,
-      label: app[0].label,
+      label: app.label,
       revokedMembers: revoked.members,
       revokedClients: revoked.clients,
     }

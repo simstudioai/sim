@@ -75,7 +75,7 @@ describe('OAuth app allowlist editor', () => {
     {
       initial: ['claude', ...everyCommandLineAppBut('devin-cli')],
       app: 'devin-cli',
-      after: ['claude', 'command-line'],
+      after: ['claude', ...everyCommandLineAppBut('')],
     },
   ])('toggling $app in $initial saves $after', async ({ initial, app, after }) => {
     await toggle(initial, app)
@@ -90,6 +90,14 @@ describe('OAuth app allowlist editor', () => {
     await toggle(initial, app)
     expect(saved).toEqual(initial)
     expect(container.querySelector('[role="alert"]')).not.toBeNull()
+  })
+
+  it('draws every command-line app checked one by one as the whole group, and keeps their ids', async () => {
+    const everyApp = ['claude', ...everyCommandLineAppBut('')]
+    await act(async () => root.render(<Editor initial={everyApp} />))
+    const group = container.querySelector<HTMLElement>('[id$="-command-line"]')
+    expect(group?.getAttribute('aria-checked')).toBe('true')
+    expect(saved).toEqual(everyApp)
   })
 
   it('shows a saved command-line list as every command-line app without rewriting it', async () => {
