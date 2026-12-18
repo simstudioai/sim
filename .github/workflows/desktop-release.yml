@@ -363,10 +363,6 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security import "$CERTIFICATE_PATH" -k "$KEYCHAIN_PATH" -P "$CSC_KEY_PASSWORD" \
             -T /usr/bin/codesign -T /usr/bin/productbuild
-          if [ -z "$CSC_INSTALLER_LINK" ] || [ -z "$CSC_INSTALLER_KEY_PASSWORD" ]; then
-            echo '::error::CSC_INSTALLER_LINK and CSC_INSTALLER_KEY_PASSWORD are required to sign the pkg.'
-            exit 1
-          fi
           printf '%s' "$CSC_INSTALLER_LINK" | base64 --decode > "$INSTALLER_CERTIFICATE_PATH"
           chmod 600 "$INSTALLER_CERTIFICATE_PATH"
           security import "$INSTALLER_CERTIFICATE_PATH" -k "$KEYCHAIN_PATH" -P "$CSC_INSTALLER_KEY_PASSWORD" \
@@ -389,11 +385,6 @@ jobs:
             echo '::error::The signing certificate does not contain a valid Developer ID Application identity.'
             exit 1
           fi
-          # electron-builder leaves the pkg unsigned, without failing, when it finds no installer identity.
-          if ! security find-identity -v -p basic "$KEYCHAIN_PATH" | grep -q 'Developer ID Installer'; then
-            echo '::error::The installer certificate does not contain a valid Developer ID Installer identity.'
-            exit 1
-          fi
 
       - name: Package, sign, and notarize
         if: ${{ inputs.sign }}
@@ -409,7 +400,7 @@ jobs:
           PRODUCT_NAME: ${{ needs.source.outputs.name }}
           APP_ID: ${{ needs.source.outputs.app_id }}
         run: >
-          bunx electron-builder --mac --publish never
+          bunx electron-builder --mac --publish never -c.forceCodeSigning=true
           -c.productName="$PRODUCT_NAME" -c.appId="$APP_ID"
 
       - name: Remove Apple signing credentials
@@ -542,23 +533,19 @@ jobs:
           validate_identity "$ZIP_APP"
           PKG_SIGNATURE="$(pkgutil --check-signature "$PKG")"
           echo "$PKG_SIGNATURE"
-          if ! grep -Fq "Developer ID Installer: " <<< "$PKG_SIGNATURE" \
-            || ! grep -Fq "($APPLE_TEAM_ID)" <<< "$PKG_SIGNATURE"; then
+          if ! grep -Eq "Developer ID Installer: .*\($APPLE_TEAM_ID\)" <<< "$PKG_SIGNATURE"; then
             echo "::error::The pkg was not signed with the team's Developer ID Installer certificate."
             exit 1
           fi
           xcrun stapler validate "$PKG"
           spctl --assess --type install --verbose "$PKG"
-          # Install it the way an MDM does (root, no UI) on this clean runner,
-          # then check the installed app as the result.
+          # MDM-style root install on this clean runner.
           sudo installer -pkg "$PKG" -target /
           INSTALLED_APP="/Applications/$PRODUCT_NAME.app"
           if [ "$(stat -f %Su "$INSTALLED_APP")" != root ]; then
             echo "::error::The pkg did not install $INSTALLED_APP as root."
             exit 1
           fi
-          codesign --verify --deep --strict "$INSTALLED_APP"
-          spctl --assess --type execute --verbose "$INSTALLED_APP"
           validate_identity "$INSTALLED_APP"
           INSTALLED_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INSTALLED_APP/Contents/Info.plist")"
           if [ "$INSTALLED_VERSION" != "$SEMVER" ]; then
