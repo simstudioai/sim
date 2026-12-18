@@ -17,7 +17,12 @@ import {
   PROXY_CLIENT_MAX_BODY_BYTES,
 } from '@/lib/core/utils/proxied-body'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
-import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath } from '@/lib/navigation/paths'
+import {
+  APP_ENTRY_PATH,
+  isAppSurfacePath,
+  isNoindexPath,
+  isTokenLinkPath,
+} from '@/lib/navigation/paths'
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
 import { getEnv } from './lib/core/config/env'
 import { isAuthDisabled, isHosted } from './lib/core/config/env-flags'
@@ -26,6 +31,13 @@ import { getClientIp } from './lib/core/utils/request'
 import { isNonCanonicalSimHost } from './lib/core/utils/urls'
 
 const logger = createLogger('Proxy')
+
+/**
+ * Where a List-Unsubscribe header points. A mail provider's one-click unsubscribe (RFC 8058) POSTs
+ * to that same address, so the POST goes to the unsubscribe API, as a signed-out request.
+ */
+const UNSUBSCRIBE_PAGE_PATH = '/unsubscribe'
+const UNSUBSCRIBE_API_PATH = '/api/users/me/settings/unsubscribe'
 
 export interface CorsPolicy {
   origin: string
@@ -407,6 +419,12 @@ export function proxy(request: NextRequest) {
     return response
   }
 
+  if (url.pathname === UNSUBSCRIBE_PAGE_PATH && request.method === 'POST') {
+    dropSignInCookies(request)
+    const api = new URL(`${UNSUBSCRIBE_API_PATH}${url.search}`, request.url)
+    return applyPathPolicies(request, NextResponse.rewrite(api, { request }))
+  }
+
   const sessionCookie = getSessionCookie(request)
   const hasActiveSession = isAuthDisabled || !!sessionCookie
 
@@ -416,12 +434,12 @@ export function proxy(request: NextRequest) {
       redirect.headers.set('Cache-Control', 'private, no-store')
       redirect.headers.set('Vary', 'Cookie')
     }
-    return applyIndexingPolicy(request, redirect)
+    return applyPathPolicies(request, redirect)
   }
 
   /** The root route handler sets its own headers for the website's HTML or its fallback. */
   if (url.pathname === '/') {
-    return applyIndexingPolicy(request, handleSecurityFiltering(request) ?? NextResponse.next())
+    return applyPathPolicies(request, handleSecurityFiltering(request) ?? NextResponse.next())
   }
 
   if (url.pathname === '/login' || url.pathname === '/signup') {
@@ -433,21 +451,18 @@ export function proxy(request: NextRequest) {
     const isOAuthSignIn =
       isOAuthAuthorizationCallback(rawCallbackUrl, url.origin) && !isAuthDisabled
     if (hasActiveSession && !isOAuthSignIn) {
-      return applyIndexingPolicy(
-        request,
-        NextResponse.redirect(new URL(APP_ENTRY_PATH, request.url))
-      )
+      return applyPathPolicies(request, NextResponse.redirect(new URL(APP_ENTRY_PATH, request.url)))
     }
     const response = NextResponse.next()
     response.headers.set('Content-Security-Policy', generateRuntimeCSP())
     response.headers.set('X-Content-Type-Options', 'nosniff')
     response.headers.set('X-Frame-Options', 'SAMEORIGIN')
-    return applyIndexingPolicy(request, response)
+    return applyPathPolicies(request, response)
   }
 
   // Chat pages are publicly accessible embeds — CSP is set in next.config.ts headers
   if (url.pathname.startsWith('/chat/')) {
-    return applyIndexingPolicy(request, NextResponse.next())
+    return applyPathPolicies(request, NextResponse.next())
   }
 
   if (url.pathname === '/extension' || url.pathname.startsWith('/extension/')) {
@@ -465,27 +480,27 @@ export function proxy(request: NextRequest) {
 
   if (isAppSurfacePath(url.pathname)) {
     if (!hasActiveSession) {
-      return applyIndexingPolicy(request, NextResponse.redirect(new URL('/login', request.url)))
+      return applyPathPolicies(request, NextResponse.redirect(new URL('/login', request.url)))
     }
     const response = NextResponse.next()
     response.headers.set('Content-Security-Policy', generateRuntimeCSP())
     response.headers.set('X-Content-Type-Options', 'nosniff')
     response.headers.set('X-Frame-Options', 'SAMEORIGIN')
-    return applyIndexingPolicy(request, response)
+    return applyPathPolicies(request, response)
   }
 
   const invitationRedirect = handleInvitationRedirects(request, hasActiveSession)
-  if (invitationRedirect) return applyIndexingPolicy(request, invitationRedirect)
+  if (invitationRedirect) return applyPathPolicies(request, invitationRedirect)
 
   const securityBlock = handleSecurityFiltering(request)
-  if (securityBlock) return applyIndexingPolicy(request, securityBlock)
+  if (securityBlock) return applyPathPolicies(request, securityBlock)
 
   const response = NextResponse.next()
   response.headers.set('Content-Security-Policy', generateRuntimeCSP())
   response.headers.set('X-Content-Type-Options', 'nosniff')
   response.headers.set('X-Frame-Options', 'SAMEORIGIN')
 
-  return applyIndexingPolicy(request, response)
+  return applyPathPolicies(request, response)
 }
 
 /**
@@ -507,8 +522,8 @@ function forwardDeclaredBodyLength(request: NextRequest): boolean {
 }
 
 /**
- * Keeps non-production sim.ai deployments, and app and utility surfaces on
- * every deployment, out of search results. Applies to redirects too, so a
+ * Sets the headers a page gets for its path. Keeps non-production sim.ai deployments, and app and
+ * utility surfaces on every deployment, out of search results. Applies to redirects too, so a
  * signed-out crawler bounced from `/workspace/*` to `/login` sees the directive.
  *
  * `noindex` rather than a robots.txt `Disallow` is deliberate: a disallowed URL
@@ -517,13 +532,18 @@ function forwardDeclaredBodyLength(request: NextRequest): boolean {
  * the index. robots.txt is excluded from this proxy's matcher so it keeps
  * serving the crawlable rules this header depends on (on Sim Cloud the public
  * website answers it).
+ *
+ * Pages opened from a tokened email link send no Referer, so the token never leaves in one.
  */
-function applyIndexingPolicy(request: NextRequest, response: NextResponse): NextResponse {
+function applyPathPolicies(request: NextRequest, response: NextResponse): NextResponse {
   const host = getRequestHost(request)
 
   const { pathname } = request.nextUrl
   if (isNonCanonicalSimHost(host) || isNoindexPath(pathname) || isAuthSurfacePath(pathname)) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+  }
+  if (isTokenLinkPath(pathname)) {
+    response.headers.set('Referrer-Policy', 'no-referrer')
   }
 
   return response
