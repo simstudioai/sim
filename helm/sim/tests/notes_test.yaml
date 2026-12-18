@@ -102,3 +102,25 @@ tests:
           pattern: "CRON_SECRET, and"
       - matchRegexRaw:
           pattern: "INTERNAL_API_SECRET, and your database's credentials"
+
+  - it: does not warn about connections when the app is off
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      app.enabled: false
+      autoscaling.enabled: true
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "database connections"
+
+  # Under External Secrets a non-empty app.env key must be mapped, so the URL goes in envDefaults.
+  - it: points External Secrets installs at app.envDefaults for the public URL
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      ingress.enabled: true
+      ingress.app.host: sim.example.com
+      externalSecrets.enabled: true
+    asserts:
+      - matchRegexRaw:
+          pattern: "set app.envDefaults.NEXT_PUBLIC_APP_URL to the https:// address"

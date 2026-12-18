@@ -20,7 +20,7 @@ WARNING: no object storage is configured, so uploads stay on each app pod and
 are lost when it restarts. Configure S3, Azure Blob, or GCS (see
 STORAGE_PROVIDER in values.yaml).
 {{- end }}
-{{- if .Values.postgresql.enabled }}
+{{- if and .Values.app.enabled .Values.postgresql.enabled }}
 {{- /* Each app pod opens up to 37 connections (see the scaling guide); realtime's few fit in the margin. */}}
 {{- $appPods := ternary .Values.autoscaling.maxReplicas .Values.app.replicaCount .Values.autoscaling.enabled | int }}
 {{- if gt (mul $appPods 37) (int .Values.postgresql.config.maxConnections) }}
@@ -65,7 +65,7 @@ networkPolicy.egress.
 {{- if eq (include "sim.envValue" (dict "root" . "key" "NEXT_PUBLIC_APP_URL" "component" "app")) (printf "http://%s" .Values.ingress.app.host) }}
 
    NEXT_PUBLIC_APP_URL is http://{{ .Values.ingress.app.host }}. If TLS terminates in front of the
-   ingress, set app.env.NEXT_PUBLIC_APP_URL to the https:// address.
+   ingress, set {{ if .Values.externalSecrets.enabled }}app.envDefaults{{ else }}app.env{{ end }}.NEXT_PUBLIC_APP_URL to the https:// address.
 {{- end }}
 {{- else }}
 

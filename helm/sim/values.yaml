@@ -1437,6 +1437,7 @@ cron:
 
   # Replaces the image's schedule: to add, drop or reschedule jobs, paste docker/crontab from
   # your release here and edit it. Every line authenticates with $CRON_SECRET against $SIM_URL.
+  # A job left out does not run, so keep cleanup-session-sandboxes with Kubernetes sandboxes.
   # Empty runs the schedule the image ships with.
   crontab: ""
 
