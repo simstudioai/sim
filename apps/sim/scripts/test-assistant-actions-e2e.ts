@@ -755,21 +755,26 @@ try {
       await expect(page.getByRole('textbox', { name: 'Search tools', exact: true })).toHaveCount(0)
       await sql`update organization_search_integration set approved = false where organization_id = ${organizationId} and connector_type = 'coda'`
       try {
-        await page.goto(`${baseUrl.origin}${root}/integrations`)
+        await page.goto(detailUrl)
+        await expect(
+          page.getByText('This integration is no longer available.', { exact: true })
+        ).toBeVisible()
+        await expect(connect).toHaveCount(0)
+        await page.getByRole('link', { name: 'Integrations', exact: true }).first().click()
+        await expect(page).toHaveURL((url) => !url.searchParams.has('integration'))
+        await expect(
+          page.getByRole('link', { name: 'Open Fireflies integration', exact: true })
+        ).toBeVisible()
         await expect(
           page.getByRole('link', { name: 'Open Coda integration', exact: true })
-        ).toBeVisible()
-        await page.getByRole('link', { name: 'Open Coda integration', exact: true }).click()
-        await expect(page).toHaveURL((url) => url.searchParams.get('integration') === 'source:coda')
-        await expect(page.getByText('Disabled by your organization', { exact: true })).toBeVisible()
-        await expect(connect).toBeDisabled()
+        ).toHaveCount(0)
         await capture('integration-disabled-empty')
       } finally {
         await sql`update organization_search_integration set approved = true where organization_id = ${organizationId} and connector_type = 'coda'`
       }
       await sql`update credential_group set status = 'disabled' where id = ${groupId}`
       try {
-        await page.reload()
+        await page.goto(detailUrl)
         await expect(
           page.getByText('Connections are paused by your organization', { exact: true })
         ).toBeVisible()
