@@ -52,8 +52,10 @@ import {
   workspaceFiles,
   workspaceFileVersion,
 } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createLogger } from '@sim/logger'
+import { isSealed } from '@sim/security/encryption'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
@@ -65,29 +67,37 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 const storage = vi.hoisted(() => ({ root: '' }))
 /** A provider whose subscriptions this suite tears down, recording what each teardown was given. */
 const FIXTURE_PROVIDER = 'retired-move-fixture'
+/** A provider whose teardown always fails, as one resting on a departed member's account does. */
+const FAILING_PROVIDER = 'retired-move-failing'
 const providerCalls = vi.hoisted(() => ({ deleted: [] as Record<string, unknown>[] }))
 vi.mock('@/lib/webhooks/providers', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/webhooks/providers')>()
   return {
     ...original,
     getProviderHandler: (provider: string) =>
-      provider === 'retired-move-fixture'
+      provider === 'retired-move-failing'
         ? {
-            deleteSubscription: async ({
-              webhook,
-              workflow,
-            }: {
-              webhook: { providerConfig: Record<string, unknown> }
-              workflow: Record<string, unknown>
-            }) => {
-              providerCalls.deleted.push({
-                apiKey: webhook.providerConfig.apiKey,
-                workspaceId: workflow.workspaceId,
-                userId: workflow.userId,
-              })
+            deleteSubscription: async () => {
+              throw new Error('The account behind this subscription is no longer usable')
             },
           }
-        : original.getProviderHandler(provider),
+        : provider === 'retired-move-fixture'
+          ? {
+              deleteSubscription: async ({
+                webhook,
+                workflow,
+              }: {
+                webhook: { providerConfig: Record<string, unknown> }
+                workflow: Record<string, unknown>
+              }) => {
+                providerCalls.deleted.push({
+                  apiKey: webhook.providerConfig.apiKey,
+                  workspaceId: workflow.workspaceId,
+                  userId: workflow.userId,
+                })
+              },
+            }
+          : original.getProviderHandler(provider),
   }
 })
 const session = vi.hoisted(() => ({ userId: '' }))
@@ -132,8 +142,7 @@ import { uploadFile } from '@/lib/uploads/core/storage-service'
 import { storeCompiledDoc } from '@/lib/uploads/documents/compiled-store'
 import { fileDocumentInputIdentity } from '@/lib/uploads/documents/input-identity'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
-import { workflowDeploymentOutboxHandlers } from '@/lib/workflows/deployment-outbox'
-import { WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS } from '@/lib/workflows/deployment-outbox-events'
+import { cleanupWebhooksForWorkflow } from '@/lib/webhooks/deploy'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { StartBlockPath } from '@/lib/workflows/triggers/triggers'
 import { revertWorkspaceFileVersion } from '@/lib/workspace-files/application/file-versions'
@@ -143,6 +152,8 @@ import { listRetiredWorkspaceReportItems } from '@/lib/workspaces/member-workspa
 import { restoreMemberWorkspace } from '@/lib/workspaces/member-workspaces/retired'
 import { RetiredItemsNotMovableError } from '@/lib/workspaces/retirement/move/errors'
 import { itemMoveOutboxHandlers, restampTableRows } from '@/lib/workspaces/retirement/move/restamp'
+import { movedWebhookCleanupOutboxHandlers } from '@/lib/workspaces/retirement/move/webhook-cleanup'
+import { MOVED_WEBHOOK_CLEANUP_EVENT } from '@/lib/workspaces/retirement/move/webhook-cleanup-event'
 import { verifyFileAccess } from '@/app/api/files/authorization'
 import { GET as openPublicImage } from '@/app/api/files/public/[token]/inline/route'
 import { GET as serveFile } from '@/app/api/files/serve/[...path]/route'
@@ -1601,11 +1612,15 @@ describe('moving items out of a retired workspace', () => {
         name: id,
         positionX: '0',
         positionY: '0',
-        subBlocks: Object.fromEntries(
-          Object.entries(subBlocks).map(([key, value]) => [
-            key,
-            { id: key, type: 'short-input', value },
-          ])
+        /** Sealed as the editor stores them, including the type's own secret fields. */
+        subBlocks: sealBlockSubBlocks(
+          type,
+          Object.fromEntries(
+            Object.entries(subBlocks).map(([key, value]) => [
+              key,
+              { id: key, type: 'short-input', value },
+            ])
+          )
         ),
       })
     }
@@ -1656,6 +1671,32 @@ describe('moving items out of a retired workspace', () => {
 
     async function asItem(values: Partial<typeof workflow.$inferInsert> = {}): Promise<Item> {
       return { kind: 'workflow', id: await insertWorkflow(values) }
+    }
+
+    /** Runs the move's webhook cleanup for the workflow until it settles, retrying as it backs off. */
+    async function runWebhookCleanups(item: Item) {
+      const events = await db
+        .select({ id: outboxEvent.id })
+        .from(outboxEvent)
+        .where(
+          and(
+            eq(outboxEvent.eventType, MOVED_WEBHOOK_CLEANUP_EVENT),
+            sql`${outboxEvent.payload}->>'workflowId' = ${item.id}`
+          )
+        )
+      for (const { id } of events) {
+        for (let attempt = 0; attempt < 10; attempt++) {
+          await db
+            .update(outboxEvent)
+            .set({ availableAt: new Date() })
+            .where(eq(outboxEvent.id, id))
+          if (
+            (await processOutboxEventById(id, movedWebhookCleanupOutboxHandlers)) === 'completed'
+          ) {
+            break
+          }
+        }
+      }
     }
 
     async function runRestamps(item: Item) {
@@ -1797,31 +1838,57 @@ describe('moving items out of a retired workspace', () => {
         provider: FIXTURE_PROVIDER,
         providerConfig: { apiKey: '{{CRM_KEY}}' },
         deploymentVersionId: versionId,
+        registrationStatus: 'active',
+        registrationGeneration: 1,
       })
       await retire()
       providerCalls.deleted.length = 0
 
       await move([router])
-      const [cleanup] = await db
-        .select({ id: outboxEvent.id })
-        .from(outboxEvent)
-        .where(
-          and(
-            eq(
-              outboxEvent.eventType,
-              WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS.CLEANUP_UNDEPLOYED_SIDE_EFFECTS
-            ),
-            sql`${outboxEvent.payload}->>'workflowId' = ${router.id}`
-          )
-        )
-      expect(await processOutboxEventById(cleanup.id, workflowDeploymentOutboxHandlers)).toBe(
-        'completed'
-      )
+      /** The destination's own cleanup, as an undeploy or delete there runs it, finds nothing. */
+      const [moved] = await db.select().from(workflow).where(eq(workflow.id, router.id))
+      await cleanupWebhooksForWorkflow(router.id, moved, 'move-test', undefined, false, true)
+      expect(providerCalls.deleted).toEqual([])
+      await runWebhookCleanups(router)
 
       expect(providerCalls.deleted).toEqual([
         { apiKey: 'source-secret', workspaceId: sourceId, userId: leaverId },
       ])
       expect(await db.select().from(webhook).where(eq(webhook.workflowId, router.id))).toEqual([])
+    })
+
+    it('gives up on a subscription it cannot remove, saying so, and keeps its row out of use', async () => {
+      const router = await asItem()
+      const versionId = await deploy(router.id)
+      const webhookId = generateId()
+      await db.insert(webhook).values({
+        id: webhookId,
+        workflowId: router.id,
+        blockId: 'trigger',
+        path: `move-${generateId()}`,
+        provider: FAILING_PROVIDER,
+        providerConfig: {},
+        deploymentVersionId: versionId,
+      })
+      await retire()
+      auditMockFns.mockRecordAudit.mockClear()
+
+      await move([router])
+      await runWebhookCleanups(router)
+
+      const [row] = await db
+        .select({
+          archivedAt: webhook.archivedAt,
+          isActive: webhook.isActive,
+          failedCount: webhook.failedCount,
+        })
+        .from(webhook)
+        .where(eq(webhook.id, webhookId))
+      expect(row).toMatchObject({ isActive: false, failedCount: 5 })
+      expect(row.archivedAt).not.toBeNull()
+      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceId: sourceId, resourceId: webhookId })
+      )
     })
 
     it('brings its old logs with their traces, which outlive the old workspace', async () => {
@@ -1986,7 +2053,13 @@ describe('moving items out of a retired workspace', () => {
         workspaceId: sourceId,
         billingAttribution,
       })
-      expect(queued.success).toBe(false)
+      expect(queued).toMatchObject({ success: false, error: { code: 'WORKFLOW_MOVED' } })
+      expect(
+        await db
+          .select()
+          .from(workflowExecutionLogs)
+          .where(eq(workflowExecutionLogs.workflowId, router.id))
+      ).toEqual([])
     })
 
     describe('dependencies', () => {
@@ -2016,6 +2089,7 @@ describe('moving items out of a retired workspace', () => {
         await addBlock(router.id, 'child', 'workflow', { workflowId: child.id })
         await addBlock(router.id, 'api', 'api', { url: 'https://crm/{{CRM_KEY}}/{{SHARED}}' })
         await addBlock(router.id, 'agent', 'agent', {
+          model: 'gpt-4o',
           tools: [
             {
               type: 'knowledge_search',
@@ -2028,6 +2102,7 @@ describe('moving items out of a retired workspace', () => {
           note: `${typedTable.id}, ${table.id}`,
         })
         await addBlock(router.id, 'upload', 'file', {
+          inputMethod: 'upload',
           file: [{ key: image.key, name: 'logo.png', path: `/api/files/serve/${image.key}` }],
         })
         await deploy(router.id, {
@@ -2079,6 +2154,44 @@ describe('moving items out of a retired workspace', () => {
         const together = [router, table, typedTable, base, nestedBase, liveBase, child, image]
         await move(together)
         for (const item of together) expect(await workspaceOf(item)).toBe(targetId)
+      })
+
+      it('ignores an id left in a field the block does not run', async () => {
+        const used = await insertKnowledgeBase({ name: 'Used' })
+        const stale = await insertKnowledgeBase({ name: 'Stale' })
+        const router = await asItem()
+        /** The basic selector runs; the advanced id beside it is the idle half of the pair. */
+        await addBlock(router.id, 'kb', 'knowledge', {
+          operation: 'search',
+          knowledgeBaseSelector: used.id,
+          manualKnowledgeBaseId: stale.id,
+        })
+        await retire()
+
+        await move([router, used])
+        expect(await workspaceOf(router)).toBe(targetId)
+      })
+
+      it('checks every id of a request whose workflows name more than one statement can bind', async () => {
+        const workflows: Item[] = []
+        for (let index = 0; index < 4; index++) {
+          const item = await asItem({ name: `Bulk ${index}` })
+          const tokens = Array.from(
+            { length: 19_000 },
+            (_, token) => `token-${index}-${token}-${generateShortId(4)}`
+          )
+          await addBlock(item.id, 'note', 'function', { note: tokens.join(',') })
+          workflows.push(item)
+        }
+        const table = await insertTable()
+        await addBlock(workflows[3].id, 'uses', 'function', { note: table.id })
+        await retire()
+
+        expect(await refusal(workflows)).toEqual([
+          blocked(workflows[3], 'missing_dependency', [
+            { kind: 'table', id: table.id, name: 'leads' },
+          ]),
+        ])
       })
 
       it('lets a table move with the workflow its column runs', async () => {
@@ -2150,6 +2263,26 @@ describe('moving items out of a retired workspace', () => {
         expect((await move([router], targetId, true)).items).toEqual(moved.items)
       })
 
+      it('keeps a block type’s own secrets sealed in a draft it clears', async () => {
+        const credentialId = await insertCredential({ workspaceId: sourceId })
+        const router = await asItem()
+        /** A secret of this block type alone, which the column cannot tell from plain text. */
+        await addBlock(router.id, 'algolia', 'algolia', {
+          credential: credentialId,
+          applicationId: 'typed-application-id',
+        })
+        await retire()
+
+        await move([router], targetId, true)
+
+        const [stored] = await db.execute<{ secret: string; credential: string }>(sql`
+          SELECT sub_blocks->'applicationId'->>'value' AS secret,
+            sub_blocks->'credential'->>'value' AS credential
+          FROM ${workflowBlocks} WHERE workflow_id = ${router.id}`)
+        expect(stored.credential).toBe('')
+        expect(isSealed(stored.secret)).toBe(true)
+      })
+
       it('is not offered for an account typed by hand, or beside anything else left behind', async () => {
         const credentialId = await insertCredential({ workspaceId: sourceId })
         const typed = await asItem({ name: 'Typed' })
@@ -2182,6 +2315,13 @@ describe('moving items out of a retired workspace', () => {
           status: 'active',
           nextSyncAt: new Date(),
         })
+        await db.insert(pinnedItem).values({
+          id: generateId(),
+          userId: readerId,
+          workspaceId: sourceId,
+          resourceType: 'knowledge_base',
+          resourceId: base.id,
+        })
         await retire()
 
         expect(await refusal([base])).toEqual([
@@ -2199,6 +2339,7 @@ describe('moving items out of a retired workspace', () => {
           .from(knowledgeConnector)
           .where(eq(knowledgeConnector.id, connectorId))
         expect(connector).toEqual({ credentialId: null, status: 'error', nextSyncAt: null })
+        expect(await db.$count(pinnedItem, eq(pinnedItem.resourceId, base.id))).toBe(0)
       })
     })
 
@@ -2361,6 +2502,71 @@ describe('moving items out of a retired workspace', () => {
       const [result] = await settled
       return result
     }
+
+    it('refuses a workflow whose paused run was resumed while the move waited for it', async () => {
+      const workflowId = await insertWorkflow()
+      const snapshotId = generateId()
+      await db.insert(workflowExecutionSnapshots).values({
+        id: snapshotId,
+        workflowId,
+        stateHash: snapshotId,
+        stateData: { blocks: {}, edges: [], loops: {}, parallels: {} },
+      })
+      const executionId = generateId()
+      await db.insert(workflowExecutionLogs).values({
+        id: generateId(),
+        workflowId,
+        workspaceId: sourceId,
+        executionId,
+        stateSnapshotId: snapshotId,
+        level: 'info',
+        status: 'pending',
+        trigger: 'api',
+        startedAt: new Date(),
+      })
+      const pausedId = generateId()
+      await db.insert(pausedExecutions).values({
+        id: pausedId,
+        workflowId,
+        executionId,
+        executionSnapshot: { snapshot: '{}', triggerIds: [] },
+        pausePoints: { approval: { contextId: 'approval', pauseKind: 'human' } },
+        totalPauseCount: 1,
+      })
+      await retire()
+
+      /** Resume admission locks the pause, then claims a resume of it. */
+      const result = await inOrder(
+        async (tx) => {
+          await tx
+            .select({ id: pausedExecutions.id })
+            .from(pausedExecutions)
+            .where(eq(pausedExecutions.id, pausedId))
+            .for('update')
+          await tx.insert(resumeQueue).values({
+            id: generateId(),
+            pausedExecutionId: pausedId,
+            parentExecutionId: executionId,
+            newExecutionId: generateId(),
+            contextId: 'approval',
+            status: 'claimed',
+            claimedAt: new Date(),
+          })
+        },
+        () => move([{ kind: 'workflow', id: workflowId }])
+      )
+
+      expect(result).toMatchObject({
+        status: 'rejected',
+        reason: { details: { items: [expect.objectContaining({ reason: 'busy' })] } },
+      })
+      const [pause] = await db
+        .select({ status: pausedExecutions.status })
+        .from(pausedExecutions)
+        .where(eq(pausedExecutions.id, pausedId))
+      expect(pause).toEqual({ status: 'paused' })
+      expect(await workspaceOf({ kind: 'workflow', id: workflowId })).toBe(sourceId)
+    })
 
     it('claims no job in the old workspace once a move of the table is under way', async () => {
       const table = await insertTable()

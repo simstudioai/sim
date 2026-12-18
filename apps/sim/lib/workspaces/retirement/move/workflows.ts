@@ -1,9 +1,7 @@
 import { db } from '@sim/db'
 import {
   chat,
-  pausedExecutions,
   pinnedItem,
-  resumeQueue,
   webhook,
   workflow,
   workflowBlocks,
@@ -11,8 +9,9 @@ import {
   workflowExecutionLogs,
   workspace,
 } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
@@ -20,8 +19,10 @@ import { generateRequestId } from '@/lib/core/utils/request'
 import { clearCredentialInValue } from '@/lib/credentials/deletion'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { removeMcpToolsForWorkflow } from '@/lib/mcp/workflow-mcp-sync'
-import { enqueueWorkflowUndeploySideEffects } from '@/lib/workflows/deployment-outbox'
-import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
+import {
+  type LockedPausedExecution,
+  PauseResumeManager,
+} from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { undeployWorkflow } from '@/lib/workflows/persistence/utils'
 import {
   collectWorkflowReferences,
@@ -32,6 +33,7 @@ import {
 } from '@/lib/workspaces/retirement/move/dependencies'
 import { WORKSPACE_ITEM_RESTAMP_EVENT } from '@/lib/workspaces/retirement/move/restamp-event'
 import { freeName, type MoveScope } from '@/lib/workspaces/retirement/move/scope'
+import { enqueueMovedWebhookCleanup } from '@/lib/workspaces/retirement/move/webhook-cleanup-event'
 
 /** A workflow's graph as it was when the move read it: its draft and its live version. */
 interface PreparedWorkflow {
@@ -139,9 +141,14 @@ export async function lockWorkflows(
 /**
  * The workflows with a run in progress: running or still redacting, or a paused run whose resume
  * was claimed. Moving one would hand it to a workspace it was not admitted in. A run that died is
- * swept to failed by the stale-execution cleanup, and stops holding its workflow then.
+ * swept to failed by the stale-execution cleanup, and stops holding its workflow then. `paused`
+ * holds the workflows' paused runs locked, so no resume can be admitted after this reads them.
  */
-async function findBusyWorkflows(tx: DbTransaction, ids: string[]): Promise<Set<string>> {
+async function findBusyWorkflows(
+  tx: DbTransaction,
+  ids: string[],
+  paused: readonly LockedPausedExecution[]
+): Promise<Set<string>> {
   const running = await tx
     .selectDistinct({ id: workflowExecutionLogs.workflowId })
     .from(workflowExecutionLogs)
@@ -151,12 +158,10 @@ async function findBusyWorkflows(tx: DbTransaction, ids: string[]): Promise<Set<
         inArray(workflowExecutionLogs.status, ['running', 'redacting'])
       )
     )
-  const resuming = await tx
-    .selectDistinct({ id: pausedExecutions.workflowId })
-    .from(pausedExecutions)
-    .innerJoin(resumeQueue, eq(resumeQueue.pausedExecutionId, pausedExecutions.id))
-    .where(and(inArray(pausedExecutions.workflowId, ids), eq(resumeQueue.status, 'claimed')))
-  return new Set([...running, ...resuming].flatMap(({ id }) => (id ? [id] : [])))
+  return new Set([
+    ...running.flatMap(({ id }) => (id ? [id] : [])),
+    ...paused.filter((run) => run.resumeClaimed).map((run) => run.workflowId),
+  ])
 }
 
 function graphsOf({ draft, live }: Pick<PreparedWorkflow, 'draft' | 'live'>) {
@@ -200,14 +205,17 @@ interface WorkflowCheck {
 export async function findWorkflowBlockers(
   tx: DbTransaction,
   check: WorkflowCheck
-): Promise<{ blockers: RetiredItemBlocker[]; clearings: Map<string, WorkflowClearing> }> {
+): Promise<{
+  blockers: RetiredItemBlocker[]
+  clearings: Map<string, WorkflowClearing>
+  paused: LockedPausedExecution[]
+}> {
   const { workflows, prepared, scope, moving } = check
   const clearings = new Map<string, WorkflowClearing>()
-  if (workflows.length === 0) return { blockers: [], clearings }
-  const busy = await findBusyWorkflows(
-    tx,
-    workflows.map((row) => row.id)
-  )
+  if (workflows.length === 0) return { blockers: [], clearings, paused: [] }
+  const ids = workflows.map((row) => row.id)
+  const paused = await PauseResumeManager.lockPausedExecutionsInTx(tx, ids)
+  const busy = await findBusyWorkflows(tx, ids, paused)
   const references = new Map<string, WorkflowReferences>()
   const tooLarge = new Set<string>()
   for (const row of workflows) {
@@ -276,14 +284,49 @@ export async function findWorkflowBlockers(
     }
     return [{ ...item, reason: 'missing_dependency', missing: left, clearable: canClear }]
   })
-  return { blockers, clearings }
+  return { blockers, clearings, paused }
+}
+
+/**
+ * Takes every webhook row of the workflows out of the deployment lifecycle, whatever its version
+ * or registration state: archived, inactive and without a registration status, no deploy,
+ * activation or cleanup in the destination selects it. Their subscriptions were made with the old
+ * workspace's secrets and owner, so a job of the move's own unsubscribes them in that context and
+ * then deletes them.
+ */
+async function takeWebhooks(
+  tx: DbTransaction,
+  sourceWorkspaceId: string,
+  workflows: readonly LockedWorkflow[],
+  now: Date
+) {
+  for (const row of workflows) {
+    const taken = await tx
+      .update(webhook)
+      .set({
+        isActive: false,
+        archivedAt: sql`COALESCE(${webhook.archivedAt}, ${now.toISOString()}::timestamp)`,
+        registrationStatus: null,
+        updatedAt: now,
+      })
+      .where(eq(webhook.workflowId, row.id))
+      .returning({ id: webhook.id })
+    if (taken.length === 0) continue
+    await enqueueMovedWebhookCleanup(tx, {
+      workflowId: row.id,
+      workspaceId: sourceWorkspaceId,
+      ownerUserId: row.userId,
+      webhookIds: taken.map((hook) => hook.id),
+    })
+  }
 }
 
 /**
  * Gives the workflows to the target workspace, at its root because folders cannot change
  * workspace, owned by its billing owner. They arrive undeployed with their version history:
  * schedules and paused runs end, chats and MCP tools are removed, webhooks stop at once and are
- * unsubscribed at the provider afterwards with the old workspace's secrets, which resolved them.
+ * unsubscribed at the provider afterwards with the old workspace's secrets (see
+ * {@link takeWebhooks}).
  * Their logs follow in the background, newest first. The caller holds both workspaces' locks and
  * the workflows' row locks, and has refused any workflow with a run in progress.
  */
@@ -291,38 +334,26 @@ export async function rehomeWorkflows(
   tx: DbTransaction,
   { sourceWorkspaceId, targetWorkspaceId, ownerId }: MoveScope,
   workflows: readonly LockedWorkflow[],
-  clearings: ReadonlyMap<string, WorkflowClearing>
+  {
+    clearings,
+    paused,
+  }: Pick<Awaited<ReturnType<typeof findWorkflowBlockers>>, 'clearings' | 'paused'>
 ): Promise<StoppedWorkflowWork> {
   if (workflows.length === 0) return { pausedRuns: [], mcpServers: [] }
   const ids = workflows.map((row) => row.id)
   const now = new Date()
   const requestId = generateRequestId()
 
-  const pausedRuns = await PauseResumeManager.cancelPausedExecutionsInTx(tx, ids)
+  const pausedRuns = await PauseResumeManager.cancelLockedPausedExecutionsInTx(tx, paused)
   const mcpServers: Array<{ serverId: string }> = []
   for (const row of workflows) {
-    const undeployed = await undeployWorkflow({
-      workflowId: row.id,
-      tx,
-      onUndeployTransaction: async (innerTx) => {
-        await enqueueWorkflowUndeploySideEffects(innerTx, {
-          workflowId: row.id,
-          userId: row.userId,
-          requestId,
-          workspaceId: sourceWorkspaceId,
-          ownerUserId: row.userId,
-        })
-      },
-    })
+    const undeployed = await undeployWorkflow({ workflowId: row.id, tx })
     if (!undeployed.success) {
       throw new Error(`Could not undeploy workflow ${row.id}: ${undeployed.error ?? 'unknown'}`)
     }
     mcpServers.push(...(await removeMcpToolsForWorkflow(row.id, requestId, tx, true)))
   }
-  await tx
-    .update(webhook)
-    .set({ isActive: false, updatedAt: now })
-    .where(and(inArray(webhook.workflowId, ids), eq(webhook.isActive, true)))
+  await takeWebhooks(tx, sourceWorkspaceId, workflows, now)
   /** A chat keeps its public address; the destination's first deploy would reopen it. */
   await tx.delete(chat).where(inArray(chat.workflowId, ids))
   await tx
@@ -333,7 +364,8 @@ export async function rehomeWorkflows(
     for (const block of clearing.blocks) {
       await tx
         .update(workflowBlocks)
-        .set({ subBlocks: block.subBlocks, updatedAt: now })
+        /** The column alone seals only ids secret in every block; the type seals its own. */
+        .set({ subBlocks: sealBlockSubBlocks(block.type, block.subBlocks), updatedAt: now })
         .where(and(eq(workflowBlocks.id, block.id), eq(workflowBlocks.workflowId, workflowId)))
     }
     if (clearing.live) {

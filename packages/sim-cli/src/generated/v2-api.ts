@@ -30345,7 +30345,7 @@ export const V2_OPERATIONS = {
         kind: 'boolean',
         default: false,
         describe:
-          'Move items whose only missing dependencies are accounts connected in the retired workspace, with those references cleared so the destination can connect its own. The response lists what was cleared. Without it, such items are refused.',
+          'Move items whose only missing dependencies are accounts connected in the retired workspace, with those references cleared so the destination can connect its own. The response lists what was cleared. Without it, such items are refused. A workflow’s versions older than its live one may still name a cleared account, which Sim refuses to use outside the workspace it belongs to.',
       },
     },
   },

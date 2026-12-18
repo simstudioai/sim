@@ -212,7 +212,11 @@ export function MoveItemsModal({
                 const option = [...teamOptions, ...memberOptions].find(
                   (candidate) => candidate.value === value
                 )
-                if (option) setTarget(option)
+                if (!option) return
+                setTarget(option)
+                /** What is missing depends on the destination, so an earlier refusal no longer holds. */
+                move.reset()
+                setClearCredentials(false)
               }}
               placeholder='Select workspace'
               aria-label='Destination'

@@ -11,6 +11,7 @@ import {
   workspaceFiles,
 } from '@sim/db/schema'
 import { getPostgresErrorCode } from '@sim/utils/errors'
+import { omit } from '@sim/utils/object'
 import { and, asc, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { markWorkflowActivityDirty } from '@/lib/billing/activity-rollup/marks'
@@ -271,8 +272,7 @@ export const itemMoveOutboxHandlers = {
       }
       if (step.done && !payload.changed) return
       payload = step.next
-      const { kind: _kind, itemId: _itemId, ...progress } = payload
-      await context.checkpointPayload(progress)
+      await context.checkpointPayload(omit(payload, ['kind', 'itemId']))
     }
   },
 } satisfies OutboxHandlerRegistry

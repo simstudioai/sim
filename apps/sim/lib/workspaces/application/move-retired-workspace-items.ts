@@ -314,7 +314,7 @@ async function moveInTx(
       (await rehomeKnowledgeBases(tx, scope, knowledgeBases, bases.clearings)) +
       (await rehomeFiles(tx, scope, files))
     cancelled = await rehomeTables(tx, scope, tables)
-    stopped = await rehomeWorkflows(tx, scope, workflows, workflowCheck.clearings)
+    stopped = await rehomeWorkflows(tx, scope, workflows, workflowCheck)
     await moveStorageUsage(tx, scope, storageBytes)
   }
 

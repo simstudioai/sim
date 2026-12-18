@@ -9,11 +9,8 @@ import {
 import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
 import type { DbTransaction } from '@/lib/db/types'
-import {
-  CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
-  CREDENTIAL_REMOVED_SYNC_ERROR,
-} from '@/lib/knowledge/connectors/sync-limits'
-import { buildSyncUnscheduledUpdate } from '@/lib/knowledge/connectors/sync-lock'
+import { removeConnectorCredential } from '@/lib/knowledge/connectors/credential-recovery'
+import { CONNECTOR_SYNC_STALE_LOCK_TTL_MS } from '@/lib/knowledge/connectors/sync-limits'
 import { activeDocumentProcessingCondition } from '@/lib/knowledge/documents/processing-recovery-policy'
 import {
   readKnowledgeBaseStorageBytesInTx,
@@ -253,33 +250,22 @@ export async function rehomeKnowledgeBases(
   if (bases.length === 0) return 0
   const ids = bases.map((base) => base.id)
   const now = new Date()
-  /**
-   * A connector whose account stays behind stops syncing until someone connects one here, as
-   * when its account is deleted. Paused and disabled connectors keep their status.
-   */
-  for (const [knowledgeBaseId, credentials] of clearings) {
-    await tx
-      .update(knowledgeConnector)
-      .set({
-        ...buildSyncUnscheduledUpdate(now, CREDENTIAL_REMOVED_SYNC_ERROR),
-        credentialId: null,
-        status: sql`CASE WHEN ${knowledgeConnector.status} IN ('paused', 'disabled')
-          THEN ${knowledgeConnector.status} ELSE 'error' END`,
-      })
-      .where(
-        and(
-          eq(knowledgeConnector.knowledgeBaseId, knowledgeBaseId),
-          isNull(knowledgeConnector.detachedAt),
-          inArray(
-            knowledgeConnector.credentialId,
-            credentials.map((credential) => credential.id)
-          )
-        )
-      )
-  }
   await tx
     .delete(pinnedItem)
     .where(and(eq(pinnedItem.resourceType, 'knowledge_base'), inArray(pinnedItem.resourceId, ids)))
+  /** A connector whose account stays behind stops syncing until one is connected here. */
+  for (const [knowledgeBaseId, credentials] of clearings) {
+    await removeConnectorCredential(
+      tx,
+      sql`${eq(knowledgeConnector.knowledgeBaseId, knowledgeBaseId)}
+        AND ${isNull(knowledgeConnector.detachedAt)}
+        AND ${inArray(
+          knowledgeConnector.credentialId,
+          credentials.map((credential) => credential.id)
+        )}`,
+      now
+    )
+  }
   /** Restoring one checks no account, so it would sync here with one the old workspace holds. */
   await tx
     .update(knowledgeConnector)

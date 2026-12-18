@@ -356,10 +356,17 @@ export async function externalizeExecutionData(
  */
 export async function materializeExecutionData(
   executionData: Record<string, unknown> | null | undefined,
-  logContext: TraceStoreReadContext
+  context: TraceStoreReadContext
+): Promise<Record<string, unknown>> {
+  return materializeScopedExecutionData(executionData, traceReadContext(executionData, context))
+}
+
+/** {@link materializeExecutionData} with a context {@link traceReadContext} already scoped. */
+async function materializeScopedExecutionData(
+  executionData: Record<string, unknown> | null | undefined,
+  context: TraceStoreReadContext
 ): Promise<Record<string, unknown>> {
   if (!executionData) return {}
-  const context = traceReadContext(executionData, logContext)
 
   const ref = executionData[TRACE_STORE_REF_KEY]
   if (!isLargeValueRef(ref)) return executionData
@@ -465,7 +472,7 @@ export async function materializeExecutionDataForDisplay(
   context: TraceStoreReadContext
 ): Promise<Record<string, unknown>> {
   const scoped = traceReadContext(executionData, context)
-  const materialized = await materializeExecutionData(executionData, scoped)
+  const materialized = await materializeScopedExecutionData(executionData, scoped)
   return projectExecutionDataForDisplay(materialized, scoped)
 }
 
@@ -480,7 +487,7 @@ export async function materializeExecutionDataForDisplayWithBlockOutputs(
   blockIds: readonly string[]
 ): Promise<DisplayExecutionDataWithBlockOutputs> {
   const context = traceReadContext(executionData, logContext)
-  const materialized = await materializeExecutionData(executionData, context)
+  const materialized = await materializeScopedExecutionData(executionData, context)
   const displayData = await projectExecutionDataForDisplay(materialized, context)
   if (blockIds.length === 0) {
     return { executionData: displayData, blockOutputs: new Map(), placeholderBlockIds: new Set() }

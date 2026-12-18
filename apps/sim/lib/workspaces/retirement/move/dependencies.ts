@@ -1,17 +1,25 @@
 import { customBlock, document, knowledgeBase, workflow, workspaceFiles } from '@sim/db/schema'
+import { chunkArray } from '@sim/utils/helpers'
 import { compareStrings } from '@sim/utils/string'
 import type { PortableResourceKind } from '@sim/workflow-types/resources'
 import type { BlockState } from '@sim/workflow-types/workflow'
-import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type {
   RetiredItemBlocker,
   RetiredItemDependencyKind,
 } from '@/lib/api/contracts/v2/retired-workspaces'
+import { textArrayLiteral } from '@/lib/db/arrays'
 import type { DbTransaction } from '@/lib/db/types'
 import { buildWorkflowReferenceManifest } from '@/lib/workflows/references/manifest'
-import type { ForkRemapKind } from '@/lib/workflows/references/remap-references'
+import {
+  createCanonicalModeGates,
+  type ForkRemapKind,
+} from '@/lib/workflows/references/remap-references'
 import { getWorkspaceEnvKeys, loadForkResourceLabels } from '@/lib/workflows/references/resources'
+import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
+import { getBlock } from '@/blocks/registry'
 
 export type MissingDependency = RetiredItemBlocker['missing'][number]
 
@@ -52,8 +60,8 @@ const LABELLED_KINDS = {
 
 /**
  * Every resource the blocks name: what the reference manifest finds in the fields that hold one,
- * and, for the ids someone typed by hand into another field, every string value, list item or
- * comma-separated part that could be an id. A typed token only counts once it matches a live
+ * and, for the ids someone typed by hand into another field the block runs, every string value,
+ * list item or comma-separated part that could be an id. A typed token only counts once it matches a live
  * resource of the source, as a delete's in-use check matches them. `null` when the blocks hold
  * more distinct tokens than {@link MAX_TYPED_TOKENS}.
  */
@@ -96,7 +104,17 @@ export function collectWorkflowReferences(
       add(reference.kind, reference.sourceId)
     }
     for (const block of Object.values(blocks)) {
-      for (const subBlock of Object.values(block.subBlocks ?? {})) visit(subBlock?.value, 0)
+      /** A field the block does not run (the idle half of a basic/advanced pair, or hidden). */
+      const gates = createCanonicalModeGates(
+        getBlock(block.type)?.subBlocks,
+        buildSubBlockValues(block.subBlocks ?? {}),
+        block.data?.canonicalModes,
+        block.triggerMode === true
+      )
+      for (const [key, subBlock] of Object.entries(block.subBlocks ?? {})) {
+        if (gates.isDormantMember(key) || gates.isConditionHidden(key)) continue
+        visit(subBlock?.value, 0)
+      }
     }
   }
   if (tokens.size > MAX_TYPED_TOKENS) return null
@@ -124,6 +142,17 @@ type Resolved = Map<
   MissingDependency & { movingId?: string; movingKind?: keyof MovingItems }
 >
 
+/**
+ * Ids per statement of the shared label lookup, which binds each id: a request can name more ids
+ * than Postgres takes parameters.
+ */
+const LABEL_LOOKUP_CHUNK = 10_000
+
+/** `column` among `ids`, bound as one array parameter however many there are. */
+function anyOf(column: AnyPgColumn, ids: readonly string[]): SQL {
+  return sql`${column} = ANY(${textArrayLiteral(ids)})`
+}
+
 function idsOf(references: readonly WorkflowReferences[], kind: PortableResourceKind): string[] {
   return [...new Set(references.flatMap((refs) => [...(refs.get(kind) ?? [])]))]
 }
@@ -144,16 +173,15 @@ export async function findMissingDependencies(
   const all = [...referencesByItem.values()]
   const resolved = new Map<PortableResourceKind, Resolved>()
 
-  const labelled = await loadForkResourceLabels(
-    tx,
-    scope.sourceWorkspaceId,
-    Object.fromEntries(
-      Object.keys(LABELLED_KINDS).map((kind) => [
-        kind,
-        new Set(idsOf(all, kind as keyof typeof LABELLED_KINDS)),
-      ])
-    )
-  )
+  const labelled: Partial<Record<ForkRemapKind, Map<string, string>>> = {}
+  for (const kind of Object.keys(LABELLED_KINDS) as Array<keyof typeof LABELLED_KINDS>) {
+    for (const chunk of chunkArray(idsOf(all, kind), LABEL_LOOKUP_CHUNK)) {
+      const found = await loadForkResourceLabels(tx, scope.sourceWorkspaceId, {
+        [kind]: new Set(chunk),
+      })
+      labelled[kind] = new Map([...(labelled[kind] ?? []), ...(found[kind] ?? [])])
+    }
+  }
   const folderPaths = labelled['file-folder']
   const targetFolders =
     folderPaths && folderPaths.size > 0
@@ -188,7 +216,7 @@ export async function findMissingDependencies(
       .from(workflow)
       .where(
         and(
-          inArray(workflow.id, workflowIds),
+          anyOf(workflow.id, workflowIds),
           eq(workflow.workspaceId, scope.sourceWorkspaceId),
           isNull(workflow.archivedAt)
         )
@@ -212,7 +240,7 @@ export async function findMissingDependencies(
       .innerJoin(knowledgeBase, eq(knowledgeBase.id, document.knowledgeBaseId))
       .where(
         and(
-          inArray(document.id, documentIds),
+          anyOf(document.id, documentIds),
           eq(knowledgeBase.workspaceId, scope.sourceWorkspaceId),
           isNull(knowledgeBase.deletedAt),
           isNull(document.deletedAt)
@@ -245,7 +273,7 @@ export async function findMissingDependencies(
         and(
           fileOwnerCondition({ entityType: 'workspace', entityId: scope.sourceWorkspaceId }),
           isNull(workspaceFiles.deletedAt),
-          or(inArray(workspaceFiles.id, fileRefs), inArray(workspaceFiles.key, fileRefs))
+          or(anyOf(workspaceFiles.id, fileRefs), anyOf(workspaceFiles.key, fileRefs))
         )
       )
     const map: Resolved = new Map()
@@ -278,7 +306,7 @@ export async function findMissingDependencies(
       .where(
         and(
           eq(customBlock.organizationId, scope.organizationId),
-          inArray(customBlock.type, blockTypes),
+          anyOf(customBlock.type, blockTypes),
           eq(workflow.workspaceId, scope.sourceWorkspaceId),
           isNull(workflow.archivedAt)
         )

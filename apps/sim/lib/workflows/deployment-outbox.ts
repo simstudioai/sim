@@ -160,13 +160,6 @@ interface CleanupUndeployedSideEffectsPayload {
   deploymentVersionIds?: string[]
   userId: string
   requestId?: string
-  /**
-   * The workspace and owner the workflow had when it was undeployed, for a workflow that moved
-   * to another workspace in the same transaction. Its webhooks were created with that
-   * workspace's secrets, so their provider cleanup resolves them there.
-   */
-  workspaceId?: string
-  ownerUserId?: string
 }
 
 interface CleanupInactiveSideEffectsPayload {
@@ -1026,11 +1019,7 @@ const cleanupUndeployedSideEffects: OutboxHandler = async (rawPayload, context) 
     .limit(1)
 
   if (!workflowRecord) return
-  const workflowData: Record<string, unknown> = {
-    ...workflowRecord,
-    ...(payload.workspaceId ? { workspaceId: payload.workspaceId } : {}),
-    ...(payload.ownerUserId ? { userId: payload.ownerUserId } : {}),
-  }
+  const workflowData = workflowRecord as Record<string, unknown>
 
   const { complete } = await cleanupInactiveDeploymentSideEffects({
     workflowId: payload.workflowId,
@@ -1593,18 +1582,11 @@ function parseCleanupUndeployedSideEffectsPayload(
       ? record.requestId
       : undefined
 
-  const optionalString = (value: unknown) =>
-    typeof value === 'string' && value.length > 0 ? value : undefined
-  const workspaceId = optionalString(record.workspaceId)
-  const ownerUserId = optionalString(record.ownerUserId)
-
   return {
     workflowId,
     ...(deploymentVersionIds ? { deploymentVersionIds } : {}),
     userId,
     requestId,
-    ...(workspaceId ? { workspaceId } : {}),
-    ...(ownerUserId ? { ownerUserId } : {}),
   }
 }
 

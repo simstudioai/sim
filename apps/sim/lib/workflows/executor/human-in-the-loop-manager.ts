@@ -597,6 +597,14 @@ interface StartResumeExecutionArgs {
   abortSignal?: AbortSignal
 }
 
+/** A paused run locked for cancellation, and whether a resume of it was already admitted. */
+export interface LockedPausedExecution {
+  id: string
+  executionId: string
+  workflowId: string
+  resumeClaimed: boolean
+}
+
 export interface ActiveResumeCancellationTarget {
   resumeEntryId: string
   pausedExecutionId: string
@@ -2979,28 +2987,32 @@ export class PauseResumeManager {
   }
 
   /**
-   * Cancels every paused run of the workflows in the caller's transaction, which must hold the
-   * workflows' row locks, and refuses none: a run with a claimed resume is running, and the
-   * caller refuses those first. Locks each run's log before its pause, the order resume admission
-   * uses. Returns the cancelled runs for {@link reportPausedCancellations} once it commits.
+   * Locks every unfinished paused run of the workflows in the caller's transaction, in the order
+   * the other cancellation paths use: each run's log, then its pause, then its queued resumes.
+   * Resume admission waits on the pause lock, so once this returns no resume of these runs can be
+   * admitted until the caller commits; one admitted before shows here as `resumeClaimed`.
    */
-  static async cancelPausedExecutionsInTx(
+  static async lockPausedExecutionsInTx(
     tx: DbTransaction,
     workflowIds: readonly string[]
-  ): Promise<Array<{ executionId: string; workflowId: string }>> {
+  ): Promise<LockedPausedExecution[]> {
     if (workflowIds.length === 0) return []
     const unfinished = and(
       inArray(pausedExecutions.workflowId, [...workflowIds]),
       inArray(pausedExecutions.status, [...CANCELLABLE_PAUSED_STATUSES, 'cancelling'])
     )
-    const executionIds = tx
-      .select({ executionId: pausedExecutions.executionId })
-      .from(pausedExecutions)
-      .where(unfinished)
     await tx
       .select({ id: workflowExecutionLogs.id })
       .from(workflowExecutionLogs)
-      .where(inArray(workflowExecutionLogs.executionId, executionIds))
+      .where(
+        inArray(
+          workflowExecutionLogs.executionId,
+          tx
+            .select({ executionId: pausedExecutions.executionId })
+            .from(pausedExecutions)
+            .where(unfinished)
+        )
+      )
       .orderBy(asc(workflowExecutionLogs.id))
       .for('update')
     const paused = await tx
@@ -3014,7 +3026,37 @@ export class PauseResumeManager {
       .orderBy(asc(pausedExecutions.id))
       .for('update')
     if (paused.length === 0) return []
+    const queued = await tx
+      .select({ pausedExecutionId: resumeQueue.pausedExecutionId, status: resumeQueue.status })
+      .from(resumeQueue)
+      .where(
+        inArray(
+          resumeQueue.pausedExecutionId,
+          paused.map((row) => row.id)
+        )
+      )
+      .orderBy(asc(resumeQueue.id))
+      .for('update')
+    const claimed = new Set(
+      queued.filter((row) => row.status === 'claimed').map((row) => row.pausedExecutionId)
+    )
+    return paused.map((row) => ({ ...row, resumeClaimed: claimed.has(row.id) }))
+  }
 
+  /**
+   * Cancels paused runs {@link lockPausedExecutionsInTx} locked in the same transaction, none of
+   * whose resumes is claimed: their logs end cancelled, their pauses can no longer resume, and
+   * their queued resumes fail. Returns the cancelled runs for {@link reportPausedCancellations}
+   * once the caller commits.
+   */
+  static async cancelLockedPausedExecutionsInTx(
+    tx: DbTransaction,
+    paused: readonly LockedPausedExecution[]
+  ): Promise<Array<{ executionId: string; workflowId: string }>> {
+    if (paused.some((row) => row.resumeClaimed)) {
+      throw new Error('A paused run with a claimed resume is running and cannot be cancelled here')
+    }
+    if (paused.length === 0) return []
     const now = new Date()
     await tx
       .update(workflowExecutionLogs)
@@ -3056,7 +3098,7 @@ export class PauseResumeManager {
     return paused.map(({ executionId, workflowId }) => ({ executionId, workflowId }))
   }
 
-  /** Settles the Copilot tool calls waiting on runs {@link cancelPausedExecutionsInTx} ended. */
+  /** Settles the Copilot tool calls waiting on runs {@link cancelLockedPausedExecutionsInTx} ended. */
   static async reportPausedCancellations(
     executions: ReadonlyArray<{ executionId: string; workflowId: string }>
   ): Promise<void> {
