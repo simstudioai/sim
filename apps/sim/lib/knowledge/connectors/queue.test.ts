@@ -37,7 +37,10 @@ vi.mock('@/lib/knowledge/connectors/sync-lock', () => ({
     updatedAt: now,
   }),
   connectorIsLive: () => ({ type: 'connectorIsLive' }),
+  isSyncClaimBaseInPlace: async () => true,
   LOCKABLE_CONNECTOR_STATUSES: ['active', 'error', 'pending'],
+  lockSyncClaimBase: async () => true,
+  SYNC_CLAIM_BASE_MOVED_REASON: 'The knowledge base moved to another workspace',
 }))
 
 import {

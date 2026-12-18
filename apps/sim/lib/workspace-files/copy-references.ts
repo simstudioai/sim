@@ -2,6 +2,7 @@ import {
   type DocumentSourceLanguage,
   iterateDocumentFileReferences,
 } from '@/lib/uploads/documents/references'
+import { mayNameFileOwner } from '@/lib/uploads/utils/file-reference'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 
 /** The maps hold only files that `sourceOwner` owns, so a mapped file needs no further check. */
@@ -56,12 +57,8 @@ function destinationPage(owner: EditableFileOwner, fileId: string): string {
   return `/${namespace}/${encodeURIComponent(owner.entityId)}/files/${encodeURIComponent(fileId)}`
 }
 
-/** Any workspace matches a workspace: a file that moved is still named by the one it came from. */
 function matchesOwner(owner: EditableFileOwner, entityType: string, entityId: string): boolean {
-  return (
-    owner.entityType === entityType &&
-    (entityType === 'workspace' || owner.entityId === decodedIdentity(entityId))
-  )
+  return mayNameFileOwner(owner, { entityType, entityId: decodedIdentity(entityId) })
 }
 
 function rewriteFileReference(reference: string, maps: CopiedFileReferenceMaps): string | null {
