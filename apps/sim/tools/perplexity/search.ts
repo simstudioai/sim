@@ -91,6 +91,7 @@ export const searchTool: ToolConfig<PerplexitySearchParams, PerplexitySearchResp
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
+      'X-Pplx-Integration': 'sim',
     }),
     body: (params) => {
       const body: Record<string, any> = {
