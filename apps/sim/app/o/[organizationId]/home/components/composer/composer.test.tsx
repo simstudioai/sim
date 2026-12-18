@@ -318,7 +318,8 @@ it.each([false, true])(
   }
 )
 
-it('chips a skill in restored text once the organization skills it triggered finish loading', async () => {
+/** Renders an agent composer whose organization skills stay loading until `finishLoading`. */
+async function renderWhileSkillsLoad() {
   let loaded = false
   mocks.organizationSkills.mockImplementation(
     (_organizationId: string, { enabled }: { enabled: boolean }) => ({
@@ -377,13 +378,44 @@ it('chips a skill in restored text once the organization skills it triggered fin
       </QueryClientProvider>
     )
   )
-  await act(async () => restore('/review the draft'))
-  loaded = true
-  await act(async () => rerender())
-  await act(async () => sendButton().click())
+  return {
+    restore: (text: string) => act(async () => restore(text)),
+    finishLoading: () => {
+      loaded = true
+      return act(async () => rerender())
+    },
+  }
+}
+
+async function pressEnter() {
+  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')
+  if (!input) throw new Error('The composer input did not render')
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  )
+}
+
+it('holds a skill in restored text until the organization skills it triggered load, then chips it', async () => {
+  const skills = await renderWhileSkillsLoad()
+  await skills.restore('/review the draft')
+
+  expect(sendButton().disabled).toBe(true)
+  await pressEnter()
+  expect(mocks.submit).not.toHaveBeenCalled()
+
+  await skills.finishLoading()
+  await pressEnter()
   expect(mocks.contexts).toHaveBeenLastCalledWith([
     { kind: 'skill', skillId: 'skill-a', label: 'review', workspaceId: 'workspace-a' },
   ])
+})
+
+it('sends restored text whose slashes are a link while the organization skills load', async () => {
+  const skills = await renderWhileSkillsLoad()
+  await skills.restore('see https://a/b')
+
+  await pressEnter()
+  expect(mocks.submit).toHaveBeenLastCalledWith('see https://a/b')
 })
 
 it('shows global built-ins once with no workspace label and submits no invented workspace', async () => {
@@ -418,9 +450,7 @@ it('holds Enter and Send on a typed skill while the organization skills load, ch
     input.setSelectionRange(6, 6)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  await act(async () =>
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-  )
+  await pressEnter()
   await act(async () => sendButton().click())
   expect(mocks.submit).not.toHaveBeenCalled()
   expect(input.value).toBe('/table')
