@@ -1290,7 +1290,13 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
     guard try windowRect(windowID, pid: pid) == frame else { throw ComputerError("stale_window", "Window moved during input; observe it again.") }
     guard let hit = elementAtPoint(point) else { throw ComputerError("window_occluded", "Cannot confirm which window receives this point; observe again before retrying.") }
     var owner: pid_t = 0
-    guard AXUIElementGetPid(hit, &owner) == .success, owner == pid else { throw ComputerError("window_occluded", "The target point is covered by another app's window; bring the intended window forward and observe again.") }
+    guard AXUIElementGetPid(hit, &owner) == .success, owner == pid else {
+        // Naming the app on top tells the agent whether to bring its target forward or dismiss something.
+        let cover = owner > 0 ? NSRunningApplication(processIdentifier: owner).map { app in
+            " (\(bounded(app.localizedName ?? "unknown app", 80))\(app.bundleIdentifier.map { ", \(bounded($0, 120))" } ?? ""))"
+        } ?? "" : ""
+        throw ComputerError("window_occluded", "The target point is covered by another app's window\(cover); bring the intended window forward and observe again.")
+    }
     // The point must belong to the observed window (its sheets and popovers report it as their window),
     // to one of the app's dialogs or floating panels above it, or to an open menu, which has no window.
     // Anything unconfirmed is refused.
