@@ -36,5 +36,6 @@ export async function fetchWorkspaceEnvironment(
     workspace: data.workspace || {},
     personal: data.personal || {},
     conflicts: data.conflicts || [],
+    unsetWorkspace: data.unsetWorkspace ?? [],
   }
 }
