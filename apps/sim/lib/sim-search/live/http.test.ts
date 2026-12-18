@@ -226,9 +226,15 @@ describe('native search network boundary', () => {
     expect(inputValidationMockFns.mockSecureFetchWithValidation).toHaveBeenCalledTimes(4)
   })
   it("keeps Atlassian's reasons for refusing a query, and no other provider's response body", async () => {
-    const refusal = { errorMessages: ["Field 'sprintt' does not exist."], errors: {} }
+    const refusal = {
+      errorMessages: ["Field 'sprintt' does not exist."],
+      errors: { jql: 'The quoted string has not been completed.' },
+    }
     for (const [origin, kept] of [
-      ['https://api.atlassian.com', ["Field 'sprintt' does not exist."]],
+      [
+        'https://api.atlassian.com',
+        ["Field 'sprintt' does not exist.", 'jql: The quoted string has not been completed.'],
+      ],
       ['https://slack.com', []],
     ] as const) {
       inputValidationMockFns.mockSecureFetchWithValidation.mockResolvedValueOnce(

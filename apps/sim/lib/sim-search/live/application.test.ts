@@ -718,7 +718,7 @@ describe('authorized live retrieval', () => {
         input: {
           ...input,
           nativeQueries: [
-            { provider: account.provider, accountId: account.id, query: 'sprintt = 5' },
+            { provider: 'google_drive', accountId: account.id, query: 'sprintt = 5' },
           ],
         },
       })

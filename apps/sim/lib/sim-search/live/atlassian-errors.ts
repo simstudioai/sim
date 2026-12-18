@@ -17,7 +17,9 @@ export function atlassianErrorMessages(body: unknown): string[] {
         const { title, detail } = toRecord(entry)
         return [title, detail].map(toStringOrNull).filter(Boolean).join(': ')
       })
-    : Object.values(toRecord(data.errors))
+    : Object.entries(toRecord(data.errors)).map(([field, message]) =>
+        toStringOrNull(message) ? `${field}: ${message}` : null
+      )
   return [data.errorMessage, ...toArray(data.errorMessages), ...errors, data.message]
     .map((message) => toStringOrNull(message)?.trim())
     .filter((message): message is string => Boolean(message))
@@ -27,14 +29,14 @@ export function atlassianErrorMessages(body: unknown): string[] {
 
 /** Kinds of refusal, matched in order, each with words that name it without quoting the provider. */
 const REJECTION_KINDS: ReadonlyArray<readonly [kind: string, pattern: RegExp, hint: string]> = [
-  ['syntax', /^error in the (jql|cql) query|could not parse/i, 'The query has a syntax error.'],
+  ['syntax', /error in the (jql|cql) query|could not parse/i, 'The query has a syntax error.'],
   ['unbounded', /unbounded/i, 'The query needs a search condition, not only ORDER BY.'],
   [
     'unknown_field',
-    /^field .* does not exist/i,
+    /field .* does not exist/i,
     'A field does not exist or this account cannot see it.',
   ],
-  ['unknown_value', /^the value .* does not exist/i, 'A value does not exist for its field.'],
+  ['unknown_value', /the value .* does not exist/i, 'A value does not exist for its field.'],
   ['unsupported_operator', /operator/i, 'A field does not support the operator used.'],
   ['unknown_function', /function/i, 'A function is unknown or used wrongly.'],
   [
