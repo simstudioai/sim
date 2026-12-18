@@ -439,12 +439,12 @@ export type LogTraceSpansState =
   | { status: 'error'; error: Error; retry: () => void }
 
 /**
- * A log's trace spans with their content, for a view that shows it (`enabled`). A detail read as
- * an outline (`traceSpanContentOmitted`) has the spans without content, so the full detail is read
- * here. Its content is shown only when that read is at least as new as the outline beside it; an
- * older one is read again, and the view shows it loading or failed meanwhile rather than an old
- * trace or spans that look empty. Any other detail already holds the content and is returned as
- * is. Never polls: the view that owns the log keeps it current.
+ * A log's trace spans with their content, for a view that shows it (`enabled`). Unless the log's
+ * detail already holds the content, the full detail is read here: for an outline
+ * (`traceSpanContentOmitted`), and for a list row whose detail has not loaded or failed to.
+ * That read's content is shown only when it is at least as new as the outline beside it; an older
+ * one is read again. Until then the view shows it loading, or failed with a retry, never an old
+ * trace or spans that look empty. Never polls: the view that owns the log keeps it current.
  */
 export function useLogTraceSpans(
   log: Pick<WorkflowLogRow, 'id' | 'executionData'> | null | undefined,
@@ -452,15 +452,16 @@ export function useLogTraceSpans(
   enabled: boolean
 ): LogTraceSpansState {
   const queryClient = useQueryClient()
-  const contentOmitted = log?.executionData?.traceSpanContentOmitted === true
+  const readsContent =
+    log?.executionData === undefined || log.executionData.traceSpanContentOmitted === true
   const outlineReadAt =
     queryClient.getQueryState(logKeys.detail(workspaceId, log?.id))?.dataUpdatedAt ?? 0
   const fullReadAt =
     queryClient.getQueryState(logKeys.fullDetail(workspaceId, log?.id))?.dataUpdatedAt ?? 0
-  const query = useFullLogDetail(log?.id, workspaceId, { enabled: enabled && contentOmitted })
+  const query = useFullLogDetail(log?.id, workspaceId, { enabled: enabled && readsContent })
   const isBehindOutline =
     enabled &&
-    contentOmitted &&
+    readsContent &&
     fullReadAt > 0 &&
     fullReadAt < outlineReadAt &&
     !query.isFetching &&
@@ -471,7 +472,7 @@ export function useLogTraceSpans(
   useEffect(() => {
     if (isBehindOutline) void refetch()
   }, [isBehindOutline, refetch])
-  if (!contentOmitted) return { status: 'ready', traceSpans: log?.executionData?.traceSpans }
+  if (!readsContent) return { status: 'ready', traceSpans: log?.executionData?.traceSpans }
   if (query.data && query.dataUpdatedAt >= outlineReadAt) {
     return { status: 'ready', traceSpans: query.data.executionData?.traceSpans }
   }

@@ -595,4 +595,34 @@ describe('trace span content', () => {
     expect(readsOf('full')).toBe(fullReads + 1)
     expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
   })
+
+  it('ends in an error with a retry when the detail never loaded and the content read fails', async () => {
+    const listRow = { id: 'log-1', status: 'completed' }
+    let failOutline = true
+    mockRequestJson.mockImplementation(async (_contract, { query }) => {
+      if (query.spans === 'outline' ? failOutline : failFullRead) throw new Error('Read failed')
+      return { data: { ...outlineLog, executionData: { traceSpans: fullSpans } } }
+    })
+    let showsTraceContent = false
+    const hook = renderHookWithClient(() => {
+      const panel = useLogPanelDetail('log-1', 'ws-1', { enabled: true, showsTraceContent })
+      return useLogTraceSpans(panel.data ?? listRow, 'ws-1', showsTraceContent)
+    })
+    unmount = hook.unmount
+    await advance(10_000)
+
+    failFullRead = true
+    showsTraceContent = true
+    hook.rerender()
+    expect(hook.result().status).toBe('loading')
+    await advance(10_000)
+
+    const failed = hook.result()
+    expect(failed.status).toBe('error')
+    failFullRead = false
+    failOutline = false
+    if (failed.status === 'error') failed.retry()
+    await advance(10)
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+  })
 })

@@ -723,13 +723,9 @@ export function LogDetailsContent({
               </div>
             ) : traceSpans?.length ? (
               <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
-            ) : log.executionData ? (
-              <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>No trace for this run</span>
-              </div>
             ) : (
               <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>Loading trace...</span>
+                <span className='text-[var(--text-tertiary)] text-sm'>No trace for this run</span>
               </div>
             )}
           </div>
