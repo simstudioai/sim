@@ -321,7 +321,7 @@ export function useWand({
                 }
           )
         } else {
-          const message = getErrorMessage(error, 'Generation failed')
+          const message = getErrorMessage(error, '') || 'Generation failed'
           logger.error('Wand generation failed', { error })
           setError(message)
           toast.error(message)
