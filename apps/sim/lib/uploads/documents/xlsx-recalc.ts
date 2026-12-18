@@ -102,6 +102,7 @@ export async function withCalculatedFormulas(
     }
     const recalculated = Buffer.from(result.exportedFileContent, 'base64')
     await openWorkbook(recalculated)
+    signal?.throwIfAborted()
     return recalculated
   } catch (error) {
     if (signal?.aborted) throw error
