@@ -89,6 +89,9 @@ async function selectSummaryModel({
       signal,
       payer
     )
+    // The provider finds a saved key's own server only through a workspace, which a meeting lacks.
+    if (key.baseUrl)
+      throw new SummaryError('model_unavailable', `${model} runs on a server saved for a workspace`)
     return {
       model,
       provider,

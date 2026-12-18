@@ -131,6 +131,16 @@ vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
   checkAttributedUsageLimits: usage,
 }))
 vi.mock('@/providers', () => ({ executeProviderRequest: model }))
+/** Whether the organization's own key answers, as the key lookup would say. */
+const ownKey = vi.hoisted(() => ({ isBYOK: false }))
+vi.mock('@/lib/api-key/byok', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api-key/byok')>()
+  return {
+    ...actual,
+    getApiKeyWithBYOK: async (...args: Parameters<typeof actual.getApiKeyWithBYOK>) =>
+      ownKey.isBYOK ? { apiKey: 'own', isBYOK: true } : actual.getApiKeyWithBYOK(...args),
+  }
+})
 vi.mock('@/lib/core/config/api-keys', () => ({
   getRotatingApiKey: () => 'fixture-key',
   hasRotatingApiKey: () => true,
@@ -503,6 +513,20 @@ describe('writing a summary', () => {
     const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
     expect(usage).toMatchObject({ category: 'model', cost: '0', source: 'meeting' })
     expect(usage.metadata).toEqual({ inputTokens: 100, outputTokens: 20 })
+  })
+
+  it('charges nothing for a summary written on the organization key', async () => {
+    const id = await stopped()
+    ownKey.isBYOK = true
+    try {
+      answers(draft())
+      await run(id)
+    } finally {
+      ownKey.isBYOK = false
+    }
+    expect(requestOf(0).apiKey).toBe('own')
+    const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
+    expect(usage).toMatchObject({ category: 'model_unbilled', cost: '0', source: 'meeting' })
   })
 
   it('tries again rather than charge an organization whose plan could not be read', async () => {
