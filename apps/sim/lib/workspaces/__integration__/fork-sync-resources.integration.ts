@@ -686,6 +686,86 @@ describe('authorized fork and sync against PostgreSQL', () => {
     expect(reviewed.mappingEntries).toHaveLength(1)
   })
 
+  /** A queued copy of the fixture's document onto a target row that starts archived and unfilled. */
+  async function seedQueuedCopy() {
+    const fixture = await seedKnowledgeCopy()
+    const childDocId = generateId()
+    await db.insert(document).values({
+      ...fixture.source,
+      id: childDocId,
+      knowledgeBaseId: fixture.childId,
+      archivedAt: new Date(),
+    })
+    const run = (checkpoint?: (progress: ForkCopyProgress) => Promise<void>) =>
+      copyForkResourceContent({
+        contentPlan: {
+          sourceWorkspaceId: fixture.sourceWorkspaceId,
+          childWorkspaceId: fixture.childWorkspaceId,
+          userId,
+          tables: [],
+          knowledgeBases: [],
+          skills: [],
+          documents: [
+            {
+              sourceDocId: fixture.source.id,
+              childDocId,
+              childKnowledgeBaseId: fixture.childId,
+              storageKey: null,
+              fileUrl: '',
+              fileSize: 0,
+              filename: fixture.source.filename,
+              mimeType: fixture.source.mimeType,
+            },
+          ],
+        },
+        control: { progress: { completed: [], tables: {}, embeddings: {} }, checkpoint },
+      })
+    const target = async () =>
+      (await db.select().from(document).where(eq(document.id, childDocId)))[0]
+    return { fixture, childDocId, run, target }
+  }
+
+  it.each(['before', 'during'] as const)(
+    'leaves a finished copy archived when a review archived it %s a second queued copy',
+    async (archived) => {
+      const { fixture, childDocId, run, target } = await seedQueuedCopy()
+      const finishAndArchive = async () => {
+        const archivedAt = new Date()
+        await db
+          .update(document)
+          .set({ filename: 'Finished copy', archivedAt })
+          .where(eq(document.id, childDocId))
+        await db
+          .insert(documentReview)
+          .values({ documentId: childDocId, knowledgeBaseId: fixture.childId, archivedAt })
+      }
+      if (archived === 'before') await finishAndArchive()
+      let startedCopying = false
+      /** A copy records its document in the checkpoint before it writes anything. */
+      const result = await run(async ({ embeddings }) => {
+        if (!embeddings[childDocId] || startedCopying) return
+        startedCopying = true
+        if (archived === 'during') await finishAndArchive()
+      })
+      expect(result).toEqual({ copied: 1, failed: 0, failures: [] })
+      expect(startedCopying).toBe(archived === 'during')
+      const copied = await target()
+      expect(copied.archivedAt).not.toBeNull()
+      expect(copied.filename).toBe('Finished copy')
+    }
+  )
+
+  it('still fills an unfinished copy that a review asked about but never archived', async () => {
+    const { fixture, childDocId, run, target } = await seedQueuedCopy()
+    await db.insert(documentReview).values({
+      documentId: childDocId,
+      knowledgeBaseId: fixture.childId,
+      requestedAt: new Date(),
+    })
+    expect(await run()).toEqual({ copied: 1, failed: 0, failures: [] })
+    expect((await target()).archivedAt).toBeNull()
+  })
+
   it.each(['source', 'target', 'target during copy', 'ordinary'] as const)(
     'checks retired Search admission for queued content with %s',
     async (retiredSide) => {
