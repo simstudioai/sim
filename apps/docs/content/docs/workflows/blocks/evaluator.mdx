@@ -17,7 +17,7 @@ Score `<draft.content>` on an **Accuracy** metric with four levels and a passing
 
 ## Configuration
 
-### Metrics
+### Metrics [#evaluation-metrics]
 
 Each metric has a **name**, a **description** of what it measures, and a **type**:
 
@@ -35,13 +35,11 @@ If the model returns no answer for a metric, or an answer the metric doesn't all
 
 **Number range** metrics are the original kind: the model returns a number between a minimum and a maximum. The range only guides the model, a missing answer scores `0`, and a malformed one can come through as a value that is not a number, so validate these before acting on them. Prefer the typed metrics above for new work.
 
-### Content and reference
+### Content, reference, and model [#content-and-model]
 
 **Content** is what the model judges, usually `<agent.content>`. Structured data is formatted as text. Images and audio are not judged directly.
 
 **Reference** is optional: the expected answer, sent with the content so the model can compare them. Use it to grade an answer against a known-good one.
-
-### Model
 
 **Model** defaults to `claude-sonnet-5-5`. Sim Cloud supplies credentials for supported hosted models; other models and self-hosted deployments can require your own credentials.
 

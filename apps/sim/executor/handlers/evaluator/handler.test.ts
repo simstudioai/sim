@@ -616,7 +616,12 @@ describe('EvaluatorBlockHandler', () => {
       [
         'the name of another metric in another case',
         [typedMetrics[1], { ...typedMetrics[1], name: 'SAFE' }],
-        'Another metric is already named',
+        'Another metric has this name',
+      ],
+      [
+        'a label holding a tab, which a decision model refuses as an option',
+        [{ ...typedMetrics[2], labels: ['friendly', 'neutral\tish'], passLabels: undefined }],
+        'no tabs, line breaks',
       ],
       [
         'a passing level past the last level',
@@ -630,6 +635,39 @@ describe('EvaluatorBlockHandler', () => {
         expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
       }
     )
+
+    it('names an invalid metric without the secret its name resolved from', async () => {
+      const secretName = 'resolved-metric-name'
+      const registry = new ResolvedSecretTraceRegistry([
+        { name: 'METRIC_NAME', plaintext: secretName, encryptedValue: 'encrypted-metric-name' },
+      ])
+      registry.recordResolvedAtInputPath('METRIC_NAME', secretName, ['metrics', '0', 'name'])
+      registry.recordResolvedInputProjection(
+        ['metrics', '0', 'name'],
+        secretName,
+        '{{METRIC_NAME}}'
+      )
+      mockContext.resolvedSecretTraceRegistry = registry
+
+      const error = await evaluate({
+        metrics: [{ ...typedMetrics[0], name: secretName, levels: ['Only one'] }],
+      }).catch((caught: Error) => caught)
+
+      expect((error as Error).message).toContain('Metric "{{METRIC_NAME}}"')
+      expect((error as Error).message).not.toContain(secretName)
+      expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+    })
+
+    it("sends a saved workflow's empty reference as no reference", async () => {
+      reply({ legacy: 3 })
+
+      await evaluate({
+        reference: null,
+        metrics: [{ name: 'legacy', description: '', range: { min: 0, max: 5 } }],
+      })
+
+      expect(providerRequestBody().systemPrompt).not.toContain('Reference')
+    })
 
     it('asks for a reason per metric when Reasons is on and returns it with the result', async () => {
       reply({
@@ -813,6 +851,43 @@ describe('EvaluatorBlockHandler', () => {
         'Metric "quality" has a range a decision model cannot score; give it a type'
       )
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [
+        'a score past the last level',
+        { type: 'score', levels: ['Low', 'High'] },
+        { type: 'score', score: 2, legend: {}, probabilities: {}, confidence: 1 },
+      ],
+      [
+        'a label that is not listed',
+        { type: 'label', labels: ['friendly', 'hostile'] },
+        { type: 'choice', choice: 'angry', probabilities: {}, confidence: 1 },
+      ],
+    ])('fails on %s', async (_case, metric, reply) => {
+      answer({ metric_1: reply })
+
+      await expect(evaluate([{ name: 'tone', description: 'Tone', ...metric }])).rejects.toThrow(
+        'gave no valid answer for metric "tone"'
+      )
+    })
+
+    it('reads a top-level score that rounding carried just past the last level', async () => {
+      answer({
+        metric_1: {
+          type: 'score',
+          score: 1.0000000000000002,
+          legend: {},
+          probabilities: { '1': 1 },
+          confidence: 1,
+        },
+      })
+
+      const result = await evaluate([
+        { name: 'tone', description: 'Tone', type: 'score', levels: ['Low', 'High'] },
+      ])
+
+      expect(result.results.tone.score).toBeCloseTo(2)
     })
 
     it('fails when the model declines a metric', async () => {

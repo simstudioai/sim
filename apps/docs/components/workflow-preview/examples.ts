@@ -1211,7 +1211,7 @@ export const EVALUATOR_GATE_WORKFLOW: PreviewWorkflow = {
       bgColor: '#4D5FFF',
       position: { x: 320, y: 0 },
       rows: [
-        { title: 'Metrics', value: 'Accuracy, Clarity' },
+        { title: 'Metrics', value: 'Accuracy (pass at 3), Clarity' },
         { title: 'Model', value: 'claude-sonnet-5-5' },
       ],
     },

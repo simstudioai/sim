@@ -155,7 +155,9 @@ export function readChatAnswer(
 
   if (!typed) {
     if (value === undefined) {
-      logger.warn('Metric not found in evaluator response', { metricNameLength: plan.name.length })
+      logger.warn('Metric not found in evaluator response', {
+        metricNameLength: plan.projected.name.length,
+      })
       return { score: 0, ...reason }
     }
     return { score: Number(value), ...reason }
@@ -163,7 +165,7 @@ export function readChatAnswer(
 
   const refuse = (expected: string): never => {
     throw new Error(
-      `${model} gave no valid answer for metric "${plan.name}": expected ${expected}, got ${JSON.stringify(value) ?? 'nothing'}`
+      `${model} gave no valid answer for metric "${plan.projected.name}": expected ${expected}, got ${JSON.stringify(value) ?? 'nothing'}`
     )
   }
   switch (typed.type) {

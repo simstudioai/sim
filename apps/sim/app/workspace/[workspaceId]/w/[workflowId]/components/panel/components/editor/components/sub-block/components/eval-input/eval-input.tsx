@@ -335,8 +335,8 @@ export function EvalInput({
               </div>
             )}
 
-            {metricProblems(index).map((problem) => (
-              <p key={problem} className='text-[var(--text-error)] text-caption'>
+            {metricProblems(index).map((problem, problemIndex) => (
+              <p key={problemIndex} className='text-[var(--text-error)] text-caption'>
                 {problem}
               </p>
             ))}

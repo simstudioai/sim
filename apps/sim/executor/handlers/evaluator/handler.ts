@@ -43,7 +43,10 @@ import type { SerializedBlock } from '@/serializer/types'
 
 const logger = createLogger('EvaluatorBlockHandler')
 
-/** How an error names a metric: by its name when it has one, else by its position. */
+/**
+ * How an error names a metric: by its name as the model may see it, so a resolved secret in the
+ * name never reaches the error, else by its position.
+ */
 function describeMetricAt(metric: unknown, index: number): string {
   return isPlainRecord(metric) && typeof metric.name === 'string' && metric.name.trim()
     ? `Metric "${metric.name}"`
@@ -78,12 +81,6 @@ export class EvaluatorBlockHandler implements BlockHandler {
     }
 
     const metrics: unknown[] = Array.isArray(inputs.metrics) ? inputs.metrics : []
-    const [problem] = findMetricProblems(metrics)
-    if (problem) {
-      throw new Error(
-        `${describeMetricAt(metrics[problem.index], problem.index)}: ${problem.message}`
-      )
-    }
 
     const modelInputPaths: ResolvedSecretInputPath[] = [
       ['content'],
@@ -124,8 +121,16 @@ export class EvaluatorBlockHandler implements BlockHandler {
     const projectedMetrics = Array.isArray(modelInputProjection.value.metrics)
       ? modelInputProjection.value.metrics
       : []
+    const [problem] = findMetricProblems(metrics)
+    if (problem) {
+      throw new Error(
+        `${describeMetricAt(projectedMetrics[problem.index], problem.index)}: ${problem.message}`
+      )
+    }
     const plans = this.planMetrics(metrics, projectedMetrics)
-    const reference = this.processContent(modelInputProjection.value.reference).trim()
+    const projectedReference = modelInputProjection.value.reference
+    const reference =
+      projectedReference == null ? '' : this.processContent(projectedReference).trim()
     const isDecision = isEvaluationModel(evaluatorConfig.model)
 
     let model = evaluatorConfig.model
@@ -293,7 +298,6 @@ export class EvaluatorBlockHandler implements BlockHandler {
       return [
         {
           key: metricOutputKey(metric.name),
-          name: metric.name,
           projected: toProjectedMetric(projected, projected.name),
           typed: isTypedMetric(metric) ? readTypedMetric(metric) : null,
         },

@@ -167,7 +167,7 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
           options={KIND_OPTIONS}
           value={kind}
           onChange={(value) => {
-            if (isMetricKind(value)) onChange(withKind(metric, value))
+            if (isMetricKind(value) && value !== kind) onChange(withKind(metric, value))
           }}
           disabled={disabled}
         />

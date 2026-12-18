@@ -4,7 +4,10 @@ import {
   type TypedEvaluatorMetric,
 } from '@/lib/workflows/evaluator-metrics'
 
-/** The parts of a metric a model reads, after resolved secrets are replaced by their references. */
+/**
+ * The parts of a metric a model reads, after resolved secrets are replaced by their references.
+ * Messages name a metric by this name, so a secret in the name stays out of them.
+ */
 export interface ProjectedMetric {
   name: string
   description?: string
@@ -17,8 +20,6 @@ export interface ProjectedMetric {
 export interface MetricPlan {
   /** Where the metric is published: `<evaluator.KEY>` and `results.KEY`. */
   key: string
-  /** The metric's own name, for messages. */
-  name: string
   projected: ProjectedMetric
   /** `null` for an untyped range metric, which keeps the behaviour saved workflows rely on. */
   typed: TypedEvaluatorMetric | null

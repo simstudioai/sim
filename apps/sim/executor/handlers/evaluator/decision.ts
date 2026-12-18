@@ -8,6 +8,9 @@ import type {
   RefusedAnswer,
 } from '@/providers/evaluation/types'
 
+/** A decision score is a probability-weighted level, so rounding can leave it just outside the levels. */
+const SCORE_TOLERANCE = 1e-6
+
 /** One metric as a decision model's typed question. */
 interface MetricQuestion {
   id: string
@@ -48,7 +51,7 @@ function rangeQuestion(plan: MetricPlan, instructions: string): Omit<MetricQuest
     }
   }
   throw new Error(
-    `Metric "${plan.name}" has a range a decision model cannot score; give it a type (score levels, pass/fail, or label), use 0–1 or a whole-number range with 2 to 10 values (such as 1–5 or 1–10; 0–10 has 11), or choose a chat model`
+    `Metric "${plan.projected.name}" has a range a decision model cannot score; give it a type (score levels, pass/fail, or label), use 0–1 or a whole-number range with 2 to 10 values (such as 1–5 or 1–10; 0–10 has 11), or choose a chat model`
   )
 }
 
@@ -97,10 +100,16 @@ export function readDecisionAnswer(
   model: string
 ): MetricResult {
   if (!answer || answer.type !== asked.question.type) {
-    throw new Error(`${model} declined to answer metric "${plan.name}"`)
+    throw new Error(`${model} declined to answer metric "${plan.projected.name}"`)
   }
   switch (answer.type) {
     case 'score': {
+      const levels = asked.question.type === 'score' ? asked.question.criteria.length : 0
+      if (answer.score < -SCORE_TOLERANCE || answer.score > levels - 1 + SCORE_TOLERANCE) {
+        throw new Error(
+          `${model} gave no valid answer for metric "${plan.projected.name}": a score outside its ${levels} levels`
+        )
+      }
       const firstLevel = asked.firstLevel ?? 1
       return judge(plan.typed, {
         score: firstLevel + answer.score,
@@ -112,8 +121,15 @@ export function readDecisionAnswer(
       return judge(plan.typed, { score: answer.noul })
     case 'choice': {
       const labels = plan.typed?.type === 'label' ? plan.typed.labels : []
-      const rawLabel = (projected: string) =>
-        labels[(plan.projected.labels ?? []).indexOf(projected)] ?? projected
+      const rawLabel = (projected: string) => {
+        const label = labels[(plan.projected.labels ?? []).indexOf(projected)]
+        if (label === undefined) {
+          throw new Error(
+            `${model} gave no valid answer for metric "${plan.projected.name}": a label that is not listed`
+          )
+        }
+        return label
+      }
       return judge(plan.typed, {
         label: rawLabel(answer.choice),
         confidence: answer.confidence,

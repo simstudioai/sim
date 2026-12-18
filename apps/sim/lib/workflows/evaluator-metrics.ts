@@ -1,5 +1,6 @@
 import { isPlainRecord } from '@sim/utils/object'
 import { z } from 'zod'
+import { OPTION_PATTERN } from '@/providers/evaluation/limits'
 
 /**
  * The Evaluator's own outputs. A metric is published at `<evaluator.<name lowercased>>`, so a
@@ -72,11 +73,13 @@ const passFailMetricSchema = z.object({
     ),
 })
 
-/** A Choice option a decision model accepts: visible text with no surrounding spaces. */
+/** A label is a decision model's Choice option, so it follows that option's rule. */
 const labelSchema = z
   .string()
-  .max(128, 'A label can be at most 128 characters')
-  .regex(/^\S(?:.*\S)?$/s, 'A label needs visible text with no leading or trailing spaces')
+  .regex(
+    OPTION_PATTERN,
+    'A label must be 1–128 visible characters, with no tabs, line breaks, or leading or trailing spaces'
+  )
 
 const labelMetricSchema = z
   .object({
@@ -142,7 +145,7 @@ export function getMetricNameProblem(metrics: readonly unknown[], index: number)
   const key = metric.name.trim().toLowerCase()
   if (key === '') return null
   if (EVALUATOR_RESERVED_METRIC_NAMES.includes(key)) {
-    return `"${metric.name}" is an Evaluator output name; choose another metric name`
+    return 'This name is an Evaluator output; choose another metric name'
   }
   const isDuplicate = metrics.some(
     (other, otherIndex) =>
@@ -151,7 +154,7 @@ export function getMetricNameProblem(metrics: readonly unknown[], index: number)
       typeof other.name === 'string' &&
       other.name.trim().toLowerCase() === key
   )
-  return isDuplicate ? `Another metric is already named "${metric.name}"` : null
+  return isDuplicate ? 'Another metric has this name in some letter case' : null
 }
 
 /**

@@ -566,7 +566,7 @@ describe('validateInputsForBlock', () => {
     const kept = validateInputsForBlock('evaluator', { metrics: [legacy] }, 'eval-1')
 
     expect(refused.errors[0]?.error).toContain(
-      'metrics[1]: "Results" is an Evaluator output name; choose another metric name'
+      'metrics[1]: This name is an Evaluator output; choose another metric name'
     )
     expect(kept.errors).toHaveLength(0)
     expect(kept.validInputs.metrics).toEqual([legacy])
