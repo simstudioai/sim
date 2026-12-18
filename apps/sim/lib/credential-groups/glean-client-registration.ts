@@ -3,8 +3,8 @@ import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { createLogger } from '@sim/logger'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { GLEAN_SIGN_IN_SCOPES } from '@/lib/credential-groups/managed-mcp-connectors'
-import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/client-metadata'
 import { assertPinnedOauthOrigin } from '@/lib/mcp/oauth/origin-pin'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 
 const logger = createLogger('GleanClientRegistration')
