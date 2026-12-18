@@ -9,6 +9,7 @@ import {
   KeepImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
 import { describePrivacy } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { DestinationCard } from '@/app/o/[organizationId]/settings/components/glean-import/destination-card'
 import {
   blockedReason,
   sectionsOf,
@@ -49,6 +50,7 @@ export function ChooseView({
 
   return (
     <>
+      <DestinationCard state={state} report={report} stage='before' />
       <SettingsSection label='Choose what to import' action={account}>
         <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
       </SettingsSection>
