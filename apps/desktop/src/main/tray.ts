@@ -551,21 +551,9 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     return refreshPromise
   }
 
-  // Warm the cache with retries: at launch the first fetch races the server
-  // (dev recompiles, app cold start), and a single failed warm-up would leave
-  // recents stale until the periodic refresh.
-  const WARM_UP_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000]
-  const warmUp = async (attempt = 0) => {
-    if (tray.isDestroyed()) return
-    const refreshed = await refreshChats()
-    if (!refreshed && attempt < WARM_UP_BACKOFF_MS.length && !tray.isDestroyed()) {
-      setTimeout(() => void warmUp(attempt + 1), WARM_UP_BACKOFF_MS[attempt]).unref?.()
-    }
-  }
-  void warmUp()
-
   // Keep the cache (and the status dots) current even when the tray hasn't
   // been clicked in a while.
+  let warmUpRetry: ReturnType<typeof setTimeout> | null = null
   const startRefreshing = () => {
     if (refreshTimer) return
     refreshTimer = setInterval(() => void refreshChats(), CHATS_REFRESH_INTERVAL_MS)
@@ -574,8 +562,34 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
   const stopRefreshing = () => {
     if (refreshTimer) clearInterval(refreshTimer)
     refreshTimer = null
+    if (warmUpRetry) clearTimeout(warmUpRetry)
+    warmUpRetry = null
   }
   startRefreshing()
+
+  // Warm the cache with retries: at launch the first fetch races the server
+  // (dev recompiles, app cold start), and a single failed warm-up would leave
+  // recents stale until the periodic refresh. The retries belong to the launch
+  // session: a sign-out or sign-in ends them.
+  const WARM_UP_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000]
+  const launchGeneration = sessionGeneration
+  const warmUp = async (attempt = 0) => {
+    if (tray.isDestroyed()) return
+    const refreshed = await refreshChats()
+    if (
+      !refreshed &&
+      attempt < WARM_UP_BACKOFF_MS.length &&
+      launchGeneration === sessionGeneration &&
+      !tray.isDestroyed()
+    ) {
+      warmUpRetry = setTimeout(() => {
+        warmUpRetry = null
+        void warmUp(attempt + 1)
+      }, WARM_UP_BACKOFF_MS[attempt])
+      warmUpRetry.unref?.()
+    }
+  }
+  void warmUp()
 
   return {
     clearRecentChats() {

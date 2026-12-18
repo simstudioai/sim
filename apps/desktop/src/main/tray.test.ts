@@ -176,6 +176,54 @@ describe('installTray', () => {
     }
   })
 
+  it('cancels the launch retries at sign-out while Sim is unreachable, until a sign-in', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      // The launch read and its first retry have failed; three retries are still to come.
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      handle?.clearRecentChats()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      handle?.resumeRecentChats()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('schedules no launch retry for a read that fails after sign-out', async () => {
+    let failLaunchRead: () => void = () => {}
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          failLaunchRead = () => reject(new TypeError('fetch failed'))
+        })
+    )
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      handle?.clearRecentChats()
+      failLaunchRead()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps refreshing through a refusal that is not a sign-out', async () => {
     const fetchMock = vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }))
     vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
