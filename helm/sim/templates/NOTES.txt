@@ -8,11 +8,11 @@ Thank you for installing {{ .Chart.Name }} ({{ .Chart.Name }}-{{ .Chart.Version 
 Your release is named {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
 {{- if eq (toString .Chart.AppVersion) "latest" }}
 
-WARNING: this chart comes from a source checkout, so every Sim image whose tag you
-left empty runs `latest`, which moves with each release and is not re-pulled by
-nodes that already have it. Install the published chart
-(oci://ghcr.io/simstudioai/charts/sim), or pin one release with the image tags of
-app, realtime, migrations and cron.
+WARNING: this chart comes from a source checkout, so every simstudioai image whose
+tag you left empty runs `latest`, which moves with each release and is not re-pulled
+by nodes that already have it. Install the published chart
+(oci://ghcr.io/simstudioai/charts/sim --version <version>), which pins them all to
+its release, or set the tag of every enabled simstudioai image to one release.
 {{- end }}
 {{- if include "sim.localStorageInUse" . }}
 
