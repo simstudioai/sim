@@ -25,9 +25,11 @@ const nonBlank = (what: string) =>
 
 const baseFields = {
   id: z.string().optional(),
-  name: nonBlank('The metric name').describe(
-    'Output name: the result is read at <evaluator.NAME_LOWERCASED>. Must not be content, model, tokens, cost, passed or results, or repeat another metric name in any case.'
-  ),
+  name: nonBlank('The metric name')
+    .refine((value) => value === value.trim(), 'The metric name cannot start or end with a space')
+    .describe(
+      'Output name: the result is read at <evaluator.NAME_LOWERCASED>. Must not be content, model, tokens, cost, passed or results, or repeat another metric name in any case.'
+    ),
   description: z
     .string()
     .optional()

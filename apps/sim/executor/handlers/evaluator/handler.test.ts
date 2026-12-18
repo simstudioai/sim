@@ -628,6 +628,11 @@ describe('EvaluatorBlockHandler', () => {
         [{ ...typedMetrics[0], minScore: 4 }],
         'passing level',
       ],
+      [
+        'a name with a trailing space, which no reference could reach',
+        [{ ...typedMetrics[1], name: 'safe ' }],
+        'cannot start or end with a space',
+      ],
     ])(
       'refuses a typed metric with %s before calling the model',
       async (_case, metrics, message) => {
@@ -870,6 +875,18 @@ describe('EvaluatorBlockHandler', () => {
       await expect(evaluate([{ name: 'tone', description: 'Tone', ...metric }])).rejects.toThrow(
         'gave no valid answer for metric "tone"'
       )
+    })
+
+    it('judges a score by its level when the model gives no probabilities', async () => {
+      answer({
+        metric_1: { type: 'score', score: 1, legend: {}, probabilities: {}, confidence: 1 },
+      })
+
+      const result = await evaluate([
+        { name: 'tone', description: 'Tone', type: 'score', levels: ['Low', 'High'], minScore: 2 },
+      ])
+
+      expect(result.results.tone).toMatchObject({ score: 2, passed: true })
     })
 
     it('reads a top-level score that rounding carried just past the last level', async () => {

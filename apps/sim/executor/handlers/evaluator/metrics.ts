@@ -54,7 +54,7 @@ export function toProjectedMetric(value: Record<string, unknown>, name: string):
  * than not.
  */
 function passesLevel({ score = 0, probabilities }: MetricResult, minScore: number): boolean {
-  if (!probabilities) return score >= minScore
+  if (!probabilities || Object.keys(probabilities).length === 0) return score >= minScore
   const passing = Object.entries(probabilities)
     .filter(([level]) => Number(level) >= minScore)
     .reduce((sum, [, probability]) => sum + probability, 0)
