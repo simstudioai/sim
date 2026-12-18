@@ -43,6 +43,21 @@ describe('bounded file text decoding', () => {
     })
   })
 
+  it('marks UTF-16 without a byte order mark unsupported, though its bytes are valid UTF-8', async () => {
+    const bytes = Uint8Array.from([0x43, 0, 0x61, 0, 0x66, 0])
+    await expect(readFileText(new Response(bytes))).resolves.toEqual({
+      text: 'Caf',
+      encoding: 'unsupported',
+    })
+  })
+
+  it('keeps UTF-8 text that holds a NUL character editable', async () => {
+    await expect(readFileText(new Response('order\0paid\n'))).resolves.toEqual({
+      text: 'order\0paid\n',
+      encoding: 'utf-8',
+    })
+  })
+
   it('does not show the byte order mark of a damaged UTF-8 file as text', async () => {
     const bytes = Uint8Array.of(0xef, 0xbb, 0xbf, 0x61, 0xff)
     await expect(readFileText(new Response(bytes))).resolves.toEqual({
