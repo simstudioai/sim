@@ -24,6 +24,7 @@ import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-tran
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
 import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import {
   createChild,
   createdWorkspaceIds,
@@ -97,6 +98,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
       userId,
       workspaceId: sourceWorkspaceId,
       chatId: generateId(),
+      secretAuthority: NO_SECRET_AUTHORITY,
     })
     try {
       await db

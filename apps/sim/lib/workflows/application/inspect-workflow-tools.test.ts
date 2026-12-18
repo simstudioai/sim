@@ -46,6 +46,7 @@ vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { runEngine } from '@/lib/mothership/agent-cli/engines'
 import type { AgentCliRuntime } from '@/lib/mothership/agent-cli/types'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { inspectWorkflowTools } from '@/lib/workflows/application/inspect-workflow-tools'
 import { AgentBlock } from '@/blocks/blocks/agent'
 import { MothershipBlock } from '@/blocks/blocks/mothership'
@@ -123,7 +124,7 @@ describe('configured workflow tool inspection', () => {
       issuedAt: new Date(),
       expiresAt: new Date(Date.now() + 60_000),
     }
-    markCopilotWorkspaceInvocation(principal)
+    markCopilotWorkspaceInvocation(principal, NO_SECRET_AUTHORITY)
     mockContext.mockResolvedValue({
       workflowId: 'workflow',
       workspaceId: 'workspace',

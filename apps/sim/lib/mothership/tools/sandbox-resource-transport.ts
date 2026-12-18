@@ -16,6 +16,7 @@ import {
 import { getInternalApiBaseUrl } from '@/lib/core/utils/urls'
 import { createResourceEffectTransport } from '@/lib/mothership/agent-cli/resource-effects'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
+import { withRunCallerScopes } from '@/lib/mothership/auth/run-authority'
 import { createSessionContentGate, deliverSandboxResponse } from '@/lib/mothership/content-delivery'
 import { FileOperationOwner } from '@/lib/mothership/generated/file-owner'
 import type { ResourceChange } from '@/lib/mothership/generated/resources'
@@ -37,8 +38,7 @@ export async function proxySandboxResourceRequest(
   callback: Request,
   token: string
 ): Promise<Response> {
-  let request = callback
-  const url = new URL(request.url)
+  const url = new URL(callback.url)
   const prefix = `/api/mothership/sandbox/${token}`
   const path = url.pathname.slice(prefix.length)
   let validPath = false
@@ -51,9 +51,23 @@ export async function proxySandboxResourceRequest(
     /** Malformed percent encodings cannot select a generated API route. */
   }
   if (!validPath) return Response.json({ error: 'Invalid sandbox API path' }, { status: 400 })
-  const scope = await readSandboxResourceScope(token, request.headers.get('x-api-key'))
+  const scope = await readSandboxResourceScope(token, callback.headers.get('x-api-key'))
   if (!scope)
     return Response.json({ error: 'Sandbox tool execution is no longer active' }, { status: 403 })
+  return withRunCallerScopes(scope.authority.secretActorUserId, () =>
+    proxyAdmittedSandboxRequest(callback, token, path, url, scope)
+  )
+}
+
+/** Code in the sandbox reaches Sim with its run's caller reach, as the run's own CLI does. */
+async function proxyAdmittedSandboxRequest(
+  callback: Request,
+  token: string,
+  path: string,
+  url: URL,
+  scope: SandboxResourceScope
+): Promise<Response> {
+  let request = callback
   /**
    * Copies bind both owners under the paired grant. Project owners need the negotiated protocol,
    * and an admitted lease copies between workspaces without it; a copy naming a Project owner is
@@ -149,6 +163,7 @@ async function proxyAuthorizedSandboxRequest(
       userId: scope.userId,
       workspaceId: targetWorkspaceId,
       chatId: scope.chatId,
+      secretAuthority: scope.authority,
     })
     const result = await handler(privateRequest, {
       params: Promise.resolve(matched.params),

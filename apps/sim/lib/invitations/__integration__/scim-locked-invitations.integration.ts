@@ -26,6 +26,7 @@ import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-tran
 import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 import { insertScimUser } from '@/ee/scim/lib/repository/users'
 import '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 /** Directory provisioning on a self-hosted deployment, so a locked connection is enforced. */
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isScimEnabled: true }))
@@ -48,6 +49,7 @@ function invite(workspaceId: string, email: string) {
     userId: adminId,
     workspaceId,
     chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
   })
   return withWorkspaceInvocationScope({ workspaceId, organizationId }, () =>
     transport(`${ORIGIN}/api/v2/workspaces/${workspaceId}/invitations`, {

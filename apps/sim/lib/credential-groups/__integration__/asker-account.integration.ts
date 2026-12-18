@@ -39,6 +39,7 @@ import { connectRequestHandle } from '@/lib/credential-groups/connect-request-ha
 import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
 import { slackMessageHash } from '@/lib/internal/slack/direct-ask'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { SELECTOR_DELEGATION_AUDIENCE } from '@/lib/selectors/application/operations'
 import { SelectorOptionsUnavailableError } from '@/lib/selectors/server/errors'
 import { internalSelectorAttachments } from '@/lib/selectors/server/internal'
@@ -471,7 +472,7 @@ describe('the integration picker Mothership reads', () => {
       issuedAt: new Date(Date.now() - 1000),
       expiresAt: new Date(Date.now() + 60_000),
     }
-    markCopilotWorkspaceInvocation(principal)
+    markCopilotWorkspaceInvocation(principal, NO_SECRET_AUTHORITY)
     return internalSelectorAttachments['workspace.credentialGroupProviders'].execute({
       selectorKey: 'workspace.credentialGroupProviders',
       context: {},

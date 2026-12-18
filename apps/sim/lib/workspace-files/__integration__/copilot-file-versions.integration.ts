@@ -60,6 +60,7 @@ import '@/app/api/v2/files/[fileId]/versions/[version]/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/content/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/revert/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/text/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const SECRET = 'SYNTHETIC_CHAT_VERSION_SECRET'
@@ -147,7 +148,12 @@ describe('chat-delegated file version history', () => {
     registry?: ResolvedSecretTraceRegistry,
     layers: { observer?: boolean; invocationScope?: boolean } = {}
   ): typeof fetch {
-    const invocation = { userId, workspaceId: fixture.workspaceId, chatId: generateId() }
+    const invocation = {
+      userId,
+      workspaceId: fixture.workspaceId,
+      chatId: generateId(),
+      secretAuthority: NO_SECRET_AUTHORITY,
+    }
     const transport =
       layers.observer === false
         ? createScopedCliTransport(ORIGIN, invocation)

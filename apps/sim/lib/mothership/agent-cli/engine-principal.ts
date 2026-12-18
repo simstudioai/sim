@@ -13,6 +13,6 @@ export function enginePrincipal(
   if (!useCase.delegationAudience)
     throw new OrchestrationError('forbidden', 'Operation is unavailable through Mothership')
   const principal = createCopilotChatPrincipal(runtime.invocation, useCase.delegationAudience)
-  markCopilotWorkspaceInvocation(principal)
+  markCopilotWorkspaceInvocation(principal, runtime.invocation.secretAuthority)
   return principal
 }

@@ -5,6 +5,7 @@ import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-de
 const { access } = vi.hoisted(() => ({ access: vi.fn() }))
 vi.mock('@/lib/auth/credential-access', () => ({ authorizeCredentialUseForAuth: access }))
 
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { authorizeWorkflowBindingCredentials } from './binding-targets'
 import type { WorkflowImportPlan } from './import-plan'
 
@@ -36,7 +37,7 @@ it.each(['sim:workspaces', 'sim:workflows'])(
         audience
       ),
     }
-    markCopilotWorkspaceInvocation(principal)
+    markCopilotWorkspaceInvocation(principal, NO_SECRET_AUTHORITY)
     await authorizeWorkflowBindingCredentials(principal, 'workspace', plan)
     expect(access).toHaveBeenCalledWith(
       { success: true, userId: 'actor' },
@@ -61,7 +62,7 @@ it.each(['unbranded', 'wrong-workspace', 'wrong-audience', 'expired'])(
         kind === 'wrong-audience' ? 'sim:files' : 'sim:workflows'
       ),
     }
-    if (kind !== 'unbranded') markCopilotWorkspaceInvocation(principal)
+    if (kind !== 'unbranded') markCopilotWorkspaceInvocation(principal, NO_SECRET_AUTHORITY)
     if (kind === 'expired') principal.expiresAt = new Date(0)
     await expect(
       authorizeWorkflowBindingCredentials(principal, 'workspace', plan)

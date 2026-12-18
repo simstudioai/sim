@@ -26,6 +26,7 @@ import {
   upsertAsyncToolCall,
 } from '@/lib/mothership/async-runs/repository'
 import { hasCopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { withToolServiceMeter } from '@/lib/mothership/billing/service-meter'
 import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import {
@@ -382,6 +383,7 @@ async function executeToolWithWatchdog(
             organizationId: toolContext.organizationId,
             resourceAdmitted:
               toolContext.requestMode !== 'assistant' && hasCopilotResourceAdmission(toolContext),
+            authority: runSecretAuthority(toolContext),
             mothershipBaseURL: toolContext.mothershipBaseURL,
           },
           signal,
