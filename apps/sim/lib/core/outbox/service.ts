@@ -394,6 +394,49 @@ export async function patchOutboxEventPayload(
   return result.length > 0
 }
 
+function pendingWithPayload(eventId: string, guard?: OutboxPayloadSubject) {
+  return and(
+    eq(outboxEvent.id, eventId),
+    eq(outboxEvent.status, 'pending'),
+    guard ? sql`${outboxEvent.payload} ->> ${guard.payloadKey} = ${guard.payloadValue}` : undefined
+  )
+}
+
+/**
+ * Merges fields into an event's payload only while it is still `pending`, without taking a lease.
+ * For a caller that works an event's batches itself right after enqueueing it, leaving the row
+ * claimable: once a worker claims it, this returns false and the caller stops, so a caller that
+ * dies mid-way never strands the event behind a lease.
+ */
+export async function patchPendingOutboxEventPayload(
+  eventId: string,
+  patch: Record<string, unknown>,
+  /** A payload field the row must still carry, so a stale caller cannot write over a newer pass. */
+  guard?: OutboxPayloadSubject
+): Promise<boolean> {
+  const result = await db
+    .update(outboxEvent)
+    .set({
+      payload: sql`(coalesce(${outboxEvent.payload}::jsonb, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb)::json`,
+    })
+    .where(pendingWithPayload(eventId, guard))
+    .returning({ id: outboxEvent.id })
+  return result.length > 0
+}
+
+/** Completes a still-`pending` event whose work the caller finished without a lease. */
+export async function completePendingOutboxEvent(
+  eventId: string,
+  guard?: OutboxPayloadSubject
+): Promise<boolean> {
+  const result = await db
+    .update(outboxEvent)
+    .set({ status: 'completed', lastError: null, processedAt: new Date(), lockedAt: null })
+    .where(pendingWithPayload(eventId, guard))
+    .returning({ id: outboxEvent.id })
+  return result.length > 0
+}
+
 /**
  * Adds a durable parent-operation correlation to an outbox event without
  * replacing correlations already attached by another coalesced mutation.
@@ -505,6 +548,29 @@ export async function resolveDeadLetteredOutboxEvent(
     reason: resolution.reason,
   })
   return resolved
+}
+
+/**
+ * Puts a dead-lettered event of one of `eventTypes` back in the queue with a fresh attempt budget,
+ * due now. Only one caller wins a race to requeue it, and the queue's claim then decides who works
+ * it. For a scheduled backstop that retries work it can make progress on, not for operator triage.
+ */
+export async function requeueDeadLetteredOutboxEvent(
+  eventId: string,
+  eventTypes: string[]
+): Promise<boolean> {
+  const result = await db
+    .update(outboxEvent)
+    .set({ status: 'pending', attempts: 0, availableAt: new Date(), lockedAt: null })
+    .where(
+      and(
+        eq(outboxEvent.id, eventId),
+        eq(outboxEvent.status, 'dead_letter'),
+        inArray(outboxEvent.eventType, eventTypes)
+      )
+    )
+    .returning({ id: outboxEvent.id })
+  return result.length > 0
 }
 
 /** The event's current payload, read fresh rather than from the copy its handler was claimed with. */

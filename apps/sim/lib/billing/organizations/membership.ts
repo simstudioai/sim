@@ -67,7 +67,11 @@ import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
-import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
+import {
+  acquireAdvisoryXactLock,
+  acquireAdvisoryXactLocks,
+  setLockTimeout,
+} from '@/lib/db/advisory-locks'
 import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -128,9 +132,7 @@ export async function acquireOrganizationMutationLock(
     await acquireSharedOrganizationMutationLock(tx, organizationId)
     return
   }
-  await tx.execute(
-    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
-  )
+  await setLockTimeout(tx, ORG_MEMBERSHIP_LOCK_TIMEOUT_MS)
   await acquireAdvisoryXactLock(
     tx,
     'organization_mutation',
@@ -160,9 +162,7 @@ export async function acquireSharedOrganizationMutationLock(
   tx: DbTransaction,
   organizationId: string
 ): Promise<void> {
-  await tx.execute(
-    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
-  )
+  await setLockTimeout(tx, ORG_MEMBERSHIP_LOCK_TIMEOUT_MS)
   await acquireAdvisoryXactLocks(tx, 'organization_mutation', [
     { key: organizationMutationKey(organizationId), shared: true },
   ])
@@ -185,9 +185,7 @@ export async function acquireOrgMembershipLock(
   userId: string,
   organizationId: string
 ): Promise<void> {
-  await tx.execute(
-    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
-  )
+  await setLockTimeout(tx, ORG_MEMBERSHIP_LOCK_TIMEOUT_MS)
   await acquireAdvisoryXactLock(tx, 'organization_membership', `${userId}:${organizationId}`)
 }
 
@@ -204,7 +202,11 @@ export async function acquireOrgMembershipLock(
  */
 export async function acquireOrganizationUserMutationLocks(
   tx: DbTransaction,
-  params: { userId: string; organizationIds: string[]; organizationLock?: OrganizationLockMode }
+  params: {
+    userId: string
+    organizationIds: string[]
+    organizationLock?: OrganizationLockMode
+  }
 ): Promise<void> {
   const organizationIds = [...new Set(params.organizationIds)].sort()
   for (const organizationId of organizationIds) {

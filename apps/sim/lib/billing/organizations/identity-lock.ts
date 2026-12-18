@@ -1,5 +1,4 @@
-import { sql } from 'drizzle-orm'
-import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
+import { acquireAdvisoryXactLock, setLockTimeout } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
 
 const USER_BILLING_IDENTITY_LOCK_TIMEOUT_MS = 5_000
@@ -13,8 +12,6 @@ export async function acquireUserBillingIdentityLock(
   tx: DbTransaction,
   userId: string
 ): Promise<void> {
-  await tx.execute(
-    sql`select set_config('lock_timeout', ${`${USER_BILLING_IDENTITY_LOCK_TIMEOUT_MS}ms`}, true)`
-  )
+  await setLockTimeout(tx, USER_BILLING_IDENTITY_LOCK_TIMEOUT_MS)
   await acquireAdvisoryXactLock(tx, 'user_billing_identity', `user-billing-identity:${userId}`)
 }

@@ -90,6 +90,23 @@ async function refuseGrantsFor(scimUserId: string) {
   }
 }
 
+/** Fails, inside its transaction, any write that updates this directory user's record. */
+async function refuseUpdatesOf(scimUserId: string) {
+  const name = `refuse_update_${scimUserId.replaceAll('-', '_')}`
+  await db.execute(
+    sql.raw(`CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'update refused'; END $$`)
+  )
+  await db.execute(
+    sql.raw(`CREATE TRIGGER ${name} BEFORE UPDATE ON scim_user FOR EACH ROW
+      WHEN (NEW.id = '${scimUserId}') EXECUTE FUNCTION ${name}()`)
+  )
+  return async () => {
+    await db.execute(sql.raw(`DROP TRIGGER ${name} ON scim_user`))
+    await db.execute(sql.raw(`DROP FUNCTION ${name}()`))
+  }
+}
+
 const REFUSED = { cause: { message: 'projection refused' } }
 
 /** Directory members, ordered as a projection visits them. */
@@ -164,12 +181,8 @@ describe('removing a run’s chat, owner or access stops the run', () => {
     const suspended = await seedDirectoryMember(directory.connectionId, organizationId)
     await grantWrite(suspended.userId, workspaceId)
     const run = await seedRun({ userId: suspended.userId, workspaceId })
-    await db.insert(scimGroupMember).values({
-      id: generateId(),
-      groupId: directory.groupId,
-      scimUserId: suspended.scimUserId,
-    })
-    const allowGrants = await refuseGrantsFor(suspended.scimUserId)
+    /** The directory record is written after the suspension, in the same transaction. */
+    const allowUpdates = await refuseUpdatesOf(suspended.scimUserId)
     try {
       await expect(
         patchScimUser.execute({
@@ -179,9 +192,9 @@ describe('removing a run’s chat, owner or access stops the run', () => {
             operations: [{ op: 'replace', path: 'active', value: false }],
           },
         })
-      ).rejects.toMatchObject(REFUSED)
+      ).rejects.toMatchObject({ cause: { message: 'update refused' } })
     } finally {
-      await allowGrants()
+      await allowUpdates()
     }
 
     expect(requestedStops()).toEqual([])

@@ -84,6 +84,45 @@ export async function autoMapPermissionGroupByName(
 }
 
 /**
+ * Whether {@link autoMapPermissionGroupByName} would change nothing for this name: no automatic
+ * mapping to a permission group the name no longer matches, and the match, if any, already
+ * mapped automatically or by hand. Reads only, so the scheduled pass can skip the organization
+ * lock for every group whose mapping already follows its name.
+ */
+export async function autoMapPermissionGroupByNameIsCurrent(
+  executor: DbOrTx,
+  params: { organizationId: string; scimGroupId: string; displayName: string }
+): Promise<boolean> {
+  const [target] = await executor
+    .select({ id: permissionGroup.id })
+    .from(permissionGroup)
+    .where(
+      and(
+        eq(permissionGroup.organizationId, params.organizationId),
+        eq(permissionGroup.name, params.displayName),
+        eq(permissionGroup.isDefault, false)
+      )
+    )
+    .limit(1)
+  const mappings = await executor
+    .select({
+      permissionGroupId: scimGroupMapping.permissionGroupId,
+      source: scimGroupMapping.source,
+    })
+    .from(scimGroupMapping)
+    .where(
+      and(
+        eq(scimGroupMapping.groupId, params.scimGroupId),
+        eq(scimGroupMapping.targetKind, 'permission_group')
+      )
+    )
+  const stale = mappings.some(
+    (row) => row.source === 'automatic' && row.permissionGroupId !== target?.id
+  )
+  return !stale && (!target || mappings.some((row) => row.permissionGroupId === target.id))
+}
+
+/**
  * Moves every permission group this directory group maps to into explicit
  * membership, so it governs exactly its members from now on.
  *

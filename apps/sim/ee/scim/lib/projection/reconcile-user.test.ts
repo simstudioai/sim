@@ -16,6 +16,7 @@ import {
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
+  projectPolicies: vi.fn(),
   changeMemberRole: vi.fn(),
   addMember: vi.fn(),
   removeMember: vi.fn(),
@@ -27,6 +28,9 @@ const hoistedMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/ee/scim/lib/projection/permission-groups', () => ({
+  projectPermissionGroupsTx: hoistedMocks.projectPolicies,
+}))
 vi.mock('@/lib/organizations/members/lifecycle', () => ({
   changeMemberRoleTx: hoistedMocks.changeMemberRole,
 }))
@@ -127,6 +131,7 @@ describe('reconcileUserProjection', () => {
     })
     mocks.stopRuns.mockResolvedValue([])
     mocks.addMember.mockResolvedValue('added')
+    mocks.projectPolicies.mockResolvedValue({ added: [], removed: [] })
     mocks.removeMember.mockResolvedValue('removed')
     mocks.changeMemberRole.mockResolvedValue({
       changed: true,
@@ -188,7 +193,7 @@ describe('reconcileUserProjection', () => {
     }
   )
 
-  it('repairs a missing permission-group membership and a manually lowered organization role', async () => {
+  it('hands permission groups to the set-based pass and repairs a manually lowered organization role', async () => {
     stage({
       current: [
         { targetKind: 'permission_group', targetId: 'pg-1', origin: 'directory' },
@@ -202,11 +207,11 @@ describe('reconcileUserProjection', () => {
       actualRole: 'member',
     })
     await reconcileUserProjection(db, params)
-    expect(mocks.addMember).toHaveBeenCalledWith(db, {
-      organizationId: 'org-1',
-      groupId: 'pg-1',
-      userId: 'u-1',
-    })
+    expect(mocks.addMember).not.toHaveBeenCalled()
+    expect(mocks.projectPolicies).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ scimUserIds: [params.scimUserId], withdrawOnly: false })
+    )
     expect(mocks.changeMemberRole).toHaveBeenCalledWith(db, {
       organizationId: 'org-1',
       userId: 'u-1',
