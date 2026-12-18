@@ -43,10 +43,11 @@ function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
  */
 function NoSummary({ organizationId, meeting }: SummaryOfMeetingProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
-  const lengthMs = meeting.endedAt ? Date.parse(meeting.endedAt) - Date.parse(meeting.startedAt) : 0
+  const tooShort =
+    meeting.endedAt !== null &&
+    Date.parse(meeting.endedAt) - Date.parse(meeting.startedAt) < MEETING_MIN_SPEECH_MS
   if (transcript.isLoading) return <LoadingStatus>Loading transcript…</LoadingStatus>
-  if (hasSpeech(transcript) || lengthMs < MEETING_MIN_SPEECH_MS)
-    return <EmptyState title='Too short to summarize' />
+  if (hasSpeech(transcript) || tooShort) return <EmptyState title='Too short to summarize' />
   return transcript.isSuccess && !transcript.hasNextPage ? (
     <EmptyState
       title='Nothing was transcribed'

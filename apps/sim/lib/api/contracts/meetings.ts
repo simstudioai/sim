@@ -231,6 +231,8 @@ const meetingDetailSchema = z.object({
   summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
   /** Why its summary failed, when its owner can have it fixed; null otherwise, and for everyone else. */
   summaryFailure: z.enum(['out_of_usage', 'model_unavailable']).nullable(),
+  /** @deprecated Read `summaryFailure`; kept while pages loaded before it still read this. */
+  outOfUsage: z.boolean(),
   /** The product it was imported from; null for one recorded in Sim. */
   importSource: z.enum(IMPORT_SOURCES).nullable(),
   /** Its owner's private notes; null when there are none, and always for everyone else. */

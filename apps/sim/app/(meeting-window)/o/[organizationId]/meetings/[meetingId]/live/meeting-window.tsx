@@ -281,7 +281,7 @@ const LiveMeeting = memo(function LiveMeeting({
             className={cn(
               'flex min-h-0 min-w-0 flex-1 flex-col',
               beside,
-              panel !== 'ask' && 'hidden'
+              (panel !== 'ask' || !canAsk) && 'hidden'
             )}
           >
             <Ask

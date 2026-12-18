@@ -516,8 +516,12 @@ describe('writing a summary', () => {
     expect(usage.metadata).toEqual({ inputTokens: 100, outputTokens: 20 })
   })
 
-  it('charges nothing for a summary written on the organization key', async () => {
+  it.each([
+    ['', false],
+    [' even where meetings are included', true],
+  ])('charges nothing for a summary written on the organization key%s', async (_, included) => {
     const id = await stopped()
+    flags.included = included
     ownKey.isBYOK = true
     try {
       answers(draft())
