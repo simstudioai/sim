@@ -27,9 +27,12 @@ install_deps() {
 
 # Finishes an install a previous attempt left half done.
 repair_packages() {
-  if ! sudo timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" dpkg --configure -a ||
-    ! sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" \
-      apt-get install -f -y --no-install-recommends; then
+  # dpkg fails on exactly the unmet dependencies `apt-get -f install` repairs, so both always run.
+  if ! sudo timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" dpkg --configure -a; then
+    echo "Browser system package configure failed or stalled; repairing dependencies." >&2
+  fi
+  if ! sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" \
+    apt-get install -f -y --no-install-recommends; then
     echo "Browser system package repair failed or stalled; retrying anyway." >&2
   fi
 }
