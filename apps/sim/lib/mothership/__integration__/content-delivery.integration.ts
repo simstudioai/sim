@@ -133,6 +133,7 @@ import { createAgentCliTransport } from '@/lib/mothership/agent-cli/transport'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery/registry-gate'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { proxySandboxResourceRequest } from '@/lib/mothership/tools/sandbox-resource-transport'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 import { generateImageServerTool } from '@/lib/mothership/tools/server/image/generate-image'
@@ -245,6 +246,7 @@ describe('content reaching Chat is admitted per item', () => {
         userId: fixture.ids.aliceId,
         workspaceId: fixture.ids.workspaceId,
         chatId: generateId(),
+        secretAuthority: NO_SECRET_AUTHORITY,
       },
       registry,
       files: createWorkbenchFileProvenance({

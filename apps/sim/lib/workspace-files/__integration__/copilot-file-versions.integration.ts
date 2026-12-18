@@ -60,7 +60,7 @@ import '@/app/api/v2/files/[fileId]/versions/[version]/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/content/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/revert/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/text/route'
-import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 
 const ORIGIN = 'http://localhost:3000'
 const SECRET = 'SYNTHETIC_CHAT_VERSION_SECRET'
@@ -152,7 +152,7 @@ describe('chat-delegated file version history', () => {
       userId,
       workspaceId: fixture.workspaceId,
       chatId: generateId(),
-      secretAuthority: NO_SECRET_AUTHORITY,
+      secretAuthority: runSecretAuthority({ userId }),
     }
     const transport =
       layers.observer === false

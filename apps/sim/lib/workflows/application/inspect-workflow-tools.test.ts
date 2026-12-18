@@ -321,7 +321,12 @@ describe('configured workflow tool inspection', () => {
     const runtime: AgentCliRuntime = {
       workspaceId: 'workspace',
       userId: 'reader',
-      invocation: { userId: 'reader', workspaceId: 'workspace', chatId: 'chat' },
+      invocation: {
+        userId: 'reader',
+        workspaceId: 'workspace',
+        chatId: 'chat',
+        secretAuthority: NO_SECRET_AUTHORITY,
+      },
       client: { request: vi.fn() },
     }
     const result = await runEngine('workflows tools', ['workflow'], runtime, {

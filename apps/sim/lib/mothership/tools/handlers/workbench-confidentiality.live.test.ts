@@ -333,6 +333,7 @@ function inResourceScope<T>(action: () => Promise<T>) {
       runId: 'fixture-run',
       toolCallId: 'fixture-call',
       ownerToken: 'fixture-owner',
+      authority: runSecretAuthority({ userId: scope.userId }),
     },
     AbortSignal.timeout(15_000),
     undefined,
@@ -1023,6 +1024,7 @@ PYTHON`,
     )
     const listing = await run(`python3 - <<'PYTHON'
 import hashlib, zipfile
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 with open('bundle.zip', 'rb') as source:
     print(hashlib.sha256(source.read()).hexdigest())
 with zipfile.ZipFile('bundle.zip') as archive:
