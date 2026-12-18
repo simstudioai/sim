@@ -750,9 +750,9 @@ describe('moving items out of a retired workspace', () => {
       })
     })
 
-    it('refuses generated documents with more history than one move copies builds for, and moves ten at their longest', async () => {
+    it('refuses generated documents with more history than one move copies builds for, and moves six at their longest', async () => {
       const documents: Item[] = []
-      for (let index = 0; index < 11; index++) {
+      for (let index = 0; index < 7; index++) {
         const file = await upload(
           `doc.addSection({ children: ['${index}'] })`,
           `brief-${index}.docx`,
@@ -782,9 +782,9 @@ describe('moving items out of a retired workspace', () => {
         new Map(documents.map(({ id }) => [id, 'too_many_documents']))
       )
       expect(await Promise.all(documents.map(workspaceOf))).toEqual(documents.map(() => sourceId))
-      await move(documents.slice(0, 10))
+      await move(documents.slice(0, 6))
       expect(await Promise.all(documents.map(workspaceOf))).toEqual([
-        ...documents.slice(0, 10).map(() => targetId),
+        ...documents.slice(0, 6).map(() => targetId),
         sourceId,
       ])
     })

@@ -9,14 +9,16 @@ import { and, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-or
 import type { DbTransaction } from '@/lib/db/types'
 import { connectorSyncInFlightCondition } from '@/lib/knowledge/connectors/sync-lock'
 import { activeDocumentProcessingCondition } from '@/lib/knowledge/documents/processing-recovery-policy'
+import { liveKnowledgeImportCondition } from '@/lib/knowledge/transfer/import-jobs'
 
 /**
  * The knowledge bases among `knowledgeBaseIds` with work in flight: an import still writing, a
  * document whose indexing may still run, or a connector sync, content or members-mode, that is
  * queued or running. That work is billed to the base's current workspace, so it fails once the base
  * is in another, and a move waits for it. Work that died holds nothing: a sync whose lease went
- * stale is reclaimed by the scheduler, and stalled indexing by recovery, wherever the base is by
- * then. The caller holds the bases' row locks, which exclude new documents.
+ * stale is reclaimed by the scheduler, stalled indexing by recovery, and a stalled import by the
+ * stale-job janitor, wherever the base is by then. The caller holds the bases' row locks, which
+ * exclude new documents and new sync claims.
  */
 export async function findKnowledgeBasesWithWorkInFlightInTx(
   tx: DbTransaction,
@@ -38,7 +40,7 @@ export async function findKnowledgeBasesWithWorkInFlightInTx(
               .where(
                 and(
                   eq(knowledgeBaseImport.knowledgeBaseId, knowledgeBase.id),
-                  eq(knowledgeBaseImport.status, 'running')
+                  liveKnowledgeImportCondition(now)
                 )
               )
           ),

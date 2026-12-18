@@ -733,13 +733,6 @@ export async function updateKnowledgeBase(
         )
       }
 
-      if (
-        storageMove &&
-        (await findKnowledgeBasesWithWorkInFlightInTx(tx, [knowledgeBaseId])).size > 0
-      ) {
-        throw new KnowledgeBaseBusyError()
-      }
-
       if (updates.workspaceId !== undefined) {
         const currentWorkspaceId = currentKb.workspaceId ?? null
         const targetWorkspaceId = updates.workspaceId
@@ -753,6 +746,13 @@ export async function updateKnowledgeBase(
             'User does not have permission on the target workspace'
           )
         }
+      }
+
+      if (
+        storageMove &&
+        (await findKnowledgeBasesWithWorkInFlightInTx(tx, [knowledgeBaseId])).size > 0
+      ) {
+        throw new KnowledgeBaseBusyError()
       }
 
       if (updates.name !== undefined) {

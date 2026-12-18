@@ -47,12 +47,7 @@ const VIEW_URL_RE = /\/api\/files\/view\/([A-Za-z0-9_-]+)/g
 /** In-app `/workspace/<workspaceId>/files/<workspaceFileId>` embed path. */
 const INAPP_FILE_RE = /\/workspace\/([A-Za-z0-9-]+)\/files\/([A-Za-z0-9_-]+)/g
 
-/**
- * The fork's workspace, for a file link that names `namedWorkspaceId`; null when there is none to
- * point it at. The file id map holds only the source's files, so it decides which file a link names:
- * the workspace it names is where the file was when the link was written, and a file that moved in
- * keeps naming the one it came from.
- */
+/** The fork's workspace for a file link naming any workspace (see `mayNameFileOwner`), or null. */
 function forkedFileWorkspace(maps: ForkContentRefMaps, namedWorkspaceId: string): string | null {
   const workspace = maps.workspaceId
   return workspace &&
@@ -131,10 +126,11 @@ const RESOURCE_URL_RE =
  * workflows, `tables` -> tables, `knowledge` -> knowledge bases, `files` -> file ids.
  *
  * Both-or-nothing: a match is rewritten ONLY when its workspace id is the mapped source (for a file,
- * any workspace, as {@link forkedFileWorkspace} explains) AND its resource id is in that section's
+ * any workspace, since files move between workspaces) AND its resource id is in that section's
  * map - otherwise it is left UNCHANGED. Emitting a child-workspace URL with an unmapped id would
- * render a "Not found" chip (worse than the graceful plain link an unchanged URL degrades to). Distinct from {@link rewriteForkContentRefs}: table cells do NOT
- * specially render the `sim:` / serve / view forms that skill + markdown bodies do.
+ * render a "Not found" chip (worse than the graceful plain link an unchanged URL degrades to).
+ * Distinct from {@link rewriteForkContentRefs}: table cells do NOT specially render the `sim:` /
+ * serve / view forms that skill + markdown bodies do.
  */
 export function rewriteForkResourceUrls(content: string, maps: ForkContentRefMaps): string {
   if (!content || !maps.workspaceId) return content

@@ -93,16 +93,19 @@ export async function readFileReferences(
 }
 
 /**
- * Retained versions of generated documents one move may copy the builds of: ten documents at their
+ * Retained versions of generated documents one move may copy the builds of: six documents at their
  * longest history. Each version costs a check of what was built from it, and a copy of anything
  * that was, so this is what keeps a move within its request.
  */
-const MAX_GENERATED_VERSIONS_PER_MOVE = 10 * (MAX_SUPERSEDED_FILE_VERSIONS + 1)
+const MAX_GENERATED_VERSIONS_PER_MOVE = 6 * (MAX_SUPERSEDED_FILE_VERSIONS + 1)
 
-/** Existence checks and copies run this many at a time; storage does the copying. */
-const STORAGE_CONCURRENCY = 16
+/** Sources checked for builds at a time, two existence checks each: 32 storage calls at most. */
+const CHECK_CONCURRENCY = 16
 
-/** Sources are read this many at a time, each held in memory while it is hashed. */
+/**
+ * Sources hashed or copied at a time. Either may read a source of up to `MAX_READ_BYTES`, and a
+ * copy makes up to three storage calls at once, so a move holds at most 80 MB and 24 calls here.
+ */
 const READ_CONCURRENCY = 8
 
 /** One retained version of a generated document, from which a build may have been stored. */
@@ -157,7 +160,7 @@ export async function copyGeneratedDocuments(
   }
   const found = await mapWithConcurrency(
     [...unique.values()],
-    STORAGE_CONCURRENCY,
+    CHECK_CONCURRENCY,
     async (version) => ({
       version,
       builds: await findCompiledDocBuilds(sourceWorkspaceId, version.hash, version.format.ext),
@@ -165,7 +168,7 @@ export async function copyGeneratedDocuments(
   )
   await mapWithConcurrency(
     found.filter(({ builds }) => builds.binary || builds.published),
-    STORAGE_CONCURRENCY,
+    READ_CONCURRENCY,
     ({ version, builds }) =>
       copyCompiledDoc(
         sourceWorkspaceId,

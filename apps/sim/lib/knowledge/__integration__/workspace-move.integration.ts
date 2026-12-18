@@ -3,7 +3,7 @@
  * (SIM-1559). Queued work is billed to the workspace the base is in when it is queued, so it fails
  * once the base is in another: the move waits for it instead.
  */
-import { db } from '@sim/db'
+import { db, runOutsideTransactionContext } from '@sim/db'
 import {
   document,
   knowledgeBase,
@@ -15,13 +15,29 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { eq, inArray, sql } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/** Hands a queued sync to a fake queue, so a claim is the last thing a dispatch does here. */
+vi.mock('@/lib/core/config/trigger-availability', () => ({ isTriggerAvailable: () => true }))
+vi.mock('@/lib/core/async-jobs/region', () => ({ resolveTriggerRegion: async () => 'us-east-1' }))
+vi.mock('@trigger.dev/sdk', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@trigger.dev/sdk')>()
+  return { ...original, tasks: { ...original.tasks, trigger: vi.fn(async () => ({ id: 'run' })) } }
+})
+
+import { resolveSystemBillingAttribution } from '@/lib/billing/core/attribution'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
+import { dispatchMemberSync } from '@/lib/knowledge/connectors/member-queue'
+import { dispatchSync } from '@/lib/knowledge/connectors/queue'
 import { updateKnowledgeBase } from '@/lib/knowledge/service'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const BUSY =
+  'This knowledge base can’t move while its documents are being synced, imported or indexed. Try again once that finishes.'
+const MOVED = 'The knowledge base moved to another workspace'
 const ago = (milliseconds: number) => new Date(Date.now() - milliseconds)
 
 describe('moving a knowledge base to another workspace', () => {
@@ -105,7 +121,7 @@ describe('moving a knowledge base to another workspace', () => {
     return id
   }
 
-  /** `moved`, or the code of the error that refused the move. */
+  /** `moved`, or the message of the error that refused the move. */
   function move(knowledgeBaseId: string) {
     return updateKnowledgeBase(knowledgeBaseId, { workspaceId: targetId }, 'fixture', {
       actorUserId: userId,
@@ -114,7 +130,7 @@ describe('moving a knowledge base to another workspace', () => {
       (error: unknown) => {
         const refused = asOrchestrationError(error)
         if (!refused) throw error
-        return refused.code
+        return refused.message
       }
     )
   }
@@ -128,7 +144,7 @@ describe('moving a knowledge base to another workspace', () => {
   }
 
   async function expectOnlyFinishedWorkMoves(active: string[], settled: string[]) {
-    for (const id of active) expect(await move(id)).toBe('conflict')
+    for (const id of active) expect(await move(id)).toBe(BUSY)
     expect(await Promise.all(active.map(workspaceOf))).toEqual(active.map(() => sourceId))
     for (const id of settled) expect(await move(id)).toBe('moved')
     expect(await Promise.all(settled.map(workspaceOf))).toEqual(settled.map(() => targetId))
@@ -207,12 +223,14 @@ describe('moving a knowledge base to another workspace', () => {
     await expectOnlyFinishedWorkMoves(active, settled)
   })
 
-  it('waits while an import is writing to it', async () => {
+  it('waits while an import is writing to it, but not for one that stopped making progress', async () => {
     const importing = await insertKnowledgeBase('Importing')
     const imported = await insertKnowledgeBase('Imported')
-    for (const [knowledgeBaseId, status] of [
-      [importing, 'running'],
-      [imported, 'completed'],
+    const stalled = await insertKnowledgeBase('Stalled')
+    for (const [knowledgeBaseId, status, updatedAt] of [
+      [importing, 'running', new Date()],
+      [imported, 'completed', new Date()],
+      [stalled, 'running', ago(DAY_MS)],
     ] as const) {
       await db.insert(knowledgeBaseImport).values({
         id: generateId(),
@@ -221,9 +239,81 @@ describe('moving a knowledge base to another workspace', () => {
         sourceKey: 'bundle',
         knowledgeBaseId,
         status,
+        updatedAt,
       })
     }
 
-    await expectOnlyFinishedWorkMoves([importing], [imported])
+    await expectOnlyFinishedWorkMoves([importing], [imported, stalled])
+  })
+
+  /**
+   * Holds the base the way a move does, FOR UPDATE while it changes workspace, and queues a sync
+   * meanwhile. Returns what the queueing answered once the move committed.
+   */
+  async function queueDuringMove(knowledgeBaseId: string, queue: () => Promise<unknown>) {
+    let queued: Promise<unknown> = Promise.resolve()
+    let settled = false
+    await db.transaction(async (tx) => {
+      await tx
+        .select({ id: knowledgeBase.id })
+        .from(knowledgeBase)
+        .where(eq(knowledgeBase.id, knowledgeBaseId))
+        .for('update')
+      await tx
+        .update(knowledgeBase)
+        .set({ workspaceId: targetId })
+        .where(eq(knowledgeBase.id, knowledgeBaseId))
+      /** The queueing runs on connections of its own, as it would in another request. */
+      queued = runOutsideTransactionContext(queue).finally(() => {
+        settled = true
+      })
+      const deadline = Date.now() + 5000
+      while (!settled && Date.now() < deadline) {
+        const [{ waiting }] = await tx.execute<{ waiting: number }>(sql`
+          SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+        if (waiting > 0) break
+        await sleep(20)
+      }
+    })
+    return queued
+  }
+
+  async function connectorOf(knowledgeBaseId: string) {
+    const [row] = await db
+      .select({
+        id: knowledgeConnector.id,
+        status: knowledgeConnector.status,
+        memberSyncStatus: knowledgeConnector.memberSyncStatus,
+      })
+      .from(knowledgeConnector)
+      .where(eq(knowledgeConnector.knowledgeBaseId, knowledgeBaseId))
+    return row
+  }
+
+  it('queues no sync that a move commits under, billed to the workspace it left', async () => {
+    const base = await withConnector('Racing a sync', { status: 'active' })
+    const { id } = await connectorOf(base)
+    const billingAttribution = await resolveSystemBillingAttribution(sourceId)
+
+    const answer = await queueDuringMove(base, () => dispatchSync(id, { billingAttribution }))
+
+    expect(answer).toEqual({ queued: false, reason: MOVED })
+    expect((await connectorOf(base)).status).toBe('active')
+  })
+
+  it('queues no members-mode sync that a move commits under, billed to the workspace it left', async () => {
+    const base = await withConnector('Racing a member sync', {
+      status: 'active',
+      accessMode: 'members',
+      memberSyncStatus: 'idle',
+    })
+    const { id } = await connectorOf(base)
+    const billingAttribution = await resolveSystemBillingAttribution(sourceId)
+
+    const answer = await queueDuringMove(base, () => dispatchMemberSync(id, { billingAttribution }))
+
+    expect(answer).toEqual({ queued: false, reason: MOVED })
+    expect((await connectorOf(base)).memberSyncStatus).toBe('idle')
   })
 })

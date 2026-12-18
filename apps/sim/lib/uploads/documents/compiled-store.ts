@@ -355,12 +355,20 @@ export async function copyCompiledDoc(
   readSource: () => Promise<Buffer | null>,
   ext: string
 ): Promise<void> {
-  const copy = (keyIn: (workspaceId: string) => string) =>
-    copyFile({
-      sourceKey: keyIn(fromWorkspaceId),
-      targetKey: keyIn(toWorkspaceId),
-      context: 'copilot',
-    })
+  /** False when the source is gone, which leaves nothing to copy. */
+  const copy = async (keyIn: (workspaceId: string) => string): Promise<boolean> => {
+    try {
+      await copyFile({
+        sourceKey: keyIn(fromWorkspaceId),
+        targetKey: keyIn(toWorkspaceId),
+        context: 'copilot',
+      })
+      return true
+    } catch (error) {
+      if (isObjectNotFoundError(error)) return false
+      throw error
+    }
+  }
   const copyPublished = async () => {
     const [pointer, source] = await Promise.all([
       loadPublishedArtifactPointer(
@@ -369,14 +377,10 @@ export async function copyCompiledDoc(
       readSource().then((bytes) => bytes?.toString('utf-8')),
     ])
     if (!pointer || !source) return
-    try {
-      await copy((id) => compiledArtifactKey(id, source, ext, pointer.referencedInputIdentity))
-    } catch (error) {
-      if (isObjectNotFoundError(error)) return
-      throw error
-    }
     /** The pointer goes last, so it never names a binary that is not there. */
-    await copy((id) => publishedArtifactPointerKeyFromHash(id, sourceHash, ext))
+    if (await copy((id) => compiledArtifactKey(id, source, ext, pointer.referencedInputIdentity))) {
+      await copy((id) => publishedArtifactPointerKeyFromHash(id, sourceHash, ext))
+    }
   }
   await Promise.all([
     builds.binary && copy((workspaceId) => artifactKeyFromHash(workspaceId, sourceHash, ext)),

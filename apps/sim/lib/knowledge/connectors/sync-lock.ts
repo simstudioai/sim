@@ -1,6 +1,8 @@
 import { db } from '@sim/db'
-import { knowledgeConnector } from '@sim/db/schema'
+import { knowledgeBase, knowledgeConnector } from '@sim/db/schema'
 import { and, eq, gt, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
@@ -69,6 +71,51 @@ export function connectorSyncInFlightCondition(now: Date) {
       )
     )
   )
+}
+
+/** Why a sync claim refused: the base it was queued for is no longer where its billing was read. */
+export const SYNC_CLAIM_BASE_MOVED_REASON = 'The knowledge base moved to another workspace'
+
+/** The knowledge base a sync is queued for, and the owner its billing attribution was read for. */
+export interface SyncClaimBase extends ResourceOwner {
+  knowledgeBaseId: string
+}
+
+function syncClaimBaseCondition(base: SyncClaimBase) {
+  return and(
+    eq(knowledgeBase.id, base.knowledgeBaseId),
+    isNull(knowledgeBase.deletedAt),
+    resourceScopeCondition(knowledgeBase, resourceScopeFromOwner(base))
+  )
+}
+
+/**
+ * Locks a sync's knowledge base FOR SHARE, but only while it is still where the sync's billing
+ * attribution was read; false once it is not. A move holds the base FOR UPDATE until it commits, so
+ * a claim racing one waits, then finds the base gone and queues nothing that would run billed to
+ * the old workspace, while a claim that lands first is what the move's busy check then sees. Taken
+ * before the connector row, the order every sync write that locks both follows.
+ */
+export async function lockSyncClaimBase(
+  tx: Pick<typeof db, 'select'>,
+  base: SyncClaimBase
+): Promise<boolean> {
+  const [locked] = await tx
+    .select({ id: knowledgeBase.id })
+    .from(knowledgeBase)
+    .where(syncClaimBaseCondition(base))
+    .for('share')
+  return locked !== undefined
+}
+
+/** Whether a sync's knowledge base is still where its billing attribution was read, unlocked. */
+export async function isSyncClaimBaseInPlace(base: SyncClaimBase): Promise<boolean> {
+  const [row] = await db
+    .select({ id: knowledgeBase.id })
+    .from(knowledgeBase)
+    .where(syncClaimBaseCondition(base))
+    .limit(1)
+  return row !== undefined
 }
 
 /**

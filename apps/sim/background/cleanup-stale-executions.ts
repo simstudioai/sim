@@ -28,7 +28,10 @@ import {
   RESERVATION_TTL_BUFFER_MS,
 } from '@/lib/core/execution-limits'
 import type { DbTransaction } from '@/lib/db/types'
-import { KNOWLEDGE_IMPORT_STORAGE_CONTEXT } from '@/lib/knowledge/transfer/import-jobs'
+import {
+  KNOWLEDGE_IMPORT_STALE_THRESHOLD_MINUTES,
+  KNOWLEDGE_IMPORT_STORAGE_CONTEXT,
+} from '@/lib/knowledge/transfer/import-jobs'
 import { elapsedDurationMsSql } from '@/lib/logs/execution/duration'
 import {
   STALE_SWEEPABLE_EXECUTION_STATUSES,
@@ -54,11 +57,6 @@ const GENERIC_STALE_PROCESSING_ERROR = `Job terminated: stuck in processing for 
 const EXECUTION_DEADLINE_ERROR = getTimeoutErrorMessage()
 /** Terminal table-jobs older than this are pruned; only the latest job per table is ever read. */
 const TABLE_JOB_RETENTION_HOURS = 24
-/**
- * A knowledge import heartbeats after every document, and its task runs at most
- * 90 minutes, so a `running` import silent for longer than this lost its worker.
- */
-const KNOWLEDGE_IMPORT_STALE_THRESHOLD_MINUTES = 95
 /** Settled knowledge imports stay readable this long, so a caller can still fetch the outcome. */
 const KNOWLEDGE_IMPORT_RETENTION_DAYS = 7
 /** Each stale import deletes its uploaded bundle, so these pages stay small. */
