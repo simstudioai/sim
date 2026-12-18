@@ -3,6 +3,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { SettingsContext } from '@/lib/mothership/application/settings-context'
 import { settingsOrganizationId } from '@/lib/mothership/tools/server/settings-operation'
 import { readOrganizationRoster } from '@/lib/organizations/application/member-roster'
+import { rosterMemberWorkspaceAccess } from '@/lib/organizations/application/member-roster-schema'
 import { listPermissionGroups } from '@/lib/permission-groups/application/use-cases'
 
 export const settingsPageSchema = z.strictObject({
@@ -38,13 +39,14 @@ export function projectSettingsUsageBreakdown<T extends { rows: { image?: string
 
 type Roster = Awaited<ReturnType<typeof readOrganizationRoster.execute>>
 export function projectSettingsRoster(roster: Roster, page = initialSettingsPage) {
+  const teamWorkspaceCount = roster.workspaces.filter((row) => row.team).length
   return {
     members: settingsPage(
       roster.members.map(({ workspaces, image: _image, ...member }) => ({
         ...member,
         name: label(member.name),
         email: label(member.email),
-        workspaceCount: workspaces.length,
+        workspaceCount: workspaces.length + (member.isTeamWorkspaceAdmin ? teamWorkspaceCount : 0),
       })),
       page,
       (row) => row.userId
@@ -85,12 +87,13 @@ export async function readSettingsRosterAccess(
     principal: context.principal,
     input: { organizationId: settingsOrganizationId(context) },
   })
-  const row = input.userId
-    ? roster.members.find((row) => row.userId === input.userId)
-    : roster.pendingInvitations.find((row) => row.id === input.invitationId)
-  if (!row) throw new OrchestrationError('not_found', 'Member or invitation not found')
+  const member = input.userId && roster.members.find((row) => row.userId === input.userId)
+  const workspaces = input.userId
+    ? member && rosterMemberWorkspaceAccess(member, roster.workspaces)
+    : roster.pendingInvitations.find((row) => row.id === input.invitationId)?.workspaces
+  if (!workspaces) throw new OrchestrationError('not_found', 'Member or invitation not found')
   return settingsPage(
-    row.workspaces.map((row) => ({ ...row, workspaceName: label(row.workspaceName) })),
+    workspaces.map((row) => ({ ...row, workspaceName: label(row.workspaceName) })),
     input,
     (row) => row.workspaceId
   )
