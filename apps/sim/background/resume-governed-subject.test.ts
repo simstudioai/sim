@@ -51,6 +51,7 @@ vi.mock('@/executor/execution/snapshot', () => ({
   ExecutionSnapshot: { fromJSON: hoisted.snapshotFromJson },
 }))
 
+import { RESUME_FAILED_REASON } from '@/lib/core/async-jobs/readable-error'
 import type { FailedResumeOutcome } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { executeResumeJob, type ResumeExecutionPayload } from '@/background/resume-execution'
 
@@ -88,6 +89,8 @@ const GROUP = {
   inputMappings: [],
 }
 const NEXT_GROUP = { ...GROUP, id: 'group-2' }
+/** A value the run resolved from a secret. */
+const RESOLVED_SECRET = 'resolved-secret-value'
 const TABLE = {
   id: 'table-1',
   name: 'Table',
@@ -237,33 +240,66 @@ describe('resuming a paused table cell', () => {
     }
 
     /**
-     * Fails the resume the way the manager does: settle, report the outcome (a
-     * failing handler is logged, never rethrown), rethrow the attempt's error.
+     * Fails the resume the way the manager does: report each block that ran, settle,
+     * report the outcome (a failing handler is logged, never rethrown), and rethrow
+     * the attempt's error.
      */
-    function failResume(outcome: FailedResumeOutcome, error: Error) {
+    function failResume(
+      outcome: FailedResumeOutcome,
+      error: Error,
+      blockOutputs: Record<string, unknown> = {}
+    ) {
       mocks.startResumeExecution.mockImplementationOnce(
         async ({
+          onBlockComplete,
           onAttemptFailed,
         }: {
+          onBlockComplete?: (blockId: string, data: { output: unknown }) => Promise<void>
           onAttemptFailed?: (outcome: FailedResumeOutcome, error: unknown) => Promise<void>
         }) => {
+          for (const [blockId, output] of Object.entries(blockOutputs)) {
+            await onBlockComplete?.(blockId, { output })
+          }
           await onAttemptFailed?.(outcome, error).catch(() => undefined)
           throw error
         }
       )
     }
 
-    it('marks the cell failed when the resume failed the execution', async () => {
-      const runFailure = new Error('writeLedger: Unique constraint violation')
-      failResume('execution_failed', runFailure)
+    /** Keeps each block's error as the cell writer does, so the final write sees them. */
+    function recordBlockErrors() {
+      const blockErrors: Record<string, string> = {}
+      mocks.createWorkflowCellProgressWriter.mockReturnValueOnce({
+        onBlockComplete: async (blockId: string, data: { output: { error?: string } }) => {
+          if (data.output.error) blockErrors[blockId] = data.output.error
+        },
+        finish: vi.fn(),
+        getEventOutputs: () => ({}),
+        getPendingDataPatch: () => ({}),
+        getBlockErrors: () => ({ ...blockErrors }),
+        getPendingSecretProvenance: () => undefined,
+      })
+    }
+
+    /**
+     * The thrown error and the failing block's error can each repeat a value the
+     * run resolved; the run log holds them redacted.
+     */
+    it('marks the cell and its failed block with a fixed reason when the resume failed the execution', async () => {
+      const runFailure = new Error(`Request to ${RESOLVED_SECRET} failed`)
+      recordBlockErrors()
+      failResume('execution_failed', runFailure, { request: { error: runFailure.message } })
 
       await expect(executeResumeJob(PAYLOAD)).rejects.toBe(runFailure)
 
-      expect(lastCellExecutionState()).toMatchObject({
+      const finalState = lastCellExecutionState()
+      expect(finalState).toMatchObject({
         status: 'error',
         executionId: 'parent-execution-1',
-        error: 'writeLedger: Unique constraint violation',
+        error: RESUME_FAILED_REASON,
+        blockErrors: { request: RESUME_FAILED_REASON },
       })
+      expect(JSON.stringify(finalState)).not.toContain(RESOLVED_SECRET)
     }, 20_000)
 
     it('marks the cell completed when the run completed before a later step failed', async () => {

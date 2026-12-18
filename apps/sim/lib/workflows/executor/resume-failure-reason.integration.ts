@@ -1,7 +1,8 @@
 /**
- * What readers of a run see after a resume of it failed, against real PostgreSQL and through the
- * real routes: a reason Sim wrote as it is, and a fixed message in place of any other error, whose
- * text can repeat a value the run resolved. The error itself is in the run log, redacted.
+ * What readers of a run see after it failed in the background or a resume of it failed, against
+ * real PostgreSQL and through the real routes: a reason Sim wrote as it is, and a fixed message in
+ * place of any other error, whose text can repeat a value the run resolved. The error itself is in
+ * the run log, redacted, and the job names the execution that log is under.
  */
 import { db } from '@sim/db'
 import {
@@ -25,14 +26,16 @@ import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { RESUME_FAILED_REASON, RUN_FAILED_REASON } from '@/lib/core/async-jobs/readable-error'
+import { buildRecordedJobFailureResult } from '@/lib/core/async-jobs/recorded-failure'
+import { type JobType, STALE_PENDING_JOB_ERROR } from '@/lib/core/async-jobs/types'
+import { getTimeoutErrorMessage } from '@/lib/core/execution-limits'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { executeWorkflowOperation } from '@/lib/workflows/application/execute-workflow'
 import { readWorkflowRun } from '@/lib/workflows/application/read-workflow-run'
+import { WORKFLOW_EXECUTION_JOB_ID_PREFIX } from '@/lib/workflows/executor/execution-job-ids'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
-import {
-  RESUME_FAILED_REASON,
-  RESUME_UNRECORDED_FAILURE,
-} from '@/lib/workflows/executor/resume-policy'
+import { RESUME_UNRECORDED_FAILURE } from '@/lib/workflows/executor/resume-policy'
 import { GET as getJobStatus } from '@/app/api/jobs/[jobId]/route'
 import {
   GET as getPauseContext,
@@ -48,12 +51,18 @@ const ownerId = generateId()
 const readerId = generateId()
 const workspaceId = generateId()
 const workflowId = generateId()
+/** Deployed without a pause, so a run of it fails at its request. */
+const requestWorkflowId = generateId()
 const SECRET = `resolved-secret-${generateId()}`
 const CONTEXT_ID = 'approval'
 /** The start of the reason the API documents for a wait Sim gave up on. */
 const GAVE_UP_PREFIX = 'Automatic resume requires manual intervention: '
 const USAGE_LIMIT =
   'Usage limit exceeded: $12.00 of $10.00 used. Please upgrade your plan to continue.'
+const NOT_DEPLOYED = 'Workflow is not deployed'
+const TIMED_OUT = getTimeoutErrorMessage(5 * 60_000)
+/** Background job rows the tests wrote, removed after the file. */
+const jobIds: string[] = []
 
 function block(id: string, type: string, subBlocks: Record<string, unknown>) {
   return {
@@ -72,17 +81,28 @@ function block(id: string, type: string, subBlocks: Record<string, unknown>) {
   }
 }
 
-/** The block after the approval fails on its first request, and its error repeats the address. */
+/** The request fails on its first try, and its error repeats the address. */
+const request = block('request', 'api', { url: 'ftp://{{API_KEY}}', method: 'GET' })
+
+/** The block after the approval is the failing request. */
 const deployedState = {
   blocks: {
     start: block('start', 'start_trigger', {}),
     [CONTEXT_ID]: block(CONTEXT_ID, 'human_in_the_loop', {}),
-    request: block('request', 'api', { url: 'ftp://{{API_KEY}}', method: 'GET' }),
+    request,
   },
   edges: [
     { id: 'start-approval', source: 'start', target: CONTEXT_ID },
     { id: 'approval-request', source: CONTEXT_ID, target: 'request' },
   ],
+  loops: {},
+  parallels: {},
+  variables: {},
+}
+
+const requestState = {
+  blocks: { start: block('start', 'start_trigger', {}), request },
+  edges: [{ id: 'start-request', source: 'start', target: 'request' }],
   loops: {},
   parallels: {},
   variables: {},
@@ -219,71 +239,240 @@ beforeAll(async () => {
     workspaceId,
     variables: { API_KEY: (await encryptSecret(SECRET)).encrypted },
   })
-  await db.insert(workflow).values({
-    id: workflowId,
-    userId: ownerId,
-    workspaceId,
-    name: 'Resume reason fixture',
-    isDeployed: true,
-    deployedAt: now,
-    lastSynced: now,
-    createdAt: now,
-    updatedAt: now,
-  })
-  await db.insert(workflowDeploymentVersion).values({
-    id: generateId(),
-    workflowId,
-    version: 1,
-    state: deployedState,
-    isActive: true,
-  })
+  await db.insert(workflow).values(
+    [workflowId, requestWorkflowId].map((id) => ({
+      id,
+      userId: ownerId,
+      workspaceId,
+      name: `Resume reason fixture ${id}`,
+      isDeployed: true,
+      deployedAt: now,
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db.insert(workflowDeploymentVersion).values([
+    { id: generateId(), workflowId, version: 1, state: deployedState, isActive: true },
+    {
+      id: generateId(),
+      workflowId: requestWorkflowId,
+      version: 1,
+      state: requestState,
+      isActive: true,
+    },
+  ])
 })
 
 afterAll(async () => {
+  const workflowIds = [workflowId, requestWorkflowId]
+  if (jobIds.length > 0) await db.delete(asyncJobs).where(inArray(asyncJobs.id, jobIds))
   await db.delete(pausedExecutions).where(eq(pausedExecutions.workflowId, workflowId))
-  await db.delete(workflowExecutionLogs).where(eq(workflowExecutionLogs.workflowId, workflowId))
+  await db
+    .delete(workflowExecutionLogs)
+    .where(inArray(workflowExecutionLogs.workflowId, workflowIds))
   await db
     .delete(workflowExecutionSnapshots)
-    .where(eq(workflowExecutionSnapshots.workflowId, workflowId))
+    .where(inArray(workflowExecutionSnapshots.workflowId, workflowIds))
   await db.delete(permissions).where(eq(permissions.entityId, workspaceId))
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(user).where(inArray(user.id, [ownerId, readerId]))
 })
 
-describe('reads of a run whose resume failed', () => {
-  it.each([
+/** Reads a background job over the status route, as a member who can only read the workspace. */
+async function readJob(jobId: string) {
+  signInAs(readerId)
+  const response = await getJobStatus(
+    createMockRequest({ url: `/api/jobs/${jobId}` }),
+    createRouteContext({ jobId })
+  )
+  expect(response.status).toBe(200)
+  return response.json()
+}
+
+const THROWN = `Request to ${SECRET} failed`
+
+interface StoredJobCase {
+  job: string
+  type: JobType
+  status: 'completed' | 'failed' | 'cancelled'
+  error?: string | null
+  output?: unknown
+  returned: string
+}
+
+describe('reads of a background job whose run failed', () => {
+  it.each<StoredJobCase>([
     {
-      job: 'failed, with the thrown text',
+      job: 'a run that threw',
+      type: 'workflow-execution',
       status: 'failed',
-      error: `Request to ${SECRET} failed`,
+      error: THROWN,
+      returned: RUN_FAILED_REASON,
+    },
+    {
+      job: 'a run that recorded its failure',
+      type: 'workflow-execution',
+      status: 'completed',
+      output: buildRecordedJobFailureResult({ workflowId, executionId: 'run', error: THROWN }),
+      returned: RUN_FAILED_REASON,
+    },
+    {
+      job: 'a refusal Sim wrote',
+      type: 'workflow-execution',
+      status: 'completed',
+      output: buildRecordedJobFailureResult({
+        workflowId,
+        executionId: 'run',
+        error: NOT_DEPLOYED,
+        writtenBySim: true,
+      }),
+      returned: NOT_DEPLOYED,
+    },
+    {
+      job: 'a recorded failure whose text is a timeout message',
+      type: 'workflow-execution',
+      status: 'completed',
+      output: buildRecordedJobFailureResult({ workflowId, executionId: 'run', error: TIMED_OUT }),
+      returned: RUN_FAILED_REASON,
+    },
+    {
+      job: 'a timeout',
+      type: 'workflow-execution',
+      status: 'failed',
+      error: TIMED_OUT,
+      returned: TIMED_OUT,
+    },
+    {
+      job: 'a timeout message that goes on',
+      type: 'workflow-execution',
+      status: 'failed',
+      error: `${TIMED_OUT}: ${THROWN}`,
+      returned: RUN_FAILED_REASON,
+    },
+    {
+      job: 'a run abandoned before it started',
+      type: 'workflow-execution',
+      status: 'failed',
+      error: STALE_PENDING_JOB_ERROR,
+      returned: STALE_PENDING_JOB_ERROR,
+    },
+    {
+      job: 'a cancelled run',
+      type: 'workflow-execution',
+      status: 'cancelled',
+      error: 'Cancelled',
+      returned: 'Cancelled',
+    },
+    {
+      job: 'a webhook run that threw',
+      type: 'webhook-execution',
+      status: 'failed',
+      error: THROWN,
+      returned: RUN_FAILED_REASON,
+    },
+    {
+      job: 'a resume that threw',
+      type: 'resume-execution',
+      status: 'failed',
+      error: THROWN,
       returned: RESUME_FAILED_REASON,
     },
-    { job: 'failed, with no error', status: 'failed', error: null, returned: RESUME_FAILED_REASON },
-    { job: 'cancelled', status: 'cancelled', error: 'Cancelled', returned: 'Cancelled' },
+    {
+      job: 'a resume that failed with no error',
+      type: 'resume-execution',
+      status: 'failed',
+      error: null,
+      returned: RESUME_FAILED_REASON,
+    },
+    {
+      job: 'a cancelled resume',
+      type: 'resume-execution',
+      status: 'cancelled',
+      error: 'Cancelled',
+      returned: 'Cancelled',
+    },
   ])(
-    'returns a fixed error from a background resume job: $job',
-    async ({ status, error, returned }) => {
-      const jobId = generateId()
+    'returns $returned for $job',
+    async ({ type, status, error = null, output = null, returned }) => {
+      const executionId = generateId()
+      /** The id a queued run's job has, which a run read looks up before the run has a log. */
+      const jobId =
+        type === 'workflow-execution'
+          ? `${WORKFLOW_EXECUTION_JOB_ID_PREFIX}${executionId}`
+          : generateId()
+      jobIds.push(jobId)
       await db.insert(asyncJobs).values({
         id: jobId,
-        type: 'resume-execution',
+        type,
         payload: {},
         status,
         error,
-        metadata: { workflowId, workspaceId, userId: ownerId },
+        output,
+        metadata: {
+          workflowId,
+          workspaceId,
+          userId: ownerId,
+          correlation: { executionId, requestId: 'request', source: 'workflow', workflowId },
+        },
       })
-      signInAs(readerId)
+      const readStatus = status === 'cancelled' ? 'cancelled' : 'failed'
 
-      const response = await getJobStatus(
-        createMockRequest({ url: `/api/jobs/${jobId}` }),
-        createRouteContext({ jobId })
-      )
+      const job = await readJob(jobId)
 
-      expect(await response.json()).toMatchObject({ status, error: returned })
-      await db.delete(asyncJobs).where(eq(asyncJobs.id, jobId))
+      expect(job).toMatchObject({ status: readStatus, error: returned, executionId })
+      expect(JSON.stringify(job)).not.toContain(SECRET)
+      if (type !== 'workflow-execution') return
+      /** A run with no log yet reads from its job, so the run read must hold back the same text. */
+      const run = await readWorkflowRun.execute({
+        principal: createSessionPrincipal({ userId: readerId, sessionId: generateId() }),
+        input: { workflowId, runId: executionId, includeOutput: true, selectedOutputs: [] },
+      })
+      expect(run).toMatchObject({
+        status: readStatus,
+        error: readStatus === 'failed' ? returned : null,
+      })
+      expect(JSON.stringify(run)).not.toContain(SECRET)
     }
   )
 
+  it('returns a fixed error and the execution for a run whose error repeats a secret', async () => {
+    const result = await executeWorkflowOperation.execute({
+      principal: createSessionPrincipal({ userId: ownerId, sessionId: generateId() }),
+      input: {
+        workflowId: requestWorkflowId,
+        requestId: generateId(),
+        input: {},
+        mode: 'async',
+        requestHeaders: new Headers(),
+      },
+    })
+    if (!result.ok || !('queued' in result)) throw new Error('Expected a queued run')
+    const { jobId, executionId } = result
+    jobIds.push(jobId)
+    const settled = await vi.waitFor(
+      async () => {
+        const [row] = await db.select().from(asyncJobs).where(eq(asyncJobs.id, jobId))
+        expect(['completed', 'failed']).toContain(row?.status)
+        return row
+      },
+      { timeout: 20_000, interval: 250 }
+    )
+    /**
+     * The run recorded its failure, and the job stored the error as the run threw it. This proves
+     * the read below has a secret to hold back; a fix that redacts the stored error changes it.
+     */
+    expect(settled?.status).toBe('completed')
+    expect(JSON.stringify(settled?.output)).toContain(SECRET)
+
+    const job = await readJob(jobId)
+
+    expect(job).toMatchObject({ status: 'failed', error: RUN_FAILED_REASON, executionId })
+    expect(JSON.stringify(job)).not.toContain(SECRET)
+  })
+})
+
+describe('reads of a run whose resume failed', () => {
   it('returns a fixed reason for a block error, which the run log holds redacted', async () => {
     const executionId = await pausedRun()
     const entry = await failedResume(executionId)
