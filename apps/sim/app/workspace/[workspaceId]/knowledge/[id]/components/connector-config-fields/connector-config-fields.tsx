@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, ChipCombobox, ChipInput, ChipModalField, Tooltip } from '@sim/emcn'
+import { Button, ChipCombobox, ChipInput, ChipModalField, ChipTextarea, Tooltip } from '@sim/emcn'
 import { ArrowLeftRight, CircleInfo } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
@@ -42,6 +42,8 @@ export interface ConnectorConfigFieldsProps {
   onToggleCanonicalMode: (canonicalId: string) => void
   /** Disables configuration fields during submission. */
   disabled: boolean
+  /** A text field that takes one value per line, such as several sources created at once. */
+  multiLineFieldId?: string
 }
 
 /**
@@ -64,6 +66,7 @@ export function ConnectorConfigFields({
   onFieldChange,
   onToggleCanonicalMode,
   disabled,
+  multiLineFieldId,
 }: ConnectorConfigFieldsProps) {
   return (
     <>
@@ -173,6 +176,16 @@ export function ConnectorConfigFields({
                 }
                 onChange={(value) => onFieldChange(field.id, value)}
                 placeholder={field.placeholder || `Select ${title.toLowerCase()}`}
+              />
+            ) : field.id === multiLineFieldId ? (
+              <ChipTextarea
+                disabled={disabled}
+                rows={4}
+                value={sourceConfig[field.id]?.toString() ?? ''}
+                onChange={(e) => onFieldChange(field.id, e.target.value)}
+                placeholder={
+                  field.placeholder ? `${field.placeholder}, one per line` : 'One per line'
+                }
               />
             ) : (
               <ChipInput

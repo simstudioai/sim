@@ -22,6 +22,13 @@ export interface LiveAccount {
     | 'managed_mcp'
     | 'admin_source'
   scopes: string[]
+  /** The account IDs of the sources this one searches together, its own included. */
+  memberAccountIds?: string[]
+}
+
+/** Whether `accountId` names the account, or a source it now searches together with others. */
+export function matchesAccountId(account: LiveAccount, accountId: string): boolean {
+  return account.id === accountId || Boolean(account.memberAccountIds?.includes(accountId))
 }
 
 type NativeAccessReference = Pick<NativeDocument, 'id' | 'container' | 'kind'>

@@ -488,6 +488,50 @@ describe('authorized live retrieval', () => {
     expect(mocks.read).not.toHaveBeenCalled()
     expect(mocks.adminRead).not.toHaveBeenCalled()
   })
+  it('searches a GitLab source named by its own account through the account now searching it', async () => {
+    const gitlab = {
+      ...account,
+      id: 'gitlab-source:a',
+      provider: 'gitlab',
+      type: 'admin_source',
+      memberAccountIds: ['gitlab-source:a', 'gitlab-source:b'],
+    }
+    mocks.accounts.mockResolvedValue([gitlab])
+    mocks.resolveAccount.mockResolvedValue({
+      account: gitlab,
+      accessToken: 'admin-secret',
+      origin: 'https://gitlab.company.com',
+      adminSource: { id: 'a', config: {} },
+    })
+    const result = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        nativeQueries: [{ provider: 'gitlab', accountId: 'gitlab-source:b', query: 'launch' }],
+      },
+    })
+    expect(mocks.adminSearch).toHaveBeenCalled()
+    expect(result.results).toHaveLength(1)
+  })
+  it('counts queries naming different sources of one GitLab account against that one account', async () => {
+    const gitlab = {
+      ...account,
+      id: 'gitlab-source:a',
+      provider: 'gitlab',
+      type: 'admin_source',
+      memberAccountIds: ['gitlab-source:a', 'gitlab-source:b'],
+    }
+    mocks.accounts.mockResolvedValue([gitlab])
+    const named = (accountId: string) => ({ provider: 'gitlab', accountId, query: 'launch' })
+
+    await expect(
+      searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, nativeQueries: [named('gitlab-source:a'), named('gitlab-source:b')] },
+      })
+    ).rejects.toMatchObject({ code: 'validation', message: 'Duplicate native query.' })
+    expect(mocks.adminSearch).not.toHaveBeenCalled()
+  })
   it('does not fall back to unrestricted GitLab search when permission discovery fails', async () => {
     const gitlab = {
       ...account,

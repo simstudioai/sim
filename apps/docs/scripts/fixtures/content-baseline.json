@@ -175845,6 +175845,13 @@
           "line": 178
         },
         {
+          "lang": "yaml",
+          "meta": "title=\".gitlab-ci.yml\"",
+          "sha256": "7e40178ce02cf63c85e7d6a2cafba299c4e730d2db35cef0a2fd296bd91923a4",
+          "bytes": 1473,
+          "line": 227
+        },
+        {
           "lang": "bash",
           "meta": null,
           "sha256": "41bf831b3ed549af4ccc27fd71179fb8ba17801331f112f2db934e7ea324ed34",

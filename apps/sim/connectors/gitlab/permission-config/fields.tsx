@@ -71,6 +71,8 @@ export function GitLabPermissionUploads({ form, disabled }: GitLabPermissionFiel
       ) : (
         <p className='px-2 text-[var(--text-muted)] text-caption'>
           Update these files when access changes. Confidential issues are excluded.
+          {form.filesOptional &&
+            ' Leave both empty to upload permissions later. Nobody gets access until then.'}
         </p>
       )}
       {form.mode === 'csv' &&
@@ -109,7 +111,7 @@ function GitLabCsvFile({ kind, form, disabled }: GitLabCsvFileProps) {
           Download template
         </Chip>
       }
-      required
+      required={!form.filesOptional}
       accept='.csv,text/csv'
       disabled={disabled}
       loading={selected?.loading}

@@ -122,7 +122,12 @@ import {
   readLiveReference,
 } from '@/lib/sim-search/live/reference'
 import { queryRelevance } from '@/lib/sim-search/live/text-match'
-import type { LiveAccount, LiveContributor, NativeDocument } from '@/lib/sim-search/live/types'
+import {
+  type LiveAccount,
+  type LiveContributor,
+  matchesAccountId,
+  type NativeDocument,
+} from '@/lib/sim-search/live/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const boundContinuationSchema = z
@@ -449,7 +454,10 @@ interface NativeTarget {
 }
 
 function targetsAccount(query: NativeSearchQuery, account: LiveAccount): boolean {
-  return query.provider === account.provider && (!query.accountId || query.accountId === account.id)
+  return (
+    query.provider === account.provider &&
+    (!query.accountId || matchesAccountId(account, query.accountId))
+  )
 }
 
 /** The page where the caller connects their own accounts in this scope. */
@@ -610,6 +618,29 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
       measureSearchStage('live.accounts', () => listLiveAccounts(input, userId)),
     ])
+    if (queries) {
+      /** Queries naming different sources of one combined account count toward its own limits. */
+      const named = queries.map((query) => {
+        const { accountId } = query
+        const account = accountId
+          ? allAccounts.find(
+              (listed) =>
+                listed.provider === query.provider &&
+                listed.id !== accountId &&
+                matchesAccountId(listed, accountId)
+            )
+          : undefined
+        return account ? { ...query, accountId: account.id } : query
+      })
+      const checked = named.some((query, index) => query !== queries[index])
+        ? nativeSearchQueriesSchema.safeParse(named)
+        : undefined
+      if (checked && !checked.success)
+        throw new OrchestrationError(
+          'validation',
+          checked.error.issues[0]?.message ?? 'Invalid native queries'
+        )
+    }
     const reachable = allAccounts
       .filter(
         (account) =>

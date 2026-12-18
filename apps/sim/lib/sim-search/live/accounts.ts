@@ -33,7 +33,7 @@ import {
   SAVED_MEMBER_SEARCH_PROVIDER_IDS,
   supportsLiveSearchMode,
 } from '@/lib/sim-search/live/provider-catalog'
-import type { LiveAccount } from '@/lib/sim-search/live/types'
+import { type LiveAccount, matchesAccountId } from '@/lib/sim-search/live/types'
 
 /**
  * A workspace searches the person's workspace credentials; an organization searches only the
@@ -163,14 +163,19 @@ export async function listLiveAccounts(
   ]
 }
 
-/** Re-lists the member's accounts so a reference from an earlier request is checked afresh. */
+/**
+ * Re-lists the member's accounts so a reference from an earlier request is checked afresh. A
+ * reference to a source now searched together with others resolves to the account searching it.
+ */
 export async function resolveLiveAccount(
   owner: ResourceOwner,
   userId: string,
   accountId: string,
   signal?: AbortSignal
 ) {
-  const current = (await listLiveAccounts(owner, userId)).find((row) => row.id === accountId)
+  const current = (await listLiveAccounts(owner, userId)).find((row) =>
+    matchesAccountId(row, accountId)
+  )
   if (!current)
     throw isAdminGitLabAccountId(accountId)
       ? new NativeSearchError('unavailable', 'This GitLab source is not available to your account.')
