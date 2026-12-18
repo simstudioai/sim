@@ -13,6 +13,8 @@
  * so a copied document is never silently corrupted. Pure and isomorphic (no DOM/Node/DB).
  */
 
+import { mayNameFileOwner } from '@/lib/uploads/utils/file-reference'
+
 /** Per-kind source->target id maps a content copy threads in (any subset may be supplied). */
 export interface ForkContentRefMaps {
   /** Workspace id rewrite for the in-app `/workspace/<id>/files/...` path. */
@@ -76,14 +78,23 @@ export function rewriteForkContentRefs(content: string, maps: ForkContentRefMaps
     return target ? `/api/files/view/${target}` : full
   })
 
-  // Both-or-nothing: rewrite only when the workspace id is the mapped source AND the file id
-  // resolves, so we never emit a child-workspace path with an unmapped (guaranteed-404) id -
-  // matching the serve/view branches and rewriteForkResourceUrls. A foreign workspace id or an
-  // unmapped file id leaves the original path untouched (graceful).
+  // The file id map holds only the source's files, so it decides: the workspace a path names is
+  // where the file was when the path was written, and a file that moved in keeps naming the one it
+  // came from. An unmapped file id leaves the path untouched (graceful), never a child-workspace
+  // path with a guaranteed-404 id.
   result = result.replace(INAPP_FILE_RE, (full, wsId: string, fileId: string) => {
-    if (maps.workspaceId?.from !== wsId) return full
+    const workspace = maps.workspaceId
+    if (
+      !workspace ||
+      !mayNameFileOwner(
+        { entityType: 'workspace', entityId: workspace.from },
+        { entityType: 'workspace', entityId: wsId }
+      )
+    ) {
+      return full
+    }
     const mappedFile = maps.fileIds?.get(fileId)
-    return mappedFile ? `/workspace/${maps.workspaceId.to}/files/${mappedFile}` : full
+    return mappedFile ? `/workspace/${workspace.to}/files/${mappedFile}` : full
   })
 
   return result

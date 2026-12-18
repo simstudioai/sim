@@ -74,10 +74,10 @@ describe('rewriteForkContentRefs - embedded urls', () => {
     expect(rewriteForkContentRefs(input, maps())).toBe('![a](/workspace/DST/files/file-dst)')
   })
 
-  it('leaves a foreign-workspace in-app file path unchanged (both-or-nothing)', () => {
-    // The ws id is not the mapped source, so emitting the child file id under OTHER would 404.
-    const input = '![a](/workspace/OTHER/files/file-src)'
-    expect(rewriteForkContentRefs(input, maps())).toBe(input)
+  it('rewrites an in-app file path naming the workspace a source file moved in from', () => {
+    expect(rewriteForkContentRefs('![a](/workspace/OTHER/files/file-src)', maps())).toBe(
+      '![a](/workspace/DST/files/file-dst)'
+    )
   })
 
   it('leaves an in-app file path unchanged when the file id is unmapped (both-or-nothing)', () => {
