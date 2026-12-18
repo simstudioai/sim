@@ -226,6 +226,13 @@ describe('Gemini and OpenAI decisions', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it.each(VENDORS)('never sends $model a file name, only its bytes and type', async (vendor) => {
+    fetchMock.mockResolvedValue(Response.json(vendor.response))
+    const named = storedFile('private-secret-value.png', 'image/png', PNG_BYTES)
+    await evaluate(vendor, { state: 'x', questions: QUESTIONS, files: [named] })
+    expect(JSON.stringify(sentBody())).not.toContain('private-secret-value')
+  })
+
   it('sends only bytes from storage, never a URL a file carries', async () => {
     const linked = {
       ...storedFile('photo.png', 'image/png'),

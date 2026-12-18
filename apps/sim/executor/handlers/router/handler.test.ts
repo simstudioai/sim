@@ -937,10 +937,24 @@ describe('RouterBlockHandler V2', () => {
             files: [photo, { ...photo, id: 'second', key: 'execution/ws/wf/exec/second.png' }],
           })
         ).rejects.toThrow('File "parcel.png" could not be read')
-        expect(hydrate.mock.calls.map(([, options]) => options.maxBytes)).toEqual([
-          15 * 1024 * 1024,
-          5 * 1024 * 1024,
-        ])
+        for (const options of [
+          { maxBytes: 15 * 1024 * 1024, maxSourceBytes: 15 * 1024 * 1024 },
+          { maxBytes: 5 * 1024 * 1024, maxSourceBytes: 5 * 1024 * 1024 },
+        ]) {
+          expect(hydrate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(options))
+        }
+        expect(hydrate).toHaveBeenCalledTimes(2)
+      })
+
+      it('fails clearly on a Files entry that is not a file object', async () => {
+        await expect(
+          handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [photo, null],
+          })
+        ).rejects.toThrow('Files must be file objects')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
       })
 
       it('fails when a file reference resolves to text instead of a file', async () => {

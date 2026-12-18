@@ -481,6 +481,12 @@ export class AgentBlockHandler implements BlockHandler {
         'Agent structural model inputs cannot contain secret references'
       )
       const fileProjection = this.projectFileNamesForModel(ctx, filteredInputs)
+      /** A decision model's files keep the `files` input paths the registry recorded them under. */
+      const evaluationFileNames =
+        filteredInputs.evaluationFiles === undefined
+          ? undefined
+          : this.projectFileNamesForModel(ctx, { files: filteredInputs.evaluationFiles })
+              .projectedFiles
       const coreModelInputPaths = this.getModelInputPaths(filteredInputs)
       const modelInputProjection = projectResolvedModelInput(
         ctx.resolvedSecretTraceRegistry,
@@ -705,7 +711,7 @@ export class AgentBlockHandler implements BlockHandler {
        * inside the chain and re-fork there. A decision model has no fallbacks.
        */
       const evaluationFiles = isEvaluationModel(model)
-        ? await prepareEvaluationFiles(ctx, filteredInputs.evaluationFiles, model)
+        ? await prepareEvaluationFiles(ctx, evaluationFileNames, model)
         : undefined
       const hydratedByProvider = new Map<string, Message[] | undefined>([
         [
@@ -1911,7 +1917,7 @@ export class AgentBlockHandler implements BlockHandler {
         continue
       }
 
-      const hydratedFiles = await hydrateFilesForModel(ctx, files, inlineMaxBytes)
+      const hydratedFiles = await hydrateFilesForModel(ctx, files, { maxBytes: inlineMaxBytes })
       const modelSafeHydratedFiles = hydratedFiles.flatMap((file, fileIndex) => {
         if (file === null) return []
 

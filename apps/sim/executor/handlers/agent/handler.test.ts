@@ -440,6 +440,26 @@ describe('AgentBlockHandler', () => {
         ])
       })
 
+      it('shows a file name resolved from a secret as its placeholder', async () => {
+        const registry = new ResolvedSecretTraceRegistry([
+          { name: 'PRIVATE_TEXT', plaintext: 'private value', encryptedValue: 'encrypted' },
+        ])
+        const path = ['files', '0', 'name']
+        registry.recordResolvedAtInputPath('PRIVATE_TEXT', 'private value', path)
+        registry.recordResolvedInputProjection(path, 'private value', '{{PRIVATE_TEXT}}')
+        mockContext.resolvedSecretTraceRegistry = registry
+        hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [{ ...receipt, name: 'private value' }],
+        })
+        const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
+        expect(JSON.stringify(evaluation)).not.toContain('private value')
+        expect(evaluation.files[0].name).toBe('{{PRIVATE_TEXT}}')
+      })
+
       it('fails instead of deciding without a file that holds a secret', async () => {
         hydrate(source)
         mockImportWorkspaceFileSecretProvenanceForModelView.mockResolvedValueOnce(false)

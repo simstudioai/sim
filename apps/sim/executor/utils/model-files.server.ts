@@ -25,12 +25,12 @@ const logger = createLogger('ModelFiles')
  * Reads files' bytes for a model request, as the run may read them. A file built from other
  * workspace files brings those files' secret provenance into the run's registry, and comes back
  * `null` when it holds a secret the model may not see. A file the run cannot read, or one over
- * `maxBytes`, comes back without `base64`.
+ * `maxBytes`, comes back without `base64`. `maxSourceBytes` also stops the download itself there.
  */
 export async function hydrateFilesForModel(
   ctx: ExecutionContext,
   files: UserFile[],
-  maxBytes: number
+  { maxBytes, maxSourceBytes }: { maxBytes: number; maxSourceBytes?: number }
 ): Promise<Array<UserFile | null>> {
   const withheld = new Set<string>()
   const groups = new Map<boolean, Array<{ file: UserFile; index: number }>>()
@@ -50,6 +50,7 @@ export async function hydrateFilesForModel(
           ...(await resolveExecutorFileMaterializationContext(ctx, group[0].file)),
           logger,
           maxBytes,
+          maxSourceBytes,
           onServableFileContributors: async (file, contributors) => {
             if (!ctx.workspaceId) return
             for (const identity of contributors) {
@@ -99,9 +100,12 @@ export async function prepareEvaluationFiles(
   }
   const requestId = ctx.executionId || ctx.workflowId || 'evaluation-files'
   const files = (raw as RawFileInput[]).map((entry) => {
+    if (!isPlainRecord(entry)) {
+      throw new NonRetryableExecutionError('Files must be file objects from an upload or a block')
+    }
     const [file] = processFilesToUserFiles([entry], requestId, logger)
     if (!file) {
-      const name = isPlainRecord(entry) && typeof entry.name === 'string' ? entry.name : 'a file'
+      const name = typeof entry.name === 'string' ? entry.name : 'a file'
       throw new NonRetryableExecutionError(
         `File "${name}" is not stored in Sim, so a decision model cannot read it`
       )
@@ -121,7 +125,12 @@ export async function prepareEvaluationFiles(
   const hydrated: UserFile[] = []
   let readBytes = 0
   for (const file of files) {
-    const [read] = await hydrateFilesForModel(ctx, [file], MAX_EVALUATION_FILE_BYTES - readBytes)
+    // The download stops at the limit too, so a generated document whose source is larger is refused.
+    const remaining = MAX_EVALUATION_FILE_BYTES - readBytes
+    const [read] = await hydrateFilesForModel(ctx, [file], {
+      maxBytes: remaining,
+      maxSourceBytes: remaining,
+    })
     if (read === null) {
       throw new NonRetryableExecutionError(
         `File "${file.name}" could not be verified for model use`
