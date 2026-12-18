@@ -309,7 +309,7 @@ describe('cleanup-failed', () => {
       const cleaned = await clearFailedForkResourceReferences({
         childWorkspaceId: 'child-ws',
         failures: [
-          { kind: 'knowledge-document', childId: 'doc-keep' },
+          { kind: 'knowledge-document', childId: 'doc-keep', childKnowledgeBaseId: 'other-kb' },
           { kind: 'table', childId: 'failed-table' },
         ],
         requestId: 'test',

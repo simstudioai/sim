@@ -321,7 +321,7 @@ export interface ForkContentPlan {
  * A table carries its child definition id; a KB carries its child id (dropping it cascade-removes
  * its documents + embeddings) and the child ids of the document placeholders pre-created in the
  * fork tx, so `document-selector` references clear too. A standalone `knowledge-document` (a doc
- * copied into an existing target KB) carries just its child id - dropping that one row (its
+ * copied into an existing target KB) carries its child id and that KB's - dropping that one row (its
  * embeddings cascade) without touching the existing KB. A `file` carries the COPIED child storage
  * key whose blob duplication failed: its `file-upload` references are cleared so no block points at
  * a missing object. Unlike the others, a failed file drops no row - the metadata row is left so the
@@ -330,7 +330,7 @@ export interface ForkContentPlan {
 export type ForkFailedResource =
   | { kind: 'table'; childId: string }
   | { kind: 'knowledge-base'; childId: string; documentChildIds: string[] }
-  | { kind: 'knowledge-document'; childId: string }
+  | { kind: 'knowledge-document'; childId: string; childKnowledgeBaseId: string }
   | { kind: 'file'; childKey: string }
 
 /** Display names of the copied resources, by kind, for the fork activity report. */
@@ -1387,7 +1387,11 @@ export async function copyForkResourceContent(params: {
       await logSkippedConnectorDocuments(kb)
       for (const childDocumentId of await reconcileStalePlannedDocuments(kb)) {
         failedResources += 1
-        failures.push({ kind: 'knowledge-document', childId: childDocumentId })
+        failures.push({
+          kind: 'knowledge-document',
+          childId: childDocumentId,
+          childKnowledgeBaseId: kb.childId,
+        })
       }
       let afterDocId: string | null = null
       for (;;) {
@@ -1602,7 +1606,11 @@ export async function copyForkResourceContent(params: {
       rethrowForkCopyInterruption(error, control)
       // Two syncs can copy one document. A failed check counts as a failed copy: the cleanup
       // checks again before it removes anything.
-      if (await isFinishedDocumentCopy(docEntry.childDocId).catch(() => false)) {
+      const finished = await isFinishedDocumentCopy(db, {
+        childDocumentId: docEntry.childDocId,
+        childKnowledgeBaseId: docEntry.childKnowledgeBaseId,
+      }).catch(() => false)
+      if (finished) {
         logger.warn('Failed to copy a document that another sync has copied', {
           requestId,
           sourceDocumentId: docEntry.sourceDocId,
@@ -1613,7 +1621,11 @@ export async function copyForkResourceContent(params: {
         continue
       }
       failedResources += 1
-      failures.push({ kind: 'knowledge-document', childId: docEntry.childDocId })
+      failures.push({
+        kind: 'knowledge-document',
+        childId: docEntry.childDocId,
+        childKnowledgeBaseId: docEntry.childKnowledgeBaseId,
+      })
       logger.warn('Failed to copy document into mapped KB during sync', {
         requestId,
         sourceDocumentId: docEntry.sourceDocId,
@@ -1694,48 +1706,55 @@ function finishedCopyCondition(): SQL {
   return sql`(${isNull(document.deletedAt)} AND (${isNull(document.archivedAt)} OR ${exists(byReview)} OR ${exists(withKnowledgeBase)}))`
 }
 
-async function isFinishedDocumentCopy(childDocumentId: string): Promise<boolean> {
-  const [finished] = await db
-    .select({ id: document.id })
+/** Whether the target holds a finished copy, which is in the expected base with its own storage. */
+async function isFinishedDocumentCopy(
+  executor: DbOrTx,
+  { childDocumentId, childKnowledgeBaseId }: TargetDocumentExpectation
+): Promise<boolean> {
+  const [finished] = await executor
+    .select({ storageKey: document.storageKey })
     .from(document)
-    .where(and(eq(document.id, childDocumentId), finishedCopyCondition()))
+    .where(
+      and(
+        eq(document.id, childDocumentId),
+        eq(document.knowledgeBaseId, childKnowledgeBaseId),
+        finishedCopyCondition()
+      )
+    )
     .limit(1)
-  return finished !== undefined
+  if (!finished) return false
+  return (
+    finished.storageKey === null || isKbDocumentStorageKey(finished.storageKey, childDocumentId)
+  )
 }
 
 /**
  * Remove the placeholder of a failed document copy together with its mapping, unless another copy
  * has finished the document. One statement decides and deletes, so a copy finishing at the same time
  * is either kept or finds its placeholder gone and fails. The knowledge base is locked first, as
- * finishing a copy and deleting the base do. Returns whether the document is gone.
+ * finishing a copy and deleting the base do. Returns false when a finished copy stays.
  */
 export async function discardUnfinishedDocumentCopy(
-  childDocumentId: string,
+  target: TargetDocumentExpectation,
   mappingContext: ForkDocumentMappingContext | undefined
 ): Promise<boolean> {
+  const { childDocumentId, childKnowledgeBaseId } = target
   return db.transaction(async (tx) => {
     await tx
       .select({ id: knowledgeBase.id })
       .from(knowledgeBase)
-      .where(
-        inArray(
-          knowledgeBase.id,
-          tx
-            .select({ id: document.knowledgeBaseId })
-            .from(document)
-            .where(eq(document.id, childDocumentId))
-        )
-      )
+      .where(eq(knowledgeBase.id, childKnowledgeBaseId))
       .for('no key update')
     await tx
       .delete(document)
-      .where(and(eq(document.id, childDocumentId), not(finishedCopyCondition())))
-    const [kept] = await tx
-      .select({ id: document.id })
-      .from(document)
-      .where(eq(document.id, childDocumentId))
-      .limit(1)
-    if (kept) return false
+      .where(
+        and(
+          eq(document.id, childDocumentId),
+          eq(document.knowledgeBaseId, childKnowledgeBaseId),
+          not(finishedCopyCondition())
+        )
+      )
+    if (await isFinishedDocumentCopy(tx, target)) return false
     if (mappingContext) {
       await deleteCopiedResourceMappingsByTargets({
         executor: tx,

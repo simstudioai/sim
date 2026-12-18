@@ -18,6 +18,7 @@ import {
   workspaceOperationReceipt,
 } from '@sim/db/schema'
 import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { sha256Hex } from '@sim/security/hash'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
@@ -25,7 +26,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { deleteKnowledgeBase, restoreKnowledgeBase } from '@/lib/knowledge/service'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
-import { deleteFile, uploadFile } from '@/lib/uploads/core/storage-service'
+import { deleteFile, headObject, uploadFile } from '@/lib/uploads/core/storage-service'
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
 import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
@@ -760,11 +761,10 @@ describe('authorized fork and sync against PostgreSQL', () => {
     const target = async () =>
       (await db.select().from(document).where(eq(document.id, childDocId)))[0]
     onTestFinished(async () => {
-      /** The test may have lost it, and deleting a missing file throws. */
-      await storeSource()
-      const copiedKey = (await target())?.storageKey
-      for (const key of copiedKey ? [storageKey, copiedKey] : [storageKey])
-        await deleteFile({ key, context: 'knowledge-base' })
+      for (const key of [storageKey, `kb/fork-${childDocId}-${sha256Hex(content)}`]) {
+        if (await headObject(key, 'knowledge-base'))
+          await deleteFile({ key, context: 'knowledge-base' })
+      }
     })
     /** Bytes charged to the target workspace and to its payer. */
     const charged = async () => {
@@ -1022,7 +1022,13 @@ describe('authorized fork and sync against PostgreSQL', () => {
       const firstPid = await waiterOn(await held.promise)
       const cleanup = clearFailedForkResourceReferences({
         childWorkspaceId: fixture.childWorkspaceId,
-        failures: [{ kind: 'knowledge-document', childId: childDocId }],
+        failures: [
+          {
+            kind: 'knowledge-document',
+            childId: childDocId,
+            childKnowledgeBaseId: fixture.childId,
+          },
+        ],
         deployedTargetWorkflowIds: [workflowId],
         documentMappingContext: contentPlan.documentMappingContext,
       })
@@ -1056,6 +1062,41 @@ describe('authorized fork and sync against PostgreSQL', () => {
       charged: { workspace: 0 },
     })
   })
+
+  it.each(['knowledge base', 'storage'] as const)(
+    'reports a failure and leaves the document alone when its ID is taken with another %s',
+    async (conflict) => {
+      const { fixture, childDocId, runSync, state } = await seedSyncedCopy()
+      const otherBaseId = generateId()
+      await db.insert(knowledgeBase).values({
+        id: otherBaseId,
+        workspaceId: fixture.childWorkspaceId,
+        userId,
+        name: 'Other target',
+      })
+      const taken =
+        conflict === 'storage'
+          ? { storageKey: `kb/${generateId()}-other.txt` }
+          : { knowledgeBaseId: otherBaseId }
+      const report = await runSync({
+        checkpoint: async () => {
+          await db
+            .update(document)
+            .set({ ...taken, archivedAt: null })
+            .where(eq(document.id, childDocId))
+        },
+      })
+      expect(report).toEqual({ copied: 0, failed: 1 })
+      const { document: left, ...rest } = await state()
+      expect(left).toMatchObject({ ...taken, archivedAt: null })
+      expect(rest).toMatchObject({
+        mappings: [],
+        draft: '',
+        deployed: '',
+        charged: { workspace: 0 },
+      })
+    }
+  )
 
   it('keeps the mapping of a failed copy whose placeholder stays for another copy to finish', async () => {
     const { childDocId, run, storeSource, loseSource, runSync, state } = await seedSyncedCopy()

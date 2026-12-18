@@ -146,13 +146,19 @@ export async function clearFailedForkResourceReferences(params: {
     else failedByKind.set(kind, new Set([id]))
   }
   let documentDropFailed = false
-  /** Drops a document copied into a KB that stays, and marks it for clearing only if it is gone. */
-  const discardDocument = async (childDocumentId: string): Promise<'gone' | 'kept' | 'error'> => {
+  /** Drops a document copied into a KB that stays, and marks it for clearing unless it is finished. */
+  const discardDocument = async (
+    childDocumentId: string,
+    childKnowledgeBaseId: string
+  ): Promise<'discarded' | 'kept' | 'error'> => {
     try {
-      if (!(await discardUnfinishedDocumentCopy(childDocumentId, params.documentMappingContext)))
-        return 'kept'
+      const discarded = await discardUnfinishedDocumentCopy(
+        { childDocumentId, childKnowledgeBaseId },
+        params.documentMappingContext
+      )
+      if (!discarded) return 'kept'
       markFailed('knowledge-document', childDocumentId)
-      return 'gone'
+      return 'discarded'
     } catch (error) {
       documentDropFailed = true
       logger.error('Failed to drop the placeholder of a failed document copy', {
@@ -174,8 +180,8 @@ export async function clearFailedForkResourceReferences(params: {
       tableIds.push(failure.childId)
       cleanupCount += 1
     } else if (failure.kind === 'knowledge-document') {
-      const outcome = await discardDocument(failure.childId)
-      if (outcome === 'gone') cleanupCount += 1
+      const outcome = await discardDocument(failure.childId, failure.childKnowledgeBaseId)
+      if (outcome === 'discarded') cleanupCount += 1
       if (outcome === 'kept') finishedElsewhere += 1
     } else if (failure.kind === 'file') {
       // A failed file blob: clear `file-upload` references to its copied storage key. No row to
@@ -186,7 +192,7 @@ export async function clearFailedForkResourceReferences(params: {
       if (retainedKnowledgeBaseIds.has(failure.childId)) {
         let discarded = false
         for (const docId of failure.documentChildIds) {
-          if ((await discardDocument(docId)) === 'gone') discarded = true
+          if ((await discardDocument(docId, failure.childId)) === 'discarded') discarded = true
         }
         if (discarded) cleanupCount += 1
         logger.warn('Keeping a failed copied knowledge base that contains non-fork documents', {
