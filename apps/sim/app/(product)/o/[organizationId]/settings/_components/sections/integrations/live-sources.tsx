@@ -144,25 +144,25 @@ export function LiveSources() {
                 option.status === 'active' &&
                 option.configurationStatus === 'ready'
             )))
-    const actions: SourceRowAction[] = [
+    const setUpAccounts: SourceRowAction[] = needsMemberSetup
+      ? [
+          {
+            label: 'Set up accounts',
+            disabled: settings.pending,
+            onSelect: () =>
+              settings.setUpAccounts(type, integration.policy ?? defaultLiveSearchPolicy(type)),
+          },
+        ]
+      : []
+    // Where the source leads: its row opens the first, and its menu holds the rest.
+    const [open, ...destinations]: SourceRowAction[] = [
       ...(needsSlackSetup ? [{ label: 'Verify permissions', href: slackHref }] : []),
-      ...(needsMemberSetup
-        ? [
-            {
-              label: 'Set up accounts',
-              disabled: settings.pending,
-              onSelect: () =>
-                settings.setUpAccounts(type, integration.policy ?? defaultLiveSearchPolicy(type)),
-            },
-          ]
-        : []),
       ...(serviceAccount ? [{ label: meta.connections, href: providerHref(type) }] : []),
       ...(meta.slackApp && !needsSlackSetup ? [{ label: 'Slack app', href: slackHref }] : []),
       ...(LIVE_SEARCH_SERVICE_PROVIDERS.includes(type) && !meta.serviceAccountOnly
         ? [{ label: 'Configure', onSelect: () => setEditing(integration) }]
         : []),
     ]
-    const [primary, ...more] = actions
     return {
       id: type,
       name: typeInfo.name,
@@ -173,8 +173,8 @@ export function LiveSources() {
           : needsSlackSetup
             ? 'Member accounts · Verify Search permissions'
             : sourceScope(type, serviceAccount, Boolean(integration.policy?.sourceId)),
-      primary,
-      more,
+      open,
+      more: [...setUpAccounts, ...destinations],
       removeConsequence: 'Members can no longer search this source',
       removeDisabled: settings.pending,
       onRemove: () => settings.removeSource(type),
@@ -188,7 +188,7 @@ export function LiveSources() {
           name: GENERIC_SECRETS_NAME,
           leading: <Icon name='I070' />,
           description: secretSource.mode === 'organization' ? 'Organization' : 'Member',
-          primary:
+          open:
             secretSource.mode === 'organization'
               ? { label: 'Secrets', href: surfaceHref(surface, '/settings/integrations/secrets') }
               : { label: 'Configure', onSelect: () => setConfiguringSecrets(true) },

@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
@@ -13,10 +13,7 @@ import { SettingsList } from '@/app/(product)/_components/settings-parts/setting
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import { CreateApiKeyModal } from '@/app/(product)/_components/workspace/create-api-key-modal/create-api-key-modal'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
@@ -40,43 +37,6 @@ const PERSONAL_KEYS_DESCRIPTION =
 interface DeleteTarget {
   key: ApiKey
   keyType: 'workspace' | 'personal'
-}
-
-interface ApiKeyRowProps {
-  apiKey: ApiKey
-  /** The workspace key of the same name that wins over this personal key. */
-  overridden?: boolean
-  /** False keeps Delete visible but unavailable, for a non-admin on a workspace key. */
-  canDelete: boolean
-  onDelete: () => void
-}
-
-function ApiKeyRow({ apiKey, overridden = false, canDelete, onDelete }: ApiKeyRowProps) {
-  return (
-    <SettingsRow
-      label={apiKey.name}
-      description={`${apiKeyCaption(apiKey)}${overridden ? ' · a workspace key has this name' : ''}`}
-    >
-      <>
-        {apiKey.access === 'read' && <StatusTag label='Read only' />}
-        {overridden && <StatusTag label='Overridden' intent='danger' />}
-        <Menu
-          label='API key actions'
-          icon='I108'
-          align='end'
-          actions={[
-            {
-              id: 'delete',
-              label: 'Delete',
-              destructive: true,
-              disabled: !canDelete,
-              onSelect: onDelete,
-            },
-          ]}
-        />
-      </>
-    </SettingsRow>
-  )
 }
 
 /**
@@ -123,6 +83,38 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
   const matches = (key: ApiKey) => !searching || key.name.toLowerCase().includes(term)
   const visibleWorkspaceKeys = workspaceKeys.filter(matches)
   const visiblePersonalKeys = personalKeys.filter(matches)
+
+  /**
+   * A key's row, rendered in place so its list sees an `ActivityRow`. A personal key the workspace
+   * also names is overridden; a non-admin sees a workspace key's Delete, unavailable.
+   */
+  const keyRow = (key: ApiKey, keyType: DeleteTarget['keyType']) => {
+    const overridden = keyType === 'personal' && conflicts.has(key.name)
+    const canDelete = keyType === 'personal' || canManageWorkspaceKeys
+    return (
+      <ActivityRow
+        key={key.id}
+        density='comfortable'
+        readOnly
+        title={key.name}
+        detail={`${apiKeyCaption(key)}${overridden ? ' · a workspace key has this name' : ''}`}
+        textMetadata={key.access === 'read' ? 'Read only' : undefined}
+        actions={
+          <>
+            {overridden && <StatusTag label='Overridden' intent='danger' />}
+            <Button
+              variant='destructive'
+              disabled={!canDelete}
+              disabledReason='Only workspace admins can delete workspace keys'
+              onClick={() => setDeleting({ key, keyType })}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      />
+    )
+  }
 
   const confirmDelete = async ({ key, keyType }: DeleteTarget) => {
     try {
@@ -171,49 +163,18 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
             )}
             <SettingsList
               title='Workspace'
-              empty={
-                visibleWorkspaceKeys.length > 0
-                  ? undefined
-                  : {
-                      title: searching
-                        ? 'No matching workspace API keys'
-                        : 'No workspace API keys yet',
-                    }
-              }
+              empty={searching ? 'No matching workspace API keys' : 'No workspace API keys yet'}
             >
-              {visibleWorkspaceKeys.map((key) => (
-                <ApiKeyRow
-                  key={key.id}
-                  apiKey={key}
-                  canDelete={canManageWorkspaceKeys}
-                  onDelete={() => setDeleting({ key, keyType: 'workspace' })}
-                />
-              ))}
+              {visibleWorkspaceKeys.map((key) => keyRow(key, 'workspace'))}
             </SettingsList>
             <SettingsList
               title='Personal'
-              empty={
-                visiblePersonalKeys.length > 0
-                  ? undefined
-                  : {
-                      title: searching
-                        ? 'No matching personal API keys'
-                        : 'No personal API keys yet',
-                    }
-              }
+              empty={searching ? 'No matching personal API keys' : 'No personal API keys yet'}
             >
-              {visiblePersonalKeys.map((key) => (
-                <ApiKeyRow
-                  key={key.id}
-                  apiKey={key}
-                  overridden={conflicts.has(key.name)}
-                  canDelete
-                  onDelete={() => setDeleting({ key, keyType: 'personal' })}
-                />
-              ))}
+              {visiblePersonalKeys.map((key) => keyRow(key, 'personal'))}
             </SettingsList>
             {canManageWorkspaceKeys && (
-              <SettingsSection title='Manage'>
+              <SettingsSection title='Policy'>
                 <SwitchRow
                   label='Allow personal API keys'
                   description={PERSONAL_KEYS_DESCRIPTION}

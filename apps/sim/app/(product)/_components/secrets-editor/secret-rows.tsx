@@ -41,6 +41,7 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   clearPendingCredentialCreateRequest,
   createEmptyEnvVar,
@@ -390,11 +391,11 @@ export function SecretRows({
             <SettingsList
               key={scope.id}
               title={scope.title}
-              empty={{ title: scope.noun ? `No ${scope.noun} secrets yet` : 'No secrets yet' }}
+              empty={scope.noun ? `No ${scope.noun} secrets yet` : 'No secrets yet'}
             />
           )
         return (
-          <SettingsList key={scope.id} title={scope.title}>
+          <SettingsSection key={scope.id} title={scope.title}>
             <FieldStack>
               <div
                 className={styles.grid}
@@ -474,7 +475,7 @@ export function SecretRows({
                 ))}
               </div>
             </FieldStack>
-          </SettingsList>
+          </SettingsSection>
         )
       })}
       {noMatches && <Muted>No matching secrets</Muted>}

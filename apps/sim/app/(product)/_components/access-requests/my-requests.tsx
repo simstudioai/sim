@@ -1,16 +1,16 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
-import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { MyRequestModal } from '@/app/(product)/_components/access-requests/my-request-modal'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { RequestScope, RequestTarget, useMyRequests } from '@/app/(product)/_lib/data/requests'
 import { useRequestsUrl } from '@/app/(product)/_lib/data/requests'
 
@@ -53,66 +53,64 @@ export function MyRequests({ scope, view, mine }: MyRequestsProps) {
         />
       ) : view === 'requests' ? (
         <SettingsList
-          title='My requests'
-          empty={
-            mine.rows.length > 0
-              ? undefined
-              : mine.page > 0
-                ? {
-                    title: 'No requests on this page',
-                    description: 'Go to the previous page to see your requests',
-                  }
-                : { title: 'No requests yet', description: 'Requests you send appear here' }
-          }
+          title='Sent'
+          empty={mine.page > 0 ? 'No requests on this page' : 'No requests yet'}
         >
           {mine.rows.map((row) => (
-            <SettingsRow key={row.id} label={row.title} description={row.date}>
-              <>
-                <StatusTag label={row.status.label} intent={row.status.intent} />
-                <Button onClick={() => viewRequest(row.id)}>View</Button>
-              </>
-            </SettingsRow>
+            <ActivityRow
+              key={row.id}
+              density='comfortable'
+              title={row.title}
+              detail={row.date}
+              textMetadata={row.status.label}
+              onOpen={() => viewRequest(row.id)}
+            />
           ))}
         </SettingsList>
       ) : (
         <SettingsList
-          title='Browse access'
+          title='Access'
           empty={
             !mine.hasOrganization
-              ? { title: 'Access requests are available in organization workspaces' }
-              : mine.entries.length > 0
-                ? undefined
-                : {
-                    title: mine.query
-                      ? 'No matching requests'
-                      : mine.page > 0
-                        ? 'No more access to request'
-                        : 'Nothing to request in this organization',
-                    action: mine.query ? (
-                      <Button onClick={() => mine.setSearch('')}>Clear search</Button>
-                    ) : undefined,
-                  }
+              ? 'Access requests are available in organization workspaces'
+              : mine.query
+                ? 'No matching access'
+                : mine.page > 0
+                  ? 'No more access to request'
+                  : 'Nothing to request in this organization'
           }
         >
-          {mine.entries.map((entry) => (
-            <SettingsRow key={entry.key} label={entry.label}>
-              <>
-                {entry.state === 'allowed' && <StatusTag label='Available' />}
-                {entry.state === 'requestable' && entry.pendingRequestId ? (
-                  <Button onClick={() => viewRequest(entry.pendingRequestId ?? '')}>
-                    View request
-                  </Button>
-                ) : (
-                  entry.state === 'requestable' &&
-                  mine.catalogEnabled && (
-                    <Button onClick={() => setAsking({ target: entry.target, label: entry.label })}>
-                      {entry.target.kind === 'usage_limit' ? 'Request increase' : 'Request access'}
-                    </Button>
-                  )
-                )}
-              </>
-            </SettingsRow>
-          ))}
+          {mine.hasOrganization &&
+            mine.entries.map((entry) =>
+              entry.state === 'requestable' && entry.pendingRequestId ? (
+                <ActivityRow
+                  key={entry.key}
+                  density='comfortable'
+                  title={entry.label}
+                  textMetadata='Requested'
+                  onOpen={() => viewRequest(entry.pendingRequestId ?? '')}
+                />
+              ) : (
+                <ActivityRow
+                  key={entry.key}
+                  density='comfortable'
+                  readOnly
+                  title={entry.label}
+                  textMetadata={entry.state === 'allowed' ? 'Available' : undefined}
+                  actions={
+                    entry.state === 'requestable' && mine.catalogEnabled ? (
+                      <Button
+                        onClick={() => setAsking({ target: entry.target, label: entry.label })}
+                      >
+                        {entry.target.kind === 'usage_limit'
+                          ? 'Request increase'
+                          : 'Request access'}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )
+            )}
         </SettingsList>
       )}
       {(mine.page > 0 || mine.hasMore) && (

@@ -86,14 +86,8 @@ export default function SearchMcpSection({ organization }: SettingsSectionProps)
           title='Connection'
           empty={
             organization.viewer.canUseSearchMcp
-              ? {
-                  title: 'Your organization’s policy allows none of these apps',
-                  description: 'Contact an organization admin to allow one',
-                }
-              : {
-                  title: 'Your organization’s policy disables Sim Search MCP access',
-                  description: 'Contact an organization admin to enable it',
-                }
+              ? 'Your organization’s policy allows none of these apps'
+              : 'Your organization’s policy disables Sim Search MCP access'
           }
         />
       )}

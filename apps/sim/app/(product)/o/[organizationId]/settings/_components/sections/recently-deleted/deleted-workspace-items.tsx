@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { EmptyState } from '@sim/emcn/empty-state'
@@ -11,11 +12,8 @@ import { FailureNotice } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { workspacePath } from '@/lib/navigation/paths'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
 import { ListEnd } from '@/app/(product)/_components/workspace/list-end/list-end'
 import { sortActions } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -121,15 +119,17 @@ interface RestoredEntry {
 
 interface DeletedItemListProps {
   workspaceId: string
+  /** The list's title: the workspace the control bar's filter picked. */
+  workspaceName: string
   canRestore: boolean
   query: DeletedItemsQuery
 }
 
 /**
  * What was deleted in one workspace, searched and sorted on the server a page at a time. A
- * restored row stays in place, says so, and links to where it lives now.
+ * restored row stays in place, says so, and opens where it lives now.
  */
-function DeletedItemList({ workspaceId, canRestore, query }: DeletedItemListProps) {
+function DeletedItemList({ workspaceId, workspaceName, canRestore, query }: DeletedItemListProps) {
   const hrefFor = usePlatformHref()
   const [restoringIds, setRestoringIds] = useState<ReadonlySet<string>>(new Set())
   const [restored, setRestored] = useState<ReadonlyMap<string, RestoredEntry>>(new Map())
@@ -233,37 +233,57 @@ function DeletedItemList({ workspaceId, canRestore, query }: DeletedItemListProp
       />
     )
   if (deleted.isLoading && items.length === 0) return null
-  if (items.length === 0)
-    return <EmptyState title={query.search ? 'No matching items' : 'No deleted items'} />
   return (
-    <SettingsSection title='Deleted items'>
-      {items.map((resource) => {
-        const isRestored = restored.has(resource.id)
-        return (
-          <SettingsRow
-            key={resource.id}
-            label={resource.name}
-            leading={<Icon name={TYPE_ICON[resource.type]} />}
-            description={`${TYPE_LABEL[resource.type]} · Deleted ${formatInstantDate(resource.deletedAt)}${
-              canRestore && isRestored
-                ? PAUSED_AUTOMATION_TYPES.has(resource.type)
-                  ? ' · Restored · schedules and webhooks stay paused'
-                  : ' · Restored'
-                : ''
-            }`}
-          >
-            {!canRestore ? null : restoringIds.has(resource.id) ? (
-              <Button disabled>Restoring…</Button>
-            ) : isRestored ? (
-              <Button href={hrefFor(resourcePath(workspaceId, resource))}>View</Button>
-            ) : (
-              <Button disabled={deleted.isPlaceholderData} onClick={() => void restore(resource)}>
-                Restore
-              </Button>
-            )}
-          </SettingsRow>
-        )
-      })}
+    <>
+      <SettingsList
+        title={workspaceName}
+        empty={query.search ? 'No matching items' : 'No deleted items yet'}
+      >
+        {items.map((resource) => {
+          const isRestored = restored.has(resource.id)
+          const leading = <Icon name={TYPE_ICON[resource.type]} />
+          const detail = `${TYPE_LABEL[resource.type]} · Deleted ${formatInstantDate(resource.deletedAt)}${
+            canRestore && isRestored
+              ? PAUSED_AUTOMATION_TYPES.has(resource.type)
+                ? ' · Restored · schedules and webhooks stay paused'
+                : ' · Restored'
+              : ''
+          }`
+          if (canRestore && isRestored && !restoringIds.has(resource.id))
+            return (
+              <ActivityRow
+                key={resource.id}
+                density='comfortable'
+                leading={leading}
+                title={resource.name}
+                detail={detail}
+                href={hrefFor(resourcePath(workspaceId, resource))}
+              />
+            )
+          return (
+            <ActivityRow
+              key={resource.id}
+              density='comfortable'
+              readOnly
+              leading={leading}
+              title={resource.name}
+              detail={detail}
+              actions={
+                !canRestore ? undefined : restoringIds.has(resource.id) ? (
+                  <Button disabled>Restoring…</Button>
+                ) : (
+                  <Button
+                    disabled={deleted.isPlaceholderData}
+                    onClick={() => void restore(resource)}
+                  >
+                    Restore
+                  </Button>
+                )
+              }
+            />
+          )
+        })}
+      </SettingsList>
       {deleted.isFetchNextPageError ? (
         <FailureNotice
           message={getErrorMessage(deleted.error, 'Failed to load more deleted items')}
@@ -276,7 +296,7 @@ function DeletedItemList({ workspaceId, canRestore, query }: DeletedItemListProp
           onLoadMore={() => void deleted.fetchNextPage()}
         />
       )}
-    </SettingsSection>
+    </>
   )
 }
 
@@ -337,6 +357,7 @@ export function DeletedWorkspaceItems({ filter }: DeletedWorkspaceItemsProps) {
         <DeletedItemList
           key={workspace.id}
           workspaceId={workspace.id}
+          workspaceName={workspace.name}
           canRestore={scope.canRestore}
           query={{ filter, search, sortBy: sort, sortOrder: dir }}
         />

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { PropertyList } from '@sim/emcn/property-list'
@@ -74,12 +75,15 @@ const RUN_TRIGGER_LABELS: Record<DataDrainRun['trigger'], string> = {
   manual: 'Manual',
 }
 
-function RunRow({ run }: { run: DataDrainRun }) {
-  const status = RUN_STATUS[run.status]
+/** A plain element rather than a component, so the list's `Section` sees its `ActivityRow`. */
+function runRow(run: DataDrainRun) {
   return (
-    <SettingsRow
-      label={formatTimestamp(new Date(run.startedAt).getTime())}
-      description={[
+    <ActivityRow
+      key={run.id}
+      density='comfortable'
+      readOnly
+      title={formatTimestamp(new Date(run.startedAt).getTime())}
+      detail={[
         RUN_TRIGGER_LABELS[run.trigger],
         `${run.rowsExported.toLocaleString(LOCALE)} rows`,
         formatFileSize(run.bytesWritten, { includeBytes: true }),
@@ -87,9 +91,10 @@ function RunRow({ run }: { run: DataDrainRun }) {
       ]
         .filter(Boolean)
         .join(' · ')}
-    >
-      <StatusTag label={status.label} intent={status.intent} />
-    </SettingsRow>
+      actions={
+        <StatusTag label={RUN_STATUS[run.status].label} intent={RUN_STATUS[run.status].intent} />
+      }
+    />
   )
 }
 
@@ -129,7 +134,11 @@ export function DrainDetail({ organizationId, drain, onBack }: DrainDetailProps)
         onBack={onBack}
         title={drain.name}
         description={`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]}`}
-      />
+      >
+        <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
+          Delete
+        </Button>
+      </DetailHeader>
       <SettingsSection title='Status'>
         <SwitchRow
           label='Enabled'
@@ -238,22 +247,10 @@ export function DrainDetail({ organizationId, drain, onBack }: DrainDetailProps)
           onRetry={() => void runs.refetch()}
         />
       ) : (
-        <SettingsList
-          title='Recent runs'
-          empty={runs.data.length === 0 ? { title: 'No runs yet' } : undefined}
-        >
-          {runs.data.map((run) => (
-            <RunRow key={run.id} run={run} />
-          ))}
+        <SettingsList title='Recent runs' empty='No runs yet'>
+          {runs.data.map(runRow)}
         </SettingsList>
       )}
-      <SettingsSection title='Manage drain'>
-        <SettingsRow label='Delete drain' description='Stop exporting and remove this drain'>
-          <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
-            Delete
-          </Button>
-        </SettingsRow>
-      </SettingsSection>
       <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}

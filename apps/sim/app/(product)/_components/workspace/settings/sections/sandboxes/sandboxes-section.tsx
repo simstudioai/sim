@@ -7,10 +7,7 @@ import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ResourceList,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
@@ -100,27 +97,19 @@ export default function SandboxesSection({ workspaceId }: WorkspaceSettingsSecti
               />
             )}
             <SettingsList
-              title='Sandboxes'
-              empty={
-                filtered.length > 0
-                  ? undefined
-                  : query
-                    ? { title: 'No matching sandboxes' }
-                    : { title: 'No sandboxes yet' }
-              }
+              title='Workspace sandboxes'
+              empty={query ? 'No matching sandboxes' : 'No sandboxes yet'}
             >
-              <ResourceList>
-                {filtered.map((sandbox) => (
-                  <ActivityRow
-                    density='comfortable'
-                    key={sandbox.id}
-                    leading={<Icon name='I107' />}
-                    title={sandbox.name}
-                    detail={`${LANGUAGE_LABEL[sandbox.language]} · ${contentsSummary(sandbox)}`}
-                    onOpen={() => subview.open(sandbox.id)}
-                  />
-                ))}
-              </ResourceList>
+              {filtered.map((sandbox) => (
+                <ActivityRow
+                  key={sandbox.id}
+                  density='comfortable'
+                  leading={<Icon name='I107' />}
+                  title={sandbox.name}
+                  detail={`${LANGUAGE_LABEL[sandbox.language]} · ${contentsSummary(sandbox)}`}
+                  onOpen={() => subview.open(sandbox.id)}
+                />
+              ))}
             </SettingsList>
           </>
         )}

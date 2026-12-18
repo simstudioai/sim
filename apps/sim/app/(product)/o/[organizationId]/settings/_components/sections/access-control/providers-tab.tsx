@@ -152,21 +152,23 @@ export function ProvidersTab({
           controls={controls}
         />
       </ControlBar>
-      <SettingsList
-        title='Providers'
-        empty={
-          filtered.length === 0 && vendors.length === 0
-            ? { title: 'No matching providers' }
-            : undefined
-        }
-      >
-        {filtered.map((providerId) => (
-          <ProviderRow key={providerId} providerId={providerId} model={model} controls={controls} />
-        ))}
-        {vendors.map((vendor) => (
-          <ModelVendorRow key={vendor.id} vendor={vendor} controls={controls} />
-        ))}
-      </SettingsList>
+      {filtered.length === 0 && vendors.length === 0 ? (
+        <SettingsList title='Providers' empty='No matching providers' />
+      ) : (
+        <SettingsSection title='Providers'>
+          {filtered.map((providerId) => (
+            <ProviderRow
+              key={providerId}
+              providerId={providerId}
+              model={model}
+              controls={controls}
+            />
+          ))}
+          {vendors.map((vendor) => (
+            <ModelVendorRow key={vendor.id} vendor={vendor} controls={controls} />
+          ))}
+        </SettingsSection>
+      )}
     </SectionStack>
   )
 }

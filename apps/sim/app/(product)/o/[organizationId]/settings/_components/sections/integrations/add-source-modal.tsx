@@ -70,8 +70,8 @@ export function AddSourceModal({
             />
           ) : (
             <ActivityRow
-              density='comfortable'
               key={type}
+              density='comfortable'
               leading={mark(type)}
               title={name}
               detail={description}

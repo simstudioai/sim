@@ -172,7 +172,6 @@ export function ForkSyncedWorkflows({ workspaceId }: { workspaceId: string }) {
           nodes={tree}
           isSelected={(id) => syncedIds.has(id)}
           onToggle={toggle}
-          groupActionLabel={(label) => `Sync all in ${label}`}
           disabled={updateSynced.isPending}
         />
       )}

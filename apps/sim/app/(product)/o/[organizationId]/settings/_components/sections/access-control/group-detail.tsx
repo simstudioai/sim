@@ -1,11 +1,11 @@
 'use client'
 
 import { type ReactNode, useDeferredValue, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
-import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -18,10 +18,7 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   type AccessRequestTarget,
@@ -128,38 +125,29 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
       <SettingsList
         title='Members'
         empty={
-          memberList.length > 0
-            ? undefined
-            : group.membershipMode === 'inherit'
-              ? {
-                  title: 'Applies to every member of its workspaces',
-                  description: 'Add members to restrict it to specific people',
-                }
-              : { title: 'No members' }
+          group.membershipMode === 'inherit'
+            ? 'Applies to every member of its workspaces'
+            : 'No members yet'
         }
       >
         {memberList.map((member) => {
           const name = member.userName || member.userEmail || 'Unknown'
           return (
-            <SettingsRow
+            <ActivityRow
               key={member.id}
-              label={name}
-              description={`${member.userEmail || name} · Added ${formatTimestamp(new Date(member.assignedAt).getTime())}`}
-              leading={<Avatar name={name} src={member.userImage ?? undefined} />}
-            >
-              <Menu
-                label='Member actions'
-                icon='I108'
-                actions={[
-                  {
-                    id: 'remove',
-                    label: 'Remove',
-                    destructive: true,
-                    onSelect: () => setRemoving({ id: member.id, name }),
-                  },
-                ]}
-              />
-            </SettingsRow>
+              density='comfortable'
+              readOnly
+              leading={
+                <Avatar size='inline' name={name} src={member.userImage ?? undefined} decorative />
+              }
+              title={name}
+              detail={`${member.userEmail || name} · Added ${formatTimestamp(new Date(member.assignedAt).getTime())}`}
+              actions={
+                <Button variant='destructive' onClick={() => setRemoving({ id: member.id, name })}>
+                  Remove
+                </Button>
+              }
+            />
           )
         })}
       </SettingsList>

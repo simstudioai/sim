@@ -1,28 +1,24 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { Dialog } from '@sim/emcn/dialog'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { StatusTag } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { parseAsString, useQueryState } from 'nuqs'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ActionRow,
-  FieldStack,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
-  SettingsSurface,
+  SettingsSection,
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type CredentialGroupActions,
@@ -219,36 +215,30 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
           }
         />
       )}
-      {visible.length === 0 ? (
-        searching && configured.length > 0 ? (
-          <EmptyState title='No matching integrations' />
-        ) : (
-          <EmptyState
-            title='No integrations yet'
-            description='Choose which integrations people can connect'
-          />
-        )
-      ) : (
-        <SettingsSurface>
-          {visible.map((item) => {
-            const connectLink = data.connectLinks?.[item.key]
-            const reconnect = data.needsReconnect?.[item.key] ?? 0
+      <SettingsList
+        title='Integrations'
+        empty={
+          searching && configured.length > 0 ? 'No matching integrations' : 'No integrations yet'
+        }
+      >
+        {visible.map((item) => {
+          const connectLink = data.connectLinks?.[item.key]
+          const reconnect = data.needsReconnect?.[item.key] ?? 0
+          const leading = <Icon providerId={credentialProviderIconId(item)} />
+          const textMetadata =
+            reconnect > 0
+              ? `${reconnect} ${reconnect === 1 ? 'needs' : 'need'} reconnect`
+              : undefined
+          if (CONFIGURABLE_PROVIDERS.has(item.provider))
             return (
-              <SettingsRow
+              <ActivityRow
                 key={item.key}
-                leading={<Icon providerId={credentialProviderIconId(item)} />}
-                label={item.name}
-              >
-                <ActionRow>
-                  {reconnect > 0 && (
-                    <StatusTag
-                      label={`${reconnect} ${reconnect === 1 ? 'needs' : 'need'} reconnect`}
-                      intent='warning'
-                    />
-                  )}
-                  {CONFIGURABLE_PROVIDERS.has(item.provider) && (
-                    <Button onClick={() => setConfiguration(item)}>Configure</Button>
-                  )}
+                density='comfortable'
+                leading={leading}
+                title={item.name}
+                textMetadata={textMetadata}
+                onOpen={() => setConfiguration(item)}
+                options={
                   <Menu
                     icon='I108'
                     label='Integration actions'
@@ -266,23 +256,47 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                         id: 'remove',
                         label: 'Remove',
                         destructive: true,
+                        separatorBefore: Boolean(connectLink),
                         onSelect: () => setRemoving(item),
                       },
                     ]}
                   />
-                </ActionRow>
-              </SettingsRow>
+                }
+              />
             )
-          })}
-          {configured.some((item) => item.method === 'oauth') && (
-            <SettingsRow
-              label='App configurations'
-              description='Apply this deployment’s current app settings; accounts whose app changed reconnect'
-            >
-              <Button onClick={() => setReapplying(true)}>Update configurations</Button>
-            </SettingsRow>
-          )}
-        </SettingsSurface>
+          return (
+            <ActivityRow
+              key={item.key}
+              density='comfortable'
+              readOnly
+              leading={leading}
+              title={item.name}
+              textMetadata={textMetadata}
+              actions={
+                <>
+                  <Button variant='destructive' onClick={() => setRemoving(item)}>
+                    Remove
+                  </Button>
+                  {connectLink && (
+                    <Button onClick={() => void copyLink(connectLink, CONNECT_LINK_NOTE)}>
+                      Copy connect link
+                    </Button>
+                  )}
+                </>
+              }
+            />
+          )
+        })}
+      </SettingsList>
+      {visible.length > 0 && configured.some((item) => item.method === 'oauth') && (
+        <SettingsSection title='OAuth apps'>
+          <SettingsRow
+            label='App configurations'
+            description='Apply this deployment’s current app settings; accounts whose app changed reconnect'
+          >
+            <Button onClick={() => setReapplying(true)}>Update configurations</Button>
+          </SettingsRow>
+        </SettingsSection>
       )}
       <Dialog
         open={catalog}

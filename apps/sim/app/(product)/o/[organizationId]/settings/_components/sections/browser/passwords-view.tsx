@@ -4,14 +4,11 @@ import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { toast } from '@/lib/toast/sink'
-import {
-  DetailHeader,
-  ResourceList,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
+import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import {
   SettingsRow,
@@ -35,6 +32,7 @@ import {
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/password-detail'
 
 const DESCRIPTION = 'Saved logins for the built-in browser, encrypted on this device'
+const LIST_TITLE = 'Saved passwords'
 
 interface PasswordsViewProps {
   initialImportOpen: boolean
@@ -81,12 +79,7 @@ function PasswordList({ credentials, onOpen }: PasswordListProps) {
   const deleteCredentials = useDeleteBrowserCredentials()
 
   if (credentials.length === 0)
-    return (
-      <EmptyState
-        title='No saved passwords yet'
-        description='Import them from another browser to bring them over'
-      />
-    )
+    return <SettingsList title={LIST_TITLE} empty='No saved passwords yet' />
 
   const needle = searchTerm.trim().toLowerCase()
   const filtered = needle
@@ -109,22 +102,19 @@ function PasswordList({ credentials, onOpen }: PasswordListProps) {
           />
         }
       />
-      {filtered.length > 0 ? (
-        <ResourceList>
-          {filtered.map((credential) => (
-            <ActivityRow
-              key={credential.id}
-              leading={<CredentialIcon icon={credential.icon} />}
-              title={siteLabel(credential.origin)}
-              detail={credential.username || 'No username'}
-              onOpen={() => onOpen(credential.id)}
-            />
-          ))}
-        </ResourceList>
-      ) : (
-        <EmptyState title='No matching passwords' />
-      )}
-      <SettingsSection title='Manage passwords'>
+      <SettingsList title={LIST_TITLE} empty='No matching passwords'>
+        {filtered.map((credential) => (
+          <ActivityRow
+            key={credential.id}
+            density='comfortable'
+            leading={<CredentialIcon icon={credential.icon} />}
+            title={siteLabel(credential.origin)}
+            detail={credential.username || 'No username'}
+            onOpen={() => onOpen(credential.id)}
+          />
+        ))}
+      </SettingsList>
+      <SettingsSection title='This device'>
         <SettingsRow
           label='Delete all passwords'
           description='Delete every saved password from this device'

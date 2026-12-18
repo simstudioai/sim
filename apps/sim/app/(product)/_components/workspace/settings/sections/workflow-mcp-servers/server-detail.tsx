@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
@@ -254,47 +255,41 @@ export function ServerDetail({
   )
 
   const workflows = (
-    <SettingsList
-      title='Workflows'
-      empty={
-        tools.length === 0
-          ? {
-              title: 'No workflows yet',
-              description: 'Add a deployed workflow to serve it as a tool',
+    <SettingsList title='Tools' empty='No tools yet'>
+      {tools.map((tool) =>
+        canManage ? (
+          <ActivityRow
+            key={tool.id}
+            density='comfortable'
+            title={tool.toolName}
+            detail={tool.toolDescription || 'No description'}
+            onOpen={() => setDialog({ kind: 'edit-tool', tool })}
+            options={
+              <Menu
+                label='Tool actions'
+                icon='I108'
+                actions={[
+                  {
+                    id: 'remove',
+                    label: 'Remove',
+                    destructive: true,
+                    disabled: deleteTool.isPending,
+                    onSelect: () => setDialog({ kind: 'remove-tool', tool }),
+                  },
+                ]}
+              />
             }
-          : undefined
-      }
-    >
-      {tools.map((tool) => (
-        <SettingsRow
-          key={tool.id}
-          label={tool.toolName}
-          description={tool.toolDescription || 'No description'}
-        >
-          {canManage && (
-            <Menu
-              label='Tool actions'
-              icon='I108'
-              align='end'
-              actions={[
-                {
-                  id: 'edit',
-                  label: 'Edit',
-                  onSelect: () => setDialog({ kind: 'edit-tool', tool }),
-                },
-                {
-                  id: 'remove',
-                  label: 'Remove',
-                  destructive: true,
-                  separatorBefore: true,
-                  disabled: deleteTool.isPending,
-                  onSelect: () => setDialog({ kind: 'remove-tool', tool }),
-                },
-              ]}
-            />
-          )}
-        </SettingsRow>
-      ))}
+          />
+        ) : (
+          <ActivityRow
+            key={tool.id}
+            density='comfortable'
+            readOnly
+            title={tool.toolName}
+            detail={tool.toolDescription || 'No description'}
+          />
+        )
+      )}
     </SettingsList>
   )
 

@@ -1,6 +1,7 @@
+/* Ten lines show before the draft scrolls, below the first line's inset. */
 .viewport {
   min-inline-size: 0;
-  max-block-size: calc(10 * var(--leading-base));
+  max-block-size: calc(10 * var(--leading-base) + (var(--size-control) - var(--leading-base)) / 2);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -14,20 +15,22 @@
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
-  /* Inset like a button's text on the start, so the draft lines up with the toolbar's buttons; its
-   * first line starts at the user input's own padding, as the buttons end at it, so the padding reads
-   * the same top and bottom (L301; Codex's spacing, decision of 2026-12-17). */
-  padding: 0 var(--padding-control);
+  /* Inset as a button's label is in its button: on the start by the control padding, so the draft
+   * lines up with the toolbar's buttons, and on top by half a control's spare height, so its first
+   * line sits as far in from the user input's padding as the toolbar's glyphs do from the bottom
+   * (L301; Codex's spacing, decisions of 2026-12-17 and 2026-12-18). */
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control) 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
-/* Two lines are always reserved (docs/platform-plan.md: the composer is two lines tall). */
+/* Two lines are always reserved (docs/platform-plan.md: the composer is two lines tall), below the
+ * first line's inset. */
 .composerInput {
   position: relative;
   box-sizing: border-box;
-  min-block-size: calc(2 * var(--leading-base));
+  min-block-size: calc(2 * var(--leading-base) + (var(--size-control) - var(--leading-base)) / 2);
   border: 0;
   background: transparent;
   field-sizing: content;

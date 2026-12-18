@@ -1,6 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
@@ -8,10 +9,9 @@ import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import { ActionRow, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 
-/** A row's one visible action: a link to the source's records or a command. */
+/** A link to one of the source's pages, or a command. */
 export type SourceRowAction =
   | { label: string; href: string; onSelect?: never; disabled?: never }
   | { label: string; onSelect: () => void; disabled?: boolean; href?: never }
@@ -21,8 +21,9 @@ export interface SourceListRow {
   name: string
   leading: ReactNode
   description: string
-  primary?: SourceRowAction
-  /** The row's other actions; the list ends the menu with Remove. */
+  /** What the row opens: the source's page or its settings. */
+  open?: SourceRowAction
+  /** The source's other actions; the list ends them with Remove. */
   more: SourceRowAction[]
   /** What removing it loses, as its confirmation states it. */
   removeConsequence: string
@@ -58,8 +59,9 @@ function menuAction(action: SourceRowAction, index: number): MenuAction {
 }
 
 /**
- * The organization's Sim Search sources, rendered from the rows `LiveSources` builds. Each row has
- * one visible action and a menu for the rest, ending in Remove, which asks first.
+ * The organization's Sim Search sources, rendered from the rows `LiveSources` builds. A row opens
+ * the source, with a menu for the rest ending in Remove, which asks first; a source with nothing to
+ * open holds those actions as buttons.
  */
 export function SourcesList({
   search,
@@ -73,6 +75,77 @@ export function SourcesList({
   children,
 }: SourcesListProps) {
   const [removing, setRemoving] = useState<SourceListRow | null>(null)
+  const sourceRow = (row: SourceListRow) => {
+    const remove = () => setRemoving(row)
+    if (!row.open)
+      return (
+        <ActivityRow
+          key={row.id}
+          density='comfortable'
+          readOnly
+          leading={row.leading}
+          title={row.name}
+          detail={row.description}
+          actions={
+            <>
+              <Button variant='destructive' disabled={row.removeDisabled} onClick={remove}>
+                Remove source
+              </Button>
+              {row.more.map((action) =>
+                action.href !== undefined ? (
+                  <Button key={action.label} href={action.href}>
+                    {action.label}
+                  </Button>
+                ) : (
+                  <Button key={action.label} disabled={action.disabled} onClick={action.onSelect}>
+                    {action.label}
+                  </Button>
+                )
+              )}
+            </>
+          }
+        />
+      )
+    const options = (
+      <Menu
+        label='Source actions'
+        icon='I108'
+        actions={[
+          ...row.more.map(menuAction),
+          {
+            id: 'remove',
+            label: 'Remove source',
+            destructive: true,
+            separatorBefore: row.more.length > 0,
+            disabled: row.removeDisabled,
+            onSelect: remove,
+          },
+        ]}
+      />
+    )
+    return row.open.href !== undefined ? (
+      <ActivityRow
+        key={row.id}
+        density='comfortable'
+        leading={row.leading}
+        title={row.name}
+        detail={row.description}
+        href={row.open.href}
+        options={options}
+      />
+    ) : (
+      <ActivityRow
+        key={row.id}
+        density='comfortable'
+        leading={row.leading}
+        title={row.name}
+        detail={row.description}
+        disabled={row.open.disabled}
+        onOpen={row.open.onSelect}
+        options={options}
+      />
+    )
+  }
   return (
     <SectionStack>
       <SettingsPageHeader
@@ -100,51 +173,9 @@ export function SourcesList({
         (rows && (
           <SettingsList
             title='Search sources'
-            empty={
-              rows.length > 0
-                ? undefined
-                : search.trim()
-                  ? { title: 'No matching sources' }
-                  : {
-                      title: 'No sources yet',
-                      description: 'Connect a source for Sim Search to read',
-                    }
-            }
+            empty={search.trim() ? 'No matching sources' : 'No sources yet'}
           >
-            {rows.map((row) => (
-              <SettingsRow
-                key={row.id}
-                label={row.name}
-                leading={row.leading}
-                description={row.description}
-              >
-                <ActionRow>
-                  {row.primary &&
-                    (row.primary.href !== undefined ? (
-                      <Button href={row.primary.href}>{row.primary.label}</Button>
-                    ) : (
-                      <Button disabled={row.primary.disabled} onClick={row.primary.onSelect}>
-                        {row.primary.label}
-                      </Button>
-                    ))}
-                  <Menu
-                    label='Source actions'
-                    icon='I108'
-                    actions={[
-                      ...row.more.map(menuAction),
-                      {
-                        id: 'remove',
-                        label: 'Remove source',
-                        destructive: true,
-                        separatorBefore: row.more.length > 0,
-                        disabled: row.removeDisabled,
-                        onSelect: () => setRemoving(row),
-                      },
-                    ]}
-                  />
-                </ActionRow>
-              </SettingsRow>
-            ))}
+            {rows.map(sourceRow)}
           </SettingsList>
         ))}
       {children}

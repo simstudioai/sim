@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
@@ -11,8 +12,7 @@ import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
-import { ActionRow, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import type { AdminConsole, DirectoryUser } from '@/app/(product)/_lib/data/admin-model'
 import { AddUserDialog } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/add-user-dialog'
 import {
@@ -48,73 +48,79 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
   const userRows = rows.map((user) => {
     const busy = directory.busy(user.id)
     return (
-      <SettingsRow key={user.id} label={user.name || '—'} description={user.email}>
-        <ActionRow>
-          <StatusTag
-            label={user.role === 'admin' ? 'Admin' : 'User'}
-            intent={user.role === 'admin' ? 'info' : 'neutral'}
-          />
-          {user.banned && <StatusTag label='Banned' intent='danger' />}
-          {user.id !== directory.operatorId && (
+      <ActivityRow
+        key={user.id}
+        density='comfortable'
+        readOnly
+        title={user.name || '—'}
+        detail={user.email}
+        textMetadata={user.role === 'admin' ? 'Admin' : 'User'}
+        actions={
+          (user.banned || user.id !== directory.operatorId) && (
             <>
-              <Button
-                disabled={directory.impersonating || busy}
-                onClick={() => onImpersonate(user)}
-              >
-                Impersonate
-              </Button>
-              <Menu
-                label='User actions'
-                icon='I108'
-                align='end'
-                actions={[
-                  {
-                    id: 'reset',
-                    label: 'Reset password',
-                    disabled: busy,
-                    onSelect: () => directory.resetPassword(user),
-                  },
-                  {
-                    id: 'reset-two-factor',
-                    label: 'Reset two-factor',
-                    disabled: busy,
-                    onSelect: () => setPending({ id: user.id, action: 'Reset two-factor' }),
-                  },
-                  {
-                    id: 'role',
-                    label: user.role === 'admin' ? 'Demote' : 'Promote',
-                    destructive: user.role === 'admin',
-                    disabled: busy,
-                    onSelect: () =>
-                      setPending({
-                        id: user.id,
-                        action: user.role === 'admin' ? 'Demote' : 'Promote',
-                      }),
-                  },
-                  user.banned
-                    ? {
-                        id: 'unban',
-                        label: 'Unban',
+              {user.banned && <StatusTag label='Banned' intent='danger' />}
+              {user.id !== directory.operatorId && (
+                <>
+                  <Button
+                    disabled={directory.impersonating || busy}
+                    onClick={() => onImpersonate(user)}
+                  >
+                    Impersonate
+                  </Button>
+                  <Menu
+                    label='User actions'
+                    icon='I108'
+                    align='end'
+                    actions={[
+                      {
+                        id: 'reset',
+                        label: 'Reset password',
                         disabled: busy,
-                        onSelect: () => directory.unban(user),
-                      }
-                    : {
-                        id: 'ban',
-                        label: 'Ban',
-                        separatorBefore: true,
-                        destructive: true,
-                        disabled: busy,
-                        onSelect: () => {
-                          setReason('')
-                          setPending({ id: user.id, action: 'Ban' })
-                        },
+                        onSelect: () => directory.resetPassword(user),
                       },
-                ]}
-              />
+                      {
+                        id: 'reset-two-factor',
+                        label: 'Reset two-factor',
+                        disabled: busy,
+                        onSelect: () => setPending({ id: user.id, action: 'Reset two-factor' }),
+                      },
+                      {
+                        id: 'role',
+                        label: user.role === 'admin' ? 'Demote' : 'Promote',
+                        destructive: user.role === 'admin',
+                        disabled: busy,
+                        onSelect: () =>
+                          setPending({
+                            id: user.id,
+                            action: user.role === 'admin' ? 'Demote' : 'Promote',
+                          }),
+                      },
+                      user.banned
+                        ? {
+                            id: 'unban',
+                            label: 'Unban',
+                            disabled: busy,
+                            onSelect: () => directory.unban(user),
+                          }
+                        : {
+                            id: 'ban',
+                            label: 'Ban',
+                            separatorBefore: true,
+                            destructive: true,
+                            disabled: busy,
+                            onSelect: () => {
+                              setReason('')
+                              setPending({ id: user.id, action: 'Ban' })
+                            },
+                          },
+                    ]}
+                  />
+                </>
+              )}
             </>
-          )}
-        </ActionRow>
-      </SettingsRow>
+          )
+        }
+      />
     )
   })
   return (
@@ -137,16 +143,17 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
           />
         ) : (
           results && (
-            <SettingsList
-              title='Users'
-              empty={rows.length === 0 ? { title: 'No matching users' } : undefined}
-            >
+            <SettingsList title='Users' empty='No matching users'>
               {userRows}
             </SettingsList>
           )
         )
       ) : (
-        rows.length > 0 && <SettingsList title='Recently impersonated'>{userRows}</SettingsList>
+        rows.length > 0 && (
+          <SettingsList title='Recently impersonated' empty='No users yet'>
+            {userRows}
+          </SettingsList>
+        )
       )}
       {q && pages > 1 && (
         <Pagination

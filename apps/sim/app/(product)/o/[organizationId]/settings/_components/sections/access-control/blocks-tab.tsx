@@ -72,7 +72,7 @@ export function BlocksTab({
         <StatusFilter value={status} onChange={onStatusChange} />
       </ControlBar>
       {core.length === 0 && tools.length === 0 && (
-        <SettingsList title='Blocks' empty={{ title: 'No matching blocks' }} />
+        <SettingsList title='Core blocks and integrations' empty='No matching blocks' />
       )}
       {core.length > 0 && (
         <SettingsSection title='Core blocks'>

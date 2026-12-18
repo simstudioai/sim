@@ -1,27 +1,19 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
-import { EmptyState } from '@sim/emcn/empty-state'
-import { Menu } from '@sim/emcn/menu'
 import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ActionRow,
-  FieldStack,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSurface,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
 import { useCredentialGroupPeopleSearch } from '@/app/(product)/_lib/data/credential-group-people'
 import {
@@ -44,7 +36,6 @@ interface GroupPeopleProps {
   actions: CredentialGroupActions
 }
 
-/** The tab names the list, so the rows sit in a surface without a heading of their own. */
 export function GroupPeople({ people, actions }: GroupPeopleProps) {
   const [search, setSearch] = useCredentialGroupPeopleSearch()
   const [invite, setInvite] = useState(false)
@@ -78,67 +69,49 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
       )}
       {people.failure ? (
         <FailureNotice message={people.failure.message} onRetry={people.failure.retry} />
-      ) : people.pending ? null : people.rows.length === 0 ? (
-        searching ? (
-          <EmptyState title='No matching people' />
-        ) : (
-          <EmptyState
-            title='No people invited yet'
-            description='Ask people to connect their accounts to this pool'
-          />
-        )
-      ) : (
-        <SettingsSurface>
-          {people.rows.map((person) => {
-            const status = CREDENTIAL_GROUP_PERSON_STATUSES[person.status]
-            const revoked = person.status === 'revoked'
-            return (
-              <SettingsRow
+      ) : people.pending ? null : (
+        <>
+          <SettingsList
+            title='Invited people'
+            empty={searching ? 'No matching people' : 'No invited people yet'}
+          >
+            {people.rows.map((person) => (
+              <ActivityRow
                 key={person.id}
-                label={person.email}
+                density='comfortable'
+                readOnly
                 leading={<Avatar name={person.email} size='inline' />}
-                description={personDetail(person)}
-              >
-                <ActionRow>
-                  <StatusTag label={status.label} intent={status.intent} />
-                  <Menu
-                    icon='I108'
-                    label='Person actions'
-                    actions={
-                      revoked
-                        ? [
-                            {
-                              id: 'reinvite',
-                              label: 'Re-invite',
-                              onSelect: () => void actions.reinvite(person.email.toLowerCase()),
-                            },
-                          ]
-                        : [
-                            ...(person.remindable
-                              ? [
-                                  {
-                                    id: 'remind',
-                                    label: person.emailed ? 'Send reminder' : 'Send email',
-                                    onSelect: () => void actions.resend(person.id, person.emailed),
-                                  },
-                                ]
-                              : []),
-                            {
-                              id: 'revoke',
-                              label: 'Revoke',
-                              destructive: true,
-                              separatorBefore: person.remindable,
-                              onSelect: () => setRevoking(person),
-                            },
-                          ]
-                    }
-                  />
-                </ActionRow>
-              </SettingsRow>
-            )
-          })}
-          {people.loadMore && <LoadMoreFooter state={people.loadMore} />}
-        </SettingsSurface>
+                title={person.email}
+                detail={personDetail(person)}
+                actions={
+                  <>
+                    <StatusTag
+                      label={CREDENTIAL_GROUP_PERSON_STATUSES[person.status].label}
+                      intent={CREDENTIAL_GROUP_PERSON_STATUSES[person.status].intent}
+                    />
+                    {person.status === 'revoked' ? (
+                      <Button onClick={() => void actions.reinvite(person.email.toLowerCase())}>
+                        Re-invite
+                      </Button>
+                    ) : (
+                      <>
+                        <Button variant='destructive' onClick={() => setRevoking(person)}>
+                          Revoke
+                        </Button>
+                        {person.remindable && (
+                          <Button onClick={() => void actions.resend(person.id, person.emailed)}>
+                            {person.emailed ? 'Send reminder' : 'Send email'}
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </>
+                }
+              />
+            ))}
+          </SettingsList>
+          {people.rows.length > 0 && people.loadMore && <LoadMoreFooter state={people.loadMore} />}
+        </>
       )}
       <Dialog
         open={invite}

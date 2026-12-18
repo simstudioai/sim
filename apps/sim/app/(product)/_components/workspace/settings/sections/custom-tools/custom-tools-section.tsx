@@ -8,10 +8,7 @@ import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ResourceList,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
@@ -97,26 +94,18 @@ export default function CustomToolsSection({ workspaceId }: WorkspaceSettingsSec
               )}
               <SettingsList
                 title='Workspace tools'
-                empty={
-                  list.length === 0
-                    ? { title: 'No custom tools yet' }
-                    : filtered.length === 0
-                      ? { title: 'No matching tools' }
-                      : undefined
-                }
+                empty={list.length === 0 ? 'No custom tools yet' : 'No matching tools'}
               >
-                <ResourceList>
-                  {filtered.map((tool) => (
-                    <ActivityRow
-                      key={tool.id}
-                      density='comfortable'
-                      leading={<Icon name='I127' />}
-                      title={tool.title || 'Unnamed tool'}
-                      detail={tool.schema?.function?.description || undefined}
-                      onOpen={() => subview.open(tool.id)}
-                    />
-                  ))}
-                </ResourceList>
+                {filtered.map((tool) => (
+                  <ActivityRow
+                    key={tool.id}
+                    density='comfortable'
+                    leading={<Icon name='I127' />}
+                    title={tool.title || 'Unnamed tool'}
+                    detail={tool.schema?.function?.description || undefined}
+                    onOpen={() => subview.open(tool.id)}
+                  />
+                ))}
               </SettingsList>
             </>
           )

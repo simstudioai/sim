@@ -17,6 +17,7 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type BackgroundWorkItem,
   type BackgroundWorkMetadata,
@@ -325,37 +326,32 @@ export function ForkActivity({
         )}
       </DetailHeader>
       <SettingsRead query={feed} failureMessage='Couldn’t load activity'>
-        {() => (
-          <SettingsList
-            title='Events'
-            empty={
-              jobs.length === 0
-                ? {
-                    title: 'No activity yet',
-                    description: 'Forks, syncs and rollbacks appear here',
-                  }
-                : undefined
-            }
-          >
-            <FieldStack>
-              <RowStack>
-                {jobs.map((job) => (
-                  <ActivityEntry key={job.id} job={job} view={view} />
-                ))}
-              </RowStack>
-              <LoadMoreFooter
-                state={{
-                  hasMore: feed.hasNextPage,
-                  loading: feed.isFetchingNextPage,
-                  error: feed.isFetchNextPageError
-                    ? getErrorMessage(feed.error, "Couldn't load more activity")
-                    : undefined,
-                  onLoadMore: () => void feed.fetchNextPage(),
-                }}
-              />
-            </FieldStack>
-          </SettingsList>
-        )}
+        {() =>
+          // Each event expands in place to what changed, so the feed keeps its card.
+          jobs.length === 0 ? (
+            <SettingsList title='Events' empty='No activity yet' />
+          ) : (
+            <SettingsSection title='Events'>
+              <FieldStack>
+                <RowStack>
+                  {jobs.map((job) => (
+                    <ActivityEntry key={job.id} job={job} view={view} />
+                  ))}
+                </RowStack>
+                <LoadMoreFooter
+                  state={{
+                    hasMore: feed.hasNextPage,
+                    loading: feed.isFetchingNextPage,
+                    error: feed.isFetchNextPageError
+                      ? getErrorMessage(feed.error, "Couldn't load more activity")
+                      : undefined,
+                    onLoadMore: () => void feed.fetchNextPage(),
+                  }}
+                />
+              </FieldStack>
+            </SettingsSection>
+          )
+        }
       </SettingsRead>
     </SectionStack>
   )

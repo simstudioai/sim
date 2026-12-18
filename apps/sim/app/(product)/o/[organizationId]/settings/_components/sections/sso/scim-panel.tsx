@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { Menu } from '@sim/emcn/menu'
 import { Select } from '@sim/emcn/select'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -57,33 +57,26 @@ function ActivityList({ organizationId }: { organizationId: string }) {
   return (
     <SettingsRead query={activity} failureMessage='Failed to load directory activity'>
       {(entries) => (
-        <SettingsList
-          title='Activity'
-          empty={
-            entries.length === 0
-              ? {
-                  title: 'No requests yet',
-                  description: 'Requests from your identity provider, including errors',
-                }
-              : undefined
-          }
-        >
-          {entries.map((entry) => {
-            const failed = entry.status >= 400
-            return (
-              <SettingsRow
-                key={entry.id}
-                label={`${entry.method} ${entry.path}`}
-                description={
-                  failed && entry.detail
-                    ? `${entry.scimType ? `${entry.scimType}: ` : ''}${entry.detail}`
-                    : formatInstant(entry.createdAt, now)
-                }
-              >
-                <StatusTag label={String(entry.status)} intent={failed ? 'danger' : 'neutral'} />
-              </SettingsRow>
-            )
-          })}
+        <SettingsList title='Activity' empty='No requests yet'>
+          {entries.map((entry) => (
+            <ActivityRow
+              key={entry.id}
+              density='comfortable'
+              readOnly
+              title={`${entry.method} ${entry.path}`}
+              detail={
+                entry.status >= 400 && entry.detail
+                  ? `${entry.scimType ? `${entry.scimType}: ` : ''}${entry.detail}`
+                  : formatInstant(entry.createdAt, now)
+              }
+              actions={
+                <StatusTag
+                  label={String(entry.status)}
+                  intent={entry.status >= 400 ? 'danger' : 'neutral'}
+                />
+              }
+            />
+          ))}
         </SettingsList>
       )}
     </SettingsRead>
@@ -153,25 +146,6 @@ function ConnectionDetails({ organizationId, connection }: ConnectionDetailsProp
     }
   }
 
-  const issueControls = (
-    <ActionRow>
-      <Select
-        label='Token expiry'
-        disabled={issueCredential.isPending}
-        options={CREDENTIAL_EXPIRY_OPTIONS}
-        value={expiry}
-        onValueChange={(value) => setExpiry(value as CredentialExpiry)}
-      />
-      <Button
-        iconLeft='I074'
-        disabled={issueCredential.isPending || connection.credentials.length >= 2}
-        onClick={() => void issue()}
-      >
-        {issueCredential.isPending ? 'Issuing…' : 'Issue token'}
-      </Button>
-    </ActionRow>
-  )
-
   return (
     <>
       <SettingsSection title='Connection'>
@@ -188,47 +162,48 @@ function ConnectionDetails({ organizationId, connection }: ConnectionDetailsProp
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsList
-        title='Tokens'
-        empty={
-          connection.credentials.length === 0
-            ? {
-                title: 'No tokens yet',
-                description: 'Shown once. Keep up to two active tokens for rotation',
-                action: issueControls,
-              }
-            : undefined
-        }
-      >
+      <SettingsList title='Tokens' empty='No tokens yet'>
         {connection.credentials.map((credential) => (
-          <SettingsRow
+          <ActivityRow
             key={credential.id}
-            label={`${credential.tokenPrefix}…`}
-            description={`Last used ${formatInstant(credential.lastUsedAt, now)} · ${
+            density='comfortable'
+            readOnly
+            title={`${credential.tokenPrefix}…`}
+            detail={`Last used ${formatInstant(credential.lastUsedAt, now)} · ${
               credential.expiresAt ? `expires ${formatExpiry(credential.expiresAt)}` : 'no expiry'
             }`}
-          >
-            <Menu
-              label='Token actions'
-              icon='I108'
-              actions={[
-                {
-                  id: 'revoke',
-                  label: 'Revoke',
-                  destructive: true,
-                  onSelect: () => setPendingRevokeId(credential.id),
-                },
-              ]}
-            />
-          </SettingsRow>
+            actions={
+              <Button variant='destructive' onClick={() => setPendingRevokeId(credential.id)}>
+                Revoke
+              </Button>
+            }
+          />
         ))}
+      </SettingsList>
+
+      <SettingsSection title='Token rotation'>
         <SettingsRow
           label='New token'
           description='Shown once. Keep up to two active tokens for rotation'
         >
-          {issueControls}
+          <ActionRow>
+            <Select
+              label='Token expiry'
+              disabled={issueCredential.isPending}
+              options={CREDENTIAL_EXPIRY_OPTIONS}
+              value={expiry}
+              onValueChange={(value) => setExpiry(value as CredentialExpiry)}
+            />
+            <Button
+              iconLeft='I074'
+              disabled={issueCredential.isPending || connection.credentials.length >= 2}
+              onClick={() => void issue()}
+            >
+              {issueCredential.isPending ? 'Issuing…' : 'Issue token'}
+            </Button>
+          </ActionRow>
         </SettingsRow>
-      </SettingsList>
+      </SettingsSection>
 
       <SettingsSection title='Provisioning rules'>
         {SETTING_TOGGLES.map((toggle) => (

@@ -1,20 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
-import { Menu } from '@sim/emcn/menu'
 import { Select } from '@sim/emcn/select'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { ActionRow, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   automaticMatchWouldRemain,
   buildScimMappingBody,
@@ -194,53 +191,40 @@ export function GroupMappings({
     )
   }
   if (!groups || groups.length === 0) {
-    return (
-      <SettingsList
-        title='Group mappings'
-        empty={{
-          title: 'No groups yet',
-          description: 'Push a group from your identity provider and it appears here',
-        }}
-      />
-    )
+    return <SettingsList title='Group mappings' empty='No groups yet' />
   }
 
   return (
-    <SettingsSection title='Group mappings'>
+    <>
       {groups.map((group) => {
         const unassigned = group.mappings.filter(
           (mapping) => (mapping.unassignedMemberCount ?? 0) > 0
         )
         return (
-          <div key={group.id}>
-            <SettingsRow
-              label={group.displayName}
-              description={plural(group.memberCount, 'member')}
-            />
-            {group.mappings.map((mapping) => {
-              const target = describeScimMapping(mapping, names)
-              return (
-                <SettingsRow
+          <Fragment key={group.id}>
+            <SettingsList
+              title={`${group.displayName} · ${plural(group.memberCount, 'member')}`}
+              empty='No mappings yet'
+            >
+              {group.mappings.map((mapping) => (
+                <ActivityRow
                   key={mapping.id}
-                  label={target}
-                  description={mapping.source === 'automatic' ? 'Automatic' : undefined}
-                >
-                  <Menu
-                    label='Mapping actions'
-                    icon='I108'
-                    actions={[
-                      {
-                        id: 'remove',
-                        label: 'Remove',
-                        destructive: true,
-                        disabled: deleteMapping.isPending,
-                        onSelect: () => setPendingRemoveId(mapping.id),
-                      },
-                    ]}
-                  />
-                </SettingsRow>
-              )
-            })}
+                  density='comfortable'
+                  readOnly
+                  title={describeScimMapping(mapping, names)}
+                  detail={mapping.source === 'automatic' ? 'Automatic' : undefined}
+                  actions={
+                    <Button
+                      variant='destructive'
+                      disabled={deleteMapping.isPending}
+                      onClick={() => setPendingRemoveId(mapping.id)}
+                    >
+                      Remove
+                    </Button>
+                  }
+                />
+              ))}
+            </SettingsList>
             {unassigned.length > 0 && (
               <InlineNotice
                 intent='danger'
@@ -259,13 +243,15 @@ export function GroupMappings({
                 }
               />
             )}
-            <AddMapping
-              organizationId={organizationId}
-              groupId={group.id}
-              permissionGroups={permissionGroups}
-              workspaces={workspaces}
-            />
-          </div>
+            <SettingsSection title={`New mapping for ${group.displayName}`}>
+              <AddMapping
+                organizationId={organizationId}
+                groupId={group.id}
+                permissionGroups={permissionGroups}
+                workspaces={workspaces}
+              />
+            </SettingsSection>
+          </Fragment>
         )
       })}
       <AlertDialog
@@ -280,6 +266,6 @@ export function GroupMappings({
           toast.success('Mapping removed')
         }}
       />
-    </SettingsSection>
+    </>
   )
 }

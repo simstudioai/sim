@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
-import styles from '@/app/(product)/_components/workspace/settings/sections/forks/forks.module.css'
+import styles from '@/app/(product)/_components/workspace/settings/sections/forks/fork-checkbox-tree.module.css'
 
 /** A selectable item, or a group of them when it has `children`. */
 export interface CheckboxTreeNode {
@@ -19,72 +19,97 @@ function leafIds(node: CheckboxTreeNode): string[] {
 interface CheckboxTreeProps {
   nodes: readonly CheckboxTreeNode[]
   isSelected: (id: string) => boolean
-  /** Toggles every given item at once: one item, or a group's select-all. */
+  /** Toggles every given item at once: one item, or a whole group. */
   onToggle: (ids: string[], checked: boolean) => void
-  /** Names a group's select-all checkbox, such as `Copy all in Files`. */
-  groupActionLabel: (groupLabel: string) => string
   /** Whether groups open expanded. */
   initiallyExpanded?: boolean
   disabled?: boolean
 }
 
 /**
- * Items with a checkbox each, nested in groups whose tri-state checkbox selects the whole subtree
- * and whose label expands it with the selected and total counts. The fork picker's resource kinds,
- * the sync copy selection, file folders and the synced workflows tree share it.
+ * Items to choose, nested in groups. Every row is one line: a group's chevron, the checkbox and its
+ * label, then a group's chosen count. A group's checkbox chooses its whole subtree and shows mixed
+ * while only part of it is chosen. Once any group is present, every row keeps the chevron's column,
+ * so checkboxes line up level by level. The fork picker's resource kinds, the sync copy selection,
+ * file folders and the synced workflows tree share it.
  */
 export function CheckboxTree(props: CheckboxTreeProps) {
+  const grouped = props.nodes.some((node) => node.children)
+  return <TreeLevel nodes={props.nodes} tree={props} grouped={grouped} />
+}
+
+function TreeLevel({
+  nodes,
+  tree,
+  grouped,
+}: {
+  nodes: readonly CheckboxTreeNode[]
+  tree: CheckboxTreeProps
+  grouped: boolean
+}) {
   return (
-    <div className={styles.tree}>
-      {props.nodes.map((node) => (
-        <TreeNode key={node.id} node={node} tree={props} />
+    <ul className={styles.level}>
+      {nodes.map((node) => (
+        <TreeItem key={node.id} node={node} tree={tree} grouped={grouped} />
       ))}
-    </div>
+    </ul>
   )
 }
 
-function TreeNode({ node, tree }: { node: CheckboxTreeNode; tree: CheckboxTreeProps }) {
+function TreeItem({
+  node,
+  tree,
+  grouped,
+}: {
+  node: CheckboxTreeNode
+  tree: CheckboxTreeProps
+  grouped: boolean
+}) {
   const [expanded, setExpanded] = useState(tree.initiallyExpanded ?? false)
   const { isSelected, onToggle, disabled } = tree
   if (!node.children) {
     return (
-      <Checkbox
-        label={node.label}
-        checked={isSelected(node.id)}
-        disabled={disabled}
-        onCheckedChange={(checked) => onToggle([node.id], checked)}
-      />
+      <li className={styles.item}>
+        <div className={styles.row}>
+          {grouped && <span className={styles.twistie} />}
+          <Checkbox
+            label={node.label}
+            checked={isSelected(node.id)}
+            disabled={disabled}
+            onCheckedChange={(checked) => onToggle([node.id], checked)}
+          />
+        </div>
+      </li>
     )
   }
   const ids = leafIds(node)
   const selected = ids.filter(isSelected).length
   const all = selected === ids.length
   return (
-    <div className={styles.branch}>
-      <div className={styles.branchHeader}>
+    <li className={styles.item}>
+      <div className={styles.row}>
+        <Button
+          size='sm'
+          iconLeft={expanded ? 'I051' : 'I090'}
+          label={`${expanded ? 'Collapse' : 'Expand'} ${node.label}`}
+          onClick={() => setExpanded((value) => !value)}
+        />
         <Checkbox
-          label={tree.groupActionLabel(node.label)}
-          labelHidden
+          label={node.label}
           checked={all}
           indeterminate={selected > 0 && !all}
           disabled={disabled}
           onCheckedChange={() => onToggle(ids, !all)}
         />
-        <Button
-          size='sm'
-          iconRight={expanded ? 'I051' : 'I090'}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {`${node.label} (${selected > 0 ? `${selected}/${ids.length}` : ids.length})`}
-        </Button>
+        <span className={styles.count} data-type='T043'>
+          {`${selected}/${ids.length}`}
+        </span>
       </div>
       {expanded && (
-        <div className={styles.branchChildren}>
-          {node.children.map((child) => (
-            <TreeNode key={child.id} node={child} tree={tree} />
-          ))}
+        <div className={styles.children}>
+          <TreeLevel nodes={node.children} tree={tree} grouped />
         </div>
       )}
-    </div>
+    </li>
   )
 }

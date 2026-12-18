@@ -10,10 +10,7 @@ import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ResourceList,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import { CustomBlockDetail } from '@/app/(product)/_components/workspace/settings/sections/custom-blocks/custom-block-detail'
@@ -135,28 +132,20 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
                 />
               )}
               <SettingsList
-                title='Blocks'
-                empty={
-                  blocks.length === 0
-                    ? { title: 'No custom blocks yet' }
-                    : filtered.length === 0
-                      ? { title: 'No matching blocks' }
-                      : undefined
-                }
+                title='Organization blocks'
+                empty={blocks.length === 0 ? 'No custom blocks yet' : 'No matching blocks'}
               >
-                <ResourceList>
-                  {filtered.map((block) => (
-                    <ActivityRow
-                      density='comfortable'
-                      key={block.id}
-                      leading={blockGlyph(block.name, block.iconUrl || null)}
-                      title={block.name}
-                      detail={block.description || undefined}
-                      textMetadata={block.enabled ? undefined : 'Disabled'}
-                      onOpen={() => subview.open(block.id)}
-                    />
-                  ))}
-                </ResourceList>
+                {filtered.map((block) => (
+                  <ActivityRow
+                    key={block.id}
+                    density='comfortable'
+                    leading={blockGlyph(block.name, block.iconUrl || null)}
+                    title={block.name}
+                    detail={block.description || undefined}
+                    textMetadata={block.enabled ? undefined : 'Disabled'}
+                    onOpen={() => subview.open(block.id)}
+                  />
+                ))}
               </SettingsList>
             </>
           )

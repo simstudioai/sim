@@ -15,7 +15,6 @@ import { SettingsList } from '@/app/(product)/_components/settings-parts/setting
 import {
   ActionRow,
   DetailHeader,
-  ResourceList,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
@@ -224,44 +223,38 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
           <SettingsList
             title='Connections'
             empty={
-              !listed?.length && !sources.hasNextPage
-                ? {
-                    title: sourceSearch
-                      ? 'No matching connections'
-                      : unavailable
-                        ? `${meta.name} must be configured for this deployment before you can add a connection`
-                        : !approved
-                          ? 'Activate this integration to add a connection'
-                          : labels.empty,
-                  }
-                : undefined
+              sourceSearch
+                ? 'No matching connections'
+                : unavailable
+                  ? `${meta.name} must be configured for this deployment before you can add a connection`
+                  : !approved
+                    ? 'Activate this integration to add a connection'
+                    : labels.empty
             }
           >
-            <ResourceList>
-              {listed?.map((source) => (
-                <ActivityRow
-                  density='comfortable'
-                  key={source.connectorId}
-                  title={source.sourceDescription || meta.name}
-                  detail={!approved ? 'Unavailable' : !source.enabled ? 'Paused' : undefined}
-                  href={surfaceHref(
-                    surface,
-                    `/settings/integrations/sources/${encodeURIComponent(source.connectorId)}`
-                  )}
-                />
-              ))}
-            </ResourceList>
-            {sources.hasNextPage && !sources.isFetchNextPageError && (
-              <ActionRow>
-                <Button
-                  disabled={sources.isFetchingNextPage}
-                  onClick={() => void sources.fetchNextPage()}
-                >
-                  {sources.isFetchingNextPage ? 'Loading…' : 'Load more'}
-                </Button>
-              </ActionRow>
-            )}
+            {listed?.map((source) => (
+              <ActivityRow
+                key={source.connectorId}
+                density='comfortable'
+                title={source.sourceDescription || meta.name}
+                detail={!approved ? 'Unavailable' : !source.enabled ? 'Paused' : undefined}
+                href={surfaceHref(
+                  surface,
+                  `/settings/integrations/sources/${encodeURIComponent(source.connectorId)}`
+                )}
+              />
+            ))}
           </SettingsList>
+        )}
+        {sources.data && sources.hasNextPage && !sources.isFetchNextPageError && (
+          <ActionRow>
+            <Button
+              disabled={sources.isFetchingNextPage}
+              onClick={() => void sources.fetchNextPage()}
+            >
+              {sources.isFetchingNextPage ? 'Loading…' : 'Load more'}
+            </Button>
+          </ActionRow>
         )}
         {removingSlackAccounts && connections.removeSlackSetup && (
           <AlertDialog

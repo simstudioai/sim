@@ -6,13 +6,11 @@ import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ResourceList,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import {
   CADENCE_LABELS,
+  type DataDrain,
   DESTINATION_LABELS,
   SOURCE_LABELS,
   useDataDrains,
@@ -67,6 +65,16 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
       ].some((value) => value.toLowerCase().includes(query))
   )
 
+  const drainRow = (drain: DataDrain) => (
+    <ActivityRow
+      key={drain.id}
+      density='comfortable'
+      title={drain.name}
+      detail={`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]} · ${drain.lastRunAt ? `Last run ${formatTimestamp(new Date(drain.lastRunAt).getTime())}` : 'Never run'}`}
+      onOpen={() => subview.open(drain.id)}
+    />
+  )
+
   return (
     <SectionStack>
       <SettingsPageHeader actions={<Button onClick={subview.create}>Create drain</Button>} />
@@ -85,31 +93,25 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
       )}
       <SettingsRead query={drainsQuery} failureMessage='Failed to load data drains'>
         {(drains) => (
-          <SettingsList
-            title='Data drains'
-            empty={
-              drains.length === 0
-                ? {
-                    title: 'No data drains yet',
-                    description: 'Export logs, chats and runs to your own storage on a schedule',
-                  }
-                : filtered.length === 0
-                  ? { title: 'No matching drains' }
-                  : undefined
-            }
-          >
-            <ResourceList>
-              {filtered.map((drain) => (
-                <ActivityRow
-                  key={drain.id}
-                  title={drain.name}
-                  detail={`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]} · ${drain.lastRunAt ? `Last run ${formatTimestamp(new Date(drain.lastRunAt).getTime())}` : 'Never run'}`}
-                  textMetadata={drain.enabled ? undefined : 'Disabled'}
-                  onOpen={() => subview.open(drain.id)}
-                />
-              ))}
-            </ResourceList>
-          </SettingsList>
+          <>
+            <SettingsList
+              title='Enabled'
+              empty={
+                drains.length === 0
+                  ? 'No data drains yet'
+                  : query
+                    ? 'No matching data drains'
+                    : 'No enabled drains yet'
+              }
+            >
+              {filtered.filter((drain) => drain.enabled).map(drainRow)}
+            </SettingsList>
+            {filtered.some((drain) => !drain.enabled) && (
+              <SettingsList title='Disabled' empty='No disabled drains'>
+                {filtered.filter((drain) => !drain.enabled).map(drainRow)}
+              </SettingsList>
+            )}
+          </>
         )}
       </SettingsRead>
     </SectionStack>

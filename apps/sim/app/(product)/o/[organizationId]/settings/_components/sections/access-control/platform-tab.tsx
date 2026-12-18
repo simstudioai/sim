@@ -145,9 +145,7 @@ export function PlatformTab({
           controls={controls}
         />
       </ControlBar>
-      {sections.length === 0 && (
-        <SettingsList title='Features' empty={{ title: 'No matching features' }} />
-      )}
+      {sections.length === 0 && <SettingsList title='Features' empty='No matching features' />}
       {sections.map(({ category, features: rows }) => (
         <SettingsSection key={category} title={category}>
           {rows.map((feature) => {

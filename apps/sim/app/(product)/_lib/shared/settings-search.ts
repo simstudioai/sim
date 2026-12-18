@@ -5,7 +5,7 @@ export interface SettingsSearchEntry {
   /** What a person searches for and sees in the results. */
   label: string
   /**
-   * The rendered `SettingsRow` label or `SettingsSection` title to bring into view, on the view that
+   * The rendered `SettingsRow` label, or `SettingsSection` or `SettingsList` title, to bring into view, on the view that
    * `query` opens. Absent when the setting is a control, tab, table or modal with no row of its own,
    * or lives on a page under the section: the result then opens the section, and no more.
    */
@@ -159,7 +159,6 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
     { label: 'Tokens', row: 'Tokens', terms: 'scim bearer secret', query: 'tab=provisioning' },
     {
       label: 'Group mappings',
-      row: 'Group mappings',
       terms: 'scim groups roles',
       query: 'tab=provisioning',
     },
@@ -185,7 +184,7 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
   'data-drains': [
     {
       label: 'Data drains',
-      row: 'Data drains',
+      row: 'Enabled',
       terms: 'export s3 bigquery snowflake webhook siem destination',
     },
     { label: 'Schedule', terms: 'cadence daily hourly' },
@@ -197,7 +196,7 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
       row: 'Search sources',
       terms: 'integrations connectors slack github google drive search',
     },
-    { label: 'Generic Secrets', row: 'Generic Secrets', terms: 'api key source' },
+    { label: 'Generic Secrets', row: 'Search sources', terms: 'api key source' },
     { label: 'Live search', terms: 'policy federated' },
   ],
   'search-mcp': [
@@ -209,9 +208,7 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
     { label: 'Connection', row: 'Connection', terms: 'slack app bot workspace install set up' },
     { label: 'Managed users', terms: 'slack accounts' },
   ],
-  admin: [
-    { label: 'Users', row: 'User management', terms: 'platform admin ban impersonate super user' },
-  ],
+  admin: [{ label: 'Users', terms: 'platform admin ban impersonate super user' }],
   mothership: [{ label: 'Licenses', terms: 'platform admin byok environment overview' }],
   'api-keys': [
     {

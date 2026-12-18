@@ -9,10 +9,7 @@ import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ResourceList,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import { CreateMcpServerModal } from '@/app/(product)/_components/workspace/create-mcp-server-modal/create-mcp-server-modal'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
@@ -139,32 +136,24 @@ export default function WorkflowMcpServersSection({ workspaceId }: WorkspaceSett
               />
             )}
             <SettingsList
-              title='Servers'
-              empty={
-                loaded.length === 0
-                  ? { title: 'No MCP servers yet' }
-                  : filtered.length === 0
-                    ? { title: 'No matching servers' }
-                    : undefined
-              }
+              title='Workspace servers'
+              empty={loaded.length === 0 ? 'No MCP servers yet' : 'No matching servers'}
             >
-              <ResourceList>
-                {filtered.map((server) => (
-                  <ActivityRow
-                    density='comfortable'
-                    key={server.id}
-                    leading={<Icon name='I126' />}
-                    title={server.name}
-                    detail={plural(server.toolCount || 0, 'tool')}
-                    textMetadata={server.isPublic ? 'Public' : undefined}
-                    onOpen={() => {
-                      // A lingering tab from a dead deep link must not retarget the next server.
-                      void setServerTab(null)
-                      subview.open(server.id)
-                    }}
-                  />
-                ))}
-              </ResourceList>
+              {filtered.map((server) => (
+                <ActivityRow
+                  key={server.id}
+                  density='comfortable'
+                  leading={<Icon name='I126' />}
+                  title={server.name}
+                  detail={plural(server.toolCount || 0, 'tool')}
+                  textMetadata={server.isPublic ? 'Public' : undefined}
+                  onOpen={() => {
+                    // A lingering tab from a dead deep link must not retarget the next server.
+                    void setServerTab(null)
+                    subview.open(server.id)
+                  }}
+                />
+              ))}
             </SettingsList>
           </>
         )}

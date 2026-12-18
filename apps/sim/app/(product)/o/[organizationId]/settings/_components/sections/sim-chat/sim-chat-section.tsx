@@ -1,12 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Menu } from '@sim/emcn/menu'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
@@ -109,33 +109,23 @@ export default function SimChatSection() {
       <SettingsRead query={keys} failureMessage='Failed to load Sim Chat keys'>
         {(data) => (
           <>
-            <SettingsList
-              title='Keys'
-              empty={data.length ? undefined : { title: 'No Sim Chat keys yet' }}
-            >
+            <SettingsList title='Keys' empty='No Sim Chat keys yet'>
               {data.map((key) => (
-                <SettingsRow
+                <ActivityRow
                   key={key.id}
-                  label={key.name ?? 'Unnamed key'}
-                  description={keyDescription(key)}
-                >
-                  <Menu
-                    label='Key actions'
-                    icon='I108'
-                    align='end'
-                    actions={[
-                      {
-                        id: 'delete',
-                        label: 'Delete',
-                        destructive: true,
-                        onSelect: () => setDeleting(key),
-                      },
-                    ]}
-                  />
-                </SettingsRow>
+                  density='comfortable'
+                  readOnly
+                  title={key.name ?? 'Unnamed key'}
+                  detail={keyDescription(key)}
+                  actions={
+                    <Button variant='destructive' onClick={() => setDeleting(key)}>
+                      Delete
+                    </Button>
+                  }
+                />
               ))}
             </SettingsList>
-            <SettingsSection title='Manage'>
+            <SettingsSection title='Self-hosting'>
               <SettingsRow
                 label='Set up a deployment'
                 description='Set the key as COPILOT_API_KEY, or run bunx sim-setup to connect for you'

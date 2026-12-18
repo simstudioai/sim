@@ -1,16 +1,14 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
-import { FailureNotice, StatusTag } from '@sim/emcn/status'
-import { ActionRow } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { FailureNotice } from '@sim/emcn/status'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import type { SlackSearchInstallationView } from '@/app/(product)/_lib/data/settings-slack'
 import {
   needsSharedInstall,
@@ -18,7 +16,6 @@ import {
   type SlackSearchConsole,
   slackSetupFor,
 } from '@/app/(product)/_lib/data/slack-search-model'
-import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
 
 interface SlackConnectionsProps {
   connections: SlackSearchConsole
@@ -37,77 +34,74 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
   const rows = list?.installations ?? []
   const shared = list?.sharedAppAvailable === true
   return (
-    <SettingsSection title='Connection'>
+    <>
       {list === null ? (
         <FailureNotice message='Failed to load Slack connections' onRetry={connections.retry} />
-      ) : list === undefined ? null : rows.length === 0 ? (
-        <SettingsRow
-          leading={<Icon providerId='slack' />}
-          label='Slack'
-          description='Connect your workspace to ask questions in Slack'
-        >
-          <Button disabled={!canSetUp} onClick={() => setSetup(slackSetupFor(list))}>
-            {shared ? 'Install Sim Search' : 'Set up'}
-          </Button>
-        </SettingsRow>
-      ) : (
-        rows.map((bot) => {
-          const needsInstall = needsSharedInstall(list, bot)
-          const reconnect = needsInstall || bot.needsValidation
-          const description = needsInstall
-            ? bot.teamName
-            : bot.needsValidation
-              ? 'Reconnect to verify the app’s credentials and permissions'
-              : bot.lastOutcome === 'delivery_failed' ||
-                  bot.lastOutcome === 'assistant_or_delivery_failed'
-                ? 'The last reply failed. Check the Slack connection'
-                : bot.teamName
-          return (
-            <SettingsRow
-              key={bot.id}
-              leading={<Icon providerId='slack' />}
-              label={botName(bot)}
-              description={description}
-            >
-              <ActionRow>
-                <StatusTag
-                  label={reconnect ? 'Reconnect required' : bot.enabled ? 'Enabled' : 'Disabled'}
-                  intent={reconnect ? 'warning' : bot.enabled ? 'success' : 'neutral'}
-                />
-                <ExternalLink
+      ) : list === undefined ? null : (
+        <>
+          {rows.length === 0 && (
+            <SettingsHeaderActions>
+              <Button disabled={!canSetUp} onClick={() => setSetup(slackSetupFor(list))}>
+                {shared ? 'Install Sim Search' : 'Set up'}
+              </Button>
+            </SettingsHeaderActions>
+          )}
+          <SettingsList title='Connection' empty='No Slack connections yet'>
+            {rows.map((bot) => {
+              const needsInstall = needsSharedInstall(list, bot)
+              const reconnect = needsInstall || bot.needsValidation
+              const description = needsInstall
+                ? bot.teamName
+                : bot.needsValidation
+                  ? 'Reconnect to verify the app’s credentials and permissions'
+                  : bot.lastOutcome === 'delivery_failed' ||
+                      bot.lastOutcome === 'assistant_or_delivery_failed'
+                    ? 'The last reply failed. Check the Slack connection'
+                    : bot.teamName
+              return (
+                <ActivityRow
+                  key={bot.id}
+                  density='comfortable'
+                  leading={<Icon providerId='slack' />}
+                  title={botName(bot)}
+                  detail={description}
+                  textMetadata={
+                    reconnect ? 'Reconnect required' : bot.enabled ? 'Enabled' : 'Disabled'
+                  }
                   href={`https://slack.com/app_redirect?app=${encodeURIComponent(bot.appId)}&team=${encodeURIComponent(bot.teamId)}`}
-                  label='Open in Slack'
+                  options={
+                    <Menu
+                      icon='I108'
+                      label='Connection actions'
+                      actions={[
+                        {
+                          id: 'connect',
+                          label: needsInstall ? 'Install Sim Search' : 'Reconnect',
+                          disabled: busy || !canSetUp,
+                          onSelect: () => setSetup(slackSetupFor(list, bot)),
+                        },
+                        {
+                          id: 'toggle',
+                          label: bot.enabled ? 'Disable' : 'Enable',
+                          disabled: busy || (!bot.enabled && bot.needsValidation),
+                          onSelect: () => connections.toggle(bot),
+                        },
+                        {
+                          id: 'remove',
+                          label: 'Remove from Search',
+                          destructive: true,
+                          separatorBefore: true,
+                          disabled: busy,
+                          onSelect: () => setRemoving(bot),
+                        },
+                      ]}
+                    />
+                  }
                 />
-                <Menu
-                  icon='I108'
-                  label='Connection actions'
-                  actions={[
-                    {
-                      id: 'connect',
-                      label: needsInstall ? 'Install Sim Search' : 'Reconnect',
-                      disabled: busy || !canSetUp,
-                      onSelect: () => setSetup(slackSetupFor(list, bot)),
-                    },
-                    {
-                      id: 'toggle',
-                      label: bot.enabled ? 'Disable' : 'Enable',
-                      disabled: busy || (!bot.enabled && bot.needsValidation),
-                      onSelect: () => connections.toggle(bot),
-                    },
-                    {
-                      id: 'remove',
-                      label: 'Remove from Search',
-                      destructive: true,
-                      separatorBefore: true,
-                      disabled: busy,
-                      onSelect: () => setRemoving(bot),
-                    },
-                  ]}
-                />
-              </ActionRow>
-            </SettingsRow>
-          )
-        })
+              )
+            })}
+          </SettingsList>
+        </>
       )}
       {connections.updateError && <FailureNotice message={connections.updateError} />}
       {setup && renderSetup(setup.target, setup.botName, () => setSetup(undefined))}
@@ -120,6 +114,6 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
         pendingLabel='Removing…'
         onConfirm={(bot) => connections.remove(bot)}
       />
-    </SettingsSection>
+    </>
   )
 }

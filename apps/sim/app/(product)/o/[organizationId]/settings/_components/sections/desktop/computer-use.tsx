@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { toast } from '@/lib/toast/sink'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
   SettingsRow,
   SettingsSection,
@@ -207,22 +209,30 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
         />
       )}
       {approved.length > 0 && (
-        <SettingsSection title='Approved apps'>
+        <SettingsList title='Approved apps' empty='No approved apps yet'>
           {approved.map((app) => (
-            <SettingsRow key={app.bundleId} label={app.displayName} description={app.bundleId}>
-              <Button
-                disabled={revoke.isPending}
-                onClick={() =>
-                  revoke.mutate(app.bundleId, {
-                    onError: () => toast.error('Failed to revoke that app'),
-                  })
-                }
-              >
-                Revoke
-              </Button>
-            </SettingsRow>
+            <ActivityRow
+              key={app.bundleId}
+              density='comfortable'
+              readOnly
+              title={app.displayName}
+              detail={app.bundleId}
+              actions={
+                <Button
+                  variant='destructive'
+                  disabled={revoke.isPending}
+                  onClick={() =>
+                    revoke.mutate(app.bundleId, {
+                      onError: () => toast.error('Failed to revoke that app'),
+                    })
+                  }
+                >
+                  Revoke
+                </Button>
+              }
+            />
           ))}
-        </SettingsSection>
+        </SettingsList>
       )}
     </>
   )

@@ -1,6 +1,7 @@
 'use client'
 
 import { lazy, Suspense, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Menu } from '@sim/emcn/menu'
@@ -14,10 +15,7 @@ import { SettingsList } from '@/app/(product)/_components/settings-parts/setting
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import { ForkActivity } from '@/app/(product)/_components/workspace/settings/sections/forks/fork-activity'
 import {
@@ -72,11 +70,12 @@ function lineagePartnerNames(
 
 /**
  * The workspace's fork lineage: its parent, if it is a fork, above the forks made from it, then
- * which workflows sync. The parent's menu opens its sync page (the child owns how it maps its
- * parent's resources); every row opens the workspace or disconnects it. Activity, with Rollback
- * while the last sync into this workspace can be undone, is its own view. Forking and sync rewrite
- * workflows and deployments en masse, so the section is for workspace admins where forking is
- * available, and every fork route checks both again.
+ * which workflows sync. The parent's row opens its sync page (the child owns how it maps its
+ * parent's resources), and its menu opens the workspace; a fork's row opens the workspace. Every
+ * row's menu disconnects it, and a workspace the viewer cannot open reads No access. Activity,
+ * with Rollback while the last sync into this workspace can be undone, is its own view. Forking
+ * and sync rewrite workflows and deployments en masse, so the section is for workspace admins
+ * where forking is available, and every fork route checks both again.
  */
 export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionProps) {
   const { push } = useWorkspaceNavigation()
@@ -137,22 +136,13 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
     }
   }
 
-  const rowActions = (node: { id: string; name: string; viewerAccessible: boolean }) => [
-    {
-      id: 'open',
-      label: 'Open workspace',
-      onSelect: () => openWorkspace(node.id),
-      disabled: !node.viewerAccessible,
-      disabledReason: node.viewerAccessible ? undefined : NO_ACCESS_REASON,
-    },
-    // Disconnecting acts on this workspace alone, so it stays available when the other is not.
-    {
-      id: 'disconnect',
-      label: 'Disconnect',
-      destructive: true,
-      onSelect: () => setConfirmUnlink({ id: node.id, name: node.name }),
-    },
-  ]
+  // Disconnecting acts on this workspace alone, so it stays available when the other is not.
+  const disconnectAction = (node: { id: string; name: string }) => ({
+    id: 'disconnect',
+    label: 'Disconnect',
+    destructive: true,
+    onSelect: () => setConfirmUnlink({ id: node.id, name: node.name }),
+  })
 
   // Only the PARENT edge has a sync page: sync belongs to the child mapping its parent's resources.
   // A deep link waits for the lineage rather than flashing the list; a stale id falls back to it.
@@ -215,45 +205,49 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
                 />
               )}
               {parentVisible && parent && (
-                <SettingsSection title='Parent'>
-                  <SettingsRow label={parent.name}>
-                    <Menu
-                      label='Workspace actions'
-                      icon='I108'
-                      align='end'
-                      actions={[
-                        {
-                          id: 'mappings',
-                          label: 'Edit mappings',
-                          onSelect: () => forkDetail.open(parent.id),
-                          disabled: !parent.viewerAccessible,
-                          disabledReason: parent.viewerAccessible ? undefined : NO_ACCESS_REASON,
-                        },
-                        ...rowActions(parent),
-                      ]}
-                    />
-                  </SettingsRow>
-                </SettingsSection>
+                <SettingsList title='Parent' empty='No parent yet'>
+                  <ActivityRow
+                    density='comfortable'
+                    title={parent.name}
+                    textMetadata={parent.viewerAccessible ? undefined : 'No access'}
+                    disabled={!parent.viewerAccessible}
+                    onOpen={() => forkDetail.open(parent.id)}
+                    options={
+                      <Menu
+                        label='Workspace actions'
+                        icon='I108'
+                        actions={[
+                          {
+                            id: 'open',
+                            label: 'Open workspace',
+                            onSelect: () => openWorkspace(parent.id),
+                            disabled: !parent.viewerAccessible,
+                            disabledReason: parent.viewerAccessible ? undefined : NO_ACCESS_REASON,
+                          },
+                          disconnectAction(parent),
+                        ]}
+                      />
+                    }
+                  />
+                </SettingsList>
               )}
-              <SettingsList
-                title='Forks'
-                empty={
-                  filteredForks.length > 0
-                    ? undefined
-                    : query
-                      ? { title: 'No matching forks' }
-                      : { title: 'No forks yet' }
-                }
-              >
+              <SettingsList title='Forks' empty={query ? 'No matching forks' : 'No forks yet'}>
                 {filteredForks.map((fork) => (
-                  <SettingsRow key={fork.id} label={fork.name}>
-                    <Menu
-                      label='Workspace actions'
-                      icon='I108'
-                      align='end'
-                      actions={rowActions(fork)}
-                    />
-                  </SettingsRow>
+                  <ActivityRow
+                    key={fork.id}
+                    density='comfortable'
+                    title={fork.name}
+                    textMetadata={fork.viewerAccessible ? undefined : 'No access'}
+                    disabled={!fork.viewerAccessible}
+                    onOpen={() => openWorkspace(fork.id)}
+                    options={
+                      <Menu
+                        label='Workspace actions'
+                        icon='I108'
+                        actions={[disconnectAction(fork)]}
+                      />
+                    }
+                  />
                 ))}
               </SettingsList>
               <SettingsSection title='Synced workflows'>

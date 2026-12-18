@@ -1,26 +1,19 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { Menu } from '@sim/emcn/menu'
 import { StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ActionRow,
-  FieldStack,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import {
   type OrganizationDomain,
@@ -30,15 +23,14 @@ import {
   useVerifyOrganizationDomain,
 } from '@/app/(product)/_lib/data/sso'
 
-interface DomainRowProps {
+interface VerifyDomainButtonProps {
   organizationId: string
   domain: OrganizationDomain
-  onRemove: (domain: OrganizationDomain) => void
 }
 
-function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
+/** Each pending domain checks its own DNS record, so one check never holds another's button. */
+function VerifyDomainButton({ organizationId, domain }: VerifyDomainButtonProps) {
   const verifyDomain = useVerifyOrganizationDomain()
-  const isVerified = domain.status === 'verified'
 
   async function verify() {
     try {
@@ -50,47 +42,9 @@ function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
   }
 
   return (
-    <>
-      <SettingsRow
-        label={domain.domain}
-        description={isVerified ? 'Ownership verified' : 'Awaiting DNS verification'}
-      >
-        <ActionRow>
-          <StatusTag
-            live
-            label={isVerified ? 'Verified' : 'Pending'}
-            intent={isVerified ? 'success' : 'neutral'}
-          />
-          <Menu
-            label='Domain actions'
-            icon='I108'
-            actions={[
-              {
-                id: 'remove',
-                label: 'Remove',
-                destructive: true,
-                onSelect: () => onRemove(domain),
-              },
-            ]}
-          />
-        </ActionRow>
-      </SettingsRow>
-      {!isVerified && domain.txtRecordValue && (
-        <FieldStack>
-          <CopyField
-            label='Host / name'
-            value={domain.challengeHost}
-            hint='Some DNS providers append your zone automatically. If yours does, enter this host with the trailing zone removed.'
-          />
-          <CopyField label='Value' value={domain.txtRecordValue} />
-          <ActionRow>
-            <Button disabled={verifyDomain.isPending} onClick={() => void verify()}>
-              {verifyDomain.isPending ? 'Checking…' : 'Verify'}
-            </Button>
-          </ActionRow>
-        </FieldStack>
-      )}
-    </>
+    <Button disabled={verifyDomain.isPending} onClick={() => void verify()}>
+      {verifyDomain.isPending ? 'Checking…' : 'Verify'}
+    </Button>
   )
 }
 
@@ -132,28 +86,62 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
         </Button>
       </SettingsHeaderActions>
       <SettingsRead query={domainsQuery} failureMessage='Failed to load verified domains'>
-        {({ domains: list }) => (
-          <SettingsList
-            title='Verified domains'
-            empty={
-              list.length === 0
-                ? {
-                    title: 'No domains yet',
-                    description: 'Verify an email domain to use it for SSO and SCIM',
-                  }
-                : undefined
-            }
-          >
-            {list.map((domain) => (
-              <DomainRow
-                key={domain.id}
-                organizationId={organizationId}
-                domain={domain}
-                onRemove={(target) => setPendingRemovalId(target.id)}
-              />
-            ))}
-          </SettingsList>
-        )}
+        {({ domains: list }) => {
+          const awaitingRecord = list.flatMap((domain) =>
+            domain.status !== 'verified' && domain.txtRecordValue
+              ? [{ domain, value: domain.txtRecordValue }]
+              : []
+          )
+          const awaitingIds = new Set(awaitingRecord.map(({ domain }) => domain.id))
+          return (
+            <>
+              <SettingsList title='Verified domains' empty='No domains yet'>
+                {list.map((domain) => {
+                  const isVerified = domain.status === 'verified'
+                  return (
+                    <ActivityRow
+                      key={domain.id}
+                      density='comfortable'
+                      readOnly
+                      title={domain.domain}
+                      detail={isVerified ? 'Ownership verified' : 'Awaiting DNS verification'}
+                      actions={
+                        <>
+                          <StatusTag
+                            live
+                            label={isVerified ? 'Verified' : 'Pending'}
+                            intent={isVerified ? 'success' : 'neutral'}
+                          />
+                          <Button
+                            variant='destructive'
+                            onClick={() => setPendingRemovalId(domain.id)}
+                          >
+                            Remove
+                          </Button>
+                          {awaitingIds.has(domain.id) && (
+                            <VerifyDomainButton organizationId={organizationId} domain={domain} />
+                          )}
+                        </>
+                      }
+                    />
+                  )
+                })}
+              </SettingsList>
+              {awaitingRecord.map(({ domain, value }) => (
+                <SettingsSection key={domain.id} title={`DNS record for ${domain.domain}`}>
+                  <FieldStack>
+                    <CopyField
+                      label='Host / name'
+                      value={domain.challengeHost}
+                      hint='Some DNS providers append your zone automatically. If yours does, enter this host with the trailing zone removed.'
+                    />
+                    <CopyField label='Value' value={value} />
+                  </FieldStack>
+                </SettingsSection>
+              ))}
+            </>
+          )
+        }}
       </SettingsRead>
       <SettingsSection title='Add domain'>
         <form

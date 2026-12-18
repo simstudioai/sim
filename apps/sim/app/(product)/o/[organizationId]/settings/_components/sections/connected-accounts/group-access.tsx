@@ -1,25 +1,18 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { Dialog } from '@sim/emcn/dialog'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { parseAsString, useQueryState } from 'nuqs'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ActionRow,
-  FieldStack,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSurface,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import type {
   CredentialGroupActions,
   WorkspaceGrant,
@@ -95,53 +88,53 @@ export function GroupAccess({
           }
         />
       )}
-      {visible.length === 0 ? (
-        searching && data.grants.length > 0 ? (
-          <EmptyState title='No matching workspaces' />
-        ) : (
-          <EmptyState
-            title='No workspaces have access'
-            description='Let a workspace use accounts from this pool'
-          />
-        )
-      ) : (
-        <SettingsSurface>
-          {visible.map((workspace) => {
-            const grant = data.grants.find((item) => item.workspaceId === workspace.id)
-            if (!grant) return null
-            const description =
-              grant.types === 'all'
-                ? 'All integrations'
-                : grant.types
-                    .map(
-                      (type) =>
-                        data.credentialTypes.find((item) => item.value === type)?.label ?? type
-                    )
-                    .sort()
-                    .join(', ')
-            return (
-              <SettingsRow key={workspace.id} label={workspace.name} description={description}>
-                <ActionRow>
-                  <Button onClick={() => setEditing(grant)}>Edit access</Button>
-                  <Menu
-                    icon='I108'
-                    label='Workspace actions'
-                    actions={[
-                      {
-                        id: 'remove',
-                        label: 'Remove',
-                        destructive: true,
-                        onSelect: () =>
-                          setRemoving({ workspaceId: workspace.id, name: workspace.name }),
-                      },
-                    ]}
-                  />
-                </ActionRow>
-              </SettingsRow>
-            )
-          })}
-        </SettingsSurface>
-      )}
+      <SettingsList
+        title='Workspaces with access'
+        empty={
+          searching && data.grants.length > 0
+            ? 'No matching workspaces'
+            : 'No workspaces with access yet'
+        }
+      >
+        {visible.map((workspace) => {
+          const grant = data.grants.find((item) => item.workspaceId === workspace.id)
+          if (!grant) return null
+          const description =
+            grant.types === 'all'
+              ? 'All integrations'
+              : grant.types
+                  .map(
+                    (type) =>
+                      data.credentialTypes.find((item) => item.value === type)?.label ?? type
+                  )
+                  .sort()
+                  .join(', ')
+          return (
+            <ActivityRow
+              key={workspace.id}
+              density='comfortable'
+              title={workspace.name}
+              detail={description}
+              onOpen={() => setEditing(grant)}
+              options={
+                <Menu
+                  icon='I108'
+                  label='Workspace actions'
+                  actions={[
+                    {
+                      id: 'remove',
+                      label: 'Remove',
+                      destructive: true,
+                      onSelect: () =>
+                        setRemoving({ workspaceId: workspace.id, name: workspace.name }),
+                    },
+                  ]}
+                />
+              }
+            />
+          )
+        })}
+      </SettingsList>
       {connectionRequests}
       {editing && (
         <Dialog

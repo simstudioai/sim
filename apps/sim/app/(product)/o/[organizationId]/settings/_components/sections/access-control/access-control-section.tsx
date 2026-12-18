@@ -10,12 +10,10 @@ import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ResourceList,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import {
+  type PermissionGroup,
   type PermissionGroupWorkspaceRef,
   useAccessControlParams,
   useCreatePermissionGroup,
@@ -105,6 +103,18 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
   const filtered = query
     ? permissionGroups.filter((group) => group.name.toLowerCase().includes(query))
     : permissionGroups
+  // The default applies to everyone, so it lists apart from the groups that govern chosen workspaces.
+  const defaultGroups = filtered.filter((group) => group.isDefault)
+  const workspaceGroups = filtered.filter((group) => !group.isDefault)
+  const groupRow = (group: PermissionGroup) => (
+    <ActivityRow
+      key={group.id}
+      density='comfortable'
+      title={group.name}
+      detail={groupSummary(group)}
+      onOpen={() => params.openGroup(group.id)}
+    />
+  )
   const selectedGroup = params.groupId
     ? permissionGroups.find((group) => group.id === params.groupId)
     : undefined
@@ -146,31 +156,25 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
       )}
       <SettingsRead query={groups} failureMessage='Failed to load permission groups'>
         {(list) => (
-          <SettingsList
-            title='Permission groups'
-            empty={
-              list.groups.length === 0
-                ? {
-                    title: 'No permission groups yet',
-                    description: 'Limit what a set of members can use',
-                  }
-                : filtered.length === 0
-                  ? { title: 'No matching groups' }
-                  : undefined
-            }
-          >
-            <ResourceList>
-              {filtered.map((group) => (
-                <ActivityRow
-                  key={group.id}
-                  title={group.name}
-                  detail={groupSummary(group)}
-                  textMetadata={group.isDefault ? 'Default' : undefined}
-                  onOpen={() => params.openGroup(group.id)}
-                />
-              ))}
-            </ResourceList>
-          </SettingsList>
+          <>
+            {defaultGroups.length > 0 && (
+              <SettingsList title='Organization default' empty='No default group yet'>
+                {defaultGroups.map(groupRow)}
+              </SettingsList>
+            )}
+            <SettingsList
+              title='Workspace groups'
+              empty={
+                list.groups.length === 0
+                  ? 'No permission groups yet'
+                  : query
+                    ? 'No matching workspace groups'
+                    : 'No workspace groups yet'
+              }
+            >
+              {workspaceGroups.map(groupRow)}
+            </SettingsList>
+          </>
         )}
       </SettingsRead>
       <CreateGroupModal

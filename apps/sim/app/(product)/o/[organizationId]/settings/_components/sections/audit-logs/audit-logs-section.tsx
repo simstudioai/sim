@@ -284,13 +284,13 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
       ) : (
         <SettingsList
           title='Audit events'
-          empty={{
-            title: scope.isUnresolved
+          empty={
+            scope.isUnresolved
               ? 'That workspace is not part of this organization'
-              : feed.debouncedSearch
+              : feed.debouncedSearch || feed.types.length > 0
                 ? 'No matching audit logs'
-                : 'No audit logs',
-          }}
+                : 'No audit logs in this time range'
+          }
         />
       )}
     </SectionStack>

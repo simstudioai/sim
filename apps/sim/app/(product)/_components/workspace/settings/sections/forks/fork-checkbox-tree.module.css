@@ -1,0 +1,38 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). Rows are a control tall, as a menu's and a
+ * table's are; each level indents by a checkbox and its gap, so a child's checkbox sits under its
+ * group's label. */
+.level {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-block-size: var(--size-control);
+  min-inline-size: 0;
+}
+
+.twistie {
+  flex: none;
+  inline-size: var(--size-control-sm);
+}
+
+.count {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.children {
+  min-inline-size: 0;
+  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
+}

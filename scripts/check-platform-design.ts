@@ -1351,7 +1351,7 @@ function checkJs(file: string, content: string) {
           report(
             'empty-in-surface',
             location(node),
-            'Render an empty list as SettingsList with `empty`, which puts EmptyState in place of the surface'
+            'Render a list of records as SettingsList, whose Section shows its `empty` line in place of rows'
           )
       }
       const role = handRole(node)

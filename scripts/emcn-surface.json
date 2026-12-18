@@ -10831,13 +10831,13 @@
         "root": "7e4a2f154c76"
       },
       "src/components/composer-input/composer-input.module.css": {
-        "composerInput": "d981e01456b7",
+        "composerInput": "98fdcee60883",
         "field": "ed3f8a8ee913",
         "hidden": "ab6df8d00e2c",
         "mark": "83e40e5bd10e",
-        "mirror": "4b1c5a3d68d4",
+        "mirror": "0f4ed316e2c3",
         "trigger": "5d8e0b56f3fd",
-        "viewport": "07c3e27fae53"
+        "viewport": "e3ba1a8be7e6"
       },
       "src/components/composer-input/suggestions.module.css": {
         "empty": "da0f244eefc9",
@@ -10877,7 +10877,7 @@
       "src/catalog/recipes.json": "f1c1c5de9a63",
       "src/catalog/recipes.module.css": "1aa56c17132a",
       "src/catalog/variants.json": "60a134c432b7",
-      "src/components/composer-input/composer-input.module.css": "b1a988f1766b",
+      "src/components/composer-input/composer-input.module.css": "239038ae5138",
       "src/components/composer-input/composer-input.tsx": "96ad08339f0b",
       "src/components/composer-input/marked-text.tsx": "2d644809b01f",
       "src/components/composer-input/suggestions.module.css": "42c3d79d3568",

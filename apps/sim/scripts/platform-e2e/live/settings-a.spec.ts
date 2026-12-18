@@ -233,8 +233,11 @@ test('recently deleted lists the seeded deleted chat, and says so when there is 
     { organizationId: organizationId(), role: 'admin' },
     async (person) => {
       await signIn(page, person.email, settings('/recently-deleted'))
-      await expect(page.getByRole('heading', { name: 'No deleted chats' })).toBeVisible()
-      await expect(page.getByRole('region', { name: 'Deleted chats' })).toHaveCount(0)
+      await expect(
+        page
+          .getByRole('region', { name: 'Deleted chats' })
+          .getByText('No deleted chats yet', { exact: true })
+      ).toBeVisible()
     }
   )
 })

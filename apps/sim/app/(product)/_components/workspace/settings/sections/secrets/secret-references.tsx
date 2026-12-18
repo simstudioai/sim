@@ -4,12 +4,8 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Icon } from '@sim/emcn/icon'
 import { FailureNotice } from '@sim/emcn/status'
 import { workspacePath } from '@/lib/navigation/paths'
-import {
-  Muted,
-  ResourceList,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
-import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
+import { Muted, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   customToolIdParam,
   FOCUS_BLOCK_PARAM,
@@ -88,36 +84,35 @@ export function SecretReferences({ workspaceId, secretName, shadowed }: SecretRe
   return (
     <SectionStack>
       {data.workflows.map((workflow) => (
-        <SettingsSection key={workflow.workflowId} title={workflow.workflowName}>
-          <ResourceList>
-            {workflow.blocks.map((block) => (
-              <ActivityRow
-                density='comfortable'
-                key={block.blockId}
-                leading={<Icon providerId={block.blockType} />}
-                title={block.blockName}
-                detail={block.field}
-                href={blockHref(workflow.workflowId, block.blockId)}
-              />
-            ))}
-          </ResourceList>
-        </SettingsSection>
+        <SettingsList key={workflow.workflowId} title={workflow.workflowName} empty='No blocks yet'>
+          {workflow.blocks.map((block) => (
+            <ActivityRow
+              key={block.blockId}
+              density='comfortable'
+              leading={<Icon providerId={block.blockType} />}
+              title={block.blockName}
+              detail={block.field}
+              href={blockHref(workflow.workflowId, block.blockId)}
+            />
+          ))}
+        </SettingsList>
       ))}
       {data.resources.length > 0 && (
-        <SettingsSection title='Custom tools and MCP servers'>
-          <ResourceList>
-            {data.resources.map((resource) => (
-              <ActivityRow
-                density='comfortable'
-                key={resourceKey(resource)}
-                leading={<Icon name={resource.kind === 'mcp-server' ? 'I126' : 'I127'} />}
-                title={resource.name}
-                detail={resource.field}
-                href={resourceHref(resource)}
-              />
-            ))}
-          </ResourceList>
-        </SettingsSection>
+        <SettingsList
+          title='Custom tools and MCP servers'
+          empty='No custom tools or MCP servers yet'
+        >
+          {data.resources.map((resource) => (
+            <ActivityRow
+              key={resourceKey(resource)}
+              density='comfortable'
+              leading={<Icon name={resource.kind === 'mcp-server' ? 'I126' : 'I127'} />}
+              title={resource.name}
+              detail={resource.field}
+              href={resourceHref(resource)}
+            />
+          ))}
+        </SettingsList>
       )}
       {data.truncated && <Muted>{TRUNCATED_NOTE}</Muted>}
     </SectionStack>

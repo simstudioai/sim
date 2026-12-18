@@ -1,32 +1,12 @@
-.tree {
-  display: grid;
-  gap: var(--gap-item);
-  min-inline-size: 0;
-}
-
-.branch {
-  display: grid;
-  gap: var(--gap-item);
-  min-inline-size: 0;
-}
-
-.branchHeader {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-item);
-  min-inline-size: 0;
-}
-
-.branchChildren {
-  display: grid;
-  gap: var(--gap-item);
-  min-inline-size: 0;
-  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
-}
-
 .group {
   display: grid;
   gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+
+/* Consecutive checkbox trees read as one list, row after row. */
+.kinds {
+  display: grid;
   min-inline-size: 0;
 }
 

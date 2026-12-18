@@ -150,14 +150,13 @@ export function ForkWorkspaceModal({
       )}
       {data && selection && availableKinds.length > 0 && (
         <FieldFrame label='Copy resources'>
-          <div className={styles.group}>
+          <div className={styles.kinds}>
             {availableKinds.map((kind) => (
               <CheckboxTree
                 key={kind.key}
                 nodes={[copyKindNode(kind.key, kind.label, data[kind.key], kind.key === 'files')]}
                 isSelected={(id) => selection[kind.key].has(id)}
                 onToggle={(ids, checked) => toggle(kind.key, ids, checked)}
-                groupActionLabel={(label) => `Copy all in ${label}`}
               />
             ))}
           </div>

@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { StatusTag } from '@sim/emcn/status'
+import { Menu } from '@sim/emcn/menu'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
@@ -16,11 +17,6 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
-import styles from '@/app/(product)/_components/workspace/settings/sections/byok/byok.module.css'
 import {
   PROVIDER_SECTIONS,
   PROVIDERS,
@@ -252,42 +248,44 @@ export function ByokProviderList({
         <Muted>No matching providers</Muted>
       ) : (
         visibleSections.map((section) => (
-          <SettingsSection key={section.label} title={section.label}>
+          <SettingsList key={section.label} title={section.label} empty='No providers yet'>
             {section.rows.map((provider) => {
               const keys = providerKeys(provider.id)
-              const inherited = inheritedProviderIds.has(provider.id)
-              return (
-                <SettingsRow
+              const states = [
+                inheritedProviderIds.has(provider.id) && 'Inherited from organization',
+                keys.length > 0 && plural(keys.length, 'key'),
+              ].filter((state): state is string => Boolean(state))
+              const textMetadata = states.length > 0 ? states.join(' · ') : undefined
+              return keys.length > 0 ? (
+                <ActivityRow
                   key={provider.id}
-                  label={provider.name}
-                  description={provider.description}
+                  density='comfortable'
                   leading={<BrandMark providerId={provider.id} icon={provider.icon} />}
-                >
-                  {(inherited || keys.length > 0 || canManage) && (
-                    <>
-                      {inherited && <StatusTag label='Inherited from organization' />}
-                      {keys.length === 0 ? (
-                        canManage && (
-                          <Button onClick={() => edit(provider)}>
-                            {isEndpoint(provider) ? 'Add endpoint' : 'Add key'}
-                          </Button>
-                        )
-                      ) : (
-                        <>
-                          <span className={styles.count} data-type='T043'>
-                            {plural(keys.length, 'key')}
-                          </span>
-                          <Button onClick={() => onOpenProvider(provider.id)}>
-                            {canManage ? 'Manage' : 'View'}
-                          </Button>
-                        </>
-                      )}
-                    </>
-                  )}
-                </SettingsRow>
+                  title={provider.name}
+                  detail={provider.description}
+                  textMetadata={textMetadata}
+                  onOpen={() => onOpenProvider(provider.id)}
+                />
+              ) : (
+                <ActivityRow
+                  key={provider.id}
+                  density='comfortable'
+                  readOnly
+                  leading={<BrandMark providerId={provider.id} icon={provider.icon} />}
+                  title={provider.name}
+                  detail={provider.description}
+                  textMetadata={textMetadata}
+                  actions={
+                    canManage ? (
+                      <Button onClick={() => edit(provider)}>
+                        {isEndpoint(provider) ? 'Add endpoint' : 'Add key'}
+                      </Button>
+                    ) : undefined
+                  }
+                />
               )
             })}
-          </SettingsSection>
+          </SettingsList>
         ))
       )}
       {dialogs}
@@ -336,29 +334,42 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
       </DetailHeader>
       <SettingsList
         title={endpoint ? 'Endpoint' : 'Keys'}
-        empty={
-          keys.length === 0 ? { title: endpoint ? 'No endpoint yet' : 'No keys yet' } : undefined
-        }
+        empty={endpoint ? 'No endpoint yet' : 'No keys yet'}
       >
-        {keys.map((key) => (
-          <SettingsRow
-            key={key.id}
-            label={key.name ?? (endpoint ? 'Unnamed endpoint' : 'Unnamed key')}
-            description={keyDescription(key)}
-          >
-            {canManage && (
-              <>
-                <Button
-                  variant='destructive'
-                  onClick={() => remove({ providerId: provider.id, keyId: key.id })}
-                >
-                  Delete
-                </Button>
-                <Button onClick={() => edit(provider, key)}>Update</Button>
-              </>
-            )}
-          </SettingsRow>
-        ))}
+        {keys.map((key) => {
+          const title = key.name ?? (endpoint ? 'Unnamed endpoint' : 'Unnamed key')
+          return canManage ? (
+            <ActivityRow
+              key={key.id}
+              density='comfortable'
+              title={title}
+              detail={keyDescription(key)}
+              onOpen={() => edit(provider, key)}
+              options={
+                <Menu
+                  label={endpoint ? 'Endpoint actions' : 'Key actions'}
+                  icon='I108'
+                  actions={[
+                    {
+                      id: 'delete',
+                      label: 'Delete',
+                      destructive: true,
+                      onSelect: () => remove({ providerId: provider.id, keyId: key.id }),
+                    },
+                  ]}
+                />
+              }
+            />
+          ) : (
+            <ActivityRow
+              key={key.id}
+              density='comfortable'
+              readOnly
+              title={title}
+              detail={keyDescription(key)}
+            />
+          )
+        })}
       </SettingsList>
       {dialogs}
     </SectionStack>

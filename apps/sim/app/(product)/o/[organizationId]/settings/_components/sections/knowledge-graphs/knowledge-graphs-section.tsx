@@ -1,16 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { Icon } from '@sim/emcn/icon'
-import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
 import { useKnowledgeGraphs } from '@/app/(product)/_lib/data/knowledge-graphs'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 
@@ -35,29 +33,31 @@ export default function KnowledgeGraphsSection({ organization }: SettingsSection
           onRetry={graphs.retry}
         />
       )}
-      <SettingsSection title='Your graphs'>
-        {graphs.status === 'success'
-          ? graphs.graphs.map((graph) => (
-              <SettingsRow
-                key={graph.key}
-                leading={<Icon name='I004' />}
-                label={graph.name}
-                description={graph.description}
-              >
-                {graph.active ? (
-                  <StatusTag label='Active' intent='success' />
-                ) : (
+      {graphs.status === 'success' && (
+        <SettingsList title='Your graphs' empty='No graphs yet'>
+          {graphs.graphs.map((graph) => (
+            <ActivityRow
+              key={graph.key}
+              density='comfortable'
+              readOnly
+              leading={<Icon name='I004' />}
+              title={graph.name}
+              detail={graph.description}
+              textMetadata={graph.active ? 'Active' : undefined}
+              actions={
+                graph.active ? undefined : (
                   <Button
                     disabled={graphs.selecting || creating}
                     onClick={() => graphs.makeActive(graph.id)}
                   >
                     Make active
                   </Button>
-                )}
-              </SettingsRow>
-            ))
-          : undefined}
-      </SettingsSection>
+                )
+              }
+            />
+          ))}
+        </SettingsList>
+      )}
       <Dialog
         open={creating}
         onOpenChange={setCreating}

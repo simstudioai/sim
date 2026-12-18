@@ -1,15 +1,17 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
-  SettingsSection,
+  SettingsSurface,
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
@@ -48,85 +50,95 @@ export function AssistantApps({ organizationId, search, data, policies }: Assist
   )
   if (!visible.length && !available.length) return null
   return (
-    <SettingsSection title='Assistant apps'>
-      {visible.map((option) => {
-        const service = getCredentialGroupProviderService(option.provider)
-        const accounts = (data.viewerAccounts ?? []).filter(
-          (account) => account.optionId === option.id
-        )
-        const source = assistantSearchSourceForProvider(
-          getCredentialGroupProviderId(option.provider)
-        )
-        const policy = policies?.find((entry) => entry.connectorType === source)
-        const ready =
-          group?.status === 'active' &&
-          option.status === 'active' &&
-          option.configurationStatus === 'ready' &&
-          providers.includes(option.provider) &&
-          data.availableProviders.includes(option.provider) &&
-          (!source || (policy?.approved === true && policy.available !== false))
-        return (
-          <SettingsRow
-            key={option.id}
-            label={service.name}
-            leading={<Icon providerId={option.provider} />}
-            description={
-              accounts.length
-                ? accounts.map((account) => account.displayName).join(', ')
-                : source && !policies
-                  ? undefined
-                  : ready
-                    ? 'No account connected'
-                    : 'Connections unavailable'
-            }
-          >
-            <AccountActions
-              organizationId={organizationId}
-              integrationName={service.name}
-              accounts={accounts}
-              onConnect={
-                accounts.length < CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT
-                  ? () => actions.connect(option.id)
-                  : undefined
+    <>
+      <SettingsList
+        title='Assistant apps'
+        empty={query ? 'No matching Assistant apps' : 'No Assistant apps yet'}
+      >
+        {visible.map((option) => {
+          const service = getCredentialGroupProviderService(option.provider)
+          const accounts = (data.viewerAccounts ?? []).filter(
+            (account) => account.optionId === option.id
+          )
+          const source = assistantSearchSourceForProvider(
+            getCredentialGroupProviderId(option.provider)
+          )
+          const policy = policies?.find((entry) => entry.connectorType === source)
+          const ready =
+            group?.status === 'active' &&
+            option.status === 'active' &&
+            option.configurationStatus === 'ready' &&
+            providers.includes(option.provider) &&
+            data.availableProviders.includes(option.provider) &&
+            (!source || (policy?.approved === true && policy.available !== false))
+          return (
+            <ActivityRow
+              key={option.id}
+              density='comfortable'
+              readOnly
+              leading={<Icon providerId={option.provider} />}
+              title={service.name}
+              detail={
+                accounts.length
+                  ? accounts.map((account) => account.displayName).join(', ')
+                  : source && !policies
+                    ? undefined
+                    : ready
+                      ? 'No account connected'
+                      : 'Connections unavailable'
               }
-              onReconnect={actions.reconnect}
-              connectionPending={actions.connectionPending}
-              connecting={actions.connectingOptionId === option.id}
-              connectionReady={ready}
-              reconnectAccountIds={ready ? accounts.map((account) => account.credentialId) : []}
-              permissionAccountIds={
-                data.assistantProviders.includes(option.provider)
-                  ? accounts.map((account) => account.credentialId)
-                  : []
+              actions={
+                <AccountActions
+                  organizationId={organizationId}
+                  integrationName={service.name}
+                  accounts={accounts}
+                  onConnect={
+                    accounts.length < CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT
+                      ? () => actions.connect(option.id)
+                      : undefined
+                  }
+                  onReconnect={actions.reconnect}
+                  connectionPending={actions.connectionPending}
+                  connecting={actions.connectingOptionId === option.id}
+                  connectionReady={ready}
+                  reconnectAccountIds={ready ? accounts.map((account) => account.credentialId) : []}
+                  permissionAccountIds={
+                    data.assistantProviders.includes(option.provider)
+                      ? accounts.map((account) => account.credentialId)
+                      : []
+                  }
+                />
               }
             />
-          </SettingsRow>
-        )
-      })}
+          )
+        })}
+      </SettingsList>
       {available.length > 0 && (
-        <SettingsRow
-          label='New Assistant app'
-          description='Approve an app members connect their own accounts to'
-        >
-          <Combobox
-            label='Add Assistant app'
-            labelHidden
-            searchLabel='Search apps'
-            placeholder='Add app'
-            value={null}
-            disabled={actions.adding}
-            options={available.map((provider) => ({
-              value: provider,
-              label: getCredentialGroupProviderService(provider).name,
-            }))}
-            onValueChange={(value) => {
-              const provider = available.find((candidate) => candidate === value)
-              if (provider && provider !== 'slack') actions.add(provider)
-            }}
-          />
-        </SettingsRow>
+        <SettingsSurface>
+          <SettingsRow
+            label='New Assistant app'
+            description='Approve an app members connect their own accounts to'
+          >
+            <Combobox
+              label='Add Assistant app'
+              labelHidden
+              searchLabel='Search apps'
+              placeholder='Add app'
+              value={null}
+              disabled={actions.adding}
+              options={available.map((provider) => ({
+                value: provider,
+                label: getCredentialGroupProviderService(provider).name,
+              }))}
+              onValueChange={(value) => {
+                const provider = available.find((candidate) => candidate === value)
+                if (provider && provider !== 'slack') actions.add(provider)
+              }}
+            />
+          </SettingsRow>
+        </SettingsSurface>
       )}
-    </SettingsSection>
+    </>
   )
 }
 

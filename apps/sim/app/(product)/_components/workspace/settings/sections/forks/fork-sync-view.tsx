@@ -1,11 +1,16 @@
 'use client'
 
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  FieldStack,
+  Muted,
+  RowStack,
+} from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
   SettingsSection,
@@ -47,7 +52,7 @@ function CopyKinds({
   controller: ForkSyncController
   byKind: ReadonlyMap<ForkCopyableUnmapped['kind'], ForkCopyableUnmapped[]>
 }) {
-  return COPYABLE_KIND_SECTIONS.map((section) => {
+  const trees = COPYABLE_KIND_SECTIONS.map((section) => {
     const candidates = byKind.get(section.kind)
     if (!candidates || candidates.length === 0) return null
     const node = copyKindNode(
@@ -72,11 +77,11 @@ function CopyKinds({
             checked
           )
         }
-        groupActionLabel={(label) => `Copy all in ${label}`}
         disabled={controller.submitting || !controller.comparisonReady}
       />
     )
   })
+  return <div className={styles.kinds}>{trees}</div>
 }
 
 /**
@@ -197,19 +202,17 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
         <SettingsList
           title='Deployed workflows'
           empty={
-            controller.workflowChanges.length + excludedRows.length > 0
-              ? undefined
-              : {
-                  title: pushing
-                    ? `No deployed workflows to push to ${controller.otherWorkspaceName}`
-                    : `No deployed workflows in ${controller.otherWorkspaceName} to pull`,
-                }
+            pushing
+              ? `No deployed workflows to push to ${controller.otherWorkspaceName}`
+              : `No deployed workflows in ${controller.otherWorkspaceName} to pull`
           }
         >
           {controller.workflowChanges.map((change) => (
-            <SettingsRow
+            <ActivityRow
               key={change.action === 'archive' ? change.targetWorkflowId : change.sourceWorkflowId}
-              label={
+              density='comfortable'
+              readOnly
+              title={
                 change.currentName === change.otherName
                   ? change.currentName
                   : `${change.currentName} → ${change.otherName}`
@@ -217,7 +220,13 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
             />
           ))}
           {excludedRows.map(({ name, note }, index) => (
-            <SettingsRow key={`excluded:${name}:${index}`} label={name} description={note} />
+            <ActivityRow
+              key={`excluded:${name}:${index}`}
+              density='comfortable'
+              readOnly
+              title={name}
+              detail={note}
+            />
           ))}
         </SettingsList>
       )}
@@ -249,31 +258,31 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
         </SettingsSection>
       )}
 
-      {controller.hasMapping && (
-        <SettingsList
-          title='Mappings'
-          empty={
-            controller.groups.length > 0
-              ? undefined
-              : { title: "This workspace's deployed workflows have no mappable references" }
-          }
-        >
-          <FieldStack>
-            {controller.groups.map((group) => {
-              const summary = controller.kindSummaries.find((item) => item.kind === group.kind)
-              if (!summary) return null
-              return (
-                <MappingKind
-                  key={group.kind}
-                  controller={controller}
-                  group={group}
-                  summary={summary}
-                />
-              )
-            })}
-          </FieldStack>
-        </SettingsList>
-      )}
+      {/* Each kind's mappings are fields, so they keep the settings card. */}
+      {controller.hasMapping &&
+        (controller.groups.length === 0 ? (
+          <SettingsList
+            title='Mappings'
+            empty="This workspace's deployed workflows have no mappable references"
+          />
+        ) : (
+          <SettingsSection title='Mappings'>
+            <FieldStack>
+              {controller.groups.map((group) => {
+                const summary = controller.kindSummaries.find((item) => item.kind === group.kind)
+                if (!summary) return null
+                return (
+                  <MappingKind
+                    key={group.kind}
+                    controller={controller}
+                    group={group}
+                    summary={summary}
+                  />
+                )
+              })}
+            </FieldStack>
+          </SettingsSection>
+        ))}
 
       {controller.triggerMappings.length > 0 && (
         <SettingsSection title={`Trigger URLs in ${controller.targetWorkspaceName}`}>
@@ -306,15 +315,15 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
       )}
 
       {controller.blockingRefs.length > 0 && (
-        <SettingsSection title='Blocking sync'>
-          {controller.droppableBlockerCount > 1 && (
-            <SettingsRow
-              label='Deleted references'
-              description='Accept losing every reference deleted in the source'
-            >
+        <SettingsList
+          title='Blocking sync'
+          empty='No blocking references yet'
+          actions={
+            controller.droppableBlockerCount > 1 ? (
               <Button onClick={controller.dropAllDeletedRefs}>Drop all deleted</Button>
-            </SettingsRow>
-          )}
+            ) : undefined
+          }
+        >
           {controller.blockingRefs.map((ref, index) => {
             const dropKey = `${ref.kind}:${ref.sourceId}`
             const uses = controller.blockingUsesByResource.get(dropKey) ?? 1
@@ -328,51 +337,56 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
             const droppable = forkSyncBlockerReasonFor(ref) === 'source-deleted'
             const ownsDrop = controller.firstBlockingRowForResource.get(dropKey) === index
             return (
-              <SettingsRow
+              <ActivityRow
                 key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                label={ref.blockLabel}
-                description={description}
-              >
-                {droppable &&
-                  (ownsDrop ? (
+                density='comfortable'
+                readOnly
+                title={ref.blockLabel}
+                detail={description}
+                textMetadata={droppable && !ownsDrop ? 'Same reference' : undefined}
+                actions={
+                  droppable && ownsDrop ? (
                     <Button
                       onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, true)}
                     >
                       {uses > 1 ? `Drop from ${uses} fields` : 'Drop'}
                     </Button>
-                  ) : (
-                    <Muted>same reference</Muted>
-                  ))}
-              </SettingsRow>
+                  ) : undefined
+                }
+              />
             )
           })}
-        </SettingsSection>
+        </SettingsList>
       )}
 
       {controller.dependentClears.length > 0 && (
-        <SettingsSection title='Will be cleared'>
-          {controller.dependentClears.map((ref, index) => {
-            const dropped = controller.droppedRefs.has(`${ref.kind}:${ref.sourceId}`)
-            return (
-              <SettingsRow
-                key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                label={ref.blockLabel}
-                description={`will lose ${ref.fieldLabel} in ${ref.workflowName}${dropped ? ' — dropped' : ''}`}
-              >
-                {dropped && (
-                  <Button
-                    onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
-                  >
-                    Undo
-                  </Button>
-                )}
-              </SettingsRow>
-            )
-          })}
-          <FieldStack>
-            <Muted>Re-pick these in the target after the sync</Muted>
-          </FieldStack>
-        </SettingsSection>
+        <RowStack>
+          <SettingsList title='Will be cleared' empty='No cleared references yet'>
+            {controller.dependentClears.map((ref, index) => {
+              const dropped = controller.droppedRefs.has(`${ref.kind}:${ref.sourceId}`)
+              return (
+                <ActivityRow
+                  key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
+                  density='comfortable'
+                  readOnly
+                  title={ref.blockLabel}
+                  detail={`will lose ${ref.fieldLabel} in ${ref.workflowName}`}
+                  textMetadata={dropped ? 'Dropped' : undefined}
+                  actions={
+                    dropped ? (
+                      <Button
+                        onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
+                      >
+                        Undo
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )
+            })}
+          </SettingsList>
+          <Muted>Re-pick these in the target after the sync</Muted>
+        </RowStack>
       )}
     </>
   )

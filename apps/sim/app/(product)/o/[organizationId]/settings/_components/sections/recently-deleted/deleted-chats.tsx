@@ -1,33 +1,27 @@
 'use client'
 
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
 import { useDeletedChats, useRestoreChat } from '@/app/(product)/_lib/data/recently-deleted'
 
-const TITLE = 'Deleted chats'
-
-interface DeletedChatRowProps {
+interface RestoreChatButtonProps {
   organizationId: string
-  chat: ReturnType<typeof useDeletedChats>['chats'][number]
+  chatId: string
 }
 
-function DeletedChatRow({ organizationId, chat }: DeletedChatRowProps) {
+/** Each chat restores on its own, so one pending restore never holds another's button. */
+function RestoreChatButton({ organizationId, chatId }: RestoreChatButtonProps) {
   const restore = useRestoreChat(organizationId)
   return (
-    <SettingsRow label={chat.name} description={chat.deleted} leading={<Icon name='I073' />}>
-      <Button disabled={restore.pending} onClick={() => restore.run(chat.id)}>
-        {restore.pending ? 'Restoring…' : 'Restore'}
-      </Button>
-    </SettingsRow>
+    <Button disabled={restore.pending} onClick={() => restore.run(chatId)}>
+      {restore.pending ? 'Restoring…' : 'Restore'}
+    </Button>
   )
 }
 
@@ -54,16 +48,23 @@ export function DeletedChats({ organizationId }: { organizationId: string }) {
           message={deleted.error ?? 'Failed to load deleted chats'}
           onRetry={deleted.retry}
         />
-      ) : deleted.status === 'pending' ? (
-        <SettingsSection title={TITLE} />
-      ) : deleted.chats.length === 0 ? (
-        <EmptyState title={deleted.hasAny ? 'No matching chats' : 'No deleted chats'} />
-      ) : (
-        <SettingsSection title={TITLE}>
+      ) : deleted.status === 'pending' ? null : (
+        <SettingsList
+          title='Deleted chats'
+          empty={deleted.hasAny ? 'No matching chats' : 'No deleted chats yet'}
+        >
           {deleted.chats.map((chat) => (
-            <DeletedChatRow key={chat.id} organizationId={organizationId} chat={chat} />
+            <ActivityRow
+              key={chat.id}
+              density='comfortable'
+              readOnly
+              leading={<Icon name='I073' />}
+              title={chat.name}
+              detail={chat.deleted}
+              actions={<RestoreChatButton organizationId={organizationId} chatId={chat.id} />}
+            />
           ))}
-        </SettingsSection>
+        </SettingsList>
       )}
     </SectionStack>
   )

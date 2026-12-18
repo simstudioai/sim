@@ -5,16 +5,13 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
   SettingsHeaderActions,
   SettingsPageHeader,
 } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ResourceList,
-  SectionStack,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type DataRetentionResponse,
   hoursToDisplayDays,
@@ -186,14 +183,15 @@ function RetentionPolicies({ data, workspaces, onOpen, onCreate }: RetentionPoli
   const taken = new Set(withOverrides)
   const hasFreeWorkspace = workspaceOptions.some((option) => !taken.has(option.value))
   return (
-    <SettingsSection title='Retention policies'>
+    <>
       <SettingsHeaderActions>
         <Button disabled={!hasFreeWorkspace} onClick={onCreate}>
           Add override
         </Button>
       </SettingsHeaderActions>
-      <ResourceList>
+      <SettingsList title='Retention policies' empty='No retention policies yet'>
         <ActivityRow
+          density='comfortable'
           title='Organization'
           detail={orgPolicySummary(snapshot)}
           textMetadata='Default'
@@ -202,13 +200,14 @@ function RetentionPolicies({ data, workspaces, onOpen, onCreate }: RetentionPoli
         {withOverrides.map((workspaceId) => (
           <ActivityRow
             key={workspaceId}
+            density='comfortable'
             title={workspaceName(workspaceId)}
             detail={overridePolicySummary(snapshot, workspaceId)}
             onOpen={() => onOpen(workspaceId)}
           />
         ))}
-      </ResourceList>
-    </SettingsSection>
+      </SettingsList>
+    </>
   )
 }
 

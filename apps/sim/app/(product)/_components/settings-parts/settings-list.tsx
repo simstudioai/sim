@@ -1,35 +1,33 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { EmptyState } from '@sim/emcn/empty-state'
-import styles from '@/app/(product)/_components/settings-parts/settings-parts.module.css'
-import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
-
-interface SettingsEmpty {
-  title: string
-  description?: string
-  /** A way forward, such as Clear search; none when the page's toolbar already creates. */
-  action?: ReactNode
-}
+import { Section } from '@sim/emcn/section'
+import { PageOverflow } from '@sim/emcn-platform/page-column'
 
 interface SettingsListProps {
   title: string
-  /** Set when the list has no rows: the section shows this empty state in place of its surface. */
-  empty?: SettingsEmpty
+  /** The line in place of the first row while there are none, such as `No forks yet`. */
+  empty: string
+  /** Quiet buttons on the title's line that act on the whole list, such as Drop all deleted. */
+  actions?: ReactNode
+  /** `ActivityRow`s: one that opens its record, or a read-only one holding the record's buttons. */
   children?: ReactNode
 }
 
 /**
- * A titled settings section whose rows may run out. With rows it is a `SettingsSection`; empty, the
- * `EmptyState` takes the surface's place under the same title, on the column's text edge. An
- * `EmptyState` never sits inside a surface.
+ * A titled list of records, as Connect lists them: a `Section` of `ActivityRow`s on the page's text
+ * edge, each row's hover reaching past it, with no card (decision of 2026-12-18). A setting (a
+ * switch, a select, a field) stays in a `SettingsSection`. Settings search reveals the list by its
+ * title.
  */
-export function SettingsList({ title, empty, children }: SettingsListProps) {
-  if (!empty) return <SettingsSection title={title}>{children}</SettingsSection>
+export function SettingsList({ title, empty, actions, children }: SettingsListProps) {
   return (
-    <section className={styles.listSection} aria-label={title} data-setting-label={title}>
-      <h2 data-type='T043'>{title}</h2>
-      <EmptyState title={empty.title} description={empty.description} action={empty.action} />
-    </section>
+    <div data-setting-label={title}>
+      <PageOverflow>
+        <Section label={title} size='default' empty={empty} actions={actions}>
+          {children}
+        </Section>
+      </PageOverflow>
+    </div>
   )
 }

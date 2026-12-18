@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
@@ -8,14 +9,11 @@ import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, SelectField, TextField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Menu } from '@sim/emcn/menu'
-import { StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   ORGANIZATION_API_KEY_SCOPE_OPTIONS,
   type OrganizationApiKey,
@@ -142,28 +140,21 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
       />
       <SettingsRead query={keys} failureMessage='Failed to load API keys'>
         {(data) => (
-          <SettingsList title='Keys' empty={data.length ? undefined : { title: 'No API keys yet' }}>
+          <SettingsList title='Keys' empty='No API keys yet'>
             {data.map((key) => (
-              <SettingsRow key={key.id} label={key.name} description={apiKeyCaption(key)}>
-                <>
-                  {key.scopes.map((scope) => (
-                    <StatusTag key={scope} label={organizationApiKeyScopeLabel(scope)} />
-                  ))}
-                  <Menu
-                    label='API key actions'
-                    icon='I108'
-                    align='end'
-                    actions={[
-                      {
-                        id: 'delete',
-                        label: 'Delete',
-                        destructive: true,
-                        onSelect: () => setDeleting(key),
-                      },
-                    ]}
-                  />
-                </>
-              </SettingsRow>
+              <ActivityRow
+                key={key.id}
+                density='comfortable'
+                readOnly
+                title={key.name}
+                detail={apiKeyCaption(key)}
+                textMetadata={key.scopes.map(organizationApiKeyScopeLabel).join(', ')}
+                actions={
+                  <Button variant='destructive' onClick={() => setDeleting(key)}>
+                    Delete
+                  </Button>
+                }
+              />
             ))}
           </SettingsList>
         )}

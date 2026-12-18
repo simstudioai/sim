@@ -10,7 +10,6 @@ import { SettingsList } from '@/app/(product)/_components/settings-parts/setting
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   DetailHeader,
-  ResourceList,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
@@ -54,32 +53,21 @@ function IdentityProviders({ providers, organizationId, onOpen }: IdentityProvid
   }
   return (
     <SectionStack>
-      <SettingsList
-        title='Identity providers'
-        empty={
-          providers.length === 0
-            ? {
-                title: 'No identity providers yet',
-                description: 'Connect a SAML or OIDC identity provider',
-              }
-            : undefined
-        }
-      >
-        <ResourceList>
-          {providers.map((provider) => {
-            const isMarkedPrimary =
-              provider.isPrimary && (providerCountByDomain.get(provider.domainKey) ?? 0) > 1
-            return (
-              <ActivityRow
-                key={provider.id}
-                title={provider.providerId}
-                detail={providerSummary(provider)}
-                textMetadata={isMarkedPrimary ? 'Primary' : undefined}
-                onOpen={() => onOpen(provider.providerId)}
-              />
-            )
-          })}
-        </ResourceList>
+      <SettingsList title='Identity providers' empty='No identity providers yet'>
+        {providers.map((provider) => {
+          const isMarkedPrimary =
+            provider.isPrimary && (providerCountByDomain.get(provider.domainKey) ?? 0) > 1
+          return (
+            <ActivityRow
+              key={provider.id}
+              density='comfortable'
+              title={provider.providerId}
+              detail={providerSummary(provider)}
+              textMetadata={isMarkedPrimary ? 'Primary' : undefined}
+              onOpen={() => onOpen(provider.providerId)}
+            />
+          )
+        })}
       </SettingsList>
       {providers.length > 0 && <RequireSso organizationId={organizationId} />}
     </SectionStack>

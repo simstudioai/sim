@@ -1,18 +1,15 @@
 'use client'
 
-import { Button } from '@sim/emcn/button'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Menu } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
-import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { toast } from '@/lib/toast/sink'
 import { ReviewModal } from '@/app/(product)/_components/access-requests/review-modal'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   REQUEST_STATUS_OPTIONS,
@@ -61,9 +58,7 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
           }
         />
       </ControlBar>
-      {list.searching || list.loading ? (
-        <SettingsSection title='Requests' />
-      ) : list.error ? (
+      {list.searching || list.loading ? null : list.error ? (
         <FailureNotice
           title='Unable to load requests'
           message={list.error.message}
@@ -72,33 +67,18 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
         />
       ) : (
         <SettingsList
-          title='Requests'
-          empty={
-            list.rows.length === 0
-              ? {
-                  title: emptyTitle(list.query, list.status, list.statusLabel),
-                  description: list.query
-                    ? undefined
-                    : list.status === 'pending'
-                      ? 'Requests that need your review will appear here'
-                      : list.status === 'all'
-                        ? 'Requests will appear here once someone sends one'
-                        : undefined,
-                }
-              : undefined
-          }
+          title={list.statusLabel ?? 'All requests'}
+          empty={emptyTitle(list.query, list.status, list.statusLabel)}
         >
           {list.rows.map((row) => (
-            <SettingsRow key={row.id} label={row.title} description={row.detail}>
-              <>
-                <StatusTag label={row.status.label} intent={row.status.intent} />
-                <Button
-                  onClick={() => void setParams({ 'request-id': row.id }, { history: 'push' })}
-                >
-                  Review
-                </Button>
-              </>
-            </SettingsRow>
+            <ActivityRow
+              key={row.id}
+              density='comfortable'
+              title={row.title}
+              detail={row.detail}
+              textMetadata={row.status.label}
+              onOpen={() => void setParams({ 'request-id': row.id }, { history: 'push' })}
+            />
           ))}
         </SettingsList>
       )}
@@ -119,7 +99,7 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
           onRetry={settings.retry}
         />
       ) : (
-        <SettingsSection title='Manage'>
+        <SettingsSection title='Policy'>
           <SwitchRow
             label='Allow requests'
             description={

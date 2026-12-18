@@ -264,12 +264,7 @@ function NetworkSection({ organizationId }: { organizationId: string }) {
             </SettingsSection>
           )
         }
-        return (
-          <SettingsList
-            title='Outbound IP addresses'
-            empty={{ title: NETWORK_EMPTY[network.mode] }}
-          />
-        )
+        return <SettingsList title='Outbound IP addresses' empty={NETWORK_EMPTY[network.mode]} />
       }}
     </SettingsRead>
   )
