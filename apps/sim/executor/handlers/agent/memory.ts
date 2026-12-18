@@ -53,6 +53,7 @@ import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import {
   copyNativeConversationMessage,
+  markConversationExecutionRecord,
   markConversationHistoryNotice,
   setEncryptedConversationMessage,
 } from '@/providers/conversation-metadata'
@@ -784,6 +785,10 @@ export class Memory {
         const sanitized = group.map((message) => this.sanitizeMessageForStorage(message))
         if (item.kind === 'exchange') markConversationExchangeGroup(sanitized)
         for (const message of sanitized) {
+          /** An exchange holds a user-role message only when it was stored as text. */
+          if (item.kind === 'exchange' && message.role === 'user') {
+            markConversationExecutionRecord(message)
+          }
           if (item.turnId) messageTurns.set(message, item.turnId)
           messageAppendKeys.set(message, item.appendKey)
         }

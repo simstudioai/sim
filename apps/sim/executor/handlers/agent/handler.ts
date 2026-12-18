@@ -124,6 +124,7 @@ import type {
 import { annotateDuplicateToolBindings } from '@/executor/utils/tool-binding-labels'
 import { executeProviderRequest } from '@/providers'
 import {
+  FILES_ONLY_MESSAGE,
   findUnreadableAttachment,
   formatAttachmentSizes,
   getProviderFileStrategy,
@@ -135,7 +136,10 @@ import {
 import {
   copyNativeConversationMessage,
   isConversationHistoryNotice,
+  isRuntimeHistoryMessage,
 } from '@/providers/conversation-metadata'
+import { promptUnansweredReplies } from '@/providers/conversation-turns'
+import { currentDateLine } from '@/providers/current-date'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import {
   canUseProviderLargeFilePath,
@@ -1752,6 +1756,20 @@ export class AgentBlockHandler implements BlockHandler {
       }
     }
 
+    /**
+     * Files travel on a user message, so a request without one gets an automatic one. Memory never
+     * keeps it, since nobody wrote it, so the replies to earlier ones get theirs back here.
+     */
+    if (
+      normalizeFileInput(inputs.files)?.length &&
+      !messages.some((m) => m.role === 'user' && !isRuntimeHistoryMessage(m))
+    ) {
+      const filesMessage: Message = { role: 'user', content: FILES_ONLY_MESSAGE }
+      promptUnansweredReplies(messages, 'assistant', filesMessage)
+      // A separate object, so that it alone counts as this turn's prompt.
+      messages.push({ ...filesMessage })
+    }
+
     // 7. Prefix system messages from inputs.messages at the start (runtime only)
     // These are the agent's configured system prompts
     if (systemMessages.length > 0) {
@@ -1765,7 +1783,7 @@ export class AgentBlockHandler implements BlockHandler {
 
     // 9. Tell the model today's date, which it otherwise takes to be its training cutoff
     if (messages.length > 0) {
-      appendToSystemMessage(messages, `\n\nCurrent date: ${new Date().toISOString().slice(0, 10)}.`)
+      appendToSystemMessage(messages, `\n\n${currentDateLine()}`)
     }
 
     const messagesWithFiles = this.attachFilesToLastUserMessage(

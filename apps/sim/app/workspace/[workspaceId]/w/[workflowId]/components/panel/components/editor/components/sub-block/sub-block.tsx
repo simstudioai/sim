@@ -175,6 +175,18 @@ const isFieldRequired = (config: SubBlockConfig, values?: Record<string, any>): 
   return evalCond(condition, values || {})
 }
 
+/** The flat sibling values a field's `required` and `missingWhen` are evaluated against. */
+const getRequiredValues = ({
+  isPreview,
+  subBlockValues,
+  dependencyContext,
+}: Pick<SubBlockProps, 'isPreview' | 'subBlockValues' | 'dependencyContext'>):
+  | Record<string, unknown>
+  | undefined => {
+  if (!isPreview && dependencyContext) return dependencyContext
+  return subBlockValues ? buildSubBlockValues(subBlockValues) : undefined
+}
+
 /**
  * Retrieves the preview value for a specific sub-block.
  *
@@ -257,7 +269,8 @@ const renderLabel = (
   if (config.type === 'switch') return null
   if (!config.title) return null
 
-  const required = isFieldRequired(config, requiredValues)
+  const required =
+    isFieldRequired(config, requiredValues) || config.missingWhen?.(requiredValues ?? {}) === true
   const showWand = wandState?.isWandEnabled && !wandState.isPreview && !wandState.disabled
   const showCanonicalToggle = !!canonicalToggle && !wandState?.isPreview
   const showCopy = copyState?.showCopyButton && !wandState?.isPreview
@@ -447,9 +460,17 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
     prevProps.canonicalToggle?.mode === nextProps.canonicalToggle?.mode &&
     prevProps.canonicalToggle?.disabled === nextProps.canonicalToggle?.disabled
 
+  /** A sibling's value can change whether the label marks this field as missing. */
+  const { missingWhen } = nextProps.config
+  const missingEqual =
+    !missingWhen ||
+    missingWhen(getRequiredValues(prevProps) ?? {}) ===
+      missingWhen(getRequiredValues(nextProps) ?? {})
+
   return (
     prevProps.blockId === nextProps.blockId &&
     configEqual &&
+    missingEqual &&
     prevProps.isPreview === nextProps.isPreview &&
     valueEqual &&
     prevProps.disabled === nextProps.disabled &&
@@ -628,12 +649,7 @@ function SubBlockComponent({
     | null
     | undefined
 
-  const requiredValues =
-    !isPreview && dependencyContext
-      ? dependencyContext
-      : subBlockValues
-        ? buildSubBlockValues(subBlockValues)
-        : undefined
+  const requiredValues = getRequiredValues({ isPreview, subBlockValues, dependencyContext })
   const contextValues = dependencyContext ?? (isPreview ? subBlockValues : undefined)
 
   const { finalDisabled: gatedDisabled } = useDependsOnGate(blockId, config, {

@@ -1,4 +1,5 @@
 import { truncate } from '@sim/utils/string'
+import { markConversationExecutionRecord } from '@/providers/conversation-metadata'
 import type { Message } from '@/providers/types'
 
 /** Bounded model context for exchanges that cannot be replayed as protocol tool messages. */
@@ -47,11 +48,13 @@ export function renderConversationExecutionRecord(
     ...(shortened ? { notice: 'execution record shortened' } : {}),
   })
   const suffix = truncate('… [execution record shortened]', maxCharacters, '')
-  return {
+  const message: Message = {
     role: 'user',
     content:
       record.length > maxCharacters
         ? truncate(record, Math.max(0, maxCharacters - suffix.length), suffix)
         : record,
   }
+  markConversationExecutionRecord(message)
+  return message
 }
