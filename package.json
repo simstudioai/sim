@@ -45,6 +45,8 @@
     "check:workflow-sdk-embedded-text": "bun run packages/workflow-sdk/scripts/generate-embedded-text.ts --check",
     "generate:v2-route-table": "bun run scripts/generate-v2-route-table.ts",
     "check:v2-route-table": "bun run scripts/generate-v2-route-table.ts --check",
+    "generate:route-families": "bun run scripts/generate-route-families.ts",
+    "check:route-families": "bun run scripts/generate-route-families.ts --check",
     "check:canonical-index": "bun run scripts/check-canonical-index-surface.ts",
     "check:crontab": "bun run scripts/check-crontab.ts",
     "check:api-validation:strict": "bun run scripts/check-api-validation-contracts.ts --check --enforce-boundary-baseline",

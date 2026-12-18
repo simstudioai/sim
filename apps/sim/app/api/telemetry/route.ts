@@ -2,10 +2,11 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateRandomHex } from '@sim/utils/random'
 import { type NextRequest, NextResponse } from 'next/server'
-import { telemetryContract } from '@/lib/api/contracts/telemetry'
+import { type TelemetryEvent, telemetryContract } from '@/lib/api/contracts/telemetry'
 import { parseRequest } from '@/lib/api/server'
 import { isProd } from '@/lib/core/config/env-flags'
 import { enforceIpRateLimit } from '@/lib/core/rate-limiter'
+import { redactIdentifiers, redactSensitiveValues } from '@/lib/core/security/redaction'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { isTelemetryDisabled, normalizeOtlpTracesUrl } from '@/lib/monitoring/otlp'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
@@ -31,40 +32,64 @@ function safeStringValue(value: unknown): string {
 }
 
 /**
- * Creates a safe attribute object for OpenTelemetry
+ * The event fields forwarded as span attributes. Anything else a browser sends is dropped: older
+ * clients sent raw page paths (`url`), and the route is unauthenticated.
  */
+const FORWARDED_FIELDS = [
+  'category',
+  'action',
+  'label',
+  'route',
+  'durationMs',
+  'value',
+  'message',
+] as const
+
+/** Longest attribute value forwarded; error messages are the only long field. */
+const MAX_ATTRIBUTE_CHARS = 1024
+
 function createSafeAttributes(
-  data: Record<string, unknown>
+  event: TelemetryEvent
 ): Array<{ key: string; value: { stringValue: string } }> {
-  if (!data || typeof data !== 'object') {
-    return []
-  }
-
-  const attributes: Array<{ key: string; value: { stringValue: string } }> = []
-
-  Object.entries(data).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && key) {
-      attributes.push({
-        key,
-        value: { stringValue: safeStringValue(value) },
-      })
-    }
+  return FORWARDED_FIELDS.flatMap((key) => {
+    const value = event[key]
+    if (value === undefined || value === null) return []
+    // Cut before redacting so a huge message costs no more than a short one; error text can
+    // name pages, resources and people, so only its shape is reported.
+    const text = safeStringValue(value).slice(0, MAX_ATTRIBUTE_CHARS)
+    const safeText =
+      key === 'message'
+        ? redactIdentifiers(redactSensitiveValues(text)).slice(0, MAX_ATTRIBUTE_CHARS)
+        : text
+    return [{ key, value: { stringValue: safeText } }]
   })
+}
 
-  return attributes
+/** The span for one event; a timed event's span lasts its `durationMs` and ends now. */
+function toSpan(event: TelemetryEvent, nowNanos: number) {
+  const name = [`${event.category}.${event.action}`, event.label, event.route]
+    .filter(Boolean)
+    .join(' ')
+  const durationNanos = Math.round((event.durationMs ?? 1) * 1_000_000)
+  return {
+    traceId: generateRandomHex(32),
+    spanId: generateRandomHex(16),
+    name,
+    kind: 1,
+    startTimeUnixNano: nowNanos - durationNanos,
+    endTimeUnixNano: nowNanos,
+    attributes: createSafeAttributes(event),
+  }
 }
 
 /**
- * Forwards a browser telemetry event as one span, and not at all when the operator turned telemetry
- * off. Browser events are unauthenticated input, so they never travel with the operator's
- * collector credentials: they go to `TELEMETRY_ENDPOINT` or the configured anonymous collector.
+ * Forwards browser telemetry events as one span each, in one request, and not at all when the
+ * operator turned telemetry off. Browser events are unauthenticated input, so they never travel with
+ * the operator's collector credentials: they go to `TELEMETRY_ENDPOINT` or the configured anonymous
+ * collector. The span's name and duration carry what an anonymizing collector keeps.
  */
-async function forwardToCollector(data: Record<string, unknown>): Promise<boolean> {
-  if (!data || typeof data !== 'object') {
-    logger.error('Invalid telemetry data format')
-    return false
-  }
-  if (isTelemetryDisabled()) return false
+async function forwardToCollector(events: TelemetryEvent[]): Promise<boolean> {
+  if (events.length === 0 || isTelemetryDisabled()) return false
 
   // TELEMETRY_ENDPOINT has always been the relay's full destination URL, so it is posted to as-is.
   const endpoint =
@@ -72,9 +97,7 @@ async function forwardToCollector(data: Record<string, unknown>): Promise<boolea
   const timeout = DEFAULT_TIMEOUT
 
   try {
-    const timestamp = Date.now() * 1000000
-
-    const safeAttrs = createSafeAttributes(data)
+    const nowNanos = Date.now() * 1000000
 
     const serviceAttrs = [
       { key: TraceAttr.ServiceName, value: { stringValue: 'sim-studio' } },
@@ -88,9 +111,6 @@ async function forwardToCollector(data: Record<string, unknown>): Promise<boolea
       },
     ]
 
-    const spanName =
-      data.category && data.action ? `${data.category}.${data.action}` : 'telemetry.event'
-
     const payload = {
       resourceSpans: [
         {
@@ -99,17 +119,7 @@ async function forwardToCollector(data: Record<string, unknown>): Promise<boolea
           },
           scopeSpans: [
             {
-              spans: [
-                {
-                  traceId: generateRandomHex(32),
-                  spanId: generateRandomHex(16),
-                  name: spanName,
-                  kind: 1,
-                  startTimeUnixNano: timestamp,
-                  endTimeUnixNano: timestamp + 1000000,
-                  attributes: safeAttrs,
-                },
-              ],
+              spans: events.map((event) => toSpan(event, nowNanos)),
             },
           ],
         },
@@ -173,7 +183,8 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     const parsed = await parseRequest(telemetryContract, req, {})
     if (!parsed.success) return parsed.response
 
-    const forwarded = await forwardToCollector(parsed.data.body)
+    const { body } = parsed.data
+    const forwarded = await forwardToCollector(body.category === 'batch' ? body.events : [body])
 
     return NextResponse.json({
       success: true,
