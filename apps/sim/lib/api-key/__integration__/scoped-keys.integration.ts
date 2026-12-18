@@ -1278,6 +1278,34 @@ describe('personal API key scopes in PostgreSQL', () => {
       }
     })
 
+    it('lets a group that names the person allow General API keys the default group withholds', async () => {
+      await seedGroup({ isDefault: true, config: { hideApiKeysTab: true } })
+      /** A workspace group governing every member there names no one. */
+      await seedGroup({ workspaces: [workspaceId] })
+      expect((await list()).availableScopes).toEqual([])
+      expect((await create(['api:write'])).status).toBe(403)
+      /** Neither does a group that names someone else, or one that withholds API keys too. */
+      await seedGroup({ members: [colleagueId] })
+      await seedGroup({ members: [userId], config: { hideApiKeysTab: true } })
+      /** Nor one that withholds using personal keys, or one in another organization. */
+      await seedGroup({ members: [userId], config: { disablePersonalApiKeys: true } })
+      await seedGroup({ organization: otherOrganizationId, members: [userId] })
+      expect((await list()).availableScopes).toEqual([])
+
+      /** A group that targets no workspace still grants its named members, as the docs suggest. */
+      const builders = await seedGroup({ members: [userId] })
+      expect((await list()).availableScopes).toEqual(['api:read', 'api:write'])
+      expect((await create(['api:write'])).status).toBe(200)
+      /** Search still follows its own grant, which no group here gives. */
+      expect((await create(['search:read'])).status).toBe(403)
+
+      await db
+        .delete(permissionGroupMember)
+        .where(eq(permissionGroupMember.permissionGroupId, builders))
+      expect((await list()).availableScopes).toEqual([])
+      expect((await create(['api:write'])).status).toBe(403)
+    })
+
     it('rejects an empty, repeated or unknown scope list', async () => {
       for (const scopes of [[], ['api:read', 'api:read'], ['api:admin']])
         expect((await create(scopes as PersonalApiKeyScope[])).status).toBe(400)

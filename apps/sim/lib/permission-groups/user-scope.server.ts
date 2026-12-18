@@ -12,14 +12,14 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
  * that may or may not name a workspace.
  *
  * A workspace-scoped action is governed by the group targeting that workspace.
- * A user-global one — a personal API key, a CLI login with no workspace — falls
+ * A user-global one — a CLI login with no workspace, an OAuth grant — falls
  * back to the organization's default group rather than going ungoverned, which
- * would leave the narrower scope as the unguarded one.
+ * would leave the narrower scope as the unguarded one. Not for creating a
+ * personal API key, which also counts groups naming the person: use
+ * `personalKeyScopesRefusal`.
  *
- * Shared so that fallback cannot drift between the surfaces that mint the same
- * credential: `/api/users/me/api-keys`, `/api/cli/auth/approve`. It restates no
- * capability of its own — each caller names the one it enforces, and carries
- * the `permission-group-enforced:` annotation for it.
+ * It restates no capability of its own — each caller names the one it
+ * enforces, and carries the `permission-group-enforced:` annotation for it.
  *
  * Not in `capability-assertions.ts` on purpose: reading the caller's
  * organization membership reaches the billing graph, and that module is a

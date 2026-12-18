@@ -4,7 +4,7 @@ import { and, eq, notLike } from 'drizzle-orm'
 import { DELEGATION_KEY_NAME_PREFIX } from '@/lib/api-key/reserved-names'
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
-import { resolveSearchApiAccess } from '@/lib/permission-groups/resolve.server'
+import { resolvePersonalKeyAccess } from '@/lib/permission-groups/resolve.server'
 
 /**
  * Whether a person whose group withholds API keys still has personal keys to manage: one they hold,
@@ -27,6 +27,6 @@ export async function managesOwnPersonalKeys(
     .limit(1)
   if (held) return true
   if (!(await readOrganizationRole(userId, organizationId))) return false
-  const { config, granted } = await resolveSearchApiAccess(userId, organizationId)
-  return granted && !capabilityDeniedBy('knowledge.use', config)
+  const { config, searchApiGranted } = await resolvePersonalKeyAccess(userId, organizationId)
+  return searchApiGranted && !capabilityDeniedBy('knowledge.use', config)
 }

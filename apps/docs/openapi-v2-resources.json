@@ -26912,7 +26912,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -27544,7 +27544,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -28083,7 +28083,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -34978,7 +34978,7 @@
                   },
                   "hideApiKeysTab": {
                     "type": "boolean",
-                    "description": "Prevent members from viewing, creating, or revoking workspace API keys."
+                    "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys."
                   },
                   "hideInboxTab": {
                     "type": "boolean",

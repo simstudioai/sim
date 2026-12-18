@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
 import { approveCliAuthContract } from '@/lib/api/contracts'
 import { parseRequest } from '@/lib/api/server'
+import { generalPersonalKeyRefusal } from '@/lib/api-key/application/personal-key-scopes'
 import { getSession } from '@/lib/auth'
 import { createApproval } from '@/lib/cli-auth/approval-store'
 import { enforceUserRateLimit } from '@/lib/core/rate-limiter'
@@ -137,10 +138,13 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
      * group withholds.
      *
      * Scoped to the key being minted: a bound key belongs to `workspaceId`, so
-     * the workspace group governs it, while a personal key is user-global and
-     * falls back to the organization's default group.
+     * the workspace group governs it, while a personal key is refused exactly as
+     * `/api/users/me/api-keys` refuses it.
      */
-    if (await isCapabilityWithheldForUser(session.user.id, 'api_keys.manage', mintWorkspaceId)) {
+    const mintWithheld = mintWorkspaceId
+      ? await isCapabilityWithheldForUser(session.user.id, 'api_keys.manage', mintWorkspaceId)
+      : (await generalPersonalKeyRefusal(session.user.id, access)) !== null
+    if (mintWithheld) {
       logger.warn('CLI key mint blocked by permission group', {
         userId: session.user.id,
         workspaceId: mintWorkspaceId ?? null,
