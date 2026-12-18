@@ -102,7 +102,21 @@ export function presentRecording(row: Recording) {
   }
 }
 
+/** Why the owner's summary failed, among the reasons the owner can have fixed. */
+function summaryFailureOf({
+  isOwner,
+  status,
+  statusReason,
+}: Pick<Awaited<ReturnType<typeof getMeeting>>, 'isOwner' | 'status' | 'statusReason'>) {
+  if (!isOwner || status !== 'failed') return null
+  if (statusReason === ('usage_limit' satisfies SummaryFailure)) return 'out_of_usage' as const
+  if (statusReason === ('model_unavailable' satisfies SummaryFailure))
+    return 'model_unavailable' as const
+  return null
+}
+
 export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
+  const summaryFailure = summaryFailureOf(row)
   return {
     meeting: {
       id: row.id,
@@ -114,10 +128,8 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       owner: { id: row.ownerUserId, name: row.ownerName },
       isOwner: row.isOwner,
       summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
-      outOfUsage:
-        row.isOwner &&
-        row.status === 'failed' &&
-        row.statusReason === ('usage_limit' satisfies SummaryFailure),
+      summaryFailure,
+      outOfUsage: summaryFailure === 'out_of_usage',
       importSource: row.importSource,
       notes: row.notes,
       calendarEvent: row.calendarEvent,

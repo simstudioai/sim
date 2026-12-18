@@ -53,7 +53,12 @@ interface TranscriptProps {
   heard: LiveTranscript
 }
 
-const MEETING = { id: 'meeting-1', title: 'Design review', status: 'recording' }
+const MEETING = {
+  id: 'meeting-1',
+  title: 'Design review',
+  status: 'recording',
+  transcriptUnavailable: null,
+}
 const RECORDING = {
   organizationId: 'org-1',
   meetingId: MEETING.id,
@@ -148,6 +153,19 @@ describe("a meeting's window", () => {
     await press('Transcript')
     expect(transcript()).not.toBeNull()
     expect(transcript()?.dataset.line).toBeUndefined()
+  })
+
+  it('opens the transcript from the recording controls when Ask is off', async () => {
+    organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue({
+      mothershipAvailable: false,
+      searchAccess: { memberScoped: true },
+    })
+    await render()
+    expect(button('Ask')).toBeUndefined()
+    await press('Transcript')
+    expect(transcript()).not.toBeNull()
+    await press('Transcript')
+    expect(transcript()).toBeNull()
   })
 
   it('shows the line an answer cites', async () => {

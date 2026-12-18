@@ -5,18 +5,27 @@ import type { Point, Size } from 'electron'
 import { app, BrowserWindow, screen, session } from 'electron'
 import { attachLocalPageProtocol, localPageUrl } from '@/main/local-pages'
 import { attachShellTheme } from '@/main/shell-theme'
-import { isShellWindowSender } from '@/main/shell-window'
+import {
+  CARD_WINDOW_DRAWS_SHADOW,
+  cardWindowOptions,
+  isShellWindowSender,
+  passClicksAroundCard,
+} from '@/main/shell-window'
 import { fitBoundsToWorkArea } from '@/main/window'
 import { createSecureWebPreferences } from '@/main/window-preferences'
 import type { PillCommand, PillView } from '@/shared/meeting-pill'
+import { CARD_SHADOW_ROOM } from '@/shared/shell'
 
 const logger = createLogger('MeetingPill')
 
 const PARTITION = 'meeting-pill'
 const PAGE_URL = localPageUrl('meeting-pill.html')
-/** How far from the corner it first appears. */
-const MARGIN = 16
-const MAX_SIZE: Size = { width: 480, height: 320 }
+/** How far from the corner it first appears; a window with room for the pill's shadow has it already. */
+const MARGIN = CARD_WINDOW_DRAWS_SHADOW ? 0 : 16
+const MAX_SIZE: Size = {
+  width: 480 + 2 * CARD_SHADOW_ROOM.side,
+  height: 320 + CARD_SHADOW_ROOM.top + CARD_SHADOW_ROOM.bottom,
+}
 
 const COMMANDS: Record<PillCommand, true> = {
   pause: true,
@@ -74,6 +83,7 @@ export class MeetingPill {
       type: 'panel',
       frame: false,
       transparent: true,
+      ...cardWindowOptions(),
       resizable: false,
       minimizable: false,
       maximizable: false,
@@ -96,6 +106,7 @@ export class MeetingPill {
       skipTransformProcessType: true,
     })
     attachShellTheme(win)
+    passClicksAroundCard(win, PAGE_URL)
     const place = () => this.place()
     screen.on('display-removed', place)
     screen.on('display-metrics-changed', place)

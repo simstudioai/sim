@@ -67,17 +67,30 @@ const trigger = vi.hoisted(() => ({
       }
     | undefined,
 }))
-const { model, dispatch, outbox, flags, usage, detached } = vi.hoisted(() => {
+const { model, dispatch, listRuns, outbox, flags, usage, detached } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
   return {
     model: vi.fn(),
     dispatch: vi.fn(),
+    listRuns: vi.fn(),
     outbox: { failAfterEnqueue: false },
     flags: { included: false as boolean | null, triggerDev: true },
     usage: vi.fn(),
     detached: [] as Promise<void>[],
   }
 })
+
+/** The time a start waits passes for the summary requests rather than for the test. */
+vi.mock('@sim/utils/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sim/utils/helpers')>()),
+  sleep: async (ms: number) => {
+    await db
+      .update(outboxEvent)
+      .set({ availableAt: sql`${outboxEvent.availableAt} - make_interval(secs => ${ms / 1000})` })
+      .where(eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT))
+  },
+}))
 
 vi.mock('@/lib/core/utils/background', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/utils/background')>()
@@ -107,6 +120,7 @@ vi.mock('@trigger.dev/sdk', async (importOriginal) => {
   return {
     ...actual,
     tasks: { ...actual.tasks, trigger: dispatch },
+    runs: { ...actual.runs, list: listRuns },
     task: (definition: typeof trigger.definition) => {
       trigger.definition = definition
       return definition
@@ -118,7 +132,20 @@ vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
   checkAttributedUsageLimits: usage,
 }))
 vi.mock('@/providers', () => ({ executeProviderRequest: model }))
-vi.mock('@/lib/core/config/api-keys', () => ({ getRotatingApiKey: () => 'fixture-key' }))
+/** Whether the organization's own key answers, as the key lookup would say. */
+const ownKey = vi.hoisted(() => ({ isBYOK: false }))
+vi.mock('@/lib/api-key/byok', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api-key/byok')>()
+  return {
+    ...actual,
+    getApiKeyWithBYOK: async (...args: Parameters<typeof actual.getApiKeyWithBYOK>) =>
+      ownKey.isBYOK ? { apiKey: 'own', isBYOK: true } : actual.getApiKeyWithBYOK(...args),
+  }
+})
+vi.mock('@/lib/core/config/api-keys', () => ({
+  getRotatingApiKey: () => 'fixture-key',
+  hasRotatingApiKey: () => true,
+}))
 vi.mock('@/lib/core/outbox/service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/outbox/service')>()
   return {
@@ -290,6 +317,7 @@ beforeEach(async () => {
   owner = await addMember(organizationId, 'owner')
   model.mockReset()
   dispatch.mockReset()
+  listRuns.mockReset().mockResolvedValue({ data: [] })
   outbox.failAfterEnqueue = false
   flags.included = false
   flags.triggerDev = true
@@ -488,6 +516,24 @@ describe('writing a summary', () => {
     expect(usage.metadata).toEqual({ inputTokens: 100, outputTokens: 20 })
   })
 
+  it.each([
+    ['', false],
+    [' even where meetings are included', true],
+  ])('charges nothing for a summary written on the organization key%s', async (_, included) => {
+    const id = await stopped()
+    flags.included = included
+    ownKey.isBYOK = true
+    try {
+      answers(draft())
+      await run(id)
+    } finally {
+      ownKey.isBYOK = false
+    }
+    expect(requestOf(0).apiKey).toBe('own')
+    const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
+    expect(usage).toMatchObject({ category: 'model_unbilled', cost: '0', source: 'meeting' })
+  })
+
   it('tries again rather than charge an organization whose plan could not be read', async () => {
     const id = await stopped()
     flags.included = null
@@ -510,8 +556,8 @@ describe('writing a summary', () => {
       principal: as(owner),
       input: { organizationId, meetingId: id },
     })
-    expect(presentMeeting(seen).meeting.outOfUsage).toBe(true)
-    expect(presentMeeting({ ...seen, isOwner: false }).meeting.outOfUsage).toBe(false)
+    expect(presentMeeting(seen).meeting.summaryFailure).toBe('out_of_usage')
+    expect(presentMeeting({ ...seen, isOwner: false }).meeting.summaryFailure).toBeNull()
   })
 
   it('charges once for a run that is repeated, and again once there is more to summarize', async () => {
@@ -580,23 +626,6 @@ describe('writing a summary', () => {
     expect(spoken.children.map(({ children }) => toText(children[0]))).toEqual(openers)
     for (const { children: step } of steps.children)
       expect(step.map(({ type }) => type)).toEqual(['paragraph'])
-  })
-
-  it('stops reading a transcript at the line that would make it too long', async () => {
-    const id = await stopped()
-    await db.insert(meetingSegment).values(
-      Array.from({ length: 400 }, (_, index) => ({
-        meetingId: id,
-        ...line(100 + index, { text: 'word '.repeat(700) }),
-      }))
-    )
-    model.mockImplementation(async () => answer(draft()))
-
-    await run(id)
-
-    const read = model.mock.calls.map(([, { messages }]) => messages[0].content).join('')
-    expect(read).toContain('[400]')
-    expect(read).not.toContain('[460]')
   })
 
   it('keeps the transcript inside a block that the transcript cannot close', async () => {
@@ -1101,6 +1130,14 @@ describe('a summary that fails', () => {
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_failed' })
   })
 
+  it('fails at once, without trying again, when the provider refuses its key', async () => {
+    const id = await stopped()
+    model.mockRejectedValueOnce(Object.assign(new Error('invalid x-api-key'), { status: 401 }))
+    await run(id)
+    expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_unavailable' })
+    expect(model).toHaveBeenCalledTimes(1)
+  })
+
   it('fails when the model is down', async () => {
     const id = await stopped()
     model.mockRejectedValueOnce(new Error('overloaded'))
@@ -1121,6 +1158,18 @@ describe('starting a summary', () => {
     outbox.failAfterEnqueue = false
     await stop(id)
     expect(await requests(id)).toHaveLength(1)
+  })
+
+  it('gives notes typed right before Stop time to save before it starts', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    const stoppedAt = Date.now()
+    await stop(id)
+    const [request] = await requests(id)
+    expect(request.availableAt.getTime() - stoppedAt).toBeGreaterThan(5_000)
+    expect(await deliver(request.id)).toBe('pending')
+    await startsFinished()
+    expect(dispatch).toHaveBeenCalledTimes(1)
   })
 
   it('starts it once, however the stop and the outbox race', async () => {
@@ -1158,6 +1207,32 @@ describe('starting a summary', () => {
     await deliver(request.id)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'never_finished' })
     expect((await requests(id))[0].status).toBe('completed')
+  })
+
+  it('waits for a run that has not finished, without using up an attempt', async () => {
+    const id = await stopped()
+    const [request] = await requests(id)
+    expect(dispatch.mock.calls[0][2]).toMatchObject({
+      tags: [`summaryRequest:${request.id}`],
+      ttl: '30m',
+    })
+    listRuns.mockResolvedValue({ data: [{ id: 'run_queued', status: 'QUEUED' }] })
+    await makeDue(request.id, request.maxAttempts - 1)
+    await deliver(request.id)
+    expect(listRuns).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tag: `summaryRequest:${request.id}` })
+    )
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect((await state(id)).status).toBe('processing')
+    expect((await requests(id))[0]).toMatchObject({
+      status: 'pending',
+      attempts: request.maxAttempts - 1,
+    })
+
+    listRuns.mockResolvedValue({ data: [] })
+    await makeDue(request.id, 1)
+    await deliver(request.id)
+    expect(dispatch).toHaveBeenCalledTimes(2)
   })
 
   it('drops a request whose ending has passed, without starting or failing the next one', async () => {

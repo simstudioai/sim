@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Avatar, Chip, ChipLink, ChipSwitch, OverflowText, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import Link from 'next/link'
@@ -8,8 +8,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
-import { isDesktopApp } from '@/lib/desktop'
-import { getMeetingRecorder } from '@/lib/desktop/meetings'
+import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MEETING_COLUMNS, MEETING_VIEWS } from '@/app/o/[organizationId]/meetings/columns'
 import { copyMeetingLink } from '@/app/o/[organizationId]/meetings/copy-meeting-link'
@@ -18,6 +17,7 @@ import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]
 import { MeetingContextMenu } from '@/app/o/[organizationId]/meetings/meeting-context-menu'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { MeetingsEmptyGraphic } from '@/app/o/[organizationId]/meetings/meetings-empty-graphic'
+import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
 import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
@@ -67,29 +67,26 @@ function MeetingsEmpty({ view, recordBlocked, onRecord }: MeetingsEmptyProps) {
   if (view === 'deleted') return <EmptyState graphic={graphic} title='No deleted meetings' />
   if (view === 'shared')
     return <EmptyState graphic={graphic} title='Meetings people share with you will appear here' />
-  return getMeetingRecorder() ? (
+  const noRecorder = getMeetingRecorder() ? null : explainNoRecorder()
+  let action: ReactNode
+  if (recordBlocked === undefined && !noRecorder)
+    action = (
+      <Chip variant='primary' onClick={onRecord}>
+        Record
+      </Chip>
+    )
+  else if (recordBlocked === undefined && noRecorder === 'browser')
+    action = (
+      <ChipLink variant='primary' href='/api/desktop/update/download' prefetch={false}>
+        Download Sim Desktop
+      </ChipLink>
+    )
+  return (
     <EmptyState
       graphic={graphic}
       title='Your meetings will appear here'
-      description={recordBlocked}
-      action={
-        <Chip variant='primary' disabled={recordBlocked !== undefined} onClick={onRecord}>
-          Record
-        </Chip>
-      }
-    />
-  ) : (
-    <EmptyState
-      graphic={graphic}
-      title='Your meetings will appear here'
-      description='Record your first meeting in Sim Desktop'
-      action={
-        isDesktopApp() ? undefined : (
-          <ChipLink variant='primary' href='/api/desktop/update/download' prefetch={false}>
-            Download Sim Desktop
-          </ChipLink>
-        )
-      }
+      description={recordBlocked ?? (noRecorder ? NO_RECORDER[noRecorder] : undefined)}
+      action={action}
     />
   )
 }
@@ -105,7 +102,6 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const meetings = useMeetings(organizationId, view)
   const { action, modal, start } = useRecordMeeting(organizationId)
 
-  const restore = useRestoreMeeting(organizationId)
   const contextMenu = useContextMenu()
   const [menuMeetingId, setMenuMeetingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<MeetingListItem | null>(null)
@@ -185,11 +181,15 @@ export function Meetings({ organizationId }: MeetingsProps) {
             ? undefined
             : (meetingId) => router.push(organizationRoutes(organizationId).meeting(meetingId))
         }
-        onRowContextMenu={(event, meetingId) => {
-          if (!meetingsById.has(meetingId)) return
-          setMenuMeetingId(meetingId)
-          contextMenu.handleContextMenu(event)
-        }}
+        onRowContextMenu={
+          view === 'deleted'
+            ? undefined
+            : (event, meetingId) => {
+                if (!meetingsById.has(meetingId)) return
+                setMenuMeetingId(meetingId)
+                contextMenu.handleContextMenu(event)
+              }
+        }
         onLoadMore={() => void meetings.fetchNextPage()}
         hasMore={meetings.hasNextPage}
         isLoadingMore={meetings.isFetchingNextPage}
@@ -215,20 +215,8 @@ export function Meetings({ organizationId }: MeetingsProps) {
           isOpen={contextMenu.isOpen}
           position={contextMenu.position}
           onClose={contextMenu.closeMenu}
-          onOpen={view === 'deleted' ? undefined : () => router.push(menuPath)}
-          onCopyLink={
-            view === 'deleted'
-              ? undefined
-              : () => void copyMeetingLink(organizationId, menuMeeting.id)
-          }
-          onRestore={
-            view === 'deleted'
-              ? () =>
-                  restore.mutate(menuMeeting.id, {
-                    onError: (error) => toast.error(error.message),
-                  })
-              : undefined
-          }
+          onOpen={() => router.push(menuPath)}
+          onCopyLink={() => void copyMeetingLink(organizationId, menuMeeting.id)}
           onDelete={
             view === 'mine' && !isRecording(menuMeeting.status)
               ? () => setDeleting(menuMeeting)

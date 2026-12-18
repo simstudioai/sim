@@ -52,7 +52,10 @@ import { type LineSpeaker, startRecording, type TranscriptLine } from '@/lib/mee
 import { restoreMeeting as restoreStoredMeeting } from '@/lib/meetings/repository'
 import { updateOrganizationDataRetention } from '@/lib/organizations/application/configuration'
 
-vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
+vi.hoisted(() => {
+  vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
+})
 /** Stopping starts a summary, which has a suite of its own. */
 vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 
@@ -634,6 +637,20 @@ describe('deleting', () => {
     await expect(read(id)).rejects.toMatchObject({ code: 'not_found' })
     await expect(read(id, colleague)).rejects.toMatchObject({ code: 'not_found' })
     expect((await list('deleted')).data.map((row) => row.id)).toEqual([id])
+  })
+
+  it('lists as deleted only what can still be restored', async () => {
+    const [kept, expired] = [await finished(), await finished()]
+    await remove(kept)
+    await remove(expired)
+    await backdate(expired, { deletedAt: ago(31 * 24 * HOUR_MS) })
+    expect((await list('deleted')).data.map((row) => row.id)).toEqual([kept])
+    await expect(
+      restoreMeeting.execute({
+        principal: as(owner),
+        input: { organizationId, meetingId: expired },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
   })
 
   it('comes back with everyone it was shared with', async () => {

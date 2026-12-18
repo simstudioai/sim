@@ -213,6 +213,32 @@ describe('getBYOKKey', () => {
     expect(mockDecryptSecret).not.toHaveBeenCalled()
   })
 
+  it("uses an organization's own entitled pool for work that belongs to no workspace", async () => {
+    const organizationId = uniqueOrganizationId()
+    dbChainMockFns.orderBy.mockResolvedValue([storedOrganizationKey(organizationId, 'org-key')])
+
+    await expect(getBYOKKey({ organizationId }, 'openai')).resolves.toEqual({
+      apiKey: 'decrypted-org-key',
+      isBYOK: true,
+      scope: 'organization',
+    })
+    expect(mockIsOrganizationBYOKEntitled).toHaveBeenCalledWith(organizationId)
+    expect(
+      hasMockCondition(
+        dbChainMockFns.where.mock.calls.at(-1)?.[0],
+        (node) =>
+          node.type === 'eq' &&
+          node.left === schemaMock.organizationBYOKKeys.organizationId &&
+          node.right === organizationId
+      )
+    ).toBe(true)
+
+    mockIsOrganizationBYOKEntitled.mockResolvedValueOnce(false)
+    mockDecryptSecret.mockClear()
+    await expect(getBYOKKey({ organizationId }, 'openai')).resolves.toBeNull()
+    expect(mockDecryptSecret).not.toHaveBeenCalled()
+  })
+
   it('shares organization rotation across member workspaces', async () => {
     const organizationId = uniqueOrganizationId()
     const organizationPool = [

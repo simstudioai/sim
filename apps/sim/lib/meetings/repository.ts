@@ -21,7 +21,7 @@ import {
 } from '@/lib/api/list-query'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
   type MeetingActor,
@@ -65,16 +65,26 @@ const listKeys = [
   textKey(meeting.id, (row) => row.id),
 ] as const satisfies readonly KeysetKey<MeetingListRow>[]
 
-/** Deleted by its owner, rather than by their leaving the organization, and not yet being purged. */
-function restorable() {
+/**
+ * Deleted by its owner, rather than by their leaving the organization, and not yet due to be
+ * purged: one past its organization's retention stays gone, even before its purge has begun.
+ */
+async function restorable(executor: DbOrTx, organizationId: string) {
+  const [owner] = await executor
+    .select({ retention: organization.dataRetentionSettings })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+  if (!owner) throw new MeetingNotFoundError()
+  const cutoff = purgeCutoff(owner.retention)
   return and(
     isNotNull(meeting.deletedAt),
     isNull(meeting.ownerLeftAt),
-    isNull(meeting.purgeStartedAt)
+    isNull(meeting.purgeStartedAt),
+    cutoff ? gte(meeting.deletedAt, cutoff) : undefined
   )
 }
 
-function viewCondition(actor: MeetingActor, view: MeetingView) {
+async function viewCondition(actor: MeetingActor, view: MeetingView) {
   switch (view) {
     case 'all':
       return readableMeetings(actor)
@@ -83,7 +93,7 @@ function viewCondition(actor: MeetingActor, view: MeetingView) {
     case 'shared':
       return sharedMeetings(actor)
     case 'deleted':
-      return and(ownedMeetings(actor), restorable())
+      return and(ownedMeetings(actor), await restorable(db, actor.organizationId))
   }
 }
 
@@ -107,7 +117,7 @@ export async function listMeetings(
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
-    .where(and(viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, sortOrder)))
+    .where(and(await viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, sortOrder)))
     .orderBy(...keysetOrderBy(listKeys, sortOrder))
     .limit(limit + 1)
   return keysetPage(listKeys, rows, limit)
@@ -253,22 +263,10 @@ export async function restoreMeeting(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await holdMembership(tx, actor)
-    const [owner] = await tx
-      .select({ retention: organization.dataRetentionSettings })
-      .from(organization)
-      .where(eq(organization.id, actor.organizationId))
-    if (!owner) throw new MeetingNotFoundError()
-    const cutoff = purgeCutoff(owner.retention)
     const [restored] = await tx
       .update(meeting)
       .set({ deletedAt: null, updatedAt: new Date() })
-      .where(
-        and(
-          ownMeeting(actor, meetingId),
-          restorable(),
-          cutoff ? gte(meeting.deletedAt, cutoff) : undefined
-        )
-      )
+      .where(and(ownMeeting(actor, meetingId), await restorable(tx, actor.organizationId)))
       .returning({
         id: meeting.id,
         status: meeting.status,

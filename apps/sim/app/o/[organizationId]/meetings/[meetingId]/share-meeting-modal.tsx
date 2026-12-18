@@ -213,8 +213,7 @@ export function ShareMeetingModal({
         <ChipModalError>{share.error?.message ?? shares.error?.message}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
-        onCancel={close}
-        cancelLabel='Done'
+        hideCancel
         primaryAction={{
           label: share.isPending ? 'Sharing...' : 'Share',
           disabled: selected.length === 0 || tooMany || share.isPending,

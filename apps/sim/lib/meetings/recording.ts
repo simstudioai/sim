@@ -34,6 +34,11 @@ const logger = createLogger('MeetingRecording')
 const ACTIVE_STATUSES = ['recording', 'paused'] as const
 /** Far more recordings than go silent in the minute between sweeps. */
 const WATCHDOG_BATCH_SIZE = 100
+/**
+ * Just over the realtime relay's 5 s save debounce, so notes typed right before Stop reach the
+ * first summary rather than throwing it away.
+ */
+const NOTES_SAVED_AFTER_MS = 6_000
 type ActiveStatus = (typeof ACTIVE_STATUSES)[number]
 
 const recordingColumns = {
@@ -324,7 +329,7 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
-  await requestSummary(tx, closed)
+  await requestSummary(tx, closed, { delayMs: NOTES_SAVED_AFTER_MS })
   return closed
 }
 

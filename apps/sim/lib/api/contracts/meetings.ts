@@ -229,7 +229,9 @@ const meetingDetailSchema = z.object({
   owner: ownerSchema,
   isOwner: z.boolean(),
   summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
-  /** Its summary failed because the organization was out of usage; false for everyone but the owner. */
+  /** Why its summary failed, when its owner can have it fixed; null otherwise, and for everyone else. */
+  summaryFailure: z.enum(['out_of_usage', 'model_unavailable']).nullable(),
+  /** @deprecated Read `summaryFailure`; kept while pages loaded before it still read this. */
   outOfUsage: z.boolean(),
   /** The product it was imported from; null for one recorded in Sim. */
   importSource: z.enum(IMPORT_SOURCES).nullable(),
