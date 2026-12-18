@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId, type SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, permissions, project, workspace } from '@sim/db/schema'
 import { ORG_ADMIN_ROLES } from '@sim/platform-authz/workspace'
@@ -7,6 +7,7 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import {
   type AuthorizedProject,
@@ -23,6 +24,7 @@ import {
   lockProjectForArchive,
 } from '@/lib/projects/lifecycle'
 import { requireProjectApiEnabled } from '@/lib/projects/rollout.server'
+import { withDeletionTransaction } from '@/lib/workspaces/lifecycle'
 import {
   isManagedWorkspaceDeletionRefused,
   MANAGED_WORKSPACE_DELETION_REFUSED,
@@ -183,6 +185,29 @@ export const renameProject: OperationUseCase<
   },
 }
 
+/**
+ * Authorizes deleting the Project, which the managed-workspace rule can refuse to an admin of every
+ * environment.
+ */
+async function authorizeProjectArchive(
+  tx: DbTransaction,
+  principal: SessionPrincipal,
+  input: ProjectInput,
+  mode: 'hold' | 'snapshot'
+): Promise<AuthorizedProject> {
+  const context = await authorizeProject(tx, principal, projectOperations.archive, input, mode)
+  if (
+    await isManagedWorkspaceDeletionRefused(
+      requirePrincipalSubjectUserId(principal),
+      { projectId: context.record.id },
+      tx
+    )
+  ) {
+    throw new OrchestrationError('forbidden', MANAGED_WORKSPACE_DELETION_REFUSED)
+  }
+  return context
+}
+
 export const archiveProject: OperationUseCase<
   typeof projectOperations.archive,
   ProjectInput,
@@ -192,29 +217,14 @@ export const archiveProject: OperationUseCase<
   async execute({ principal, input, request }) {
     requireProjectPrincipal(principal, projectOperations.archive)
     await requireProjectApiEnabled()
-    /** Refuses a caller without access before the locks below, which invitations wait for. */
+    /** Refuses a caller who may not delete it before the locks below, which invitations wait for. */
     await db.transaction(
-      (tx) => authorizeProject(tx, principal, projectOperations.archive, input, 'snapshot'),
+      (tx) => authorizeProjectArchive(tx, principal, input, 'snapshot'),
       READ_SNAPSHOT
     )
-    const result = await db.transaction(async (tx) => {
+    const result = await withDeletionTransaction(async (tx) => {
       await lockProjectForArchive(tx, input.projectId)
-      const context = await authorizeProject(
-        tx,
-        principal,
-        projectOperations.archive,
-        input,
-        'hold'
-      )
-      if (
-        await isManagedWorkspaceDeletionRefused(
-          requirePrincipalSubjectUserId(principal),
-          { projectId: context.record.id },
-          tx
-        )
-      ) {
-        throw new OrchestrationError('forbidden', MANAGED_WORKSPACE_DELETION_REFUSED)
-      }
+      const context = await authorizeProjectArchive(tx, principal, input, 'hold')
       const effects = await archiveProjectInTransaction(tx, context.record.id, {
         kind: 'user',
         id: requirePrincipalSubjectUserId(principal),
