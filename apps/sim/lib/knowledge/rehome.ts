@@ -7,16 +7,16 @@ import {
 } from '@sim/db/schema'
 import { and, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import { CONNECTOR_SYNC_STALE_LOCK_TTL_MS } from '@/lib/knowledge/connectors/sync-limits'
+import { connectorSyncInFlightCondition } from '@/lib/knowledge/connectors/sync-lock'
 import { activeDocumentProcessingCondition } from '@/lib/knowledge/documents/processing-recovery-policy'
 
 /**
  * The knowledge bases among `knowledgeBaseIds` with work in flight: an import still writing, a
- * document whose indexing may still run, or a connector sync that is queued or running. That work is
- * billed to the base's current workspace, so it fails once the base is in another, and a move waits
- * for it. Work that died holds nothing: a sync whose lease went stale is reclaimed by the scheduler,
- * and stalled indexing by recovery, wherever the base is by then. The caller holds the bases' row
- * locks, which exclude new documents.
+ * document whose indexing may still run, or a connector sync, content or members-mode, that is
+ * queued or running. That work is billed to the base's current workspace, so it fails once the base
+ * is in another, and a move waits for it. Work that died holds nothing: a sync whose lease went
+ * stale is reclaimed by the scheduler, and stalled indexing by recovery, wherever the base is by
+ * then. The caller holds the bases' row locks, which exclude new documents.
  */
 export async function findKnowledgeBasesWithWorkInFlightInTx(
   tx: DbTransaction,
@@ -24,7 +24,6 @@ export async function findKnowledgeBasesWithWorkInFlightInTx(
 ): Promise<Set<string>> {
   if (knowledgeBaseIds.length === 0) return new Set()
   const now = new Date()
-  const syncStaleBefore = new Date(now.getTime() - CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
   const rows = await tx
     .select({ id: knowledgeBase.id })
     .from(knowledgeBase)
@@ -61,11 +60,7 @@ export async function findKnowledgeBasesWithWorkInFlightInTx(
               .where(
                 and(
                   eq(knowledgeConnector.knowledgeBaseId, knowledgeBase.id),
-                  isNull(knowledgeConnector.archivedAt),
-                  isNull(knowledgeConnector.deletedAt),
-                  sql`${knowledgeConnector.status} IN ('pending', 'syncing')`,
-                  sql`COALESCE(${knowledgeConnector.syncLockLeaseAt}, ${knowledgeConnector.updatedAt})
-                    > ${sql.param(syncStaleBefore, knowledgeConnector.syncLockLeaseAt)}`
+                  connectorSyncInFlightCondition(now)
                 )
               )
           )

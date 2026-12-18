@@ -187,6 +187,26 @@ describe('moving a knowledge base to another workspace', () => {
     await expectOnlyFinishedWorkMoves(active, settled)
   })
 
+  it('waits while a members-mode sync is queued or running, but not for one whose lease went stale', async () => {
+    const memberSync = (memberSyncStatus: string, at: Date) => ({
+      accessMode: 'members',
+      memberSyncStatus,
+      memberSyncLockToken: generateId(),
+      memberSyncLockLeaseAt: at,
+    })
+    const active = [
+      await withConnector('Members queued', memberSync('pending', new Date())),
+      await withConnector('Members syncing', memberSync('running', new Date())),
+    ]
+    const settled = [
+      await withConnector('Members idle', { accessMode: 'members', memberSyncStatus: 'idle' }),
+      await withConnector('Members queue died', memberSync('pending', ago(DAY_MS))),
+      await withConnector('Members sync died', memberSync('running', ago(DAY_MS))),
+    ]
+
+    await expectOnlyFinishedWorkMoves(active, settled)
+  })
+
   it('waits while an import is writing to it', async () => {
     const importing = await insertKnowledgeBase('Importing')
     const imported = await insertKnowledgeBase('Imported')

@@ -1,12 +1,75 @@
 import { db } from '@sim/db'
 import { knowledgeConnector } from '@sim/db/schema'
-import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import {
+  CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
   LEASE_PAGE_LOCK_TIMEOUT_MS,
   LEASE_PAGE_STATEMENT_TIMEOUT_MS,
+  MEMBER_SYNC_STALE_LOCK_TTL_MS,
   SYNC_LOCK_HEARTBEAT_INTERVAL_MS,
 } from '@/lib/knowledge/connectors/sync-limits'
+
+/** A connector's content sync lease, or its members-mode sync lease. */
+export type SyncLease = 'content' | 'member'
+
+const SYNC_LEASES = {
+  content: {
+    at: knowledgeConnector.syncLockLeaseAt,
+    staleAfterMs: CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
+  },
+  member: {
+    at: knowledgeConnector.memberSyncLockLeaseAt,
+    staleAfterMs: MEMBER_SYNC_STALE_LOCK_TTL_MS,
+  },
+} as const
+
+/** A lease last renewed at or before this is dead: its run stopped, and the scheduler reclaims it. */
+export function staleSyncLeaseCutoff(lease: SyncLease, now: Date): Date {
+  return new Date(now.getTime() - SYNC_LEASES[lease].staleAfterMs)
+}
+
+/**
+ * When the lease was last renewed. The lease column is written only by taking the lock, queueing,
+ * and the heartbeat; it is read through `COALESCE` with `updated_at` rather than backfilled,
+ * because a plain `lease <= cutoff` is NULL-false and would never reclaim a row locked before the
+ * column existed, or by a writer that takes the lock without opening a lease.
+ */
+function syncLeaseRenewedAt(lease: SyncLease): SQL {
+  return sql`COALESCE(${SYNC_LEASES[lease].at}, ${knowledgeConnector.updatedAt})`
+}
+
+/** The lease was renewed after `staleCutoff`, so its run may still be going. */
+export function syncLeaseIsLive(lease: SyncLease, staleCutoff: Date): SQL {
+  return sql`${syncLeaseRenewedAt(lease)} > ${sql.param(staleCutoff, SYNC_LEASES[lease].at)}`
+}
+
+/** The lease was last renewed at or before `staleCutoff`, so its run is dead. */
+export function syncLeaseIsStale(lease: SyncLease, staleCutoff: Date): SQL {
+  return sql`${syncLeaseRenewedAt(lease)} <= ${sql.param(staleCutoff, SYNC_LEASES[lease].at)}`
+}
+
+/**
+ * A live connector with a sync queued or running, content or members-mode, whose lease is not yet
+ * stale. One whose lease went stale is dead, and the scheduler reclaims it.
+ */
+export function connectorSyncInFlightCondition(now: Date) {
+  return and(
+    isNull(knowledgeConnector.archivedAt),
+    isNull(knowledgeConnector.deletedAt),
+    or(
+      and(
+        inArray(knowledgeConnector.status, ['pending', 'syncing']),
+        syncLeaseIsLive('content', staleSyncLeaseCutoff('content', now))
+      ),
+      and(
+        eq(knowledgeConnector.accessMode, 'members'),
+        inArray(knowledgeConnector.memberSyncStatus, ['pending', 'running']),
+        syncLeaseIsLive('member', staleSyncLeaseCutoff('member', now))
+      )
+    )
+  )
+}
 
 /**
  * Raised when a run discovers mid-flight that it no longer holds its sync lock.

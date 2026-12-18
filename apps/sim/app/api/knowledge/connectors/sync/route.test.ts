@@ -298,12 +298,13 @@ describe('connector sync scheduler stale-lock reaper', () => {
      * — keeps `status = 'syncing'` and its token forever, so its row is spared
      * forever.
      */
-    const bound = sweepLivenessFragment().values
-    expectLeaseExpression(bound[6])
+    const live = asFragment(sweepLivenessFragment().values[6])
+    expect(live.toSQL().sql).toBe('? > ?')
+    expectLeaseExpression(live.values[0])
 
     // Compared by value: `toBeDefined()` passed even for `new Date()`, which
     // spares nothing and closes rows started a second ago.
-    expect((bound[7] as { value: Date }).value).toEqual(EXPECTED_STALE_CUTOFF)
+    expect((live.values[1] as { value: Date }).value).toEqual(EXPECTED_STALE_CUTOFF)
   })
 
   it('recovers connectors whose queued sync was never started', async () => {
