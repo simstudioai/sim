@@ -707,6 +707,50 @@ describe('registerIpcHandlers', () => {
     expectComputerListenersRemoved(owner.sender)
   })
 
+  async function executeStateWithNodeState(options?: { nodeState: boolean }) {
+    const { native, execute } = computerFixture()
+    native.request.mockImplementation(async (method: string) =>
+      method === 'get_app_state'
+        ? {
+            kind: 'state',
+            bundleId: 'com.example.Fixture',
+            snapshotId: 's1',
+            windowId: '1',
+            windows: [],
+            nodes: [
+              { elementId: 'e1', role: 'AXRow', actions: [], selected: true, expanded: true },
+            ],
+            truncated: false,
+          }
+        : { kind: 'apps', apps: [] }
+    )
+    const owner = computerSender(
+      vi.fn(async () =>
+        computerAuthorization({ action: 'get_app_state', bundleId: 'com.example.Fixture' })
+      )
+    )
+    const result = await execute(owner, 'sim_tool_node_state', { action: 'status' }, options)
+    return (result as { nodes: Record<string, unknown>[] }).nodes[0]
+  }
+
+  it('leaves node selection state out for a web app that did not ask for it', async () => {
+    expect(await executeStateWithNodeState()).toEqual({
+      elementId: 'e1',
+      role: 'AXRow',
+      actions: [],
+    })
+  })
+
+  it('sends node selection state to a web app that parses it', async () => {
+    expect(await executeStateWithNodeState({ nodeState: true })).toEqual({
+      elementId: 'e1',
+      role: 'AXRow',
+      actions: [],
+      selected: true,
+      expanded: true,
+    })
+  })
+
   it('does not label an unstructured native failure as safely undispatched', async () => {
     const { native, execute } = computerFixture()
     native.request.mockRejectedValueOnce(new Error('Helper disconnected after input.'))

@@ -19,11 +19,24 @@ interface KnownTree {
   windowId: string
   /** The app's windows when shown, so a window, sheet or popover that opens or closes gets a whole tree. */
   windowIds: string[]
+  /** The rows the model was sent, as sent. */
   rows: Map<string, string>
+  /** Every shown node's whole row then, sent or left out for space, so an unchanged left-out row is not news. */
+  allRows: Map<string, string>
   changesSinceFull: number
 }
 
-const knownTrees = new LRUCache<string, KnownTree>({ max: 64 })
+/** Row text is held twice per tree (sent and all rows), so the cache is bounded by characters too. */
+const knownTrees = new LRUCache<string, KnownTree>({
+  max: 64,
+  maxSize: 8 * 1024 * 1024,
+  sizeCalculation: (tree) => {
+    let size = 1
+    for (const row of tree.rows.values()) size += row.length
+    for (const row of tree.allRows.values()) size += row.length
+    return size
+  },
+})
 
 export interface ComputerToolResultContext {
   /** The snapshot the action consumed; its observation then lists only rows that changed since it. */
@@ -81,6 +94,8 @@ function isWrapper(node: SnapshotNode): boolean {
     !node.value &&
     !node.placeholder &&
     !node.focused &&
+    !node.selected &&
+    !node.expanded &&
     !node.editable &&
     node.enabled !== false &&
     node.actions.length === 0
@@ -97,9 +112,12 @@ function nodeRow(
   if (parentId && (!selected || selected.has(parentId))) fields.push(`parent=${parentId}`)
   if (node.label) fields.push(`label=${JSON.stringify(truncateAtCodePoint(node.label, 512, ''))}`)
   if (node.value) fields.push(`value=${JSON.stringify(truncateAtCodePoint(node.value, 512, ''))}`)
-  if (node.placeholder)
+  if (node.placeholder && node.placeholder !== node.label)
     fields.push(`placeholder=${JSON.stringify(truncateAtCodePoint(node.placeholder, 256, ''))}`)
   if (node.focused) fields.push('focused')
+  if (node.selected) fields.push('selected')
+  if (node.expanded) fields.push('expanded')
+  if (node.checked) fields.push('checked')
   if (node.editable) fields.push('editable')
   if (node.enabled === false) fields.push('disabled')
   if (node.actions.length) fields.push(`actions=${JSON.stringify(node.actions.slice(0, 16))}`)
@@ -137,7 +155,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     windows,
     omittedWindowCount: allWindows.length - windows.length,
     treeFormat:
-      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [editable] [disabled] [actions=JSON array of exact names] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points]. Empty layout groups are folded into their parent.',
+      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [selected] [expanded] [checked] [editable] [disabled] [actions=JSON array of exact names] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points]. Empty layout groups are folded into their parent.',
     accessibilityTree: '',
     omittedNodeCount: nodes.filter((node) => !isWrapper(node)).length,
     nodeTextLimit: 512,
@@ -188,22 +206,40 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     ) || allWindows.some((window) => window.title.length > 256)
   const changes = base && changesSince(base, result, shown, rows)
   if (changes) {
+    /** Rows the model holds after this list; a parent it has never been sent is left out of a row. */
+    const sent = new Set([...base.rows.keys()].filter((id) => rows.has(id)))
+    for (const id of changes.ids) sent.add(id)
+    /** A row sent without its parent link is sent again once that parent is first listed. */
+    const newlySent = new Set(changes.ids.filter((id) => !base.rows.has(id)))
+    const changedIds = new Set(changes.ids)
+    const relinked = [...sent].filter((id) => {
+      const parent = shownParent.get(id)
+      return !changedIds.has(id) && parent !== undefined && newlySent.has(parent)
+    })
+    const listed = [...changes.ids, ...relinked].flatMap((id) => {
+      const node = byId.get(id)
+      return node ? [[id, nodeRow(node, shownParent.get(id), state.windowId, sent)] as const] : []
+    })
     const changed = {
       ...model,
       treeFormat: `${model.treeFormat} Only rows added or changed since snapshot ${base.snapshotId} are listed: every other row of that snapshot is unchanged and keeps its elementId, and removedElementIds are no longer shown. Use get_app_state for the whole tree.`,
       changedSince: base.snapshotId,
-      accessibilityTree: changes.ids.map((id) => rows.get(id)).join('\n'),
+      accessibilityTree: listed.map(([, row]) => row).join('\n'),
       removedElementIds: changes.removed,
-      omittedNodeCount: 0,
+      omittedNodeCount: shown.length - sent.size,
     }
     if (jsonBytes(changed) + envelopeBytes <= MAX_STATE_BYTES) {
       const known = new Map(base.rows)
       for (const id of changes.removed) known.delete(id)
-      for (const id of changes.ids) known.set(id, rows.get(id) ?? '')
+      for (const [id, row] of listed) known.set(id, row)
       return {
         ...changed,
         truncated:
-          state.truncated || windows.length < allWindows.length || clipped || screenshotOmitted,
+          state.truncated ||
+          sent.size < shown.length ||
+          windows.length < allWindows.length ||
+          clipped ||
+          screenshotOmitted,
         ...(image
           ? {
               observations: [
@@ -217,6 +253,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
           windowId: state.windowId,
           windowIds: allWindows.map((window) => window.windowId),
           rows: known,
+          allRows: rows,
           changesSinceFull: base.changesSinceFull + 1,
         },
       }
@@ -314,6 +351,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
             nodeRow(node, shownParent.get(node.elementId), state.windowId, selected),
           ])
       ),
+      allRows: rows,
       changesSinceFull: 0,
     },
   }
@@ -340,7 +378,10 @@ function changesSince(
     base.windowIds.join() !== result.windows.map((window) => window.windowId).join()
   )
     return undefined
-  const ids = shown.map((node) => node.elementId).filter((id) => rows.get(id) !== base.rows.get(id))
+  /** Compared with every row then, so rows left out for space that did not change stay left out. */
+  const ids = shown
+    .map((node) => node.elementId)
+    .filter((id) => rows.get(id) !== base.allRows.get(id))
   if (ids.length * 2 > shown.length) return undefined
   /** Gone or folded into a layout wrapper: either way the model should stop relying on its row. */
   const removed = [...base.rows.keys()].filter((id) => !rows.has(id))
