@@ -17,6 +17,7 @@ import type { Content } from '@google/genai'
 import * as schema from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createBlock } from '@sim/testing/factories/block.factory'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { sql } from 'drizzle-orm'
@@ -102,8 +103,9 @@ import {
 import { deleteFile, uploadFile } from '@/lib/uploads/core/storage-service'
 import { insertImmutableFileMetadata } from '@/lib/uploads/server/metadata'
 import { readWorkspaceFileRecordByKey } from '@/lib/workspace-files/application/read-workspace-file-record-by-key'
+import { AgentBlock } from '@/blocks/blocks/agent'
 import { AgentBlockHandler } from '@/executor/handlers/agent/handler'
-import type { AgentInputs, Message } from '@/executor/handlers/agent/types'
+import type { AgentInputs, Message, ToolInput } from '@/executor/handlers/agent/types'
 import type {
   BlockNodeMetadata,
   ExecutionContext,
@@ -118,6 +120,7 @@ import {
 } from '@/providers/file-attachments.server'
 import { createAgentStreamPump } from '@/providers/stream-pump'
 import type { ProviderRequest } from '@/providers/types'
+import { collectBlockFieldIssues, extractBlockParams } from '@/serializer'
 import type { SerializedBlock } from '@/serializer/types'
 
 const databaseUrl = readTestDatabaseUrl()
@@ -153,6 +156,23 @@ interface StoredConversation {
   content_hash: string
   status: string
   entries: unknown[]
+}
+const blankMessages: Message[] = [
+  { role: 'system', content: '' },
+  { role: 'user', content: '' },
+]
+const tool: ToolInput = {
+  type: 'custom-tool',
+  title: 'Lookup',
+  usageControl: 'auto',
+  schema: {
+    type: 'function',
+    function: {
+      name: 'lookup',
+      description: 'Look something up',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
 }
 const report: Array<Record<string, unknown>> = []
 let outbound: WireRequest[] = []
@@ -1128,4 +1148,45 @@ describe('Agent memory through PostgreSQL, storage, and provider transports', ()
       expect(JSON.stringify(lastInput[3])).toContain(lastFile)
     }
   )
+
+  /** The editor's mark and workflow lint claim a run would fail, so a real run has to agree. */
+  it.skipIf(live).each<[string, Partial<AgentInputs>, string[]]>([
+    ['no messages', {}, ['gpt-4.1-mini', 'gemini-2.5-flash']],
+    ['no messages but a tool', { tools: [tool] }, ['gpt-4.1-mini', 'gemini-2.5-flash']],
+    ['only blank messages', { messages: blankMessages }, ['gemini-2.5-flash']],
+    ['blank messages and a tool', { messages: blankMessages, tools: [tool] }, ['gemini-2.5-flash']],
+    ['only a system prompt', { messages: [{ role: 'system', content: 'Write a haiku.' }] }, []],
+    ['a prompt saved before Messages existed', { userPrompt: 'Write a haiku.' }, []],
+  ])('flags an Agent with %s exactly on the models that fail', async (_label, inputs, failing) => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+      new URL(new Request(input, init).url).hostname === 'generativelanguage.googleapis.com'
+        ? Response.json({
+            candidates: [
+              { content: { role: 'model', parts: [{ text: 'READY' }] }, finishReason: 'STOP' },
+            ],
+          })
+        : interceptFetch(input, init)
+    )
+    transportReply = 'READY'
+
+    for (const model of ['gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-4-5']) {
+      const values = { ...inputs, model, apiKey: 'synthetic-harness-key' }
+      const state = createBlock({
+        type: 'agent',
+        subBlocks: Object.fromEntries(
+          Object.entries(values).map(([id, value]) => [id, { id, type: 'short-input', value }])
+        ),
+      })
+      const params = extractBlockParams(state)
+      const found = collectBlockFieldIssues(state, AgentBlock, params, { mode: 'lint' })
+      const refuses = failing.includes(model)
+
+      expect(found.missingRequiredFields, model).toEqual(refuses ? ['Messages'] : [])
+      const run = executeTurn(context(), values)
+      if (refuses) await expect(run, model).rejects.toThrow('The Agent has no messages to send')
+      else await expect(run, model).resolves.toBe('READY')
+      /** A run and a deploy check the same block without lint, so the flag must not stop them. */
+      expect(collectBlockFieldIssues(state, AgentBlock, params).missingRequiredFields).toEqual([])
+    }
+  })
 })

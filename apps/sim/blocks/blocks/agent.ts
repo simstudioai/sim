@@ -1,11 +1,15 @@
 import { createLogger } from '@sim/logger'
+import { isRecordLike } from '@sim/utils/object'
+import { isNonEmptyValue } from '@sim/workflow-code/catalog/canonical-index'
 import { AgentIcon } from '@/components/icons'
+import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getModelFallbackSubBlock, MODEL_FALLBACK_INPUTS } from '@/blocks/model-fallbacks'
 import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
 import type { BlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   BEDROCK_SAVED_CREDENTIAL_INPUTS,
+  findConfiguredModelProvider,
   getAgentModelOptions,
   getModelCapabilityCondition,
   getProviderCredentialSubBlocks,
@@ -43,6 +47,39 @@ const FILE_READING_EVALUATION_MODELS = getFileReadingEvaluationModels()
 const EVALUATION_MODELS_WITHOUT_FILES = EVALUATION_MODELS.filter(
   (model) => !FILE_READING_EVALUATION_MODELS.includes(model)
 )
+
+/** The fields that can give an Agent something to send when it has no Messages. */
+const MESSAGES_ALTERNATIVES = [
+  'attachmentFiles',
+  'files',
+  'skills',
+  'responseFormat',
+  'systemPrompt',
+  'userPrompt',
+  'memories',
+]
+
+/**
+ * Whether Sim is certain to refuse the Agent's request as empty (`EmptyProviderInputError`). That
+ * holds only for OpenAI and Gemini: other providers get a stand-in message, judge the request
+ * themselves, or take a route known at run time. OpenAI takes blank messages, because the Agent
+ * adds the date to them. An Agent with memory, or a model set at run time, might have input.
+ */
+function hasNothingToSend(values: Record<string, unknown>): boolean {
+  const { model, messages, memoryType } = values
+  if (typeof model !== 'string' || containsReference(model)) return false
+  if (isNonEmptyValue(memoryType) && memoryType !== 'none') return false
+  if (MESSAGES_ALTERNATIVES.some((field) => isNonEmptyValue(values[field]))) return false
+
+  const provider = findConfiguredModelProvider(model)
+  const isGemini = provider === 'google' || provider === 'vertex'
+  if (!isNonEmptyValue(messages)) return isGemini || provider === 'openai'
+  return (
+    isGemini &&
+    Array.isArray(messages) &&
+    messages.every((message) => isRecordLike(message) && !message.content && !message.files)
+  )
+}
 
 // Helper function to get the tool ID from a block type
 const getToolIdFromBlock = (blockType: string): string | undefined => {
@@ -92,6 +129,7 @@ export const AgentBlock: BlockConfig = {
       title: 'Messages',
       type: 'messages-input',
       placeholder: 'Enter messages...',
+      missingWhen: hasNothingToSend,
       wandConfig: {
         enabled: true,
         maintainHistory: true,
