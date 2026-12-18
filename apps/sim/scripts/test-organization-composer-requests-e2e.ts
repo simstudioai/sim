@@ -238,6 +238,7 @@ async function run() {
     await check(page, '@ finds a workflow in any workspace in one request per search', async () => {
       const before = requests.length
       await input.pressSequentially(`@${workflowName(69)}`)
+      await expect(page.getByRole('menu')).toHaveAttribute('aria-busy', 'false')
       await expect(page.getByRole('menuitem', { name: new RegExp(workflowName(69)) })).toBeVisible()
       const sent = requests.slice(before)
       assert.deepEqual(

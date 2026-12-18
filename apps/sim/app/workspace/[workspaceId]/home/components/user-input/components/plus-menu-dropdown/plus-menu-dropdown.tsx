@@ -422,6 +422,7 @@ export const PlusMenuDropdown = React.memo(
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={contentRef}
+          aria-busy={isHydrating}
           align='start'
           side='top'
           sideOffset={8}

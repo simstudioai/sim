@@ -69,6 +69,7 @@ interface OrganizationSurfaceOrganization {
 }
 
 interface OrganizationSurfaceViewer {
+  userId: string
   role: OrganizationRole
   isAdmin: boolean
   canInviteMembers: boolean
@@ -186,6 +187,7 @@ async function resolveOrganizationSurfaceContext(
       hasActiveMemberWorkspaces: memberWorkspacePresence.active,
     },
     viewer: {
+      userId,
       role: access.role,
       isAdmin: access.isAdmin,
       canInviteMembers:

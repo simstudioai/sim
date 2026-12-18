@@ -10,7 +10,6 @@ import { AssistantActionReviewProvider } from '@/components/assistant-actions'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
-import { useSession } from '@/lib/auth/client'
 import { BrowserStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   getMothershipAttachmentPreviewUrl,
@@ -111,8 +110,8 @@ interface OrganizationConversationProps {
 
 /** Shared conversation surface; the destination fixes its intent before the first turn. */
 export function OrganizationConversation(props: OrganizationConversationProps) {
-  const { organization, searchAccess, canBuild, mothershipAvailable } = useOrganizationContext()
-  const { data: session } = useSession()
+  const { organization, viewer, searchAccess, canBuild, mothershipAvailable } =
+    useOrganizationContext()
   const isClient = useHydrated()
   const isRestoredChatEntry = useRestoredChatEntry({ chatId: props.chatId })
   if (
@@ -120,12 +119,11 @@ export function OrganizationConversation(props: OrganizationConversationProps) {
     (props.requestMode === 'assistant' ? !searchAccess.memberScoped : !canBuild)
   )
     return null
-  if (isRestoredChatEntry || !isClient || !session?.user?.id)
-    return <HomeFallback header={props.header} />
+  if (isRestoredChatEntry || !isClient) return <HomeFallback header={props.header} />
   return (
     <SourceOpenSurfaceProvider surface={props.requestMode === 'assistant' ? 'assistant' : 'agent'}>
       <OrganizationConversationContent
-        key={`${session.user.id}:${organization.id}:${props.chatId ?? 'new'}:${props.panelOptions ? 'panel' : props.requestMode}`}
+        key={`${viewer.userId}:${organization.id}:${props.chatId ?? 'new'}:${props.panelOptions ? 'panel' : props.requestMode}`}
         {...props}
       />
     </SourceOpenSurfaceProvider>
@@ -142,10 +140,12 @@ function OrganizationConversationContent({
   onSummaryConsumed,
   panelOptions,
 }: OrganizationConversationProps) {
-  const { organization, canBuild } = useOrganizationContext()
+  const {
+    organization,
+    canBuild,
+    viewer: { userId },
+  } = useOrganizationContext()
   const compact = Boolean(panelOptions)
-  const { data: session } = useSession()
-  const userId = session?.user?.id
   const planEnabled = useFeatureFlag('mothership-plan-mode')
   const [planning, setPlanning] = useState(false)
   const requestMode =
@@ -298,7 +298,7 @@ function OrganizationConversationContent({
   const files = useFileAttachments({
     fileDropTarget: compact ? fileDropTarget : undefined,
     disabled: submission.pending,
-    userId: session?.user?.id,
+    userId,
     organizationId: organization.id,
     requestMode,
     initialAttachments: initialDraft?.fileAttachments,
@@ -540,7 +540,7 @@ function OrganizationConversationContent({
             onSendQueuedMessage={chat.sendNow}
             onEditQueuedMessage={editQueuedMessage}
             onCancelQueueEdit={chat.cancelQueueEdit}
-            userId={session?.user?.id}
+            userId={userId}
             chatId={chat.resolvedChatId}
             composer={composer}
             onWorkspaceResourceSelect={requestMode !== 'assistant' ? selectResource : undefined}
