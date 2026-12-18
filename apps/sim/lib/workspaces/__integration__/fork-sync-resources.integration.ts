@@ -7,6 +7,7 @@ import {
   embedding,
   folder,
   knowledgeBase,
+  userStats,
   userTableDefinitions,
   workflow,
   workflowDeploymentOperation,
@@ -21,6 +22,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
+import { uploadFile } from '@/lib/uploads/core/storage-service'
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
 import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
@@ -686,9 +688,28 @@ describe('authorized fork and sync against PostgreSQL', () => {
     expect(reviewed.mappingEntries).toHaveLength(1)
   })
 
-  /** A queued copy of the fixture's document onto a target row that starts archived and unfilled. */
+  /**
+   * A stored document of the source, and the placeholder its copies fill. Each `run` is one queued
+   * copy, as two syncs planned before either copied anything would leave it.
+   */
   async function seedQueuedCopy() {
     const fixture = await seedKnowledgeCopy()
+    const content = Buffer.from('Stored fork copy fixture')
+    const storageKey = `kb/${generateId()}-fixture.txt`
+    await uploadFile({
+      file: content,
+      fileName: 'fixture.txt',
+      contentType: 'text/plain',
+      context: 'knowledge-base',
+      customKey: storageKey,
+      preserveKey: true,
+      persistMetadata: false,
+    })
+    await db.insert(userStats).values({ id: generateId(), userId }).onConflictDoNothing()
+    await db
+      .update(document)
+      .set({ storageKey, fileUrl: `/api/files/serve/${storageKey}`, fileSize: content.length })
+      .where(eq(document.id, fixture.source.id))
     const childDocId = generateId()
     await db.insert(document).values({
       ...fixture.source,
@@ -710,9 +731,9 @@ describe('authorized fork and sync against PostgreSQL', () => {
               sourceDocId: fixture.source.id,
               childDocId,
               childKnowledgeBaseId: fixture.childId,
-              storageKey: null,
+              storageKey,
               fileUrl: '',
-              fileSize: 0,
+              fileSize: content.length,
               filename: fixture.source.filename,
               mimeType: fixture.source.mimeType,
             },
@@ -722,36 +743,44 @@ describe('authorized fork and sync against PostgreSQL', () => {
       })
     const target = async () =>
       (await db.select().from(document).where(eq(document.id, childDocId)))[0]
-    return { fixture, childDocId, run, target }
+    /** Bytes charged to the target workspace and to its payer. */
+    const charged = async () => {
+      const [usage] = await db
+        .select({ workspace: workspace.storageUsedBytes, payer: userStats.storageUsedBytes })
+        .from(workspace)
+        .innerJoin(userStats, eq(userStats.userId, workspace.billedAccountUserId))
+        .where(eq(workspace.id, fixture.childWorkspaceId))
+      return usage
+    }
+    return { fixture, childDocId, bytes: content.length, run, target, charged }
   }
 
   it.each(['before', 'during'] as const)(
-    'leaves a finished copy archived when a review archived it %s a second queued copy',
+    'neither restores nor charges again a finished copy a review archived %s a second queued copy',
     async (archived) => {
-      const { fixture, childDocId, run, target } = await seedQueuedCopy()
-      const finishAndArchive = async () => {
+      const { fixture, childDocId, bytes, run, target, charged } = await seedQueuedCopy()
+      const finishFirstCopyAndArchive = async () => {
+        expect(await run()).toEqual({ copied: 1, failed: 0, failures: [] })
         const archivedAt = new Date()
-        await db
-          .update(document)
-          .set({ filename: 'Finished copy', archivedAt })
-          .where(eq(document.id, childDocId))
+        await db.update(document).set({ archivedAt }).where(eq(document.id, childDocId))
         await db
           .insert(documentReview)
           .values({ documentId: childDocId, knowledgeBaseId: fixture.childId, archivedAt })
+        return { document: await target(), charged: await charged() }
       }
-      if (archived === 'before') await finishAndArchive()
+      let finished = archived === 'before' ? await finishFirstCopyAndArchive() : undefined
       let startedCopying = false
       /** A copy records its document in the checkpoint before it writes anything. */
       const result = await run(async ({ embeddings }) => {
         if (!embeddings[childDocId] || startedCopying) return
         startedCopying = true
-        if (archived === 'during') await finishAndArchive()
+        finished ??= await finishFirstCopyAndArchive()
       })
       expect(result).toEqual({ copied: 1, failed: 0, failures: [] })
       expect(startedCopying).toBe(archived === 'during')
-      const copied = await target()
-      expect(copied.archivedAt).not.toBeNull()
-      expect(copied.filename).toBe('Finished copy')
+      expect(finished?.charged.workspace).toBe(bytes)
+      expect(await charged()).toEqual(finished?.charged)
+      expect(await target()).toEqual(finished?.document)
     }
   )
 
