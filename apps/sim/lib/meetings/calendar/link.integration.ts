@@ -956,7 +956,8 @@ describe('linking at the start of a recording', () => {
   })
 
   it('links nothing when two begin as near, but one event on two calendars is one', async () => {
-    await connect('google', [oneOnOne('one', 5), oneOnOne('two', 5)])
+    const soon = { startsAt: fromNow(5) }
+    await connect('google', [oneOnOne('one', 5, soon), oneOnOne('two', 5, soon)])
     expect(await linkedTo((await started()).id)).toBeNull()
 
     providers.google.clear()
