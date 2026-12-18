@@ -16,6 +16,7 @@ import {
   organizationSearchIntegration,
   permissionGroup,
 } from '@sim/db/schema'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
@@ -34,13 +35,16 @@ import {
   deleteMeeting,
   getMeeting,
   renameMeeting,
+  resumeMeeting,
   startMeeting,
+  stopMeeting,
 } from '@/lib/meetings/application/use-cases'
 import {
   type FakeCalendar,
   type FakeEvent,
   fakeCalendarProviders,
   googleRefusal,
+  OUTLOOK_OWNER,
 } from '@/lib/meetings/calendar/providers.test-helpers'
 import {
   MEETING_ATTENDEES_MAX,
@@ -61,7 +65,7 @@ import {
 import { searchMeetings } from '@/lib/meetings/search'
 import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 
-const { accounts } = vi.hoisted(() => {
+const { accounts, linking } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
   process.env.ACCESS_CONTROL_ENABLED = 'true'
@@ -69,10 +73,17 @@ const { accounts } = vi.hoisted(() => {
   process.env.GOOGLE_CLIENT_SECRET = 'calendar-fixture-secret'
   process.env.MICROSOFT_CLIENT_ID = 'calendar-fixture-client'
   process.env.MICROSOFT_CLIENT_SECRET = 'calendar-fixture-secret'
-  return { accounts: { available: true } }
+  return { accounts: { available: true }, linking: [] as Promise<unknown>[] }
 })
 vi.mock('@/lib/credential-groups/scoped-availability', () => ({
   isScopedCredentialGroupsAvailable: async () => accounts.available,
+}))
+/** Holds on to the linking a start leaves behind, and drops other detached work. */
+vi.mock('@/lib/core/utils/background', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/utils/background')>()),
+  runDetached: (label: string, work: () => Promise<unknown>) => {
+    if (label === 'meeting-calendar-link') linking.push(work())
+  },
 }))
 
 const START = new Date('2026-12-08T18:00:00.000Z')
@@ -130,7 +141,10 @@ beforeEach(async () => {
     .insert(organizationSearchIntegration)
     .values({ organizationId, connectorType: 'google_calendar', approved: true })
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(async () => {
+  await Promise.allSettled(linking.splice(0))
+  vi.restoreAllMocks()
+})
 afterAll(removeFixtures)
 
 const enrollments = new Map<string, string>()
@@ -561,6 +575,7 @@ describe('linking', () => {
       scheduledEnd: at(30).toISOString(),
       title: 'Weekly sync',
       description: 'Agenda: budget\nand hiring',
+      ownAddress: GOOGLE.calendarId,
       replacedTitle: { title: 'Standup', titleSource: 'automatic' },
     })
     expect(await invited(id)).toEqual([GOOGLE.calendarId, 'priya@partner.test', 'sam@partner.test'])
@@ -578,6 +593,19 @@ describe('linking', () => {
       { email: 'sam@partner.test', name: null, isOrganizer: false },
     ])
     expect((await link(id, { ...OUTLOOK, eventId: 'alone' })).attendees).toEqual([])
+  })
+
+  it('knows the owner by the address Outlook names them by, and no room as a person', async () => {
+    await connect('microsoft', [
+      {
+        ...weekly,
+        people: [...(weekly.people ?? []), { email: 'Room-5@Partner.test', room: 'typed' }],
+      },
+    ])
+    const id = await addOwnMeeting()
+    await link(id, { ...OUTLOOK, eventId: 'weekly' })
+    expect(await invited(id)).toEqual(['priya@partner.test', 'sam@partner.test'])
+    expect((await meetingRow(id)).calendarEvent?.ownAddress).toBe(OUTLOOK_OWNER)
   })
 
   it('links a meeting that is still being recorded', async () => {
@@ -843,5 +871,181 @@ describe('who sees the event', () => {
     expect(await withPriya({ ...reader, userId: colleague })).toEqual([])
     await unlink(id)
     expect(await withPriya()).toEqual([])
+  })
+})
+
+describe('linking at the start of a recording', () => {
+  const fromNow = (minutes: number) => new Date(Date.now() + minutes * MINUTE_MS)
+  const oneOnOne = (id: string, minutes: number, values: Partial<FakeEvent> = {}): FakeEvent => ({
+    id,
+    title: id,
+    startsAt: fromNow(minutes),
+    answer: 'accepted',
+    people: [
+      { email: 'priya@partner.test', name: 'Priya', organizer: true },
+      { email: 'owner@partner.test' },
+    ],
+    ...values,
+  })
+  const startRecording = (id = generateId()) =>
+    startMeeting.execute({
+      principal: as(owner),
+      input: { organizationId, id, timeZone: 'UTC', deviceId: 'mac-1', takeover: true },
+    })
+  /** Starts a recording, and waits for what linking it leaves behind. */
+  const started = async (id?: string) => {
+    const recording = await startRecording(id)
+    await Promise.all(linking.splice(0))
+    return recording
+  }
+  const linkedTo = async (meetingId: string) =>
+    (await meetingRow(meetingId)).calendarEvent?.eventId ?? null
+
+  it('links the one event it is of, names it, and records that it did', async () => {
+    await connect('google', [oneOnOne('pricing', 3, { title: 'Pricing call' })])
+    const { id } = await started()
+    expect(await linkedTo(id)).toBe('pricing')
+    expect(await named(id)).toEqual(['Pricing call', 'calendar'])
+    expect(await invited(id)).toEqual([
+      GOOGLE.calendarId,
+      'owner@partner.test',
+      'priya@partner.test',
+    ])
+    const audits = await db
+      .select({ action: auditLog.action, actorId: auditLog.actorId })
+      .from(auditLog)
+      .where(eq(auditLog.resourceId, id))
+    expect(audits).toEqual([{ action: 'meeting.calendar_event_linked', actorId: owner }])
+  })
+
+  it('links one the owner organized without being listed in it', async () => {
+    await connect('google', [
+      oneOnOne('organized', 2, {
+        answer: undefined,
+        people: [{ email: 'priya@partner.test' }, { email: 'sam@partner.test' }],
+      }),
+    ])
+    expect(await linkedTo((await started()).id)).toBe('organized')
+  })
+
+  it('leaves a meeting deleted while its calendars were being read', async () => {
+    const calendar = await connect('google', [oneOnOne('deleted', 2)])
+    const id = generateId()
+    let removed: Promise<unknown> | undefined
+    const input = { organizationId, meetingId: id }
+    calendar.wait = () => {
+      removed ??= stopMeeting
+        .execute({ principal: as(owner), input: { ...input, capture: 1 } })
+        .then(() => deleteMeeting.execute({ principal: as(owner), input }))
+      return removed
+    }
+    await started(id)
+    expect(await linkedTo(id)).toBeNull()
+  })
+
+  it('takes the one beginning nearest, an event under way included', async () => {
+    await connect('google', [
+      oneOnOne('earlier', -10),
+      oneOnOne('long', -40, { minutes: 120 }),
+      oneOnOne('next', 4),
+    ])
+    expect(await linkedTo((await started()).id)).toBe('next')
+    providers.google.clear()
+    await connect('google', [oneOnOne('long', -40, { minutes: 120 })])
+    expect(await linkedTo((await started()).id)).toBe('long')
+  })
+
+  it('links nothing when two begin as near, but one event on two calendars is one', async () => {
+    await connect('google', [oneOnOne('one', 5), oneOnOne('two', 5)])
+    expect(await linkedTo((await started()).id)).toBeNull()
+
+    providers.google.clear()
+    const shared = { iCalUid: 'shared@partner.test', startsAt: fromNow(5) }
+    await connect('google', [oneOnOne('shared', 5, shared)])
+    await connect('microsoft', [oneOnOne('ms-shared', 5, shared)])
+    expect(await linkedTo((await started()).id)).toBe('shared')
+  })
+
+  it('links an event accepted on one calendar though answered maybe on another', async () => {
+    const shared = { iCalUid: 'shared@partner.test', startsAt: fromNow(5) }
+    await connect('google', [oneOnOne('maybe', 5, { ...shared, answer: 'tentative' })])
+    await connect('microsoft', [oneOnOne('ms-accepted', 5, shared)])
+    expect(await linkedTo((await started()).id)).toBe('ms-accepted')
+  })
+
+  it.each([
+    ['they declined', oneOnOne('event', 2, { answer: 'declined' })],
+    ['they answered maybe', oneOnOne('event', 2, { answer: 'tentative' })],
+    [
+      'they never answered',
+      oneOnOne('event', 2, {
+        answer: undefined,
+        people: [{ email: 'priya@partner.test', organizer: true }, { email: 'sam@partner.test' }],
+      }),
+    ],
+    ['has nobody else in it', oneOnOne('event', 2, { people: [] })],
+    ['begins too long after the start', oneOnOne('event', 16)],
+    ['ended just before the start', oneOnOne('event', -12, { minutes: 10 })],
+  ])('ignores an event that %s', async (_case, event) => {
+    const iCalUid = 'event@partner.test'
+    await connect('google', [{ ...event, iCalUid }])
+    await connect('microsoft', [{ ...event, iCalUid, id: 'ms-event' }])
+    expect(await linkedTo((await started()).id)).toBeNull()
+  })
+
+  it('links none to a start sent again or a recording resumed', async () => {
+    const calendar = await connect('google', [])
+    const { id, capture } = await started()
+    calendar.events.push(oneOnOne('later', 2))
+    await started(id)
+    const input = { organizationId, meetingId: id }
+    await stopMeeting.execute({ principal: as(owner), input: { ...input, capture } })
+    await resumeMeeting.execute({
+      principal: as(owner),
+      input: { ...input, capture: capture + 1, deviceId: 'mac-1' },
+    })
+    await Promise.all(linking.splice(0))
+    expect(await linkedTo(id)).toBeNull()
+  })
+
+  it('starts without waiting for the calendar, and whatever it answers', async () => {
+    const calendar = await connect('google', [oneOnOne('slow', 2)])
+    const answer = createDeferred<void>()
+    calendar.wait = () => answer.promise
+    const { id, status } = await startRecording()
+    expect(status).toBe('recording')
+    answer.resolve()
+    await Promise.all(linking.splice(0))
+    expect(await linkedTo(id)).toBe('slow')
+
+    calendar.wait = undefined
+    calendar.refuse = () => jsonResponse({}, 500)
+    const failed = await started()
+    expect(failed.status).toBe('recording')
+    expect(await linkedTo(failed.id)).toBeNull()
+  })
+
+  it('reads no calendar the organization turned off', async () => {
+    await connect('google', [oneOnOne('google', 2)])
+    await connect('microsoft', [oneOnOne('outlook', 6)])
+    await db
+      .update(organizationSearchIntegration)
+      .set({ approved: false })
+      .where(eq(organizationSearchIntegration.organizationId, organizationId))
+    expect(await linkedTo((await started()).id)).toBe('outlook')
+    expect(requested.some((url) => url.includes('googleapis'))).toBe(false)
+  })
+
+  it('keeps an event the owner linked while the calendars were being read', async () => {
+    await connect('google', [oneOnOne('nearby', 2), oneOnOne('chosen', 60)])
+    const outlook = await connect('microsoft', [])
+    const id = generateId()
+    let chosen: Promise<unknown> | undefined
+    outlook.wait = () => {
+      chosen ??= link(id, { eventId: 'chosen' })
+      return chosen
+    }
+    await started(id)
+    expect(await linkedTo(id)).toBe('chosen')
   })
 })

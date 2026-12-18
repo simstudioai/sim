@@ -26,6 +26,7 @@ const eventSchema = z.object({
   description: z.string().optional(),
   start: timeSchema,
   end: timeSchema,
+  organizer: z.object({ self: z.boolean().optional() }).optional(),
   attendees: z
     .array(
       z.object({
@@ -50,7 +51,7 @@ function eventsUrl({ from, to }: CalendarWindow, pageToken?: string): string {
     eventTypes: 'default',
     maxResults: String(EVENTS_PER_PAGE),
     fields:
-      'nextPageToken,items(id,status,iCalUID,recurringEventId,summary,description,start,end,attendees(email,displayName,organizer,self,resource,responseStatus))',
+      'nextPageToken,items(id,status,iCalUID,recurringEventId,summary,description,start,end,organizer(self),attendees(email,displayName,organizer,self,resource,responseStatus))',
     ...(pageToken ? { pageToken } : {}),
   })
   return `${PRIMARY_CALENDAR}/events?${query}`
@@ -61,8 +62,8 @@ function parseEvent(item: unknown, calendarId: string) {
   if (!event || event.status === 'cancelled') return null
   // An all-day event has a date instead.
   if (!event.start.dateTime || !event.end.dateTime) return null
-  if (event.attendees.some(({ self, responseStatus }) => self && responseStatus === 'declined'))
-    return null
+  const own = event.attendees.find(({ self }) => self)
+  if (own?.responseStatus === 'declined') return null
   return calendarEvent({
     calendarId,
     eventId: event.id,
@@ -79,6 +80,9 @@ function parseEvent(item: unknown, calendarId: string) {
         name: displayName,
         isOrganizer: organizer === true,
       })),
+    // Google answers yes for an organizer it lists among the people invited.
+    isAccepted: event.organizer?.self === true || own?.responseStatus === 'accepted',
+    ownAddress: own?.email,
   })
 }
 
