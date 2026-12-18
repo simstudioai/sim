@@ -1,9 +1,18 @@
 import { db } from '@sim/db'
-import { member, organization, permissions, skill, user, workspace } from '@sim/db/schema'
+import {
+  member,
+  organization,
+  permissionGroup,
+  permissionGroupWorkspace,
+  permissions,
+  skill,
+  user,
+  workspace,
+} from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { listOrganizationSkillsUseCase } from '@/lib/skills/application/use-cases'
@@ -25,7 +34,11 @@ const granted = generateId()
 const ungranted = generateId()
 const archived = generateId()
 const foreign = generateId()
-const workspaceIds = [granted, ungranted, archived, foreign]
+const withheld = generateId()
+const allowed = generateId()
+const workspaceIds = [granted, ungranted, archived, foreign, withheld, allowed]
+const withholdingGroupId = generateId()
+const allowingGroupId = generateId()
 
 const skills = [
   { id: generateId(), workspaceId: granted, name: 'review' },
@@ -33,6 +46,8 @@ const skills = [
   { id: generateId(), workspaceId: ungranted, name: 'forecast' },
   { id: generateId(), workspaceId: archived, name: 'archived-skill' },
   { id: generateId(), workspaceId: foreign, name: 'foreign-skill' },
+  { id: generateId(), workspaceId: withheld, name: 'withheld-skill' },
+  { id: generateId(), workspaceId: allowed, name: 'allowed-skill' },
 ]
 
 function listAs(userId: string) {
@@ -86,6 +101,33 @@ beforeAll(async () => {
       billedAccountUserId: ownerId,
       organizationId: otherOrganizationId,
     },
+    { id: withheld, name: 'Withheld', ownerId, billedAccountUserId: ownerId, organizationId },
+    { id: allowed, name: 'Allowed', ownerId, billedAccountUserId: ownerId, organizationId },
+  ])
+  await db.insert(permissionGroup).values([
+    {
+      id: withholdingGroupId,
+      organizationId,
+      createdBy: ownerId,
+      name: 'Skills withheld',
+      config: { disableSkills: true },
+    },
+    {
+      id: allowingGroupId,
+      organizationId,
+      createdBy: ownerId,
+      name: 'Skills allowed',
+      config: {},
+    },
+  ])
+  await db.insert(permissionGroupWorkspace).values([
+    {
+      id: generateId(),
+      permissionGroupId: withholdingGroupId,
+      workspaceId: withheld,
+      organizationId,
+    },
+    { id: generateId(), permissionGroupId: allowingGroupId, workspaceId: allowed, organizationId },
   ])
   await db.insert(permissions).values(
     [granted, archived, foreign].map((entityId) => ({
@@ -117,6 +159,7 @@ afterAll(async () => {
   )
   await db.delete(permissions).where(inArray(permissions.userId, userIds))
   await db.delete(member).where(inArray(member.userId, userIds))
+  await db.delete(permissionGroup).where(eq(permissionGroup.organizationId, organizationId))
   await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
   await db
     .delete(organization)
@@ -138,10 +181,37 @@ describe('listOrganizationSkillsUseCase', () => {
     const result = await listAs(adminId)
 
     expect(result.map(({ name, workspaceId }) => ({ name, workspaceId }))).toEqual([
+      { name: 'allowed-skill', workspaceId: allowed },
       { name: 'forecast', workspaceId: ungranted },
       { name: 'review', workspaceId: granted },
       { name: 'summarize', workspaceId: granted },
     ])
+  })
+
+  it('leaves out a workspace whose permission group withholds skills', async () => {
+    const names = (await listAs(adminId)).map(({ name }) => name)
+
+    expect(names).toContain('allowed-skill')
+    expect(names).not.toContain('withheld-skill')
+  })
+
+  it('keeps a workspace whose group allows skills when the default group withholds them', async () => {
+    const defaultGroupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: defaultGroupId,
+      organizationId,
+      createdBy: ownerId,
+      name: 'Default',
+      config: { disableSkills: true },
+      isDefault: true,
+    })
+    try {
+      const result = await listAs(adminId)
+
+      expect(result.map(({ name }) => name)).toEqual(['allowed-skill'])
+    } finally {
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, defaultGroupId))
+    }
   })
 
   it('refuses someone outside the organization', async () => {

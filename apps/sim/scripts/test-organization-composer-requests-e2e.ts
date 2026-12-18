@@ -178,6 +178,8 @@ async function run() {
         .toBe(1)
       await page.getByText('Loading skills', { exact: true }).waitFor()
       await input.press('Enter')
+      skillsGate.resolve()
+      await page.getByText('No skills or MCP servers', { exact: true }).waitFor()
       assert.equal(
         requests.filter(
           (request) => request.method === 'POST' && request.path === '/api/mothership/chat'
@@ -186,8 +188,6 @@ async function run() {
         'Enter is held while the skills load'
       )
       await expect(input).toHaveValue('/not-a-skill')
-      skillsGate.resolve()
-      await page.getByText('No skills or MCP servers', { exact: true }).waitFor()
       await input.fill('')
     })
 

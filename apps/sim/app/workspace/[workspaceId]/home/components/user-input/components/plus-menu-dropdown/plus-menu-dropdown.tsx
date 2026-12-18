@@ -181,6 +181,7 @@ export const PlusMenuDropdown = React.memo(
           : [],
       [allWorkspaces, organizationId]
     )
+    // Kept while the inventories are unmounted; they remount from the query cache and replace these.
     const [inventories, setInventories] = useState<Record<string, AvailableResources>>({})
     const receiveInventory = useCallback((workspaceId: string, inventory: AvailableResources) => {
       setInventories((current) =>

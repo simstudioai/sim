@@ -563,6 +563,34 @@ it('re-chipifies a seeded draft once skills load', () => {
   }
 })
 
+it('re-chipifies a seeded draft once organization skills finish loading after the built-ins', () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const builtin = { id: 'builtin-research', name: 'research', workspaceId: null }
+  const review = { id: 'skill-a', name: 'review', workspaceId: 'workspace-a' }
+  let latest: ReturnType<typeof usePromptEditor> | undefined
+  function Editor({ loading }: { loading: boolean }) {
+    latest = usePromptEditor({
+      workspaceId: '',
+      organizationId: 'organization-a',
+      availableSkills: loading ? [builtin] : [builtin, review],
+      availableSkillsLoading: loading,
+      initialValue: '/review the draft',
+    })
+    return null
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    act(() => root.render(<Editor loading />))
+    act(() => root.render(<Editor loading={false} />))
+    expect(latest?.getActiveContexts()).toEqual([
+      { kind: 'skill', skillId: 'skill-a', label: 'review', workspaceId: 'workspace-a' },
+    ])
+  } finally {
+    act(() => root.unmount())
+  }
+})
+
 describe('sent prompt history', () => {
   it.each([
     ['workspace ownership', { kind: 'file', fileId: 'file-a', workspaceId: 42 }],

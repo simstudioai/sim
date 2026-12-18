@@ -187,7 +187,7 @@ export function usePromptEditor({
   initialValue = '',
   initialContexts,
   availableSkills,
-  availableSkillsLoading = false,
+  availableSkillsLoading: skillsLoading = false,
   onContextAdd,
   onPasteFiles,
 }: UsePromptEditorProps) {
@@ -198,7 +198,6 @@ export function usePromptEditor({
   )
   const skills: SkillOption[] =
     availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
-  const skillsLoading = availableSkills !== undefined && availableSkillsLoading
   const { data: allMcpServers = [] } = useMcpToolServers(
     contextsEnabled && !organizationId ? workspaceId : ''
   )
@@ -325,7 +324,8 @@ export function usePromptEditor({
    * Canonicalize integration `@`-mentions and skill `/` triggers for any
    * seeded `initialValue`. The skill matcher is built from a React Query
    * result, so on a cold cache the mount pass runs before skills resolve —
-   * the effect re-runs once when the skill list first fills and re-chipifies
+   * the effect re-runs once the skill list has filled and finished loading
+   * (an organization list starts with the built-ins alone), and re-chipifies
    * the still-untouched seed. Mid-typing conversion is intentionally NOT
    * handled here — the keystroke fast-path in `handleInputChange` covers that
    * case via `processChange`, and running it on every value change would
@@ -344,8 +344,9 @@ export function usePromptEditor({
       valueRef.current = converted
       setValueState(converted)
     }
-    seedRef.current = skills.length > 0 || mcpServers.length > 0 ? null : converted
-  }, [skills.length, mcpServers.length, applyAutoMentions])
+    seedRef.current =
+      (skills.length > 0 || mcpServers.length > 0) && !skillsLoading ? null : converted
+  }, [skills.length, mcpServers.length, skillsLoading, applyAutoMentions])
 
   /**
    * Programmatically replaces the editor text. Chipifies by default so any

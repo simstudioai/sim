@@ -15,7 +15,7 @@
  */
 import { db } from '@sim/db'
 import { permissionGroup, permissionGroupMember, permissionGroupWorkspace } from '@sim/db/schema'
-import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import { isOrganizationGovernanceActive } from '@/lib/billing/core/subscription'
 import {
   getAllowedIntegrationsFromEnv,
@@ -200,6 +200,29 @@ export async function resolveWorkspaceGroups(
   if (rows.some(governsAllMembers)) return governing
   const defaultGroup = await resolveDefaultGroup(organizationId, executor)
   return defaultGroup ? [...governing, defaultGroup] : governing
+}
+
+/**
+ * The subset of `workspaceIds` some non-default group of `organizationId` targets. Every other
+ * workspace there is governed by the organization's default group alone.
+ */
+export async function listGroupTargetedWorkspaceIds(
+  organizationId: string,
+  workspaceIds: readonly string[]
+): Promise<Set<string>> {
+  if (workspaceIds.length === 0) return new Set()
+  const rows = await db
+    .selectDistinct({ workspaceId: permissionGroupWorkspace.workspaceId })
+    .from(permissionGroupWorkspace)
+    .innerJoin(permissionGroup, eq(permissionGroup.id, permissionGroupWorkspace.permissionGroupId))
+    .where(
+      and(
+        eq(permissionGroup.organizationId, organizationId),
+        eq(permissionGroup.isDefault, false),
+        inArray(permissionGroupWorkspace.workspaceId, [...workspaceIds])
+      )
+    )
+  return new Set(rows.map(({ workspaceId }) => workspaceId))
 }
 
 /** A group with no explicit members in `inherit` mode governs everyone in its workspaces. */

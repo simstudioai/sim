@@ -16,6 +16,7 @@ import {
 } from '@/lib/core/application'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { listWorkspacesWithholdingCapability } from '@/lib/permission-groups/capability-assertions'
 import { getSkillActorContext, listSkillEditors, type SkillEditor } from '@/lib/skills/access'
 import { skillDelegationPolicy } from '@/lib/skills/application/authorization'
 import {
@@ -264,30 +265,31 @@ export const listAvailableSkillsUseCase = defineAuthorizedWorkspaceUseCase({
 /**
  * Every skill in the organization's workspaces the caller can open, as the workspace list scopes
  * them: explicit grants plus, for an organization admin, the workspaces their role reaches, other
- * members' member workspaces they never opened left out. One read whatever the number of
- * workspaces, so the `/` menu does not load each workspace's skills on its own.
+ * members' member workspaces they never opened left out, and those whose permission group
+ * withholds skills from the caller. One read whatever the number of workspaces, so the `/` menu
+ * does not load each workspace's skills on its own.
  */
 export const listOrganizationSkillsUseCase = defineAuthorizedOrganizationUseCase({
   operation: listOrganizationSkillsOperation,
   async execute({ principal, context }) {
+    const userId = requirePrincipalSubjectUserId(principal)
     const rows = await listAccessibleWorkspaceRowsForUser(
-      requirePrincipalSubjectUserId(principal),
+      userId,
       'active',
       context.organizationId,
       { omitDerivedMemberWorkspaces: true }
     )
-    const workspaceNames = new Map<string, string>()
-    for (const { workspace } of rows) {
-      if (workspace.organizationId === context.organizationId)
-        workspaceNames.set(workspace.id, workspace.name)
-    }
-    const skills = await listSkillNamesInWorkspaces([...workspaceNames.keys()])
-    return skills.flatMap(({ id, name, workspaceId }) => {
-      const workspaceName = workspaceId ? workspaceNames.get(workspaceId) : undefined
-      return workspaceId && workspaceName !== undefined
-        ? [{ id, name, workspaceId, workspaceName }]
-        : []
-    })
+    const workspaceIds = rows.flatMap(({ workspace }) =>
+      workspace.organizationId === context.organizationId ? [workspace.id] : []
+    )
+    // permission-group-enforced: skills.use — per workspace, as the workspace skill list applies it
+    const withheld = await listWorkspacesWithholdingCapability(
+      userId,
+      context.organizationId,
+      workspaceIds,
+      'skills.use'
+    )
+    return listSkillNamesInWorkspaces(workspaceIds.filter((id) => !withheld.has(id)))
   },
 })
 

@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   capabilityDeniedBy,
@@ -8,6 +9,7 @@ import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-sco
 import {
   getEntitledOrganizationPermissionConfig,
   getUserPermissionConfigForOrganization,
+  listGroupTargetedWorkspaceIds,
 } from '@/lib/permission-groups/resolve.server'
 
 /**
@@ -53,6 +55,35 @@ export async function isWorkspaceCapabilityWithheld(
     capability,
     await resolvePermissionGroupConfig(userId, workspaceId, organizationId)
   )
+}
+
+/** How many group-targeted workspaces {@link listWorkspacesWithholdingCapability} resolves at once. */
+const TARGETED_WORKSPACE_CONCURRENCY = 8
+
+/**
+ * Which of `workspaceIds`, all in `organizationId`, withhold `capability` from `userId`: the same
+ * answer {@link isWorkspaceCapabilityWithheld} gives for each. Only the workspaces a non-default
+ * group targets are resolved one by one; the default group decides every other workspace at once,
+ * so the cost follows the groups rather than the number of workspaces.
+ */
+export async function listWorkspacesWithholdingCapability(
+  userId: string,
+  organizationId: string,
+  workspaceIds: readonly string[],
+  capability: StaticPermissionGroupCapability
+): Promise<Set<string>> {
+  const [withheldByDefault, targeted] = await Promise.all([
+    isOrganizationCapabilityWithheld(organizationId, capability),
+    listGroupTargetedWorkspaceIds(organizationId, workspaceIds),
+  ])
+  const withheld = new Set(
+    withheldByDefault ? workspaceIds.filter((workspaceId) => !targeted.has(workspaceId)) : []
+  )
+  await mapWithConcurrency([...targeted], TARGETED_WORKSPACE_CONCURRENCY, async (workspaceId) => {
+    if (await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, organizationId))
+      withheld.add(workspaceId)
+  })
+  return withheld
 }
 
 /**

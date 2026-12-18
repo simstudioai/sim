@@ -26,8 +26,9 @@ export interface SkillsMenuHandle {
   /** Moves the active highlight by `delta` rows (wrapping). */
   moveActive: (delta: number) => void
   /**
-   * Selects the active row: `selected`, `empty` when nothing matches, or `hydrating` when nothing
-   * matches yet because the skills are still loading, so the typed text must not be sent.
+   * Selects the active row: `selected`, `empty` when nothing matches, or `hydrating` while the
+   * skills are still loading, since the best match may not have arrived yet and the typed text
+   * must not be sent.
    */
   selectActive: () => 'selected' | 'empty' | 'hydrating'
 }
@@ -141,9 +142,10 @@ export const SkillsMenuDropdown = React.memo(
           })
         },
         selectActive: () => {
+          if (isLoadingRef.current) return 'hydrating'
           const items = filteredItemsRef.current
           const target = items[activeIndexRef.current] ?? items[0]
-          if (!target) return isLoadingRef.current ? 'hydrating' : 'empty'
+          if (!target) return 'empty'
           handleSelectRef.current(target)
           return 'selected'
         },

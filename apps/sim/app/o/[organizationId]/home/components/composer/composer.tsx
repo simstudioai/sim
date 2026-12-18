@@ -108,8 +108,7 @@ export function Composer({
   const editor = usePromptEditor({
     workspaceId: '',
     availableSkills: skills,
-    availableSkillsLoading:
-      !imagesOnly && organizationSkills.data === undefined && !organizationSkills.isError,
+    availableSkillsLoading: !imagesOnly && organizationSkills.isPending,
     organizationId: organization.id,
     contextsEnabled: !imagesOnly,
     initialValue: value,
