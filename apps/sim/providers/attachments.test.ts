@@ -269,6 +269,16 @@ describe('provider attachments', () => {
     ])
   })
 
+  it('adds text to a Bedrock document message without any, which Converse refuses', () => {
+    expect(buildBedrockMessageContent('', [pdfFile], 'bedrock')).toMatchObject([
+      { text: expect.stringMatching(/\S/) },
+      { document: { format: 'pdf' } },
+    ])
+    expect(buildBedrockMessageContent('', [imageFile], 'bedrock')).toMatchObject([
+      { image: { format: 'png' } },
+    ])
+  })
+
   it('formats OpenRouter images and PDFs with native multimodal message parts', () => {
     const content = buildOpenRouterMessageContent(
       'Analyze these files',
