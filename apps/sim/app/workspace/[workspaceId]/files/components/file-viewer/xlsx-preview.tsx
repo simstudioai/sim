@@ -21,11 +21,14 @@ import {
 
 const logger = createLogger('XlsxPreview')
 
-/** One version of a file: its tabs and the grids read so far, by tab index. */
+/**
+ * One version of a file: its tabs and the sheets read so far, by tab index. A sheet that failed to
+ * read keeps its error, so the failure shows on its own tab only.
+ */
 interface ReadSheets {
   source: ArrayBuffer
   sheetNames: string[]
-  grids: ReadonlyMap<number, XlsxPreviewData>
+  grids: ReadonlyMap<number, XlsxPreviewData | Error>
 }
 
 export const XlsxPreview = memo(function XlsxPreview({
@@ -87,9 +90,11 @@ export const XlsxPreview = memo(function XlsxPreview({
         read?.source === source ? { ...read, grids: new Map(read.grids).set(index, sheet) } : read
       )
     } catch (err) {
-      const msg = toError(err).message || 'Failed to parse sheet'
-      logger.error('XLSX sheet parse failed', { error: msg })
-      setRenderError(msg)
+      const error = toError(err)
+      logger.error('XLSX sheet parse failed', { error: error.message })
+      setReadSheets((read) =>
+        read?.source === source ? { ...read, grids: new Map(read.grids).set(index, error) } : read
+      )
     }
   }
 
@@ -115,7 +120,9 @@ export const XlsxPreview = memo(function XlsxPreview({
           ))}
         </div>
       </div>
-      {currentSheet ? (
+      {currentSheet instanceof Error ? (
+        <PreviewError label='sheet' error={currentSheet.message || 'Failed to parse sheet'} />
+      ) : currentSheet ? (
         <SheetGridPreview data={currentSheet} notice={truncationNotice(currentSheet)} />
       ) : (
         <PreviewLoadingFrame className='flex flex-1 flex-col overflow-hidden' />
