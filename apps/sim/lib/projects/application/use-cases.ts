@@ -17,7 +17,11 @@ import {
 } from '@/lib/projects/application/authorization'
 import { resolveCopilotProjectScope } from '@/lib/projects/application/discovery'
 import { projectOperations } from '@/lib/projects/application/operations'
-import { archiveProjectInTransaction, finishProjectArchive } from '@/lib/projects/lifecycle'
+import {
+  archiveProjectInTransaction,
+  finishProjectArchive,
+  lockProjectForArchive,
+} from '@/lib/projects/lifecycle'
 import { requireProjectApiEnabled } from '@/lib/projects/rollout.server'
 import {
   isManagedWorkspaceDeletionRefused,
@@ -188,7 +192,13 @@ export const archiveProject: OperationUseCase<
   async execute({ principal, input, request }) {
     requireProjectPrincipal(principal, projectOperations.archive)
     await requireProjectApiEnabled()
+    /** Refuses a caller without access before the locks below, which invitations wait for. */
+    await db.transaction(
+      (tx) => authorizeProject(tx, principal, projectOperations.archive, input, 'snapshot'),
+      READ_SNAPSHOT
+    )
     const result = await db.transaction(async (tx) => {
+      await lockProjectForArchive(tx, input.projectId)
       const context = await authorizeProject(
         tx,
         principal,

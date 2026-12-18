@@ -1,5 +1,13 @@
 import { db } from '@sim/db'
-import { permissionGroup, permissions, project, workflow, workspace } from '@sim/db/schema'
+import {
+  invitation,
+  invitationWorkspaceGrant,
+  permissionGroup,
+  permissions,
+  project,
+  workflow,
+  workspace,
+} from '@sim/db/schema'
 import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
@@ -10,6 +18,8 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { describe, expect, vi } from 'vitest'
+import { acceptInvitation } from '@/lib/invitations/core'
+import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import {
   addWorkflow,
   check,
@@ -27,6 +37,7 @@ import {
   renameProject,
 } from '@/lib/projects/application'
 import { archiveProjectInTransaction } from '@/lib/projects/lifecycle'
+import { requireForkProject } from '@/lib/projects/membership'
 import { restoreWorkflow } from '@/lib/workflows/lifecycle'
 import { buildNewWorkflowRow } from '@/lib/workflows/persistence/new-workflow-row'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
@@ -73,6 +84,29 @@ registerProjectFoundationHooks(
   'PROJECT_FOUNDATION_ENVIRONMENTS_REPORT_PATH',
   'project-foundation-environments.json'
 )
+
+/** Sends the fixture's outsider a pending invitation to the environment. */
+async function inviteOutsider(f: Awaited<ReturnType<typeof fixture>>, workspaceId: string) {
+  const id = generateId()
+  const token = generateId()
+  const email = `${f.outsiderId}@projects.invalid`
+  await db.insert(invitation).values({
+    id,
+    kind: 'workspace',
+    email,
+    inviterId: f.ownerId,
+    organizationId: f.organizationId,
+    membershipIntent: 'external',
+    role: 'member',
+    status: 'pending',
+    token,
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  })
+  await db
+    .insert(invitationWorkspaceGrant)
+    .values({ id: generateId(), invitationId: id, workspaceId, permission: 'write' })
+  return { id, token, email }
+}
 
 describe('Project foundation at the database and application boundary', () => {
   check(
@@ -355,6 +389,142 @@ describe('Project foundation at the database and application boundary', () => {
           .where(eq(workspace.projectId, f.projectId))
       ).toHaveLength(2)
       await expect(getProjectIssueAccess.execute(args)).rejects.toMatchObject({ code: 'conflict' })
+    }
+  )
+
+  check(
+    'deletes a Project while an invitation to one of its environments is accepted',
+    async () => {
+      const f = await fixture()
+      const environmentId = f.ids[1]
+      const sent = await inviteOutsider(f, environmentId)
+
+      /** Holds the environment's row, so the deletion and the acceptance queue in that order. */
+      const held = createDeferred<number>()
+      const release = createDeferred<void>()
+      const holder = db.transaction(async (tx) => {
+        const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+        await tx
+          .select({ id: workspace.id })
+          .from(workspace)
+          .where(eq(workspace.id, environmentId))
+          .for('update')
+        held.resolve(connection.pid)
+        await release.promise
+      })
+      const holderPid = await held.promise
+      const deletion = archiveProject.execute({
+        principal: f.owner,
+        input: { projectId: f.projectId },
+        request,
+      })
+      let accepting: ReturnType<typeof acceptInvitation> | undefined
+      try {
+        const deletionPid = await waitUntilBlockedBy(holderPid)
+        accepting = acceptInvitation({
+          userId: f.outsiderId,
+          userEmail: sent.email,
+          invitationId: sent.id,
+          token: sent.token,
+        })
+        await waitUntilBlockedBy(deletionPid)
+      } finally {
+        release.resolve()
+        await holder
+      }
+
+      const [deletionOutcome, acceptingOutcome] = await Promise.allSettled([deletion, accepting])
+      expect(deletionOutcome).toEqual({
+        status: 'fulfilled',
+        value: { id: f.projectId, archived: true },
+      })
+      expect(acceptingOutcome).toEqual({
+        status: 'fulfilled',
+        value: { success: false, kind: 'already-processed' },
+      })
+      const [row] = await db
+        .select({ status: invitation.status })
+        .from(invitation)
+        .where(eq(invitation.id, sent.id))
+      expect(row.status).toBe('cancelled')
+    }
+  )
+
+  check(
+    'refuses deleting a Project that gains an environment meanwhile, and deletes both on a retry',
+    async () => {
+      const f = await fixture(false, 1)
+      const addedId = generateId()
+      const held = createDeferred<number>()
+      const release = createDeferred<void>()
+      /** Holds the Project as a fork being created does. */
+      const adding = db.transaction(async (tx) => {
+        const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+        await requireForkProject(tx, f.ids[0])
+        await tx.insert(workspace).values({
+          id: addedId,
+          projectId: f.projectId,
+          name: 'Added environment',
+          ownerId: f.ownerId,
+          billedAccountUserId: f.ownerId,
+          workspaceMode: 'grandfathered_shared',
+          forkedFromWorkspaceId: f.ids[0],
+        })
+        await tx.insert(permissions).values({
+          id: generateId(),
+          entityType: 'workspace',
+          entityId: addedId,
+          userId: f.ownerId,
+          permissionType: 'admin',
+        })
+        held.resolve(connection.pid)
+        await release.promise
+      })
+      const addingPid = await held.promise
+      const remove = () =>
+        archiveProject.execute({
+          principal: f.owner,
+          input: { projectId: f.projectId },
+          request,
+        })
+      const deletion = remove().catch((error: unknown) => error)
+      try {
+        await waitUntilBlockedBy(addingPid, "lock='project'")
+      } finally {
+        release.resolve()
+        await adding
+      }
+
+      expect(await deletion).toMatchObject({ code: 'conflict' })
+      await expect(remove()).resolves.toEqual({ id: f.projectId, archived: true })
+      const rows = await db.select().from(workspace).where(eq(workspace.projectId, f.projectId))
+      expect(rows.map((row) => row.archivedAt)).toEqual([expect.any(Date), expect.any(Date)])
+    }
+  )
+
+  check(
+    'refuses a caller who may not delete the Project without waiting for its invitations',
+    async () => {
+      const f = await fixture()
+      const held = createDeferred<void>()
+      const release = createDeferred<void>()
+      const holder = db.transaction(async (tx) => {
+        await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: f.ids })
+        held.resolve()
+        await release.promise
+      })
+      await held.promise
+      const remove = (principal: typeof f.owner) =>
+        archiveProject.execute({ principal, input: { projectId: f.projectId }, request })
+      try {
+        await expect(
+          remove(createSessionPrincipal({ userId: f.outsiderId }))
+        ).rejects.toMatchObject({ code: 'not_found' })
+        await expect(remove(f.teammate)).rejects.toMatchObject({ code: 'forbidden' })
+      } finally {
+        release.resolve()
+        await holder
+      }
     }
   )
 })
