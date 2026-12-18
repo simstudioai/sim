@@ -31,6 +31,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { readMidRunUsageVerdict, resetMidRunUsageCaches } from '@/lib/billing/core/mid-run-usage'
 import { resolveBudgetMonth } from '@/lib/billing/core/reporting-period'
+import { readSoftMemberUsage } from '@/lib/billing/core/reporting-usage-cache'
 import { checkIngestionUsageLimits, resetUsageGateCache } from '@/lib/billing/core/usage-gate-cache'
 import { recordCumulativeUsage, recordUsage } from '@/lib/billing/core/usage-log'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
@@ -146,6 +147,30 @@ function periodOf(snapshot: BillingAttributionSnapshot) {
     start: new Date(snapshot.billingPeriod.start),
     end: new Date(snapshot.billingPeriod.end),
     ...(snapshot.billingPeriod.source ? { source: snapshot.billingPeriod.source } : {}),
+  }
+}
+
+/** A member's ledger row billed to the organization in `period`, in the unbudgeted workspace. */
+function ledgerRow(
+  period: { start: Date; end: Date },
+  createdAt: Date,
+  cost: string,
+  overrides: Partial<typeof usageLog.$inferInsert> = {}
+): typeof usageLog.$inferInsert {
+  return {
+    id: generateId(),
+    userId: f.memberId,
+    category: 'model',
+    source: 'workflow',
+    description: 'ledger fixture',
+    cost,
+    billingEntityType: 'organization',
+    billingEntityId: f.orgId,
+    billingPeriodStart: period.start,
+    billingPeriodEnd: period.end,
+    workspaceId: f.plain,
+    createdAt,
+    ...overrides,
   }
 }
 
@@ -490,26 +515,13 @@ describe('workspace credit budgets on PostgreSQL and Redis', () => {
     }
     const month = resolveBudgetMonth(period, now)
     expect(month.start.getTime()).toBeGreaterThan(period.start.getTime())
-    const row = (createdAt: Date, cost: string) => ({
-      id: generateId(),
-      userId: f.memberId,
-      category: 'model' as const,
-      source: 'workflow' as const,
-      description: 'budget month',
-      cost,
-      billingEntityType: 'organization' as const,
-      billingEntityId: f.orgId,
-      billingPeriodStart: period.start,
-      billingPeriodEnd: period.end,
-      workspaceId: f.budgeted,
-      budgetWorkspaceId: f.budgeted,
-      createdAt,
-    })
+    const budgetedRow = (createdAt: Date, cost: string) =>
+      ledgerRow(period, createdAt, cost, { workspaceId: f.budgeted, budgetWorkspaceId: f.budgeted })
     await db
       .insert(usageLog)
       .values([
-        row(new Date(month.start.getTime() - 60_000), '2'),
-        row(new Date(month.start.getTime() + 60_000), '0.25'),
+        budgetedRow(new Date(month.start.getTime() - 60_000), '2'),
+        budgetedRow(new Date(month.start.getTime() + 60_000), '0.25'),
       ])
 
     expect(await checkActorUsageCaps(f.memberId, f.orgId, f.budgeted, period)).toMatchObject({
@@ -587,6 +599,79 @@ describe('workspace credit budgets on PostgreSQL and Redis', () => {
       await deleteWorkspaceFixture(db, eq(workspace.id, foreign))
       await db.delete(organization).where(eq(organization.id, otherOrg))
     }
+  })
+})
+
+describe('a capped member’s usage over an enterprise reporting window', () => {
+  /** A year-long window that started 100 days ago, so the clock is inside it. */
+  function reportingWindow() {
+    const start = new Date(Date.now() - 100 * DAY_MS)
+    return {
+      start,
+      end: new Date(start.getTime() + 365 * DAY_MS),
+      source: 'reporting' as const,
+    }
+  }
+
+  it('counts only that member’s attributed rows in the window, net of budgeted ones, with Redis down', async () => {
+    redisConfigMockFns.mockGetRedisClient.mockReturnValue(null)
+    await seed({ defaultLimitDollars: '10' })
+    const otherOrg = await insertOtherOrganization()
+    const period = reportingWindow()
+    const dayAgo = new Date(Date.now() - DAY_MS)
+    try {
+      await db.insert(usageLog).values([
+        ledgerRow(period, period.start, '1'),
+        ledgerRow(period, dayAgo, '2'),
+        ledgerRow(period, dayAgo, '4', { budgetWorkspaceId: f.budgeted }),
+        ledgerRow(period, new Date(period.start.getTime() - 1), '8'),
+        ledgerRow(period, period.end, '16'),
+        ledgerRow(period, dayAgo, '32', { userId: f.ownerId }),
+        ledgerRow(period, dayAgo, '64', { billingEntityId: otherOrg, workspaceId: null }),
+        ledgerRow(period, dayAgo, '128', {
+          billingEntityType: null,
+          billingEntityId: null,
+          billingPeriodStart: null,
+          billingPeriodEnd: null,
+        }),
+      ])
+
+      expect(await checkActorUsageCaps(f.memberId, f.orgId, f.plain, period)).toMatchObject({
+        kind: 'member',
+        currentUsage: 3,
+        limit: 10,
+      })
+      expect(await getOrgMemberUsageForBillingPeriod(f.orgId, f.ownerId, period)).toBe(32)
+    } finally {
+      await db.delete(usageLog).where(eq(usageLog.billingEntityId, otherOrg))
+      await db.delete(usageLog).where(eq(usageLog.userId, f.memberId))
+      await db.delete(organization).where(eq(organization.id, otherOrg))
+    }
+  })
+
+  it('counts new spend at once but not a row written behind the stored prefix’s cutoff', async () => {
+    await seed({ defaultLimitDollars: '10' })
+    const period = reportingWindow()
+    await db
+      .insert(usageLog)
+      .values([
+        ledgerRow(period, new Date(Date.now() - DAY_MS), '6'),
+        ledgerRow(period, new Date(Date.now() - DAY_MS), '1', { budgetWorkspaceId: f.budgeted }),
+      ])
+    // A member page's read sums every member's window once and stores it as the prefix.
+    await readSoftMemberUsage({ type: 'organization', id: f.orgId }, period)
+
+    await db
+      .insert(usageLog)
+      .values([
+        ledgerRow(period, new Date(), '3.5'),
+        ledgerRow(period, new Date(Date.now() - 2 * DAY_MS), '100'),
+      ])
+
+    expect(await checkActorUsageCaps(f.memberId, f.orgId, f.plain, period)).toMatchObject({
+      kind: 'member',
+      currentUsage: 9.5,
+    })
   })
 })
 
