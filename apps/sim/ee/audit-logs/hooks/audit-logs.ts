@@ -1,6 +1,8 @@
 import { hashKey, useInfiniteQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { type AuditLogPage, listAuditLogsContract } from '@/lib/api/contracts/audit-logs'
+import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/filters'
+import type { TimeRange } from '@/stores/logs/filters/types'
 
 const AUDIT_LOG_LIST_STALE_TIME = 30 * 1000
 
@@ -32,8 +34,23 @@ export interface AuditLogFilters {
   actorId?: string
   /** Narrows the feed to one workspace in the organization. */
   workspaceId?: string
+  /**
+   * The window as chosen, never as resolved: a preset like 'Past 30 days' resolves
+   * against the clock, so a resolved timestamp in the key would change on every render
+   * and refetch in a loop. {@link resolveAuditLogWindow} resolves it at request time.
+   */
+  timeRange: TimeRange
+  /** The picked bounds of a 'Custom range'; ignored for presets. */
   startDate?: string
   endDate?: string
+}
+
+/** The ISO bounds the window covers now, for the feed request and the CSV export alike. */
+export function resolveAuditLogWindow(filters: AuditLogFilters) {
+  return {
+    startDate: getStartDateFromTimeRange(filters.timeRange, filters.startDate)?.toISOString(),
+    endDate: getEndDateFromTimeRange(filters.timeRange, filters.endDate)?.toISOString(),
+  }
 }
 
 async function fetchAuditLogs(
@@ -51,8 +68,7 @@ async function fetchAuditLogs(
       resourceType: filters.resourceType,
       actorId: filters.actorId,
       workspaceId: filters.workspaceId,
-      startDate: filters.startDate,
-      endDate: filters.endDate,
+      ...resolveAuditLogWindow(filters),
       cursor,
     },
     signal,
