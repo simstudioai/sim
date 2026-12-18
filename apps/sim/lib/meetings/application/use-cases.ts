@@ -5,6 +5,7 @@ import {
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { runDetached } from '@/lib/core/utils/background'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import {
@@ -19,6 +20,7 @@ import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
 import { startSummary } from '@/lib/meetings/summary/start'
+import { hasSTTService } from '@/lib/speech/realtime'
 
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,
@@ -35,6 +37,10 @@ export const startMeeting = defineAuthorizedOrganizationUseCase({
       takeover: boolean
     }
   >) {
+    // Nothing could transcribe it, so it would only look like a recording.
+    if (!hasSTTService()) {
+      throw new OrchestrationError('unavailable', 'Speech-to-text service is not configured')
+    }
     return recording.startRecording(context, input)
   },
 })

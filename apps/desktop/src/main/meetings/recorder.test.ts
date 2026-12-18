@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -20,6 +20,7 @@ const MINUTE = 60 * SECOND
 
 interface SimMeeting {
   id: string
+  deviceId: string
   capture: number
   status: 'recording' | 'paused' | 'processing'
   endedBy: 'owner' | 'watchdog' | 'takeover' | null
@@ -31,6 +32,7 @@ interface SimMeeting {
 
 interface RequestBody {
   id: string
+  deviceId: string
   takeover: boolean
   lines: TranscriptLine[]
   speakers?: { seq: number; label: string }[]
@@ -124,13 +126,14 @@ class FakeSim {
             id: active.id,
             title: 'Standup',
             startedAt: new Date(active.startedAt).toISOString(),
-            onThisDevice: true,
+            onThisDevice: active.deviceId === body.deviceId,
           },
         })
       }
       if (active) this.end(active, 'takeover')
       const meeting: SimMeeting = {
         id: body.id,
+        deviceId: body.deviceId,
         capture: 1,
         status: 'recording',
         endedBy: null,
@@ -794,6 +797,7 @@ describe('starting', () => {
   it('asks before ending a recording on another Mac', async () => {
     sim.meetings.set('other', {
       id: 'other',
+      deviceId: 'device-2',
       capture: 1,
       status: 'recording',
       endedBy: null,
@@ -810,6 +814,25 @@ describe('starting', () => {
     expect(sim.only().status).toBe('recording')
     await startRecording({ takeover: true })
     expect(sim.only().endedBy).toBe('takeover')
+  })
+
+  it('ends without asking what Sim still records on this Mac after a sign-out', async () => {
+    await startRecording()
+    const left = sim.only()
+    sim.fault = () => ({ status: 401, body: { error: 'Unauthorized' } })
+    signedOut = true
+    await advance(35 * SECOND)
+    // Signing out deletes what is unsent, the Stop included.
+    recorder.dispose()
+    await outbox.close()
+    rmSync(filePath, { force: true })
+    sim.fault = () => null
+    signedOut = false
+    await launch()
+
+    await startRecording()
+    expect(left.endedBy).toBe('takeover')
+    expect(sim.meetings.size).toBe(2)
   })
 
   it('never runs two recordings at once', async () => {
@@ -1014,15 +1037,19 @@ describe('tracks', () => {
     expect(state).toMatchObject({ phase: 'stopped', notice: 'capture_failed' })
   })
 
-  it('pauses after two minutes without transcription, but only while Sim is reachable', async () => {
+  it('keeps hearing through a long transcription outage, and transcribes again after it', async () => {
     await startRecording()
     recorder.heard({ type: 'track', track: 'me', status: 'reconnecting' })
-    sim.fault = () => 'offline'
-    await advance(5 * MINUTE)
-    expect(state?.phase).toBe('recording')
-    sim.fault = () => null
-    await advance(3 * MINUTE)
-    expect(state).toMatchObject({ phase: 'paused', notice: 'transcription_unavailable' })
+    recorder.heard({ type: 'track', track: 'others', status: 'reconnecting' })
+    await advance(10 * MINUTE)
+    expect(state).toMatchObject({ phase: 'recording', notice: null })
+    expect(capture.pause).not.toHaveBeenCalled()
+
+    expect(await recorder.openSpeechSession('me')).toHaveProperty('url')
+    recorder.heard({ type: 'track', track: 'me', status: 'live' })
+    say('back again', { startMs: 10 * MINUTE, endMs: 10 * MINUTE + SECOND })
+    await advance(3 * SECOND)
+    expect(sim.texts()).toEqual(['back again'])
   })
 })
 
@@ -1176,19 +1203,17 @@ describe('asking whether the call is over', () => {
     expect(state).toMatchObject({ phase: 'recording', prompt: null })
   })
 
-  it('waits longer, once, while someone in the call is still speaking', async () => {
+  it('waits while someone in the call is still speaking, however long, and stops once nobody is', async () => {
     await startRecording()
     await advance(MINUTE)
     recorder.askStillRecording()
-    await advance(MINUTE + 50 * SECOND)
-    say('mine', { track: 'me', endMs: 2 * MINUTE })
-    say('said before the question', { track: 'others', endMs: 30 * SECOND })
-    say('still here', { track: 'others', endMs: 2 * MINUTE })
-    await advance(MINUTE + 50 * SECOND)
+    for (let minutes = 2; minutes <= 11; minutes += 1) {
+      await advance(MINUTE)
+      say('still talking', { track: 'others', endMs: minutes * MINUTE })
+    }
     expect(state?.phase).toBe('recording')
-    say('and still', { track: 'others', endMs: 4 * MINUTE })
-    await advance(30 * SECOND)
-    expect(state?.phase).toBe('stopped')
+    await advance(2 * MINUTE + 5 * SECOND)
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'call_ended' })
   })
 
   it.each([

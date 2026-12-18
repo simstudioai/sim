@@ -87,6 +87,9 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
         : 'Reconnecting to Sim… your transcript is being saved on this Mac.',
     }
   }
+  if (phase === 'recording' && (me === 'reconnecting' || others === 'reconnecting')) {
+    return { text: 'Transcription is reconnecting and will pick up on its own.' }
+  }
   if (prompt === 'stopping_soon') return { text: 'Recording stops in 10 minutes' }
   return null
 }

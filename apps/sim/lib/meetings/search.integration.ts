@@ -24,6 +24,7 @@ import {
 } from '@/lib/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
+vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))
 const { flags } = vi.hoisted(() => ({ flags: { meetings: true, broken: false } }))
 vi.mock('@sim/auth/principal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sim/auth/principal')>()

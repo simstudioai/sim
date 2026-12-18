@@ -125,10 +125,11 @@ function parseLine(value: unknown): UnsentLine {
   }
 }
 
-function parseSpeaker(value: unknown): SpeakerLabel | null {
-  return isRecordLike(value) && Number.isInteger(value.seq) && typeof value.label === 'string'
-    ? { seq: Number(value.seq), label: value.label }
-    : null
+function parseSpeaker(value: unknown): SpeakerLabel {
+  if (!isRecordLike(value) || !Number.isInteger(value.seq) || typeof value.label !== 'string') {
+    throw new Error('Not a speaker')
+  }
+  return { seq: Number(value.seq), label: value.label }
 }
 
 const STAGES: readonly Stage[] = ['recording', 'stopping', 'ended']
@@ -143,7 +144,9 @@ function parseMeeting(value: unknown): OutboxMeeting {
     typeof value.zeroAt !== 'number' ||
     !Number.isInteger(value.capture) ||
     !Number.isInteger(value.nextSeq) ||
-    !Array.isArray(value.lines)
+    !Number.isInteger(value.nextSpeaker) ||
+    !Array.isArray(value.lines) ||
+    !Array.isArray(value.speakers)
   ) {
     throw new Error('Not a meeting')
   }
@@ -158,13 +161,11 @@ function parseMeeting(value: unknown): OutboxMeeting {
     zeroAt,
     capture: Number(value.capture),
     nextSeq: Number(value.nextSeq),
-    nextSpeaker: Number.isInteger(value.nextSpeaker) ? Number(value.nextSpeaker) : 1,
+    nextSpeaker: Number(value.nextSpeaker),
     // A recording does not outlive the app: one still marked so was cut off by a crash or a quit.
     stage: stage === 'recording' ? 'stopping' : stage,
     lines: value.lines.map(parseLine),
-    speakers: toArray(value.speakers)
-      .map(parseSpeaker)
-      .filter((speaker) => speaker !== null),
+    speakers: value.speakers.map(parseSpeaker),
   }
 }
 

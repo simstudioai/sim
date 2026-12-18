@@ -1366,6 +1366,7 @@ export type DesktopMeetingNotice =
   /** Paused because the Mac went to sleep, or stopped because it slept for long. */
   | 'sleep_paused'
   | 'sleep_stopped'
+  /** Sent only by apps before 0.9.84, which paused when speech-to-text was out of reach. */
   | 'transcription_unavailable'
 
 /** The meeting this Mac is recording, or the last one it recorded. */
@@ -1413,7 +1414,7 @@ export type DesktopMeetingActionResult =
       ok: false
       reason: DesktopMeetingRefusal
       /** The recording in the way, for `recording_elsewhere`; start with `takeover` to end it. */
-      activeMeeting?: { id: string; title: string; startedAt: string; onThisDevice: boolean }
+      activeMeeting?: { id: string; title: string; startedAt: string }
     }
 
 export interface DesktopMeetingStart {

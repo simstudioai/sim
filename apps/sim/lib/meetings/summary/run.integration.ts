@@ -69,6 +69,7 @@ const trigger = vi.hoisted(() => ({
 }))
 const { model, dispatch, listRuns, outbox, flags, usage, detached } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
   return {
     model: vi.fn(),
     dispatch: vi.fn(),

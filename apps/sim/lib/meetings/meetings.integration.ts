@@ -52,7 +52,10 @@ import { type LineSpeaker, startRecording, type TranscriptLine } from '@/lib/mee
 import { restoreMeeting as restoreStoredMeeting } from '@/lib/meetings/repository'
 import { updateOrganizationDataRetention } from '@/lib/organizations/application/configuration'
 
-vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
+vi.hoisted(() => {
+  vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
+})
 /** Stopping starts a summary, which has a suite of its own. */
 vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 

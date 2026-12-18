@@ -63,6 +63,7 @@ import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 
 const { accounts } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
   process.env.ACCESS_CONTROL_ENABLED = 'true'
   process.env.GOOGLE_CLIENT_ID = 'calendar-fixture-client'
   process.env.GOOGLE_CLIENT_SECRET = 'calendar-fixture-secret'
