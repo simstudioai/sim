@@ -197,29 +197,29 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     /** Rows the model holds after this list; a parent it has never been sent is left out of a row. */
     const sent = new Set([...base.rows.keys()].filter((id) => rows.has(id)))
     for (const id of changes.ids) sent.add(id)
-    const render = (id: string) => {
-      const node = byId.get(id)
-      return node ? nodeRow(node, shownParent.get(id), state.windowId, sent) : ''
-    }
-    /** A row sent without its parent link is sent again once that parent is listed. */
+    /** A row sent without its parent link is sent again once that parent is first listed. */
+    const newlySent = new Set(changes.ids.filter((id) => !base.rows.has(id)))
     const changedIds = new Set(changes.ids)
-    const relinked = [...sent].filter(
-      (id) => !changedIds.has(id) && render(id) !== base.rows.get(id)
-    )
-    const listedIds = [...changes.ids, ...relinked]
-    const listed = listedIds.map(render)
+    const relinked = [...sent].filter((id) => {
+      const parent = shownParent.get(id)
+      return !changedIds.has(id) && parent !== undefined && newlySent.has(parent)
+    })
+    const listed = [...changes.ids, ...relinked].flatMap((id) => {
+      const node = byId.get(id)
+      return node ? [[id, nodeRow(node, shownParent.get(id), state.windowId, sent)] as const] : []
+    })
     const changed = {
       ...model,
       treeFormat: `${model.treeFormat} Only rows added or changed since snapshot ${base.snapshotId} are listed: every other row of that snapshot is unchanged and keeps its elementId, and removedElementIds are no longer shown. Use get_app_state for the whole tree.`,
       changedSince: base.snapshotId,
-      accessibilityTree: listed.join('\n'),
+      accessibilityTree: listed.map(([, row]) => row).join('\n'),
       removedElementIds: changes.removed,
       omittedNodeCount: shown.length - sent.size,
     }
     if (jsonBytes(changed) + envelopeBytes <= MAX_STATE_BYTES) {
       const known = new Map(base.rows)
       for (const id of changes.removed) known.delete(id)
-      listedIds.forEach((id, index) => known.set(id, listed[index] ?? ''))
+      for (const [id, row] of listed) known.set(id, row)
       return {
         ...changed,
         truncated:
