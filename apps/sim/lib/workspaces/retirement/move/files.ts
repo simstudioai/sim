@@ -43,6 +43,8 @@ function liveFiles(executor: DbOrTx, workspaceId: string, ids: readonly string[]
 /** What a file displays, read from the bytes stored under `key`. */
 interface PreparedFile extends FileReferences {
   key: string
+  /** A generated document whose versions, with the others requested, are more than one move copies. */
+  tooManyVersions: boolean
 }
 
 /**
@@ -57,10 +59,18 @@ export async function prepareFiles(
 ): Promise<Map<string, PreparedFile>> {
   if (ids.length === 0) return new Map()
   const files = await liveFiles(executor, sourceWorkspaceId, ids)
+  const tooManyVersions = await copyGeneratedDocuments(
+    executor,
+    files,
+    sourceWorkspaceId,
+    targetWorkspaceId
+  )
   const prepared = await mapWithConcurrency(files, READ_CONCURRENCY, async (file) => {
     const references = await readFileReferences(file, sourceWorkspaceId)
-    await copyGeneratedDocuments(executor, file, sourceWorkspaceId, targetWorkspaceId)
-    return [file.id, { key: file.key, ...references }] as const
+    return [
+      file.id,
+      { key: file.key, ...references, tooManyVersions: tooManyVersions.has(file.id) },
+    ] as const
   })
   return new Map(prepared)
 }
@@ -106,7 +116,11 @@ export async function findFileBlockers(
     const missing = left.filter(
       ({ id, key }) => content.ids.includes(id) || content.keys.includes(key)
     )
-    if (missing.length === 0) return []
+    if (missing.length === 0) {
+      return content.tooManyVersions
+        ? [{ ...item, reason: 'too_many_documents', missing: [], clearable: false }]
+        : []
+    }
     return [
       {
         ...item,

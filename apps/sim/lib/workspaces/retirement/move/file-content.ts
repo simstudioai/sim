@@ -1,7 +1,9 @@
 import { type WorkspaceFileRow, workspaceFileVersion } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
-import { eq } from 'drizzle-orm'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { inArray } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
+import { MAX_SUPERSEDED_FILE_VERSIONS } from '@/lib/uploads/contexts/workspace/file-version-store'
 import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
 import { downloadFile } from '@/lib/uploads/core/storage-service'
 import {
@@ -10,8 +12,9 @@ import {
   getE2BDocFormat,
   isCompiledDocumentBuffer,
 } from '@/lib/uploads/documents'
+import type { E2BDocFormat } from '@/lib/uploads/documents/compile'
 import { DocCompileUserError } from '@/lib/uploads/documents/compile-error'
-import { copyCompiledDoc } from '@/lib/uploads/documents/compiled-store'
+import { copyCompiledDoc, findCompiledDocBuilds } from '@/lib/uploads/documents/compiled-store'
 import { embedScanFormat, listEmbeddedFileRefs } from '@/lib/uploads/server/embedded-image-refs'
 import { getWorkspaceFileSize } from '@/lib/uploads/shared/types'
 import { storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
@@ -90,52 +93,144 @@ export async function readFileReferences(
 }
 
 /**
- * Copies what was built from a generated document to the target workspace: from its current source,
- * and from those of its earlier versions, which a revert makes current.
+ * Retained versions of generated documents one move may copy the builds of: four documents at their
+ * longest history. Each version costs a check of what was built from it, and a copy of anything
+ * that was, so this is what keeps a move within its request.
+ */
+const MAX_GENERATED_VERSIONS_PER_MOVE = 4 * (MAX_SUPERSEDED_FILE_VERSIONS + 1)
+
+/** Existence checks run this many at a time; they carry no bytes. */
+const CHECK_CONCURRENCY = 16
+
+/** Reads and copies run this many at a time, each holding the bytes of one object. */
+const COPY_CONCURRENCY = 8
+
+/** One retained version of a generated document, from which a build may have been stored. */
+interface GeneratedSource {
+  key: string
+  contentHash: string | null
+  sizeBytes: number
+  format: E2BDocFormat
+}
+
+interface HashedSource extends GeneratedSource {
+  /** sha256 (hex) of the source, which names what was built from it. */
+  hash: string
+}
+
+/**
+ * Copies what was built from the generated documents among `files` to the target workspace: from
+ * each one's current source, and from those of its earlier versions, which a revert makes current.
+ * Returns the documents that cannot move together because their versions are more than one move
+ * copies the builds of; nothing is copied then.
  */
 export async function copyGeneratedDocuments(
   executor: DbOrTx,
-  file: ContentFile,
+  files: readonly ContentFile[],
   sourceWorkspaceId: string,
   targetWorkspaceId: string
-): Promise<void> {
-  const format = await getE2BDocFormat(file.originalName)
-  if (!format) return
-  const versions = await executor
+): Promise<Set<string>> {
+  const documents = (
+    await Promise.all(
+      files.map(async (file) => {
+        const format = await getE2BDocFormat(file.originalName)
+        return format ? [{ file, format }] : []
+      })
+    )
+  ).flat()
+  const versions = await readRetainedVersions(executor, documents)
+  if (versions === null) return new Set(documents.map(({ file }) => file.id))
+
+  /** Only a version recorded without reading its bytes has no hash, so few are read here. */
+  const hashed = await mapWithConcurrency(
+    versions,
+    COPY_CONCURRENCY,
+    async (version): Promise<HashedSource | null> => {
+      if (version.contentHash !== null) return { ...version, hash: version.contentHash }
+      const content = await readSource(version)
+      return content === null ? null : { ...version, hash: sha256Hex(content) }
+    }
+  )
+  const unique = new Map<string, HashedSource>()
+  for (const version of hashed) {
+    if (version) unique.set(`${version.format.ext}/${version.hash}`, version)
+  }
+  const found = await mapWithConcurrency(
+    [...unique.values()],
+    CHECK_CONCURRENCY,
+    async (version) => ({
+      version,
+      builds: await findCompiledDocBuilds(sourceWorkspaceId, version.hash, version.format.ext),
+    })
+  )
+  await mapWithConcurrency(
+    found.filter(({ builds }) => builds.binary || builds.published),
+    COPY_CONCURRENCY,
+    ({ version, builds }) =>
+      copyCompiledDoc(
+        sourceWorkspaceId,
+        targetWorkspaceId,
+        version.hash,
+        builds,
+        () => readSource(version),
+        version.format.ext,
+        version.format.contentType
+      )
+  )
+  return new Set()
+}
+
+/**
+ * The retained versions of the generated documents that can have a build, or null when there are
+ * more than one move copies the builds of. Reads no more rows than that.
+ */
+async function readRetainedVersions(
+  executor: DbOrTx,
+  documents: readonly { file: ContentFile; format: E2BDocFormat }[]
+): Promise<GeneratedSource[] | null> {
+  if (documents.length === 0) return []
+  const rows = await executor
     .select({
+      fileId: workspaceFileVersion.fileId,
       key: workspaceFileVersion.key,
       contentType: workspaceFileVersion.contentType,
       contentHash: workspaceFileVersion.contentHash,
       sizeBytes: workspaceFileVersion.sizeBytes,
     })
     .from(workspaceFileVersion)
-    .where(eq(workspaceFileVersion.fileId, file.id))
-  /** A file that was never edited may have no version row yet. */
-  const contents = versions.some(({ key }) => key === file.key)
-    ? versions
-    : [...versions, { ...file, contentHash: null }]
-  const sources = new Map<string, () => Promise<Buffer | null>>()
-  for (const content of contents) {
-    if (!needsRenderedArtifact(content.contentType, file.originalName)) continue
-    const readSource = async () =>
-      (content.sizeBytes ?? 0) > MAX_READ_BYTES ? null : readContent(content.key)
-    let hash = content.contentHash
-    if (hash === null) {
-      const source = await readSource()
-      if (source !== null) hash = sha256Hex(source)
-    }
-    if (hash !== null) sources.set(hash, readSource)
-  }
-  for (const [hash, readSource] of sources) {
-    await copyCompiledDoc(
-      sourceWorkspaceId,
-      targetWorkspaceId,
-      hash,
-      readSource,
-      format.ext,
-      format.contentType
+    .where(
+      inArray(
+        workspaceFileVersion.fileId,
+        documents.map(({ file }) => file.id)
+      )
     )
-  }
+    .limit(MAX_GENERATED_VERSIONS_PER_MOVE + 1)
+  if (rows.length > MAX_GENERATED_VERSIONS_PER_MOVE) return null
+  const versions = documents.flatMap(({ file, format }) => {
+    const own = rows.filter((row) => row.fileId === file.id)
+    /** A file that was never edited may have no version row yet. */
+    const contents = own.some(({ key }) => key === file.key)
+      ? own
+      : [...own, { ...file, contentHash: null }]
+    return contents.flatMap((content) =>
+      needsRenderedArtifact(content.contentType, file.originalName)
+        ? [
+            {
+              key: content.key,
+              contentHash: content.contentHash,
+              sizeBytes: content.sizeBytes ?? 0,
+              format,
+            },
+          ]
+        : []
+    )
+  })
+  return versions.length > MAX_GENERATED_VERSIONS_PER_MOVE ? null : versions
+}
+
+/** Null when the source is too large to read, or gone. */
+function readSource(source: GeneratedSource): Promise<Buffer | null> {
+  return source.sizeBytes > MAX_READ_BYTES ? Promise.resolve(null) : readContent(source.key)
 }
 
 /** Null when the object is gone: such a file displays nothing, wherever it is. */

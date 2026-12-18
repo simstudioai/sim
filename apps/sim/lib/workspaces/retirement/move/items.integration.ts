@@ -750,6 +750,45 @@ describe('moving items out of a retired workspace', () => {
       })
     })
 
+    it('refuses generated documents with more history than one move copies builds for, and moves four at their longest', async () => {
+      const documents: Item[] = []
+      for (let index = 0; index < 5; index++) {
+        const file = await upload(
+          `doc.addSection({ children: ['${index}'] })`,
+          `brief-${index}.docx`,
+          'text/x-docxjs'
+        )
+        /** The upload is version 1; retention keeps 500 superseded versions besides the current one. */
+        await db.insert(workspaceFileVersion).values(
+          Array.from({ length: 500 }, (_, offset) => ({
+            id: generateId(),
+            fileId: file.id,
+            workspaceId: sourceId,
+            version: offset + 2,
+            key: `workspace/${sourceId}/history-${file.id}-${offset}.docx`,
+            sizeBytes: 10,
+            contentType: 'text/x-docxjs',
+            contentHash: `${generateId()}${offset}`,
+            supersededAt: new Date(),
+            source: 'user' as const,
+          }))
+        )
+        documents.push(file)
+      }
+      await retire()
+
+      const refused = await refusal(documents)
+      expect(new Map(refused.map(({ id, reason }) => [id, reason]))).toEqual(
+        new Map(documents.map(({ id }) => [id, 'too_many_documents']))
+      )
+      expect(await Promise.all(documents.map(workspaceOf))).toEqual(documents.map(() => sourceId))
+      await move(documents.slice(0, 4))
+      expect(await Promise.all(documents.map(workspaceOf))).toEqual([
+        ...documents.slice(0, 4).map(() => targetId),
+        sourceId,
+      ])
+    })
+
     it('shows the images that moved with it in the app and on a new public link, and no others', async () => {
       const image = await upload(PNG, 'chart.png', 'image/png')
       const left = await upload(PNG, 'left.png', 'image/png')

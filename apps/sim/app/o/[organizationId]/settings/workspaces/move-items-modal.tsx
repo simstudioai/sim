@@ -108,7 +108,7 @@ function blockerText({ kind, reason, missing }: RetiredItemBlocker): string {
     case 'unchecked_content':
       return 'Too much markup to check which files it shows. Transfer the workspace instead'
     case 'too_many_documents':
-      return 'Too many documents to move together. Select fewer knowledge bases'
+      return 'Too many documents or versions to move together. Select fewer items'
   }
 }
 

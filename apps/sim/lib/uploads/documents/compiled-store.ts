@@ -314,6 +314,27 @@ export async function storeCompiledDoc(
   }
 }
 
+/** What is stored as built from one source in a workspace. */
+interface CompiledDocBuilds {
+  /** The binary built from the source alone. */
+  binary: boolean
+  /** A pointer to the binary built with the source's referenced inputs, which public readers use. */
+  published: boolean
+}
+
+/** Finds what was built from a source in a workspace without reading it: two existence checks. */
+export async function findCompiledDocBuilds(
+  workspaceId: string,
+  sourceHash: string,
+  ext: string
+): Promise<CompiledDocBuilds> {
+  const [binary, published] = await Promise.all([
+    headObject(artifactKeyFromHash(workspaceId, sourceHash, ext), 'copilot'),
+    headObject(publishedArtifactPointerKeyFromHash(workspaceId, sourceHash, ext), 'copilot'),
+  ])
+  return { binary: binary !== null, published: published !== null }
+}
+
 /**
  * Copies what is built from a source to another workspace, for a generated document that moves there:
  * artifacts are stored per workspace, and those of a deleted workspace are deleted with it. That is
@@ -322,22 +343,34 @@ export async function storeCompiledDoc(
  * stays valid because a move leaves its inputs' identity unchanged, and it holds no more than the
  * document already showed, even for an earlier version whose inputs stay behind.
  *
- * `sourceHash` is the sha256 (hex) of the source, which `readSource` reads only when something was
- * published. What was never built is left out, and a copy for a move that then fails is inert.
+ * `sourceHash` is the sha256 (hex) of the source, and `builds` what {@link findCompiledDocBuilds}
+ * found for it. `readSource` reads the source only when something was published. A copy for a move
+ * that then fails is inert.
  */
 export async function copyCompiledDoc(
   fromWorkspaceId: string,
   toWorkspaceId: string,
   sourceHash: string,
+  builds: CompiledDocBuilds,
   readSource: () => Promise<Buffer | null>,
   ext: string,
   contentType: string
 ): Promise<void> {
+  /** False when there is nothing to copy. */
   const copy = async (keyIn: (workspaceId: string) => string): Promise<boolean> => {
-    const key = keyIn(fromWorkspaceId)
-    if (!(await headObject(key, 'copilot'))) return false
+    let binary: Buffer
+    try {
+      binary = await downloadFile({
+        key: keyIn(fromWorkspaceId),
+        context: 'copilot',
+        maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
+      })
+    } catch (error) {
+      if (isObjectNotFoundError(error)) return false
+      throw error
+    }
     await uploadFile({
-      file: await downloadFile({ key, context: 'copilot', maxBytes: MAX_BUFFERED_TRANSFER_BYTES }),
+      file: binary,
       fileName: `doc.${ext}`,
       contentType,
       context: 'copilot',
@@ -346,16 +379,22 @@ export async function copyCompiledDoc(
     })
     return true
   }
-  await copy((workspaceId) => artifactKeyFromHash(workspaceId, sourceHash, ext))
-
-  const pointer = await loadPublishedArtifactPointer(
-    publishedArtifactPointerKeyFromHash(fromWorkspaceId, sourceHash, ext)
-  )
-  const source = pointer && (await readSource())?.toString('utf-8')
-  if (!pointer || !source) return
-  const { referencedInputIdentity } = pointer
-  /** The pointer goes last, so it never names a binary that is not there. */
-  if (await copy((id) => compiledArtifactKey(id, source, ext, referencedInputIdentity))) {
-    await publishCompiledDocArtifact(toWorkspaceId, source, ext, referencedInputIdentity)
+  const copyPublished = async () => {
+    const [pointer, source] = await Promise.all([
+      loadPublishedArtifactPointer(
+        publishedArtifactPointerKeyFromHash(fromWorkspaceId, sourceHash, ext)
+      ),
+      readSource().then((bytes) => bytes?.toString('utf-8')),
+    ])
+    if (!pointer || !source) return
+    const { referencedInputIdentity } = pointer
+    /** The pointer goes last, so it never names a binary that is not there. */
+    if (await copy((id) => compiledArtifactKey(id, source, ext, referencedInputIdentity))) {
+      await publishCompiledDocArtifact(toWorkspaceId, source, ext, referencedInputIdentity)
+    }
   }
+  await Promise.all([
+    builds.binary && copy((workspaceId) => artifactKeyFromHash(workspaceId, sourceHash, ext)),
+    builds.published && copyPublished(),
+  ])
 }
