@@ -144,6 +144,7 @@ import { fileDocumentInputIdentity } from '@/lib/uploads/documents/input-identit
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { cleanupWebhooksForWorkflow } from '@/lib/webhooks/deploy'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
+import { archiveWorkflow } from '@/lib/workflows/lifecycle'
 import { StartBlockPath } from '@/lib/workflows/triggers/triggers'
 import { revertWorkspaceFileVersion } from '@/lib/workspace-files/application/file-versions'
 import { moveRetiredWorkspaceItems } from '@/lib/workspaces/application/move-retired-workspace-items'
@@ -1855,6 +1856,44 @@ describe('moving items out of a retired workspace', () => {
         { apiKey: 'source-secret', workspaceId: sourceId, userId: leaverId },
       ])
       expect(await db.select().from(webhook).where(eq(webhook.workflowId, router.id))).toEqual([])
+    })
+
+    it('unsubscribes them with the old workspace’s secrets even once the destination deletes the workflow', async () => {
+      const router = await asItem()
+      const versionId = await deploy(router.id)
+      await grant(ownerId, sourceId, 'write')
+      await db.insert(workspaceEnvironment).values({
+        id: generateId(),
+        workspaceId: sourceId,
+        variables: { CRM_KEY: (await encryptSecret('source-secret')).encrypted },
+      })
+      await createWorkspaceEnvCredentials({
+        workspaceId: sourceId,
+        newKeys: ['CRM_KEY'],
+        actingUserId: ownerId,
+      })
+      await db.insert(webhook).values({
+        id: generateId(),
+        workflowId: router.id,
+        blockId: 'trigger',
+        path: `move-${generateId()}`,
+        provider: FIXTURE_PROVIDER,
+        providerConfig: { apiKey: '{{CRM_KEY}}' },
+        deploymentVersionId: versionId,
+      })
+      await retire()
+      providerCalls.deleted.length = 0
+
+      await move([router])
+      /** Deleted in the destination, then for good, before the move's cleanup runs. */
+      await archiveWorkflow(router.id, { requestId: 'move-test', notifySocket: false })
+      expect(providerCalls.deleted).toEqual([])
+      await db.delete(workflow).where(eq(workflow.id, router.id))
+      await runWebhookCleanups(router)
+
+      expect(providerCalls.deleted).toEqual([
+        { apiKey: 'source-secret', workspaceId: sourceId, userId: leaverId },
+      ])
     })
 
     it('gives up on a subscription it cannot remove, saying so, and keeps its row out of use', async () => {

@@ -290,7 +290,8 @@ export async function findWorkflowBlockers(
 /**
  * Takes every webhook row of the workflows out of the deployment lifecycle, whatever its version
  * or registration state: archived, inactive and without a registration status, no deploy,
- * activation or cleanup in the destination selects it. Their subscriptions were made with the old
+ * activation or cleanup in the destination selects it, nor does deleting the workflow there (see
+ * `notOwnedByMove`). Their subscriptions were made with the old
  * workspace's secrets and owner, so a job of the move's own unsubscribes them in that context and
  * then deletes them.
  */
@@ -310,13 +311,22 @@ async function takeWebhooks(
         updatedAt: now,
       })
       .where(eq(webhook.workflowId, row.id))
-      .returning({ id: webhook.id })
+      .returning({
+        id: webhook.id,
+        provider: webhook.provider,
+        path: webhook.path,
+        routingKey: webhook.routingKey,
+        blockId: webhook.blockId,
+        /** As stored, so its secrets stay sealed in the event. */
+        storedProviderConfig: sql<string | null>`${webhook.providerConfig}::text`,
+      })
     if (taken.length === 0) continue
     await enqueueMovedWebhookCleanup(tx, {
       workflowId: row.id,
       workspaceId: sourceWorkspaceId,
       ownerUserId: row.userId,
       webhookIds: taken.map((hook) => hook.id),
+      webhooks: taken,
     })
   }
 }

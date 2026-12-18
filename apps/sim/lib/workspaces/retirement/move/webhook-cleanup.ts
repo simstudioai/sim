@@ -1,14 +1,19 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { webhook, workflow } from '@sim/db/schema'
+import { openStoredJsonForShape } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { omit } from '@sim/utils/object'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { OutboxHandlerRegistry } from '@/lib/core/outbox/service'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { cleanupExternalWebhook } from '@/lib/webhooks/provider-subscriptions'
-import { MOVED_WEBHOOK_CLEANUP_EVENT } from '@/lib/workspaces/retirement/move/webhook-cleanup-event'
+import {
+  MOVED_WEBHOOK_CLEANUP_EVENT,
+  type MovedWebhookSnapshot,
+} from '@/lib/workspaces/retirement/move/webhook-cleanup-event'
 
 const logger = createLogger('MovedWebhookCleanup')
 
@@ -21,6 +26,20 @@ const payloadSchema = z
     workspaceId: z.string().min(1),
     ownerUserId: z.string().min(1),
     webhookIds: z.array(z.string().min(1)),
+    webhooks: z.array(
+      z
+        .object({
+          id: z.string().min(1),
+          provider: z.string().nullable(),
+          path: z.string().nullable(),
+          routingKey: z.string().nullable(),
+          blockId: z.string().nullable(),
+          storedProviderConfig: z.string().nullable(),
+        })
+        .strict()
+    ),
+    /** The rows done with: unsubscribed and deleted, or given up on. */
+    settled: z.array(z.string()).default([]),
     /** Failed attempts so far, by webhook id. */
     failures: z.record(z.string(), z.number().int().nonnegative()).default({}),
   })
@@ -29,7 +48,8 @@ const payloadSchema = z
 /**
  * Unsubscribes each webhook a moved workflow left behind at its provider, as the workspace and
  * owner that made the subscription, then deletes its row. A row that keeps failing is given up
- * on: it stays archived, its failure is counted on it, and the attempt is logged and audited in
+ * on: it stays archived (and owned by the move), its failure is counted on it, and the attempt is
+ * logged and audited in
  * the old workspace, since the subscription may live on at the provider. That is the outcome when
  * the subscription rests on an account of the departed member, who can no longer use it.
  */
@@ -44,51 +64,68 @@ export const movedWebhookCleanupOutboxHandlers = {
       workspaceId: payload.workspaceId,
       userId: payload.ownerUserId,
     }
-    const remaining: string[] = []
+    const settled = new Set(payload.settled)
     const failures = { ...payload.failures }
-    for (const webhookId of payload.webhookIds) {
+    for (const snapshot of payload.webhooks) {
+      if (settled.has(snapshot.id)) continue
       context.signal.throwIfAborted()
-      const [row] = await db
+      const [stored] = await db
         .select()
         .from(webhook)
         .where(
           and(
-            eq(webhook.id, webhookId),
+            eq(webhook.id, snapshot.id),
             eq(webhook.workflowId, payload.workflowId),
             isNotNull(webhook.archivedAt)
           )
         )
-      if (!row) continue
+      /** A workflow deleted for good took its rows; the subscription is still the provider's. */
+      const row = stored ?? fromSnapshot(snapshot, payload.workflowId)
       try {
         await cleanupExternalWebhook(row, madeIn, requestId, { throwOnError: true })
-        await db.delete(webhook).where(eq(webhook.id, webhookId))
+        if (stored) await db.delete(webhook).where(eq(webhook.id, snapshot.id))
+        settled.add(snapshot.id)
       } catch (error) {
-        const attempts = (failures[webhookId] ?? 0) + 1
-        failures[webhookId] = attempts
-        if (attempts < MAX_ROW_FAILURES) {
-          remaining.push(webhookId)
-          continue
-        }
-        await giveUp(row, payload, toError(error).message)
+        const attempts = (failures[snapshot.id] ?? 0) + 1
+        failures[snapshot.id] = attempts
+        if (attempts < MAX_ROW_FAILURES) continue
+        await giveUp(snapshot, payload, toError(error).message, stored !== undefined)
+        settled.add(snapshot.id)
       }
     }
-    await context.checkpointPayload({ webhookIds: remaining, failures })
-    if (remaining.length > 0) {
-      throw new Error(`${remaining.length} moved webhook(s) could not be unsubscribed yet`)
+    await context.checkpointPayload({ settled: [...settled], failures })
+    const remaining = payload.webhooks.length - settled.size
+    if (remaining > 0) {
+      throw new Error(`${remaining} moved webhook(s) could not be unsubscribed yet`)
     }
   },
 } satisfies OutboxHandlerRegistry
 
+/** The webhook as the move found it, its provider config opened as its column would read it. */
+function fromSnapshot(snapshot: MovedWebhookSnapshot, workflowId: string) {
+  return {
+    ...omit(snapshot, ['storedProviderConfig']),
+    workflowId,
+    providerConfig:
+      snapshot.storedProviderConfig === null
+        ? {}
+        : openStoredJsonForShape(JSON.parse(snapshot.storedProviderConfig), 'webhookConfig'),
+  }
+}
+
 async function giveUp(
-  row: typeof webhook.$inferSelect,
+  row: MovedWebhookSnapshot,
   payload: z.output<typeof payloadSchema>,
-  reason: string
+  reason: string,
+  stored: boolean
 ) {
   const now = new Date()
-  await db
-    .update(webhook)
-    .set({ failedCount: MAX_ROW_FAILURES, lastFailedAt: now, updatedAt: now })
-    .where(eq(webhook.id, row.id))
+  if (stored) {
+    await db
+      .update(webhook)
+      .set({ failedCount: MAX_ROW_FAILURES, lastFailedAt: now, updatedAt: now })
+      .where(eq(webhook.id, row.id))
+  }
   logger.error('Gave up unsubscribing a moved workflow’s webhook at its provider', {
     webhookId: row.id,
     workflowId: payload.workflowId,
