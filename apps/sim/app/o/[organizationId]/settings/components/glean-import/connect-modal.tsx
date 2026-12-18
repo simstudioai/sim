@@ -18,9 +18,12 @@ interface ConnectModalProps {
   onOpenChange: (open: boolean) => void
   sections: ImportedSection[]
   isConnecting: boolean
-  error: string | undefined
+  error: string | null
   onConnect: () => void
-  /** Ends a sign-in that is waiting. Closing the dialog any other way leaves it to finish. */
+  /**
+   * Gives up on signing in. A window that still finishes connects Glean, but starts nothing here.
+   * Closing the dialog any other way leaves the sign-in to carry on.
+   */
   onCancel: () => void
 }
 

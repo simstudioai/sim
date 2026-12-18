@@ -129,8 +129,12 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const [isConnectOpen, setIsConnectOpen] = useState(false)
   /** Read when a sign-in ends, which can be minutes after the dialog was closed. */
   const isConnectOpenRef = useRef(false)
-  /** Which sign-in counts. One that was canceled can still end, and then changes nothing here. */
-  const attemptRef = useRef(0)
+  /**
+   * Goes up once they are signed in, cancel or leave. A sign-in from before that can still end, and
+   * then changes nothing here.
+   */
+  const roundRef = useRef(0)
+  const [connectError, setConnectError] = useState<string | null>(null)
   /** When they just signed in to Glean, until what that was for has started. */
   const [signedInAt, setSignedInAt] = useState<number | null>(null)
   /** The run they last signed in after, whose refusal of the sign-in before says nothing now. */
@@ -186,27 +190,25 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
 
   /** A lapsed account is signed in to again by name: Sim refuses a second one beside it. */
   const isConnecting = connectNew.isPending || reconnect.isPending
-  const connectError = connectNew.error ?? reconnect.error
   const signIn = async () => {
     if (!server) return
-    attemptRef.current += 1
-    const attempt = attemptRef.current
-    const isCanceled = () => attemptRef.current !== attempt
+    const round = roundRef.current
+    const isOver = () => roundRef.current !== round
     setSignedInAt(null)
-    connectNew.reset()
-    reconnect.reset()
+    setConnectError(null)
     try {
       if (own) await reconnect.mutateAsync(own.credentialId)
       else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
     } catch (error) {
+      const message = getErrorMessage(error, "Glean didn't connect")
       // Glean may have let them in just before.
-      if (isCanceled()) void refresh()
-      else if (!isConnectOpenRef.current) {
-        toast.error(getErrorMessage(error, "Glean didn't connect"))
-      }
+      if (isOver()) void refresh()
+      else if (isConnectOpenRef.current) setConnectError(message)
+      else toast.error(message)
       return
     }
-    if (!isCanceled()) {
+    if (!isOver()) {
+      roundRef.current += 1
       changeConnectOpen(false)
       setSignedInAt(Date.now())
       setSignedInAfter(run?.id ?? null)
@@ -215,7 +217,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   }
 
   const cancelSignIn = () => {
-    attemptRef.current += 1
+    roundRef.current += 1
     setSignedInAt(null)
     connectNew.cancel()
     reconnect.cancel()
@@ -223,10 +225,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   }
 
   const openConnect = () => {
-    if (!isConnecting) {
-      connectNew.reset()
-      reconnect.reset()
-    }
+    setConnectError(null)
     changeConnectOpen(true)
   }
 
@@ -247,6 +246,12 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     if (state.firstImportedAt === null) lookThrough()
     else if (state.keepImporting) startRun({ action: 'import' })
   }, [isFresh, canReadGlean, isSettling])
+  useEffect(
+    () => () => {
+      roundRef.current += 1
+    },
+    []
+  )
 
   const account = own && (
     <DisconnectGlean organizationId={organizationId} credentialId={own.credentialId} />
@@ -465,7 +470,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         onOpenChange={changeConnectOpen}
         sections={sections}
         isConnecting={isConnecting}
-        error={connectError?.message}
+        error={connectError}
         onConnect={() => void signIn()}
         onCancel={cancelSignIn}
       />

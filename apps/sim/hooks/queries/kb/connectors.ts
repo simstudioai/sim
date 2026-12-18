@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import {
@@ -66,6 +65,7 @@ import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 import { searchIntegrationKeys } from '@/hooks/queries/utils/search-integration-keys'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
+import { useConnectionAttempts } from '@/hooks/use-connection-attempts'
 
 export type { ConnectorData, ConnectorDetailData }
 
@@ -623,8 +623,7 @@ interface ConnectMemberAccountParams {
  */
 export function useStartConnectorMemberEnrollment() {
   const queryClient = useQueryClient()
-  const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [])
+  const { isWindowClosed, begin } = useConnectionAttempts()
   const refresh = (knowledgeBaseId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) }),
@@ -632,15 +631,13 @@ export function useStartConnectorMemberEnrollment() {
       queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() }),
       queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() }),
     ])
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: async ({
       knowledgeBaseId,
       connectorId,
       directOAuth,
     }: ConnectMemberAccountParams) => {
-      pending.current?.abort()
-      const controller = new AbortController()
-      pending.current = controller
+      const { controller, onWindowClosedChange } = begin()
       const params = { id: knowledgeBaseId, connectorId }
       const completionId = directOAuth ? generateId() : undefined
       if (isDesktopApp()) {
@@ -663,7 +660,8 @@ export function useStartConnectorMemberEnrollment() {
               })
             ).url,
           }),
-          controller.signal
+          controller.signal,
+          onWindowClosedChange
         )
         return true
       }
@@ -695,6 +693,7 @@ export function useStartConnectorMemberEnrollment() {
     onSettled: (completed, _error, { knowledgeBaseId }) =>
       completed === false ? undefined : refresh(knowledgeBaseId),
   })
+  return { ...mutation, isPending: mutation.isPending && !isWindowClosed }
 }
 
 /**
