@@ -2,9 +2,12 @@ import { db } from '@sim/db'
 import { copilotChats, workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
-import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
+import {
+  createWorkflowCopilotChatContract,
+  listCopilotChatsContract,
+} from '@/lib/api/contracts/copilot'
 import { parseRequest, validationErrorResponse } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
@@ -29,12 +32,16 @@ const logger = createLogger('CopilotChatsListAPI')
 
 const DEFAULT_COPILOT_MODEL = 'claude-opus-4-6'
 
-export const GET = withRouteHandler(async (_request: NextRequest) => {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   try {
     const { userId, isAuthenticated } = await authenticateCopilotRequestSessionOnly()
     if (!isAuthenticated || !userId) {
       return createUnauthorizedResponse()
     }
+
+    const parsed = await parseRequest(listCopilotChatsContract, request, {})
+    if (!parsed.success) return parsed.response
+    const { limit, workspaceOnly } = parsed.data.query
 
     // Active accessible workspaces (explicit + org-derived). Using the active
     // scope keeps the archived-workspace exclusion the old join-based query had.
@@ -51,8 +58,8 @@ export const GET = withRouteHandler(async (_request: NextRequest) => {
           )
         : undefined
 
-    const visibleChats = await db
-      .selectDistinctOn([copilotChats.id], {
+    const visibleChatsQuery = db
+      .select({
         id: copilotChats.id,
         title: copilotChats.title,
         workflowId: copilotChats.workflowId,
@@ -73,23 +80,23 @@ export const GET = withRouteHandler(async (_request: NextRequest) => {
             and(isNull(copilotChats.workflowId), isNull(copilotChats.workspaceId)),
             inAccessibleWorkspace
           ),
-          or(isNull(workflow.id), isNull(workflow.archivedAt))
+          or(isNull(workflow.id), isNull(workflow.archivedAt)),
+          workspaceOnly ? isNotNull(copilotChats.workspaceId) : undefined
         )
       )
-      .orderBy(copilotChats.id, desc(copilotChats.updatedAt))
-
-    const sorted = [...visibleChats].sort(
-      (a, b) => new Date(b.updatedAt!).getTime() - new Date(a.updatedAt!).getTime()
-    )
+      .orderBy(desc(copilotChats.updatedAt), asc(copilotChats.id))
+    const visibleChats = await (limit === undefined
+      ? visibleChatsQuery
+      : visibleChatsQuery.limit(limit))
 
     // Verify live-stream markers so `activeStreamId` means "actually
     // streaming", not a stale marker from a crashed run — same reconciliation
     // the mothership sidebar list applies.
     const streamMarkers = await reconcileChatStreamMarkers(
-      sorted.map((c) => ({ chatId: c.id, streamId: c.activeStreamId })),
+      visibleChats.map((c) => ({ chatId: c.id, streamId: c.activeStreamId })),
       { repairVerifiedStaleMarkers: true }
     )
-    const chats = sorted.map((c) => ({
+    const chats = visibleChats.map((c) => ({
       ...c,
       activeStreamId: streamMarkers.get(c.id)?.streamId ?? null,
     }))
