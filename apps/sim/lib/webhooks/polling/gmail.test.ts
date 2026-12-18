@@ -590,6 +590,43 @@ describe('gmailPollingHandler egress outage', () => {
   })
 })
 
+describe('gmailPollingHandler slow attachments', () => {
+  it('delivers an email without its attachments when they take too long to download', async () => {
+    mockResolveOAuthCredential.mockResolvedValue('access-token')
+    mockProcessEvent.mockResolvedValue({ success: true })
+    const download = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(download.signal)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = input.toString()
+        if (url.includes('/history')) {
+          return jsonResponse({
+            historyId: '900',
+            history: [{ id: '101', messagesAdded: [{ message: { id: 'm-heavy' } }] }],
+          })
+        }
+        if (!url.includes('/attachments/')) {
+          return jsonResponse({
+            id: 'm-heavy',
+            threadId: 'm-heavy',
+            labelIds: ['INBOX'],
+            payload: { filename: 'report.pdf', body: { attachmentId: 'a-1', size: 10 } },
+          })
+        }
+        return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+          download.abort()
+        })
+      })
+    )
+
+    await gmailPollingHandler.pollWebhook(context({ historyId: '100', includeAttachments: true }))
+
+    expect(mockProcessEvent).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('gmailPollingHandler admission refusal', () => {
   beforeEach(() => {
     mockResolveOAuthCredential.mockResolvedValue('access-token')

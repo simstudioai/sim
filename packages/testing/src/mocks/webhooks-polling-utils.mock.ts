@@ -73,7 +73,8 @@ function holdsCursorPastCompletedItems(error: unknown): boolean {
  * Controllable mock functions for `@/lib/webhooks/polling/utils`.
  *
  * State writes (`markWebhookFailed`, `markWebhookSuccess`, `updateWebhookProviderConfig`,
- * `recordPollSourceFailure`) resolve `undefined`; `fetchActiveWebhooks` resolves `[]`;
+ * `recordPollSourceFailure`) and `readWebhookProviderConfig` resolve `undefined`;
+ * `fetchActiveWebhooks` resolves `[]`;
  * `resolveOAuthCredential` is a bare `vi.fn()`. `throwIfAdmissionRefused`,
  * `isUncountedPollFailure`, `holdsCursorPastCompletedItems`, and `skipUncountedPollFailure` keep production behavior so a poller's refusal path runs as it
  * does in production. Defaults are `vi.fn(impl)`, so `mockReset()` restores them.
@@ -113,6 +114,9 @@ export const webhooksPollingUtilsMockFns = {
   mockFetchActiveWebhooks: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []),
   mockRunWithConcurrency: vi.fn(),
   mockUpdateWebhookProviderConfig: vi.fn(async (..._args: unknown[]): Promise<void> => {}),
+  mockReadWebhookProviderConfig: vi.fn(
+    async (..._args: unknown[]): Promise<Record<string, unknown> | undefined> => undefined
+  ),
   mockResolveOAuthCredential: vi.fn(),
 }
 
@@ -127,6 +131,7 @@ export const webhooksPollingUtilsMockFns = {
  */
 export const webhooksPollingUtilsMock = {
   CONCURRENCY: 10,
+  POLL_ATTACHMENT_TIMEOUT_MS: 45 * 60_000,
   PollAdmissionRefusedError,
   PollFetchError,
   isPollBackedOff: webhooksPollingUtilsMockFns.mockIsPollBackedOff,
@@ -142,5 +147,6 @@ export const webhooksPollingUtilsMock = {
   fetchActiveWebhooks: webhooksPollingUtilsMockFns.mockFetchActiveWebhooks,
   runWithConcurrency: webhooksPollingUtilsMockFns.mockRunWithConcurrency,
   updateWebhookProviderConfig: webhooksPollingUtilsMockFns.mockUpdateWebhookProviderConfig,
+  readWebhookProviderConfig: webhooksPollingUtilsMockFns.mockReadWebhookProviderConfig,
   resolveOAuthCredential: webhooksPollingUtilsMockFns.mockResolveOAuthCredential,
 }
