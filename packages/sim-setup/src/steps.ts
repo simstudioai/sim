@@ -120,9 +120,7 @@ export async function promptCopilotKey(existing?: string): Promise<string | null
     initialValue: true,
   })
   if (!wants) {
-    p.log.info(
-      theme.muted('Skipping — Chat stays hidden until you add a key with npx sim-setup add chat.')
-    )
+    p.log.info(theme.muted('Skipping — Chat stays hidden until you run npx sim-setup add chat.'))
     return null
   }
   const key = await browserKeyFlow(process.env.SIM_CLI_AUTH_ORIGIN ?? DEFAULT_CLI_AUTH_ORIGIN)
@@ -136,11 +134,16 @@ export async function promptCopilotKey(existing?: string): Promise<string | null
 }
 
 /**
- * Turns off the Chat off switch once there is a key, so an install where an earlier setup wrote
- * `NEXT_PUBLIC_CHAT_DISABLED=true` shows Chat again. Without a key Sim hides Chat by itself.
+ * The Chat off switch for the key setup ends with: off once there is a key, so an install where an
+ * earlier setup wrote `NEXT_PUBLIC_CHAT_DISABLED=true` shows Chat again, and on when the operator
+ * declined an `existing` key, which stays in `.env` and would otherwise keep Chat showing.
  */
-export function chatFlagValues(copilotKey: string | null): Record<string, string> {
-  return copilotKey ? { NEXT_PUBLIC_CHAT_DISABLED: 'false' } : {}
+export function chatFlagValues(
+  copilotKey: string | null,
+  existing: string | undefined
+): Record<string, string> {
+  if (copilotKey) return { NEXT_PUBLIC_CHAT_DISABLED: 'false' }
+  return existing ? { NEXT_PUBLIC_CHAT_DISABLED: 'true' } : {}
 }
 
 /**

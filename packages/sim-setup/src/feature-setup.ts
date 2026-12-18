@@ -211,7 +211,7 @@ async function setupChat(vars: Map<string, string>): Promise<Record<string, stri
   return {
     ...overrides,
     COPILOT_API_KEY: copilotKey,
-    ...chatFlagValues(copilotKey),
+    ...chatFlagValues(copilotKey, vars.get('COPILOT_API_KEY')),
   }
 }
 

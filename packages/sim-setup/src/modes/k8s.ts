@@ -421,7 +421,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     ...secrets,
     ...overrides,
     ...(copilotKey ? { COPILOT_API_KEY: copilotKey } : {}),
-    ...chatFlagValues(copilotKey),
+    ...chatFlagValues(copilotKey, releaseValues?.app?.env?.COPILOT_API_KEY),
   }
   const stagedVars = new Map(Object.entries(releaseValues?.app?.env ?? {}))
   for (const [key, value] of Object.entries(appEnv)) stagedVars.set(key, value)

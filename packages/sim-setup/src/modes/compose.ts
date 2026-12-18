@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process'
+import { isIPv4 } from 'node:net'
 import path from 'node:path'
 import { isLoopbackHostname } from '@sim/security/hostnames'
+import { isLoopbackIp } from '@sim/security/ssrf'
 import { EMAIL_SETUP, STORAGE_SETUP } from '../capability-config'
 import { promptCapabilitySetup, stageCapabilitySetupTransition } from '../capability-setup'
 import { ensureProductionComposeFile } from '../compose-asset'
@@ -23,7 +25,7 @@ import {
 import { SETUP_CONTEXT } from '../context'
 import type { Detection } from '../detect'
 import { ensureDocker } from '../docker'
-import { ROOT, readEnvFile, reconcileEnvValues } from '../env-files'
+import { ROOT, readEnvFile, reconcileEnvValues, rejectEmptyExports } from '../env-files'
 import { SetupError } from '../errors'
 import { ensurePortsFree } from '../ports'
 import { httpHealth, waitFor } from '../probes'
@@ -103,35 +105,39 @@ async function resolvePublicUrl(
   return parsed.url
 }
 
-/** The loopback address `url` is served on, or `null` when other machines can reach it. */
-function loopbackAddress(url: string): string | null {
+/**
+ * Whether `url` is served only to this machine, and whether over IPv4, which setup's health
+ * checks reach; `null` when other machines can reach it.
+ */
+function loopbackFamily(url: string): 'ipv4' | 'ipv6' | null {
   const parsed = parsePublicUrl(url)
   if ('error' in parsed) return null
   const host = new URL(parsed.url).hostname
-  if (!isLoopbackHostname(host)) return null
-  return host === '[::1]' ? '[::1]' : '127.0.0.1'
+  if (host === 'localhost' || (isIPv4(host) && isLoopbackIp(host))) return 'ipv4'
+  return isLoopbackHostname(host) ? 'ipv6' : null
 }
 
-/** Publishes the app and realtime on `address` only, keeping each port. */
-function publishOn(address: string): Record<string, string> {
-  return { SIM_APP_PUBLISH: `${address}:3000`, SIM_REALTIME_PUBLISH: `${address}:3002` }
+const PUBLISH_KEYS = ['SIM_APP_PUBLISH', 'SIM_REALTIME_PUBLISH'] as const
+const LOOPBACK_PUBLISH = {
+  SIM_APP_PUBLISH: '127.0.0.1:3000',
+  SIM_REALTIME_PUBLISH: '127.0.0.1:3002',
 }
 
 /**
- * Where a new install publishes its ports: on loopback only for a localhost URL, which no other
- * machine can sign in through anyway, or for a public URL a reverse proxy on this host serves.
- * A publish setting exported in the shell, which Compose reads first, is kept instead. For a
- * public URL it also says sign-up is open: nothing it could set limits sign-up before the first
- * account exists.
+ * Where a new install publishes its ports: on IPv4 loopback only for a localhost URL, which no
+ * other machine can sign in through anyway, or for a public URL a reverse proxy on this host
+ * serves. An IPv6 loopback URL keeps Docker's default, which listens on both families. A publish
+ * setting exported in the shell, which Compose reads first, is kept instead. For a public URL it
+ * also says sign-up is open: nothing it could set limits sign-up before the first account exists.
  */
 export async function newInstallPublishing(appUrl: string): Promise<Record<string, string>> {
+  rejectEmptyExports(PUBLISH_KEYS)
   const exported = Object.fromEntries(
-    ['SIM_APP_PUBLISH', 'SIM_REALTIME_PUBLISH'].flatMap((key) =>
-      process.env[key] ? [[key, process.env[key]]] : []
-    )
+    PUBLISH_KEYS.flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : []))
   )
-  const loopback = loopbackAddress(appUrl)
-  if (loopback) return { ...publishOn(loopback), ...exported }
+  const loopback = loopbackFamily(appUrl)
+  if (loopback === 'ipv4') return { ...LOOPBACK_PUBLISH, ...exported }
+  if (loopback === 'ipv6') return exported
   p.log.warn(
     `Anyone who can reach ${appUrl} can create an account. Once yours exists, set REGISTRATION_MODE=closed in .env and run npx sim-setup restart: ${SIGNUP_DOCS}`
   )
@@ -139,7 +145,7 @@ export async function newInstallPublishing(appUrl: string): Promise<Record<strin
     message: `Does a reverse proxy on this machine serve ${appUrl}? (publishes Sim on 127.0.0.1 only)`,
     initialValue: appUrl.startsWith('https:'),
   })
-  return proxied ? { ...publishOn('127.0.0.1'), ...exported } : exported
+  return proxied ? { ...LOOPBACK_PUBLISH, ...exported } : exported
 }
 
 /**
@@ -295,7 +301,7 @@ export async function runComposeMode(
   Object.assign(values, mothershipOverride())
   const copilotKey = await promptCopilotKey(root.vars.get('COPILOT_API_KEY'))
   if (copilotKey) values.COPILOT_API_KEY = copilotKey
-  Object.assign(values, chatFlagValues(copilotKey))
+  Object.assign(values, chatFlagValues(copilotKey, root.vars.get('COPILOT_API_KEY')))
   Object.assign(values, await promptLlmKeys(detection, !quick, 'compose'))
   const publicUrl = await resolvePublicUrl(flagUrl, quick, root.vars.get('NEXT_PUBLIC_APP_URL'))
   if (publicUrl) values.NEXT_PUBLIC_APP_URL = publicUrl

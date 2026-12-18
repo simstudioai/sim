@@ -13,6 +13,7 @@ import { isHexEncryptionKey } from '@sim/security/encryption'
 import { generateRandomHex } from '@sim/utils/random'
 import { writeTextFileAtomic } from './atomic-file'
 import { SETUP_CONTEXT } from './context'
+import { SetupError } from './errors'
 
 export const ROOT = SETUP_CONTEXT.root
 
@@ -52,6 +53,19 @@ export function isSecretKey(key: string): boolean {
  * keep this list in step with which of them it requires.
  */
 export const LATE_REQUIRED_SECRET_KEYS: readonly string[] = ['API_ENCRYPTION_KEY', 'CRON_SECRET']
+
+/**
+ * Refuses a key exported empty in this shell: Compose reads it over `.env`, and an empty value
+ * counts as unset there, so whatever setup writes to `.env` for it would not apply.
+ */
+export function rejectEmptyExports(keys: readonly string[]): void {
+  const empty = keys.find((key) => process.env[key] === '')
+  if (!empty) return
+  throw new SetupError(
+    `${empty} is exported but empty in this shell, and Compose reads it over .env.`,
+    [`run unset ${empty}, then try again`]
+  )
+}
 
 /** Keys whose value must parse as a URL. */
 const URL_KEYS: ReadonlySet<string> = new Set(

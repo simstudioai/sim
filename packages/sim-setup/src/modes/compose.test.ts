@@ -20,11 +20,21 @@ describe('the ports a new Compose install publishes', () => {
     expect(mockConfirm).not.toHaveBeenCalled()
   })
 
-  it('binds an IPv6 loopback URL to the IPv6 loopback address', async () => {
-    await expect(newInstallPublishing('http://[::1]:3000')).resolves.toEqual({
-      SIM_APP_PUBLISH: '[::1]:3000',
-      SIM_REALTIME_PUBLISH: '[::1]:3002',
+  it('binds any IPv4 loopback URL to loopback, and leaves an IPv6 one on the default', async () => {
+    await expect(newInstallPublishing('http://127.0.0.5:3000')).resolves.toEqual({
+      SIM_APP_PUBLISH: '127.0.0.1:3000',
+      SIM_REALTIME_PUBLISH: '127.0.0.1:3002',
     })
+    await expect(newInstallPublishing('http://[::1]:3000')).resolves.toEqual({})
+    expect(mockConfirm).not.toHaveBeenCalled()
+  })
+
+  it('stops on a publish setting exported empty, which Compose would read over .env', async () => {
+    vi.stubEnv('SIM_REALTIME_PUBLISH', '')
+
+    await expect(newInstallPublishing('http://localhost:3000')).rejects.toThrow(
+      'SIM_REALTIME_PUBLISH is exported but empty'
+    )
   })
 
   it('keeps a publish address exported in the shell, which Compose reads first', async () => {

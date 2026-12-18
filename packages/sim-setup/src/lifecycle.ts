@@ -31,6 +31,7 @@ import {
   LATE_REQUIRED_SECRET_KEYS,
   parseEnv,
   ROOT,
+  rejectEmptyExports,
   upsertEnv,
   writeEnvFile,
 } from './env-files'
@@ -349,13 +350,7 @@ function ensureComposeSecrets(install: ComposeInstall): void {
   let content = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
   const vars = parseEnv(content)
   const required = LATE_REQUIRED_SECRET_KEYS.filter((key) => compose.includes(`\${${key}:?`))
-  const emptyExport = required.find((key) => process.env[key] === '')
-  if (emptyExport) {
-    throw new SetupError(
-      `${emptyExport} is exported but empty in this shell, and Compose reads it over .env.`,
-      [`run ${theme.command(`unset ${emptyExport}`)}, then try again`]
-    )
-  }
+  rejectEmptyExports(required)
   const generated = required.filter((key) => !vars.get(key) && !process.env[key])
   if (generated.length === 0) return
   for (const key of generated) content = upsertEnv(content, key, generateSecret())
