@@ -131,16 +131,14 @@ describe('Search MCP client connection', () => {
   })
 
   it.each(
-    OAUTH_APP_IDS.filter(
-      (id) => !['command-line', 'command-line-other', 'sim-cli', 'kiro'].includes(id)
-    )
+    OAUTH_APP_IDS.filter((id) => !['command-line', 'command-line-other', 'sim-cli'].includes(id))
   )('offers %s to an organization that allows it by name', async (id) => {
     await render(ENDPOINT, [id])
     expect(await offeredClients()).toContain(OAUTH_APPS[id].label)
   })
 
   it('offers only the command-line apps the organization allows by name', async () => {
-    await render(ENDPOINT, ['claude-code', 'kiro'])
+    await render(ENDPOINT, ['claude-code', 'kiro-cli'])
     expect(await offeredClients()).toEqual(['Claude Code', 'Kiro CLI'])
   })
 

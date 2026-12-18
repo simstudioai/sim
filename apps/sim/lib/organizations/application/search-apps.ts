@@ -9,15 +9,14 @@ import {
   organizationSearchMcpInvocation,
 } from '@sim/db/schema'
 import { compareStrings } from '@sim/utils/string'
-import { and, eq, gt, gte, inArray, isNotNull, max, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, isNotNull, max, type SQLWrapper, sql } from 'drizzle-orm'
 import {
   ORGANIZATION_SEARCH_APPS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
-import { revokeOAuthClientGrantsForUsers } from '@/lib/auth/oauth-access-token'
 import { OAUTH_SEARCH_READ_SCOPE } from '@/lib/auth/oauth-provider'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { countedSearchMcpCall } from '@/lib/knowledge/mcp/activity'
 import { defineOrganizationConfigurationUseCase } from '@/lib/organizations/application/authorized-configuration-use-case'
 import { organizationSearchAppOperations } from '@/lib/organizations/application/operations'
@@ -40,6 +39,16 @@ function organizationMemberIds(organizationId: string) {
     .where(eq(member.organizationId, organizationId))
 }
 
+/** An OAuth app's counted Sim Search calls in the organization within the window. */
+function searchAppUseFilter(organizationId: string) {
+  return and(
+    eq(organizationSearchMcpInvocation.organizationId, organizationId),
+    eq(organizationSearchMcpInvocation.authKind, 'oauth_access_token'),
+    countedSearchMcpCall(sql`${organizationSearchMcpInvocation.outcome}`),
+    gte(organizationSearchMcpInvocation.createdAt, activityCutoff())
+  )
+}
+
 /** The organization's current members' use of each OAuth app with Sim Search, from the replica. */
 function readSearchAppUse(organizationId: string) {
   return dbReplica
@@ -58,33 +67,21 @@ function readSearchAppUse(organizationId: string) {
     )
     .where(
       and(
-        eq(organizationSearchMcpInvocation.organizationId, organizationId),
-        eq(organizationSearchMcpInvocation.authKind, 'oauth_access_token'),
-        isNotNull(organizationSearchMcpInvocation.oauthClientId),
-        countedSearchMcpCall(sql`${organizationSearchMcpInvocation.outcome}`),
-        gte(organizationSearchMcpInvocation.createdAt, activityCutoff())
+        searchAppUseFilter(organizationId),
+        isNotNull(organizationSearchMcpInvocation.oauthClientId)
       )
     )
     .groupBy(organizationSearchMcpInvocation.oauthClientId)
 }
 
-/** Whether {@link listOrganizationSearchApps} lists `clientId` for the organization. */
-async function isSearchApp(executor: DbOrTx, organizationId: string, clientId: string) {
-  const [used] = await executor
-    .select({ id: organizationSearchMcpInvocation.id })
-    .from(organizationSearchMcpInvocation)
-    .where(
-      and(
-        eq(organizationSearchMcpInvocation.organizationId, organizationId),
-        eq(organizationSearchMcpInvocation.oauthClientId, clientId),
-        inArray(organizationSearchMcpInvocation.userId, organizationMemberIds(organizationId)),
-        countedSearchMcpCall(sql`${organizationSearchMcpInvocation.outcome}`),
-        gte(organizationSearchMcpInvocation.createdAt, activityCutoff())
-      )
-    )
-    .limit(1)
-  if (used) return true
-  const [granted] = await executor
+/**
+ * Whether {@link listOrganizationSearchApps} lists `clientId` for the
+ * organization. A member's Sim Search grant is checked first, through the
+ * consent index; only without one is the invocation log scanned, on the
+ * replica, the same way the listing reads it.
+ */
+async function isSearchApp(organizationId: string, clientId: string): Promise<boolean> {
+  const [granted] = await db
     .select({ id: oauthConsent.id })
     .from(oauthConsent)
     .where(
@@ -95,7 +92,47 @@ async function isSearchApp(executor: DbOrTx, organizationId: string, clientId: s
       )
     )
     .limit(1)
-  return Boolean(granted)
+  if (granted) return true
+  const [used] = await dbReplica
+    .select({ id: organizationSearchMcpInvocation.id })
+    .from(organizationSearchMcpInvocation)
+    .where(
+      and(
+        searchAppUseFilter(organizationId),
+        eq(organizationSearchMcpInvocation.oauthClientId, clientId),
+        inArray(organizationSearchMcpInvocation.userId, organizationMemberIds(organizationId))
+      )
+    )
+    .limit(1)
+  return Boolean(used)
+}
+
+/**
+ * Signs the members `memberIdsQuery` selects out of one OAuth client: their consent (so the next
+ * sign-in asks again), their refresh families (so it can't mint another access
+ * token), and their access tokens (so the ones it holds stop working). Returns
+ * the members who held anything.
+ */
+async function revokeClientGrants(tx: DbTransaction, clientId: string, memberIdsQuery: SQLWrapper) {
+  const consents = await tx
+    .delete(oauthConsent)
+    .where(and(eq(oauthConsent.clientId, clientId), inArray(oauthConsent.userId, memberIdsQuery)))
+    .returning({ userId: oauthConsent.userId })
+  const families = await tx
+    .delete(oauthTokenFamily)
+    .where(
+      and(eq(oauthTokenFamily.clientId, clientId), inArray(oauthTokenFamily.userId, memberIdsQuery))
+    )
+    .returning({ userId: oauthTokenFamily.userId })
+  const tokens = await tx
+    .delete(oauthAccessToken)
+    .where(
+      and(eq(oauthAccessToken.clientId, clientId), inArray(oauthAccessToken.userId, memberIdsQuery))
+    )
+    .returning({ userId: oauthAccessToken.userId })
+  return new Set(
+    [...consents, ...families, ...tokens].flatMap(({ userId }) => (userId ? [userId] : []))
+  )
 }
 
 /**
@@ -205,22 +242,24 @@ export const revokeOrganizationSearchApp = defineOrganizationConfigurationUseCas
   administratorError: ADMINISTRATOR_ERROR,
   async execute({ input }: { input: { organizationId: string; clientId: string } }) {
     const { organizationId, clientId } = input
-    const revoked = await db.transaction(async (tx) => {
-      const [client] = await tx
-        .select({ name: oauthClient.name })
-        .from(oauthClient)
-        .where(eq(oauthClient.clientId, clientId))
-        .limit(1)
-      if (!client || !(await isSearchApp(tx, organizationId, clientId))) return null
-      const userIds = await revokeOAuthClientGrantsForUsers(
-        clientId,
-        organizationMemberIds(organizationId),
-        tx
-      )
-      return userIds.length > 0
-        ? { name: client.name ?? clientId, revokedMembers: userIds.length }
-        : null
-    })
+    const revoked =
+      (await isSearchApp(organizationId, clientId)) &&
+      (await db.transaction(async (tx) => {
+        const [client] = await tx
+          .select({ name: oauthClient.name })
+          .from(oauthClient)
+          .where(eq(oauthClient.clientId, clientId))
+          .limit(1)
+        if (!client) return null
+        const members = await revokeClientGrants(
+          tx,
+          clientId,
+          organizationMemberIds(organizationId)
+        )
+        return members.size > 0
+          ? { name: client.name ?? clientId, revokedMembers: members.size }
+          : null
+      }))
     if (!revoked) {
       throw new OrchestrationError(
         'not_found',

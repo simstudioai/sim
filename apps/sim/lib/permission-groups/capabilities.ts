@@ -486,8 +486,8 @@ export const CAPABILITY_RULES = {
     deniedBy: (config) => config.disableComputerUse || config.hideCopilot,
   },
   /**
-   * Decided per callback the app registered, with the name it registered,
-   * which tells loopback callbacks apart. Nothing records which callback a grant
+   * Decided per callback the app registered, with its client id and the name
+   * it registered, which tell loopback callbacks apart. Nothing records which callback a grant
    * used, so an app passes only when all of them pass: an app listing an allowed
    * origin beside a loopback callback is refused unless the list also allows
    * that loopback callback by the app's name.
@@ -497,9 +497,9 @@ export const CAPABILITY_RULES = {
     configKeys: ['allowedOAuthApps'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'This OAuth app',
-    deniedBy: (config: PermissionGroupConfig, { redirectUri, clientName }: OAuthClientCallback) =>
+    deniedBy: (config: PermissionGroupConfig, callback: OAuthClientCallback) =>
       config.allowedOAuthApps !== null &&
-      !isOAuthRedirectAllowed(config.allowedOAuthApps, redirectUri, clientName),
+      !isOAuthRedirectAllowed(config.allowedOAuthApps, callback),
   },
 } satisfies { readonly [K in PermissionGroupCapability]: CapabilityRule }
 

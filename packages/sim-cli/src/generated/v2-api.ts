@@ -4413,7 +4413,7 @@ export type CreatePermissionGroupBody = {
       | 'gemini-cli'
       | 'copilot-cli'
       | 'opencode'
-      | 'kiro'
+      | 'kiro-cli'
       | 'devin-cli'
       | 'command-line-other'
       | string
@@ -4503,7 +4503,7 @@ type CreatePermissionGroupResponseRef0 = {
       | 'gemini-cli'
       | 'copilot-cli'
       | 'opencode'
-      | 'kiro'
+      | 'kiro-cli'
       | 'devin-cli'
       | 'command-line-other'
       | string
@@ -9136,7 +9136,7 @@ type GetPermissionGroupResponseRef0 = {
       | 'gemini-cli'
       | 'copilot-cli'
       | 'opencode'
-      | 'kiro'
+      | 'kiro-cli'
       | 'devin-cli'
       | 'command-line-other'
       | string
@@ -11746,7 +11746,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
       | 'gemini-cli'
       | 'copilot-cli'
       | 'opencode'
-      | 'kiro'
+      | 'kiro-cli'
       | 'devin-cli'
       | 'command-line-other'
       | string
@@ -14160,7 +14160,7 @@ type ListPermissionGroupsResponseRef0 = {
       | 'gemini-cli'
       | 'copilot-cli'
       | 'opencode'
-      | 'kiro'
+      | 'kiro-cli'
       | 'devin-cli'
       | 'command-line-other'
       | string
@@ -21422,7 +21422,7 @@ export type UpdatePermissionGroupBody = {
       | 'gemini-cli'
       | 'copilot-cli'
       | 'opencode'
-      | 'kiro'
+      | 'kiro-cli'
       | 'devin-cli'
       | 'command-line-other'
       | string
@@ -21512,7 +21512,7 @@ type UpdatePermissionGroupResponseRef0 = {
       | 'gemini-cli'
       | 'copilot-cli'
       | 'opencode'
-      | 'kiro'
+      | 'kiro-cli'
       | 'devin-cli'
       | 'command-line-other'
       | string

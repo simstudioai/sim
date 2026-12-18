@@ -126,8 +126,11 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           'Revoking ',
           { text: pendingName, bold: true },
           ' ',
-          { text: 'signs every member out of it everywhere in Sim.', error: true },
-          ' Members can connect it again unless your allowed apps refuse it.',
+          {
+            text: `immediately signs it out for the ${plural(pending?.connectedMembers ?? 0, 'member')} who connected it, everywhere in Sim, not only Sim Search.`,
+            error: true,
+          },
+          " Members can reconnect it unless your organization's allowed apps block it.",
         ]}
         confirm={{
           label: 'Revoke',

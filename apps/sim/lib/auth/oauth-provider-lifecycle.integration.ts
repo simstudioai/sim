@@ -611,6 +611,39 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(false)
   })
 
+  it('allows the Sim CLI by its seeded client, never a client that only takes its name', async () => {
+    const { db, schema, eq } = runtime
+    const groupId = await createDefaultGroup()
+    await db
+      .update(schema.permissionGroup)
+      .set({ config: { allowedOAuthApps: ['sim-cli'] } })
+      .where(eq(schema.permissionGroup.id, groupId))
+    await db
+      .update(schema.oauthClient)
+      .set({ name: 'Sim CLI', redirectUris: ['http://127.0.0.1/callback'] })
+      .where(eq(schema.oauthClient.clientId, clientId))
+    expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(true)
+
+    const [simCli] = await db
+      .select({ id: schema.oauthClient.id })
+      .from(schema.oauthClient)
+      .where(eq(schema.oauthClient.clientId, 'sim-cli'))
+    if (!simCli) {
+      createdClientIds.push('sim-cli')
+      await db.insert(schema.oauthClient).values({
+        id: generateId(),
+        clientId: 'sim-cli',
+        name: 'Sim CLI',
+        public: true,
+        tokenEndpointAuthMethod: 'none',
+        grantTypes: ['authorization_code', 'refresh_token'],
+        redirectUris: ['http://127.0.0.1/callback'],
+        scopes,
+      })
+    }
+    expect(await runtime.isOAuthClientWithheldForUser(userId, 'sim-cli')).toBe(false)
+  })
+
   it.each(['policy restriction', 'enterprise activation'] as const)(
     'serializes refresh against a pending %s without consuming the token',
     async (change) => {

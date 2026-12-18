@@ -1,4 +1,5 @@
 import { unwrapIpv6Brackets } from '@sim/security/hostnames'
+import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 
 /** IPv4 loopback (127.0.0.0/8) and IPv4-mapped IPv6 loopback, in the WHATWG URL parser's canonical form. */
 const LOOPBACK_IP = /^(?:127(?:\.\d{1,3}){3}|::1|::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4})$/
@@ -54,12 +55,26 @@ interface OAuthAppPreset {
    * name is one of `exact` or starts with one of `prefix`.
    */
   clientNames?: { exact?: readonly string[]; prefix?: readonly string[] }
+  /** A client Sim registers itself, recognized by its id, which no other app can register. */
+  clientId?: string
 }
 
 /**
  * The command-line apps an admin can allow one at a time, matched by the name
- * they register. `'command-line-other'` is every loopback client named none of
- * them, so listing them all allows exactly what `'command-line'` does.
+ * they register. `'command-line-other'` is every loopback client none of them
+ * claims, so listing them all allows exactly what `'command-line'` does.
+ *
+ * Changing which clients the named apps claim changes what a saved
+ * `'command-line-other'` allows, so each change comes with a data change:
+ *
+ * - Adding an id moves its app out of "other". Backfill the new id into every
+ *   stored `allowedOAuthApps` list that contains `'command-line-other'`, or
+ *   those organizations lose that app.
+ * - When an app renames itself, add the new name to its `clientNames` and keep
+ *   the old one, or its clients fall into "other".
+ *
+ * `capabilities.test.ts` pins this list and each app's names, so a change here
+ * fails until the pinned copy is updated alongside the backfill.
  */
 export const COMMAND_LINE_APP_IDS = [
   'claude-code',
@@ -68,7 +83,7 @@ export const COMMAND_LINE_APP_IDS = [
   'gemini-cli',
   'copilot-cli',
   'opencode',
-  'kiro',
+  'kiro-cli',
   'devin-cli',
   'command-line-other',
 ] as const
@@ -111,14 +126,6 @@ function webOrigins(...origins: string[]) {
 }
 
 const isCursorCloud = webOrigins('https://cursor.com', 'https://www.cursor.com')
-
-/** A command-line app: it has only loopback callbacks, so only its name identifies it. */
-function commandLineApp(
-  label: string,
-  clientNames: NonNullable<OAuthAppPreset['clientNames']>
-): OAuthAppPreset {
-  return { label, clientNames }
-}
 
 /**
  * Each named app is matched by where it receives its code. Its name counts
@@ -213,16 +220,16 @@ export const OAUTH_APPS: Record<OAuthAppId, OAuthAppPreset> = {
     clientNames: { exact: ['grok'] },
   },
   /** Claude Code registers once per server, as `Claude Code (<server name>)`. */
-  'claude-code': commandLineApp('Claude Code', { prefix: ['claude code ('] }),
-  codex: commandLineApp('Codex', { exact: ['codex'] }),
-  /** Seeded by the OAuth lifecycle as the `sim-cli` client. */
-  'sim-cli': commandLineApp('Sim CLI', { exact: ['sim cli'] }),
-  'gemini-cli': commandLineApp('Gemini CLI', { exact: ['gemini cli mcp client'] }),
-  'copilot-cli': commandLineApp('GitHub Copilot CLI', { exact: ['github copilot cli'] }),
-  opencode: commandLineApp('OpenCode', { exact: ['opencode'] }),
-  /** Kiro's IDE and CLI register the same name, so one entry covers both. */
-  kiro: commandLineApp('Kiro', { exact: ['kiro'] }),
-  'devin-cli': commandLineApp('Devin CLI', { exact: ['devin cli'] }),
+  'claude-code': { label: 'Claude Code', clientNames: { prefix: ['claude code ('] } },
+  codex: { label: 'Codex', clientNames: { exact: ['codex'] } },
+  /** Seeded by the OAuth lifecycle; a client that only calls itself "Sim CLI" is another app. */
+  'sim-cli': { label: 'Sim CLI', clientId: SIM_CLI_CLIENT_ID },
+  'gemini-cli': { label: 'Gemini CLI', clientNames: { exact: ['gemini cli mcp client'] } },
+  'copilot-cli': { label: 'GitHub Copilot CLI', clientNames: { exact: ['github copilot cli'] } },
+  opencode: { label: 'OpenCode', clientNames: { exact: ['opencode'] } },
+  /** Kiro's IDE registers the same name, so this entry covers it too. */
+  'kiro-cli': { label: 'Kiro CLI', clientNames: { exact: ['kiro'] } },
+  'devin-cli': { label: 'Devin CLI', clientNames: { exact: ['devin cli'] } },
   'command-line-other': {
     label: 'Other command-line apps',
     description: 'Any app on a member’s device not named above.',
@@ -234,30 +241,31 @@ function normalizeClientName(name: string | null): string {
   return name?.trim().toLowerCase() ?? ''
 }
 
-function claimsClientName(preset: OAuthAppPreset, name: string): boolean {
+function claimsClient(preset: OAuthAppPreset, clientId: string | null, name: string): boolean {
+  if (preset.clientId) return clientId === preset.clientId
   if (!name || !preset.clientNames) return false
   const { exact = [], prefix = [] } = preset.clientNames
   return exact.includes(name) || prefix.some((start) => name.startsWith(start))
 }
 
 /**
- * Whether a loopback callback is allowed for a client registered as `clientName`.
+ * Whether a loopback callback is allowed for `client`.
  *
  * `'command-line'` allows every one. Otherwise the client must be listed by
- * the app its name belongs to: a named command-line app, `'command-line-other'`
- * when it matches none of those, or an app such as Cursor that registers a
- * loopback callback beside its own. The name is self-reported, so this tells
- * honest apps apart but can't stop one copying another's name.
+ * the app it belongs to: a named command-line app, `'command-line-other'` when
+ * none of those claims it, or an app such as Cursor that registers a loopback
+ * callback beside its own. A name is self-reported, so this tells honest apps
+ * apart but can't stop one copying another's name.
  */
-function isLoopbackAllowed(entries: readonly string[], clientName: string | null): boolean {
+function isLoopbackAllowed(
+  entries: readonly string[],
+  { clientId, clientName }: Omit<OAuthClientCallback, 'redirectUri'>
+): boolean {
   if (entries.includes('command-line')) return true
   const name = normalizeClientName(clientName)
-  const commandLineApp = COMMAND_LINE_APP_IDS.find((id) => claimsClientName(OAUTH_APPS[id], name))
-  if (entries.includes(commandLineApp ?? 'command-line-other')) return true
-  return entries.some(
-    (entry) =>
-      isOAuthAppId(entry) && !isCommandLineAppId(entry) && claimsClientName(OAUTH_APPS[entry], name)
-  )
+  const claims = (id: OAuthAppId) => claimsClient(OAUTH_APPS[id], clientId, name)
+  if (entries.includes(COMMAND_LINE_APP_IDS.find(claims) ?? 'command-line-other')) return true
+  return entries.some((entry) => isOAuthAppId(entry) && !isCommandLineAppId(entry) && claims(entry))
 }
 
 /** Whether an `allowedOAuthApps` entry names an app rather than a custom origin. */
@@ -289,26 +297,26 @@ export function isOAuthAppOrigin(value: string): boolean {
   return target.kind === 'web' && target.origin === value && !value.includes('*')
 }
 
-/** One callback of an OAuth client, with the name the client registered. */
+/** One callback of an OAuth client, with the client's id and the name it registered. */
 export interface OAuthClientCallback {
   redirectUri: string
+  /** `null` where no client is registered yet, such as a setup page describing an app. */
+  clientId: string | null
   clientName: string | null
 }
 
 /**
- * Whether a callback of the client registered as `clientName` is allowed by
- * `entries`, the app ids and HTTPS origins of an `allowedOAuthApps` list. The
- * name counts only for a loopback callback. An unreadable callback matches
- * nothing.
+ * Whether one callback of a client is allowed by `entries`, the app ids and
+ * HTTPS origins of an `allowedOAuthApps` list. The client's id and name count
+ * only for a loopback callback. An unreadable callback matches nothing.
  */
 export function isOAuthRedirectAllowed(
   entries: readonly string[],
-  redirectUri: string,
-  clientName: string | null
+  { redirectUri, ...client }: OAuthClientCallback
 ): boolean {
   const target = classifyOAuthRedirectUri(redirectUri)
   if (target.kind === 'invalid') return false
-  if (target.kind === 'loopback') return isLoopbackAllowed(entries, clientName)
+  if (target.kind === 'loopback') return isLoopbackAllowed(entries, client)
   return entries.some((entry) =>
     isOAuthAppId(entry)
       ? (OAUTH_APPS[entry].matches?.(target) ?? false)

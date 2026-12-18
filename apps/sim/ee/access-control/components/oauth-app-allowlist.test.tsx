@@ -50,7 +50,7 @@ describe('OAuth app allowlist editor', () => {
       'gemini-cli',
       'copilot-cli',
       'opencode',
-      'kiro',
+      'kiro-cli',
       'devin-cli',
       'command-line-other',
     ].filter((id) => id !== app)
@@ -66,11 +66,11 @@ describe('OAuth app allowlist editor', () => {
     { initial: ['claude'], app: 'command-line', after: ['claude', 'command-line'] },
     {
       initial: ['claude', 'command-line'],
-      app: 'kiro',
-      after: ['claude', ...everyCommandLineAppBut('kiro')],
+      app: 'kiro-cli',
+      after: ['claude', ...everyCommandLineAppBut('kiro-cli')],
     },
     { initial: ['claude', 'codex'], app: 'claude-code', after: ['claude', 'claude-code', 'codex'] },
-    { initial: ['claude', 'codex', 'kiro'], app: 'codex', after: ['claude', 'kiro'] },
+    { initial: ['claude', 'codex', 'kiro-cli'], app: 'codex', after: ['claude', 'kiro-cli'] },
     { initial: ['claude', 'codex'], app: 'command-line', after: ['claude', 'command-line'] },
     {
       initial: ['claude', ...everyCommandLineAppBut('devin-cli')],
@@ -94,7 +94,7 @@ describe('OAuth app allowlist editor', () => {
 
   it('shows a saved command-line list as every command-line app without rewriting it', async () => {
     await act(async () => root.render(<Editor initial={['claude', 'command-line']} />))
-    const kiro = container.querySelector<HTMLElement>('[id$="-kiro"]')
+    const kiro = container.querySelector<HTMLElement>('[id$="-kiro-cli"]')
     expect(kiro?.getAttribute('aria-checked')).toBe('true')
     expect(saved).toEqual(['claude', 'command-line'])
   })

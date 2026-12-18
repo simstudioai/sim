@@ -36,6 +36,7 @@ export async function isOAuthClientDenied(
 
 /** What an OAuth client registered that its allow-list decision reads. */
 interface OAuthClientRegistration {
+  clientId: string
   redirectUris: string[]
   name: string | null
 }
@@ -46,7 +47,11 @@ export async function loadOAuthClientRegistration(
   executor: DbOrTx = db
 ): Promise<OAuthClientRegistration | null> {
   const [client] = await executor
-    .select({ redirectUris: oauthClient.redirectUris, name: oauthClient.name })
+    .select({
+      clientId: oauthClient.clientId,
+      redirectUris: oauthClient.redirectUris,
+      name: oauthClient.name,
+    })
     .from(oauthClient)
     .where(eq(oauthClient.clientId, clientId))
     .limit(1)
@@ -63,7 +68,8 @@ export function oauthClientDeniedBy(
   const ownCallback = config.allowedOAuthApps.length > 0 ? getMcpOauthRedirectUrl() : null
   return client.redirectUris.some(
     (redirectUri) =>
-      redirectUri !== ownCallback && RULE.deniedBy(config, { redirectUri, clientName: client.name })
+      redirectUri !== ownCallback &&
+      RULE.deniedBy(config, { redirectUri, clientId: client.clientId, clientName: client.name })
   )
 }
 

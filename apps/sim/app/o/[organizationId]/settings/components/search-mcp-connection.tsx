@@ -90,6 +90,7 @@ const CLIENTS: readonly ClientOption[] = [
       'https://console.x.ai/connectors-oauth-exchange-code/',
       'http://localhost:8787/callback',
     ],
+    /** Unverified: Grok's hosted client metadata names it, but no registration from it has been seen. */
     clientName: 'Grok',
     hint: 'In Grok, add a custom MCP connector with this URL, then sign in to Sim.',
   },
@@ -215,7 +216,13 @@ function allowedClients(allowedApps: readonly string[] | null) {
   if (allowedApps === null) return CLIENTS
   const isNamed = ({ callbacks, clientName }: ClientOption) =>
     callbacks.length > 0 &&
-    callbacks.every((uri) => isOAuthRedirectAllowed(allowedApps, uri, clientName ?? null))
+    callbacks.every((redirectUri) =>
+      isOAuthRedirectAllowed(allowedApps, {
+        redirectUri,
+        clientId: null,
+        clientName: clientName ?? null,
+      })
+    )
   const namedOrigins = CLIENTS.filter(isNamed).flatMap(({ callbacks }) =>
     callbacks.map((uri) => new URL(uri).origin)
   )

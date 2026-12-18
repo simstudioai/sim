@@ -4,7 +4,12 @@ import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
-import { OAUTH_APP_IDS, toOAuthAppOrigin } from '@/lib/permission-groups/oauth-apps'
+import {
+  COMMAND_LINE_APP_IDS,
+  OAUTH_APP_IDS,
+  OAUTH_APPS,
+  toOAuthAppOrigin,
+} from '@/lib/permission-groups/oauth-apps'
 
 function configWith(overrides: Partial<PermissionGroupConfig>): PermissionGroupConfig {
   return { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...overrides }
@@ -81,8 +86,9 @@ describe('OAuth app capability rule', () => {
   const denied = (
     config: PermissionGroupConfig,
     redirectUri: string,
-    clientName: string | null = null
-  ) => client.deniedBy(config, { redirectUri, clientName })
+    clientName: string | null = null,
+    clientId: string | null = 'dynamically-registered'
+  ) => client.deniedBy(config, { redirectUri, clientId, clientName })
 
   it('allows every callback while nothing is restricted', () => {
     for (const uri of [claude, commandLine, cursorScheme, 'vscode://app/callback', 'not a url'])
@@ -143,17 +149,16 @@ describe('OAuth app capability rule', () => {
       ['Claude Code (sim)', 'claude code (plugin:sim:sim)', 'Claude Code (claude-code)'],
     ],
     ['codex', ['Codex', 'codex']],
-    ['sim-cli', ['Sim CLI']],
     ['gemini-cli', ['Gemini CLI MCP Client']],
     ['copilot-cli', ['GitHub Copilot CLI']],
     ['opencode', ['opencode', 'OpenCode']],
-    ['kiro', ['Kiro', '  kiro  ']],
+    ['kiro-cli', ['Kiro', '  kiro  ']],
     ['devin-cli', ['Devin CLI']],
   ])('allows %s on the member device only by the names it registers', (id, names) => {
     for (const name of names) {
       expect(denied(allowing([id]), commandLine, name), name).toBe(false)
       expect(denied(allowing(['command-line-other']), commandLine, name), name).toBe(true)
-      for (const other of ['claude-code', 'codex', 'kiro'].filter((app) => app !== id))
+      for (const other of ['claude-code', 'codex', 'kiro-cli'].filter((app) => app !== id))
         expect(denied(allowing([other]), commandLine, name), `${name} as ${other}`).toBe(true)
     }
   })
@@ -169,6 +174,31 @@ describe('OAuth app capability rule', () => {
   ])('takes %s for another command-line app', (_case, name) => {
     expect(denied(allowing(['command-line-other']), commandLine, name)).toBe(false)
     expect(denied(allowing(['codex', 'claude-code']), commandLine, name)).toBe(true)
+  })
+
+  it('allows the Sim CLI only as the client Sim seeds, never by its name', () => {
+    expect(denied(allowing(['sim-cli']), commandLine, 'Sim CLI', 'sim-cli')).toBe(false)
+    expect(denied(allowing(['sim-cli']), commandLine, null, 'sim-cli')).toBe(false)
+    expect(denied(allowing(['command-line-other']), commandLine, 'Sim CLI', 'sim-cli')).toBe(true)
+    expect(denied(allowing(['sim-cli']), commandLine, 'Sim CLI')).toBe(true)
+    expect(denied(allowing(['command-line-other']), commandLine, 'Sim CLI')).toBe(false)
+  })
+
+  it('pins which clients the named command-line apps claim', () => {
+    // A change here re-scopes every saved 'command-line-other'; see COMMAND_LINE_APP_IDS.
+    expect(
+      COMMAND_LINE_APP_IDS.map((id) => [id, OAUTH_APPS[id].clientNames, OAUTH_APPS[id].clientId])
+    ).toEqual([
+      ['claude-code', { prefix: ['claude code ('] }, undefined],
+      ['codex', { exact: ['codex'] }, undefined],
+      ['sim-cli', undefined, 'sim-cli'],
+      ['gemini-cli', { exact: ['gemini cli mcp client'] }, undefined],
+      ['copilot-cli', { exact: ['github copilot cli'] }, undefined],
+      ['opencode', { exact: ['opencode'] }, undefined],
+      ['kiro-cli', { exact: ['kiro'] }, undefined],
+      ['devin-cli', { exact: ['devin cli'] }, undefined],
+      ['command-line-other', undefined, undefined],
+    ])
   })
 
   it('allows every command-line app with the whole group, as before', () => {
