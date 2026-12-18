@@ -4,7 +4,7 @@ import { credential } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { SignJWT } from 'jose'
 import { z } from 'zod'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
 import {
   type ServiceAccountPrincipal,
   serviceAccountPrincipalMetadata,
@@ -425,7 +425,7 @@ export async function resolveSnowflakeCredentialToken(credentialId: string): Pro
     throw new Error('Token service account secret not found')
   }
   const { decrypted } = await decryptSecret(row.encryptedServiceAccountKey)
-  const stored: unknown = JSON.parse(decrypted)
+  const stored = parseSecretJson(decrypted)
   const keyPair = storedKeyPairSecretSchema.safeParse(stored)
   if (keyPair.success) {
     return {

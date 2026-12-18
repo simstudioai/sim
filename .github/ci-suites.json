@@ -63,6 +63,10 @@
     {
       "group": "workflow-code-ui",
       "task": "ci:e2e-workflow-code-ui"
+    },
+    {
+      "group": "sign-in-lockout",
+      "task": "ci:e2e-sign-in-lockout"
     }
   ],
   "production": [

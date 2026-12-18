@@ -70,11 +70,7 @@ export const GET = withRouteHandler(
       return NextResponse.json({ password: decrypted }, { headers: PRIVATE_NO_STORE })
     } catch (error) {
       logger.error('Error revealing chat password:', error)
-      /**
-       * Deliberately opaque: the only errors that reach here come from
-       * decryption, whose messages describe the stored ciphertext's shape.
-       * The logged error carries the detail for operators.
-       */
+      // Deliberately opaque: the decryption log names the reason for operators.
       return createCodedErrorResponse('Failed to reveal chat password', 500)
     }
   }

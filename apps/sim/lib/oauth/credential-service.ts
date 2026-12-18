@@ -10,7 +10,7 @@ import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { env } from '@/lib/core/config/env'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, decryptSecretJson, parseSecretJson } from '@/lib/core/security/encryption'
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { mintAtlassianServiceAccountToken } from '@/lib/credentials/atlassian-client-credentials'
 import {
@@ -332,7 +332,7 @@ export async function getServiceAccountToken(
     )
   }
 
-  const keyData = JSON.parse(decrypted) as {
+  const keyData = parseSecretJson(decrypted) as {
     client_email: string
     private_key: string
     token_uri?: string
@@ -484,8 +484,9 @@ export async function getSlackBotCredential(
     return null
   }
 
-  const { decrypted } = await decryptSecret(row.encryptedServiceAccountKey)
-  const blob = JSON.parse(decrypted) as Partial<SlackBotCredentialSecrets>
+  const blob = (await decryptSecretJson(
+    row.encryptedServiceAccountKey
+  )) as Partial<SlackBotCredentialSecrets>
   if (!blob.botToken) {
     return null
   }
@@ -532,7 +533,7 @@ type AtlassianServiceAccountSecret =
 
 function parseAtlassianServiceAccountSecret(decrypted: string): AtlassianServiceAccountSecret {
   const malformed = new Error('Stored Atlassian service account secret is malformed')
-  const parsed: unknown = JSON.parse(decrypted)
+  const parsed = parseSecretJson(decrypted)
   if (
     !isRecordLike(parsed) ||
     parsed.type !== ATLASSIAN_SERVICE_ACCOUNT_SECRET_TYPE ||
@@ -1039,8 +1040,9 @@ const SERVICE_ACCOUNT_TOKEN_RESOLVERS: Record<string, ServiceAccountTokenResolve
     ) {
       throw new Error('GitHub installation credential is unavailable')
     }
-    const { decrypted } = await decryptSecret(row.encryptedServiceAccountKey)
-    const binding = parseGitHubInstallationBinding(JSON.parse(decrypted))
+    const binding = parseGitHubInstallationBinding(
+      await decryptSecretJson(row.encryptedServiceAccountKey)
+    )
     if (
       row.providerSubjectId !== binding.installationId ||
       row.providerTenantId !== binding.accountId

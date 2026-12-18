@@ -63,9 +63,8 @@ export const listWorkspaceByokKeys = defineAuthorizedWorkspaceUseCase({
           let maskedKey = '••••••••'
           try {
             maskedKey = maskByokApiKey((await decryptSecret(encryptedApiKey)).decrypted)
-          } catch (error) {
+          } catch {
             logger.error('Failed to decrypt BYOK key for display', {
-              error,
               keyId: metadata.id,
               providerId: metadata.providerId,
             })
