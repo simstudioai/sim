@@ -666,12 +666,15 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
             attribute($0, kAXRoleAttribute) as? String == kAXMenuRole && (elementRect($0)?.height ?? 0) > 0
         }
     }
-    func closeMenu() { if menuOpen() { try? postKey(pid: pid, code: 53) } }
+    var opened = false
+    // Only a menu this call opened is closed again; one already open is left as it was found.
+    func closeMenu() { if opened && menuOpen() { try? postKey(pid: pid, code: 53) } }
     var items = popUpMenuItems(popUp)
     var match = titled(items)
     // Apps that build or update the menu on demand list its real items only once it opens.
     if match == nil && !menuOpen() {
         try performAXAction(popUp, kAXPressAction, press: true)
+        opened = true
         do {
             for _ in 0..<20 {
                 try checkCancellation()
@@ -1068,10 +1071,11 @@ final class Snapshot {
             }
             if let enabled = values[kAXEnabledAttribute] as? Bool { node["enabled"] = enabled }
             // Selection, disclosure and menu check marks: what focus alone cannot say about rows, tabs and toggles.
-            if values[kAXSelectedAttribute] as? Bool == true { node["selected"] = true }
+            // An open menu's item reports its hover highlight as selected, which is not a selection.
+            if role != kAXMenuItemRole, values[kAXSelectedAttribute] as? Bool == true { node["selected"] = true }
             // Only expanded is news: leaf rows and closed pop-ups report false too, and menus show their open
             // state as an on-screen frame. A collapsed row's disclosure triangle carries its own value.
-            if !isMenu, (values[kAXExpandedAttribute] ?? values[kAXDisclosingAttribute]) as? Bool == true { node["expanded"] = true }
+            if !isMenu, values[kAXExpandedAttribute] as? Bool == true || values[kAXDisclosingAttribute] as? Bool == true { node["expanded"] = true }
             // A dash marks a mixed state, not a checked one.
             if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty, !["-", "\u{2013}", "\u{2212}"].contains(mark) { node["checked"] = true }
             if let rect = axRect(position: values[kAXPositionAttribute], size: values[kAXSizeAttribute]) { node.merge(rectJSON(rect)) { _, new in new } }
@@ -1697,8 +1701,6 @@ final class Driver {
             let observedWindows = snapshot.observedWindows()
             // The first editor found holding focus receives the whole input, so text never follows focus elsewhere.
             var editor: AXUIElement?
-            // Secure ancestry is fixed for an element, so it is walked once per editor, not before every character.
-            try requireNonSecure(element)
             func validateFocus() throws {
                 try checkCancellation()
                 // The editor must still sit in an observed window (or a dialog above it) at the observed frame.
