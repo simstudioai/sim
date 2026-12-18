@@ -35,7 +35,7 @@ index f2236f7ae222afcb8554267ed295ada59dceee6a..3be146fc8fa48196254d93a8a21c2cea
              const middlewareValue = getRequestMeta(req, 'middlewareCookie');
              if (!middlewareValue || !Array.isArray(value) || !value.every((item, idx)=>item === middlewareValue[idx])) {
 diff --git a/dist/esm/server/send-response.js b/dist/esm/server/send-response.js
-index 080d60cb20a57b7e81411c12ed16e41e1fdbf621..514d008e8904426cecfbc6cb4f7c68f71a367afb 100644
+index 596e2cb04e6339245e1c886c53e57f75ee088c0d..6222f2b47be5bb7675c03c98ff0c7ff842f66510 100644
 --- a/dist/esm/server/send-response.js
 +++ b/dist/esm/server/send-response.js
 @@ -10,6 +10,10 @@ const FORBIDDEN_HEADERS = [
@@ -46,10 +46,10 @@ index 080d60cb20a57b7e81411c12ed16e41e1fdbf621..514d008e8904426cecfbc6cb4f7c68f7
 +// it with this header, so its `Content-Encoding` is sent rather than dropped.
 +// The marker itself is never sent. A body forwarded from `fetch` never has it.
 +const ENCODED_BODY_HEADER = 'x-sim-encoded-body';
+ const noop = ()=>{};
  /**
   * Sends the response on the underlying next response object.
-  *
-@@ -42,7 +46,10 @@ const FORBIDDEN_HEADERS = [
+@@ -43,7 +47,10 @@ const noop = ()=>{};
              if (name.toLowerCase() === 'x-middleware-set-cookie') {
                  return;
              }
@@ -101,7 +101,7 @@ index 16cdc4703f3e9957a16c68c962cfaf5ee5d04561..a1c3c7061bc917284e01ed9947cd9148
              const middlewareValue = (0, _requestmeta.getRequestMeta)(req, 'middlewareCookie');
              if (!middlewareValue || !Array.isArray(value) || !value.every((item, idx)=>item === middlewareValue[idx])) {
 diff --git a/dist/server/send-response.js b/dist/server/send-response.js
-index 6232e7a729e33f6550e83f8ff7ffe0581c891683..779cba8bff47684811372c40dc1b77ccf7f3cfac 100644
+index 7b97e74504b8dcd7a4850548d9d202715352d9f3..00f5c1fbe33662de75b04b2e231d26c905e1a23a 100644
 --- a/dist/server/send-response.js
 +++ b/dist/server/send-response.js
 @@ -20,6 +20,10 @@ const FORBIDDEN_HEADERS = [
@@ -112,10 +112,10 @@ index 6232e7a729e33f6550e83f8ff7ffe0581c891683..779cba8bff47684811372c40dc1b77cc
 +// it with this header, so its `Content-Encoding` is sent rather than dropped.
 +// The marker itself is never sent. A body forwarded from `fetch` never has it.
 +const ENCODED_BODY_HEADER = 'x-sim-encoded-body';
+ const noop = ()=>{};
  async function sendResponse(req, res, response, waitUntil) {
      if (// The type check here ensures that `req` is correctly typed, and the
-     // environment variable check provides dead code elimination.
-@@ -46,7 +50,10 @@ async function sendResponse(req, res, response, waitUntil) {
+@@ -47,7 +51,10 @@ async function sendResponse(req, res, response, waitUntil) {
              if (name.toLowerCase() === 'x-middleware-set-cookie') {
                  return;
              }

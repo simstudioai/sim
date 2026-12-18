@@ -149,6 +149,14 @@ describe('proxy on the dedicated MCP host', () => {
     expect(response.headers.get('Access-Control-Allow-Headers')).toContain('Authorization')
   })
 
+  it('passes on the length a client declared for an endpoint body Next.js will cut off', () => {
+    const request = mcpRequest('/mcp')
+    request.headers.set('content-length', String(10 * 1024 * 1024 + 1))
+    expect(proxy(request).headers.get('x-middleware-request-x-sim-declared-body-length')).toBe(
+      String(10 * 1024 * 1024 + 1)
+    )
+  })
+
   it('serves nothing else on the MCP host', () => {
     expect(proxy(mcpRequest('/login', 'GET')).status).toBe(404)
   })
@@ -225,6 +233,32 @@ describe('proxy matcher', () => {
     expect(matches('/api/internal/file-doc/seed')).toBe(true)
     expect(matches('/api/v2/workspaces/ws-1/source/blobs')).toBe(true)
     expect(matches('/api/v2/workspaces/ws-1/source/blobs/missing')).toBe(true)
+  })
+})
+
+describe('API request bodies past the proxy limit', () => {
+  const PROXY_LIMIT = 10 * 1024 * 1024
+  const put = (headers: Record<string, string>) =>
+    proxy(new NextRequest('https://app.sim.test/api/v2/widgets', { method: 'PUT', headers }))
+
+  it('passes on the length the client declared, which Next.js rewrites once it cuts the body off', () => {
+    const response = put({ 'content-length': String(PROXY_LIMIT + 1) })
+    expect(response.headers.get('x-middleware-request-x-sim-declared-body-length')).toBe(
+      String(PROXY_LIMIT + 1)
+    )
+  })
+
+  it("drops a declared length the client sent itself, so it can't loosen a route's limit", () => {
+    const response = put({ 'content-length': '20', 'x-sim-declared-body-length': '1' })
+    const forwarded = response.headers.get('x-middleware-override-headers')?.split(',')
+    expect(forwarded).toContain('content-length')
+    expect(forwarded).not.toContain('x-sim-declared-body-length')
+    expect(response.headers.get('x-middleware-request-x-sim-declared-body-length')).toBeNull()
+  })
+
+  it('leaves a body within the limit untouched', () => {
+    const response = put({ 'content-length': String(PROXY_LIMIT) })
+    expect(response.headers.get('x-middleware-override-headers')).toBeNull()
   })
 })
 

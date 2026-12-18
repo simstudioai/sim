@@ -9,6 +9,7 @@ import {
   statusForOrchestrationError,
 } from '@/lib/core/orchestration/types'
 import type { MultipartError } from '@/lib/core/utils/multipart'
+import { declaredBodyLength, PROXY_CLIENT_MAX_BODY_BYTES } from '@/lib/core/utils/proxied-body'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import {
   capabilityRefusal,
@@ -151,17 +152,11 @@ export function orchestrationOutcomeErrorResponse(
 }
 
 /**
- * Next.js buffers the request body for the proxy and silently truncates it past this
- * size (`experimental.proxyClientMaxBodySize`, default 10MB). The synchronous CSV
- * import routes reject bodies over the cap up front; larger files use the async
- * direct-to-storage path instead.
+ * 413 response when a synchronous CSV upload is past the proxy's body limit, which cuts it off;
+ * `null` otherwise. Larger files use the async direct-to-storage path instead.
  */
-const CSV_IMPORT_PROXY_BODY_CAP_BYTES = 10 * 1024 * 1024
-
-/** 413 response when a synchronous CSV upload would exceed (and be truncated at) the proxy cap; `null` otherwise. */
 export function csvProxyBodyCapResponse(request: { headers: Headers }): NextResponse | null {
-  const contentLength = Number(request.headers.get('content-length') ?? 0)
-  if (contentLength > CSV_IMPORT_PROXY_BODY_CAP_BYTES) {
+  if ((declaredBodyLength(request.headers) ?? 0) > PROXY_CLIENT_MAX_BODY_BYTES) {
     return NextResponse.json(
       {
         error:

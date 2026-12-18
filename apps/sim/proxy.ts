@@ -12,6 +12,10 @@ import {
   isForeignSessionMutation,
 } from '@/lib/core/security/csrf'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
+import {
+  DECLARED_BODY_LENGTH_HEADER,
+  PROXY_CLIENT_MAX_BODY_BYTES,
+} from '@/lib/core/utils/proxied-body'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath } from '@/lib/navigation/paths'
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
@@ -366,7 +370,10 @@ export function proxy(request: NextRequest) {
   const mcpPath = resolveSimMcpHostPath(request.headers.get('host'), url.pathname)
   if (mcpPath === 'not_found') return new NextResponse(null, { status: 404 })
   if (mcpPath && mcpPath !== url.pathname) {
-    const rewrite = NextResponse.rewrite(new URL(`${mcpPath}${url.search}`, request.url))
+    const rewrite = NextResponse.rewrite(
+      new URL(`${mcpPath}${url.search}`, request.url),
+      forwardDeclaredBodyLength(request) ? { request } : undefined
+    )
     if (mcpPath !== SIM_MCP_ROUTE_PATH) return rewrite
     /** The endpoint keeps the `/api` CORS policy it has on the app host; its metadata sets its own. */
     const policy = resolveApiCorsPolicy(request)
@@ -394,7 +401,8 @@ export function proxy(request: NextRequest) {
     }
     const isAnonymous = isPublic && isForeignMutation(request)
     if (isAnonymous) dropSignInCookies(request)
-    const response = NextResponse.next(isAnonymous ? { request } : undefined)
+    const declaresLength = forwardDeclaredBodyLength(request)
+    const response = NextResponse.next(isAnonymous || declaresLength ? { request } : undefined)
     applyCorsHeaders(response, policy)
     return response
   }
@@ -478,6 +486,24 @@ export function proxy(request: NextRequest) {
   response.headers.set('X-Frame-Options', 'SAMEORIGIN')
 
   return applyIndexingPolicy(request, response)
+}
+
+/**
+ * Next.js cuts a body past {@link PROXY_CLIENT_MAX_BODY_BYTES} off and rewrites `content-length` to
+ * the bytes it kept, so the route would parse a truncated body and answer 400. The declared length
+ * goes on under {@link DECLARED_BODY_LENGTH_HEADER}, which the route's size check reads, so it
+ * answers 413 instead. A copy the client sent is removed, never trusted. True when the request's
+ * headers changed and have to be forwarded.
+ */
+function forwardDeclaredBodyLength(request: NextRequest): boolean {
+  const supplied = request.headers.has(DECLARED_BODY_LENGTH_HEADER)
+  request.headers.delete(DECLARED_BODY_LENGTH_HEADER)
+  const declared = Number(request.headers.get('content-length'))
+  if (declared > PROXY_CLIENT_MAX_BODY_BYTES) {
+    request.headers.set(DECLARED_BODY_LENGTH_HEADER, String(declared))
+    return true
+  }
+  return supplied
 }
 
 /**
