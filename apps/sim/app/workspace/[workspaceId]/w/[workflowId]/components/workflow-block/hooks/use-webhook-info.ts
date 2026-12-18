@@ -5,6 +5,11 @@ import {
   readWebhookDisableReason,
   type WebhookDisableReason,
 } from '@/lib/webhooks/polling/disable-reasons'
+import {
+  describeSubscriptionActivationFailure,
+  parseSubscriptionActivationFailure,
+} from '@/lib/webhooks/subscription-activation'
+import { getBlock } from '@/blocks'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useReactivateWebhook, useWebhookQuery } from '@/hooks/queries/webhooks'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -26,6 +31,8 @@ export interface UseWebhookInfoReturn {
   isDisabled: boolean
   /** Why Sim turned the webhook off; null when it is on, or a person turned it off */
   disabledReason: WebhookDisableReason | null
+  /** What to tell the viewer when the provider never confirmed the deployed webhook */
+  unverifiedMessage: string | undefined
   /** Turns the disabled webhook back on; absent when it is on or the viewer's permission group withholds it */
   reactivate: (() => void) | undefined
 }
@@ -88,6 +95,9 @@ export function useWebhookInfo(
     ? readWebhookDisableReason(webhook?.isActive, webhook?.disabledReason)
     : null
   const webhookId = isDisabled ? webhook?.id : undefined
+  const activationFailure = hasWebhook
+    ? parseSubscriptionActivationFailure(webhook?.subscriptionActivationFailure)
+    : null
 
   const { data: permissions } = useUserPermissionConfig(isDisabled ? workspaceId : undefined)
   const canReactivate = !capabilityDeniedBy('triggers.webhook', permissions?.config ?? null)
@@ -107,6 +117,13 @@ export function useWebhookInfo(
     webhookPath,
     isDisabled,
     disabledReason,
+    unverifiedMessage:
+      activationFailure && webhook?.provider
+        ? describeSubscriptionActivationFailure(
+            activationFailure,
+            getBlock(webhook.provider)?.name ?? webhook.provider
+          )
+        : undefined,
     reactivate: webhookId && canReactivate ? reactivateWebhook : undefined,
   }
 }

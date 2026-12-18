@@ -5,7 +5,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
 import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
-import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
+import {
+  SubscriptionActivationRefusedError,
+  WebhookDeploymentConfigurationError,
+} from '@/lib/webhooks/providers/errors'
 import type { WebhookProviderHandler } from '@/lib/webhooks/providers/types'
 import {
   buildFallbackDeliveryFingerprint,
@@ -315,7 +318,12 @@ export const planeHandler: WebhookProviderHandler = {
       `${safeUrlPathSegment(config.externalId, 'webhookId')}/`,
       { is_active: true }
     )
-    if (!activated.ok) throw new Error(`Plane webhook activation failed (HTTP ${activated.status})`)
+    if (!activated.ok) {
+      throw new SubscriptionActivationRefusedError(
+        `Plane webhook activation failed (HTTP ${activated.status})`,
+        activated.status
+      )
+    }
   },
 
   async deleteSubscription(ctx) {

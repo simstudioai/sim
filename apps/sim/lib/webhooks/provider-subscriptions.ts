@@ -77,6 +77,7 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'externalId',
   'previousSubscription',
   'subscriptionActivationPending',
+  'subscriptionActivationFailure',
   'externalSubscriptionId',
   'eventTypes',
   'webhookTag',

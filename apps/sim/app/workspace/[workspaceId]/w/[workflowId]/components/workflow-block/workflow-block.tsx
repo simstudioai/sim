@@ -718,6 +718,7 @@ export const WorkflowBlock = memo(function WorkflowBlock({
     webhookPath,
     isDisabled: isWebhookDisabled,
     disabledReason: webhookDisabledReason,
+    unverifiedMessage: webhookUnverifiedMessage,
     reactivate: reactivateWebhook,
   } = useWebhookInfo(id, currentWorkflowId, workspaceId, deploysTrigger)
 
@@ -1355,6 +1356,7 @@ export const WorkflowBlock = memo(function WorkflowBlock({
             ? { hint: 'Click to reactivate', onClick: reactivateWebhook }
             : undefined
       }
+      webhookUnverifiedMessage={webhookUnverifiedMessage}
       onSelect={handleClick}
       contentRef={contentRef}
       actionBar={

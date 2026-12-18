@@ -225,6 +225,7 @@ export function buildProviderConfig(
       ? omit(triggerConfigValue as Record<string, unknown>, [
           'previousSubscription',
           'subscriptionActivationPending',
+          'subscriptionActivationFailure',
         ])
       : {}
 

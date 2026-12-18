@@ -9,7 +9,10 @@ import { NextResponse } from 'next/server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
-import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
+import {
+  SubscriptionActivationRefusedError,
+  WebhookDeploymentConfigurationError,
+} from '@/lib/webhooks/providers/errors'
 import type {
   AuthContext,
   DeleteSubscriptionContext,
@@ -281,7 +284,9 @@ export const fivetranHandler: WebhookProviderHandler = {
     const credentials = readCredentials(providerConfig)
     const externalId = readString(providerConfig, 'externalId')
     if (!credentials || !externalId) {
-      throw new Error('The Fivetran webhook ID and API credentials are required to activate it.')
+      throw new WebhookDeploymentConfigurationError(
+        'The Fivetran webhook ID and API credentials are required to activate it.'
+      )
     }
 
     const response = await fivetranRequest(credentials, webhookUrl(externalId), 'PATCH', {
@@ -292,7 +297,10 @@ export const fivetranHandler: WebhookProviderHandler = {
         response,
         'Fivetran webhook activation response'
       )
-      throw new Error(fivetranFailureMessage('activate', response.status, responseBody))
+      throw new SubscriptionActivationRefusedError(
+        fivetranFailureMessage('activate', response.status, responseBody),
+        response.status
+      )
     }
     logger.info(`Activated Fivetran webhook ${externalId}`, { requestId: ctx.requestId })
   },
