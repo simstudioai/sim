@@ -478,8 +478,9 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
 
   let refreshPromise: Promise<boolean> | null = null
   /**
-   * Bumped on every sign-out and sign-in. A response read under an earlier
-   * session neither fills the menu nor stops the refresh.
+   * Bumped on every sign-out, sign-in and destroy. A response read under an
+   * earlier session neither fills the menu nor stops the refresh, and work
+   * queued under one (a launch retry, a resume's re-read) never runs.
    */
   let sessionGeneration = 0
   let cachedChats: RecentChat[] = []
@@ -570,7 +571,7 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
   // Warm the cache with retries: at launch the first fetch races the server
   // (dev recompiles, app cold start), and a single failed warm-up would leave
   // recents stale until the periodic refresh. The retries belong to the launch
-  // session: a sign-out or sign-in ends them.
+  // session: a sign-out, sign-in or destroy ends them.
   const WARM_UP_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000]
   const launchGeneration = sessionGeneration
   const warmUp = async (attempt = 0) => {
@@ -579,8 +580,7 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     if (
       !refreshed &&
       attempt < WARM_UP_BACKOFF_MS.length &&
-      launchGeneration === sessionGeneration &&
-      !tray.isDestroyed()
+      launchGeneration === sessionGeneration
     ) {
       warmUpRetry = setTimeout(() => {
         warmUpRetry = null
@@ -599,12 +599,18 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     },
     resumeRecentChats() {
       sessionGeneration += 1
+      const generation = sessionGeneration
       startRefreshing()
-      // A read still in flight answers for the previous session; read again once it settles.
-      void (refreshPromise ?? Promise.resolve()).then(refreshChats)
+      // A read still in flight answers for the previous session; read again once
+      // it settles, unless this session has ended by then.
+      void (refreshPromise ?? Promise.resolve()).then(() => {
+        if (generation === sessionGeneration) void refreshChats()
+      })
     },
     refreshMeeting: redraw,
     destroy() {
+      // Nothing read from here on is wanted.
+      sessionGeneration += 1
       stopRefreshing()
       if (!tray.isDestroyed()) {
         tray.destroy()

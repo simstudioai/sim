@@ -224,6 +224,64 @@ describe('installTray', () => {
     }
   })
 
+  it('drops the re-read a sign-in queued when a sign-out follows before it runs', async () => {
+    let answerLaunchRead: () => void = () => {}
+    const secretChats = {
+      ok: true,
+      status: 200,
+      json: async () => ({ chats: [{ id: 'c1', title: 'Secret', workspaceId: 'ws1' }] }),
+    }
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerLaunchRead = () => resolve(secretChats)
+          })
+      )
+      .mockImplementation(async () => secretChats)
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      handle?.resumeRecentChats()
+      handle?.clearRecentChats()
+      answerLaunchRead()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const tray = Tray.instances[0]
+      expect(JSON.stringify(tray.setContextMenu.mock.calls.at(-1)?.[0])).not.toContain('Secret')
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('neither retries nor re-reads after the tray is destroyed', async () => {
+    let failLaunchRead: () => void = () => {}
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          failLaunchRead = () => reject(new TypeError('fetch failed'))
+        })
+    )
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      handle?.resumeRecentChats()
+      handle?.destroy()
+      failLaunchRead()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps refreshing through a refusal that is not a sign-out', async () => {
     const fetchMock = vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }))
     vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
