@@ -311,6 +311,12 @@ describe('reads bounded by accessible workspaces in PostgreSQL', () => {
     expect(await listAdministeredWorkspaceIds(externalId, invitedWorkspaceIds)).toEqual(
       new Set([foreignWorkspaceId])
     )
+    /** One invitation per row, so a workspace with many is named many times. */
+    const once = await cost(() => listAdministeredWorkspaceIds(bigAdminId, [teamWorkspaceId]))
+    const repeated = await cost(() =>
+      listAdministeredWorkspaceIds(bigAdminId, Array(50).fill(teamWorkspaceId))
+    )
+    expect(repeated).toEqual(once)
   })
 
   it('lists the v2 workspaces the permission groups allow', async () => {

@@ -115,18 +115,22 @@ export function accessibleWorkspaceIdsQuery(
     )
 }
 
-/** Which of `workspaceIds` {@link listAccessibleWorkspaceRowsForUser} returns to `userId` as `admin`. */
+/**
+ * Which of `workspaceIds` {@link listAccessibleWorkspaceRowsForUser} returns to `userId` as `admin`.
+ * Each workspace is looked up once, however often it is named.
+ */
 export async function listAdministeredWorkspaceIds(
   userId: string,
   workspaceIds: readonly string[]
 ): Promise<Set<string>> {
-  if (workspaceIds.length === 0) return new Set()
+  const uniqueIds = [...new Set(workspaceIds)]
+  if (uniqueIds.length === 0) return new Set()
   const rows = await db
     .select({ id: workspaceTable.id })
     .from(workspaceTable)
     .where(
       and(
-        inArray(workspaceTable.id, [...workspaceIds]),
+        inArray(workspaceTable.id, uniqueIds),
         inArray(
           workspaceTable.id,
           accessibleWorkspaceIdsQuery(userId, 'active', { adminOnly: true })
