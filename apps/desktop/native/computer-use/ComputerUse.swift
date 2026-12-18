@@ -669,8 +669,8 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
     func closeMenu() { if menuOpen() { try? postKey(pid: pid, code: 53) } }
     var items = popUpMenuItems(popUp)
     var match = titled(items)
-    // Apps that build the menu on demand list no items until it opens; one that lists them already has no such option.
-    if match == nil && items.isEmpty {
+    // Apps that build or update the menu on demand list its real items only once it opens.
+    if match == nil && !menuOpen() {
         try performAXAction(popUp, kAXPressAction, press: true)
         do {
             for _ in 0..<20 {
@@ -691,13 +691,19 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
         let listed = options.isEmpty ? "" : " Its options: \(options.joined(separator: " | "))."
         throw ComputerError("option_not_found", "The pop-up button has no enabled option titled \(bounded(title, 200)).\(listed) Observe the app again before choosing another.")
     }
-    try performAXAction(item.element, kAXPressAction, press: true)
-    try await completeMenuPress(item.element, pid: pid)
-    for _ in 0..<10 {
-        try checkCancellation()
-        if (attribute(popUp, kAXValueAttribute) as? String ?? attribute(popUp, kAXTitleAttribute) as? String) == item.title { return true }
-        try await Task.sleep(for: .milliseconds(50))
+    do {
+        try performAXAction(item.element, kAXPressAction, press: true)
+        try await completeMenuPress(item.element, pid: pid)
+        for _ in 0..<10 {
+            try checkCancellation()
+            if (attribute(popUp, kAXValueAttribute) as? String ?? attribute(popUp, kAXTitleAttribute) as? String) == item.title { return true }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    } catch {
+        closeMenu()
+        throw error
     }
+    closeMenu()
     return false
 }
 /// A menu item's keyboard shortcut in macOS notation, such as ⌥⌘N, so the agent can use real shortcuts.
@@ -1065,8 +1071,8 @@ final class Snapshot {
             // Only expanded is news: leaf rows and closed pop-ups report false too, and menus show their open
             // state as an on-screen frame. A collapsed row's disclosure triangle carries its own value.
             if !isMenu, (values[kAXExpandedAttribute] ?? values[kAXDisclosingAttribute]) as? Bool == true { node["expanded"] = true }
-            // "-" marks a mixed state, not a checked one.
-            if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty, mark != "-" { node["checked"] = true }
+            // A dash marks a mixed state, not a checked one.
+            if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty, !["-", "\u{2013}", "\u{2212}"].contains(mark) { node["checked"] = true }
             if let rect = axRect(position: values[kAXPositionAttribute], size: values[kAXSizeAttribute]) { node.merge(rectJSON(rect)) { _, new in new } }
             var actions: CFArray?
             if AXUIElementCopyActionNames(element, &actions) == .success { node["actions"] = Array((actions as? [String] ?? []).prefix(128)).map { bounded($0, 128) } }
