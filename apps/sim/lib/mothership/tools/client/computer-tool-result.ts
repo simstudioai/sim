@@ -202,8 +202,9 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
       return node ? nodeRow(node, shownParent.get(id), state.windowId, sent) : ''
     }
     /** A row sent without its parent link is sent again once that parent is listed. */
+    const changedIds = new Set(changes.ids)
     const relinked = [...sent].filter(
-      (id) => !changes.ids.includes(id) && render(id) !== base.rows.get(id)
+      (id) => !changedIds.has(id) && render(id) !== base.rows.get(id)
     )
     const listedIds = [...changes.ids, ...relinked]
     const listed = listedIds.map(render)
@@ -362,7 +363,9 @@ function changesSince(
   )
     return undefined
   /** Compared with every row then, so rows left out for space that did not change stay left out. */
-  const ids = shown.map((node) => node.elementId).filter((id) => rows.get(id) !== base.allRows.get(id))
+  const ids = shown
+    .map((node) => node.elementId)
+    .filter((id) => rows.get(id) !== base.allRows.get(id))
   if (ids.length * 2 > shown.length) return undefined
   /** Gone or folded into a layout wrapper: either way the model should stop relying on its row. */
   const removed = [...base.rows.keys()].filter((id) => !rows.has(id))
