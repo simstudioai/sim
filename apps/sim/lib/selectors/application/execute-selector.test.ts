@@ -61,6 +61,7 @@ import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { executeSelector } from '@/lib/selectors/application/execute-selector'
 import { getSelectorManifestEntry } from '@/lib/selectors/manifest'
 import {
+  SelectorConnectionUnavailableError,
   SelectorContextUnavailableError,
   SelectorOptionsUnavailableError,
 } from '@/lib/selectors/server/errors'
@@ -540,6 +541,161 @@ describe('executeSelector', () => {
         label: originalId,
         meta: { resourceId: originalId, mimeType: 'application/pdf' },
       },
+    })
+  })
+
+  describe('batched detail lookups', () => {
+    beforeEach(() => {
+      mocks.resolveScope.mockResolvedValue({
+        workspaceId: 'workspace-1',
+        workspaceOrganizationId: null,
+        allowPersonalApiKeys: true,
+        selectorKey: 'google.drive',
+        selectorManifest: getSelectorManifestEntry('google.drive'),
+        selectorScope: scope,
+      })
+      mocks.resolveReferences.mockImplementation(async ({ request }) => ({
+        context: { oauthCredential: 'credential-1' },
+        request,
+        references: new Map(),
+      }))
+      mocks.executeAttachment.mockImplementation(async ({ request }: ExecuteServerSelectorArgs) => {
+        if (request.kind !== 'detail') throw new Error('Expected a single detail lookup')
+        return { kind: 'detail', item: { id: request.id, label: `Label ${request.id}` } }
+      })
+    })
+
+    function executeDetails(ids: string[], selectorKey = 'google.drive') {
+      return execute({ selectorKey, request: { kind: 'details', ids } })
+    }
+
+    it('authorizes each id the same way a single detail request does', async () => {
+      await expect(executeDetails(['file-a', 'file-b', 'file-a'])).resolves.toEqual({
+        kind: 'details',
+        results: [
+          { id: 'file-a', item: { id: 'file-a', label: 'Label file-a' } },
+          { id: 'file-b', item: { id: 'file-b', label: 'Label file-b' } },
+        ],
+      })
+
+      expect(mocks.resolveReferences.mock.calls.map(([input]) => input.request)).toEqual([
+        { kind: 'detail', id: 'file-a' },
+        { kind: 'detail', id: 'file-b' },
+      ])
+      expect(mocks.authorizeCredential).toHaveBeenCalledTimes(2)
+      expect(mocks.sanitize).toHaveBeenCalledTimes(2)
+    })
+
+    it('reports one failed id alone and keeps the others', async () => {
+      mocks.executeAttachment.mockImplementation(async ({ request }: ExecuteServerSelectorArgs) => {
+        if (request.kind !== 'detail' || request.id === 'file-b') throw new Error('upstream down')
+        return {
+          kind: 'detail',
+          item: request.id === 'file-c' ? null : { id: request.id, label: 'A' },
+        }
+      })
+
+      await expect(executeDetails(['file-a', 'file-b', 'file-c'])).resolves.toEqual({
+        kind: 'details',
+        results: [
+          { id: 'file-a', item: { id: 'file-a', label: 'A' } },
+          { id: 'file-b', failed: true },
+          { id: 'file-c', item: null },
+        ],
+      })
+    })
+
+    it('marks an id the provider rate-limited as a 429 and keeps other failures opaque', async () => {
+      mocks.executeAttachment.mockImplementation(async ({ request }: ExecuteServerSelectorArgs) => {
+        if (request.kind === 'detail' && request.id === 'file-a') {
+          throw new SelectorOptionsUnavailableError(429)
+        }
+        if (request.kind === 'detail' && request.id === 'file-b') throw new Error('upstream down')
+        return { kind: 'detail', item: { id: 'file-c', label: 'C' } }
+      })
+
+      await expect(executeDetails(['file-a', 'file-b', 'file-c'])).resolves.toEqual({
+        kind: 'details',
+        results: [
+          { id: 'file-a', failed: true, status: 429 },
+          { id: 'file-b', failed: true },
+          { id: 'file-c', item: { id: 'file-c', label: 'C' } },
+        ],
+      })
+    })
+
+    it('throws a refusal every id shares with its own error', async () => {
+      mocks.authorizeCredential.mockRejectedValue(new SelectorConnectionUnavailableError())
+
+      await expect(executeDetails(['file-a', 'file-b'])).rejects.toEqual(
+        new SelectorConnectionUnavailableError()
+      )
+      expect(mocks.executeAttachment).not.toHaveBeenCalled()
+    })
+
+    it('runs at most five provider lookups at once', async () => {
+      let inFlight = 0
+      let peak = 0
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      mocks.executeAttachment.mockImplementation(async ({ request }: ExecuteServerSelectorArgs) => {
+        inFlight += 1
+        peak = Math.max(peak, inFlight)
+        await gate
+        inFlight -= 1
+        return {
+          kind: 'detail',
+          item: { id: request.kind === 'detail' ? request.id : '', label: 'A' },
+        }
+      })
+
+      const pending = executeDetails(Array.from({ length: 12 }, (_, index) => `file-${index}`))
+      await vi.waitFor(() => expect(inFlight).toBe(5))
+      release()
+      await pending
+
+      expect(peak).toBe(5)
+    })
+
+    it('starts no further lookups once the request is aborted', async () => {
+      const controller = new AbortController()
+      mocks.executeAttachment.mockImplementation(async ({ request }: ExecuteServerSelectorArgs) => {
+        controller.abort()
+        return {
+          kind: 'detail',
+          item: { id: request.kind === 'detail' ? request.id : '', label: 'A' },
+        }
+      })
+
+      await expect(
+        execute({
+          selectorKey: 'google.drive',
+          request: {
+            kind: 'details',
+            ids: Array.from({ length: 12 }, (_, index) => `file-${index}`),
+          },
+          signal: controller.signal,
+        })
+      ).rejects.toMatchObject({ name: 'AbortError' })
+      expect(mocks.resolveReferences.mock.calls.length).toBeLessThanOrEqual(5)
+    })
+
+    it('refuses a batch for a selector without detail lookups before resolving references', async () => {
+      mocks.resolveScope.mockResolvedValue({
+        workspaceId: 'workspace-1',
+        workspaceOrganizationId: null,
+        allowPersonalApiKeys: true,
+        selectorKey: 'gmail.labels',
+        selectorManifest: getSelectorManifestEntry('gmail.labels'),
+        selectorScope: scope,
+      })
+
+      await expect(executeDetails(['label-a', 'label-b'], 'gmail.labels')).rejects.toEqual(
+        new SelectorContextUnavailableError()
+      )
+      expect(mocks.resolveReferences).not.toHaveBeenCalled()
     })
   })
 })
