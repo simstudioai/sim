@@ -6,7 +6,7 @@ import {
   workflowIdSchema,
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
-import { MAX_SELECTOR_OPTIONS } from '@/lib/selectors/limits'
+import { MAX_SELECTOR_DETAIL_IDS, MAX_SELECTOR_OPTIONS } from '@/lib/selectors/limits'
 import { type SelectorKey, selectorManifest } from '@/lib/selectors/manifest'
 import { selectorContextKeys } from '@/lib/selectors/types'
 
@@ -63,35 +63,54 @@ export const selectorContextSchema = z
     }
   })
 
+const selectorOptionIdSchema = z
+  .string()
+  .min(1)
+  .max(16 * 1024)
+
+const selectorListRequestSchema = z
+  .object({
+    kind: z.literal('list'),
+    search: z.string().max(1_024).optional(),
+    cursor: z
+      .string()
+      .min(1)
+      .max(16 * 1024)
+      .optional(),
+  })
+  .strict()
+
+const selectorDetailRequestSchema = z
+  .object({ kind: z.literal('detail'), id: selectorOptionIdSchema })
+  .strict()
+
+/** One provider-facing request: what a selector attachment receives after reference resolution. */
 export const selectorRequestSchema = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('list'),
-      search: z.string().max(1_024).optional(),
-      cursor: z
-        .string()
-        .min(1)
-        .max(16 * 1024)
-        .optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal('detail'),
-      id: z
-        .string()
-        .min(1)
-        .max(16 * 1024),
-    })
-    .strict(),
+  selectorListRequestSchema,
+  selectorDetailRequestSchema,
 ])
+
+/**
+ * Hydrates the labels of several saved choices in one round trip. The server looks each id up
+ * through the same authorized path as a single `detail` request.
+ */
+const selectorDetailsRequestSchema = z
+  .object({
+    kind: z.literal('details'),
+    ids: z.array(selectorOptionIdSchema).min(1).max(MAX_SELECTOR_DETAIL_IDS),
+  })
+  .strict()
 
 const executeSelectorBodySchema = z
   .object({
     selectorKey: selectorKeySchema,
     scope: selectorScopeSchema,
     context: selectorContextSchema,
-    request: selectorRequestSchema,
+    request: z.discriminatedUnion('kind', [
+      selectorListRequestSchema,
+      selectorDetailRequestSchema,
+      selectorDetailsRequestSchema,
+    ]),
   })
   .strict()
 
@@ -143,6 +162,21 @@ const executeSelectorResponseSchema = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('detail'),
       item: selectorOptionSchema.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('details'),
+      results: z
+        .array(
+          z.union([
+            z
+              .object({ id: selectorOptionIdSchema, item: selectorOptionSchema.nullable() })
+              .strict(),
+            z.object({ id: selectorOptionIdSchema, failed: z.literal(true) }).strict(),
+          ])
+        )
+        .max(MAX_SELECTOR_DETAIL_IDS),
     })
     .strict(),
 ])

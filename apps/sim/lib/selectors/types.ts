@@ -137,3 +137,13 @@ export type SelectorExecutionResult =
       kind: 'detail'
       item: SafeSelectorOption | null
     }
+
+/** One id's outcome in a batched detail lookup: its option (or `null` when absent), or a failure. */
+export type SelectorDetailOutcome =
+  | { id: string; item: SafeSelectorOption | null }
+  | { id: string; failed: true }
+
+export interface SelectorDetailsResult {
+  kind: 'details'
+  results: SelectorDetailOutcome[]
+}
