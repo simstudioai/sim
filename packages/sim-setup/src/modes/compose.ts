@@ -103,25 +103,35 @@ async function resolvePublicUrl(
   return parsed.url
 }
 
-/** Whether `url` is served only to this machine. */
-function isLoopbackUrl(url: string): boolean {
+/** The loopback address `url` is served on, or `null` when other machines can reach it. */
+function loopbackAddress(url: string): string | null {
   const parsed = parsePublicUrl(url)
-  return 'url' in parsed && isLoopbackHostname(new URL(parsed.url).hostname)
+  if ('error' in parsed) return null
+  const host = new URL(parsed.url).hostname
+  if (!isLoopbackHostname(host)) return null
+  return host === '[::1]' ? '[::1]' : '127.0.0.1'
 }
 
-const LOOPBACK_PUBLISH = {
-  SIM_APP_PUBLISH: '127.0.0.1:3000',
-  SIM_REALTIME_PUBLISH: '127.0.0.1:3002',
+/** Publishes the app and realtime on `address` only, keeping each port. */
+function publishOn(address: string): Record<string, string> {
+  return { SIM_APP_PUBLISH: `${address}:3000`, SIM_REALTIME_PUBLISH: `${address}:3002` }
 }
 
 /**
  * Where a new install publishes its ports: on loopback only for a localhost URL, which no other
  * machine can sign in through anyway, or for a public URL a reverse proxy on this host serves.
- * For a public URL it also says sign-up is open: nothing it could set limits sign-up before the
- * first account exists.
+ * A publish setting exported in the shell, which Compose reads first, is kept instead. For a
+ * public URL it also says sign-up is open: nothing it could set limits sign-up before the first
+ * account exists.
  */
 export async function newInstallPublishing(appUrl: string): Promise<Record<string, string>> {
-  if (isLoopbackUrl(appUrl)) return { ...LOOPBACK_PUBLISH }
+  const exported = Object.fromEntries(
+    ['SIM_APP_PUBLISH', 'SIM_REALTIME_PUBLISH'].flatMap((key) =>
+      process.env[key] ? [[key, process.env[key]]] : []
+    )
+  )
+  const loopback = loopbackAddress(appUrl)
+  if (loopback) return { ...publishOn(loopback), ...exported }
   p.log.warn(
     `Anyone who can reach ${appUrl} can create an account. Once yours exists, set REGISTRATION_MODE=closed in .env and run npx sim-setup restart: ${SIGNUP_DOCS}`
   )
@@ -129,7 +139,7 @@ export async function newInstallPublishing(appUrl: string): Promise<Record<strin
     message: `Does a reverse proxy on this machine serve ${appUrl}? (publishes Sim on 127.0.0.1 only)`,
     initialValue: appUrl.startsWith('https:'),
   })
-  return proxied ? { ...LOOPBACK_PUBLISH } : {}
+  return proxied ? { ...publishOn('127.0.0.1'), ...exported } : exported
 }
 
 /**

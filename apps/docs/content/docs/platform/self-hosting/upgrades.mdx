@@ -122,7 +122,7 @@ If a pooler such as PgBouncer sits in front of the database, give migrations a d
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-These commands need `COMPOSE_FILE` in `.env` so plain `docker compose` finds the Compose file. Installs set up before it was written may not have it; check with `grep COMPOSE_FILE .env`, and if it is missing add `COMPOSE_FILE=docker-compose.prod.yml` (plus any overlay files, separated by `:`) first, or `npx sim-setup start` writes it.
+These commands need `COMPOSE_FILE` in `.env` so plain `docker compose` finds the Compose file. Installs set up before it was written may not have it; check with `grep COMPOSE_FILE .env`, and if it is missing, add the line `COMPOSE_FILE=docker-compose.prod.yml` to `.env` by hand before the backup, with any overlay files after the base file, separated by `:`. Don't run a `sim-setup` command for it here: those start the stack, which could run migrations before the backup.
 
 ```bash
 # Back up (use your POSTGRES_USER and POSTGRES_DB if you changed them)

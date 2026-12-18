@@ -127,7 +127,9 @@ export async function promptCopilotKey(existing?: string): Promise<string | null
   }
   const key = await browserKeyFlow(process.env.SIM_CLI_AUTH_ORIGIN ?? DEFAULT_CLI_AUTH_ORIGIN)
   if (!key) {
-    p.log.warn('No key received — re-run npx sim-setup to retry, or set COPILOT_API_KEY yourself.')
+    p.log.warn(
+      'No key received — re-run npx sim-setup to retry, or set COPILOT_API_KEY yourself and remove NEXT_PUBLIC_CHAT_DISABLED=true if .env has it.'
+    )
     return null
   }
   return key
