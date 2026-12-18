@@ -348,11 +348,12 @@ interface OAuthClientRegistration {
  * - A client only on the member's device is the command-line app its id or
  *   name belongs to, an app such as Cursor that claims its name, else
  *   `'command-line-other'`.
- * - Anything else, such as a client with an unknown app link, is its trimmed,
- *   lowercased registered name.
+ * - A client with an unknown app link is that scheme, which the installed app
+ *   claims, so unrelated clients that share a name never share a row.
+ * - Anything else stands alone, keyed by its client id.
  *
- * The key is an allow-list entry (an app id or an origin) except for that last
- * case, where it is `name:` and the name.
+ * The key is an allow-list entry (an app id or an origin) except for those last
+ * two cases, where it is `scheme:` and the scheme, or `client:` and the id.
  */
 export function oauthAppOf(client: OAuthClientRegistration): { key: string; label: string } {
   const targets = client.redirectUris.map(classifyOAuthRedirectUri)
@@ -366,8 +367,9 @@ export function oauthAppOf(client: OAuthClientRegistration): { key: string; labe
     const app = loopbackAppOf(client.clientId, client.name)
     return { key: app, label: OAUTH_APPS[app].label }
   }
-  return {
-    key: `name:${normalizeClientName(client.name)}`,
-    label: client.name?.trim() || 'Unnamed app',
-  }
+  /** An app link is claimed by the app installed for it, so it outlasts the self-reported name. */
+  const scheme = targets.find((target) => target.kind === 'scheme')
+  const label = client.name?.trim() || 'Unnamed app'
+  if (scheme?.kind === 'scheme') return { key: `scheme:${scheme.scheme}`, label }
+  return { key: `client:${client.clientId}`, label }
 }

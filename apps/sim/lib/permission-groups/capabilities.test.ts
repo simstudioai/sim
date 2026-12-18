@@ -277,7 +277,9 @@ describe('OAuth app a client belongs to', () => {
       ['https://partner.example/cb'],
       'https://partner.example',
     ],
-    ['an unknown app link by its name', '  Odd App ', ['odd://callback'], 'name:odd app'],
+    ['an unknown app link by its scheme', '  Odd App ', ['odd://callback'], 'scheme:odd:'],
+    ['another name on the same app link with it', 'Renamed', ['odd://other'], 'scheme:odd:'],
+    ['a client with no readable callback by itself', 'Odd App', ['not a url'], 'client:registered'],
   ])('groups %s', (_case, name, redirectUris, key) => {
     expect(appOf(name, redirectUris)).toBe(key)
   })
