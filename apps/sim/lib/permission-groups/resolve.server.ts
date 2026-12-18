@@ -476,8 +476,10 @@ export async function isOrganizationPermissionRegimeActive(
  *
  * - `searchApiGranted`: some such group turns on the Search API.
  * - `generalScopesGranted`: some such group allows API keys, so the person may create a personal
- *   key for the General API. This only widens who may create one; each request with the key is
- *   still checked against the group of the workspace it reaches.
+ *   key for the General API. A group other than the default must also leave Personal API Keys
+ *   allowed, so a group that withholds using personal keys never grants creating one. This only
+ *   widens who may create a key; each request with it is still checked against the group of the
+ *   workspace it reaches.
  *
  * Where permission groups govern nothing both are granted, as every rule allows. Where they govern and
  * no group grants Search, it is not granted, for admins too. Callers establish current membership
@@ -520,7 +522,12 @@ export async function resolvePersonalKeyAccess(
     config: mergeEnvAllowlist(defaultConfig),
     searchApiGranted: groups.some(({ config }) => config.allowSearchApi),
     generalScopesGranted:
-      !defaultConfig || groups.some(({ config }) => !capabilityDeniedBy('api_keys.manage', config)),
+      !defaultConfig ||
+      groups.some(
+        ({ isDefault, config }) =>
+          !capabilityDeniedBy('api_keys.manage', config) &&
+          (isDefault || !capabilityDeniedBy('personal_api_key.use', config))
+      ),
   }
 }
 

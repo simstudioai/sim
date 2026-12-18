@@ -74,7 +74,6 @@ interface OrganizationSurfaceViewer {
   isAdmin: boolean
   canInviteMembers: boolean
   canConnectSearchIntegrations: boolean
-  canUsePersonalApiKeys: boolean
   canUseSearchMcp: boolean
   canConnectPersonalCredentials: boolean
   /** The organization policy's `allowedOAuthApps`: `null` allows any app. */
@@ -193,9 +192,6 @@ async function resolveOrganizationSurfaceContext(
       canInviteMembers:
         access.isAdmin && !isInvitationsDisabled && !capabilityDeniedBy('invitations.send', config),
       canConnectSearchIntegrations: canConnectSearchIntegrations(config),
-      canUsePersonalApiKeys:
-        !capabilityDeniedBy('personal_api_key.use', config) &&
-        !capabilityDeniedBy('api_keys.manage', config),
       canUseSearchMcp:
         !capabilityDeniedBy('oauth_apps.use', config) &&
         !capabilityDeniedBy('knowledge.use', config),

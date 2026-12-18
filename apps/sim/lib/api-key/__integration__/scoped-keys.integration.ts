@@ -1287,9 +1287,13 @@ describe('personal API key scopes in PostgreSQL', () => {
       /** Neither does a group that names someone else, or one that withholds API keys too. */
       await seedGroup({ members: [colleagueId] })
       await seedGroup({ members: [userId], config: { hideApiKeysTab: true } })
+      /** Nor one that withholds using personal keys, or one in another organization. */
+      await seedGroup({ members: [userId], config: { disablePersonalApiKeys: true } })
+      await seedGroup({ organization: otherOrganizationId, members: [userId] })
       expect((await list()).availableScopes).toEqual([])
 
-      const builders = await seedGroup({ members: [userId], workspaces: [workspaceId] })
+      /** A group that targets no workspace still grants its named members, as the docs suggest. */
+      const builders = await seedGroup({ members: [userId] })
       expect((await list()).availableScopes).toEqual(['api:read', 'api:write'])
       expect((await create(['api:write'])).status).toBe(200)
       /** Search still follows its own grant, which no group here gives. */

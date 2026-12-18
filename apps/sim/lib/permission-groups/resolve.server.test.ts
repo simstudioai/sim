@@ -171,6 +171,16 @@ describe('who may create a personal key for the General API', () => {
     expect(access.searchApiGranted).toBe(false)
   })
 
+  it('never lets a member group that withholds personal keys grant creating one', async () => {
+    queueTableRows(permissionGroup, [
+      { isDefault: true, config: withheld },
+      { isDefault: false, config: { disablePersonalApiKeys: true } },
+    ])
+    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+      generalScopesGranted: false,
+    })
+  })
+
   it('allows them where permission groups govern nothing', async () => {
     mockIsOrganizationGovernanceActive.mockResolvedValue(false)
     await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({

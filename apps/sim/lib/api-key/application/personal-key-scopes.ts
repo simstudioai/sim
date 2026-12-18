@@ -24,13 +24,17 @@ export async function listAvailablePersonalKeyScopes(
   const membership = await getUserOrganization(userId)
   if (!membership) return general
   const { organizationId } = membership
-  const [{ config, searchApiGranted, generalScopesGranted }, searchAvailable] = await Promise.all([
-    resolvePersonalKeyAccess(userId, organizationId),
-    isKnowledgeMemberAccessAvailable({ organizationId }),
-  ])
+  const { config, searchApiGranted, generalScopesGranted } = await resolvePersonalKeyAccess(
+    userId,
+    organizationId
+  )
   // permission-group-enforced: api_keys.manage — a personal key belongs to no workspace, so groups naming the person count too ({@link resolvePersonalKeyAccess})
   const scopes = generalScopesGranted ? general : []
-  if (!searchApiGranted || !searchAvailable || capabilityDeniedBy('knowledge.use', config)) {
+  if (
+    !searchApiGranted ||
+    capabilityDeniedBy('knowledge.use', config) ||
+    !(await isKnowledgeMemberAccessAvailable({ organizationId }))
+  ) {
     return scopes
   }
   return capabilityDeniedBy('copilot.use', config)
