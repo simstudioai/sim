@@ -79,9 +79,9 @@ function sharedReportingUsageKey(key: string): string {
  * {@link REPORTING_USAGE_CACHE_TTL_MS}), so prefix plus tail never exceeds the true sum. A
  * top-up to a row old enough to sit in a prefix — a long-running cumulative charge — marks the
  * payer's prefixes topped up once it commits (`markPayerPrefixesToppedUp`). A topped-up prefix
- * is still a lower bound, so it keeps being served, and is summed again once it is
- * {@link TOPPED_UP_PREFIX_REFRESH_AFTER_MS} old, on top of the lag the cached sums add. What a
- * prefix still omits until it is summed again is a row whose transaction outlived
+ * is still a lower bound, so it keeps being served, and is summed again once the last refresh
+ * finished {@link TOPPED_UP_PREFIX_REFRESH_AFTER_MS} ago, on top of the lag the cached sums add.
+ * What a prefix still omits until it is summed again is a row whose transaction outlived
  * {@link PREFIX_CUTOFF_LAG_MS}. While a payer is being read that takes about this interval; after
  * an idle gap, or while refreshes fail, the stored prefix is older, up to its shape's `retainMs`.
  * Deleting a user is the one write that lowers the ledger; it discards every prefix through
@@ -90,10 +90,11 @@ function sharedReportingUsageKey(key: string): string {
 const PREFIX_REFRESH_AFTER_MS = 3 * 60_000
 
 /**
- * How long after it was summed a topped-up prefix is summed again. A long-running charge marks the
- * payer every few seconds, so refreshing on each mark would rescan the window back to back; this
- * bounds it to one scan per payer, window and shape per interval, and adds at most this interval
- * plus the sum's own duration to a top-up's lag.
+ * How long after its last refresh finished a topped-up prefix is summed again. A long-running
+ * charge marks the payer every few seconds, so refreshing on each mark would rescan the window
+ * back to back; this leaves this interval between one topped-up refresh's end and the next one's
+ * start, per payer, window and shape, however long each scan takes. A top-up then lags by at most
+ * this interval plus two sums: the one running when it lands, and the next.
  */
 const TOPPED_UP_PREFIX_REFRESH_AFTER_MS = REPORTING_USAGE_CACHE_TTL_MS
 
@@ -124,11 +125,12 @@ interface LedgerPrefix<V> extends PrefixEpochs {
 }
 
 /**
- * A prefix read back from Redis. `toppedUp` when the payer's epoch moved since it was summed: a
- * top-up has raised a row it holds, so it is a lower bound due for an early refresh.
+ * A prefix read back from Redis. `refreshEarly` when the payer's epoch moved since it was
+ * summed — a top-up has raised a row it holds, so it is a lower bound — and its last refresh
+ * finished at least {@link TOPPED_UP_PREFIX_REFRESH_AFTER_MS} ago, or left no record of when.
  */
 interface StoredPrefix<V> extends Omit<LedgerPrefix<V>, keyof PrefixEpochs> {
-  toppedUp: boolean
+  refreshEarly: boolean
 }
 
 /**
@@ -167,6 +169,14 @@ interface PrefixShape<V> {
 
 function sharedPrefixKey(key: string, keyPrefix: string): string {
   return `usage:reporting:${SHARED_KEY_VERSION}:${keyPrefix}prefix:${key}`
+}
+
+/**
+ * When the window's last prefix refresh finished, in ms, kept beside the prefix rather than in it
+ * so the stored prefix's format stays the one every deployed reader parses.
+ */
+function sharedPrefixRefreshedKey(key: string, keyPrefix: string): string {
+  return `usage:reporting:${SHARED_KEY_VERSION}:${keyPrefix}prefix-refreshed:${key}`
 }
 
 function sharedPrefixLeaseKey(key: string, keyPrefix: string): string {
@@ -288,12 +298,13 @@ async function readStoredPrefix<V>(
   shape: PrefixShape<V>
 ): Promise<StoredPrefixState<V> | undefined> {
   try {
-    const [stored, epoch, payerEpoch] = await withinDeadline(
+    const [stored, epoch, payerEpoch, refreshedText] = await withinDeadline(
       () =>
         redis.mget(
           sharedPrefixKey(key, shape.keyPrefix),
           SHARED_PREFIX_EPOCH_KEY,
-          payerPrefixEpochKey(entity)
+          payerPrefixEpochKey(entity),
+          sharedPrefixRefreshedKey(key, shape.keyPrefix)
         ),
       Date.now() + SHARED_READ_TIMEOUT_MS
     )
@@ -309,7 +320,10 @@ async function readStoredPrefix<V>(
       value !== undefined
     ) {
       if (storedEpoch !== epochs.epoch) return { epochs, prefix: null }
-      return { epochs, prefix: { cutoff, value, toppedUp: storedPayerEpoch !== epochs.payerEpoch } }
+      const refreshedRecently =
+        Date.now() - Number(refreshedText) < TOPPED_UP_PREFIX_REFRESH_AFTER_MS
+      const refreshEarly = storedPayerEpoch !== epochs.payerEpoch && !refreshedRecently
+      return { epochs, prefix: { cutoff, value, refreshEarly } }
     }
     logger.warn('Discarding unreadable shared reporting usage prefix', { key })
     return { epochs, prefix: null }
@@ -351,8 +365,10 @@ async function acquirePrefixLease(
  * Fire-and-forget, and only on a ready client, like {@link writeSharedReportingUsageCost}. A
  * plain `SET` replaces the stored prefix: every prefix is a lower bound for its own cutoff, so
  * two refreshes racing can leave either one, and the tail always resumes from the cutoff stored
- * with it. Once it lands, the lease is released only while it still holds `lease`, so one that
- * expired and was taken by another process is left to that process.
+ * with it. Beside it goes the time the refresh finished, which holds off the next refresh of a
+ * topped-up prefix for {@link TOPPED_UP_PREFIX_REFRESH_AFTER_MS} however long this sum ran. Once
+ * the prefix lands, the lease is released only while it still holds `lease`, so one that expired
+ * and was taken by another process is left to that process.
  */
 function writeStoredPrefix<V>(
   key: string,
@@ -363,14 +379,23 @@ function writeStoredPrefix<V>(
   try {
     const redis = readyRedisClient()
     if (!redis) return
+    const refreshedAt = Date.now()
     redis
       .set(
         sharedPrefixKey(key, shape.keyPrefix),
         `${prefix.epoch}:${prefix.payerEpoch}:${prefix.cutoff}:${shape.encode(prefix.value)}`,
         'PX',
-        prefix.cutoff + PREFIX_CUTOFF_LAG_MS + shape.retainMs - Date.now()
+        prefix.cutoff + PREFIX_CUTOFF_LAG_MS + shape.retainMs - refreshedAt
       )
       .then(() => releaseLock(sharedPrefixLeaseKey(key, shape.keyPrefix), lease))
+      .catch(warnSharedWriteFailed)
+    redis
+      .set(
+        sharedPrefixRefreshedKey(key, shape.keyPrefix),
+        String(refreshedAt),
+        'PX',
+        TOPPED_UP_PREFIX_REFRESH_AFTER_MS
+      )
       .catch(warnSharedWriteFailed)
   } catch (error) {
     warnSharedWriteFailed(error)
@@ -392,10 +417,10 @@ interface PendingPrefix<V> extends ResolvedPrefix<V> {
  * The window's usage before a recent cutoff, shared across processes, or `undefined` to sum the
  * whole window: Redis is not ready or failing, the window does not span the cutoff, or no
  * prefix is stored and another process holds the lease. A fresh stored prefix is served as is,
- * and so is a topped-up one younger than {@link TOPPED_UP_PREFIX_REFRESH_AFTER_MS}. Otherwise
- * the process that takes the lease sums a new prefix, and the rest serve the stored one while it
- * does; the lease holder waits for it alongside its tail, unless the shape refreshes in the
- * background and a stored prefix can be served meanwhile. A reader that sums less than the
+ * and so is a topped-up one refreshed less than {@link TOPPED_UP_PREFIX_REFRESH_AFTER_MS} ago.
+ * Otherwise the process that takes the lease sums a new prefix, and the rest serve the stored one
+ * while it does; the lease holder waits for it alongside its tail, unless the shape refreshes in
+ * the background and a stored prefix can be served meanwhile. A reader that sums less than the
  * whole window itself (`awaitWholeWindow` off) never waits on a new prefix: with none stored, it
  * starts the sum in the background, if it takes the lease, and sums its own share exactly.
  */
@@ -419,8 +444,7 @@ async function resolveLedgerPrefix<V>(
   const state = await readStoredPrefix(redis, key, entity, period, shape)
   if (!state) return undefined
   const { epochs, prefix: stored } = state
-  const refreshAfterMs = stored?.toppedUp ? TOPPED_UP_PREFIX_REFRESH_AFTER_MS : shape.refreshAfterMs
-  if (stored && cutoff - stored.cutoff < refreshAfterMs) return stored
+  if (stored && !stored.refreshEarly && cutoff - stored.cutoff < shape.refreshAfterMs) return stored
 
   const lease = await acquirePrefixLease(redis, key, shape.keyPrefix)
   if (lease) {

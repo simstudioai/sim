@@ -107,6 +107,14 @@ function prefixLeaseKey(payer: BillingEntity, period: UsageQueryPeriod, keyPrefi
   return `usage:reporting:v1:${keyPrefix}prefix-lease:${windowKey(payer, period)}`
 }
 
+function prefixRefreshedKey(
+  payer: BillingEntity,
+  period: UsageQueryPeriod,
+  keyPrefix = ''
+): string {
+  return `usage:reporting:v1:${keyPrefix}prefix-refreshed:${windowKey(payer, period)}`
+}
+
 function payerEpochKey(payer: BillingEntity): string {
   return `usage:reporting:v1:prefix-epoch:${payer.type}:${payer.id}`
 }
@@ -274,6 +282,7 @@ describe('shared reporting usage read', () => {
         sharedKey(payer, period),
         prefixKey(payer, period),
         prefixLeaseKey(payer, period),
+        prefixRefreshedKey(payer, period),
       ]),
       payerEpochKey(payer),
       'usage:reporting:v1:prefix-epoch'
@@ -527,6 +536,36 @@ describe('shared reporting usage read', () => {
     await expect(readInNewProcess(payer, period)).resolves.toBe(await exactSum(payer, period))
   })
 
+  it('waits out the topped-up interval from when a slow refresh finished, not from when it began', async () => {
+    const period = openReportingWindow()
+    await insertUsage(payer, 3, new Date(Date.now() - MINUTE_MS))
+    const eventKey = await startCumulativeCharge(
+      payer,
+      2,
+      new Date(period.start.getTime() + DAY_MS)
+    )
+    freezeClock()
+    const [refreshing] = await newProcesses(1)
+    transaction.mockImplementationOnce(async (callback) => {
+      const result = await database.transaction(callback)
+      await recordCumulativeUsage(cumulativeCharge(payer, eventKey, 6))
+      vi.setSystemTime(Date.now() + REPORTING_USAGE_CACHE_TTL_MS + 5_000)
+      return result
+    })
+
+    await expect(refreshing.readSoftGateUsageCost(payer, period)).resolves.toBe(5)
+    await prefixStored(payer, period)
+    await payerEpochReplaced(payer, null)
+    await redis.del(sharedKey(payer, period))
+    await expect(readInNewProcess(payer, period)).resolves.toBe(5)
+    expect(windowStartSums(period)).toHaveLength(1)
+
+    passToppedUpRefreshInterval()
+    await redis.del(sharedKey(payer, period))
+    await expect(readInNewProcess(payer, period)).resolves.toBe(9)
+    expect(windowStartSums(period)).toHaveLength(2)
+  })
+
   it('serves a stale prefix while another process holds the refresh lease', async () => {
     const period = openReportingWindow()
     await insertUsage(payer, 2, new Date(period.start.getTime() + DAY_MS))
@@ -635,6 +674,7 @@ describe('shared reporting member usage read', () => {
     await redis.del(
       memberPrefixKey(),
       memberPrefixLeaseKey(),
+      prefixRefreshedKey(payer, period, 'member-'),
       payerEpochKey(payer),
       'usage:reporting:v1:prefix-epoch'
     )
