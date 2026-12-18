@@ -24,13 +24,14 @@ export function useOrganizationSearchApps(organizationId: string) {
   })
 }
 
-/** Signs every current member out of one OAuth app, then reloads the list. */
+/** Signs every current member out of one app, every install of it, then reloads the list. */
 export function useRevokeOrganizationSearchApp(organizationId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (clientId: string) =>
+    mutationFn: (key: string) =>
       requestJson(revokeOrganizationSearchAppContract, {
-        params: { id: organizationId, clientId },
+        params: { id: organizationId },
+        body: { key },
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: organizationSearchAppKeys.list(organizationId) })

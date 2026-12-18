@@ -13,7 +13,7 @@ export const POST = defineInternalJsonRoute({
   auth: internalSessionAuth,
   rateLimit: internalRateLimits.user({ bucketName: 'organization-search-apps-revoke' }),
   errorPolicy: internalOrchestrationErrorPolicy,
-  mapInput: ({ params }) => ({ organizationId: params.id, clientId: params.clientId }),
+  mapInput: ({ params, body }) => ({ organizationId: params.id, key: body.key }),
   useCase: revokeOrganizationSearchApp,
-  present: ({ revokedMembers }) => ({ revokedMembers }),
+  present: ({ revokedMembers, revokedClients }) => ({ revokedMembers, revokedClients }),
 })

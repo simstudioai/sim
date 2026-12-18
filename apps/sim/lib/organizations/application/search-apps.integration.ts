@@ -216,23 +216,25 @@ describe('organization Sim Search apps in PostgreSQL', () => {
         input: { organizationId },
       })
     ).rejects.toMatchObject({ code: 'forbidden' })
-    await expect(
-      rt.revokeOrganizationSearchApp.execute({
-        principal: session(memberId),
-        input: { organizationId, clientId: sharedClientId },
-      })
-    ).rejects.toMatchObject({ code: 'forbidden' })
-    await expect(
-      rt.revokeOrganizationSearchApp.execute({
-        principal: session(outsiderId),
-        input: { organizationId, clientId: sharedClientId },
-      })
-    ).rejects.toMatchObject({ code: 'forbidden' })
+    for (const userId of [memberId, outsiderId]) {
+      await expect(
+        rt.revokeOrganizationSearchApp.execute({
+          principal: session(userId),
+          input: { organizationId, key: 'claude-code' },
+        })
+      ).rejects.toMatchObject({ code: 'forbidden' })
+    }
 
     await expect(refresh(sharedClientId, refreshToken)).resolves.toMatchObject({ success: true })
   })
 
-  it("lists only the organization's members' apps and counts only its members", async () => {
+  it("lists one row per app, counting only the organization's members", async () => {
+    const memberKiro = await seedClient('Kiro', ['http://127.0.0.1/oauth/callback'])
+    const adminKiro = await seedClient('kiro', ['http://localhost/oauth/callback'])
+    await connect(memberId, memberKiro)
+    await connect(adminId, adminKiro)
+    await useWithSearch(organizationId, memberId, memberKiro, 'Kiro')
+    await useWithSearch(organizationId, adminId, adminKiro, 'kiro')
     await connect(memberId, sharedClientId)
     await connect(outsiderId, sharedClientId)
     await useWithSearch(organizationId, memberId, sharedClientId, 'Claude Code (sim-search)')
@@ -249,55 +251,84 @@ describe('organization Sim Search apps in PostgreSQL', () => {
     })
 
     expect(truncated).toBe(false)
-    expect(apps).toEqual([
-      {
-        clientId: sharedClientId,
-        name: 'Claude Code (sim-search)',
-        onDevice: true,
-        destinations: [],
-        activeMembers: 1,
-        connectedMembers: 1,
-        lastUsedAt: expect.any(String),
-      },
-      {
-        clientId: grantedOnlyClientId,
-        name: 'Granted only',
-        onDevice: false,
-        destinations: ['https://partner.example'],
-        activeMembers: 0,
-        connectedMembers: 1,
-        lastUsedAt: null,
-      },
-    ])
+    expect(apps.map(({ lastUsedAt, ...app }) => app)).toEqual(
+      expect.arrayContaining([
+        {
+          key: 'kiro-cli',
+          label: 'Kiro CLI',
+          names: ['Kiro', 'kiro'],
+          activeMembers: 2,
+          connectedMembers: 2,
+        },
+        {
+          key: 'claude-code',
+          label: 'Claude Code',
+          names: ['Claude Code (sim-search)'],
+          activeMembers: 1,
+          connectedMembers: 1,
+        },
+        {
+          key: 'https://partner.example',
+          label: 'partner.example',
+          names: ['Granted only'],
+          activeMembers: 0,
+          connectedMembers: 1,
+        },
+      ])
+    )
+    expect(apps).toHaveLength(3)
+    expect(apps.at(-1)).toMatchObject({ key: 'https://partner.example', lastUsedAt: null })
   })
 
-  it("signs the organization's members out of an app so it can't refresh, and no one else", async () => {
-    const memberToken = await connect(memberId, sharedClientId)
-    const outsiderToken = await connect(outsiderId, sharedClientId)
+  it('signs every member out of every install of an app, and no other app or organization', async () => {
+    const memberKiro = await seedClient('Kiro', ['http://127.0.0.1/oauth/callback'])
+    const adminKiro = await seedClient('kiro', ['http://localhost/oauth/callback'])
+    const memberToken = await connect(memberId, memberKiro)
+    const adminToken = await connect(adminId, adminKiro)
+    await useWithSearch(organizationId, memberId, memberKiro, 'Kiro')
+    await useWithSearch(organizationId, adminId, adminKiro, 'kiro')
+    const claudeCodeToken = await connect(memberId, sharedClientId)
     await useWithSearch(organizationId, memberId, sharedClientId, 'Claude Code (sim-search)')
+    const outsiderKiroToken = await connect(outsiderId, outsiderOnlyClientId)
+    await useWithSearch(otherOrganizationId, outsiderId, outsiderOnlyClientId, 'kiro')
+    const outsiderSharedToken = await connect(outsiderId, memberKiro)
 
     await expect(
       rt.revokeOrganizationSearchApp.execute({
         principal: session(adminId),
-        input: { organizationId, clientId: sharedClientId },
+        input: { organizationId, key: 'kiro-cli' },
       })
     ).resolves.toEqual({
-      clientId: sharedClientId,
-      name: 'Claude Code (sim-search)',
-      revokedMembers: 1,
+      key: 'kiro-cli',
+      label: 'Kiro CLI',
+      revokedMembers: 2,
+      revokedClients: 2,
     })
 
-    await expect(refresh(sharedClientId, memberToken)).resolves.toMatchObject({
-      success: false,
-      error: 'invalid_grant',
+    for (const [clientId, token] of [
+      [memberKiro, memberToken],
+      [adminKiro, adminToken],
+    ]) {
+      await expect(refresh(clientId, token)).resolves.toMatchObject({
+        success: false,
+        error: 'invalid_grant',
+      })
+    }
+    await expect(refresh(sharedClientId, claudeCodeToken)).resolves.toMatchObject({
+      success: true,
     })
-    await expect(refresh(sharedClientId, outsiderToken)).resolves.toMatchObject({ success: true })
+    await expect(refresh(outsiderOnlyClientId, outsiderKiroToken)).resolves.toMatchObject({
+      success: true,
+    })
+    await expect(refresh(memberKiro, outsiderSharedToken)).resolves.toMatchObject({
+      success: true,
+    })
     const { db, schema, eq } = rt
     for (const table of [schema.oauthConsent, schema.oauthAccessToken]) {
       const holders = await db
         .select({ userId: table.userId })
         .from(table)
-        .where(eq(table.clientId, sharedClientId))
+        .where(eq(table.clientId, memberKiro))
       expect(holders.map(({ userId }) => userId)).not.toContain(memberId)
       expect(holders.map(({ userId }) => userId)).toContain(outsiderId)
     }
@@ -305,44 +336,54 @@ describe('organization Sim Search apps in PostgreSQL', () => {
       await db
         .select({ id: schema.oauthClient.id })
         .from(schema.oauthClient)
-        .where(eq(schema.oauthClient.clientId, sharedClientId))
+        .where(eq(schema.oauthClient.clientId, memberKiro))
     ).toHaveLength(1)
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
     expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'oauth_app.revoked',
-        resourceId: sharedClientId,
+        resourceId: 'kiro-cli',
         actorId: adminId,
-        metadata: expect.objectContaining({ organizationId, revokedMembers: 1 }),
+        metadata: expect.objectContaining({
+          organizationId,
+          appKey: 'kiro-cli',
+          revokedClients: 2,
+          revokedMembers: 2,
+        }),
       })
     )
 
     await expect(
       rt.revokeOrganizationSearchApp.execute({
         principal: session(adminId),
-        input: { organizationId, clientId: sharedClientId },
+        input: { organizationId, key: 'kiro-cli' },
       })
     ).rejects.toMatchObject({ code: 'not_found' })
   })
 
-  it('refuses to revoke an app members hold but never connected to Sim Search', async () => {
+  it.each([
+    ['an app members hold but never connected to Sim Search', 'claude-code'],
+    ['a key that names no app the organization uses', "codex' OR 1=1 --"],
+  ])('refuses to revoke %s', async (_case, key) => {
     const memberToken = await connect(memberId, sharedClientId)
 
     await expect(
       rt.revokeOrganizationSearchApp.execute({
         principal: session(adminId),
-        input: { organizationId, clientId: sharedClientId },
+        input: { organizationId, key },
       })
     ).rejects.toMatchObject({ code: 'not_found' })
     await expect(refresh(sharedClientId, memberToken)).resolves.toMatchObject({ success: true })
   })
 
-  it('refuses to revoke an app only another organization’s members hold', async () => {
+  it('refuses to revoke an app only another organization’s members use', async () => {
     const outsiderToken = await connect(outsiderId, outsiderOnlyClientId)
+    await useWithSearch(otherOrganizationId, outsiderId, outsiderOnlyClientId, 'kiro')
 
     await expect(
       rt.revokeOrganizationSearchApp.execute({
         principal: session(adminId),
-        input: { organizationId, clientId: outsiderOnlyClientId },
+        input: { organizationId, key: 'kiro-cli' },
       })
     ).rejects.toMatchObject({ code: 'not_found' })
     await expect(refresh(outsiderOnlyClientId, outsiderToken)).resolves.toMatchObject({

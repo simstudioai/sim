@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Checkbox, ChipSelect, TagInput } from '@sim/emcn'
+import { Checkbox, ChipSelect, cn, TagInput } from '@sim/emcn'
 import {
   COMMAND_LINE_APP_IDS,
   isCommandLineAppId,
@@ -38,9 +38,9 @@ interface OAuthAppAllowlistProps {
  * starts from every named app, and the last entry can't be removed: withholding
  * every app is what the OAuth App Access switch is for.
  *
- * Every command-line app together is stored as `'command-line'`, and some of
- * them as their own ids, so a saved `'command-line'` is kept until an admin
- * changes one of them.
+ * Command-line apps are stored as their ids, or as `'command-line'` once all
+ * of them are checked, which also allows any other app on a member's device.
+ * A saved `'command-line'` is kept until an admin changes the group.
  */
 export function OAuthAppAllowlist({
   value,
@@ -159,16 +159,28 @@ interface AppCheckboxProps {
   app: OAuthAppId
   checked: boolean | 'indeterminate'
   disabled: boolean
+  /** Indents the box inside its own column, so an indented grid keeps the columns above. */
+  indented?: boolean
   onCheckedChange: (checked: boolean) => void
 }
 
-function AppCheckbox({ idPrefix, app, checked, disabled, onCheckedChange }: AppCheckboxProps) {
+function AppCheckbox({
+  idPrefix,
+  app,
+  checked,
+  disabled,
+  indented,
+  onCheckedChange,
+}: AppCheckboxProps) {
   const { label, description } = OAUTH_APPS[app]
   const id = `${idPrefix}-${app}`
   return (
     <label
       htmlFor={id}
-      className='flex cursor-pointer items-start gap-2 rounded-md py-[5px] pr-2 pl-2 transition-colors hover-hover:bg-[var(--surface-active)]'
+      className={cn(
+        'flex cursor-pointer items-start gap-2 rounded-md py-[5px] pr-2 transition-colors hover-hover:bg-[var(--surface-active)]',
+        indented ? 'pl-8' : 'pl-2'
+      )}
     >
       <Checkbox
         id={id}
@@ -221,12 +233,13 @@ function CommandLineApps({ idPrefix, value, disabled, onChange }: CommandLineApp
         disabled={disabled}
         onCheckedChange={(checked) => onChange(checked ? [...COMMAND_LINE_APP_IDS] : [])}
       />
-      <div className='grid gap-0.5 pl-6 sm:grid-cols-2'>
+      <div className='grid gap-0.5 sm:grid-cols-2'>
         {COMMAND_LINE_APP_IDS.map((id) => (
           <AppCheckbox
             key={id}
             idPrefix={idPrefix}
             app={id}
+            indented
             checked={allowed.includes(id)}
             disabled={disabled}
             onCheckedChange={(checked) =>

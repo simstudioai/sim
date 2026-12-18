@@ -24,14 +24,26 @@ function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
-function describeApp(app: OrganizationSearchApp) {
-  const where = [...(app.onDevice ? ['On device'] : []), ...app.destinations].join(', ')
-  const used = app.activeMembers > 0 ? `Used by ${plural(app.activeMembers, 'member')}` : null
-  const connected =
+/** The registered names truncate first, so the member counts always show. */
+function AppDescription({ app }: { app: OrganizationSearchApp }) {
+  const label = app.label.toLowerCase()
+  const otherNames = app.names.filter((name) => name.toLowerCase() !== label)
+  const counts = [
+    app.activeMembers > 0 ? `Used by ${plural(app.activeMembers, 'member')}` : null,
     app.connectedMembers > 0
       ? `${plural(app.connectedMembers, 'member')} connected`
-      : 'None connected'
-  return [where, used, connected].filter(Boolean).join(' · ')
+      : 'No members connected',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <span className='flex min-w-0'>
+      {otherNames.length > 0 && (
+        <span className='truncate'>{`Registered as ${otherNames.join(', ')}`}&nbsp;·&nbsp;</span>
+      )}
+      <span className='shrink-0'>{counts}</span>
+    </span>
+  )
 }
 
 interface OrganizationSearchAppsProps {
@@ -39,26 +51,26 @@ interface OrganizationSearchAppsProps {
 }
 
 /**
- * The OAuth apps members used with Sim Search or granted it, for an
- * organization admin to review and revoke. An app's name is the one it
- * registered, which it chose itself.
+ * The apps members used with Sim Search or granted it, one row per app however
+ * many installs it has, for an organization admin to review and revoke. The
+ * names shown are the ones the apps registered, which they chose themselves.
  */
 export function OrganizationSearchApps({ organizationId }: OrganizationSearchAppsProps) {
   const apps = useOrganizationSearchApps(organizationId)
   const revoke = useRevokeOrganizationSearchApp(organizationId)
-  const [pendingClientId, setPendingClientId] = useState<string | null>(null)
+  const [pendingKey, setPendingKey] = useState<string | null>(null)
 
   const list = apps.data?.apps ?? []
-  const pending = list.find((app) => app.clientId === pendingClientId) ?? null
-  const pendingName = pending?.name ?? 'this app'
+  const pending = list.find((app) => app.key === pendingKey) ?? null
+  const pendingLabel = pending?.label ?? 'this app'
 
   const confirmRevoke = () => {
-    if (!pendingClientId) return
-    revoke.mutate(pendingClientId, {
+    if (!pendingKey) return
+    revoke.mutate(pendingKey, {
       onSuccess: ({ revokedMembers }) =>
-        toast.success(`Revoked ${pendingName} for ${plural(revokedMembers, 'member')}`),
+        toast.success(`Revoked ${pendingLabel} for ${plural(revokedMembers, 'member')}`),
       onError: (error) => toast.error(getErrorMessage(error, 'Failed to revoke access')),
-      onSettled: () => setPendingClientId(null),
+      onSettled: () => setPendingKey(null),
     })
   }
 
@@ -74,57 +86,69 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
         />
       ) : apps.isPending ? (
         <SettingsEmptyState variant='inline'>Loading connected apps…</SettingsEmptyState>
-      ) : list.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No member has connected an app</SettingsEmptyState>
       ) : (
         <div className={RESOURCE_LIST_STACK}>
+          {apps.isError && (
+            <SettingsQueryErrorState
+              variant='inline'
+              error={apps.error}
+              fallback='Failed to refresh connected apps'
+              isRetrying={apps.isFetching}
+              onRetry={() => void apps.refetch()}
+            />
+          )}
           {apps.data?.truncated && (
             <p className='text-[var(--text-muted)] text-caption'>
-              {`Showing the ${list.length} most recently used apps.`}
+              Counting only the most recently used installs.
             </p>
           )}
-          {list.map((app) => (
-            <SettingsResourceRow
-              key={app.clientId}
-              title={app.name ?? app.clientId}
-              description={describeApp(app)}
-              badge={
-                app.lastUsedAt && (
-                  <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
-                    {`used ${formatRelativeTime(app.lastUsedAt)}`}
+          {list.length === 0 ? (
+            <SettingsEmptyState variant='inline'>No member has connected an app</SettingsEmptyState>
+          ) : (
+            list.map((app) => (
+              <SettingsResourceRow
+                key={app.key}
+                title={app.label}
+                description={<AppDescription app={app} />}
+                badge={
+                  app.lastUsedAt && (
+                    <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                      {`used ${formatRelativeTime(app.lastUsedAt)}`}
+                    </span>
+                  )
+                }
+                trailing={
+                  <span className={app.connectedMembers > 0 ? undefined : 'invisible'}>
+                    <RowActionsMenu
+                      label='Connected app actions'
+                      actions={[
+                        {
+                          label: 'Revoke',
+                          destructive: true,
+                          disabled: app.connectedMembers === 0,
+                          onSelect: () => setPendingKey(app.key),
+                        },
+                      ]}
+                    />
                   </span>
-                )
-              }
-              trailing={
-                app.connectedMembers > 0 && (
-                  <RowActionsMenu
-                    label='Connected app actions'
-                    actions={[
-                      {
-                        label: 'Revoke',
-                        destructive: true,
-                        onSelect: () => setPendingClientId(app.clientId),
-                      },
-                    ]}
-                  />
-                )
-              }
-            />
-          ))}
+                }
+              />
+            ))
+          )}
         </div>
       )}
 
       <ChipConfirmModal
-        open={pendingClientId !== null}
+        open={pendingKey !== null}
         onOpenChange={(open) => {
-          if (!open) setPendingClientId(null)
+          if (!open) setPendingKey(null)
         }}
         defaultAction='none'
         srTitle='Revoke access'
         title='Revoke access'
         text={[
           'Revoking ',
-          { text: pendingName, bold: true },
+          { text: pendingLabel, bold: true },
           ' ',
           {
             text: `immediately signs it out for the ${plural(pending?.connectedMembers ?? 0, 'member')} who connected it, everywhere in Sim, not only Sim Search.`,

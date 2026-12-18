@@ -8,6 +8,7 @@ import {
   COMMAND_LINE_APP_IDS,
   OAUTH_APP_IDS,
   OAUTH_APPS,
+  oauthAppOf,
   toOAuthAppOrigin,
 } from '@/lib/permission-groups/oauth-apps'
 
@@ -184,11 +185,20 @@ describe('OAuth app capability rule', () => {
     expect(denied(allowing(['command-line-other']), commandLine, 'Sim CLI')).toBe(false)
   })
 
-  it('pins which clients the named command-line apps claim', () => {
+  it('pins which clients each app claims on the member device', () => {
     // A change here re-scopes every saved 'command-line-other'; see COMMAND_LINE_APP_IDS.
     expect(
-      COMMAND_LINE_APP_IDS.map((id) => [id, OAUTH_APPS[id].clientNames, OAUTH_APPS[id].clientId])
+      OAUTH_APP_IDS.filter((id) => OAUTH_APPS[id].clientNames || OAUTH_APPS[id].clientId).map(
+        (id) => [id, OAUTH_APPS[id].clientNames, OAUTH_APPS[id].clientId]
+      )
     ).toEqual([
+      ['cursor', { exact: ['cursor'] }, undefined],
+      [
+        'vscode',
+        { exact: ['visual studio code', 'visual studio code - insiders', 'code - oss'] },
+        undefined,
+      ],
+      ['grok', { exact: ['grok'] }, undefined],
       ['claude-code', { prefix: ['claude code ('] }, undefined],
       ['codex', { exact: ['codex'] }, undefined],
       ['sim-cli', undefined, 'sim-cli'],
@@ -197,8 +207,22 @@ describe('OAuth app capability rule', () => {
       ['opencode', { exact: ['opencode'] }, undefined],
       ['kiro-cli', { exact: ['kiro'] }, undefined],
       ['devin-cli', { exact: ['devin cli'] }, undefined],
-      ['command-line-other', undefined, undefined],
     ])
+  })
+
+  it('leaves a device client named after Cursor, VS Code or Grok to that app, never to "other"', () => {
+    const everyCommandLineApp = allowing([...COMMAND_LINE_APP_IDS])
+    for (const [name, app] of [
+      ['Cursor', 'cursor'],
+      ['Visual Studio Code', 'vscode'],
+      ['Grok', 'grok'],
+    ]) {
+      expect(denied(allowing(['command-line-other']), commandLine, name), name).toBe(true)
+      expect(denied(everyCommandLineApp, commandLine, name), name).toBe(true)
+      expect(denied(allowing([app]), commandLine, name), name).toBe(false)
+      expect(denied(allowing(['command-line']), commandLine, name), name).toBe(false)
+    }
+    expect(denied(everyCommandLineApp, commandLine, 'cline')).toBe(false)
   })
 
   it('allows every command-line app with the whole group, as before', () => {
@@ -222,6 +246,45 @@ describe('OAuth app capability rule', () => {
     const everyNamedApp = allowing([...OAUTH_APP_IDS])
     expect(denied(everyNamedApp, 'vscode://app/callback')).toBe(true)
     expect(denied(everyNamedApp, 'not a url')).toBe(true)
+  })
+})
+
+describe('OAuth app a client belongs to', () => {
+  const device = ['http://127.0.0.1:51881/oauth/callback']
+  const appOf = (name: string | null, redirectUris: string[], clientId = 'registered') =>
+    oauthAppOf({ clientId, name, redirectUris }).key
+
+  it.each([
+    ['two Kiro installs', 'kiro', device, 'kiro-cli'],
+    ['a Claude Code install per server', 'Claude Code (sim-search)', device, 'claude-code'],
+    ['an unknown device app', 'cline', device, 'command-line-other'],
+    ['a device app named after Cursor', 'Cursor', device, 'cursor'],
+    [
+      'a web app by its callback',
+      'Anything',
+      ['https://claude.ai/api/mcp/auth_callback'],
+      'claude',
+    ],
+    [
+      'Cursor by its app link beside its device callback',
+      'cursor',
+      ['cursor://anysphere.cursor-mcp/oauth/callback', 'http://localhost:8787/callback'],
+      'cursor',
+    ],
+    [
+      'an unknown web app by its origin',
+      'Partner',
+      ['https://partner.example/cb'],
+      'https://partner.example',
+    ],
+    ['an unknown app link by its name', '  Odd App ', ['odd://callback'], 'name:odd app'],
+  ])('groups %s', (_case, name, redirectUris, key) => {
+    expect(appOf(name, redirectUris)).toBe(key)
+  })
+
+  it('groups the Sim CLI by its seeded client, and a look-alike with other device apps', () => {
+    expect(appOf('Sim CLI', device, 'sim-cli')).toBe('sim-cli')
+    expect(appOf('Sim CLI', device)).toBe('command-line-other')
   })
 })
 

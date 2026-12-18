@@ -61,19 +61,22 @@ interface OAuthAppPreset {
 
 /**
  * The command-line apps an admin can allow one at a time, matched by the name
- * they register. `'command-line-other'` is every loopback client none of them
- * claims, so listing them all allows exactly what `'command-line'` does.
+ * they register. `'command-line-other'` is every loopback client no app claims,
+ * so listing them all allows what `'command-line'` does, except a loopback-only
+ * client named after Cursor, VS Code or Grok, which only those apps or
+ * `'command-line'` allow.
  *
- * Changing which clients the named apps claim changes what a saved
+ * Changing which clients any app claims by id or name changes what a saved
  * `'command-line-other'` allows, so each change comes with a data change:
  *
- * - Adding an id moves its app out of "other". Backfill the new id into every
- *   stored `allowedOAuthApps` list that contains `'command-line-other'`, or
- *   those organizations lose that app.
+ * - Adding an id here, or giving another app such as Cursor names to claim,
+ *   moves those clients out of "other". Backfill the new id into every stored
+ *   `allowedOAuthApps` list that contains `'command-line-other'`, or those
+ *   organizations lose that app.
  * - When an app renames itself, add the new name to its `clientNames` and keep
  *   the old one, or its clients fall into "other".
  *
- * `capabilities.test.ts` pins this list and each app's names, so a change here
+ * `capabilities.test.ts` pins every app's claimed ids and names, so a change
  * fails until the pinned copy is updated alongside the backfill.
  */
 export const COMMAND_LINE_APP_IDS = [
@@ -199,7 +202,8 @@ export const OAUTH_APPS: Record<OAuthAppId, OAuthAppPreset> = {
   },
   'command-line': {
     label: 'Command-line apps',
-    description: 'Each is identified by the name it reports, which another app could copy.',
+    description:
+      'Most are identified by the name they report, which another app could copy. Checking all also allows any other app on a member’s device.',
   },
   /** Cursor's app link and cloud agents, plus the loopback callback it registers beside them. */
   cursor: {
@@ -252,20 +256,24 @@ function claimsClient(preset: OAuthAppPreset, clientId: string | null, name: str
  * Whether a loopback callback is allowed for `client`.
  *
  * `'command-line'` allows every one. Otherwise the client must be listed by
- * the app it belongs to: a named command-line app, `'command-line-other'` when
- * none of those claims it, or an app such as Cursor that registers a loopback
- * callback beside its own. A name is self-reported, so this tells honest apps
- * apart but can't stop one copying another's name.
+ * the app that claims its id or name, a command-line app or one such as Cursor
+ * that registers a loopback callback beside its own, or by
+ * `'command-line-other'` when no app claims it. A name is self-reported, so
+ * this tells honest apps apart but can't stop one copying another's name.
  */
 function isLoopbackAllowed(
   entries: readonly string[],
   { clientId, clientName }: Omit<OAuthClientCallback, 'redirectUri'>
 ): boolean {
-  if (entries.includes('command-line')) return true
+  return entries.includes('command-line') || entries.includes(loopbackAppOf(clientId, clientName))
+}
+
+/** The app a loopback client belongs to: the one claiming its id or name, else "other". */
+function loopbackAppOf(clientId: string | null, clientName: string | null): OAuthAppId {
   const name = normalizeClientName(clientName)
-  const claims = (id: OAuthAppId) => claimsClient(OAUTH_APPS[id], clientId, name)
-  if (entries.includes(COMMAND_LINE_APP_IDS.find(claims) ?? 'command-line-other')) return true
-  return entries.some((entry) => isOAuthAppId(entry) && !isCommandLineAppId(entry) && claims(entry))
+  return (
+    OAUTH_APP_IDS.find((id) => claimsClient(OAUTH_APPS[id], clientId, name)) ?? 'command-line-other'
+  )
 }
 
 /** Whether an `allowedOAuthApps` entry names an app rather than a custom origin. */
@@ -324,20 +332,42 @@ export function isOAuthRedirectAllowed(
   )
 }
 
+/** An OAuth client as it registered, which is everything {@link oauthAppOf} reads. */
+interface OAuthClientRegistration {
+  clientId: string
+  name: string | null
+  redirectUris: readonly string[]
+}
+
 /**
- * Where a client receives its code, as an admin reads it: whether on the
- * member's device, and the web origins and app links it registered.
+ * The app a client belongs to, as an admin's allow list names it, so installs
+ * of one app are counted and revoked together.
+ *
+ * - A web or app-link client is the named app its callbacks match, else its
+ *   first HTTPS origin.
+ * - A client only on the member's device is the command-line app its id or
+ *   name belongs to, an app such as Cursor that claims its name, else
+ *   `'command-line-other'`.
+ * - Anything else, such as a client with an unknown app link, is its trimmed,
+ *   lowercased registered name.
+ *
+ * The key is an allow-list entry (an app id or an origin) except for that last
+ * case, where it is `name:` and the name.
  */
-export function summarizeOAuthCallbacks(redirectUris: readonly string[]): {
-  onDevice: boolean
-  destinations: string[]
-} {
-  const targets = redirectUris.map(classifyOAuthRedirectUri)
-  const destinations = targets.flatMap((target) =>
-    target.kind === 'web' ? [target.origin] : target.kind === 'scheme' ? [`${target.scheme}//`] : []
+export function oauthAppOf(client: OAuthClientRegistration): { key: string; label: string } {
+  const targets = client.redirectUris.map(classifyOAuthRedirectUri)
+  const named = OAUTH_APP_IDS.find((id) =>
+    targets.some((target) => target.kind !== 'loopback' && OAUTH_APPS[id].matches?.(target))
   )
+  if (named) return { key: named, label: OAUTH_APPS[named].label }
+  const web = targets.find((target) => target.kind === 'web')
+  if (web?.kind === 'web') return { key: web.origin, label: new URL(web.origin).host }
+  if (targets.some((target) => target.kind === 'loopback')) {
+    const app = loopbackAppOf(client.clientId, client.name)
+    return { key: app, label: OAUTH_APPS[app].label }
+  }
   return {
-    onDevice: targets.some((target) => target.kind === 'loopback'),
-    destinations: [...new Set(destinations)],
+    key: `name:${normalizeClientName(client.name)}`,
+    label: client.name?.trim() || 'Unnamed app',
   }
 }
