@@ -135,7 +135,7 @@ export const MothershipView = memo(
     const active = resources.find((r) => getChatResourceSelectionId(r) === activeResourceId) ?? null
     const activeWorkspaceId = active ? getChatResourceWorkspaceId(active, workspaceId) : workspaceId
     const inheritedPermissions = useUserPermissionsContext()
-    const scopedHost = useWorkspaceHostContextQuery(organizationId ? activeWorkspaceId : '')
+    const scopedHost = useWorkspaceHostContextQuery(organizationId ? (activeWorkspaceId ?? '') : '')
     const scopedPermissions = useUserPermissions(scopedHost.data?.viewer.permission ?? null)
     const canEdit = organizationId
       ? Boolean(activeWorkspaceId) && !scopedHost.error && scopedPermissions.canEdit
