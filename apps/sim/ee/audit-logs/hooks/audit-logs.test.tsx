@@ -38,10 +38,10 @@ describe('useAuditLogs with a preset window', () => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const root = createRoot(document.createElement('div'))
-    let refetch: () => Promise<unknown> = async () => undefined
+    let feed: ReturnType<typeof useAuditLogs> | undefined
 
     function Feed() {
-      refetch = useAuditLogs('org-1', { timeRange: 'Past 30 days' }).refetch
+      feed = useAuditLogs('org-1', { timeRange: 'Past 30 days' })
       return null
     }
     const render = () =>
@@ -58,7 +58,11 @@ describe('useAuditLogs with a preset window', () => {
       act(() => root.unmount())
       queryClient.clear()
     }
-    return { rerender: render, refetch: () => refetch() }
+    return {
+      rerender: render,
+      refetch: () => feed?.refetch(),
+      fetchNextPage: () => feed?.fetchNextPage(),
+    }
   }
 
   async function settle(ms = 10) {
@@ -82,6 +86,23 @@ describe('useAuditLogs with a preset window', () => {
     expect(requestedStartDates()).toEqual([
       new Date(Date.parse('2026-12-18T12:00:00.000Z') - THIRTY_DAYS_MS).toISOString(),
     ])
+  })
+
+  it('keeps the first page window for the pages after it', async () => {
+    mockRequestJson.mockImplementation(async (_contract, { query }) => ({
+      data: [],
+      nextCursor: query.cursor ? undefined : 'cursor-1',
+    }))
+    const feed = renderFeed()
+    await settle()
+    await settle(60_000)
+    await act(async () => {
+      await feed.fetchNextPage()
+    })
+
+    const [first, second] = requestedStartDates()
+    expect(mockRequestJson.mock.calls[1][1].query.cursor).toBe('cursor-1')
+    expect(second).toBe(first)
   })
 
   it('rolls the window forward to the current time on refetch', async () => {

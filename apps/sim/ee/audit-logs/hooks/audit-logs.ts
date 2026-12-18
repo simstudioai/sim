@@ -53,13 +53,26 @@ export function resolveAuditLogWindow(filters: AuditLogFilters) {
   }
 }
 
+type AuditLogWindow = ReturnType<typeof resolveAuditLogWindow>
+
+/**
+ * Where the next page starts. The window rides along with the cursor because a preset
+ * rolls with the clock: resolving it again per page would pair a cursor with a window it
+ * was not cut from, so one walk resolves it once, on its first page.
+ */
+interface AuditLogPageParam {
+  cursor: string
+  window: AuditLogWindow
+}
+
 async function fetchAuditLogs(
   organizationId: string,
   filters: AuditLogFilters,
-  cursor?: string,
+  pageParam: AuditLogPageParam | undefined,
   signal?: AbortSignal
-): Promise<AuditLogPage> {
-  return requestJson(listAuditLogsContract, {
+): Promise<AuditLogPage & { window: AuditLogWindow }> {
+  const bounds = pageParam?.window ?? resolveAuditLogWindow(filters)
+  const page = await requestJson(listAuditLogsContract, {
     query: {
       organizationId,
       limit: '50',
@@ -68,11 +81,12 @@ async function fetchAuditLogs(
       resourceType: filters.resourceType,
       actorId: filters.actorId,
       workspaceId: filters.workspaceId,
-      ...resolveAuditLogWindow(filters),
-      cursor,
+      ...bounds,
+      cursor: pageParam?.cursor,
     },
     signal,
   })
+  return { ...page, window: bounds }
 }
 
 export function useAuditLogs(organizationId: string, filters: AuditLogFilters, enabled = true) {
@@ -80,8 +94,9 @@ export function useAuditLogs(organizationId: string, filters: AuditLogFilters, e
   return useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam, signal }) => fetchAuditLogs(organizationId, filters, pageParam, signal),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    initialPageParam: undefined as AuditLogPageParam | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.nextCursor ? { cursor: lastPage.nextCursor, window: lastPage.window } : undefined,
     enabled: Boolean(organizationId) && enabled,
     staleTime: AUDIT_LOG_LIST_STALE_TIME,
     /**
