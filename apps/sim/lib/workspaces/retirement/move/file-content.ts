@@ -26,7 +26,6 @@ import {
 } from '@/lib/uploads/utils/file'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { isSimPageSource } from '@/lib/workspace-files/page-compile'
-import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { renderSimPageDocument } from '@/lib/workspace-files/page-document'
 import {
   collectSimPageFileReferences,
@@ -55,7 +54,7 @@ function referencingFormat(file: ContentFile): 'generated' | 'markdown' | 'html'
   if (needsRenderedArtifact(file.contentType, file.originalName)) return 'generated'
   if (isMarkdownFile({ type: file.contentType, name: file.originalName })) return 'markdown'
   const type = resolveEffectiveMimeType(file.contentType, file.originalName)
-  return type === SIM_PAGE_CONTENT_TYPE || embedScanFormat(type) === 'html' ? 'html' : null
+  return embedScanFormat(type) === 'html' ? 'html' : null
 }
 
 /** Whether a file can name others but is too large to read for them. */
