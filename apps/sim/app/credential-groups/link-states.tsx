@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
+import type { EmailVerificationRoute } from '@/lib/auth/email-verification-route'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
-import type { EmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
 import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
@@ -273,7 +273,7 @@ export function VerifyEmail({ token, callbackUrl, verification, slackHref }: Ver
         <SwitchAccountState
           token={token}
           title='Verify your email'
-          description={`Sign in with ${verification.providers.join(' or ')} to confirm your email address.`}
+          description={`Sign in with ${verification.providers} to confirm your email address.`}
           callbackUrl={callbackUrl}
           slackHref={slackHref}
         />

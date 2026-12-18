@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
-import { deployedChatPostContract } from '@/lib/api/contracts/chats'
+import { type ChatVerifiedEmailRequired, deployedChatPostContract } from '@/lib/api/contracts/chats'
 import { parseRequest } from '@/lib/api/server'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
@@ -475,6 +475,16 @@ export const GET = withRouteHandler(
       const authResult = await validateChatAuth(requestId, deployment, request)
       if (!authResult.authorized) {
         logger.info(`Authentication required for chat: ${identifier}, type: ${deployment.authType}`)
+        if (authResult.emailVerification) {
+          return NextResponse.json(
+            {
+              error: 'auth_required_verified_email',
+              code: 'AUTH_REQUIRED_VERIFIED_EMAIL',
+              emailVerification: authResult.emailVerification,
+            } satisfies ChatVerifiedEmailRequired,
+            { status: 401, headers: { 'Cache-Control': 'private, no-store' } }
+          )
+        }
         return createCodedErrorResponse(authResult.error || 'Authentication required', 401)
       }
 

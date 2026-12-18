@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { resolveEmailVerificationRoute } from '@/lib/auth/email-verification-route'
 import { openCredentialGroupConnect } from '@/lib/credential-groups/application/connect-target'
 import {
   connectReturnHref,
@@ -14,7 +15,6 @@ import {
 } from '@/lib/credential-groups/connect-url'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
-import { resolveEmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import {
   AlreadyConnected,
   ChooseConnectOption,

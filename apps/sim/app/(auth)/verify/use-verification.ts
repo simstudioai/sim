@@ -7,6 +7,10 @@ import { useSearchParams } from 'next/navigation'
 import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { client, useSession } from '@/lib/auth/client'
 import { SSO_REQUIRED_ERROR_CODE } from '@/lib/auth/constants'
+import {
+  type AppSession,
+  extractSessionDataFromAuthClientResult,
+} from '@/lib/auth/session-response'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
 
@@ -42,6 +46,32 @@ function resolveRedirectUrl(redirectParam: string | null): string | null {
   }
 
   return resolved
+}
+
+/** The post-auth destination, consuming what this flow stored so a later sign-in never reuses it. */
+function takeDestination(redirectParam: string | null): string {
+  const destination = resolveRedirectUrl(redirectParam) ?? DEFAULT_POST_AUTH_ROUTE
+  sessionStorage.removeItem('verificationEmail')
+  sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
+  return destination
+}
+
+/**
+ * Whether the server now has this browser's account as verified. A right code verifies the account
+ * before a new session is created for it, so when a sign-in policy refuses that new session, the
+ * one already open is still good. Reads only: the session is neither created nor extended.
+ */
+async function isSessionVerified(email: string): Promise<boolean> {
+  try {
+    const result = await client.getSession({
+      query: { disableCookieCache: true, disableRefresh: true },
+    })
+    const user = (extractSessionDataFromAuthClientResult(result) as AppSession)?.user
+    return user?.emailVerified === true && normalizeEmail(user.email) === email
+  } catch (error) {
+    logger.warn('Failed to read the session after a refused code', { error })
+    return false
+  }
 }
 
 /**
@@ -95,8 +125,25 @@ export function useVerification({
     if (storedEmail) setStoredEmail(storedEmail)
   }, [])
 
-  const email = session?.user?.email || storedEmail
+  const sessionEmail = session?.user?.email
+  const sessionVerified = session?.user?.emailVerified === true
+  const email = sessionEmail || storedEmail
   const isOtpComplete = otp.length === 6
+
+  const sendCodeOnOpen = searchParams.get('sendCode') === 'true'
+  const codeSentOnOpenTo = useRef<string | null>(null)
+
+  /**
+   * The address this visit is for: the one this page sent a code to as it opened, or the one signup
+   * or sign-in did. Another tab can sign this browser in to a different account meanwhile, and that
+   * account must not be sent on to a destination it never asked for.
+   */
+  function addressBeingVerified(): string {
+    const codeSentTo = sendCodeOnOpen
+      ? codeSentOnOpenTo.current
+      : sessionStorage.getItem('verificationEmail')
+    return normalizeEmail(codeSentTo ?? sessionEmail ?? '')
+  }
 
   async function verifyCode() {
     if (!isOtpComplete || !email || status === 'verifying' || isResending) return
@@ -113,11 +160,14 @@ export function useVerification({
 
       const twoFactorChallenge = response?.error ? null : readTwoFactorChallenge(response?.data)
       if (twoFactorChallenge) {
-        const destination =
-          resolveRedirectUrl(searchParams.get('redirectAfter')) ?? DEFAULT_POST_AUTH_ROUTE
-        sessionStorage.removeItem('verificationEmail')
-        sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
+        const destination = takeDestination(searchParams.get('redirectAfter'))
         window.location.href = buildTwoFactorPagePath(destination, twoFactorChallenge)
+        return
+      }
+
+      if (response?.error && (await isSessionVerified(addressBeingVerified()))) {
+        setStatus('verified')
+        window.location.href = takeDestination(searchParams.get('redirectAfter'))
         return
       }
 
@@ -130,10 +180,7 @@ export function useVerification({
           logger.warn('Failed to refetch session after verification', e)
         }
 
-        const destination =
-          resolveRedirectUrl(searchParams.get('redirectAfter')) ?? DEFAULT_POST_AUTH_ROUTE
-        sessionStorage.removeItem('verificationEmail')
-        sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
+        const destination = takeDestination(searchParams.get('redirectAfter'))
 
         setTimeout(() => {
           window.location.href = destination
@@ -240,15 +287,20 @@ export function useVerification({
    * unverified person here asks for one with `sendCode`, sent once per visit to the session's
    * own address: a signup address left in this tab's storage may belong to someone else.
    */
-  const sendCodeOnOpen = searchParams.get('sendCode') === 'true'
-  const sessionEmail = session?.user?.email
-  const sessionVerified = session?.user?.emailVerified === true
-  const sentCodeOnOpen = useRef(false)
   useEffect(() => {
-    if (!sendCodeOnOpen || !sessionEmail || sessionVerified || sentCodeOnOpen.current) return
-    sentCodeOnOpen.current = true
+    if (!sendCodeOnOpen || !sessionEmail || sessionVerified || codeSentOnOpenTo.current) return
+    codeSentOnOpenTo.current = sessionEmail
     resendCode()
   }, [sendCodeOnOpen, sessionEmail, sessionVerified])
+
+  /** Nothing is left to verify, as when another tab finished first, so go on to the destination. */
+  useEffect(() => {
+    if (!isEmailVerificationEnabled || !sessionEmail || !sessionVerified) return
+    if (status === 'verifying' || status === 'verified') return
+    if (normalizeEmail(sessionEmail) !== addressBeingVerified()) return
+    setStatus('verified')
+    window.location.href = takeDestination(searchParams.get('redirectAfter'))
+  }, [isEmailVerificationEnabled, sessionEmail, sessionVerified, status, searchParams])
 
   useEffect(() => {
     if (resendCountdown <= 0) return

@@ -8,6 +8,7 @@ import {
 import {
   type DeploymentAuthBody,
   type DeploymentAuthResult,
+  type DeploymentSession,
   validateDeploymentCredentials,
 } from '@/lib/core/security/deployment-credentials'
 import { getClientIp } from '@/lib/core/utils/request'
@@ -22,14 +23,11 @@ export async function validateDeploymentAuth(
   parsedBody: DeploymentAuthBody | null | undefined,
   cookiePrefix: DeploymentAuthKind
 ): Promise<DeploymentAuthResult> {
-  let sessionEmail: string | null | undefined
-  let sessionPresent = false
+  let session: DeploymentSession | undefined
   if (resource.authType === 'sso' && (request.method === 'GET' || parsedBody)) {
     try {
       const { getSession } = await import('@/lib/auth')
-      const session = await getSession()
-      sessionPresent = Boolean(session?.user)
-      sessionEmail = session?.user?.email
+      session = (await getSession())?.user
     } catch (error) {
       logger.error('Error validating SSO:', error, { requestId })
       return { authorized: false, error: 'SSO authentication error' }
@@ -42,8 +40,7 @@ export async function validateDeploymentAuth(
       method: request.method,
       authToken: request.cookies.get(deploymentAuthCookieName(cookiePrefix, resource.id))?.value,
       clientIp: getClientIp(request),
-      sessionPresent,
-      sessionEmail,
+      session,
     },
     parsedBody,
     cookiePrefix

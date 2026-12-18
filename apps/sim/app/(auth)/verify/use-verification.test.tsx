@@ -9,12 +9,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('next/navigation', () => nextNavigationMock)
 
-import { VERIFY_FROM_SIGNUP_ROUTE } from '@/app/(auth)/auth-redirect'
+import {
+  POST_AUTH_REDIRECT_STORAGE_KEY,
+  VERIFY_FROM_SIGNUP_ROUTE,
+} from '@/app/(auth)/auth-redirect'
 import { useVerification } from '@/app/(auth)/verify/use-verification'
 
 const mocks = {
   verify: authClientMockFns.mockClient.emailOtp.verifyEmail,
   resend: authClientMockFns.mockClient.emailOtp.sendVerificationOtp,
+  getSession: authClientMockFns.mockClient.getSession,
 }
 
 function useTestVerification() {
@@ -25,6 +29,11 @@ function useTestVerification() {
   })
 }
 
+const otherAccount = {
+  data: { user: { email: 'other@example.com', emailVerified: true } },
+  refetch: vi.fn(),
+}
+
 let root: Root
 function renderVerification() {
   const result = { current: undefined as ReturnType<typeof useVerification> | undefined }
@@ -32,12 +41,24 @@ function renderVerification() {
     result.current = useTestVerification()
     return null
   }
-  act(() => root.render(<Harness />))
+  const render = () => act(() => root.render(<Harness />))
+  render()
   return {
+    /** Renders again, as when the session the browser holds has changed. */
+    rerender: render,
     get current() {
       return result.current!
     },
   }
+}
+
+const realLocation = window.location
+
+/** jsdom performs no navigation, so a stub records where the page goes. */
+function stubLocation() {
+  const location = { href: realLocation.href, origin: realLocation.origin }
+  Object.defineProperty(window, 'location', { configurable: true, value: location })
+  return location
 }
 
 beforeEach(() => {
@@ -59,6 +80,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  Object.defineProperty(window, 'location', { configurable: true, value: realLocation })
   document.body.innerHTML = ''
   vi.clearAllTimers()
   vi.useRealTimers()
@@ -104,17 +126,34 @@ describe('verification opened for a signed-in account nothing sent a code to', (
     expect(result.current.resendCountdown).toBe(0)
   })
 
-  it('sends nothing when the account is already verified', async () => {
+  it('sends nothing when the account is already verified, and goes on to the destination', async () => {
     authClientMockFns.mockUseSession.mockReturnValue({
       data: { user: { email: 'member@example.com', emailVerified: true } },
       refetch: vi.fn(),
     })
     nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
-      new URLSearchParams({ sendCode: 'true' })
+      new URLSearchParams({ sendCode: 'true', redirectAfter: '/chat/support' })
     )
-    renderVerification()
+    const location = stubLocation()
+    const result = renderVerification()
     await act(async () => {})
     expect(mocks.resend).not.toHaveBeenCalled()
+    expect(location.href).toBe('/chat/support')
+    expect(result.current.status).toBe('verified')
+  })
+
+  it('stays when another tab signs in to a different, verified account', async () => {
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({ sendCode: 'true', redirectAfter: '/chat/support' })
+    )
+    const location = stubLocation()
+    const openedAt = location.href
+    const result = renderVerification()
+    await act(async () => {})
+    authClientMockFns.mockUseSession.mockReturnValue(otherAccount)
+    result.rerender()
+    await act(async () => {})
+    expect(location.href).toBe(openedAt)
   })
 
   it('sends nothing on the signup route, which carries no sendCode', async () => {
@@ -125,5 +164,80 @@ describe('verification opened for a signed-in account nothing sent a code to', (
     await act(async () => {})
     expect(mocks.resend).not.toHaveBeenCalled()
     expect(result.current.resendCountdown).toBe(0)
+  })
+})
+
+describe('a signup whose browser another tab signed in to a different, verified account', () => {
+  beforeEach(() => {
+    sessionStorage.setItem('verificationEmail', 'Member@example.com')
+    sessionStorage.setItem(POST_AUTH_REDIRECT_STORAGE_KEY, '/invite/for-the-new-member')
+    authClientMockFns.mockUseSession.mockReturnValue(otherAccount)
+  })
+
+  it('keeps the new member’s destination for them as the page opens', async () => {
+    const location = stubLocation()
+    const openedAt = location.href
+    renderVerification()
+    await act(async () => {})
+    expect(location.href).toBe(openedAt)
+    expect(sessionStorage.getItem(POST_AUTH_REDIRECT_STORAGE_KEY)).toBe(
+      '/invite/for-the-new-member'
+    )
+  })
+
+  it('keeps it when a code is refused', async () => {
+    mocks.verify.mockResolvedValue({ error: { code: 'INVALID_OTP' } })
+    mocks.getSession.mockResolvedValue(otherAccount)
+    const location = stubLocation()
+    const openedAt = location.href
+    const result = renderVerification()
+    act(() => result.current.handleOtpChange('123456'))
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(result.current.status).toBe('error')
+    expect(location.href).toBe(openedAt)
+  })
+})
+
+describe('a right code whose new session is refused', () => {
+  const refusal = { code: 'SSO_REQUIRED', message: 'Your organization requires single sign-on.' }
+
+  async function enterCode() {
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({ redirectAfter: '/chat/support' })
+    )
+    mocks.verify.mockResolvedValue({ error: refusal })
+    const location = stubLocation()
+    const openedAt = location.href
+    const result = renderVerification()
+    act(() => result.current.handleOtpChange('123456'))
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    return { result, location, openedAt }
+  }
+
+  it('goes on to the destination when the open session now reads as verified', async () => {
+    mocks.getSession.mockResolvedValue({
+      data: { user: { email: 'member@example.com', emailVerified: true } },
+    })
+    const { result, location } = await enterCode()
+    expect(location.href).toBe('/chat/support')
+    expect(result.current.status).toBe('verified')
+    /** Read from the database, and without extending a session the policy would refuse. */
+    expect(mocks.getSession).toHaveBeenCalledWith({
+      query: { disableCookieCache: true, disableRefresh: true },
+    })
+  })
+
+  it.each([
+    ['there is no open session', { data: null }],
+    ['the open session belongs to another account', otherAccount],
+    [
+      'the session cannot be read',
+      { data: null, error: { status: 500, statusText: 'Internal Server Error' } },
+    ],
+  ])('explains the refusal and stays when %s', async (_, session) => {
+    mocks.getSession.mockResolvedValue(session)
+    const { result, location, openedAt } = await enterCode()
+    expect(location.href).toBe(openedAt)
+    expect(result.current.errorMessage).toBe(refusal.message)
   })
 })
