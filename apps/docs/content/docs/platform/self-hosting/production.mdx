@@ -1,11 +1,45 @@
 ---
-title: Verify your install
-description: Check authentication, collaboration, execution, storage, and scheduled jobs
+title: Go to production
+description: The production checklist, and the checks that prove an install works
 ---
 
 import { Callout } from '@/components/ui/callout'
 
-Run these checks after installing, upgrading, or restoring, in a test workspace, plus the optional features you enabled, such as SSO, SCIM, data drains, and remote sandboxes.
+Work through the checklist before real users arrive, then run the checks below. Repeat the checks after every upgrade or restore.
+
+## Production checklist [#pre-launch-checklist]
+
+**Access**
+
+- One public HTTPS origin, with `/socket.io` routed to realtime and HTTP redirected or disabled. See [Networking](/platform/self-hosting/networking).
+- `NEXT_PUBLIC_APP_URL` set to that origin. Use your own domain: a URL on `sim.ai` or a subdomain identifies the instance as Sim Cloud and turns off self-hosted behavior.
+- Sign-up closed (`REGISTRATION_MODE=closed`) or limited (`ALLOWED_LOGIN_DOMAINS`). See [Control registration](/platform/self-hosting/authentication#controlling-who-can-sign-up).
+- `AUTH_TRUSTED_PROXIES` set behind a load balancer, and `DISABLE_AUTH` **not** set.
+
+**Secrets and data**
+
+- Every secret generated fresh and stored in a secret manager, with the encryption keys backed up apart from the database. See [Secrets](/platform/self-hosting/security#secrets). Installed from a Helm chart example older than 1.11.20? Those shipped literal placeholder secrets; rotate any you did not override.
+- Object storage configured for uploads, with private buckets and CORS limited to your Sim origin. See [Object storage](/platform/self-hosting/storage#object-storage).
+- The database reachable only from the deployment, with a generated password. On Compose, see [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose). Use TLS to an external database (`sslMode: require` on Helm, `?sslmode=require` in the database URL on Compose); the bundled Compose database does not enable it.
+- Backups scheduled **and a restore rehearsed**. See [Upgrades and backups](/platform/self-hosting/upgrades#back-up).
+
+**Operations**
+
+- Email configured for invitations, verification, and password resets. See [Email](/platform/self-hosting/authentication#email).
+- The scheduler running with the app's `CRON_SECRET`, and the jobs you schedule yourself added. See [Background jobs](/platform/self-hosting/scaling#background-jobs).
+- A pinned chart version or `SIM_VERSION`, so the app, realtime, and migrations run one release. See [Pin your version](/platform/self-hosting/upgrades#pin-your-version).
+- Logs collected and rotated, with `LOG_LEVEL` at `INFO`. See [Logs](/platform/self-hosting/scaling#logs).
+
+**Kubernetes**
+
+- `networkPolicy.enabled`, with `ingressFrom` scoped to the ingress controller. See [NetworkPolicy](/platform/self-hosting/security#networkpolicy).
+- The namespace labeled `pod-security.kubernetes.io/enforce=restricted`, with the GPU device-plugin exception reviewed if GPU Ollama is enabled.
+- With Kubernetes sandboxes, an isolating RuntimeClass (not `allowUnisolated`) and a CNI that enforces NetworkPolicy.
+
+**User code and data**
+
+- A remote sandbox with immutable images when workflow authors are not fully trusted. See [Where user code runs](/platform/self-hosting/security#where-user-code-runs).
+- PII redaction verified, if you need it. See [PII redaction](/platform/self-hosting/security#pii-redaction).
 
 ## Run doctor [#sim-setup-doctor]
 
@@ -30,11 +64,7 @@ The **Live** group:
 - It probes migrations and Redis from the host when the self-check is unavailable or fails them.
 - Any other self-check that fails or warns, such as the [Microsoft app](/platform/self-hosting/integrations-oauth#microsoft-verify), is reported too.
 
-Doctor reads env files, not running containers, so a host probe for a value Compose sets on the services, such as `DATABASE_URL` or `REDIS_URL`, can be skipped; read the skipped findings. `--json` prints structured findings, the command exits `1` when a check fails, and `--fix` writes repairs you apply by recreating the containers. Doctor does not inspect Helm releases.
-
-<Callout type="warn">
-  Use your own domain. A `NEXT_PUBLIC_APP_URL` on `sim.ai` or a subdomain identifies the instance as Sim Cloud and disables self-hosted behavior. Doctor flags it.
-</Callout>
+Doctor reads env files, not running containers, so a host probe for a value Compose sets on the services, such as `DATABASE_URL` or `REDIS_URL`, can be skipped; read the skipped findings. `--json` prints structured findings, the command exits `1` when a check fails, and `--fix` writes repairs you apply by recreating the containers. Doctor does not inspect Helm releases. It also flags a `NEXT_PUBLIC_APP_URL` on `sim.ai`.
 
 ## Core checks [#checklist]
 
@@ -53,8 +83,8 @@ Two windows can land on the same realtime pod. To prove cross-replica delivery, 
 
 | # | Action | Expected result | Prerequisite |
 | --- | --- | --- | --- |
-| 7 | Create a knowledge base and upload a PDF. | Parsing and embedding complete. | An [embedding provider](/platform/self-hosting/environment-variables#knowledge-bases) and pgvector. |
-| 8 | Invite a teammate. | The invitation arrives and can be accepted. | [Email](/platform/self-hosting/email) delivery. |
+| 7 | Create a knowledge base and upload a PDF. | Parsing and embedding complete. | An [embedding provider](/platform/self-hosting/chat#knowledge-bases) and pgvector. |
+| 8 | Invite a teammate. | The invitation arrives and can be accepted. | [Email](/platform/self-hosting/authentication#email) delivery. |
 | 9 | Connect an OAuth integration. | The provider returns to Sim and the account is listed. | Callbacks registered for the public origin. |
 | 10 | Deploy a workflow with an every-minute Schedule trigger and wait two minutes. | It runs on schedule. | The scheduler running with the app's `CRON_SECRET`. |
 | 11 | Trigger a workflow through the public API with a Sim API key. | The run succeeds. | The public API enabled. |

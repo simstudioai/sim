@@ -1,12 +1,11 @@
 # Sim Helm chart
 
-Deploy Sim on Kubernetes. The full installation guide is at [docs.sim.ai](https://docs.sim.ai/platform/self-hosting/kubernetes).
+Deploy Sim on Kubernetes. The full guide is [Kubernetes](https://docs.sim.ai/platform/self-hosting/kubernetes) in the self-hosting docs; this file is a short reference for the chart itself.
 
 * **Registry:** `oci://ghcr.io/simstudioai/charts/sim`
-* **Helm repository:** `https://charts.sim.ai`
-* **Chart version:** see `Chart.yaml`
-* **App version:** tracks the upstream Sim release
-* **Kubernetes:** 1.25+
+* **Helm repository:** `https://charts.sim.ai` (`helm repo add sim https://charts.sim.ai`, then `sim/sim`)
+* **Chart version:** see `Chart.yaml`. Each version installs one Sim release, its `appVersion`.
+* **Kubernetes:** 1.25+, Helm 3.8+
 * **License:** Apache-2.0
 
 ---
@@ -23,56 +22,30 @@ helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
   --set app.env.INTERNAL_API_SECRET="$(openssl rand -hex 32)" \
   --set app.env.CRON_SECRET="$(openssl rand -hex 32)" \
   --set postgresql.auth.password="$(openssl rand -hex 24)"
+helm test sim --namespace simstudio --logs --timeout 10m
 ```
 
 That is an evaluation install: the secrets live only in the release. For anything you keep, follow
-[Install on Kubernetes](https://docs.sim.ai/platform/self-hosting/kubernetes), which covers pinning,
-secret stores, the database, ingress, and air-gapped mirrors. Run
-`helm test sim --namespace simstudio --logs --timeout 10m` to [verify the install](https://docs.sim.ai/platform/self-hosting/verify).
+[Kubernetes](https://docs.sim.ai/platform/self-hosting/kubernetes) (pinning, secret stores, the database,
+ingress, and air-gapped mirrors), then [Go to production](https://docs.sim.ai/platform/self-hosting/production).
 
-Always pass `--version`: chart versions are immutable, and each installs one Sim release (its
-`appVersion`). `./helm/sim` from a git checkout carries no release, so its images run the moving
-`latest` tag; install the published chart, or pin the app, realtime, migrations, and cron image tags.
-The same chart is also served as `sim/sim` from `helm repo add sim https://charts.sim.ai`.
+Always pass `--version`: chart versions are immutable. `./helm/sim` from a git checkout carries no release,
+so its images run the moving `latest` tag; install the published chart, or pin the app, realtime,
+migrations, and cron image tags.
 
 ---
 
-## Introduction
+## What it deploys
 
-This chart deploys the Sim platform on a Kubernetes cluster using the Helm package manager. A default install includes:
+* **`app`**, the Sim web application, with **`migrations`** as an init container that applies database migrations before each app pod starts.
+* **`realtime`**, the WebSocket service, served on the app host under `/socket.io`.
+* **`postgresql`**, an in-cluster `pgvector/pgvector` PostgreSQL for evaluation. Use a managed database in production (`externalDatabase`).
+* **`redis`**, required by the app and realtime. Bundled unless you supply `REDIS_URL`.
+* **`cron`**, one Deployment running the `simstudioai/cron` scheduler on the schedule in [`docker/crontab`](https://github.com/simstudioai/sim/blob/main/docker/crontab), as Docker Compose does. See [Background jobs](https://docs.sim.ai/platform/self-hosting/scaling#background-jobs).
 
-* **`app`** — the Sim Next.js web application (Deployment).
-* **`realtime`** — the WebSocket service for live workflow updates (Deployment).
-* **`postgresql`** — an in-cluster `pgvector/pgvector` PostgreSQL (StatefulSet, with a headless Service for stable per-pod DNS).
-* **`migrations`** — an init container on the app Deployment that applies database migrations before each app pod starts.
-* **`cron`** — one Deployment running the `simstudioai/cron` scheduler, which calls the app's job endpoints (workflow schedules, polling triggers, connector syncs, outbox processing, cleanup) on the schedule in [`docker/crontab`](https://github.com/simstudioai/sim/blob/main/docker/crontab), as Docker Compose does. See [Background jobs](https://docs.sim.ai/platform/self-hosting/background-jobs).
-* **`serviceaccount`** — a dedicated ServiceAccount with `automountServiceAccountToken: false`.
-
-Optional components (off by default):
-
-* **`copilot`** — the Mothership, the backend for Chat, plus its own PostgreSQL StatefulSet.
-* **`ollama`** — local LLM inference, with optional NVIDIA GPU support.
-* **`pii`** — Presidio PII redaction service (analyzer + anonymizer) for the Guardrails PII block and log redaction. See [PII redaction](#pii-redaction-and-troubleshooting).
-* **`telemetry`** — OpenTelemetry Collector wired to Jaeger / Prometheus / OTLP backends.
-* **`ingress`** — Ingress for the app and realtime services, for an Ingress controller you run (set `ingress.className`).
-* **`networkPolicy`** — east-west and egress isolation (blocks cloud metadata endpoints by default).
-* **`sandbox.kubernetes`** — runs code sandboxes as pods in a dedicated namespace on this cluster instead of E2B or Daytona, with its RBAC, NetworkPolicies, quota, and Pod Security labels. Requires a VM or gVisor RuntimeClass. See [Sandboxes](https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party).
-* **`hpa`** — HorizontalPodAutoscaler for `app` and `realtime`.
-* **`podDisruptionBudget`** — auto-activates when `replicaCount > 1`.
-
-Prerequisites: Kubernetes 1.25+, Helm 3.8+, a default StorageClass with `ReadWriteOnce` for PostgreSQL, and an Ingress controller for public access; see [Install on Kubernetes](https://docs.sim.ai/platform/self-hosting/kubernetes#prerequisites).
+Optional, off by default: `ingress` and `ingressInternal`, `networkPolicy`, `autoscaling` (HorizontalPodAutoscaler), `pii` (Presidio), `ollama`, `telemetry` (OpenTelemetry Collector), `copilot` ([your own Mothership](https://docs.sim.ai/platform/enterprise/mothership)), and `sandbox.kubernetes` ([Kubernetes sandboxes](https://docs.sim.ai/platform/self-hosting/kubernetes-sandboxes)). A PodDisruptionBudget turns on with more than one replica.
 
 ---
-
-## Test the install
-
-`helm test sim --namespace simstudio --logs --timeout 10m` runs a connectivity probe and the authenticated self-check. See [Verify your install](https://docs.sim.ai/platform/self-hosting/verify) for what the test pods check and how to read the report.
-
----
-
-## Verifying the chart
-
-Published charts carry Sigstore keyless signatures and SLSA build-provenance attestations; verify them with cosign 3.0 or later as described in [Verify the chart](https://docs.sim.ai/platform/self-hosting/security#verify-the-chart).
 
 ## Upgrading
 
@@ -80,9 +53,8 @@ Published charts carry Sigstore keyless signatures and SLSA build-provenance att
 helm upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> --namespace simstudio --values my-values.yaml
 ```
 
-Read [Upgrading to 1.26.0](#upgrading-to-1260) first; notes for older charts are in [CHANGELOG.md](CHANGELOG.md).
-
----
+Read the notes for every chart version you cross in [CHANGELOG.md](CHANGELOG.md), and the procedure in
+[Upgrades and backups](https://docs.sim.ai/platform/self-hosting/upgrades). Pass your full values each time.
 
 ## Uninstalling
 
@@ -90,7 +62,7 @@ Read [Upgrading to 1.26.0](#upgrading-to-1260) first; notes for older charts are
 helm uninstall sim --namespace simstudio
 ```
 
-**The PostgreSQL PVCs are not deleted by `helm uninstall`** (they come from StatefulSet volume claim templates). The Ollama PVC is a chart-managed resource, so `helm uninstall` deletes it along with its downloaded models. If you want to wipe the remaining data too:
+**The PostgreSQL PVCs are not deleted by `helm uninstall`** (they come from StatefulSet volume claim templates). The Ollama PVC is a chart-managed resource, so `helm uninstall` deletes it along with its downloaded models. To wipe the remaining data too:
 
 ```bash
 # WARNING: this destroys all remaining PostgreSQL data. The second selector term
@@ -98,20 +70,23 @@ helm uninstall sim --namespace simstudio
 # upgrading past chart 1.13; drop it to delete those too.
 kubectl delete pvc --namespace simstudio \
   -l 'app.kubernetes.io/instance=sim,sim.ai/volume-type!=shared-storage'
-
-# Or list and delete by name
-kubectl get pvc --namespace simstudio
-kubectl delete pvc <pvc-name> --namespace simstudio
-
-# Then delete the namespace if you're done with it
 kubectl delete namespace simstudio
 ```
 
 ---
 
-## Examples
+## Values reference
 
-Values files for common setups live in [`helm/sim/examples/`](https://github.com/simstudioai/sim/tree/main/helm/sim/examples); each header says when to use it. They are not in the packaged chart, so fetch the one you want at your chart's `helm-chart-<version>` tag. Secret stores, an external database, and the Mothership are covered by snippets in [Install on Kubernetes](https://docs.sim.ai/platform/self-hosting/kubernetes) and [Chat service](https://docs.sim.ai/platform/self-hosting/chat).
+`values.yaml` is commented section by section, and the JSON Schema that `helm install` validates against ships in the chart as `values.schema.json` ([in the repository](https://github.com/simstudioai/sim/blob/main/helm/sim/values.schema.json)):
+
+```bash
+# Print all values with comments and defaults
+helm show values oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
+```
+
+### Examples
+
+Values files for common setups live in [`helm/sim/examples/`](https://github.com/simstudioai/sim/tree/main/helm/sim/examples); each header says when to use it. They are not in the packaged chart, so fetch the one you want at your chart's `helm-chart-<version>` tag. Secret stores and an external database are covered in the [Kubernetes guide](https://docs.sim.ai/platform/self-hosting/kubernetes); what each cloud example expects you to create is in [Reference architectures](https://docs.sim.ai/platform/self-hosting/reference-architectures).
 
 | File | When to use |
 |---|---|
@@ -121,8 +96,6 @@ Values files for common setups live in [`helm/sim/examples/`](https://github.com
 | `values-azure.yaml` | AKS — managed-csi storage, cert-manager TLS, GPU node pools. |
 | `values-aws-marketplace.yaml` | EKS from the AWS Marketplace listing — Sim's images only, RDS + ElastiCache, Enterprise from the Marketplace license. |
 
-### AWS Marketplace
-
 The AWS Marketplace listing ships this chart with `values-aws-marketplace.yaml` as its defaults
 and every image pointed at the AWS Marketplace registry. It needs your own Amazon RDS for
 PostgreSQL 17 and Amazon ElastiCache: [`aws-marketplace-prerequisites.yaml`](https://github.com/simstudioai/sim/tree/main/helm/sim/examples/aws-marketplace-prerequisites.yaml)
@@ -130,35 +103,7 @@ is a CloudFormation template that creates both, plus the IAM role the chart's Se
 uses to check your Marketplace license in AWS License Manager. While that license is active the
 Enterprise suite is on; without it Sim runs as the open-source core.
 
----
-
-## Parameters
-
-Rather than maintain a hand-curated parameter table (which would drift), read the canonical sources:
-
-```bash
-# Print all values with comments and defaults
-helm show values oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
-```
-
-The JSON Schema that `helm install` validates your values against ships inside
-the chart as `values.schema.json`; read it in the
-[repository](https://github.com/simstudioai/sim/blob/main/helm/sim/values.schema.json)
-or extract it from a pulled chart with `helm pull --untar`.
-
-`values.yaml` is heavily commented; each top-level section explains what it controls and which sub-keys are required vs optional. For per-cloud examples, see `examples/`.
-
----
-
-## Production checklist and secrets
-
-Before production, work through the [pre-launch checklist](https://docs.sim.ai/platform/self-hosting/security#pre-launch-checklist) and choose a [secret strategy](https://docs.sim.ai/platform/self-hosting/kubernetes#secret-stores): an existing Kubernetes Secret or the External Secrets Operator.
-
----
-
-## Persistence
-
-PostgreSQL and Ollama use PersistentVolumeClaims. The PostgreSQL PVCs (from StatefulSet volume claim templates) **survive `helm uninstall`**; the Ollama PVC does not, so `helm uninstall` deletes it and its downloaded models. See [Uninstalling](#uninstalling) for full cleanup.
+### Persistence
 
 | Component | Default size | Access mode | Storage class |
 |---|---|---|---|
@@ -168,24 +113,15 @@ PostgreSQL and Ollama use PersistentVolumeClaims. The PostgreSQL PVCs (from Stat
 
 For production, use a `StorageClass` with `reclaimPolicy: Retain` on database volumes.
 
----
+### Where env values go
 
-## Security
+* Every value in `app.env` and `realtime.env` is written to a chart-managed Secret and mounted via `envFrom: secretRef`, not inlined on the container spec. In `app.secrets.existingSecret` mode the chart cannot write to your Secret, so a non-empty `app.env` or `realtime.env` value is inlined on the container as an override.
+* Chart-computed values (`DATABASE_URL`, `SOCKET_SERVER_URL`, `OLLAMA_URL`, `PII_URL`, `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_SOCKET_URL` for a separate realtime ingress host) are inlined, each only when you have not set it.
+* Operational defaults live under `app.envDefaults` / `realtime.envDefaults` (rate limits, timeouts, IVM tunables, feature-flag defaults, and the `NEXT_PUBLIC_APP_URL` fallback: derived from the ingress, else `http://localhost:3000`). They are non-sensitive, so External Secrets users map only the keys they set. A **non-empty** value in `app.env` wins over the same key in `app.envDefaults`; an **empty** one does not (see below). Under External Secrets a key mapped in `externalSecrets.remoteRefs.app` wins, and in existingSecret mode no `envDefaults` are inlined.
 
-The chart applies [Pod Security Standards `restricted`](https://kubernetes.io/docs/concepts/security/pod-security-standards/) defaults to every workload except the NVIDIA device plugin (`ollama.gpu.enabled`), which runs as root with host paths to register GPUs with the kubelet; it keeps `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, and `seccompProfile.type: RuntimeDefault`:
+### Security defaults
 
-* `runAsNonRoot: true`
-* `allowPrivilegeEscalation: false`
-* `capabilities.drop: [ALL]`
-* `seccompProfile.type: RuntimeDefault`
-
-User-supplied `securityContext` values are merged with the defaults — your values win, but you don't have to repeat the defaults.
-
-Other security features:
-
-* `automountServiceAccountToken: false` on the ServiceAccount and every pod, except the app pod when `sandbox.kubernetes.enabled=true` (it manages sandbox pods through the Kubernetes API).
-* Every value in `app.env` and `realtime.env` is written to a chart-managed Secret and mounted via `envFrom: secretRef`, not inlined on the container spec. The exception is `app.secrets.existingSecret` mode: the chart cannot write to your Secret, so a non-empty `app.env` or `realtime.env` value is inlined on the container as an override. Two categories are inlined on the container instead: chart-computed values (`DATABASE_URL`, `SOCKET_SERVER_URL`, `OLLAMA_URL`, `PII_URL`, `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_SOCKET_URL` for a separate realtime ingress host, each only when you have not set it) and operational defaults under `app.envDefaults` / `realtime.envDefaults` (rate limits, timeouts, IVM tunables, feature-flag defaults, the `NEXT_PUBLIC_APP_URL` fallback: derived from the ingress, else `http://localhost:3000`). Operational defaults are non-sensitive by design — moving them out of `app.env` keeps the Secret small and means External Secrets Operator users only have to map the keys they actually set, not every chart default. A **non-empty** value placed in `app.env` wins over the same key in `app.envDefaults` (the template skips the inline default when an override exists). An **empty** value does not — to remove a key rather than change it, see [Removing an inherited env key](#removing-an-inherited-env-key). Likewise, under External Secrets a key mapped in `externalSecrets.remoteRefs.app` wins, and in `app.secrets.existingSecret` mode no `envDefaults` are inlined (put overrides in `app.env`).
-* Optional `networkPolicy.enabled=true` enforces east-west isolation and blocks cloud metadata endpoints in egress.
+Every workload except the NVIDIA device plugin (`ollama.gpu.enabled`) runs with [Pod Security Standards `restricted`](https://kubernetes.io/docs/concepts/security/pod-security-standards/) settings: `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, and `seccompProfile.type: RuntimeDefault`. Your `securityContext` values are merged with these. `automountServiceAccountToken` is `false` on the ServiceAccount and every pod, except the app pod when `sandbox.kubernetes.enabled=true`. See [Security and secrets](https://docs.sim.ai/platform/self-hosting/security), including how to [verify the chart's signature](https://docs.sim.ai/platform/self-hosting/security#verify-the-chart).
 
 ---
 
@@ -220,48 +156,9 @@ helm template sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION
 
 ---
 
-## Autoscaling
-
-```yaml
-autoscaling:
-  enabled: true
-  minReplicas: 2
-  maxReplicas: 20
-  targetCPUUtilizationPercentage: 70
-  targetMemoryUtilizationPercentage: 80
-```
-
-When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deployment so the HPA owns replica count. Requires `metrics-server` in the cluster. The realtime Deployment gets the same HPA unless `autoscaling.realtime.enabled=false` — realtime bridges cross-pod collaboration events through Redis, which every install has (bundled, or your `REDIS_URL`).
-
----
-
-## PII redaction and troubleshooting
-
-`pii.enabled: true` deploys the Presidio service and wires `PII_URL`; automatic redaction also needs an in-cluster `INTERNAL_API_BASE_URL`. See [PII redaction](https://docs.sim.ai/platform/self-hosting/security#pii-redaction) and [Troubleshooting](https://docs.sim.ai/platform/self-hosting/troubleshooting).
-
----
-
-## Upgrading to 1.26.0
-
-Changes since 1.25.29; read the notes of every chart version you cross, the older ones in [CHANGELOG.md](CHANGELOG.md). Run `helm template` with your values first: a values file this release no longer accepts fails there with a message naming what to change, and every other value keeps working.
-
-* **Background jobs run in one Deployment instead of 43 CronJobs.** `<release>-cron` runs the `simstudioai/cron` image (`cron.image`, tagged with the chart's appVersion like the app), which calls the same endpoints on the same schedules as before, from [`docker/crontab`](https://github.com/simstudioai/sim/blob/main/docker/crontab), as Docker Compose does. It no longer starts about 23,000 pods a day. The upgrade deletes the CronJobs and their finished Jobs. The scheduler reads `CRON_SECRET` at start, like the app, rather than on every run: after rotating it in a pre-created or External Secrets-synced Secret, run `kubectl rollout restart deploy/<release>-cron` along with the app. A job no longer retries a failed request within the same run; every-minute jobs run again a minute later, and daily ones the next day, as on Compose.
-* **`app.env.API_ENCRYPTION_KEY` is required**, as `CRON_SECRET` already is while background jobs run (the default). Without it Sim stores API keys in plain text; without `CRON_SECRET` no background job runs, and the app logs an error at start for either. A release missing one fails the render with `app.env.API_ENCRYPTION_KEY is required` (or the `CRON_SECRET` message): set it to the output of `openssl rand -hex 32`, or under External Secrets map `externalSecrets.remoteRefs.app.API_ENCRYPTION_KEY`. Setting it on an existing install is safe: API keys stored in plain text before keep working, and new ones are encrypted. With `app.secrets.existingSecret`, add the key to your Secret; the chart cannot check it there.
-* **Any `cronjobs` value now fails the render.** Delete the block. With `helm upgrade --reuse-values`, the old chart's `cronjobs` defaults are carried over and fail it too: use `--reset-then-reuse-values` (Helm 3.14+) or pass your values file with `-f`. `cronjobs.enabled: false` becomes `cron.enabled: false`, and `resources`, `podSecurityContext` and `securityContext` move under `cron`. Per-job settings (`cronjobs.jobs.<name>`) are gone: to add, drop or reschedule jobs, paste `docker/crontab` from your release into the new `cron.crontab` and edit it. If you pin an app image older than the chart, set `cron.image.tag` to the same release so the scheduler calls only endpoints that app has. A mirror needs `simstudioai/cron` (listed in `images.yaml`); `curlimages/curl` is now used only by `helm test`.
-* **`NEXT_PUBLIC_APP_URL` follows the ingress when you leave it unset**: `https://<ingress.app.host>` with `ingress.tls.enabled`, `http://` without, instead of failing the render. Set `app.env.NEXT_PUBLIC_APP_URL` yourself when TLS terminates in front of the ingress. Realtime now takes the app's `NEXT_PUBLIC_APP_URL` default, so under External Secrets you can delete `realtime.envDefaults.NEXT_PUBLIC_APP_URL`; a value you keep there still wins.
-* **The bundled PostgreSQL defaults to `max_connections` 200 and `shared_buffers` 512MB** (were 1000 and 1280MB, more than its 2Gi memory limit can hold under load). Its pod restarts once. If you raised `postgresql.resources`, raise `postgresql.config` with it.
-* **The Mothership's migrations Job is gone.** Each Mothership server start applies pending migrations first, so the Job only repeated that work. `copilot.migrations` values are ignored.
-* **Misspelled keys fail the render.** `values.schema.json` now rejects keys it does not know inside the chart's own settings (`app.replicaCont`, `ingress.tls.enable`); environment maps (`app.env`, `app.envDefaults`, `realtime.env`, `copilot.server.env`, ...), `global`, and Kubernetes objects such as probes and security contexts still take anything. Fix or delete the key the error names.
-* **An external database password with URL-reserved characters can be used.** Store the full connection URL (password percent-encoded) and set `externalDatabase.existingSecret.urlKey` to its key, or map `externalSecrets.remoteRefs.externalDatabase.url`; the chart then uses it as `DATABASE_URL`. Nothing changes otherwise.
-* **The Mothership's PostgreSQL can take its password from a Secret** you create: `copilot.postgresql.auth.existingSecret` (key `POSTGRES_PASSWORD`; letters, digits, `- _ . ~` only, since it goes into `DATABASE_URL` as is).
-* **Examples:** `values-production.yaml`, `values-external-db.yaml`, `values-existing-secret.yaml`, `values-external-secrets.yaml`, `values-copilot.yaml`, and `values-aws-bedrock.yaml` were removed in favor of the snippets in the [Kubernetes guide](https://docs.sim.ai/platform/self-hosting/kubernetes); copies you keep still render. The cloud examples serve realtime on the app host under `/socket.io` and set no `NEXT_PUBLIC_SOCKET_URL`.
-* **A chart from a git checkout runs the `latest` images** (its committed appVersion), not an old release, and `helm install` warns about it. Published charts are unchanged.
-
----
-
 ## Support
 
-* **Docs:** https://docs.sim.ai
+* **Docs:** https://docs.sim.ai/platform/self-hosting
 * **GitHub:** https://github.com/simstudioai/sim
 * **Issues:** https://github.com/simstudioai/sim/issues
 * **Slack:** https://join.slack.com/t/sim-ott9864/shared_invite/zt-43lp8tc5v-0qrrqHGBKUsvQlpoouH~TA

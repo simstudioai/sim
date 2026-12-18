@@ -10,41 +10,14 @@ Browsers reach both the app and realtime, over long-lived WebSockets, server-sen
 
 ## Topology
 
-<Tabs items={['Single hostname', 'Two hostnames']}>
-  <Tab value="Single hostname">
-
-Route `/socket.io` to realtime and everything else to the app.
+Serve Sim on one hostname. Route `/socket.io` to realtime and everything else to the app:
 
 ```
 sim.yourdomain.com/           → app:3000
 sim.yourdomain.com/socket.io  → realtime:3002
 ```
 
-Leave `NEXT_PUBLIC_SOCKET_URL` unset; the client defaults to the page origin. This is the Helm chart's default when `ingress.realtime.host` is empty.
-
-  </Tab>
-  <Tab value="Two hostnames">
-
-Use separate hostnames when your ingress cannot split paths across backends. GKE's example values use this layout.
-
-```
-sim.yourdomain.com     → app:3000
-sim-ws.yourdomain.com  → realtime:3002
-```
-
-Then tell the client where realtime lives:
-
-```yaml
-app:
-  env:
-    NEXT_PUBLIC_APP_URL: "https://sim.yourdomain.com"
-    NEXT_PUBLIC_SOCKET_URL: "https://sim-ws.yourdomain.com"
-```
-
-With the Helm chart, setting `ingress.realtime.host` is enough: the chart sets `NEXT_PUBLIC_SOCKET_URL` to that host unless you do (set it yourself in `app.secrets.existingSecret` mode), and both Deployments read the URL keys set under `app.env`. Realtime accepts the `NEXT_PUBLIC_APP_URL` origin and any in `TRUSTED_ORIGINS`. Both hostnames need DNS records and TLS certificates.
-
-  </Tab>
-</Tabs>
+Leave `NEXT_PUBLIC_SOCKET_URL` unset; the browser connects to realtime on the page's own origin. The Helm chart's ingress serves this layout by default. Only if your proxy cannot route by path, serve realtime on a hostname of its own and set `NEXT_PUBLIC_SOCKET_URL` to it (on Helm, set `ingress.realtime.host`, which sets it for you); realtime then needs its own DNS record and certificate.
 
 ## Reverse proxy configuration
 
@@ -136,6 +109,7 @@ ingress:
 ingress:
   className: traefik
   annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null  # drop the chart's ingress-nginx default
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
 ```
@@ -159,86 +133,9 @@ Traefik streams responses by default and needs no buffering override.
 
 ## Cloud load balancers
 
-### GKE (GCE ingress)
+<span id="gke-gce-ingress" /><span id="aws-alb-ingress" /><span id="azure-application-gateway" />
 
-<Callout type="warn">
-  The GCE load balancer defaults to a **30-second backend timeout**, which closes every WebSocket every 30 seconds. Fix it with a `BackendConfig` on the realtime Service.
-</Callout>
-
-```yaml
-apiVersion: cloud.google.com/v1
-kind: BackendConfig
-metadata:
-  name: sim-realtime-backendconfig
-  namespace: simstudio
-spec:
-  timeoutSec: 3600
-  connectionDraining:
-    drainingTimeoutSec: 60
-```
-
-The chart renders no Service annotations (`realtime.service` accepts only `type`, `port`, and `targetPort`), so annotate the realtime Service directly:
-
-```bash
-kubectl annotate service -n '<namespace>' \
-  -l 'app.kubernetes.io/instance=<release>,app.kubernetes.io/component=realtime' \
-  cloud.google.com/backend-config='{"default": "sim-realtime-backendconfig"}'
-```
-
-Re-apply it after any `helm upgrade` that recreates the Service, or manage the annotation with a kustomize patch so it survives.
-
-TLS on GKE typically uses a **ManagedCertificate** and a global static IP, which the example values reference but the chart **does not create**. Create both before the first deploy:
-
-```bash
-gcloud compute addresses create simstudio-ip --global
-```
-
-```yaml
-apiVersion: networking.gke.io/v1
-kind: ManagedCertificate
-metadata:
-  name: simstudio-ssl-cert
-  namespace: simstudio
-spec:
-  domains:
-    - sim.yourdomain.com
-    - sim-ws.yourdomain.com
-```
-
-```yaml
-ingress:
-  className: ""
-  annotations:
-    kubernetes.io/ingress.class: "gce"
-    kubernetes.io/ingress.global-static-ip-name: "simstudio-ip"
-    networking.gke.io/managed-certificates: "simstudio-ssl-cert"
-    kubernetes.io/ingress.allow-http: "false"
-  # TLS comes from the ManagedCertificate — leaving the chart's secret-based
-  # TLS on makes the ingress reference a Secret that does not exist.
-  tls:
-    enabled: false
-```
-
-GKE requires the `kubernetes.io/ingress.class: gce` annotation; it does not use `ingressClassName` for this controller. Certificate and load-balancer provisioning can take an hour or more. Check `kubectl describe managedcertificate -n simstudio simstudio-ssl-cert` for `CertificateStatus: Active`. See [Google's secure Ingress guide](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/secure-traffic-management).
-
-### AWS (ALB ingress)
-
-```yaml
-ingress:
-  className: alb
-  annotations:
-    alb.ingress.kubernetes.io/scheme: internet-facing
-    alb.ingress.kubernetes.io/target-type: ip
-    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
-    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:..."
-    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
-```
-
-ALB defaults to a 60-second **idle** timeout; raise it for connections that can stay idle longer. See [ALB attributes](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html).
-
-### Azure (Application Gateway)
-
-Application Gateway's backend request timeout defaults to **20 seconds**; raise it for long-running responses. See [Azure backend settings](https://learn.microsoft.com/en-us/azure/application-gateway/configuration-http-settings). For another AKS ingress controller, configure its corresponding stream, body-size, and timeout settings.
+GKE, ALB, and Azure Application Gateway each need a longer timeout for WebSockets and streamed responses. See [Cloud load balancers](/platform/self-hosting/reference-architectures#cloud-load-balancers).
 
 ## Request size limits
 
@@ -322,7 +219,7 @@ The HTTP block's `proxyUrl` sends that one request through the given proxy. Only
   `proxyUrl` must be an `http://` URL on a public address: the egress allowlist does not apply to proxies, so a proxy on a private address is refused. See [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary).
 </Callout>
 
-## Additional ingress and Chat service routing
+## Internal ingress [#additional-ingress-and-chat-service-routing]
 
 `ingressInternal` renders a second, independent Ingress with its own class, hosts, TLS secret, and rules, to expose the same Deployments on an internal-only hostname.
 
@@ -345,22 +242,9 @@ ingressInternal:
     secretName: sim-internal-tls
 ```
 
-When `realtime.host` equals `app.host`, the realtime paths are folded into the app host's rule ahead of the catch-all; a different host gets a rule of its own. Both `ingress` and `ingressInternal` accept an optional `copilot` block with the same host-sharing rule:
-
-```yaml
-# The route renders only when the service itself is enabled.
-copilot:
-  enabled: true
-
-ingress:
-  copilot:
-    host: sim.yourdomain.com
-    paths:
-      - path: /copilot
-        pathType: Prefix
-```
+When `realtime.host` equals `app.host`, the realtime paths are folded into the app host's rule ahead of the catch-all; a different host gets a rule of its own. To route a Mothership you run, see [Run your own Mothership](/platform/enterprise/mothership#ingress).
 
 ## Related docs
 
-- [Security and hardening](/platform/self-hosting/security)
-- [Object storage](/platform/self-hosting/object-storage)
+- [Security and secrets](/platform/self-hosting/security)
+- [Object storage](/platform/self-hosting/storage#object-storage)

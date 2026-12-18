@@ -55,8 +55,9 @@ Use `--dir` to choose an explicit location:
 npx sim-setup --dir /srv/sim
 ```
 
-When setup finishes, open [http://localhost:3000](http://localhost:3000) and
-create the first account.
+When setup finishes, open the URL it prints ([http://localhost:3000](http://localhost:3000)
+by default) and create the first account. On a public URL, then set `REGISTRATION_MODE=closed` in
+`.env` and run `npx sim-setup restart`, or anyone who reaches the URL can sign up.
 
 ## What the setup wizard does
 
@@ -117,95 +118,23 @@ application container. Run `npx sim-setup restart` afterward to apply it.
 
 ## Manage the installation
 
-Run commands from the installation directory or pass `--dir <path>` to target a
-specific installation.
-
-| Command | What it does |
-| --- | --- |
-| `npx sim-setup status` | Show detected installations, container state, and app health |
-| `npx sim-setup logs` | Follow the last 100 lines of Docker Compose logs |
-| `npx sim-setup start` | Start or reconcile the containers; data is kept |
-| `npx sim-setup stop` | Stop containers without removing them |
-| `npx sim-setup restart` | Apply changes to `.env`, recreating the containers whose settings changed |
-| `npx sim-setup update` | Move to the pinned `SIM_VERSION`, or pin the newest release, then refresh the Compose file, pull images, recreate services, and run migrations |
-| `npx sim-setup down` | Remove containers but keep data volumes |
-| `npx sim-setup reset` | Remove containers and delete managed data volumes, then archive `.env` |
-
-`update`, `down`, and `reset` ask before acting. Pass `--yes` to confirm up
-front; without an interactive terminal (CI, a pipe, `ssh` without `-t`) they
-refuse to run unless you do. The setup wizard and `add` always need a terminal.
-
-`status` exits with code 1 when no installation is found or the app or realtime
-is not healthy.
-
-### Check configuration
-
-`config` reports which effective configuration sources, capabilities, and OAuth
-integrations were detected. It does not print secret values:
+Run commands from the installation directory, or pass `--dir <path>` to target a
+specific installation:
 
 ```bash
-npx sim-setup config
+npx sim-setup status     # detected installations and their health
+npx sim-setup restart    # apply changes to .env
+npx sim-setup update     # upgrade to the pinned SIM_VERSION, or the newest release
+npx sim-setup doctor     # check configuration and live dependencies
+npx sim-setup add email  # configure one capability, then run restart
+npx sim-setup desktop    # find the desktop installer for your deployment
 ```
 
-`doctor` validates environment files, required values, cross-service
-consistency, and live dependencies. With the app running and `CRON_SECRET` set,
-migrations and Redis come from the app's own self-check. The database (with
-pgvector) is probed from the host when the env file sets `DATABASE_URL` (Docker
-Compose sets its own), and the app and realtime ports are always probed from
-the host. It exits with code 1 when any check fails:
-
-```bash
-npx sim-setup doctor
-npx sim-setup doctor --fix
-npx sim-setup doctor --json
-```
-
-Use `config` to answer “what is configured?” and `status` to answer “what is
-running and healthy?”
-
-### Install the desktop app
-
-`desktop` finds the desktop installer for this computer (macOS or Windows) on
-your own deployment and prints the server URL to enter in the app:
-
-```bash
-npx sim-setup desktop
-npx sim-setup desktop --url https://sim.example.com
-npx sim-setup desktop --no-open
-```
-
-See [Desktop app on your deployment](https://docs.sim.ai/platform/self-hosting/desktop).
-
-### Add or change capabilities
-
-Configure one capability without walking through the complete wizard:
-
-```bash
-npx sim-setup add email
-npx sim-setup add storage
-npx sim-setup add sandbox
-npx sim-setup add jobs
-npx sim-setup add knowledge
-npx sim-setup add knowledge-embeddings
-npx sim-setup add chat
-npx sim-setup add llm
-npx sim-setup add integration slack
-```
-
-Run `npx sim-setup restart` after changing a Docker Compose capability so the app
-container receives the new environment.
-
-## Update
-
-Update a Docker Compose installation with:
-
-```bash
-npx sim-setup update
-npx sim-setup status
-```
-
+`update`, `down`, and `reset` ask before acting; pass `--yes` to confirm up
+front. Every command and option is described in
+[The sim-setup CLI](https://docs.sim.ai/platform/self-hosting/docker#the-sim-setup-cli).
 Versions, backups, and what `update` changes are in
-[Upgrades](https://docs.sim.ai/platform/self-hosting/upgrades).
+[Upgrades and backups](https://docs.sim.ai/platform/self-hosting/upgrades).
 
 ## Files, secrets, and data
 
@@ -233,7 +162,7 @@ The local archive is not a substitute for an off-machine backup.
 Without object storage, uploaded files live in the `<project>_sim_uploads`
 volume, where `<project>` is the installation's Compose project name. Back it
 up with the database (the
-[upgrade guide](https://docs.sim.ai/platform/self-hosting/upgrades) has the
+[backup guide](https://docs.sim.ai/platform/self-hosting/upgrades#back-up) has the
 commands), or configure object storage. Installations from before that volume
 kept uploads inside the application container; `update` warns and asks before
 recreating such a container.
@@ -252,8 +181,8 @@ single-node deployment. Before exposing it publicly, configure at least:
 - OAuth applications for integrations you plan to use
 - an upgrade procedure
 
-See the [Docker deployment guide](https://docs.sim.ai/platform/self-hosting/docker)
-and the complete [self-hosting documentation](https://docs.sim.ai/platform/self-hosting).
+Work through [Go to production](https://docs.sim.ai/platform/self-hosting/production)
+for the full checklist.
 
 ## Working from the Sim source repository
 
@@ -288,11 +217,11 @@ npx sim-setup --version
 Further documentation:
 
 - [Self-hosting overview](https://docs.sim.ai/platform/self-hosting)
-- [Docker](https://docs.sim.ai/platform/self-hosting/docker)
+- [Docker Compose](https://docs.sim.ai/platform/self-hosting/docker)
+- [Models, Chat, and knowledge bases](https://docs.sim.ai/platform/self-hosting/chat)
+- [Go to production](https://docs.sim.ai/platform/self-hosting/production)
 - [Environment variables](https://docs.sim.ai/platform/self-hosting/environment-variables)
-- [Upgrades](https://docs.sim.ai/platform/self-hosting/upgrades)
 - [Troubleshooting](https://docs.sim.ai/platform/self-hosting/troubleshooting)
-- [Verify your install](https://docs.sim.ai/platform/self-hosting/verify)
 
 ## License
 
