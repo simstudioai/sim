@@ -286,6 +286,7 @@ export function buildArchiveExtractGuidance(name: string): string {
 export const EXTENSION_TO_MIME: Readonly<Record<string, string>> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  jfif: 'image/jpeg',
   png: 'image/png',
   gif: 'image/gif',
   webp: 'image/webp',
