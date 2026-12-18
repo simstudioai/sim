@@ -1419,6 +1419,8 @@ tolerations: []
 # cleanup. One Deployment runs the simstudioai/cron image, whose built-in schedule is
 # docker/crontab at that release (the same scheduler Docker Compose runs), and calls the app
 # Service with CRON_SECRET. See https://docs.sim.ai/platform/self-hosting/background-jobs
+# It reads CRON_SECRET at start, like the app: after rotating it in a pre-created or External
+# Secrets-synced Secret, run kubectl rollout restart deploy/<release>-cron along with the app.
 cron:
   # Turn off only if something else calls the job endpoints: without them scheduled workflows,
   # polling triggers and cleanup never run.

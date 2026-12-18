@@ -49,6 +49,20 @@ tests:
           path: spec.template.metadata.labels["simstudio.ai/component-group"]
           value: cronjob
 
+  - it: keeps the group label when podLabels sets the same key
+    template: deployment-cron.yaml
+    set:
+      podLabels:
+        simstudio.ai/component-group: other
+        team: platform
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["simstudio.ai/component-group"]
+          value: cronjob
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: platform
+
   - it: runs on a read-only root filesystem
     template: deployment-cron.yaml
     asserts:

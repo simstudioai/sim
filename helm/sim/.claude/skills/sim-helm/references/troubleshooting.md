@@ -20,7 +20,7 @@ kubectl --namespace $NS logs deploy/sim-app -c migrations --tail=200 2>/dev/null
 
 **Cause:** `helm install` / `helm upgrade` ran without the required secrets set.
 
-**Fix:** Generate and pass the four required secrets (see `references/secrets.md`). For production, switch to `existingSecret` or ESO instead of `--set` (see `references/install-paths.md`).
+**Fix:** Generate and pass the five required secrets (see `references/secrets.md`). For production, switch to `existingSecret` or ESO instead of `--set` (see `references/install-paths.md`).
 
 ---
 

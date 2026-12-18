@@ -37,6 +37,7 @@ helm install sim ./helm/sim \
   --namespace sim --create-namespace \
   --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
   --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 32) \
+  --set app.env.API_ENCRYPTION_KEY=$(openssl rand -hex 32) \
   --set app.env.INTERNAL_API_SECRET=$(openssl rand -hex 32) \
   --set app.env.CRON_SECRET=$(openssl rand -hex 32) \
   --set postgresql.auth.password=$(openssl rand -base64 24 | tr -d '/+=')
@@ -59,6 +60,7 @@ kubectl create namespace sim
 kubectl create secret generic sim-app-secrets --namespace sim \
   --from-literal=BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
   --from-literal=ENCRYPTION_KEY=$(openssl rand -hex 32) \
+  --from-literal=API_ENCRYPTION_KEY=$(openssl rand -hex 32) \
   --from-literal=INTERNAL_API_SECRET=$(openssl rand -hex 32) \
   --from-literal=CRON_SECRET=$(openssl rand -hex 32)
 
@@ -117,8 +119,8 @@ externalSecrets:
       ENCRYPTION_KEY: sim/app/encryption-key
       INTERNAL_API_SECRET: sim/app/internal-api-secret
       CRON_SECRET: sim/app/cron-secret     # required iff cron.enabled
-      # Optional but commonly mapped:
       API_ENCRYPTION_KEY: sim/app/api-encryption-key
+      # Optional:
       OPENAI_API_KEY: sim/providers/openai
     postgresql:
       password: sim/postgresql/password    # required if postgresql.enabled

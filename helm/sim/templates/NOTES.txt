@@ -87,7 +87,8 @@ networkPolicy.egress.
 
 3. Required secrets:
 
-   Sim requires five application secrets and a Postgres password to start.
+   Sim needs BETTER_AUTH_SECRET, ENCRYPTION_KEY, API_ENCRYPTION_KEY,
+   INTERNAL_API_SECRET{{ if and .Values.app.enabled .Values.cron.enabled }}, CRON_SECRET{{ end }}, and {{ if .Values.postgresql.enabled }}the bundled PostgreSQL's password{{ else }}your database's credentials{{ end }}.
    {{- if .Values.externalSecrets.enabled }}
 
    Using External Secrets Operator. Verify the ExternalSecret has synced:

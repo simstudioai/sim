@@ -60,3 +60,11 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "you set image\\).*cron\\.image names the simstudioai/cron image"
+
+  # An empty block is still a values file written for the CronJob chart.
+  - it: fails on an empty cronjobs block
+    set:
+      cronjobs: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: "^cronjobs \\(you set an empty block\\) was replaced"

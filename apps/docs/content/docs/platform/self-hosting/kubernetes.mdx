@@ -53,7 +53,7 @@ Leave the `image.tag` of app, realtime, migrations, and cron unset so all four f
 - With an existing Secret, a missing key is silently empty at runtime, and a non-empty `app.env` value is inlined on the pod and shadows the Secret.
 - With External Secrets Operator, the chart refuses to render when a non-empty `app.env` key has no remote reference, so put non-secret values in `app.envDefaults`.
 
-The bundled PostgreSQL takes its password from `postgresql.auth.password`, or from `postgresql.auth.existingSecret` (key `POSTGRES_PASSWORD`), or from `externalSecrets.remoteRefs.postgresql.password`. Recreate pods after a Secret changes; running processes do not reread credentials. [Secret stores](#secret-store-examples) below has values for both non-inline modes.
+The bundled PostgreSQL takes its password from `postgresql.auth.password`, or from `postgresql.auth.existingSecret` (key `POSTGRES_PASSWORD`), or from `externalSecrets.remoteRefs.postgresql.password`. Recreate pods after a Secret changes; running processes do not reread credentials. After rotating a value in a pre-created or External Secrets-synced Secret, run `kubectl rollout restart` on the app, realtime, and `cron` Deployments; the chart restarts them itself only when it writes the Secret. [Secret stores](#secret-store-examples) below has values for both non-inline modes.
 
 ## 3. Choose the database [#external-database]
 

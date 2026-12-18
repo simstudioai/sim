@@ -88,3 +88,17 @@ tests:
     asserts:
       - notMatchRegexRaw:
           pattern: "database connections"
+
+  - it: lists CRON_SECRET and the bundled database password only when they are needed
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      cron.enabled: false
+      postgresql.enabled: false
+      externalDatabase.enabled: true
+      externalDatabase.password: xxxxxxxx
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "CRON_SECRET, and"
+      - matchRegexRaw:
+          pattern: "INTERNAL_API_SECRET, and your database's credentials"

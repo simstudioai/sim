@@ -93,20 +93,20 @@ These modes are **mutually exclusive** for the app Secret. ESO takes precedence 
 
 ---
 
-## Quick reference — the four required secrets
+## Quick reference — the five required secrets
 
 | Key | Generate with | Notes |
 |---|---|---|
 | `BETTER_AUTH_SECRET` | `openssl rand -hex 32` | Session signing |
 | `ENCRYPTION_KEY` | `openssl rand -hex 32` | App-level encryption. Exactly 64 hex characters: set inline in `app.env`, anything else fails the render; `existingSecret` and ESO supply it unchecked |
+| `API_ENCRYPTION_KEY` | `openssl rand -hex 32` | Encrypts user API keys at rest. Exactly 64 hex characters; keys stored before it was set keep working |
 | `INTERNAL_API_SECRET` | `openssl rand -hex 32` | Service-to-service auth (app ↔ realtime) |
 | `CRON_SECRET` | `openssl rand -hex 32` | Required iff `cron.enabled=true` (default true) |
 
-Optional but commonly needed:
+Also needed with the chart-bundled Postgres:
 
 | Key | Generate with | Notes |
 |---|---|---|
-| `API_ENCRYPTION_KEY` | `openssl rand -hex 32` | Required. Must be **exactly 64 hex chars**; encrypts user API keys at rest. |
 | `postgresql.auth.password` | `openssl rand -base64 24 \| tr -d '/+='` | Only if using chart-bundled Postgres. Must match `^[a-zA-Z0-9._-]+$` for DATABASE_URL compatibility. |
 
 See `references/secrets.md` for storage patterns and rotation guidance.

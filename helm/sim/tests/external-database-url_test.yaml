@@ -110,3 +110,14 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "externalDatabase.existingSecret.urlKey is set but externalDatabase.existingSecret.enabled is false"
+
+  # A store path such as 2024 or true would otherwise render as a number or boolean.
+  - it: quotes the remote keys it syncs
+    template: external-secret-external-db.yaml
+    set:
+      <<: *eso
+      externalSecrets.remoteRefs.externalDatabase.url: "2024"
+    asserts:
+      - equal:
+          path: spec.data[0].remoteRef.key
+          value: "2024"

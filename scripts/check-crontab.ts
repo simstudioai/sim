@@ -27,18 +27,21 @@ export interface CronJob {
   requestTimeoutSeconds: number
 }
 
+/** A crontab environment line such as `SHELL=/bin/sh`; every other non-comment line is a job. */
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
+
 const JOB_COMMENT = /^#\s*([a-z0-9][a-z0-9-]*):\s*(\S.*?)\s*$/
 
 /**
  * Parses every job of a crontab, in file order. A job line without the `# <name>: <description>`
- * comment directly above it, a `$SIM_URL/api/...` target, or a `-m` timeout is an error, as is a
+ * comment directly above it, a `$SIM_URL/api/...` target, or a positive `-m` timeout is an error, as is a
  * repeated name or path, so a malformed job fails here instead of shortening the docs table.
  */
 export function parseCronJobs(crontab: string): CronJob[] {
   const jobs: CronJob[] = []
   const lines = crontab.split('\n').map((line) => line.trim())
   lines.forEach((line, index) => {
-    if (!line || line.startsWith('#') || !line.includes('curl')) return
+    if (!line || line.startsWith('#') || ENV_ASSIGNMENT.test(line)) return
     const comment = JOB_COMMENT.exec(lines[index - 1] ?? '')
     if (!comment) {
       throw new Error(
@@ -48,8 +51,8 @@ export function parseCronJobs(crontab: string): CronJob[] {
     const path = line.match(/\$SIM_URL(\/api\/[^"']+)/)?.[1]
     if (!path) throw new Error(`docker/crontab line has no $SIM_URL/api/... target:\n  ${line}`)
     const timeout = line.match(/\s-m\s+(\d+)\s/)?.[1]
-    if (!timeout)
-      throw new Error(`docker/crontab line has no curl -m <seconds> timeout:\n  ${line}`)
+    if (!timeout || Number(timeout) === 0)
+      throw new Error(`docker/crontab line has no curl -m <seconds> timeout above 0:\n  ${line}`)
     jobs.push({
       name: comment[1],
       description: comment[2],

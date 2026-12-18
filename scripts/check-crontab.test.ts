@@ -47,7 +47,17 @@ describe('parseCronJobs', () => {
 
   it('refuses a job without a request timeout, which would let a hung request hold it forever', () => {
     const untimed = CRONTAB.replace('-m 300 ', '')
-    expect(() => parseCronJobs(untimed)).toThrow('has no curl -m <seconds> timeout')
+    expect(() => parseCronJobs(untimed)).toThrow('has no curl -m <seconds> timeout above 0')
+  })
+
+  it('refuses a zero timeout, which curl reads as none', () => {
+    const unbounded = CRONTAB.replace('-m 300 ', '-m 0 ')
+    expect(() => parseCronJobs(unbounded)).toThrow('has no curl -m <seconds> timeout above 0')
+  })
+
+  it('refuses a job line that is not a curl call to the app instead of leaving it out of the table', () => {
+    const other = `${CRONTAB}\n\n# disk-report: Reports disk use\n0 * * * * df -h`
+    expect(() => parseCronJobs(other)).toThrow('has no $SIM_URL/api/... target')
   })
 
   it('refuses a job listed twice', () => {

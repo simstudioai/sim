@@ -43,7 +43,7 @@ spec:
         {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "cron") | nindent 8 }}
         # The app NetworkPolicy admits pods in this group.
         simstudio.ai/component-group: cronjob
-        {{- with .Values.podLabels }}
+        {{- with omit (.Values.podLabels | default dict) "simstudio.ai/component-group" }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
