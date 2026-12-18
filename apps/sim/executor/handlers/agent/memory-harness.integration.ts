@@ -161,6 +161,13 @@ const blankMessages: Message[] = [
   { role: 'system', content: '' },
   { role: 'user', content: '' },
 ]
+const responseFormat = JSON.stringify({
+  type: 'object',
+  properties: { haiku: { type: 'string' } },
+  required: ['haiku'],
+  additionalProperties: false,
+})
+const olderFormat = JSON.stringify({ name: 'haiku', fields: [{ name: 'haiku', type: 'string' }] })
 const tool: ToolInput = {
   type: 'custom-tool',
   title: 'Lookup',
@@ -1150,43 +1157,59 @@ describe('Agent memory through PostgreSQL, storage, and provider transports', ()
   )
 
   /** The editor's mark and workflow lint claim a run would fail, so a real run has to agree. */
-  it.skipIf(live).each<[string, Partial<AgentInputs>, string[]]>([
+  it.skipIf(live).each<[string, Partial<AgentInputs>, string[], string[]?]>([
     ['no messages', {}, ['gpt-4.1-mini', 'gemini-2.5-flash']],
     ['no messages but a tool', { tools: [tool] }, ['gpt-4.1-mini', 'gemini-2.5-flash']],
     ['only blank messages', { messages: blankMessages }, ['gemini-2.5-flash']],
     ['blank messages and a tool', { messages: blankMessages, tools: [tool] }, ['gemini-2.5-flash']],
+    ['no messages but a response schema', { responseFormat }, ['gpt-4.1-mini', 'gemini-2.5-flash']],
+    [
+      'blank messages and a response schema',
+      { messages: blankMessages, responseFormat },
+      ['gemini-2.5-flash'],
+    ],
+    /** Claude refuses this format for another reason, so it runs only on the models that could be marked. */
+    [
+      'a response format of the older kind, explained in the prompt',
+      { responseFormat: olderFormat },
+      [],
+      ['gpt-4.1-mini', 'gemini-2.5-flash'],
+    ],
     ['only a system prompt', { messages: [{ role: 'system', content: 'Write a haiku.' }] }, []],
     ['a prompt saved before Messages existed', { userPrompt: 'Write a haiku.' }, []],
-  ])('flags an Agent with %s exactly on the models that fail', async (_label, inputs, failing) => {
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
-      new URL(new Request(input, init).url).hostname === 'generativelanguage.googleapis.com'
-        ? Response.json({
-            candidates: [
-              { content: { role: 'model', parts: [{ text: 'READY' }] }, finishReason: 'STOP' },
-            ],
-          })
-        : interceptFetch(input, init)
-    )
-    transportReply = 'READY'
+  ])(
+    'flags an Agent with %s exactly on the models that fail',
+    async (_label, inputs, failing, models) => {
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+        new URL(new Request(input, init).url).hostname === 'generativelanguage.googleapis.com'
+          ? Response.json({
+              candidates: [
+                { content: { role: 'model', parts: [{ text: 'READY' }] }, finishReason: 'STOP' },
+              ],
+            })
+          : interceptFetch(input, init)
+      )
+      transportReply = 'READY'
 
-    for (const model of ['gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-4-5']) {
-      const values = { ...inputs, model, apiKey: 'synthetic-harness-key' }
-      const state = createBlock({
-        type: 'agent',
-        subBlocks: Object.fromEntries(
-          Object.entries(values).map(([id, value]) => [id, { id, type: 'short-input', value }])
-        ),
-      })
-      const params = extractBlockParams(state)
-      const found = collectBlockFieldIssues(state, AgentBlock, params, { mode: 'lint' })
-      const refuses = failing.includes(model)
+      for (const model of models ?? ['gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-4-5']) {
+        const values = { ...inputs, model, apiKey: 'synthetic-harness-key' }
+        const state = createBlock({
+          type: 'agent',
+          subBlocks: Object.fromEntries(
+            Object.entries(values).map(([id, value]) => [id, { id, type: 'short-input', value }])
+          ),
+        })
+        const params = extractBlockParams(state)
+        const found = collectBlockFieldIssues(state, AgentBlock, params, { mode: 'lint' })
+        const refuses = failing.includes(model)
 
-      expect(found.missingRequiredFields, model).toEqual(refuses ? ['Messages'] : [])
-      const run = executeTurn(context(), values)
-      if (refuses) await expect(run, model).rejects.toThrow('The Agent has no messages to send')
-      else await expect(run, model).resolves.toBe('READY')
-      /** A run and a deploy check the same block without lint, so the flag must not stop them. */
-      expect(collectBlockFieldIssues(state, AgentBlock, params).missingRequiredFields).toEqual([])
+        expect(found.missingRequiredFields, model).toEqual(refuses ? ['Messages'] : [])
+        const run = executeTurn(context(), values)
+        if (refuses) await expect(run, model).rejects.toThrow('The Agent has no messages to send')
+        else await expect(run, model).resolves.toBe('READY')
+        /** A run and a deploy check the same block without lint, so the flag must not stop them. */
+        expect(collectBlockFieldIssues(state, AgentBlock, params).missingRequiredFields).toEqual([])
+      }
     }
-  })
+  )
 })

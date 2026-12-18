@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
 import { isNonEmptyValue } from '@sim/workflow-code/catalog/canonical-index'
 import { AgentIcon } from '@/components/icons'
+import { parseResponseFormatSafely } from '@/lib/core/utils/response-format'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getModelFallbackSubBlock, MODEL_FALLBACK_INPUTS } from '@/blocks/model-fallbacks'
 import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
@@ -53,11 +54,21 @@ const MESSAGES_ALTERNATIVES = [
   'attachmentFiles',
   'files',
   'skills',
-  'responseFormat',
   'systemPrompt',
   'userPrompt',
   'memories',
 ]
+
+/**
+ * Whether the response format itself may give the Agent something to send. A schema never does. The
+ * older format, with a list of `fields`, is explained in the system prompt. A reference could
+ * resolve to either.
+ */
+function mayDescribeResponseFormat(responseFormat: unknown): boolean {
+  if (containsReference(responseFormat)) return true
+  const format = parseResponseFormatSafely(responseFormat, 'agent')
+  return isRecordLike(format) && Boolean(format.fields)
+}
 
 /**
  * Whether Sim is certain to refuse the Agent's request as empty (`EmptyProviderInputError`). That
@@ -70,6 +81,7 @@ function hasNothingToSend(values: Record<string, unknown>): boolean {
   if (typeof model !== 'string' || containsReference(model)) return false
   if (isNonEmptyValue(memoryType) && memoryType !== 'none') return false
   if (MESSAGES_ALTERNATIVES.some((field) => isNonEmptyValue(values[field]))) return false
+  if (mayDescribeResponseFormat(values.responseFormat)) return false
 
   const provider = findConfiguredModelProvider(model)
   const isGemini = provider === 'google' || provider === 'vertex'
