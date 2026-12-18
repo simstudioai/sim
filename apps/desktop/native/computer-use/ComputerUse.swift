@@ -687,8 +687,9 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
     }
     guard let item = match else {
         closeMenu()
+        // The whole message stays well under the 2000-character limit a native error reply must meet.
         let options = items.compactMap(\.title).filter { !$0.isEmpty }.prefix(40).map { bounded($0, 80) }
-        let listed = options.isEmpty ? "" : " Its options: \(options.joined(separator: " | "))."
+        let listed = options.isEmpty ? "" : " Its options: \(bounded(options.joined(separator: " | "), 1200))."
         throw ComputerError("option_not_found", "The pop-up button has no enabled option titled \(bounded(title, 200)).\(listed) Observe the app again before choosing another.")
     }
     do {
