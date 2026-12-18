@@ -200,10 +200,11 @@ describe('organization activity rollup', () => {
     const PARKED_PASS_LOCK = 7_101_983
     const hour = await reopenLastSettledHour()
     await gateHour(hour, `PERFORM pg_advisory_xact_lock_shared(${PARKED_PASS_LOCK});`)
-    const holder = await connection.reserve()
+    let lockHolder: Awaited<ReturnType<typeof connection.reserve>> | undefined
     let first: ReturnType<typeof runPass> | undefined
     try {
-      await holder`SELECT pg_advisory_lock(${PARKED_PASS_LOCK})`
+      lockHolder = await connection.reserve()
+      await lockHolder`SELECT pg_advisory_lock(${PARKED_PASS_LOCK})`
       first = runPass()
       await expect
         .poll(async () => {
@@ -215,11 +216,13 @@ describe('organization activity rollup', () => {
         })
         .toBe(1)
       expect((await runPass()).status).toBe('leased')
-      await holder`SELECT pg_advisory_unlock(${PARKED_PASS_LOCK})`
+      await lockHolder`SELECT pg_advisory_unlock(${PARKED_PASS_LOCK})`
       expect((await first).status).toBe('ran')
     } finally {
-      await holder`SELECT pg_advisory_unlock_all()`
-      holder.release()
+      if (lockHolder) {
+        await lockHolder`SELECT pg_advisory_unlock_all()`
+        lockHolder.release()
+      }
       await first?.catch(() => {})
       await ungateHour()
     }
