@@ -14,6 +14,7 @@ import {
   resolveModelProviderId,
 } from '@/blocks/utils'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { EVALUATION_QUESTIONS_FIELD } from '@/providers/evaluation/schema'
 import {
   getBaseModelProviders,
   getEvaluationModels,
@@ -144,7 +145,7 @@ Return ONLY the JSON array.`,
       condition: getModelCapabilityCondition(EVALUATION_MODELS),
     },
     {
-      id: 'evaluationQuestions',
+      id: EVALUATION_QUESTIONS_FIELD,
       title: 'Questions',
       type: 'code',
       language: 'json',
@@ -469,7 +470,7 @@ Return ONLY the JSON array.`,
       type: 'string',
       description: 'Content to evaluate: text, a JSON object, or an array',
     },
-    evaluationQuestions: {
+    [EVALUATION_QUESTIONS_FIELD]: {
       type: 'json',
       description: 'Map of question IDs to Choice, Score, or Noul questions',
     },

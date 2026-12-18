@@ -77,6 +77,7 @@ const agentBlockConfig = {
     { id: 'model', type: 'combobox', options: mockGetModelOptions },
     { id: 'tools', type: 'tool-input' },
     { id: 'skills', type: 'skill-input' },
+    { id: 'evaluationQuestions', type: 'code', language: 'json' },
   ],
 }
 
@@ -1484,6 +1485,99 @@ describe('validateInputsForBlock - code fields', () => {
     expect(result.validInputs.script).toBeUndefined()
     expect(result.errors).toHaveLength(1)
     expect(result.errors[0]?.error).toContain('expected a string, got object')
+  })
+})
+
+describe('validateInputsForBlock - decision model questions', () => {
+  const decisionModel = { model: 'jev-latest' }
+
+  it('refuses literal questions a decision model would reject, naming each problem', () => {
+    const questions = {
+      team: {
+        type: 'choice',
+        instructions: 'Which team owns this?',
+        criteria: ['billing', 'tech'],
+      },
+      urgency: { type: 'score', instructions: 'How urgent?', criteria: ['low'] },
+    }
+
+    const result = validateInputsForBlock(
+      'agent',
+      { evaluationQuestions: questions },
+      'agent-1',
+      decisionModel
+    )
+
+    expect(result.validInputs.evaluationQuestions).toBeUndefined()
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]?.error).toContain('team.criteria')
+    expect(result.errors[0]?.error).toContain('urgency.criteria')
+  })
+
+  it("refuses questions the model's vendor would reject, and keeps Jev's own limits", () => {
+    const oneOption = JSON.stringify({
+      team: { type: 'choice', instructions: 'Which team?', criteria: { billing: null } },
+    })
+
+    const gemini = validateInputsForBlock('agent', { evaluationQuestions: oneOption }, 'agent-1', {
+      model: 'gemini-decision-2',
+    })
+    const jev = validateInputsForBlock(
+      'agent',
+      { evaluationQuestions: oneOption },
+      'agent-1',
+      decisionModel
+    )
+
+    expect(gemini.errors[0]?.error).toContain('at least 2 options')
+    expect(jev.errors).toEqual([])
+  })
+
+  it('names the first few problems of a large malformed set and counts the rest', () => {
+    const questions = Object.fromEntries(
+      Array.from({ length: 8 }, (_, index) => [`q${index}`, { type: 'noul' }])
+    )
+
+    const result = validateInputsForBlock(
+      'agent',
+      { evaluationQuestions: questions },
+      'agent-1',
+      decisionModel
+    )
+
+    expect(result.errors[0]?.error).toContain('q4.instructions')
+    expect(result.errors[0]?.error).not.toContain('q5.instructions')
+    expect(result.errors[0]?.error).toContain('…and 3 more')
+  })
+
+  it.each([
+    [
+      'valid literal questions',
+      JSON.stringify({ urgent: { type: 'noul', instructions: 'Urgent?' } }),
+    ],
+    ['a reference to questions built upstream', '<start.questions>'],
+    ['questions that are only JSON once a reference resolves', '{"team": <start.question>}'],
+  ])('stores %s for a decision model', (_label, questions) => {
+    const result = validateInputsForBlock(
+      'agent',
+      { evaluationQuestions: questions },
+      'agent-1',
+      decisionModel
+    )
+
+    expect(result.errors).toEqual([])
+    expect(result.validInputs.evaluationQuestions).toBe(questions)
+  })
+
+  it('leaves questions alone while the model is not a decision model', () => {
+    const result = validateInputsForBlock(
+      'agent',
+      { evaluationQuestions: '{"team": {}}' },
+      'agent-1',
+      { model: 'gpt-5.4' }
+    )
+
+    expect(result.errors).toEqual([])
   })
 })
 

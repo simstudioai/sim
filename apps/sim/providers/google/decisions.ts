@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { EvaluationAdapter } from '@/providers/evaluation/execute'
+import { GEMINI_DECISION_LIMITS } from '@/providers/evaluation/limits'
 import {
   answersSchema,
   assertDecisionLimits,
@@ -7,7 +8,6 @@ import {
 } from '@/providers/evaluation/schema'
 import type { EvaluationContent, EvaluationQuestion } from '@/providers/evaluation/types'
 
-const MAX_QUESTIONS = 1000
 const QUESTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 /** 1 to 128 characters: ordinary spaces inside only, and no control, format, or separator characters. */
 const OPTION_PATTERN = /^(?! )(?:[^\p{Cc}\p{Cf}\p{Z}]| ){1,128}(?<! )$/u
@@ -65,7 +65,7 @@ function toGeminiQuestion(question: EvaluationQuestion) {
 /** The request and answers Gemini Decisions share on every Google endpoint. */
 export const geminiDecisionsFormat: Pick<EvaluationAdapter, 'buildBody' | 'parseResponse'> = {
   buildBody: (call) => {
-    assertDecisionLimits(call, MAX_QUESTIONS)
+    assertDecisionLimits(call, GEMINI_DECISION_LIMITS)
     const { model, state, questions } = call
     if (Object.keys(questions).some((id) => !QUESTION_ID_PATTERN.test(id))) {
       throw new Error(

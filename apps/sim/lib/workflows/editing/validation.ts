@@ -47,6 +47,8 @@ import type { SubBlockConfig } from '@/blocks/types'
 import { getAgentModelOptions, MODEL_OPTION_SOURCES } from '@/blocks/utils'
 import { overlayVisibility } from '@/blocks/visibility/context'
 import { BlockType, EDGE, normalizeName } from '@/executor/constants'
+import { findDecisionLimitProblems } from '@/providers/evaluation/limits'
+import { EVALUATION_QUESTIONS_FIELD, parseEvaluationQuestions } from '@/providers/evaluation/schema'
 import { hiddenModelReason } from '@/providers/model-visibility'
 import {
   findProviderFromModel,
@@ -329,14 +331,37 @@ export function validateInputsForBlock(
       blockId,
       existingValues[key]
     )
-    if (validationResult.valid) {
-      validatedInputs[key] = validationResult.value
-    } else if (validationResult.error) {
-      errors.push(validationResult.error)
+    if (!validationResult.valid) {
+      if (validationResult.error) errors.push(validationResult.error)
+      continue
     }
+    const questionsError =
+      key === EVALUATION_QUESTIONS_FIELD
+        ? evaluationQuestionsError(validationResult.value, conditionValues.model)
+        : null
+    if (questionsError) {
+      errors.push({ blockId, blockType, field: key, value, error: questionsError })
+      continue
+    }
+    validatedInputs[key] = validationResult.value
   }
 
   return { validInputs: validatedInputs, errors }
+}
+
+/**
+ * Why literal questions for a decision model would be refused when the block runs, or null.
+ * Questions that hold a reference are judged only once it resolves, so they are always accepted.
+ */
+function evaluationQuestionsError(value: unknown, model: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim() || containsReference(value)) return null
+  if (typeof model !== 'string' || !isEvaluationModel(model)) return null
+  const parsed = parseEvaluationQuestions(value)
+  const problems =
+    'problems' in parsed ? parsed.problems : findDecisionLimitProblems(model, parsed.questions)
+  return problems.length > 0
+    ? `Invalid ${EVALUATION_QUESTIONS_FIELD} for ${model}: ${problems.join('; ')}`
+    : null
 }
 
 /** Tool-entry `type` values that are valid but are not registry block types. */
