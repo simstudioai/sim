@@ -18,6 +18,11 @@ export const TAVILY_SEARCH_RESULT_OUTPUT_PROPERTIES = {
     description: 'Full parsed HTML content (if requested)',
     optional: true,
   },
+  published_date: {
+    type: 'string',
+    description: 'Source publication or update date estimated by Tavily, when available',
+    optional: true,
+  },
   favicon: { type: 'string', description: 'Favicon URL for the domain', optional: true },
 } as const satisfies Record<string, OutputProperty>
 
@@ -73,6 +78,7 @@ interface TavilySearchResult {
   url: string
   content: string
   score?: number
+  published_date?: string
   raw_content?: string
   favicon?: string
 }
