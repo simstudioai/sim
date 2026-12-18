@@ -700,7 +700,11 @@ describe('writing a summary', () => {
 
 describe('the other voice in a meeting of two', () => {
   /** What the prompt says the other voice most likely is, for a meeting with Priya. */
-  async function otherVoice(ownAddress: string | undefined, labels: string[]) {
+  async function otherVoice(
+    ownAddress: string | undefined,
+    labels: string[],
+    invited = ['owner@calendar.test', 'priya@partner.test']
+  ) {
     const id = await start()
     const batch = lines(14)
     await appendMeetingLines.execute({
@@ -727,10 +731,9 @@ describe('the other voice in a meeting of two', () => {
         ownAddress,
       },
     })
-    await db.insert(meetingAttendee).values([
-      { meetingId: id, email: 'owner@calendar.test', name: 'Owner', isOrganizer: true },
-      { meetingId: id, email: 'priya@partner.test', name: 'Priya' },
-    ])
+    await db
+      .insert(meetingAttendee)
+      .values(invited.map((email) => ({ meetingId: id, email, name: email.split('@')[0] })))
     answers(draft())
     await run(id)
     const prompt = String(requestOf(0).messages?.[0].content)
@@ -739,7 +742,7 @@ describe('the other voice in a meeting of two', () => {
 
   it('is the one other person invited, besides the owner as their calendar names them', async () => {
     expect(await otherVoice('owner@calendar.test', ['Speaker 1'])).toBe(
-      'Priya (priya@partner.test)'
+      'priya (priya@partner.test)'
     )
   })
 
@@ -748,6 +751,10 @@ describe('the other voice in a meeting of two', () => {
     ['two other voices were heard', 'owner@calendar.test', ['Speaker 1', 'Speaker 2']],
   ])('is nobody when %s', async (_case, ownAddress, labels) => {
     expect(await otherVoice(ownAddress, labels)).toBeNull()
+  })
+
+  it('is nobody when the only person listed may be the owner, unrecognized', async () => {
+    expect(await otherVoice(undefined, ['Speaker 1'], ['owner@calendar.test'])).toBeNull()
   })
 })
 

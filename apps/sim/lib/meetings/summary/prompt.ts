@@ -90,9 +90,13 @@ function block(name: string, text: string): string {
   return `<${tag}>\n${text}\n</${tag}>`
 }
 
-/** With one other person invited and one other voice heard, the voice is theirs. */
+/**
+ * With the owner known among those invited, one other person invited and one other voice heard,
+ * the voice is theirs.
+ */
 function otherSpeaker({ attendees, lines }: SummaryInput) {
   const others = attendees.filter(({ isSelf }) => !isSelf)
+  if (others.length === attendees.length) return null
   const voices = new Set(
     lines.flatMap(({ kind, track, speakerLabel }) =>
       kind === 'speech' && track === 'others' && speakerLabel ? [speakerLabel] : []

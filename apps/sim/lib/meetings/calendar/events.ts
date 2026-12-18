@@ -39,9 +39,12 @@ const windowAround = (meeting: MeetingTime) => ({
   to: new Date(endOf(meeting) + AROUND_MS),
 })
 
-function eventsRead(readings: CalendarReading[]): ReadEvent[] {
+function eventsRead(
+  readings: CalendarReading[],
+  keep: (event: CalendarEvent) => boolean = () => true
+): ReadEvent[] {
   const found = readings.flatMap(({ provider, account, events }) =>
-    events.map((event) => ({ ...event, provider, account }))
+    events.filter(keep).map((event) => ({ ...event, provider, account }))
   )
   // An event on two connected calendars is one event. Every occurrence of a series shares its ID.
   return uniqBy(found, (event) =>
@@ -103,7 +106,9 @@ export async function findStartingEvent(
     from: startedAt,
     to: new Date(start + STARTS_WITHIN_MS),
   })
-  const candidates = eventsRead(readings).filter(
+  // Filtered before copies merge, so a copy answered maybe can't hide one accepted elsewhere.
+  const candidates = eventsRead(
+    readings,
     ({ isAccepted, attendees, startsAt, endsAt }) =>
       isAccepted &&
       attendees.length >= 2 &&

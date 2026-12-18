@@ -966,6 +966,13 @@ describe('linking at the start of a recording', () => {
     expect(await linkedTo((await started()).id)).toBe('shared')
   })
 
+  it('links an event accepted on one calendar though answered maybe on another', async () => {
+    const shared = { iCalUid: 'shared@partner.test', startsAt: fromNow(5) }
+    await connect('google', [oneOnOne('maybe', 5, { ...shared, answer: 'tentative' })])
+    await connect('microsoft', [oneOnOne('ms-accepted', 5, shared)])
+    expect(await linkedTo((await started()).id)).toBe('ms-accepted')
+  })
+
   it.each([
     ['they declined', oneOnOne('event', 2, { answer: 'declined' })],
     ['they answered maybe', oneOnOne('event', 2, { answer: 'tentative' })],
