@@ -715,7 +715,7 @@ export class PauseResumeManager {
     const resumeMetadata = createPausedExecutionResumeMetadata(snapshotValue, executorUserId)
     const snapshotWorkspaceId = resumeMetadata.workspaceId
     const snapshotReferenceKeys = snapshotWorkspaceId
-      ? collectLargeValueReferenceKeys(snapshotReferenceValue, snapshotWorkspaceId)
+      ? collectLargeValueReferenceKeys(snapshotReferenceValue)
       : []
 
     const pausePointsRecord = pausePoints.reduce<Record<string, any>>((acc, point) => {
@@ -2794,7 +2794,7 @@ export class PauseResumeManager {
     const snapshotWorkspaceId = getSnapshotWorkspaceId(snapshotData)
     const snapshotReferenceValue = { ...updatedSnapshot, snapshot: snapshotData }
     const snapshotReferenceKeys = snapshotWorkspaceId
-      ? collectLargeValueReferenceKeys(snapshotReferenceValue, snapshotWorkspaceId)
+      ? collectLargeValueReferenceKeys(snapshotReferenceValue)
       : []
 
     await execDb.transaction(async (tx) => {

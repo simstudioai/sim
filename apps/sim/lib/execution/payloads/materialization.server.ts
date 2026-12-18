@@ -8,7 +8,6 @@ import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
 import { getExecutionKeyParts } from '@/lib/execution/payloads/access-keys'
 import {
   getLargeValueMaterializationError,
-  isGrantedLargeValueKey,
   isLargeValueRef,
   isLargeValueStorageKey,
   type LargeValueRef,
@@ -108,10 +107,18 @@ export function isValidLargeValueKey(ref: LargeValueRef): boolean {
   return Boolean(ref.key && isLargeValueStorageKey(ref.key, ref.id, ref.executionId))
 }
 
-export function assertLargeValueRefAccess(
+const LARGE_VALUE_UNAVAILABLE = 'Large execution value is not available in this execution.'
+
+/**
+ * Admits a read of `ref` in `context`: the value belongs to the context's workflow, was written by
+ * an execution the context may read (or under its workflow scope, or is a key it was granted), and
+ * is in the context's workspace. A key naming another workspace is checked against its metadata
+ * row, which a move of its workflow re-stamps (`isLargeValueInWorkspace`).
+ */
+export async function assertLargeValueRefAccess(
   ref: LargeValueRef,
   context: ExecutionMaterializationContext
-): void {
+): Promise<void> {
   if (!context.executionId) {
     throw new Error('Large execution value requires an execution context.')
   }
@@ -120,36 +127,35 @@ export function assertLargeValueRefAccess(
     ...(context.largeValueExecutionIds ?? []),
   ])
 
-  const parts = ref.key?.split('/') ?? []
-  const [, workspaceId, workflowId, executionId] = parts
-
   if (!ref.key) {
     if (ref.executionId && !allowedExecutionIds.has(ref.executionId)) {
-      throw new Error('Large execution value is not available in this execution.')
+      throw new Error(LARGE_VALUE_UNAVAILABLE)
     }
     return
   }
   if (!context.workspaceId || !context.workflowId) {
     throw new Error('Large execution value requires workspace and workflow context.')
   }
-  const workflowScopeAllowed =
-    context.allowLargeValueWorkflowScope &&
-    context.workspaceId === workspaceId &&
-    context.workflowId === workflowId
-  if (context.workspaceId && workspaceId !== context.workspaceId) {
-    throw new Error('Large execution value is not available in this execution.')
+  const key = getExecutionKeyParts(ref.key)
+  if (!key || key.workflowId !== context.workflowId) {
+    throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
-  if (context.workflowId && workflowId !== context.workflowId) {
-    throw new Error('Large execution value is not available in this execution.')
+  // A granted key needs no prefix check: workflow and workspace are each checked on their own.
+  const granted =
+    context.largeValueKeys?.includes(ref.key) ||
+    context.allowLargeValueWorkflowScope ||
+    (allowedExecutionIds.has(key.executionId) &&
+      (!ref.executionId || allowedExecutionIds.has(ref.executionId)))
+  if (!granted) {
+    throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
-  if (isGrantedLargeValueKey(ref.key, context)) {
-    return
-  }
-  if (ref.executionId && !allowedExecutionIds.has(ref.executionId) && !workflowScopeAllowed) {
-    throw new Error('Large execution value is not available in this execution.')
-  }
-  if (!allowedExecutionIds.has(executionId) && !workflowScopeAllowed) {
-    throw new Error('Large execution value is not available in this execution.')
+  if (key.workspaceId !== context.workspaceId) {
+    const { isLargeValueInWorkspace } = await import(
+      '@/lib/execution/payloads/large-value-metadata'
+    )
+    if (!(await isLargeValueInWorkspace(ref.key, context.workspaceId))) {
+      throw new Error(LARGE_VALUE_UNAVAILABLE)
+    }
   }
 }
 
@@ -166,7 +172,7 @@ export async function readLargeValueRefFromStorage(
     return undefined
   }
 
-  assertLargeValueRefAccess(ref, options)
+  await assertLargeValueRefAccess(ref, options)
   assertInlineMaterializationSize(ref.size, options.maxBytes)
   const maxBytes = ref.size
 

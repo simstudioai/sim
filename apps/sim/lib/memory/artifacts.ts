@@ -81,7 +81,7 @@ export async function storeMemoryArtifact(
     .limit(1)
   if (!conversation) return undefined
 
-  const referencedKeys = collectLargeValueReferenceKeys(input.value, input.workspaceId)
+  const referencedKeys = collectLargeValueReferenceKeys(input.value)
   const envelope = { version: 1, encrypted: (await encryptSecret(json)).encrypted }
   const encoded = JSON.stringify(envelope)
   const size = Buffer.byteLength(encoded, 'utf8')

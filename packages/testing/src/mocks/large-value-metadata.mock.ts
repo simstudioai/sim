@@ -7,6 +7,7 @@ import { vi } from 'vitest'
  * - `mockCollectLargeValueReferenceKeys` returns `[]` (neutral; NOT a port of the real traversal).
  * - `mockReplaceLargeValueReferenceKeysWithClient`, `mockAddLargeValueReference`,
  *   `mockMarkLargeValuesDeleted` resolve `undefined` (async no-ops).
+ * - `mockIsLargeValueInWorkspace` resolves `false` (no metadata row names the workspace).
  * - `mockPruneLargeValueMetadata` resolves `{ referencesDeleted: 0, dependenciesDeleted: 0,
  *   tombstonesDeleted: 0 }` (the real empty result).
  *
@@ -21,15 +22,16 @@ import { vi } from 'vitest'
  * ```
  */
 export const largeValueMetadataMockFns = {
-  mockCollectLargeValueReferenceKeys: vi.fn(
-    (_value: unknown, _workspaceId?: string): string[] => []
-  ),
+  mockCollectLargeValueReferenceKeys: vi.fn((_value: unknown): string[] => []),
   mockRegisterLargeValueOwner: vi.fn(),
   mockReplaceLargeValueReferenceKeysWithClient: vi.fn(
     async (..._args: unknown[]): Promise<void> => {}
   ),
   mockAddLargeValueReference: vi.fn(async (..._args: unknown[]): Promise<void> => {}),
   mockMarkLargeValuesDeleted: vi.fn(async (..._args: unknown[]): Promise<void> => {}),
+  mockIsLargeValueInWorkspace: vi.fn(
+    async (_key: string, _workspaceId: string): Promise<boolean> => false
+  ),
   mockPruneLargeValueMetadata: vi.fn(async (..._args: unknown[]) => ({
     referencesDeleted: 0,
     dependenciesDeleted: 0,
@@ -56,6 +58,7 @@ export const largeValueMetadataMock = {
     largeValueMetadataMockFns.mockReplaceLargeValueReferenceKeysWithClient,
   addLargeValueReference: largeValueMetadataMockFns.mockAddLargeValueReference,
   markLargeValuesDeleted: largeValueMetadataMockFns.mockMarkLargeValuesDeleted,
+  isLargeValueInWorkspace: largeValueMetadataMockFns.mockIsLargeValueInWorkspace,
   pruneLargeValueMetadata: largeValueMetadataMockFns.mockPruneLargeValueMetadata,
   unreferencedLargeValuePredicate: largeValueMetadataMockFns.mockUnreferencedLargeValuePredicate,
 }

@@ -247,7 +247,7 @@ export async function materializeLargeValueRef(
     return undefined
   }
 
-  assertLargeValueRefAccess(ref, context)
+  await assertLargeValueRefAccess(ref, context)
   assertInlineMaterializationSize(ref.size, context.maxBytes)
 
   if (!ref.key || !isValidLargeValueKey(ref)) {

@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs'
 import { readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type { SessionPrincipal } from '@sim/auth/principal'
+import type { Principal, SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   activityRollupDirty,
@@ -57,10 +57,14 @@ import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createLogger } from '@sim/logger'
 import { isSealed } from '@sim/security/encryption'
+import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { sleep } from '@sim/utils/helpers'
 import { generateId, generateShortId } from '@sim/utils/id'
+import { saveWorkflowToNormalizedTables } from '@sim/workflow-persistence/save'
+import type { BlockState } from '@sim/workflow-types/workflow'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -138,7 +142,13 @@ import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { createWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { processInputFileFields } from '@/lib/execution/files'
-import { storeExecutionTraceArchive } from '@/lib/execution/payloads/store'
+import { unreferencedLargeValuePredicate } from '@/lib/execution/payloads/large-value-metadata'
+import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
+import {
+  materializeLargeValueRef,
+  storeExecutionTraceArchive,
+  storeLargeValue,
+} from '@/lib/execution/payloads/store'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { restoreDetachedConnector } from '@/lib/knowledge/connectors/restorable'
 import { materializeExecutionData, TRACE_STORE_REF_KEY } from '@/lib/logs/execution/trace-store'
@@ -162,6 +172,11 @@ import { fileDocumentInputIdentity } from '@/lib/uploads/documents/input-identit
 import { storageKeyOfStoredValue } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { cleanupWebhooksForWorkflow } from '@/lib/webhooks/deploy'
+import {
+  executeManualWorkflowFromBlockOperation,
+  executeManualWorkflowOperation,
+} from '@/lib/workflows/application/execute-manual-workflow'
+import { getWorkflowExecutionLogStatus } from '@/lib/workflows/executor/execution-state'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { archiveWorkflow } from '@/lib/workflows/lifecycle'
 import { StartBlockPath } from '@/lib/workflows/triggers/triggers'
@@ -2191,6 +2206,215 @@ describe('moving items out of a retired workspace', () => {
         { workspaceId: targetId, workflowId: other, executionId }
       )
       expect(foreign).not.toHaveProperty('finalOutput')
+    })
+
+    describe('rerun from a run before the move', () => {
+      /** Just over the size at which a block's output is stored apart from its run. */
+      const LARGE_OUTPUT_CHARS = LARGE_VALUE_THRESHOLD_BYTES + 1
+
+      /** Runs here are not what is billed: the organization's usage limit is beside the point. */
+      beforeEach(() => setEnvFlags({ isBillingEnabled: false }))
+
+      function block(
+        id: string,
+        type: string,
+        subBlocks: BlockState['subBlocks'] = {}
+      ): BlockState {
+        return {
+          id,
+          type,
+          name: id,
+          position: { x: 0, y: 0 },
+          enabled: true,
+          outputs: {},
+          subBlocks,
+        }
+      }
+
+      function fn(id: string, code: string): BlockState {
+        return block(id, 'function', {
+          language: { id: 'language', type: 'dropdown', value: 'javascript' },
+          code: { id: 'code', type: 'code', value: code },
+        })
+      }
+
+      /** Start, then `big` returning a stored value, then `tail` reading it. */
+      async function insertLargeOutputWorkflow(): Promise<Item> {
+        const item = await asItem()
+        const saved = await saveWorkflowToNormalizedTables(item.id, {
+          blocks: {
+            start: block('start', 'start_trigger'),
+            big: fn('big', `return 'x'.repeat(${LARGE_OUTPUT_CHARS})`),
+            tail: fn('tail', 'return <big.result>.length'),
+          },
+          edges: [
+            { id: 'start-big', source: 'start', target: 'big' },
+            { id: 'big-tail', source: 'big', target: 'tail' },
+          ],
+          loops: {},
+          parallels: {},
+        })
+        expect(saved.success, saved.error).toBe(true)
+        return item
+      }
+
+      /**
+       * Runs `operation` as the recipient in `workspaceId`, returning its result once the run's
+       * log reads the status the result reported.
+       */
+      async function runAs<I extends { workflowId: string; executionId: string }, R>(
+        operation: { execute: (args: { principal: Principal; input: I }) => Promise<R> },
+        workspaceId: string,
+        input: I
+      ): Promise<R> {
+        const result = await operation.execute({
+          principal: createDelegatedPrincipal({
+            subjectUserId: recipientId,
+            workspaceId,
+            audience: 'sim:workflows',
+          }),
+          input,
+        })
+        const status = (result as { status?: string }).status
+        if (!status) return result
+        const deadline = Date.now() + 10_000
+        while (
+          (await getWorkflowExecutionLogStatus(input.executionId, input.workflowId)) !== status
+        ) {
+          if (Date.now() >= deadline) throw new Error('Run did not persist its terminal log')
+          await sleep(25)
+        }
+        return result
+      }
+
+      function runInput(item: Item) {
+        return {
+          workflowId: item.id,
+          requestId: generateId(),
+          executionId: generateId(),
+          input: {},
+          mode: 'sync' as const,
+          requestHeaders: new Headers(),
+        }
+      }
+
+      /** Runs the workflow in the old workspace, returning the run's id. */
+      async function runBeforeMove(item: Item): Promise<string> {
+        await grant(recipientId, sourceId, 'write')
+        const input = { ...runInput(item), sample: false }
+        expect(await runAs(executeManualWorkflowOperation, sourceId, input)).toMatchObject({
+          ok: true,
+          status: 'completed',
+        })
+        return input.executionId
+      }
+
+      async function moveAway(item: Item) {
+        await retire()
+        await move([item])
+        await runRestamps(item)
+      }
+
+      function rerunFromTail(item: Item, sourceRunId: string) {
+        return runAs(executeManualWorkflowFromBlockOperation, targetId, {
+          ...runInput(item),
+          blockId: 'tail',
+          sourceRunId,
+        })
+      }
+
+      it('reads the stored value of an archived run', async () => {
+        const item = await insertLargeOutputWorkflow()
+        const sourceRunId = await runBeforeMove(item)
+        await moveAway(item)
+
+        expect(await rerunFromTail(item, sourceRunId)).toMatchObject({
+          ok: true,
+          status: 'completed',
+          output: { result: LARGE_OUTPUT_CHARS },
+        })
+      })
+
+      it('reads the stored value of a run whose log keeps its data inline', async () => {
+        const item = await insertLargeOutputWorkflow()
+        const sourceRunId = await runBeforeMove(item)
+        const [log] = await db
+          .select({ id: workflowExecutionLogs.id, data: workflowExecutionLogs.executionData })
+          .from(workflowExecutionLogs)
+          .where(eq(workflowExecutionLogs.executionId, sourceRunId))
+        const inline = await materializeExecutionData(log.data as Record<string, unknown>, {
+          workspaceId: sourceId,
+          workflowId: item.id,
+          executionId: sourceRunId,
+        })
+        expect(inline).not.toHaveProperty(TRACE_STORE_REF_KEY)
+        await db
+          .update(workflowExecutionLogs)
+          .set({ executionData: inline })
+          .where(eq(workflowExecutionLogs.id, log.id))
+        await moveAway(item)
+
+        expect(await rerunFromTail(item, sourceRunId)).toMatchObject({
+          ok: true,
+          status: 'completed',
+          output: { result: LARGE_OUTPUT_CHARS },
+        })
+      })
+
+      it('keeps the stored value it read once the run before the move is gone', async () => {
+        const item = await insertLargeOutputWorkflow()
+        const sourceRunId = await runBeforeMove(item)
+        await moveAway(item)
+        expect(await rerunFromTail(item, sourceRunId)).toMatchObject({ status: 'completed' })
+
+        const [source] = await db
+          .select({ data: workflowExecutionLogs.executionData })
+          .from(workflowExecutionLogs)
+          .where(eq(workflowExecutionLogs.executionId, sourceRunId))
+        const sourceTrace = (source.data as Record<string, { key?: string }>)[TRACE_STORE_REF_KEY]
+        const [big] = await db
+          .select({ key: executionLargeValues.key })
+          .from(executionLargeValues)
+          .where(
+            and(
+              eq(executionLargeValues.ownerExecutionId, sourceRunId),
+              sql`${executionLargeValues.key} <> ${sourceTrace?.key ?? ''}`
+            )
+          )
+        expect(big.key.startsWith(`execution/${sourceId}/`)).toBe(true)
+        await db
+          .delete(workflowExecutionLogs)
+          .where(eq(workflowExecutionLogs.executionId, sourceRunId))
+
+        const collectible = await db
+          .select({ key: executionLargeValues.key })
+          .from(executionLargeValues)
+          .where(and(eq(executionLargeValues.key, big.key), unreferencedLargeValuePredicate()))
+        expect(collectible).toEqual([])
+      })
+
+      it('never reads a value that another workspace keeps under the same workflow and run', async () => {
+        const item = await asItem({ workspaceId: targetId })
+        const sourceRunId = generateId()
+        const elsewhere = await insertWorkspace()
+        const value = { secret: 'elsewhere' }
+        const json = JSON.stringify(value)
+        const ref = await storeLargeValue(value, json, Buffer.byteLength(json), {
+          workspaceId: elsewhere,
+          workflowId: item.id,
+          executionId: sourceRunId,
+          userId: ownerId,
+        })
+
+        await expect(
+          materializeLargeValueRef(ref, {
+            workspaceId: targetId,
+            workflowId: item.id,
+            executionId: generateId(),
+            largeValueExecutionIds: [sourceRunId],
+          })
+        ).rejects.toThrow('Large execution value is not available in this execution.')
+      })
     })
 
     it('leaves the files of old runs to the old workspace', async () => {
