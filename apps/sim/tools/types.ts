@@ -101,6 +101,12 @@ export interface ToolOutputProperty extends OutputProperty {
     mimeType?: string
     extension?: string
   }
+  /**
+   * An output the tool never returns, kept out of the output picker, the catalog, agents' tool
+   * schemas and the docs. Declared only so saved references to it resolve empty rather than fail
+   * the run.
+   */
+  hiddenFromDisplay?: true
 }
 
 export type ParameterVisibility =
