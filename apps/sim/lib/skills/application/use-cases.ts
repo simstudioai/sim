@@ -265,11 +265,9 @@ export const listAvailableSkillsUseCase = defineAuthorizedWorkspaceUseCase({
 })
 
 /**
- * Every skill in the organization's workspaces the caller can open, as the workspace list scopes
- * them: explicit grants plus, for an organization admin, the workspaces their role reaches, other
- * members' member workspaces they never opened left out, and those whose permission group
- * withholds skills from the caller. One read whatever the number of workspaces, so the `/` menu
- * does not load each workspace's skills on its own.
+ * Every skill in the organization's workspaces the caller can open, scoped as their own workspace
+ * list is, less workspaces whose permission group withholds skills. One read however many
+ * workspaces, so the `/` menu never loads each workspace's skills on its own.
  */
 export const listOrganizationSkillsUseCase = defineAuthorizedOrganizationUseCase({
   operation: listOrganizationSkillsOperation,

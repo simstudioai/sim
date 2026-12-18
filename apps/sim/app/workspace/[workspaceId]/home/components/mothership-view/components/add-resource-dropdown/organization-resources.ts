@@ -39,10 +39,7 @@ export function useOrganizationResources(
   const { data, matchedQuery } = mentions
   const integrationsIncluded = !excludeTypes?.includes('integration')
   const allowedIntegrations = data?.allowedIntegrations
-  const integrationScope = useMemo(
-    () => (allowedIntegrations === undefined ? undefined : { allowedIntegrations }),
-    [allowedIntegrations]
-  )
+  const integrationScope = allowedIntegrations === undefined ? undefined : { allowedIntegrations }
   const integrationAccess = useIntegrationAccess(integrationScope, {
     enabled: enabled && integrationsIncluded,
   })
@@ -86,7 +83,7 @@ export function useOrganizationResources(
 
   const isHydrating =
     mentions.isPending || (enabled && integrationsIncluded && integrationAccess.isPending)
-  return useMemo(() => ({ ...resources, isHydrating }), [resources, isHydrating])
+  return { ...resources, isHydrating }
 }
 
 function toItem(mention: OrganizationMention, matchedQuery: string | undefined): AvailableItem {

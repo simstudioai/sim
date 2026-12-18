@@ -84,7 +84,7 @@ export const searchOrganizationMentionsUseCase = defineAuthorizedOrganizationUse
     )
     const owned = (row: OrganizationMentionRow) => ({
       id: row.id,
-      /** Only a chat goes unnamed, until its first turn titles it. */
+      // Only a chat goes unnamed, until its first turn titles it.
       name: row.name ?? 'New chat',
       workspaceId: row.workspaceId,
       workspaceName: workspaceNames.get(row.workspaceId) ?? '',
