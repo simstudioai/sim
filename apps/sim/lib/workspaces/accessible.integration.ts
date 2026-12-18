@@ -2,7 +2,8 @@
  * Reads that filter by the workspaces a person can access, against real PostgreSQL with an
  * organization admin who reaches one member workspace per member: the access subquery returns
  * exactly the workspaces the row reader does, and each read sends the same statements, with the
- * same handful of bound values, whether the organization has two workspaces or 2000.
+ * same handful of bound values, whether the organization has two workspaces or 2000. Chat's
+ * organization workspace list pages in the database the same way.
  */
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -23,12 +24,20 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
-import { captureStatements } from '@sim/db/testing/statements'
+import { captureQueries, captureStatements } from '@sim/db/testing/statements'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
 import { listInvitationsForWorkspaces } from '@/lib/invitations/core'
+import type { SettingsContext } from '@/lib/mothership/application/settings-context'
+import {
+  projectSettingsWorkspace,
+  type SettingsPage,
+  settingsPage,
+} from '@/lib/mothership/tools/server/settings-collections'
+import { settingsOperations } from '@/lib/mothership/tools/server/settings-operations'
+import { listPermissionGroupWorkspaces } from '@/lib/permission-groups/application/use-cases'
 import { listWorkflowsForUser } from '@/lib/workflows/queries'
 import { resolveWorkflowIdForUser } from '@/lib/workflows/utils'
 import { listPublicWorkspaces } from '@/lib/workspaces/application/list-public-workspaces'
@@ -81,6 +90,35 @@ const boundValues = (statement: string) => statement.match(/\$\d+/g)?.length ?? 
 async function cost(run: () => Promise<unknown>) {
   const statements = await captureStatements(db, run)
   return { count: statements.length, maxBound: Math.max(0, ...statements.map(boundValues)) }
+}
+
+/** How many rows the statements `run` sends return, read back by running each one again. */
+async function rowsRead(run: () => Promise<unknown>) {
+  let rows = 0
+  for (const { query, params } of await captureQueries(db, run)) {
+    if (!/^\s*select\b/i.test(query)) throw new Error('Expected only reads')
+    rows += (await db.$client.unsafe(query, params)).length
+  }
+  return rows
+}
+
+/** Chat acting for `userId` in its organization's settings. */
+function organizationChat(userId: string, organizationId: string): SettingsContext {
+  return {
+    scope: 'organization',
+    organizationId,
+    principal: {
+      kind: 'organization_delegated',
+      serviceId: 'copilot',
+      subjectUserId: userId,
+      organizationId,
+      audience: 'sim:settings',
+      delegationId: generateId(),
+      issuedAt: new Date(Date.now() - 1_000),
+      expiresAt: new Date(Date.now() + 60_000),
+      resourceScope: { chatId: generateId() },
+    },
+  }
 }
 
 async function accessibleIds(
@@ -375,5 +413,51 @@ describe('reads bounded by accessible workspaces in PostgreSQL', () => {
     const small = await cost(() => read(smallAdminId))
     const big = await cost(() => read(bigAdminId))
     expect(big.count).toBe(small.count)
+  })
+
+  describe('Chat organization workspace list', () => {
+    const listWorkspaces = (userId: string, organizationId: string, page: Partial<SettingsPage>) =>
+      settingsOperations['organization/access-control'].list_workspaces.execute(
+        organizationChat(userId, organizationId),
+        page
+      )
+    /** What the list returned when it read every workspace and paged in memory. */
+    async function pageInMemory(userId: string, organizationId: string, page: SettingsPage) {
+      const chat = organizationChat(userId, organizationId)
+      const { data } = await listPermissionGroupWorkspaces.execute({
+        principal: chat.principal,
+        input: { organizationId },
+      })
+      return settingsPage(data.map(projectSettingsWorkspace), page, (row) => row.id)
+    }
+
+    it('returns the pages it returned when it paged in memory, archived workspaces included', async () => {
+      let offset: number | null = 0
+      while (offset !== null) {
+        const page = { offset, limit: 100 }
+        const result = (await listWorkspaces(bigAdminId, bigOrganizationId, page)) as {
+          nextOffset: number | null
+        }
+        expect(result).toEqual(await pageInMemory(bigAdminId, bigOrganizationId, page))
+        offset = result.nextOffset
+      }
+      for (const offset of [0, 1, 2, 50]) {
+        const page = { offset, limit: 25 }
+        expect(await listWorkspaces(smallAdminId, smallOrganizationId, page)).toEqual(
+          await pageInMemory(smallAdminId, smallOrganizationId, page)
+        )
+      }
+      expect(await listWorkspaces(bigAdminId, bigOrganizationId, {})).toEqual(
+        await pageInMemory(bigAdminId, bigOrganizationId, { offset: 0, limit: 25 })
+      )
+    })
+
+    it('reads the same statements and rows however many workspaces the organization has', async () => {
+      const page = { offset: 0, limit: 2 }
+      const small = () => listWorkspaces(smallAdminId, smallOrganizationId, page)
+      const big = () => listWorkspaces(bigAdminId, bigOrganizationId, page)
+      expect((await cost(big)).count).toBe((await cost(small)).count)
+      expect(await rowsRead(big)).toBe(await rowsRead(small))
+    })
   })
 })

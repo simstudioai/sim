@@ -49,6 +49,7 @@ import {
   startGleanImportRunContract,
   updateGleanImportSelectionContract,
 } from '@/lib/api/contracts/glean-import'
+import { listWorkspacesContract } from '@/lib/api/contracts/workspaces'
 import { GleanImport } from '@/app/o/[organizationId]/settings/components/glean-import/glean-import'
 import { useUpdateGleanImportSelection } from '@/hooks/queries/glean-import'
 
@@ -100,6 +101,7 @@ beforeEach(() => {
       return { import: { ...server } }
     }
     if (contract === getGleanImportReportContract) return { report: { sections: [] } }
+    if (contract === listWorkspacesContract) return { workspaces: [] }
     if (contract === updateGleanImportSelectionContract) {
       await new Promise<void>((resolve) => {
         save = resolve

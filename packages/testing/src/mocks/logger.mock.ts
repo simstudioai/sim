@@ -73,6 +73,13 @@ export function getAllMockLoggers(): MockLogger[] {
   return [...loggersByName.values()]
 }
 
+/** The arguments of every call to every method of {@link getAllMockLoggers}, to search for leaks. */
+export function getAllLoggedCalls(): unknown[][] {
+  return getAllMockLoggers().flatMap((logger) =>
+    Object.values(logger).flatMap((method) => (vi.isMockFunction(method) ? method.mock.calls : []))
+  )
+}
+
 /**
  * Mock module for `@sim/logger`, installed globally by `apps/sim/vitest.setup.ts`.
  * `createLogger(name)` returns {@link getMockLogger}`(name)`.

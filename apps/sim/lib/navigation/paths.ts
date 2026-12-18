@@ -113,6 +113,29 @@ const NOINDEX_PATH_ROOTS = [
   '/upgrade',
 ] as const
 
+/**
+ * Pages opened from an emailed link that carries a token in its query string (CASA 2.1.1), and the
+ * sign-in pages an invite or offer passes that link on to in `callbackUrl`.
+ */
+const TOKEN_LINK_PATH_ROOTS = [
+  '/unsubscribe',
+  '/reset-password',
+  '/invite',
+  '/offers/claim',
+  '/enterprise/claim',
+  '/login',
+  '/signup',
+] as const
+
+/**
+ * Whether a pathname is a page opened from a tokened email link, which must send no Referer. Such a
+ * page also sets `referrer: 'no-referrer'` in its metadata: the root layout's referrer meta tag
+ * would otherwise override the proxy's `Referrer-Policy` header.
+ */
+export function isTokenLinkPath(pathname: string): boolean {
+  return TOKEN_LINK_PATH_ROOTS.some((root) => isPathOrDescendant(pathname, root))
+}
+
 /** Whether a pathname is an app or utility surface that search engines must not index. */
 export function isNoindexPath(pathname: string): boolean {
   return (

@@ -477,3 +477,45 @@ describe('cookie-authenticated API mutations from other origins', () => {
     expect(response.status).toBe(200)
   })
 })
+
+describe('unsubscribe links', () => {
+  const LINK = `/unsubscribe?${new URLSearchParams({ token: 'v2:1:marketing:nonce:mac', email: 'person@example.com' })}`
+  const SESSION_COOKIE = 'better-auth.session_token=session-token.signature'
+
+  it('sends a one-click POST from a mail provider to the unsubscribe API, signed out', () => {
+    const response = proxy(
+      new NextRequest(`https://app.sim.test${LINK}`, {
+        method: 'POST',
+        headers: {
+          cookie: `theme=dark; ${SESSION_COOKIE}`,
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: 'List-Unsubscribe=One-Click',
+      })
+    )
+    const rewrite = new URL(response.headers.get('x-middleware-rewrite') ?? '')
+    expect(rewrite.pathname).toBe('/api/users/me/settings/unsubscribe')
+    expect(rewrite.search).toBe(new URL(`https://app.sim.test${LINK}`).search)
+    expect(response.headers.get('x-middleware-request-cookie')).toBe('theme=dark')
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+
+  it('renders the preferences page for a browser opening the link', () => {
+    const response = proxy(new NextRequest(`https://app.sim.test${LINK}`))
+    expect(response.headers.has('x-middleware-rewrite')).toBe(false)
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+
+  it.each([
+    '/reset-password?token=abc',
+    '/invite/inv-1?token=abc',
+    '/offers/claim/offer-1?token=abc',
+    '/enterprise/claim/offer-1?token=abc',
+    '/login?callbackUrl=%2Finvite%2Finv-1%3Ftoken%3Dabc&invite_flow=true',
+    '/signup?callbackUrl=%2Foffers%2Fclaim%2Foffer-1%3Ftoken%3Dabc&invite_flow=true',
+  ])('keeps the token in %s out of the Referer header', (path) => {
+    expect(
+      proxy(new NextRequest(`https://app.sim.test${path}`)).headers.get('Referrer-Policy')
+    ).toBe('no-referrer')
+  })
+})

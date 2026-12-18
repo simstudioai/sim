@@ -17,11 +17,15 @@ const label = (value: string | null | undefined) => value?.slice(0, 300) ?? null
 /** Stable ordering makes every entry reachable without returning an unbounded model result. */
 export function settingsPage<T>(rows: readonly T[], page: SettingsPage, key: (row: T) => string) {
   const ordered = [...rows].sort((a, b) => key(a).localeCompare(key(b)))
-  const items = ordered.slice(page.offset, page.offset + page.limit)
-  const nextOffset = page.offset + items.length < rows.length ? page.offset + items.length : null
+  return settingsPageOf(ordered.slice(page.offset, page.offset + page.limit), rows.length, page)
+}
+
+/** The {@link settingsPage} result for `items`, a page the database already cut from `total` rows. */
+export function settingsPageOf<T>(items: T[], total: number, page: SettingsPage) {
+  const nextOffset = page.offset + items.length < total ? page.offset + items.length : null
   return {
     items,
-    total: rows.length,
+    total,
     offset: page.offset,
     limit: page.limit,
     truncated: page.offset > 0 || nextOffset !== null,
