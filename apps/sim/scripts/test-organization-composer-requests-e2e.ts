@@ -245,8 +245,15 @@ async function run() {
         [],
         'the search read no workspace list'
       )
-      const searches = sent.filter((request) => request.path === organizationMentionsPath)
-      assert.ok(searches.length >= 1, 'the organization search ran')
+      const searchedQueries = sent
+        .filter((request) => request.path === organizationMentionsPath)
+        .map((request) => new URLSearchParams(request.query).get('q'))
+      assert.ok(searchedQueries.length >= 1, 'the organization search ran')
+      assert.equal(
+        new Set(searchedQueries).size,
+        searchedQueries.length,
+        `each settled query is searched once: ${JSON.stringify(searchedQueries)}`
+      )
     })
 
     await check(page, 'attaching a result sends it with the message', async () => {

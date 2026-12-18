@@ -205,6 +205,7 @@ export async function resolveUserPermissionConfigsForWorkspaces(
   const targets = await db
     .select({
       workspaceId: permissionGroupWorkspace.workspaceId,
+      config: permissionGroup.config,
       ...groupCandidateColumns(userId),
     })
     .from(permissionGroup)
@@ -226,44 +227,21 @@ export async function resolveUserPermissionConfigsForWorkspaces(
     if (list) list.push(target)
     else targetsByWorkspace.set(target.workspaceId, [target])
   }
-  const governingGroupIds = new Map<string, string | null>(
-    workspaceIds.map((workspaceId) => [
-      workspaceId,
-      pickGoverningGroup(targetsByWorkspace.get(workspaceId) ?? [])?.group.id ?? null,
-    ])
-  )
-
-  const groupIds = [...new Set(governingGroupIds.values())].filter((id) => id !== null)
-  const groups = await db
-    .select({
-      id: permissionGroup.id,
-      isDefault: permissionGroup.isDefault,
-      config: permissionGroup.config,
+  const governingConfigs = new Map(
+    workspaceIds.map((workspaceId) => {
+      const governing = pickGoverningGroup(targetsByWorkspace.get(workspaceId) ?? [])
+      return [workspaceId, governing ? parsePermissionGroupConfig(governing.group.config) : null]
     })
-    .from(permissionGroup)
-    .where(
-      and(
-        eq(permissionGroup.organizationId, organizationId),
-        or(
-          eq(permissionGroup.isDefault, true),
-          groupIds.length > 0 ? inArray(permissionGroup.id, groupIds) : undefined
-        )
-      )
-    )
-  const configById = new Map(
-    groups.map((group) => [group.id, parsePermissionGroupConfig(group.config)])
   )
-  const defaultGroup = groups.find((group) => group.isDefault)
-  const defaultConfig = defaultGroup ? (configById.get(defaultGroup.id) ?? null) : null
+  const defaultConfig = [...governingConfigs.values()].includes(null)
+    ? ((await resolveDefaultGroup(organizationId, db))?.config ?? null)
+    : null
 
   return new Map(
-    workspaceIds.map((workspaceId) => {
-      const groupId = governingGroupIds.get(workspaceId)
-      return [
-        workspaceId,
-        mergeEnvAllowlist(groupId ? (configById.get(groupId) ?? null) : defaultConfig),
-      ]
-    })
+    workspaceIds.map((workspaceId) => [
+      workspaceId,
+      mergeEnvAllowlist(governingConfigs.get(workspaceId) ?? defaultConfig),
+    ])
   )
 }
 

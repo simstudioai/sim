@@ -130,7 +130,7 @@ export function Composer({
   const lastPublished = useRef(value)
   useEffect(() => {
     if (value !== lastPublished.current) {
-      editorRef.current.setValue(value)
+      editorRef.current.setValue(value, { seed: true })
       if (!value) editorRef.current.setContexts([])
       lastPublished.current = value
       if (value) textareaRef.current?.focus()
@@ -161,7 +161,10 @@ export function Composer({
     getValue: () => editor.getPlainValue(),
     onChange: (text) => editor.setValue(text),
   })
+  // Enter is already held here; Send must be too, or the `/skill` goes out as plain text.
+  const skillResolving = editor.skillsLoading && editor.slashQuery !== null
   const canSubmit =
+    !skillResolving &&
     !files.attachedFiles.some((file) => file.uploading) &&
     (value.trim().length > 0 ||
       files.attachedFiles.some((file) => file.key) ||

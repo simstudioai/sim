@@ -11,9 +11,7 @@ export const GET = defineInternalJsonRoute({
   contract: listOrganizationSkillsContract,
   auth: internalSessionAuth,
   operation: listOrganizationSkillsUseCase.operation,
-  rateLimit: internalRateLimits.none({
-    reason: 'Read once per chat box when its `/` menu is first used, like the per-workspace list',
-  }),
+  rateLimit: internalRateLimits.user({ bucketName: 'organization-skills' }),
   errorPolicy: internalOrganizationErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),
   useCase: listOrganizationSkillsUseCase,

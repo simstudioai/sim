@@ -7,6 +7,7 @@ import {
   type AvailableItem,
   isServerMatchFor,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/resource-folder-tree'
+import { byResourceMenuOrder } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import type { MothershipResourceType } from '@/app/workspace/[workspaceId]/home/types'
 
 export interface ResourceMentionGroup {
@@ -14,25 +15,24 @@ export interface ResourceMentionGroup {
   items: AvailableItem[]
 }
 
-/** Adds table and knowledge-base folders as stable folder-ID chat mentions. */
+/**
+ * Adds table and knowledge-base folders as stable folder-ID chat mentions, under the `folder`
+ * group, which is created when no workflow folder is listed.
+ */
 export function withFolderMentions(
   groups: readonly ResourceMentionGroup[],
   folders: { table: AvailableItem[]; knowledgebase: AvailableItem[] }
 ): ResourceMentionGroup[] {
-  return groups.map((group) =>
-    group.type === 'folder'
-      ? {
-          ...group,
-          items: [
-            ...group.items,
-            ...folders.table.map((item) => ({ ...item, mentionFamily: 'Table folders' })),
-            ...folders.knowledgebase.map((item) => ({
-              ...item,
-              mentionFamily: 'Knowledge base folders',
-            })),
-          ],
-        }
-      : group
+  const folderMentions = [
+    ...folders.table.map((item) => ({ ...item, mentionFamily: 'Table folders' })),
+    ...folders.knowledgebase.map((item) => ({ ...item, mentionFamily: 'Knowledge base folders' })),
+  ]
+  if (folderMentions.length === 0) return [...groups]
+  const withFolderGroup = groups.some((group) => group.type === 'folder')
+    ? groups
+    : [...groups, { type: 'folder' as const, items: [] }].sort(byResourceMenuOrder)
+  return withFolderGroup.map((group) =>
+    group.type === 'folder' ? { ...group, items: [...group.items, ...folderMentions] } : group
   )
 }
 

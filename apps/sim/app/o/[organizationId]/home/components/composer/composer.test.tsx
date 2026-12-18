@@ -211,6 +211,12 @@ async function render(
   )
 }
 
+function sendButton(): HTMLButtonElement {
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')
+  if (!button) throw new Error('The Send button did not render')
+  return button
+}
+
 function fileList(files: File[]): FileList {
   return Object.assign(files, { item: (index: number) => files[index] ?? null })
 }
@@ -312,6 +318,74 @@ it.each([false, true])(
   }
 )
 
+it('chips a skill in restored text once the organization skills it triggered finish loading', async () => {
+  let loaded = false
+  mocks.organizationSkills.mockImplementation(
+    (_organizationId: string, { enabled }: { enabled: boolean }) => ({
+      data:
+        enabled && loaded
+          ? [{ id: 'skill-a', name: 'review', workspaceId: 'workspace-a', workspaceName: 'Team' }]
+          : undefined,
+      isLoading: enabled && !loaded,
+    })
+  )
+  let restore: (text: string) => void = () => {}
+  let rerender: () => void = () => {}
+  function Harness() {
+    const [value, setValue] = useState('')
+    const [, setRevision] = useState(0)
+    restore = setValue
+    rerender = () => setRevision((revision) => revision + 1)
+    const submission = useComposerSubmission({ mode: 'agent' })
+    const files = useFileAttachments({
+      userId: 'user-a',
+      organizationId: 'organization-a',
+      requestMode: 'agent',
+      disabled: submission.pending,
+    })
+    return (
+      <Composer
+        requestMode='agent'
+        submission={submission}
+        value={value}
+        onChange={setValue}
+        files={files}
+        isInitialView={false}
+        isSending={false}
+        onStop={() => {}}
+        onSubmit={(text, contexts) => {
+          mocks.submit(text)
+          mocks.contexts(contexts)
+        }}
+      />
+    )
+  }
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <FeatureFlagsProvider
+          flags={{
+            dashboards: false,
+            'workflow-tests': false,
+            changelog: false,
+            'mothership-model-selector': false,
+            'mothership-plan-mode': false,
+          }}
+        >
+          <Harness />
+        </FeatureFlagsProvider>
+      </QueryClientProvider>
+    )
+  )
+  await act(async () => restore('/review the draft'))
+  loaded = true
+  await act(async () => rerender())
+  await act(async () => sendButton().click())
+  expect(mocks.contexts).toHaveBeenLastCalledWith([
+    { kind: 'skill', skillId: 'skill-a', label: 'review', workspaceId: 'workspace-a' },
+  ])
+})
+
 it('shows global built-ins once with no workspace label and submits no invented workspace', async () => {
   mocks.organizationSkills.mockReturnValue({ data: [], isLoading: false })
   await render(true, '', 'agent')
@@ -331,7 +405,7 @@ it('shows global built-ins once with no workspace label and submits no invented 
   ])
 })
 
-it('holds Enter on a typed skill while the organization skills load, choosing no built-in', async () => {
+it('holds Enter and Send on a typed skill while the organization skills load, choosing no built-in', async () => {
   mocks.organizationSkills.mockReturnValue({ data: undefined, isLoading: true })
   await render(true, '', 'agent')
   const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')
@@ -347,6 +421,7 @@ it('holds Enter on a typed skill while the organization skills load, choosing no
   await act(async () =>
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   )
+  await act(async () => sendButton().click())
   expect(mocks.submit).not.toHaveBeenCalled()
   expect(input.value).toBe('/table')
 })
