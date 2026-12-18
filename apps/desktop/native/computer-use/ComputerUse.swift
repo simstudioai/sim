@@ -1071,8 +1071,8 @@ final class Snapshot {
             }
             if let enabled = values[kAXEnabledAttribute] as? Bool { node["enabled"] = enabled }
             // Selection, disclosure and menu check marks: what focus alone cannot say about rows, tabs and toggles.
-            // An open menu's item reports its hover highlight as selected, which is not a selection.
-            if role != kAXMenuItemRole, values[kAXSelectedAttribute] as? Bool == true { node["selected"] = true }
+            // Menus report their hover highlight and open title as selected; their open state shows as an on-screen frame.
+            if !isMenu, values[kAXSelectedAttribute] as? Bool == true { node["selected"] = true }
             // Only expanded is news: leaf rows and closed pop-ups report false too, and menus show their open
             // state as an on-screen frame. A collapsed row's disclosure triangle carries its own value.
             if !isMenu, values[kAXExpandedAttribute] as? Bool == true || values[kAXDisclosingAttribute] as? Bool == true { node["expanded"] = true }
@@ -1296,9 +1296,8 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
     var owner: pid_t = 0
     guard AXUIElementGetPid(hit, &owner) == .success, owner == pid else {
         // Naming the app on top tells the agent whether to bring its target forward or dismiss something.
-        let cover = owner > 0 ? NSRunningApplication(processIdentifier: owner).map { app in
-            " (\(bounded(app.localizedName ?? "unknown app", 80))\(app.bundleIdentifier.map { ", \(bounded($0, 120))" } ?? ""))"
-        } ?? "" : ""
+        let app = owner > 0 ? NSRunningApplication(processIdentifier: owner) : nil
+        let cover = app.map { " (" + [bounded($0.localizedName ?? "unknown app", 80), $0.bundleIdentifier.map { bounded($0, 120) }].compactMap { $0 }.joined(separator: ", ") + ")" } ?? ""
         throw ComputerError("window_occluded", "The target point is covered by another app's window\(cover); bring the intended window forward and observe again.")
     }
     // The point must belong to the observed window (its sheets and popovers report it as their window),
@@ -1710,6 +1709,7 @@ final class Driver {
                 guard let current = attribute(root, kAXFocusedUIElementAttribute), holdsFocus(current, element), editor.map({ CFEqual($0, current) }) ?? true else { throw ComputerError("focus_changed", "The exact editor is no longer focused; remaining input was not dispatched. Observe again.") }
                 // Keystrokes land on the focused element, so it (or the text control targeted) must take text.
                 let receiver = unsafeBitCast(current, to: AXUIElement.self)
+                // The first focused editor receives all input, so its secure ancestry is checked once.
                 if editor == nil { try requireNonSecure(receiver) }
                 guard targetTakesText || takesText(receiver) else { throw ComputerError("unsupported_action", "Keyboard focus is not in a text input; no text was sent. Click into the text field, or use press_key for shortcuts.") }
                 editor = receiver
