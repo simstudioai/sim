@@ -19,6 +19,8 @@ const logger = createLogger('MeetingSummaryRun')
 
 /** Leaves the task time to save, or to record that it failed. */
 const WRITE_TIMEOUT_MS = 240_000
+/** Failures that trying again cannot fix, so the first is the last. */
+const FINAL_FAILURES: ReadonlySet<SummaryFailure> = new Set(['usage_limit', 'model_unavailable'])
 /** Less speech than this is not worth summarizing. */
 const MIN_SPEECH_MS = 60_000
 
@@ -47,8 +49,11 @@ async function write(source: SummarySource): Promise<WrittenSummary | null> {
         url: `${getBaseUrl()}${organizationRoutes(source.organizationId).meeting(source.id)}`,
       },
       {
+        organizationId: source.organizationId,
+        payer: billing.attribution,
         signal,
-        onUsage: (call, response) => recordSummaryUsage(billing, source, call, response),
+        onUsage: (call, response, isBYOK) =>
+          recordSummaryUsage(billing, source, call, response, isBYOK),
       }
     )
   } catch (error) {
@@ -83,7 +88,7 @@ export async function summarizeMeeting(
   } catch (error) {
     const reason = failureOf(error)
     logger.warn('Meeting summary failed', { meetingId, reason, error: getErrorMessage(error) })
-    if (!lastAttempt && reason !== 'usage_limit') throw error
+    if (!lastAttempt && !FINAL_FAILURES.has(reason)) throw error
     await failSummary(request, reason)
   }
 }

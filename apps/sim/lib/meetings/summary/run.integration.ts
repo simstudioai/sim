@@ -131,7 +131,10 @@ vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
   checkAttributedUsageLimits: usage,
 }))
 vi.mock('@/providers', () => ({ executeProviderRequest: model }))
-vi.mock('@/lib/core/config/api-keys', () => ({ getRotatingApiKey: () => 'fixture-key' }))
+vi.mock('@/lib/core/config/api-keys', () => ({
+  getRotatingApiKey: () => 'fixture-key',
+  hasRotatingApiKey: () => true,
+}))
 vi.mock('@/lib/core/outbox/service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/outbox/service')>()
   return {
@@ -1096,6 +1099,14 @@ describe('a summary that fails', () => {
     }
     await task.run(payload, { ctx: { attempt: { number: maxAttempts } } })
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_failed' })
+  })
+
+  it('fails at once, without trying again, when the provider refuses its key', async () => {
+    const id = await stopped()
+    model.mockRejectedValueOnce(Object.assign(new Error('invalid x-api-key'), { status: 401 }))
+    await run(id)
+    expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_unavailable' })
+    expect(model).toHaveBeenCalledTimes(1)
   })
 
   it('fails when the model is down', async () => {

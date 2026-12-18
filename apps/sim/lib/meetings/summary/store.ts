@@ -37,6 +37,8 @@ export type SummaryFailure =
   | 'invalid_output'
   | 'timed_out'
   | 'model_failed'
+  /** The deployment's model has no credentials this organization may use, or they were refused. */
+  | 'model_unavailable'
   /** Sim's own doing, such as a read of the database that failed. */
   | 'internal'
   | 'never_finished'

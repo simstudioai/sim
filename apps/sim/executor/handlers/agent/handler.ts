@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isPlainRecord, isRecordLike, omit } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
@@ -144,6 +144,7 @@ import {
   canUseProviderLargeFilePath,
   getInlineHydrationMaxBytes,
 } from '@/providers/file-attachments.server'
+import { isProviderKeyRejection } from '@/providers/key-rejection'
 import {
   getModelSuccessor,
   isAutoModel,
@@ -400,20 +401,6 @@ function describeProviderTransportFailure(error: Error): string | null {
     return 'Unable to connect to server - DNS or connection issue'
   }
   return null
-}
-
-function hasKeyRejectionStatus(value: unknown): boolean {
-  const status = isRecordLike(value) ? value.status : undefined
-  return status === 401 || status === 402 || status === 403
-}
-
-/**
- * A provider's 401, 402 or 403, on the thrown value itself (which need not be an `Error`) or
- * anywhere in its cause chain, where adapters keep the SDK error.
- */
-function isProviderKeyRejection(error: unknown): boolean {
-  if (hasKeyRejectionStatus(error)) return true
-  return findCause(error, (link): link is Error => hasKeyRejectionStatus(link)) !== undefined
 }
 
 /**

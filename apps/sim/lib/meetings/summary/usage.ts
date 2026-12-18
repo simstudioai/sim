@@ -25,16 +25,18 @@ export async function openSummaryBilling({
 
 /**
  * Meters one model call, named by what it was for: the same call made again, because the run was
- * retried or replayed, is charged once. A failure here never costs the owner their summary.
+ * retried or replayed, is charged once. A call on the organization's own key is recorded but never
+ * charged. A failure here never costs the owner their summary.
  */
 export async function recordSummaryUsage(
   { attribution, included }: MeetingBilling,
   { request, transcript }: Pick<SummarySource, 'request' | 'transcript'>,
   call: string,
-  { model, cost, tokens }: ProviderResponse
+  { model, cost, tokens }: ProviderResponse,
+  isBYOK: boolean
 ): Promise<void> {
   const { meetingId, capture, endedAt } = request
-  const charge = included ? 0 : (cost?.total ?? 0)
+  const charge = included || isBYOK ? 0 : (cost?.total ?? 0)
   const reference = [
     'meeting-summary',
     meetingId,
@@ -49,7 +51,7 @@ export async function recordSummaryUsage(
       ...toBillingContext(attribution),
       entries: [
         {
-          category: included || charge > 0 ? 'model' : 'model_unbilled',
+          category: included || isBYOK || charge > 0 ? 'model' : 'model_unbilled',
           includedInPlan: included,
           source: 'meeting',
           description: model,
