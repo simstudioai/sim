@@ -4,15 +4,17 @@ import { workspaceEnvironment } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { formatQuotedNameList } from '@sim/utils/string'
 import { eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
   removeWorkspaceEnvironmentContract,
   upsertWorkspaceEnvironmentContract,
+  type WorkspaceEnvironmentConflict,
 } from '@/lib/api/contracts/environment'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
-import { encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
 import {
@@ -37,6 +39,7 @@ import {
 } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('WorkspaceEnvironmentAPI')
+const MAX_LISTED_NAMES = 3
 
 /**
  * Refuses when the caller's permission group withholds secrets, and `null` when
@@ -61,6 +64,39 @@ async function secretsCapabilityRefusal(
 ): Promise<NextResponse | null> {
   const withheld = await isWorkspaceCapabilityWithheld(userId, workspaceId, 'secrets.manage')
   return withheld ? capabilityRefusalResponse('secrets.manage') : null
+}
+
+/**
+ * The `expectUnset` names that already store a different value than the one being saved. The same
+ * value means a retry of a save that landed without the caller hearing back, which replaces nothing.
+ */
+async function getAlreadySetKeys(
+  existing: Record<string, string>,
+  variables: Record<string, string>,
+  expectUnset: readonly string[] = []
+): Promise<string[]> {
+  const expected = new Set(expectUnset)
+  const alreadySet: string[] = []
+  for (const [key, value] of Object.entries(variables)) {
+    if (!expected.has(key) || !Object.hasOwn(existing, key)) continue
+    const stored = await decryptSecret(existing[key]).catch(() => null)
+    if (stored?.decrypted !== value) alreadySet.push(key)
+  }
+  return alreadySet
+}
+
+function alreadySetResponse(alreadySet: string[]): NextResponse<WorkspaceEnvironmentConflict> {
+  const names = formatQuotedNameList(alreadySet, MAX_LISTED_NAMES)
+  return NextResponse.json(
+    {
+      error:
+        alreadySet.length === 1
+          ? `${names} already has a value that this page did not show. Save again to replace it. Anyone who can see its value will see what you save.`
+          : `${names} already have values that this page did not show. Save again to replace them. Anyone who can see their values will see what you save.`,
+      alreadySet,
+    },
+    { status: 409 }
+  )
 }
 
 /**
@@ -213,7 +249,8 @@ export const GET = withRouteHandler(
  * needs some workspace permission, editing an existing secret requires
  * credential-admin on that key or workspace admin (the only option for a legacy
  * key with no credential), and adding a brand-new key requires workspace
- * write/admin.
+ * write/admin. Refused as a whole when a name in `expectUnset`
+ * already has a different value.
  */
 export const PUT = withRouteHandler(
   async (request: NextRequest, context: { params: Promise<{ id: string }> }) => {
@@ -230,7 +267,7 @@ export const PUT = withRouteHandler(
 
       const parsed = await parseRequest(upsertWorkspaceEnvironmentContract, request, context)
       if (!parsed.success) return parsed.response
-      const { variables } = parsed.data.body
+      const { variables, expectUnset } = parsed.data.body
 
       const permission = await getUserEntityPermissions(userId, 'workspace', workspaceId)
       if (!permission) {
@@ -306,6 +343,9 @@ export const PUT = withRouteHandler(
           string,
           string
         >
+        const alreadySet = await getAlreadySetKeys(existing, variables, expectUnset)
+        if (alreadySet.length > 0) return { alreadySet }
+
         const mergedVars = { ...existing, ...encryptedIncoming }
 
         await tx
@@ -349,6 +389,15 @@ export const PUT = withRouteHandler(
           { error: 'You must be an admin of these secrets to edit them' },
           { status: 403 }
         )
+      }
+      if (saved.alreadySet) {
+        logger.warn('Workspace env update refused', {
+          workspaceId,
+          userId,
+          reason: 'already-set',
+          keys: saved.alreadySet,
+        })
+        return alreadySetResponse(saved.alreadySet)
       }
       const { merged } = saved
 

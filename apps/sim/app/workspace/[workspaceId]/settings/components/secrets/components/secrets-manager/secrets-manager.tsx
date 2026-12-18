@@ -69,10 +69,12 @@ export function SecretsManager() {
           }
         },
       }}
-      save={async ({ upsert, remove }) => {
+      save={async ({ upsert, remove }, expectUnset, onUpserted) => {
         try {
-          if (Object.keys(upsert).length)
-            await upsertWorkspace.mutateAsync({ workspaceId, variables: upsert })
+          if (Object.keys(upsert).length) {
+            await upsertWorkspace.mutateAsync({ workspaceId, variables: upsert, expectUnset })
+            onUpserted()
+          }
           if (remove.length) await removeWorkspace.mutateAsync({ workspaceId, keys: remove })
         } finally {
           void queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() })
