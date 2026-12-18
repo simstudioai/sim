@@ -9,6 +9,7 @@ const AUDIO_MIME_TYPES: Readonly<Record<string, string>> = {
   mulaw: 'audio/basic',
   alaw: 'audio/basic',
   ogg: 'audio/ogg',
+  oggopus: 'audio/ogg',
 }
 
 const AUDIO_FILE_EXTENSIONS: Readonly<Record<string, string>> = {
@@ -22,6 +23,7 @@ const AUDIO_FILE_EXTENSIONS: Readonly<Record<string, string>> = {
   mulaw: 'wav',
   alaw: 'wav',
   ogg: 'ogg',
+  oggopus: 'ogg',
 }
 
 export function getTtsFileExtension(format: string): string {
