@@ -2,7 +2,7 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
@@ -87,16 +87,27 @@ function lookUp(id: string, credential = 'credential-1', signal?: AbortSignal) {
   })
 }
 
+/** Lets the batch window pass, then settles `pending`. */
+async function afterBatchWindow<T>(pending: Promise<T>): Promise<T> {
+  await vi.advanceTimersByTimeAsync(50)
+  return pending
+}
+
 describe('batched detail lookups', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     mockRequestJson.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('sends concurrent lookups for many ids as one request and answers each with its own id', async () => {
     answerWithCredentialLabels()
     const ids = ['file-a', 'file-b', 'file-c', 'file-b']
 
-    const results = await Promise.all(ids.map((id) => lookUp(id)))
+    const results = await afterBatchWindow(Promise.all(ids.map((id) => lookUp(id))))
 
     expect(mockRequestJson).toHaveBeenCalledOnce()
     expect(requestBodies()[0].request).toEqual({
@@ -114,10 +125,9 @@ describe('batched detail lookups', () => {
   it('never shares a request between lookups with different credentials', async () => {
     answerWithCredentialLabels()
 
-    const [first, second] = await Promise.all([
-      lookUp('file-a', 'credential-1'),
-      lookUp('file-a', 'credential-2'),
-    ])
+    const [first, second] = await afterBatchWindow(
+      Promise.all([lookUp('file-a', 'credential-1'), lookUp('file-a', 'credential-2')])
+    )
 
     expect(mockRequestJson).toHaveBeenCalledTimes(2)
     expect(first).toEqual({
@@ -134,7 +144,7 @@ describe('batched detail lookups', () => {
     answerWithCredentialLabels()
     const ids = Array.from({ length: MAX_SELECTOR_DETAIL_IDS + 3 }, (_, index) => `file-${index}`)
 
-    await Promise.all(ids.map((id) => lookUp(id)))
+    await afterBatchWindow(Promise.all(ids.map((id) => lookUp(id))))
 
     expect(
       requestBodies().map((body) => (body.request.kind === 'details' ? body.request.ids.length : 1))
@@ -145,7 +155,7 @@ describe('batched detail lookups', () => {
     answerWithCredentialLabels()
     const longId = 'x'.repeat(2_000)
 
-    await Promise.all([lookUp('file-a'), lookUp('file-b'), lookUp(longId)])
+    await afterBatchWindow(Promise.all([lookUp('file-a'), lookUp('file-b'), lookUp(longId)]))
 
     expect(requestBodies().map((body) => body.request)).toEqual(
       expect.arrayContaining([
@@ -166,7 +176,9 @@ describe('batched detail lookups', () => {
       ],
     })
 
-    const results = await Promise.allSettled(['file-a', 'file-b', 'file-c'].map((id) => lookUp(id)))
+    const results = await afterBatchWindow(
+      Promise.allSettled(['file-a', 'file-b', 'file-c'].map((id) => lookUp(id)))
+    )
 
     expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected', 'fulfilled'])
     expect(results[2]).toEqual({ status: 'fulfilled', value: { kind: 'detail', item: null } })
@@ -187,7 +199,8 @@ describe('batched detail lookups', () => {
       lookUp('file-a', 'credential-1', first.signal),
       lookUp('file-b', 'credential-1', second.signal),
     ]
-    await vi.waitFor(() => expect(requestSignal).toBeDefined())
+    await vi.advanceTimersByTimeAsync(50)
+    expect(requestSignal).toBeDefined()
 
     first.abort()
     await expect(lookups[0]).rejects.toBe(first.signal.reason)

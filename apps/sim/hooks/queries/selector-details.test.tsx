@@ -69,7 +69,13 @@ function context(oauthCredential: string) {
   return { workflowId: 'workflow-1', workspaceId: 'workspace-1', oauthCredential }
 }
 
+/** Runs timers past the batch window and lets the queries settle. */
+function settle() {
+  return act(() => vi.advanceTimersByTimeAsync(50))
+}
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
   mockRequestJson.mockReset()
 })
 
@@ -95,7 +101,8 @@ describe('selector detail hydration', () => {
       })
     )
 
-    await act(() => vi.waitFor(() => expect(hook.result().data).toHaveLength(ids.length)))
+    await settle()
+    expect(hook.result().data).toHaveLength(ids.length)
     expect(mockRequestJson).toHaveBeenCalledOnce()
     expect(requestBodies()[0].request).toEqual({ kind: 'details', ids })
   })
@@ -116,12 +123,9 @@ describe('selector detail hydration', () => {
       }),
     }))
 
-    await act(() =>
-      vi.waitFor(() => {
-        expect(hook.result().canvas.data?.label).toBe('credential-1:file-a')
-        expect(hook.result().editor.data).toHaveLength(2)
-      })
-    )
+    await settle()
+    expect(hook.result().canvas.data?.label).toBe('credential-1:file-a')
+    expect(hook.result().editor.data).toHaveLength(2)
     expect(mockRequestJson).toHaveBeenCalledOnce()
   })
 
@@ -135,19 +139,17 @@ describe('selector detail hydration', () => {
         surfaceId: 'block-1:file',
       })
     )
-    await act(() => vi.waitFor(() => expect(hook.result().data).toHaveLength(2)))
+    await settle()
+    expect(hook.result().data).toHaveLength(2)
 
     credential = 'credential-2'
     hook.rerender()
 
-    await act(() =>
-      vi.waitFor(() =>
-        expect(hook.result().data.map((option) => option.label)).toEqual([
-          'credential-2:file-a',
-          'credential-2:file-b',
-        ])
-      )
-    )
+    await settle()
+    expect(hook.result().data.map((option) => option.label)).toEqual([
+      'credential-2:file-a',
+      'credential-2:file-b',
+    ])
     expect(requestBodies().map((body) => body.context.oauthCredential)).toEqual([
       'credential-1',
       'credential-2',
@@ -155,7 +157,6 @@ describe('selector detail hydration', () => {
   })
 
   it('retries the ids of a failed batch together as one batch', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     mockRequestJson.mockRejectedValueOnce(
       new ApiClientError({ message: 'Options unavailable', status: 502, body: {} })
     )
@@ -179,7 +180,6 @@ describe('selector detail hydration', () => {
   })
 
   it('waits out a rate limit on one id of a batch while the others resolve', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     mockRequestJson.mockResolvedValueOnce({
       kind: 'details',
       results: [
@@ -207,7 +207,6 @@ describe('selector detail hydration', () => {
   })
 
   it('waits out a rate limit until the bucket refills instead of retrying a second later', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const refillInMs = 30_000
     mockRequestJson.mockRejectedValueOnce(
       new ApiClientError({
