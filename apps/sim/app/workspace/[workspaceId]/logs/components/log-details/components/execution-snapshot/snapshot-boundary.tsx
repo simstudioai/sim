@@ -51,12 +51,16 @@ export function SnapshotModalFallback({ isOpen, onClose }: SnapshotModalFallback
   )
 }
 
+interface SnapshotLoadFailureProps {
+  error: Error
+}
+
 /**
  * Hands a failed read the snapshot depends on to the {@link SnapshotBoundary} above it, which
  * logs that read's own error and closes the open snapshot with the same toast as any other
  * snapshot load failure.
  */
-export function SnapshotLoadFailure({ error }: { error: Error }): never {
+export function SnapshotLoadFailure({ error }: SnapshotLoadFailureProps): never {
   throw error
 }
 
