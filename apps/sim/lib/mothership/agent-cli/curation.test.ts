@@ -112,6 +112,22 @@ describe('curateBlockDetail', () => {
     }
   )
 
+  it('publishes the Evaluator metric types to the mothership without changing v2', async () => {
+    const original = {
+      ...blockDetail(),
+      id: 'evaluator',
+      inputSchema: [{ id: 'metrics', type: 'eval-input' }],
+    }
+    const result = await curateBlockDetail(ok(JSON.stringify(original)), viewer)
+    const detail = mothershipBlockDetailSchema.parse(JSON.parse(result.stdout))
+    const types = (detail.inputSchema[0]?.valueSchema?.items as { anyOf: unknown[] }).anyOf.map(
+      (metric) => (metric as { properties: { type?: { const: string } } }).properties.type?.const
+    )
+
+    expect(types).toEqual(['score', 'passfail', 'label', undefined])
+    expect(v2BlockDetailSchema.parse(detail).inputSchema[0]).not.toHaveProperty('valueSchema')
+  })
+
   it.each(['start_trigger', 'api_trigger', 'input_trigger', 'human_in_the_loop'])(
     'publishes the input editor value contract for %s without changing v2',
     async (id) => {

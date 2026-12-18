@@ -25,7 +25,7 @@ const LIMITS_BY_PROVIDER: Partial<Record<ProviderId, DecisionLimits>> = {
 
 const QUESTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 /** 1 to 128 characters: ordinary spaces inside only, and no control, format, or separator characters. */
-const OPTION_PATTERN = /^(?! )(?:[^\p{Cc}\p{Cf}\p{Z}]| ){1,128}(?<! )$/u
+export const OPTION_PATTERN = /^(?! )(?:[^\p{Cc}\p{Cf}\p{Z}]| ){1,128}(?<! )$/u
 
 function isBlank(content: EvaluationContent): boolean {
   return typeof content === 'string' && content.trim() === ''

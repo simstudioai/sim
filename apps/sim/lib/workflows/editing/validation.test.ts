@@ -69,6 +69,13 @@ const routerBlockConfig = {
   ],
 }
 
+const evaluatorBlockConfig = {
+  type: 'evaluator',
+  name: 'Evaluator',
+  outputs: {},
+  subBlocks: [{ id: 'metrics', type: 'eval-input' }],
+}
+
 const agentBlockConfig = {
   type: 'agent',
   name: 'Agent',
@@ -252,6 +259,7 @@ const blockConfigsByType: Record<string, unknown> = {
   slack: oauthBlockConfig,
   table: tableBlockConfig,
   router_v2: routerBlockConfig,
+  evaluator: evaluatorBlockConfig,
   agent: agentBlockConfig,
   pi: piBlockConfig,
   huggingface: huggingfaceBlockConfig,
@@ -548,6 +556,20 @@ describe('validateInputsForBlock', () => {
 
     expect(result.errors).toHaveLength(0)
     expect(result.validInputs.routes).toEqual(routes)
+  })
+
+  it('refuses a typed Evaluator metric that would hide an output, and keeps saved range metrics', () => {
+    const legacy = { id: 'm-1', name: 'cost', range: { min: 1, max: 5 } }
+    const typed = { name: 'Results', type: 'passfail' }
+
+    const refused = validateInputsForBlock('evaluator', { metrics: [legacy, typed] }, 'eval-1')
+    const kept = validateInputsForBlock('evaluator', { metrics: [legacy] }, 'eval-1')
+
+    expect(refused.errors[0]?.error).toContain(
+      'metrics[1]: This name is an Evaluator output; choose another metric name'
+    )
+    expect(kept.errors).toHaveLength(0)
+    expect(kept.validInputs.metrics).toEqual([legacy])
   })
 
   it('accepts a persisted branch key on condition and router rows', () => {

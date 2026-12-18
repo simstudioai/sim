@@ -1,142 +1,25 @@
-import { createLogger } from '@sim/logger'
 import { ChartBarIcon } from '@/components/icons'
 import { getModelFallbackSubBlock, MODEL_FALLBACK_INPUTS } from '@/blocks/model-fallbacks'
 import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
-import type { BlockConfig, ParamType } from '@/blocks/types'
+import type { BlockConfig } from '@/blocks/types'
 import {
   BEDROCK_SAVED_CREDENTIAL_INPUTS,
-  getModelOptionsWithAuto,
+  getDecisionModelOptions,
   getProviderCredentialSubBlocks,
   PROVIDER_CREDENTIAL_INPUTS,
   resolveModelProviderId,
 } from '@/blocks/utils'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { getEvaluationModels } from '@/providers/models'
 
-const logger = createLogger('EvaluatorBlock')
-
-interface Metric {
-  name: string
-  description: string
-  range: {
-    min: number
-    max: number
-  }
-}
-
-export const generateEvaluatorPrompt = (metrics: Metric[], content: string): string => {
-  // Filter out invalid/incomplete metrics first
-  const validMetrics = metrics.filter((m) => m?.name && m.range)
-
-  // Create a clear metrics description with name, range, and description
-  const metricsDescription = validMetrics
-    .map(
-      (metric) =>
-        `"${metric.name}" (${metric.range.min}-${metric.range.max}): ${metric.description || ''}` // Handle potentially missing description
-    )
-    .join('\n')
-
-  // Format the content properly - try to detect and format JSON
-  let formattedContent = content
-  try {
-    // If content looks like JSON (starts with { or [)
-    if (
-      typeof content === 'string' &&
-      (content.trim().startsWith('{') || content.trim().startsWith('['))
-    ) {
-      // Try to parse and pretty-print
-      const parsedContent = JSON.parse(content)
-      formattedContent = JSON.stringify(parsedContent, null, 2)
-    }
-    // If it's already an object (shouldn't happen here but just in case)
-    else if (typeof content === 'object') {
-      formattedContent = JSON.stringify(content, null, 2)
-    }
-  } catch (e) {
-    logger.warn('Warning: Content may not be valid JSON, using as-is', { e })
-    formattedContent = content
-  }
-
-  // Generate an example of the expected output format using only valid metrics
-  const exampleOutput = validMetrics.reduce(
-    (acc, metric) => {
-      // Ensure metric and name are valid before using them
-      if (metric?.name) {
-        acc[metric.name.toLowerCase()] = Math.floor((metric.range.min + metric.range.max) / 2) // Use middle of range as example
-      } else {
-        logger.warn('Skipping invalid metric during example generation:', metric)
-      }
-      return acc
-    },
-    {} as Record<string, number>
-  )
-
-  return `You are an objective evaluation agent. Analyze the content against the provided metrics and provide detailed scoring.
-
-Evaluation Instructions:
-- You MUST evaluate the content against each metric
-- For each metric, provide a numeric score within the specified range
-- Your response MUST be a valid JSON object with each metric name as a key and a numeric score as the value
-- IMPORTANT: Use lowercase versions of the metric names as keys in your JSON response
-- Follow the exact schema of the response format provided to you
-- Do not include explanations in the JSON - only numeric scores
-- Do not add any additional fields not specified in the schema
-- Do not include ANY text before or after the JSON object
-
-Metrics to evaluate:
-${metricsDescription}
-
-Content to evaluate:
-${formattedContent}
-
-Example of expected response format (with different scores):
-${JSON.stringify(exampleOutput, null, 2)}
-
-Remember: Your response MUST be a valid JSON object containing only the lowercase metric names as keys with their numeric scores as values. No text explanations.`
-}
-
-// Simplified response format generator that matches the agent block schema structure
-const generateResponseFormat = (metrics: Metric[]) => {
-  // Filter out invalid/incomplete metrics first
-  const validMetrics = metrics.filter((m) => m?.name)
-
-  // Create properties for each metric
-  const properties: Record<string, any> = {}
-
-  // Add each metric as a property
-  validMetrics.forEach((metric) => {
-    // We've already filtered, but double-check just in case
-    if (metric?.name) {
-      properties[metric.name.toLowerCase()] = {
-        type: 'number',
-        description: `${metric.description || ''} (Score between ${metric.range?.min ?? 0}-${metric.range?.max ?? 'N/A'})`, // Safely access range
-      }
-    } else {
-      logger.warn('Skipping invalid metric during response format property generation:', metric)
-    }
-  })
-
-  // Return a proper JSON Schema format
-  return {
-    name: 'evaluation_response',
-    schema: {
-      type: 'object',
-      properties,
-      // Use only valid, lowercase metric names for the required array
-      required: validMetrics
-        .filter((metric) => metric?.name)
-        .map((metric) => metric.name.toLowerCase()),
-      additionalProperties: false,
-    },
-    strict: true,
-  }
-}
+const EVALUATION_MODELS = getEvaluationModels()
 
 export const EvaluatorBlock: BlockConfig = {
   type: 'evaluator',
   name: 'Evaluator',
   description: 'Evaluate content',
   longDescription:
-    'This is a core workflow block. Assess content quality using customizable evaluation metrics and scoring criteria. Create objective evaluation frameworks with numeric scoring to measure performance across multiple dimensions.',
+    'This is a core workflow block. Assess content against metrics you define: described score levels, pass/fail checks, or labels, each with an optional passing rule and an optional reference answer to compare against. Works with chat models and decision models.',
   docsLink: 'https://docs.sim.ai/workflows/blocks/evaluator',
   category: 'blocks',
   bgColor: '#4D5FFF',
@@ -165,67 +48,32 @@ export const EvaluatorBlock: BlockConfig = {
       required: true,
     },
     {
+      id: 'reference',
+      title: 'Reference',
+      type: 'long-input',
+      placeholder: 'Expected answer to compare the content against (optional)',
+    },
+    {
       id: 'model',
       title: 'Model',
       type: 'combobox',
       placeholder: 'Type or select a model...',
       required: true,
       defaultValue: DEFAULT_BLOCK_MODEL,
-      options: getModelOptionsWithAuto,
+      options: getDecisionModelOptions,
     },
     ...getProviderCredentialSubBlocks({ bedrockSavedCredential: true }),
-    getModelFallbackSubBlock(),
     {
-      id: 'temperature',
-      title: 'Temperature',
-      type: 'slider',
-      min: 0,
-      max: 2,
-      hidden: true,
+      id: 'reasons',
+      title: 'Reasons',
+      type: 'switch',
+      description: 'Return a one-sentence reason for each metric. Decision models give none.',
+      defaultValue: false,
+      condition: { field: 'model', value: EVALUATION_MODELS, not: true },
     },
     {
-      id: 'systemPrompt',
-      title: 'System Prompt',
-      type: 'code',
-      hidden: true,
-      value: (params: Record<string, any>) => {
-        try {
-          const metrics = params.metrics || []
-
-          // Process content safely
-          let processedContent = ''
-          if (typeof params.content === 'object') {
-            processedContent = JSON.stringify(params.content, null, 2)
-          } else {
-            processedContent = String(params.content || '')
-          }
-
-          // Generate prompt and response format directly
-          const promptText = generateEvaluatorPrompt(metrics, processedContent)
-          const responseFormatObj = generateResponseFormat(metrics)
-
-          // Create a clean, simple JSON object
-          const result = {
-            systemPrompt: promptText,
-            responseFormat: responseFormatObj,
-          }
-
-          return JSON.stringify(result)
-        } catch (e) {
-          logger.error('Error in systemPrompt value function:', { e })
-          // Return a minimal valid JSON as fallback
-          return JSON.stringify({
-            systemPrompt: 'Evaluate the content and return a JSON with metric scores.',
-            responseFormat: {
-              schema: {
-                type: 'object',
-                properties: {},
-                additionalProperties: true,
-              },
-            },
-          })
-        }
-      },
+      ...getModelFallbackSubBlock(),
+      condition: { field: 'model', value: EVALUATION_MODELS, not: true },
     },
   ],
   tools: {
@@ -236,8 +84,9 @@ export const EvaluatorBlock: BlockConfig = {
   },
   inputs: {
     metrics: {
-      type: 'json' as ParamType,
-      description: 'Evaluation metrics configuration',
+      type: 'json',
+      description:
+        'Metrics to evaluate. Give each a type: score (2–10 described levels), passfail, or label. Untyped metrics with a numeric range are the legacy form.',
       schema: {
         type: 'array',
         properties: {},
@@ -246,45 +95,72 @@ export const EvaluatorBlock: BlockConfig = {
           properties: {
             name: {
               type: 'string',
-              description: 'Name of the metric',
+              description:
+                'Output name, read at <evaluator.NAME_LOWERCASED>; not content, model, tokens, cost, passed or results',
             },
-            description: {
+            description: { type: 'string', description: 'What the metric measures' },
+            type: {
               type: 'string',
-              description: 'Description of what this metric measures',
+              enum: ['score', 'passfail', 'label'],
+              description: 'Omit only for a legacy range metric',
+            },
+            levels: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'score: 2–10 level descriptions, lowest first; the score is 1 to N',
+            },
+            minScore: { type: 'number', description: 'score: lowest level number that passes' },
+            minProbability: {
+              type: 'number',
+              description: 'passfail: probability of a pass needed to pass (default 0.5)',
+            },
+            labels: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'label: the labels the model picks one of',
+            },
+            passLabels: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'label: the labels that pass',
             },
             range: {
               type: 'object',
-              properties: {
-                min: {
-                  type: 'number',
-                  description: 'Minimum possible score',
-                },
-                max: {
-                  type: 'number',
-                  description: 'Maximum possible score',
-                },
-              },
-              required: ['min', 'max'],
+              properties: { min: { type: 'number' }, max: { type: 'number' } },
+              description: 'Legacy untyped metric: numeric score range',
             },
           },
-          required: ['name', 'description', 'range'],
+          required: ['name'],
         },
       },
     },
-    model: { type: 'string' as ParamType, description: 'AI model to use' },
+    content: { type: 'string', description: 'Content to evaluate' },
+    reference: {
+      type: 'string',
+      description: 'Expected answer the content is compared against',
+    },
+    model: { type: 'string', description: 'AI model to use' },
+    reasons: {
+      type: 'boolean',
+      description: 'Return a one-sentence reason per metric (chat models only)',
+    },
     ...PROVIDER_CREDENTIAL_INPUTS,
     ...BEDROCK_SAVED_CREDENTIAL_INPUTS,
     ...MODEL_FALLBACK_INPUTS,
-    temperature: {
-      type: 'number' as ParamType,
-      description: 'Response randomness level (low for consistent evaluation)',
-    },
-    content: { type: 'string' as ParamType, description: 'Content to evaluate' },
   },
   outputs: {
-    content: { type: 'string', description: 'Evaluation results' },
+    content: { type: 'string', description: 'The content that was evaluated' },
     model: { type: 'string', description: 'Model used' },
     tokens: { type: 'json', description: 'Token usage' },
     cost: { type: 'json', description: 'Cost information' },
-  } as any,
+    passed: {
+      type: 'boolean',
+      description: 'Whether every metric with a passing rule passed',
+    },
+    results: {
+      type: 'json',
+      description:
+        'Each metric by lowercased name: score, label, passed, confidence, probabilities, reason',
+    },
+  },
 }

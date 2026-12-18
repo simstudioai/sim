@@ -429,7 +429,7 @@ const ARRAY_WITH_ID_SUBBLOCK_TYPES = new Set([
   'variables', // table or variables-input: Rows/assignments with id
   'tagFilters', // knowledge-tag-filters: Filters with id, tagName, etc.
   'documentTags', // document-tag-entry: Tags with id, tagName, etc.
-  'metrics', // eval-input: Metrics with id, name, description, range
+  'metrics', // eval-input: Metrics with id, name, description, type and its fields
   'conditions', // condition-input: Condition branches with id, title, value
   'routes', // router-input: Router routes with id, title, value
 ])

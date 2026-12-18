@@ -978,13 +978,39 @@ export interface DocumentTag {
   [key: string]: JsonWithRefs
 }
 
-/** One `eval-input` metric. */
-export interface EvalMetric {
+/**
+ * One `eval-input` metric, read at `<evaluator.NAME_LOWERCASED>` and `results.NAME_LOWERCASED`.
+ * The name must not be an Evaluator output (`content`, `model`, `tokens`, `cost`, `passed`,
+ * `results`) or repeat another metric's name in any case. An untyped metric with a `range` is the
+ * legacy form; give new metrics a `type`.
+ */
+export type EvalMetric = {
   name: string
+  /** What the metric measures; the model reads it as the question. */
   description?: string
-  range?: { min: number; max: number }
   [key: string]: JsonWithRefs | undefined
-}
+} & (
+  | {
+      type: 'score'
+      /** 2–10 level descriptions, lowest first. The score is the level number, 1 to N. */
+      levels: string[]
+      /** Lowest level number that passes. */
+      minScore?: number
+    }
+  | {
+      type: 'passfail'
+      /** Probability of a pass needed to pass, from 0 to 1 (default 0.5). */
+      minProbability?: number
+    }
+  | {
+      type: 'label'
+      /** The labels the model picks one of (2–255, unique). */
+      labels: string[]
+      /** Labels that pass. */
+      passLabels?: string[]
+    }
+  | { type?: undefined; range?: { min: number; max: number } }
+)
 
 /** One `model-fallback-list` entry. */
 export interface ModelFallback {
