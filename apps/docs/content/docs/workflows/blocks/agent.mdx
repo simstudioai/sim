@@ -116,11 +116,23 @@ All of these models take the same questions and return the same fields, so you c
 
 Gemini and OpenAI need at least two options in a Choice question. Gemini question IDs can use only letters, numbers, underscores, and hyphens, up to 64 characters, and its Choice options can have at most 128 characters. OpenAI can decline a single question: that answer has `type` set to `refusal` and no other fields, and the other questions are still answered.
 
-A decision model evaluates the supplied state in one request. Files and images are not supported. Chat messages, files, tools, skills, conversation memory, response-format schemas, and chat model fallbacks are hidden for these models. Saved settings return when you switch back to a chat model. For each provider's own guidance, see [TypeSafe](https://docs.typesafe.ai/models), [Google](https://ai.google.dev/gemini-api/docs/decisions), and [OpenAI](https://developers.openai.com/api/docs/guides/decisions).
+A decision model evaluates the supplied state in one request. Chat messages, tools, skills, conversation memory, response-format schemas, and chat model fallbacks are hidden for these models. Saved settings return when you switch back to a chat model. For each provider's own guidance, see [TypeSafe](https://docs.typesafe.ai/models), [Google](https://ai.google.dev/gemini-api/docs/decisions), and [OpenAI](https://developers.openai.com/api/docs/guides/decisions).
+
+Some decision models also evaluate files, such as a receipt or a photo of a damaged parcel, alongside the State. Attach them in **Files**, which is hidden for decision models that read none; describe the files in State and refer to them in your questions.
+
+| Model | Reads |
+| --- | --- |
+| `gemini-decision-2`, `vertex/gemini-decision-2` | Images (PNG, JPEG, GIF, WebP) and PDFs |
+| `gpt-6-luna-decisions` | Images (PNG, JPEG, GIF, WebP) |
+| `jev-latest` and other TypeSafe models | No files |
+
+For `gpt-6-luna-decisions`, send images without a transparent background, such as JPEGs: in our tests it misread text on transparent PNGs that Gemini Decision 2 read correctly.
+
+The files in one request can total 15 MB. Sim reads each file from its own storage and sends the bytes with the request, never a link. A file the model cannot read, a file that cannot be opened, or files over the limit stop the run with an error that names the file, rather than letting the model decide without it. While Gemini Decision 2 is in preview, Google makes no data residency commitment for it on the Gemini API or on Vertex AI, so do not send it files that must stay in one region.
 
 ### Files
 
-Files for the model to read: images for a vision-capable model, or documents for text. Upload them on the block, or pass a file from an earlier block, such as an upload trigger or a file-producing integration, with a connection tag.
+Files for the model to read: images for a vision-capable model, or documents for text. Upload them on the block, or pass a file from an earlier block, such as an upload trigger or a file-producing integration, with a connection tag. For decision models, see which files each one reads under [Decision models](#jev-evaluation-models).
 
 ### Tools
 

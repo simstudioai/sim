@@ -84,6 +84,25 @@ describe('TypeSafe provider', () => {
     }
   )
 
+  it('refuses files instead of sending a request without them', async () => {
+    const photo = {
+      id: 'photo',
+      name: 'photo.png',
+      url: '/files/photo.png',
+      size: 8,
+      type: 'image/png',
+      key: 'execution/photo.png',
+      base64: 'iVBORw0KGgo=',
+    }
+    await expect(
+      typesafeProvider.executeRequest({
+        ...REQUEST,
+        evaluation: { state: 'x', questions: QUESTIONS, files: [photo] },
+      })
+    ).rejects.toThrow(`can't read attached files such as "photo.png"`)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it.each(['42', 'false', 'null', { text: 'Refund required' }, ['first', { second: true }]])(
     'preserves native state %j',
     async (state) => {

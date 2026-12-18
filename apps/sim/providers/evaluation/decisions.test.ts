@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { UserFile } from '@/executor/types'
 import type { EvaluationQuestions } from '@/providers/evaluation/types'
 import { googleProvider } from '@/providers/google'
 import { openaiProvider } from '@/providers/openai'
 import type { ProviderRequest } from '@/providers/types'
+import { vertexDecisionsAdapter } from '@/providers/vertex/decisions'
 
 const QUESTIONS: EvaluationQuestions = {
   route: {
@@ -79,6 +81,15 @@ const VENDORS = [
 ]
 const fetchMock = vi.fn<typeof fetch>()
 
+const PNG_BYTES = 'iVBORw0KGgo='
+const PDF_BYTES = 'JVBERi0xLjQ='
+
+function storedFile(name: string, type: string, base64?: string): UserFile {
+  return { id: name, name, url: `/files/${name}`, size: 8, type, key: `execution/${name}`, base64 }
+}
+const PHOTO = storedFile('damage.png', 'image/png', PNG_BYTES)
+const RECEIPT = storedFile('receipt.pdf', 'application/pdf', PDF_BYTES)
+
 function evaluate(
   vendor: (typeof VENDORS)[number],
   evaluation: ProviderRequest['evaluation'] = { state: { order: 12 }, questions: QUESTIONS }
@@ -150,6 +161,116 @@ describe('Gemini and OpenAI decisions', () => {
         },
       ],
     })
+  })
+
+  it('sends Gemini images and PDFs as content blocks after the state', async () => {
+    fetchMock.mockResolvedValue(Response.json(GEMINI_RESPONSE))
+    await evaluate(VENDORS[0], {
+      state: { order: 12 },
+      questions: QUESTIONS,
+      files: [PHOTO, RECEIPT],
+    })
+    expect(sentBody().input).toEqual([
+      { type: 'text', text: '{"order":12}' },
+      { type: 'image', data: PNG_BYTES, mime_type: 'image/png' },
+      { type: 'document', data: PDF_BYTES, mime_type: 'application/pdf' },
+    ])
+  })
+
+  it('sends Vertex AI the same content blocks under its bare model name', () => {
+    const body = vertexDecisionsAdapter('acme', 'us').buildBody({
+      model: 'vertex/gemini-decision-2',
+      state: 'Delivered parcel',
+      questions: { damaged: { type: 'noul', instructions: 'Is the parcel damaged?' } },
+      media: [{ type: 'image', mimeType: 'image/png', data: PNG_BYTES }],
+    })
+    expect(body).toMatchObject({
+      model: 'gemini-decision-2',
+      input: [
+        { type: 'text', text: 'Delivered parcel' },
+        { type: 'image', data: PNG_BYTES, mime_type: 'image/png' },
+      ],
+    })
+  })
+
+  it('sends OpenAI an image as a data URL in a user message after the state', async () => {
+    fetchMock.mockResolvedValue(Response.json(OPENAI_RESPONSE))
+    await evaluate(VENDORS[1], { state: { order: 12 }, questions: QUESTIONS, files: [PHOTO] })
+    expect(sentBody().input).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'input_text', text: '{"order":12}' },
+          { type: 'input_image', image_url: `data:image/png;base64,${PNG_BYTES}` },
+        ],
+      },
+    ])
+  })
+
+  it.each([
+    { vendor: VENDORS[1], file: RECEIPT, message: "can't read document files" },
+    {
+      vendor: VENDORS[0],
+      file: storedFile('notes.txt', 'text/plain', 'bm90ZXM='),
+      message: 'PDF documents only',
+    },
+    {
+      vendor: VENDORS[0],
+      file: storedFile('call.mp3', 'audio/mpeg', 'SUQz'),
+      message: "can't read audio files",
+    },
+  ])('$vendor.model refuses $file.name before sending it', async ({ vendor, file, message }) => {
+    await expect(
+      evaluate(vendor, { state: 'x', questions: QUESTIONS, files: [file] })
+    ).rejects.toThrow(message)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each(VENDORS)('never sends $model a file name, only its bytes and type', async (vendor) => {
+    fetchMock.mockResolvedValue(Response.json(vendor.response))
+    const named = storedFile('private-secret-value.png', 'image/png', PNG_BYTES)
+    await evaluate(vendor, { state: 'x', questions: QUESTIONS, files: [named] })
+    expect(JSON.stringify(sentBody())).not.toContain('private-secret-value')
+  })
+
+  it('sends only bytes from storage, never a URL a file carries', async () => {
+    const linked = {
+      ...storedFile('photo.png', 'image/png'),
+      remoteUrl: 'https://example.com/p.png',
+    }
+    await expect(
+      evaluate(VENDORS[0], { state: 'x', questions: QUESTIONS, files: [linked] })
+    ).rejects.toThrow('could not be read')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('names each size when the files pass the per-request limit', async () => {
+    const large = Buffer.alloc(8 * 1024 * 1024)
+    Buffer.from(PNG_BYTES, 'base64').copy(large)
+    const big = (name: string) => storedFile(name, 'image/png', large.toString('base64'))
+    await expect(
+      evaluate(VENDORS[0], {
+        state: 'x',
+        questions: QUESTIONS,
+        files: [big('a.png'), big('b.png')],
+      })
+    ).rejects.toThrow('total 16MB ("a.png" 8MB, "b.png" 8MB), over the 15MB limit')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('allows file bytes on top of the 10 MiB limit for the rest of the request', async () => {
+    fetchMock.mockResolvedValue(Response.json(GEMINI_RESPONSE))
+    const photo = Buffer.alloc(9 * 1024 * 1024)
+    Buffer.from(PNG_BYTES, 'base64').copy(photo)
+    const file = storedFile('photo.png', 'image/png', photo.toString('base64'))
+    await evaluate(VENDORS[0], { state: 'x', questions: QUESTIONS, files: [file] })
+    expect(fetchMock).toHaveBeenCalledOnce()
+
+    const state = 'x'.repeat(10 * 1024 * 1024)
+    await expect(evaluate(VENDORS[0], { state, questions: QUESTIONS })).rejects.toThrow(
+      'exceeds the size'
+    )
+    expect(fetchMock).toHaveBeenCalledOnce()
   })
 
   it('keeps the other answers when OpenAI declines one question', async () => {

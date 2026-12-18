@@ -58,9 +58,19 @@ export interface RefusedAnswer {
 export type EvaluationQuestions = Record<string, EvaluationQuestion>
 export type EvaluationAnswers = Record<string, EvaluationAnswer | RefusedAnswer>
 
+/** A file's bytes, read from Sim storage, that a decision model evaluates beside the state. */
+export interface EvaluationMedia {
+  type: 'image' | 'document'
+  mimeType: string
+  /** Base64 bytes. */
+  data: string
+}
+
 /** A parsed evaluation, ready for a vendor adapter to translate. */
 export interface EvaluationCall {
   model: string
   state: EvaluationContent
   questions: EvaluationQuestions
+  /** Empty unless the model reads files. */
+  media: EvaluationMedia[]
 }

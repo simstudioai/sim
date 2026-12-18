@@ -129,10 +129,24 @@ export const openaiDecisionsAdapter: EvaluationAdapter = {
   headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
   buildBody: (call) => {
     assertDecisionLimits(call, OPENAI_DECISION_LIMITS)
-    const { model, state, questions } = call
+    const { model, state, questions, media } = call
     return {
       model: model.replace(DECISIONS_SUFFIX, ''),
-      input: toEvaluationText(state),
+      input:
+        media.length === 0
+          ? toEvaluationText(state)
+          : [
+              {
+                role: 'user',
+                content: [
+                  { type: 'input_text', text: toEvaluationText(state) },
+                  ...media.map(({ mimeType, data }) => ({
+                    type: 'input_image',
+                    image_url: `data:${mimeType};base64,${data}`,
+                  })),
+                ],
+              },
+            ],
       questions: Object.entries(questions).map(([id, question]) => toOpenAIQuestion(id, question)),
     }
   },
