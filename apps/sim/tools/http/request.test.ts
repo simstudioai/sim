@@ -473,6 +473,7 @@ describe('HTTP Request Tool - form data', () => {
     ['encoded text', 'grant_type=client_credentials'],
     ['JSON text of a string', '"grant_type"'],
     ['a list that is not table rows', [{ grant_type: 'client_credentials' }]],
+    ['a list holding null', [null]],
   ])('refuses formData given as %s, pointing to body instead', (_label, formData) => {
     expect(() => send({ formData: formData as RequestParams['formData'] })).toThrow(
       /formData must be an object.*put it in body/
@@ -504,7 +505,7 @@ describe('HTTP Request Tool - form data', () => {
 
   it('still encodes a form body array that is not table rows by its indexes', () => {
     const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
-    expect(send({ headers, body: ['a', 'b'] }).body).toBe('0=a&1=b')
+    expect(send({ headers, body: ['a', null, 'b'] }).body).toBe('0=a&2=b')
   })
 
   it('sends a form body that is already encoded unchanged', () => {
