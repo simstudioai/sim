@@ -64,6 +64,43 @@ function decodeUnsupportedText(bytes: Uint8Array): string {
     : new TextDecoder('windows-1252').decode(bytes)
 }
 
+/** Bytes read from the start of a file to tell whether it is text. */
+export const TEXT_SAMPLE_BYTES = 8192
+
+/**
+ * Whether a file's first bytes are text, by the rule git uses: binary data almost always holds a NUL
+ * byte within its first 8 KB, and text never does unless it is UTF-16, which starts with its byte
+ * order mark. Text in a legacy encoding counts, since {@link readFileText} shows it legibly; UTF-16
+ * without a mark does not, since it cannot be decoded for display.
+ */
+export function isTextSample(sample: Uint8Array): boolean {
+  if ((sample[0] === 0xff && sample[1] === 0xfe) || (sample[0] === 0xfe && sample[1] === 0xff)) {
+    return true
+  }
+  return !sample.includes(0)
+}
+
+/** Reads at most `limit` bytes from the start of a response body and cancels the rest. */
+export async function readResponseSample(response: Response, limit: number): Promise<Uint8Array> {
+  if (!response.body) return new Uint8Array()
+  const reader = response.body.getReader()
+  const sample = new Uint8Array(limit)
+  let length = 0
+  try {
+    while (length < limit) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const take = Math.min(value.byteLength, limit - length)
+      sample.set(value.subarray(0, take), length)
+      length += take
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+  return sample.subarray(0, length)
+}
+
 /** Bounds decoded text; Content-Length measures wire bytes for encoded responses. */
 export async function readFileText(response: Response): Promise<FileText> {
   if (

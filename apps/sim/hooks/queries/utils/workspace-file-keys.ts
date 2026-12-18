@@ -173,7 +173,7 @@ export const workspaceFilesKeys = {
   content: (
     workspaceId: string,
     fileId: string,
-    mode: 'text' | 'raw' | 'binary' = 'text',
+    mode: 'text' | 'raw' | 'binary' | 'sample' = 'text',
     storageKey?: string
   ) =>
     [

@@ -5,7 +5,10 @@ import { Music } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
-import { TEXT_PREVIEW_SIZE_MESSAGE } from '@/lib/uploads/client/text-content'
+import {
+  MAX_TEXT_PREVIEW_BYTES,
+  TEXT_PREVIEW_SIZE_MESSAGE,
+} from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { resolveMediaMimeType } from '@/lib/uploads/utils/file'
 import {
@@ -20,6 +23,7 @@ import { useStoredBytesProbe } from '@/app/workspace/[workspaceId]/files/compone
 import {
   useWorkspaceFileBinary,
   useWorkspaceFileContent,
+  useWorkspaceFileIsText,
   useWorkspaceImageDimensionsAdapter,
 } from '@/hooks/queries/workspace-files'
 import {
@@ -280,8 +284,35 @@ function FileViewerContent({
     return <XlsxPreview key={file.id} file={file} workspaceId={workspaceId} />
   }
 
-  return <UnsupportedPreview name={file.name} />
+  return <UnknownTypePreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
 }
+
+/**
+ * A file of no type the viewer knows. Subtitles, logs, scripts and data files often arrive with
+ * no text type, so one whose first bytes are text shows as read-only text; it stays read-only
+ * because nothing says how the file may be written. Anything else offers a download.
+ */
+const UnknownTypePreview = memo(function UnknownTypePreview({
+  file,
+  workspaceId,
+  autoFocus,
+}: {
+  file: WorkspaceFileRecord
+  workspaceId: string
+  autoFocus?: boolean
+}) {
+  const isText = useWorkspaceFileIsText(workspaceId, file.id, file.key, {
+    enabled: file.size > 0 && file.size <= MAX_TEXT_PREVIEW_BYTES,
+  })
+
+  if (isText.isLoading) {
+    return <PreviewLoadingFrame className='min-h-0 flex-1' tone='surface' />
+  }
+  if (isText.data) {
+    return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
+  }
+  return <UnsupportedPreview name={file.name} />
+})
 
 /**
  * Read-only text/markdown/code preview. Renders rich types (markdown, csv, svg,
