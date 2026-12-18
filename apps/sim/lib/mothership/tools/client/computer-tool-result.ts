@@ -19,7 +19,10 @@ interface KnownTree {
   windowId: string
   /** The app's windows when shown, so a window, sheet or popover that opens or closes gets a whole tree. */
   windowIds: string[]
+  /** The rows the model was sent, as sent. */
   rows: Map<string, string>
+  /** Every shown node's whole row then, sent or left out for space, so an unchanged left-out row is not news. */
+  allRows: Map<string, string>
   changesSinceFull: number
 }
 
@@ -191,18 +194,31 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     ) || allWindows.some((window) => window.title.length > 256)
   const changes = base && changesSince(base, result, shown, rows)
   if (changes) {
+    /** Rows the model holds after this list; a parent it has never been sent is left out of a row. */
+    const sent = new Set([...base.rows.keys()].filter((id) => rows.has(id)))
+    for (const id of changes.ids) sent.add(id)
+    const render = (id: string) => {
+      const node = byId.get(id)
+      return node ? nodeRow(node, shownParent.get(id), state.windowId, sent) : ''
+    }
+    /** A row sent without its parent link is sent again once that parent is listed. */
+    const relinked = [...sent].filter(
+      (id) => !changes.ids.includes(id) && render(id) !== base.rows.get(id)
+    )
+    const listedIds = [...changes.ids, ...relinked]
+    const listed = listedIds.map(render)
     const changed = {
       ...model,
       treeFormat: `${model.treeFormat} Only rows added or changed since snapshot ${base.snapshotId} are listed: every other row of that snapshot is unchanged and keeps its elementId, and removedElementIds are no longer shown. Use get_app_state for the whole tree.`,
       changedSince: base.snapshotId,
-      accessibilityTree: changes.ids.map((id) => rows.get(id)).join('\n'),
+      accessibilityTree: listed.join('\n'),
       removedElementIds: changes.removed,
-      omittedNodeCount: 0,
+      omittedNodeCount: shown.length - sent.size,
     }
     if (jsonBytes(changed) + envelopeBytes <= MAX_STATE_BYTES) {
       const known = new Map(base.rows)
       for (const id of changes.removed) known.delete(id)
-      for (const id of changes.ids) known.set(id, rows.get(id) ?? '')
+      listedIds.forEach((id, index) => known.set(id, listed[index] ?? ''))
       return {
         ...changed,
         truncated:
@@ -220,6 +236,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
           windowId: state.windowId,
           windowIds: allWindows.map((window) => window.windowId),
           rows: known,
+          allRows: rows,
           changesSinceFull: base.changesSinceFull + 1,
         },
       }
@@ -317,6 +334,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
             nodeRow(node, shownParent.get(node.elementId), state.windowId, selected),
           ])
       ),
+      allRows: rows,
       changesSinceFull: 0,
     },
   }
@@ -343,7 +361,8 @@ function changesSince(
     base.windowIds.join() !== result.windows.map((window) => window.windowId).join()
   )
     return undefined
-  const ids = shown.map((node) => node.elementId).filter((id) => rows.get(id) !== base.rows.get(id))
+  /** Compared with every row then, so rows left out for space that did not change stay left out. */
+  const ids = shown.map((node) => node.elementId).filter((id) => rows.get(id) !== base.allRows.get(id))
   if (ids.length * 2 > shown.length) return undefined
   /** Gone or folded into a layout wrapper: either way the model should stop relying on its row. */
   const removed = [...base.rows.keys()].filter((id) => !rows.has(id))

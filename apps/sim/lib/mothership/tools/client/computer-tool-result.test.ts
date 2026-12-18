@@ -351,6 +351,19 @@ describe('change-only observations after an action', () => {
     expect(field(result, 'removedElementIds')).toEqual(['e5'])
   })
 
+  it('lists only what changed when the earlier whole tree left rows out for space', () => {
+    const many = Array.from({ length: 400 }, (_, index) => `Button number ${index} ${'x'.repeat(40)}`)
+    const first = computerToolResultForModel(buttons('m1', many)) as { omittedNodeCount: number }
+    expect(first.omittedNodeCount).toBeGreaterThan(0)
+    const result = computerToolResultForModel(
+      click(buttons('m2', ['Renamed', ...many.slice(1)])),
+      { ...stable, baseSnapshotId: 'm1' }
+    )
+    expect(field(result, 'changedSince')).toBe('m1')
+    expect(tree(result).split('\n')).toEqual(['e0 AXButton label="Renamed" actions=["AXPress"]'])
+    expect(field(result, 'omittedNodeCount')).toBe(first.omittedNodeCount)
+  })
+
   it('folds earlier change lists into what the next action is compared against', () => {
     computerToolResultForModel(buttons('d1', labels))
     const renamed = [...labels.slice(0, 5), 'Renamed']
