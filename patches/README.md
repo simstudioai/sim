@@ -115,6 +115,28 @@ this cannot be corrected after parsing.
 exercises the installed package. Remove this patch when an upstream release does both, and keep
 the test.
 
+# Word fields, title pages, header rows and VML shapes
+
+The same `docx-preview@0.4.1` patch fixes four parsing and rendering gaps that the viewer cannot
+correct from outside the package:
+
+- A `w:fldSimple` is a child of a paragraph, but the parser reads it only inside a run, so a
+  paragraph-level one (python-docx writes `PAGE` this way) is dropped with its result. The patch
+  parses it with its runs, and renders those runs. The viewer then replaces page-number fields.
+- A section with `w:titlePg` and no first-page header or footer falls back to the default one on
+  its first page. Word leaves that page without one, so the patch does too.
+- `w:tblHeader` without `w:val` is read as off. ECMA-376 makes an absent value on, so header rows
+  are found and the viewer repeats them on each page a table runs onto.
+- A VML shape is sized in the next animation frame from its bounding box. The viewer's layout
+  draft is off the page by then, so its box is empty, and a shape drawn above or left of its origin
+  gets a negative size, which the browser reports as an error. The patch skips shapes that are no
+  longer attached and sizes the rest no smaller than zero.
+
+The tests under "page numbers of a document" and "headers of a document", and "split a table
+between rows and repeat its header rows", in `render-docx.test.ts` exercise the first three. jsdom
+cannot lay out SVG, so the VML change is checked in a browser. Remove each change when an upstream
+release makes it, and keep the tests.
+
 # ECharts rich-text tooltip fonts
 
 `echarts@6.1.0` omits the configured font from its rich-text tooltip container

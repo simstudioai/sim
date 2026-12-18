@@ -1,7 +1,23 @@
 import { sanitizeRenderedHyperlinks, stripEmbeddedFrames } from '@/lib/core/security/url-safety'
-import type { DocxDocument } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-document'
+import {
+  type DocxDocument,
+  forEachDocxElement,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-document'
+import {
+  fillPageFields,
+  markPageFields,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-fields'
 import { substituteDocxFonts } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-fonts'
-import { paginateDocx } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-pagination'
+import {
+  DRAFT_CLASS_NAME,
+  measurePageStarts,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-layout'
+import {
+  describeBlockFlow,
+  hasRecordedPages,
+  paginateDocx,
+  startPagesAt,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-pagination'
 
 /** Every class docx-preview gives an element starts with `docx`. */
 const DOCUMENT_SELECTOR = /^[a-z]*\.docx/
@@ -41,16 +57,50 @@ function createBlobUrlScope() {
   }
 }
 
-/** Every page draws its header and footer again, so an image in them is read and held only once. */
-function reuseImages(doc: DocxDocument) {
-  const loadImage = doc.loadDocumentImage.bind(doc)
-  const images = new Map<string, Promise<string | null>>()
-  doc.loadDocumentImage = (id, part) => {
-    const key = `${(part ?? doc.documentPart).path}#${id}`
-    const image = images.get(key) ?? loadImage(id, part)
-    images.set(key, image)
-    return image
+/**
+ * Every page draws its header and footer again, and the layout pass draws the whole document once
+ * more, so each image and font of the archive is read and held only once.
+ */
+function reuseLoadedFiles(doc: DocxDocument) {
+  const loaded = new Map<string, Promise<string | null>>()
+  const reuse = (key: string, load: () => Promise<string | null>) => {
+    const file = loaded.get(key) ?? load()
+    loaded.set(key, file)
+    return file
   }
+  const loadImage = doc.loadDocumentImage.bind(doc)
+  const loadNumberingImage = doc.loadNumberingImage.bind(doc)
+  const loadFont = doc.loadFont.bind(doc)
+  doc.loadDocumentImage = (id, part) =>
+    reuse(`image:${(part ?? doc.documentPart).path}#${id}`, () => loadImage(id, part))
+  doc.loadNumberingImage = (id) => reuse(`numbering:${id}`, () => loadNumberingImage(id))
+  doc.loadFont = (id, key) => reuse(`font:${id}#${key}`, () => loadFont(id, key))
+}
+
+/**
+ * Word gives a paragraph or table that names no style the document's default one. docx-preview
+ * applies the default paragraph style to every paragraph but not to its text, which then takes the
+ * document's base font, and applies no table style at all.
+ */
+function applyDefaultStyles(doc: DocxDocument) {
+  const defaults = new Map<string, string>()
+  for (const style of doc.stylesPart?.styles ?? []) {
+    if (style.isDefault && style.target && style.id) defaults.set(style.target, style.id)
+  }
+  const paragraphStyle = defaults.get('p')
+  const tableStyle = defaults.get('table')
+  if (!paragraphStyle && !tableStyle) return
+  forEachDocxElement(doc, (element) => {
+    if (element.type === 'paragraph') element.styleName ??= paragraphStyle
+    else if (element.type === 'table') element.styleName ??= tableStyle
+  })
+}
+
+/** Links that could run script go, frames go, and styles stay inside the document. */
+function sanitize(content: DocumentFragment) {
+  sanitizeRenderedHyperlinks(content)
+  stripEmbeddedFrames(content)
+  scopeStyles(content)
 }
 
 /** Nested rules are refused because their selectors can lead out of the document again. */
@@ -84,10 +134,17 @@ function scopeStyles(content: DocumentFragment) {
  * caller attaches `content`, and by then its links are sanitized, its frames removed and its
  * styles limited to the document.
  *
+ * Only Word records where its pages start. For a document made any other way, a draft is first laid
+ * out, out of sight, in `layoutHost`, which should be where `content` will be shown so the text
+ * inherits the same styles, and each page ends where its body is full.
+ *
  * Attach in the same task the promise settles in: docx-preview sizes VML shapes in an
  * animation frame after rendering, which needs them in the page.
  */
-export async function renderDocx(data: ArrayBuffer): Promise<RenderedDocx> {
+export async function renderDocx(
+  data: ArrayBuffer,
+  layoutHost: HTMLElement
+): Promise<RenderedDocx> {
   const { parseAsync, renderDocument } = await import('docx-preview')
   const options = {
     inWrapper: true,
@@ -100,24 +157,40 @@ export async function renderDocx(data: ArrayBuffer): Promise<RenderedDocx> {
   const createBlobUrl = doc.blobToURL.bind(doc)
   const blobUrls = createBlobUrlScope()
   doc.blobToURL = (blob, path) => blobUrls.create(() => createBlobUrl(blob, path))
-  reuseImages(doc)
+  reuseLoadedFiles(doc)
+
+  const renderContent = async (overrides: Record<string, boolean | string>) => {
+    const content = document.createDocumentFragment()
+    content.append(...(await renderDocument(doc, { ...options, ...overrides })))
+    sanitize(content)
+    return content
+  }
 
   try {
     substituteDocxFonts(doc)
-    const pageSizes = paginateDocx(doc)
-    const content = document.createDocumentFragment()
-    content.append(
-      ...(await renderDocument(doc, { ...options, ignoreLastRenderedPageBreak: !pageSizes }))
-    )
-    sanitizeRenderedHyperlinks(content)
-    stripEmbeddedFrames(content)
-    scopeStyles(content)
+    applyDefaultStyles(doc)
+    const pageReferences = markPageFields(doc)
+    if (!hasRecordedPages(doc)) {
+      const flow = describeBlockFlow(doc)
+      /** One page per section, and every block whole, so each block of the body is one element. */
+      const draft = await renderContent({
+        className: DRAFT_CLASS_NAME,
+        breakPages: false,
+        ignoreLastRenderedPageBreak: true,
+        renderFootnotes: false,
+        renderEndnotes: false,
+      })
+      startPagesAt(doc, await measurePageStarts(draft, layoutHost, flow))
+    }
+    const layout = paginateDocx(doc)
+    const content = await renderContent({ ignoreLastRenderedPageBreak: !layout })
     const pages = Array.from(content.querySelectorAll<HTMLElement>('section.docx'))
     pages.forEach((page, index) => {
       page.dataset.page = String(index + 1)
-      const size = pageSizes?.[index]
+      const size = layout?.[index]?.size
       if (size) Object.assign(page.style, { width: size.width, minHeight: size.height })
     })
+    fillPageFields(pages, layout, pageReferences)
     return { content, pages, release: blobUrls.release }
   } catch (error) {
     blobUrls.release()

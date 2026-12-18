@@ -1,7 +1,31 @@
 diff --git a/dist/docx-preview.js b/dist/docx-preview.js
+index 99b83667b7cdd7b7e75e634b293b10e08302d550..c31265266fc2fe454d924ef5ce9c5874e6dd1ae5 100644
 --- a/dist/docx-preview.js
 +++ b/dist/docx-preview.js
-@@ -2574,9 +2574,9 @@
+@@ -1797,6 +1797,13 @@
+                     case "smartTag":
+                         result.children.push(this.parseSmartTag(el, result));
+                         break;
++                    case "fldSimple":
++                        result.children.push({
++                            type: DomType.SimpleField,
++                            instruction: globalXmlParser.attr(el, "instr"),
++                            children: this.parseParagraph(el).children
++                        });
++                        break;
+                     case "bookmarkStart":
+                         result.children.push(parseBookmarkStart(el, globalXmlParser));
+                         break;
+@@ -2284,7 +2291,7 @@
+                         row.className = values.classNameOfCnfStyle(c);
+                         break;
+                     case "tblHeader":
+-                        row.isHeader = globalXmlParser.boolAttr(c, "val");
++                        row.isHeader = globalXmlParser.boolAttr(c, "val", true);
+                         break;
+                     case "gridBefore":
+                         row.gridBefore = globalXmlParser.intAttr(c, "val");
+@@ -2574,9 +2581,9 @@
              if (after)
                  style["margin-bottom"] = after;
              if (line !== null) {
@@ -13,10 +37,70 @@ diff --git a/dist/docx-preview.js b/dist/docx-preview.js
                          break;
                      case "atLeast":
                          style["line-height"] = `calc(100% + ${line / 20}pt)`;
+@@ -3165,9 +3172,9 @@
+             if (!refs)
+                 return;
+             const evenAndOddHeaders = this.document.settingsPart?.settings?.evenAndOddHeaders ?? false;
+-            var ref = (props.titlePage && firstOfSection ? refs.find(x => x.type == "first") : null)
+-                ?? (page % 2 == 1 && evenAndOddHeaders ? refs.find(x => x.type == "even") : null)
+-                ?? refs.find(x => x.type == "default");
++            var ref = props.titlePage && firstOfSection ? refs.find(x => x.type == "first")
++                : (page % 2 == 1 && evenAndOddHeaders ? refs.find(x => x.type == "even") : null)
++                    ?? refs.find(x => x.type == "default");
+             var part = ref && this.document.findPartByRelId(ref.id, this.document.documentPart);
+             if (part) {
+                 this.currentPart = part;
+@@ -3424,6 +3431,8 @@ section.${c}>footer { z-index: 1; }
+                     return this.renderHyperlink(elem);
+                 case DomType.SmartTag:
+                     return this.renderSmartTag(elem);
++                case DomType.SimpleField:
++                    return this.renderElements(elem.children);
+                 case DomType.Drawing:
+                     return this.renderDrawing(elem);
+                 case DomType.Image:
+@@ -3752,9 +3761,11 @@ section.${c}>footer { z-index: 1; }
+             }
+             container.appendChild(result);
+             requestAnimationFrame(() => {
++                if (!container.isConnected)
++                    return;
+                 const bb = container.firstElementChild.getBBox();
+-                container.setAttribute("width", `${Math.ceil(bb.x + bb.width)}`);
+-                container.setAttribute("height", `${Math.ceil(bb.y + bb.height)}`);
++                container.setAttribute("width", `${Math.max(0, Math.ceil(bb.x + bb.width))}`);
++                container.setAttribute("height", `${Math.max(0, Math.ceil(bb.y + bb.height))}`);
+             });
+             return container;
+         }
 diff --git a/dist/docx-preview.mjs b/dist/docx-preview.mjs
+index febba6e335804b25c90670989d493061c6255aa5..d98be45ed9ec80128229b2f6bd4b745ab4d8cfbd 100644
 --- a/dist/docx-preview.mjs
 +++ b/dist/docx-preview.mjs
-@@ -2570,9 +2570,9 @@
+@@ -1793,6 +1793,13 @@ class DocumentParser {
+                 case "smartTag":
+                     result.children.push(this.parseSmartTag(el, result));
+                     break;
++                case "fldSimple":
++                    result.children.push({
++                        type: DomType.SimpleField,
++                        instruction: globalXmlParser.attr(el, "instr"),
++                        children: this.parseParagraph(el).children
++                    });
++                    break;
+                 case "bookmarkStart":
+                     result.children.push(parseBookmarkStart(el, globalXmlParser));
+                     break;
+@@ -2280,7 +2287,7 @@ class DocumentParser {
+                     row.className = values.classNameOfCnfStyle(c);
+                     break;
+                 case "tblHeader":
+-                    row.isHeader = globalXmlParser.boolAttr(c, "val");
++                    row.isHeader = globalXmlParser.boolAttr(c, "val", true);
+                     break;
+                 case "gridBefore":
+                     row.gridBefore = globalXmlParser.intAttr(c, "val");
+@@ -2570,9 +2577,9 @@ class DocumentParser {
          if (after)
              style["margin-bottom"] = after;
          if (line !== null) {
@@ -28,3 +112,39 @@ diff --git a/dist/docx-preview.mjs b/dist/docx-preview.mjs
                      break;
                  case "atLeast":
                      style["line-height"] = `calc(100% + ${line / 20}pt)`;
+@@ -3161,9 +3168,9 @@ class HtmlRenderer {
+         if (!refs)
+             return;
+         const evenAndOddHeaders = this.document.settingsPart?.settings?.evenAndOddHeaders ?? false;
+-        var ref = (props.titlePage && firstOfSection ? refs.find(x => x.type == "first") : null)
+-            ?? (page % 2 == 1 && evenAndOddHeaders ? refs.find(x => x.type == "even") : null)
+-            ?? refs.find(x => x.type == "default");
++        var ref = props.titlePage && firstOfSection ? refs.find(x => x.type == "first")
++            : (page % 2 == 1 && evenAndOddHeaders ? refs.find(x => x.type == "even") : null)
++                ?? refs.find(x => x.type == "default");
+         var part = ref && this.document.findPartByRelId(ref.id, this.document.documentPart);
+         if (part) {
+             this.currentPart = part;
+@@ -3420,6 +3427,8 @@ section.${c}>footer { z-index: 1; }
+                 return this.renderHyperlink(elem);
+             case DomType.SmartTag:
+                 return this.renderSmartTag(elem);
++            case DomType.SimpleField:
++                return this.renderElements(elem.children);
+             case DomType.Drawing:
+                 return this.renderDrawing(elem);
+             case DomType.Image:
+@@ -3748,9 +3757,11 @@ section.${c}>footer { z-index: 1; }
+         }
+         container.appendChild(result);
+         requestAnimationFrame(() => {
++            if (!container.isConnected)
++                return;
+             const bb = container.firstElementChild.getBBox();
+-            container.setAttribute("width", `${Math.ceil(bb.x + bb.width)}`);
+-            container.setAttribute("height", `${Math.ceil(bb.y + bb.height)}`);
++            container.setAttribute("width", `${Math.max(0, Math.ceil(bb.x + bb.width))}`);
++            container.setAttribute("height", `${Math.max(0, Math.ceil(bb.y + bb.height))}`);
+         });
+         return container;
+     }
