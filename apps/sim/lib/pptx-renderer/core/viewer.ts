@@ -810,29 +810,42 @@ export class PptxViewer extends EventTarget {
     }
 
     const ioRoot = this.viewerOptions.scrollContainer ?? null
-    const rootMargin = `${this.listOptions.overscanViewport * 100}% 0px`
-    const observer = new IO(
-      (entries) => {
-        for (const entry of entries) {
-          const item = (entry.target as HTMLElement).parentElement
-          const index = Number(item?.dataset.slideIndex ?? '-1')
-          if (Number.isNaN(index) || index < 0) continue
-          if (entry.isIntersecting) {
-            mount(index)
-          } else {
-            unmount(index)
-          }
+    const overscanViewport = this.listOptions.overscanViewport
+    const drawNearby = (entries: IntersectionObserverEntry[]): void => {
+      for (const entry of entries) {
+        const item = (entry.target as HTMLElement).parentElement
+        const index = Number(item?.dataset.slideIndex ?? '-1')
+        if (Number.isNaN(index) || index < 0) continue
+        if (entry.isIntersecting) {
+          mount(index)
+        } else {
+          unmount(index)
         }
-      },
-      { root: ioRoot, rootMargin, threshold: 0 }
-    )
+      }
+    }
 
-    wrappers.forEach((wrapper) => {
-      observer.observe(wrapper)
-    })
+    let observer: IntersectionObserver | undefined
+    let observedHeight: number | undefined
+    /**
+     * Draws ahead by a share of the panel's height. A margin is fixed for an observer's life, and the
+     * specification resolves a percentage against the width, so each new height needs its own.
+     */
+    const observeNearby = (): void => {
+      const rootHeight = ioRoot ? ioRoot.clientHeight : window.innerHeight
+      if (rootHeight === observedHeight) return
+      observedHeight = rootHeight
+      observer?.disconnect()
+      const rootMargin = `${Math.round(rootHeight * overscanViewport)}px 0px`
+      observer = new IO(drawNearby, { root: ioRoot, rootMargin, threshold: 0 })
+      for (const wrapper of wrappers) observer.observe(wrapper)
+    }
+    observeNearby()
+    const heightObserver = new ResizeObserver(observeNearby)
+    if (ioRoot) heightObserver.observe(ioRoot)
 
     this.cleanupListMount = () => {
-      observer.disconnect()
+      heightObserver.disconnect()
+      observer?.disconnect()
       this.ensureListSlideMountedFn = undefined
     }
 

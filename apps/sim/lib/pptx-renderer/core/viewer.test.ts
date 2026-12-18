@@ -65,26 +65,35 @@ describe('PptxViewer render queue', () => {
  * so the panel is given a height and stops scrolling at the end of its slides.
  */
 async function openLongDeck({ hidden = false } = {}) {
-  let resized = () => {}
+  const resizeCallbacks = new Set<() => void>()
   let width = 800
   let widthInFrame = width
   vi.stubGlobal(
     'ResizeObserver',
     class {
+      callback: () => void
       constructor(callback: () => void) {
-        resized = callback
+        this.callback = callback
       }
-      observe() {}
-      disconnect() {}
+      observe() {
+        resizeCallbacks.add(this.callback)
+      }
+      disconnect() {
+        resizeCallbacks.delete(this.callback)
+      }
     }
   )
-  const observers: { callback: IntersectionObserverCallback; targets: Set<Element> }[] = []
+  const observers: {
+    callback: IntersectionObserverCallback
+    targets: Set<Element>
+    margin?: string
+  }[] = []
   vi.stubGlobal(
     'IntersectionObserver',
     class {
       targets = new Set<Element>()
-      constructor(callback: IntersectionObserverCallback) {
-        observers.push({ callback, targets: this.targets })
+      constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit) {
+        observers.push({ callback, targets: this.targets, margin: options.rootMargin })
       }
       observe(target: Element) {
         this.targets.add(target)
@@ -104,6 +113,8 @@ async function openLongDeck({ hidden = false } = {}) {
   const container = document.createElement('div')
   container.style.visibility = hidden ? 'hidden' : 'visible'
   scroller.append(container)
+  const panel = { height: 600 }
+  Object.defineProperty(scroller, 'clientHeight', { get: () => panel.height })
   vi.spyOn(container, 'clientWidth', 'get').mockImplementation(() => width)
   const viewer = new PptxViewer(container, { scrollContainer: scroller })
   viewer.load({ width: 1600, height: 900, slides: Array(20).fill({}) } as PresentationData)
@@ -118,11 +129,9 @@ async function openLongDeck({ hidden = false } = {}) {
       (Number.parseFloat(slide.style.height) + Number.parseFloat(slideAt(0).style.marginBottom))
     )
   }
-  const panel = { height: 600 }
   let scrollTop = 0
   const reachable = (top: number) => Math.min(top, Math.max(0, slideTop(20) - panel.height))
   Object.defineProperties(scroller, {
-    clientHeight: { get: () => panel.height },
     scrollHeight: { get: () => Math.max(slideTop(20), panel.height) },
     scrollTop: {
       get: () => (scrollTop = reachable(scrollTop)),
@@ -147,8 +156,10 @@ async function openLongDeck({ hidden = false } = {}) {
     resize(nextWidth: number, inFrame = nextWidth) {
       width = nextWidth
       widthInFrame = inFrame
-      resized()
+      for (const callback of resizeCallbacks) callback()
     },
+    /** How far past the panel slides are drawn, for each observer made so far to draw them. */
+    drawAheadMargins: () => observers.flatMap(({ margin }) => margin ?? []),
     showMostOf(index: number) {
       const item = slideAt(index)
       for (const { callback, targets } of observers) {
@@ -235,6 +246,17 @@ describe('PptxViewer resize', () => {
     showMostOf(10)
 
     expect(slideAt(10).querySelector('section')?.style.transform).toBe('scale(0.25)')
+  })
+
+  it('draws further ahead once the panel is taller, with no new observer while only its width changes', async () => {
+    const { panel, resize, drawAheadMargins } = await openLongDeck()
+
+    for (const width of [700, 600, 500]) resize(width)
+    expect(drawAheadMargins()).toEqual(['900px 0px'])
+
+    panel.height = 1000
+    resize(500)
+    expect(drawAheadMargins()).toEqual(['900px 0px', '1500px 0px'])
   })
 
   it('keeps a slide jumped to current when a neighbour fills more of the viewport', async () => {
