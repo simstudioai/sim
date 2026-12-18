@@ -1,3 +1,4 @@
+export { revalidatedJsonResponse } from '@/lib/api/server/routes/definition'
 export { defineInternalBinaryRoute } from '@/lib/api/server/routes/internal-binary-route'
 export {
   authenticateOptionalInternalSession,

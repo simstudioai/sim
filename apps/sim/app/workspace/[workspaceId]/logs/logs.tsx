@@ -1,8 +1,6 @@
 'use client'
 
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -30,11 +28,7 @@ import { formatDuration } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import type {
-  WorkflowLogDetail,
-  WorkflowLogRow,
-  WorkflowLogSummary,
-} from '@/lib/api/contracts/logs'
+import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
 import { formatDateShort } from '@/lib/core/utils/date-display'
@@ -68,10 +62,6 @@ import {
   Resource,
   type ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  SnapshotBoundary,
-  SnapshotModalFallback,
-} from '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/snapshot-boundary'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
 import { useSearchState } from '@/app/workspace/[workspaceId]/logs/hooks/use-search-state'
@@ -93,7 +83,7 @@ import {
   useCancelExecution,
   useDashboardStats,
   useLogByExecutionId,
-  useLogDetail,
+  useLogPanelDetail,
   useLogSnapshotUpdates,
   useLogsSnapshot,
   useNewLogCount,
@@ -105,7 +95,7 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFilterStore } from '@/stores/logs/filters/store'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
-import { Dashboard, LogDetails, LogRowContextMenu } from './components'
+import { Dashboard, LogDetails, LogRowContextMenu, RunPreview } from './components'
 import {
   formatDate,
   getDisplayStatus,
@@ -119,23 +109,18 @@ import {
   workflowEditorPath,
 } from './utils'
 
-/**
- * Lazy per the code-splitting rule in `sim-imports.md`: the snapshot renders the workflow
- * preview canvas, whose graph is ~7.6 MB of source (the editor's sub-block components and
- * the generated tool metadata). Both render sites are gated on client-only state (a preview
- * selection / an opened detail), so the chunk is fetched on first use, never during SSR or
- * hydration. The now-dead barrel re-export is deleted — with no `sideEffects: false`, a
- * leftover re-export would silently defeat this split.
- */
-const ExecutionSnapshot = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot'
-  ).then((m) => ({ default: m.ExecutionSnapshot }))
-)
-
 const LOGS_PER_PAGE = 50 as const
 const LIVE_REFRESH_INTERVAL_MS = 10_000 as const
-const ACTIVE_RUN_DETAIL_REFRESH_MS = 3_000 as const
+/**
+ * How long a row stepped to by keyboard stays selected before its detail is read, so stepping
+ * through rows reads only the row the user stops on.
+ */
+const STEPPED_DETAIL_SETTLE_MS = 250
+/**
+ * How long after the pointer enters a row its detail is prefetched; a sweep across rows reads only
+ * the last row it entered.
+ */
+const HOVER_PREFETCH_DWELL_MS = 150
 
 const LOG_COLUMNS: ResourceColumn[] = [
   { id: 'workflow', header: 'Workflow' },
@@ -151,6 +136,8 @@ const LOG_COLUMNS_WITHOUT_COST = LOG_COLUMNS.filter((column) => column.id !== 'c
 interface LogSelectionState {
   selectedLogId: string | null
   isSidebarOpen: boolean
+  /** Whether the selection was last moved by keyboard stepping rather than opened directly. */
+  isStepping: boolean
 }
 
 type LogSelectionAction =
@@ -166,15 +153,17 @@ function logSelectionReducer(
   switch (action.type) {
     case 'TOGGLE_LOG':
       if (state.selectedLogId === action.logId && state.isSidebarOpen) {
-        return { selectedLogId: null, isSidebarOpen: false }
+        return { selectedLogId: null, isSidebarOpen: false, isStepping: false }
       }
-      return { selectedLogId: action.logId, isSidebarOpen: true }
+      return { selectedLogId: action.logId, isSidebarOpen: true, isStepping: false }
     case 'SELECT_LOG':
-      return { ...state, selectedLogId: action.logId }
+      return { ...state, selectedLogId: action.logId, isStepping: true }
     case 'CLOSE_SIDEBAR':
-      return { selectedLogId: null, isSidebarOpen: false }
+      return { selectedLogId: null, isSidebarOpen: false, isStepping: false }
     case 'TOGGLE_SIDEBAR':
-      return state.selectedLogId ? { ...state, isSidebarOpen: !state.isSidebarOpen } : state
+      return state.selectedLogId
+        ? { ...state, isSidebarOpen: !state.isSidebarOpen, isStepping: false }
+        : state
     default:
       return state
   }
@@ -233,13 +222,6 @@ function getTriggerIcon(
   return TriggerIcon
 }
 
-function activeRunRefetchInterval(query: { state: { data?: WorkflowLogDetail } }) {
-  const status = query.state.data?.status
-  return status === 'running' || status === 'pending' || status === 'redacting'
-    ? ACTIVE_RUN_DETAIL_REFRESH_MS
-    : false
-}
-
 /**
  * Logs page component displaying workflow execution history.
  * Supports filtering, search, live updates, and detailed log inspection.
@@ -272,10 +254,12 @@ export default function Logs() {
   const setViewMode = useFilterStore((s) => s.setViewMode)
   const isDashboardView = viewMode === 'dashboard'
 
-  const [{ selectedLogId, isSidebarOpen }, dispatch] = useReducer(logSelectionReducer, {
+  const [{ selectedLogId, isSidebarOpen, isStepping }, dispatch] = useReducer(logSelectionReducer, {
     selectedLogId: null,
     isSidebarOpen: false,
+    isStepping: false,
   })
+  const settledLogId = useDebounce(selectedLogId, STEPPED_DETAIL_SETTLE_MS)
 
   const [executionId, setExecutionId] = useQueryState(executionIdParam.key, executionIdParam.parser)
   const [pendingExecutionId, setPendingExecutionId] = useState<string | null>(() => executionId)
@@ -285,7 +269,7 @@ export default function Logs() {
    * orchestrator must clear it when the panel closes so a lingering `?tab=trace`
    * never carries over to the next log opened from the list.
    */
-  const [, setLogDetailsTab] = useQueryState(logDetailsTabParam.key, {
+  const [logDetailsTab, setLogDetailsTab] = useQueryState(logDetailsTabParam.key, {
     ...logDetailsTabParam.parser,
     ...logDetailsTabUrlKeys,
   })
@@ -335,13 +319,13 @@ export default function Logs() {
 
   const queryClient = useQueryClient()
 
-  const selectedDetailQuery = useLogDetail(selectedLogId ?? undefined, workspaceId, {
-    enabled: isSidebarOpen,
-    refetchInterval: activeRunRefetchInterval,
-  })
-
-  const previewDetailQuery = useLogDetail(previewLogId ?? undefined, workspaceId, {
-    refetchInterval: activeRunRefetchInterval,
+  const [isExecutionSnapshotOpen, setIsExecutionSnapshotOpen] = useState(false)
+  const selectedDetailQuery = useLogPanelDetail(selectedLogId ?? undefined, workspaceId, {
+    enabled: isSidebarOpen && (!isStepping || settledLogId === selectedLogId),
+    showsTraceContent:
+      isCapabilityAllowed('logs.trace_spans') &&
+      (logDetailsTab === 'trace' || isExecutionSnapshotOpen),
+    previewLogId,
   })
 
   const logFilters = useMemo(
@@ -417,11 +401,24 @@ export default function Logs() {
   const selectedLogFromList = selectedLogIndex >= 0 ? logs[selectedLogIndex] : null
   const selectedLog = selectedDetailQuery.data ?? selectedLogFromList ?? null
 
+  const hoverPrefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const handleLogHover = useCallback(
     (rowId: string) => {
-      prefetchLogDetail(queryClient, rowId, workspaceId)
+      if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current)
+      // The open row is already read by the panel, in whichever shape it shows.
+      if (rowId === selectedLogIdRef.current && isSidebarOpenRef.current) return
+      hoverPrefetchTimerRef.current = setTimeout(() => {
+        hoverPrefetchTimerRef.current = null
+        prefetchLogDetail(queryClient, rowId, workspaceId)
+      }, HOVER_PREFETCH_DWELL_MS)
     },
     [queryClient, workspaceId]
+  )
+  useEffect(
+    () => () => {
+      if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current)
+    },
+    []
   )
 
   useFolders(workspaceId)
@@ -520,8 +517,8 @@ export default function Logs() {
   }, [writeExecutionId])
 
   /**
-   * Strip the `tab` param whenever the detail panel transitions from open to
-   * closed — by the X button, toggling the same row, or the keyboard — so
+   * Strip the `tab` param and close the run snapshot whenever the detail panel transitions from
+   * open to closed — by the X button, toggling the same row, or the keyboard — so
    * reopening another log starts on overview rather than inheriting the closed
    * log's tab. Guarded on a prior-open ref so an initial deep-linked `?tab=` is
    * preserved (the panel isn't open yet on first mount).
@@ -533,6 +530,7 @@ export default function Logs() {
     } else if (wasSidebarOpenRef.current) {
       wasSidebarOpenRef.current = false
       setLogDetailsTab(null)
+      setIsExecutionSnapshotOpen(false)
     }
   }, [isSidebarOpen, setLogDetailsTab])
 
@@ -838,6 +836,8 @@ export default function Logs() {
       onRetryExecution={handleRetrySidebarExecution}
       isRetryPending={retryExecution.isPending}
       onActiveTabChange={handleActiveTabChange}
+      isExecutionSnapshotOpen={isExecutionSnapshotOpen}
+      onExecutionSnapshotOpenChange={setIsExecutionSnapshotOpen}
     />
   )
 
@@ -1257,22 +1257,8 @@ export default function Logs() {
         hasActiveFilters={filtersActive}
       />
 
-      {previewLogId !== null && previewDetailQuery.data?.executionId && (
-        <SnapshotBoundary
-          key={previewDetailQuery.data.executionId}
-          isOpen
-          onLoadError={handleClosePreview}
-        >
-          <Suspense fallback={<SnapshotModalFallback isOpen onClose={handleClosePreview} />}>
-            <ExecutionSnapshot
-              executionId={previewDetailQuery.data.executionId}
-              traceSpans={previewDetailQuery.data.executionData?.traceSpans}
-              isModal
-              isOpen={previewLogId !== null}
-              onClose={handleClosePreview}
-            />
-          </Suspense>
-        </SnapshotBoundary>
+      {previewLogId !== null && (
+        <RunPreview logId={previewLogId} workspaceId={workspaceId} onClose={handleClosePreview} />
       )}
     </>
   )
