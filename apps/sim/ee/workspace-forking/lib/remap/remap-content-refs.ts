@@ -77,7 +77,13 @@ export function rewriteForkContentRefs(content: string, maps: ForkContentRefMaps
       const target = idMapForSimKind[kind]?.get(id)
       if (!target) return full
       if (namedWorkspaceId === undefined) return `sim:${kind}/${target}`
-      const workspace = kind === 'file' ? forkedFileWorkspace(maps, namedWorkspaceId) : null
+      /** Like a table cell's link: a file may name any workspace, anything else only the source. */
+      const workspace =
+        kind === 'file'
+          ? forkedFileWorkspace(maps, namedWorkspaceId)
+          : namedWorkspaceId === maps.workspaceId?.from
+            ? maps.workspaceId.to
+            : null
       return `sim:${kind}/${target}?workspace=${workspace ?? namedWorkspaceId}`
     }
   )

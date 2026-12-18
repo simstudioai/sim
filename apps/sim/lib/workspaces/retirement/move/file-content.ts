@@ -1,7 +1,7 @@
 import { type WorkspaceFileRow, workspaceFileVersion } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray, or } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import { MAX_SUPERSEDED_FILE_VERSIONS } from '@/lib/uploads/contexts/workspace/file-version-store'
 import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
@@ -19,6 +19,7 @@ import { embedScanFormat, listEmbeddedFileRefs } from '@/lib/uploads/server/embe
 import { getWorkspaceFileSize } from '@/lib/uploads/shared/types'
 import { storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
 import {
+  GENERATED_DOCUMENT_SOURCE_TYPES,
   isMarkdownFile,
   needsRenderedArtifact,
   resolveEffectiveMimeType,
@@ -184,7 +185,8 @@ export async function copyGeneratedDocuments(
 
 /**
  * The retained versions of the generated documents that can have a build, or null when there are
- * more than one move copies the builds of. Reads no more rows than that.
+ * more than one move copies the builds of. Reads no more rows than that, and counts only versions
+ * that hold a generator's source: an uploaded binary has nothing built from it.
  */
 async function readRetainedVersions(
   executor: DbOrTx,
@@ -201,9 +203,16 @@ async function readRetainedVersions(
     })
     .from(workspaceFileVersion)
     .where(
-      inArray(
-        workspaceFileVersion.fileId,
-        documents.map(({ file }) => file.id)
+      and(
+        inArray(
+          workspaceFileVersion.fileId,
+          documents.map(({ file }) => file.id)
+        ),
+        /** Only a generator's source can have a build; an empty type is judged by name below. */
+        or(
+          inArray(workspaceFileVersion.contentType, [...GENERATED_DOCUMENT_SOURCE_TYPES]),
+          eq(workspaceFileVersion.contentType, '')
+        )
       )
     )
     .limit(MAX_GENERATED_VERSIONS_PER_MOVE + 1)

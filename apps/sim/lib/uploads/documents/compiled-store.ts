@@ -377,9 +377,13 @@ export async function copyCompiledDoc(
       readSource().then((bytes) => bytes?.toString('utf-8')),
     ])
     if (!pointer || !source) return
-    /** The pointer goes last, so it never names a binary that is not there. */
-    if (await copy((id) => compiledArtifactKey(id, source, ext, pointer.referencedInputIdentity))) {
-      await copy((id) => publishedArtifactPointerKeyFromHash(id, sourceHash, ext))
+    const { referencedInputIdentity } = pointer
+    /**
+     * Publishes the identity whose binary was copied rather than copying the pointer, which a
+     * concurrent build may repoint in the meantime; going last, it never names a missing binary.
+     */
+    if (await copy((id) => compiledArtifactKey(id, source, ext, referencedInputIdentity))) {
+      await publishCompiledDocArtifact(toWorkspaceId, source, ext, referencedInputIdentity)
     }
   }
   await Promise.all([

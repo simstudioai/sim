@@ -789,6 +789,33 @@ describe('moving items out of a retired workspace', () => {
       ])
     })
 
+    it('moves uploaded documents with long histories, which have no builds to copy', async () => {
+      const uploads: Item[] = []
+      for (let index = 0; index < 7; index++) {
+        const file = await upload(`%PDF-1.7 ${index}`, `scan-${index}.pdf`, 'application/pdf')
+        await db.insert(workspaceFileVersion).values(
+          Array.from({ length: 500 }, (_, offset) => ({
+            id: generateId(),
+            fileId: file.id,
+            workspaceId: sourceId,
+            version: offset + 2,
+            key: `workspace/${sourceId}/scan-${file.id}-${offset}.pdf`,
+            sizeBytes: 10,
+            contentType: 'application/pdf',
+            contentHash: `${generateId()}${offset}`,
+            supersededAt: new Date(),
+            source: 'user' as const,
+          }))
+        )
+        uploads.push(file)
+      }
+      await retire()
+
+      await move(uploads)
+
+      expect(await Promise.all(uploads.map(workspaceOf))).toEqual(uploads.map(() => targetId))
+    })
+
     it('shows the images that moved with it in the app and on a new public link, and no others', async () => {
       const image = await upload(PNG, 'chart.png', 'image/png')
       const left = await upload(PNG, 'left.png', 'image/png')

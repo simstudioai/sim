@@ -48,6 +48,25 @@ describe('rewriteForkContentRefs - sim: links', () => {
     )
   })
 
+  it('points a mapped link of another kind at the fork only when it names the source', () => {
+    const input = [
+      '[W](sim:workflow/wf-src?workspace=SRC)',
+      '[K](sim:knowledge/kb-src?workspace=SRC)',
+      '[T](sim:table/tbl-src?workspace=SRC)',
+      '[O](sim:workflow/wf-src?workspace=OTHER)',
+      '[U](sim:workflow/wf-unknown?workspace=SRC)',
+    ].join(' ')
+    expect(rewriteForkContentRefs(input, maps())).toBe(
+      [
+        '[W](sim:workflow/wf-dst?workspace=DST)',
+        '[K](sim:knowledge/kb-dst?workspace=DST)',
+        '[T](sim:table/tbl-dst?workspace=DST)',
+        '[O](sim:workflow/wf-dst?workspace=OTHER)',
+        '[U](sim:workflow/wf-unknown?workspace=SRC)',
+      ].join(' ')
+    )
+  })
+
   it('leaves an unmapped id unchanged (graceful broken link)', () => {
     const input = '[F](sim:file/unknown-file) and [I](sim:integration/gmail_v2)'
     expect(rewriteForkContentRefs(input, maps())).toBe(input)

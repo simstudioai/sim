@@ -246,13 +246,30 @@ describe('moving a knowledge base to another workspace', () => {
     await expectOnlyFinishedWorkMoves([importing], [imported, stalled])
   })
 
+  it('waits for an import that created the base and has not linked it yet', async () => {
+    const created = await insertKnowledgeBase('Created by an import')
+    /** The runner creates the base under the import's id, then links it in a later write. */
+    await db.insert(knowledgeBaseImport).values({
+      id: created,
+      workspaceId: sourceId,
+      userId,
+      sourceKey: 'bundle',
+      knowledgeBaseId: null,
+      status: 'running',
+    })
+
+    await expectOnlyFinishedWorkMoves([created], [])
+  })
+
   /**
    * Holds the base the way a move does, FOR UPDATE while it changes workspace, and queues a sync
-   * meanwhile. Returns what the queueing answered once the move committed.
+   * meanwhile. Returns whether the queueing waited on this move, and what it answered once the
+   * move committed.
    */
   async function queueDuringMove(knowledgeBaseId: string, queue: () => Promise<unknown>) {
     let queued: Promise<unknown> = Promise.resolve()
     let settled = false
+    let waited = false
     await db.transaction(async (tx) => {
       await tx
         .select({ id: knowledgeBase.id })
@@ -268,15 +285,16 @@ describe('moving a knowledge base to another workspace', () => {
         settled = true
       })
       const deadline = Date.now() + 5000
-      while (!settled && Date.now() < deadline) {
-        const [{ waiting }] = await tx.execute<{ waiting: number }>(sql`
-          SELECT count(*)::int AS waiting FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'`)
-        if (waiting > 0) break
-        await sleep(20)
+      while (!settled && !waited && Date.now() < deadline) {
+        /** Only a backend this move's own connection blocks counts, not any lock waiter. */
+        const [{ blocked }] = await tx.execute<{ blocked: number }>(sql`
+          SELECT count(*)::int AS blocked FROM pg_stat_activity
+          WHERE datname = current_database() AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`)
+        waited = blocked > 0
+        if (!waited) await sleep(20)
       }
     })
-    return queued
+    return { waited, answer: await queued }
   }
 
   async function connectorOf(knowledgeBaseId: string) {
@@ -296,8 +314,11 @@ describe('moving a knowledge base to another workspace', () => {
     const { id } = await connectorOf(base)
     const billingAttribution = await resolveSystemBillingAttribution(sourceId)
 
-    const answer = await queueDuringMove(base, () => dispatchSync(id, { billingAttribution }))
+    const { waited, answer } = await queueDuringMove(base, () =>
+      dispatchSync(id, { billingAttribution })
+    )
 
+    expect(waited).toBe(true)
     expect(answer).toEqual({ queued: false, reason: MOVED })
     expect((await connectorOf(base)).status).toBe('active')
   })
@@ -311,8 +332,11 @@ describe('moving a knowledge base to another workspace', () => {
     const { id } = await connectorOf(base)
     const billingAttribution = await resolveSystemBillingAttribution(sourceId)
 
-    const answer = await queueDuringMove(base, () => dispatchMemberSync(id, { billingAttribution }))
+    const { waited, answer } = await queueDuringMove(base, () =>
+      dispatchMemberSync(id, { billingAttribution })
+    )
 
+    expect(waited).toBe(true)
     expect(answer).toEqual({ queued: false, reason: MOVED })
     expect((await connectorOf(base)).memberSyncStatus).toBe('idle')
   })

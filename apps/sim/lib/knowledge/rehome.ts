@@ -39,7 +39,11 @@ export async function findKnowledgeBasesWithWorkInFlightInTx(
               .from(knowledgeBaseImport)
               .where(
                 and(
-                  eq(knowledgeBaseImport.knowledgeBaseId, knowledgeBase.id),
+                  /** The runner creates the base under the import's id before it links it. */
+                  or(
+                    eq(knowledgeBaseImport.knowledgeBaseId, knowledgeBase.id),
+                    eq(knowledgeBaseImport.id, knowledgeBase.id)
+                  ),
                   liveKnowledgeImportCondition(now)
                 )
               )
