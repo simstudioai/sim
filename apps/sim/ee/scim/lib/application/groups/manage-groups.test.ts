@@ -33,8 +33,9 @@ vi.mock('@/ee/scim/lib/repository/groups', () => ({
   filterOwnedUsers: hoistedMocks.filterUsers,
   loadGroupMemberIds: hoistedMocks.memberIds,
   loadGroupMembers: hoistedMocks.members,
-  addGroupMember: hoistedMocks.addMember,
-  removeGroupMember: hoistedMocks.removeMember,
+  addGroupMembers: hoistedMocks.addMember,
+  removeGroupMembers: hoistedMocks.removeMember,
+  groupHasMappings: async () => true,
   countGroupMembers: hoistedMocks.countMembers,
   touchScimGroup: hoistedMocks.touch,
   updateScimGroup: hoistedMocks.update,
@@ -86,13 +87,13 @@ describe('replaceScimGroup', () => {
     mocks.members.mockImplementation(async () =>
       [...memberIds].map((scimUserId) => ({ scimUserId, displayName: scimUserId }))
     )
-    mocks.addMember.mockImplementation(async (_tx, { scimUserId }: { scimUserId: string }) => {
-      const added = !memberIds.has(scimUserId)
-      memberIds.add(scimUserId)
+    mocks.addMember.mockImplementation(async (_tx, { scimUserIds }: { scimUserIds: string[] }) => {
+      const added = scimUserIds.filter((id) => !memberIds.has(id))
+      for (const id of added) memberIds.add(id)
       return added
     })
-    mocks.removeMember.mockImplementation(async (_tx, { scimUserId }: { scimUserId: string }) =>
-      memberIds.delete(scimUserId)
+    mocks.removeMember.mockImplementation(async (_tx, { scimUserIds }: { scimUserIds: string[] }) =>
+      scimUserIds.filter((id) => memberIds.delete(id))
     )
     mocks.countMembers.mockImplementation(async () => memberIds.size)
     mocks.reconcile.mockResolvedValue({ added: [], removed: [], raised: [], stoppedRuns: [] })

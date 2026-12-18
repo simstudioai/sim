@@ -677,7 +677,8 @@ postgresql:
 
   # PostgreSQL configuration
   # Sized for the 2Gi memory limit above: shared_buffers at a quarter of it, and room for about
-  # five app pods (each opens up to ~37 connections). Raise both with the limit.
+  # four app pods (each opens up to ~40 connections), with room left for realtime, migrations
+  # and administration. Raise both with the limit.
   config:
     maxConnections: 200
     sharedBuffers: "512MB"
