@@ -23,7 +23,6 @@ import { isRecordLike } from '@sim/utils/object'
 import { useQueryStates } from 'nuqs'
 import type { AuditLogPage } from '@/lib/api/contracts/audit-logs'
 import { formatDateShort } from '@/lib/core/utils/date-display'
-import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/filters'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import type { EnterpriseAuditLogEntry } from '@/app/api/v1/audit-logs/format'
 import {
@@ -35,7 +34,11 @@ import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useOrganizationWorkspaces } from '@/ee/access-control/hooks/permission-groups'
 import { RESOURCE_TYPE_OPTIONS } from '@/ee/audit-logs/constants'
-import { type AuditLogFilters, useAuditLogs } from '@/ee/audit-logs/hooks/audit-logs'
+import {
+  type AuditLogFilters,
+  resolveAuditLogWindow,
+  useAuditLogs,
+} from '@/ee/audit-logs/hooks/audit-logs'
 import {
   auditLogFilterParsers,
   auditLogFilterUrlKeys,
@@ -309,8 +312,9 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     search: debouncedSearch || undefined,
     resourceType: selectedTypes.length > 0 ? selectedTypes.join(',') : undefined,
     workspaceId: scopedWorkspace?.id,
-    startDate: getStartDateFromTimeRange(timeRange, customStartDate)?.toISOString(),
-    endDate: getEndDateFromTimeRange(timeRange, customEndDate)?.toISOString(),
+    timeRange,
+    startDate: customStartDate || undefined,
+    endDate: customEndDate || undefined,
   }
 
   /**
@@ -440,8 +444,9 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
       if (filters.search) params.set('search', filters.search)
       if (filters.resourceType) params.set('resourceType', filters.resourceType)
       if (filters.workspaceId) params.set('workspaceId', filters.workspaceId)
-      if (filters.startDate) params.set('startDate', filters.startDate)
-      if (filters.endDate) params.set('endDate', filters.endDate)
+      const { startDate, endDate } = resolveAuditLogWindow(filters)
+      if (startDate) params.set('startDate', startDate)
+      if (endDate) params.set('endDate', endDate)
 
       // boundary-raw-fetch: downloads a CSV blob and reads a response header before saving — a plain anchor navigation can't do either
       const response = await fetch(`/api/audit-logs/export?${params.toString()}`)

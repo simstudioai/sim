@@ -129,3 +129,19 @@ describe('PostHogProvider consent gating', () => {
     expect(localStorage.getItem('ph_other_project_posthog')).toBe('other-identity')
   })
 })
+
+describe('PostHogProvider request paths', () => {
+  it('requests ingest paths without the trailing slash Next would redirect, keeping the query', async () => {
+    consent.isResolved = true
+    consent.measurement = true
+    render()
+    await vi.waitFor(() => expect(mockInit).toHaveBeenCalledTimes(1))
+    const { rewriteRequestPath } = mockInit.mock.calls[0][1]
+    const requested = (url: string) => rewriteRequestPath(new URL(url)).toString()
+
+    expect(requested('https://sim.ai/ingest/e/?ip=0&_=1')).toBe('https://sim.ai/ingest/e?ip=0&_=1')
+    expect(requested('https://sim.ai/ingest/static/recorder.js?v=1')).toBe(
+      'https://sim.ai/ingest/static/recorder.js?v=1'
+    )
+  })
+})
