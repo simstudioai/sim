@@ -97,9 +97,12 @@ function nodeRow(
   if (parentId && (!selected || selected.has(parentId))) fields.push(`parent=${parentId}`)
   if (node.label) fields.push(`label=${JSON.stringify(truncateAtCodePoint(node.label, 512, ''))}`)
   if (node.value) fields.push(`value=${JSON.stringify(truncateAtCodePoint(node.value, 512, ''))}`)
-  if (node.placeholder)
+  if (node.placeholder && node.placeholder !== node.label)
     fields.push(`placeholder=${JSON.stringify(truncateAtCodePoint(node.placeholder, 256, ''))}`)
   if (node.focused) fields.push('focused')
+  if (node.selected) fields.push('selected')
+  if (node.expanded !== undefined) fields.push(node.expanded ? 'expanded' : 'collapsed')
+  if (node.checked) fields.push('checked')
   if (node.editable) fields.push('editable')
   if (node.enabled === false) fields.push('disabled')
   if (node.actions.length) fields.push(`actions=${JSON.stringify(node.actions.slice(0, 16))}`)
@@ -137,7 +140,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     windows,
     omittedWindowCount: allWindows.length - windows.length,
     treeFormat:
-      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [editable] [disabled] [actions=JSON array of exact names] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points]. Empty layout groups are folded into their parent.',
+      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [selected] [expanded|collapsed] [checked] [editable] [disabled] [actions=JSON array of exact names] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points]. Empty layout groups are folded into their parent.',
     accessibilityTree: '',
     omittedNodeCount: nodes.filter((node) => !isWrapper(node)).length,
     nodeTextLimit: 512,

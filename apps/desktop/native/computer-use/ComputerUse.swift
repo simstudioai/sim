@@ -682,7 +682,8 @@ struct ElementIndex {
     mutating func insert(_ element: AXUIElement, id: String) { buckets[CFHash(element), default: []].append((element, id)); count += 1 }
 }
 let NODE_ATTRIBUTES = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
-                       kAXHelpAttribute, kAXValueAttribute, kAXFocusedAttribute, kAXEnabledAttribute, kAXPositionAttribute, kAXSizeAttribute]
+                       kAXHelpAttribute, kAXValueAttribute, kAXFocusedAttribute, kAXEnabledAttribute, kAXPositionAttribute, kAXSizeAttribute,
+                       kAXSelectedAttribute, kAXExpandedAttribute, kAXDisclosingAttribute, kAXMenuItemMarkCharAttribute]
 func secure(_ element: AXUIElement) -> Bool {
     attribute(element, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole
 }
@@ -999,6 +1000,10 @@ final class Snapshot {
                 if let placeholder = values[kAXPlaceholderValueAttribute] as? String { node["placeholder"] = bounded(placeholder, 1024) }
             }
             if let enabled = values[kAXEnabledAttribute] as? Bool { node["enabled"] = enabled }
+            // Selection, disclosure and menu check marks: what focus alone cannot say about rows, tabs and toggles.
+            if values[kAXSelectedAttribute] as? Bool == true { node["selected"] = true }
+            if let expanded = (values[kAXExpandedAttribute] ?? values[kAXDisclosingAttribute]) as? Bool { node["expanded"] = expanded }
+            if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty { node["checked"] = true }
             if let rect = axRect(position: values[kAXPositionAttribute], size: values[kAXSizeAttribute]) { node.merge(rectJSON(rect)) { _, new in new } }
             var actions: CFArray?
             if AXUIElementCopyActionNames(element, &actions) == .success { node["actions"] = Array((actions as? [String] ?? []).prefix(128)).map { bounded($0, 128) } }
@@ -1049,7 +1054,9 @@ func screenshot(pid: pid_t, windowID: String, observedFrame: CGRect) async throw
     } else {
         guard let display = content.displays.first(where: { $0.frame.contains(frame) }) else { throw ComputerError("capture_geometry_unavailable", "On this macOS version the selected window must fit within one display for a correctly aligned screenshot.") }
         legacyDisplay = display
-        filter = SCContentFilter(display: display, including: [window])
+        // The app's other on-screen windows (popovers, menus, panels) are cropped to the frame with it, as the user sees them.
+        let appWindows = content.windows.filter { $0.owningApplication?.processID == pid && $0.isOnScreen && $0.frame.intersects(frame) }
+        filter = SCContentFilter(display: display, including: appWindows.contains(where: { $0.windowID == window.windowID }) ? appWindows : [window])
     }
     let config = SCStreamConfiguration()
     let scale = min(CGFloat(filter.pointPixelScale), 1600 / max(frame.width, frame.height, 1))
@@ -1062,7 +1069,8 @@ func screenshot(pid: pid_t, windowID: String, observedFrame: CGRect) async throw
         let screenshotConfig = SCScreenshotConfiguration()
         screenshotConfig.width = config.width; screenshotConfig.height = config.height
         screenshotConfig.showsCursor = false; screenshotConfig.ignoreShadows = true
-        screenshotConfig.includeChildWindows = false
+        // Popovers, menus and sheets the app attached to the window are what the model just opened.
+        screenshotConfig.includeChildWindows = true
         let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: screenshotConfig)
         guard let captured = output.sdrImage else { throw ComputerError("capture_failed", "Screenshot did not contain an SDR image.") }
         image = captured
@@ -1437,7 +1445,7 @@ final class Driver {
             let snapshot = Snapshot(app: app, previous: lastObserved[bundle], nextOrdinal: ordinal)
             let preferredFrame = try p.windowId.map { try windowRect($0, pid: app.processIdentifier) }
             try await snapshot.read(preferredWindowFrame: preferredFrame)
-            let axWindows = snapshot.elements.values.filter { attribute($0, kAXRoleAttribute) as? String == kAXWindowRole }
+            let axWindows = snapshot.nodes.compactMap { node in node["role"] as? String == kAXWindowRole ? (node["elementId"] as? String).flatMap { snapshot.elements[$0] } : nil }
             let axWindowFrames = axWindows.compactMap(elementRect)
             let entries = windowsFor(app.processIdentifier).prefix(100)
             func bounds(_ entry: [String: Any]) -> CGRect? { (entry[kCGWindowBounds as String] as? [String: Any]).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) } }
@@ -1464,9 +1472,14 @@ final class Driver {
             nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, snapshot.nextOrdinal)
             let root = AXUIElementCreateApplication(app.processIdentifier)
             let focusedID = attribute(root, kAXFocusedWindowAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? snapshot.windowId(holding: unsafeBitCast($0, to: AXUIElement.self)) : nil }
+            // Parents precede children in traversal order, so one pass carries each window's id down its subtree.
+            var nodeWindows: [String: String] = [:]
             for index in snapshot.nodes.indices {
-                if let element = snapshot.elements[snapshot.nodes[index]["elementId"] as? String ?? ""], attribute(element, kAXRoleAttribute) as? String == kAXWindowRole, let windowID = snapshot.windowId(holding: element) { snapshot.nodes[index]["windowId"] = windowID }
-                else if let parentID = snapshot.nodes[index]["parentId"] as? String, let parent = snapshot.nodes.first(where: { $0["elementId"] as? String == parentID }), let windowID = parent["windowId"] as? String { snapshot.nodes[index]["windowId"] = windowID }
+                guard let id = snapshot.nodes[index]["elementId"] as? String else { continue }
+                var windowID: String?
+                if snapshot.nodes[index]["role"] as? String == kAXWindowRole, let element = snapshot.elements[id] { windowID = snapshot.windowId(holding: element) }
+                else if let parentID = snapshot.nodes[index]["parentId"] as? String { windowID = nodeWindows[parentID] }
+                if let windowID { snapshot.nodes[index]["windowId"] = windowID; nodeWindows[id] = windowID }
             }
             guard let selectedWindowId = p.windowId ?? focusedID ?? windows.first?["windowId"] as? String else { throw ComputerError("app_window_unavailable", "No accessible app window is available. Open a window, then observe the app again.") }
             guard snapshot.windowFrames[selectedWindowId] != nil else { throw ComputerError("window_unavailable", "Selected window does not belong to the app.") }
@@ -1602,8 +1615,11 @@ final class Driver {
             let observedWindows = snapshot.observedWindows()
             // The first editor found holding focus receives the whole input, so text never follows focus elsewhere.
             var editor: AXUIElement?
+            // Secure ancestry is fixed for an element, so each element's is walked once, not before every character.
+            var targetChecked = false
             func validateFocus() throws {
-                try checkCancellation(); try requireNonSecure(element)
+                try checkCancellation()
+                if !targetChecked { try requireNonSecure(element); targetChecked = true }
                 // The editor must still sit in an observed window (or a dialog above it) at the observed frame.
                 guard let window = containingWindow(element), acceptsInput(window, observed: observedWindows) else {
                     throw ComputerError("stale_window", "The editor's window moved or is not an observed window; observe again.")
@@ -1611,7 +1627,7 @@ final class Driver {
                 guard let current = attribute(root, kAXFocusedUIElementAttribute), holdsFocus(current, element), editor.map({ CFEqual($0, current) }) ?? true else { throw ComputerError("focus_changed", "The exact editor is no longer focused; remaining input was not dispatched. Observe again.") }
                 // Keystrokes land on the focused element, so it (or the text control targeted) must take text.
                 let receiver = unsafeBitCast(current, to: AXUIElement.self)
-                try requireNonSecure(receiver)
+                if editor == nil { try requireNonSecure(receiver) }
                 guard targetTakesText || takesText(receiver) else { throw ComputerError("unsupported_action", "Keyboard focus is not in a text input; no text was sent. Click into the text field, or use press_key for shortcuts.") }
                 editor = receiver
             }

@@ -584,15 +584,32 @@ export class ComputerUseService {
           throw new Error('Computer Use returned an action for a different target.')
         try {
           this.restartHelperIfPending()
-          const observation = await this.deps.native.request('get_app_state', {
-            bundleId: input.bundleId,
-            ...(windowId ? { windowId } : {}),
-            ...observeAfter,
-          })
+          const observe = (target: string | undefined) =>
+            this.deps.native.request('get_app_state', {
+              bundleId: input.bundleId,
+              ...(target ? { windowId: target } : {}),
+              ...observeAfter,
+            })
+          let observedWindow = windowId
+          let observation: ComputerUseResult
+          try {
+            observation = await observe(windowId)
+          } catch (error) {
+            /** The action closed the window it targeted (OK in a dialog): the app's focused window is what remains. */
+            if (
+              !windowId ||
+              !(error instanceof ComputerUseError) ||
+              error.details.code !== 'window_unavailable'
+            )
+              throw error
+            this.check(work)
+            observedWindow = undefined
+            observation = await observe(undefined)
+          }
           this.check(work)
           if (observation.kind !== 'state')
             throw new Error('Computer Use did not return fresh app state.')
-          this.rememberSnapshot(work, observation, windowId)
+          this.rememberSnapshot(work, observation, observedWindow)
           return { ...result, observation }
         } catch (error) {
           this.check(work)
