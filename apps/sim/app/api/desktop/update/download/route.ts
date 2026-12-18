@@ -39,7 +39,9 @@ export const GET = withRouteHandler(async (request: NextRequest): Promise<Respon
   const target = format === 'pkg' ? resolved.assets.packageInstaller : resolved.assets.installer
   if (!target) {
     return NextResponse.json(
-      { error: `No package installer in the newest ${resolved.channel} desktop release` },
+      {
+        error: `No package installer in the newest desktop release for channel ${resolved.channel}`,
+      },
       { status: 404 }
     )
   }

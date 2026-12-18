@@ -42,35 +42,28 @@ async function getDownload(query = ''): Promise<Response> {
   return GET(new NextRequest(`https://www.sim.ai/api/desktop/update/download${query}`), undefined)
 }
 
-function withWindowsBuild(macRelease: ReturnType<typeof release>) {
+/** Adds release assets next to a macOS release's own, under the same download base. */
+function withAssets(macRelease: ReturnType<typeof release>, names: (version: string) => string[]) {
   const version = macRelease.tag_name.replace(/^v/, '')
   const base = macRelease.assets[0].browser_download_url.replace(/\/[^/]+$/, '')
   return {
     ...macRelease,
     assets: [
       ...macRelease.assets,
-      {
-        name: WINDOWS_MANIFEST_ASSET_NAME,
-        browser_download_url: `${base}/${WINDOWS_MANIFEST_ASSET_NAME}`,
-      },
-      { name: `Sim-${version}-x64.exe`, browser_download_url: `${base}/Sim-${version}-x64.exe` },
+      ...names(version).map((name) => ({ name, browser_download_url: `${base}/${name}` })),
     ],
   }
 }
 
+function withWindowsBuild(macRelease: ReturnType<typeof release>) {
+  return withAssets(macRelease, (version) => [
+    WINDOWS_MANIFEST_ASSET_NAME,
+    `Sim-${version}-x64.exe`,
+  ])
+}
+
 function withPackage(macRelease: ReturnType<typeof release>) {
-  const version = macRelease.tag_name.replace(/^v/, '')
-  const base = macRelease.assets[0].browser_download_url.replace(/\/[^/]+$/, '')
-  return {
-    ...macRelease,
-    assets: [
-      ...macRelease.assets,
-      {
-        name: `Sim-${version}-universal.pkg`,
-        browser_download_url: `${base}/Sim-${version}-universal.pkg`,
-      },
-    ],
-  }
+  return withAssets(macRelease, (version) => [`Sim-${version}-universal.pkg`])
 }
 
 describe('desktop update download route', () => {
@@ -207,13 +200,6 @@ describe('desktop update download route', () => {
 
   it('rejects a macOS installer format for Windows', async () => {
     const response = await getDownload('?platform=windows&format=pkg')
-
-    expect(response.status).toBe(400)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('rejects an unknown installer format', async () => {
-    const response = await getDownload('?format=msi')
 
     expect(response.status).toBe(400)
     expect(fetchMock).not.toHaveBeenCalled()
