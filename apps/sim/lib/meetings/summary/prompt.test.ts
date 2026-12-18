@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { draftPrompt, type SummaryInput, type SummaryLine } from '@/lib/meetings/summary/prompt'
 
-const ADA = { name: 'Ada', email: 'ada@example.com', isSelf: true }
-const PRIYA = { name: 'Priya', email: 'priya@partner.test', isSelf: false }
-const SAM = { name: null, email: 'sam@partner.test', isSelf: false }
+const ADA = { name: 'Ada', email: 'ada@example.com' }
+const PRIYA = { name: 'Priya', email: 'priya@partner.test' }
+const SAM = { name: null, email: 'sam@partner.test' }
 
 const said = (track: SummaryLine['track'], speakerLabel: string | null): SummaryLine => ({
   seq: 1,
@@ -22,6 +22,7 @@ const input = (values: Partial<SummaryInput>): SummaryInput => ({
   ownerName: 'Ada',
   description: null,
   attendees: [ADA, PRIYA],
+  ownAddress: ADA.email,
   notes: null,
   lines: [said('me', null), said('others', 'Speaker 1'), said('others', 'Speaker 1')],
   transcriptFullAtMs: null,
@@ -42,7 +43,11 @@ describe('the other voice in a meeting of two', () => {
   it.each([
     ['nobody else was invited', { attendees: [ADA] }],
     ['two others were invited', { attendees: [ADA, PRIYA, SAM] }],
-    ['the owner is not marked among them', { attendees: [{ ...ADA, isSelf: false }, PRIYA] }],
+    ['the owner is not known', { ownAddress: null }],
+    [
+      'the owner is not known and only one person is listed',
+      { attendees: [ADA], ownAddress: null },
+    ],
     [
       'two voices were heard',
       { lines: [said('others', 'Speaker 1'), said('others', 'Speaker 2')] },

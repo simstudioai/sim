@@ -272,6 +272,7 @@ describe('editing the summary', () => {
         ownerName: 'Ann',
         description: null,
         attendees: [],
+        ownAddress: null,
         notes: 'Book a room',
         lines: [
           {

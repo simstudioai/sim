@@ -26,8 +26,10 @@ export interface SummaryInput {
   ownerName: string
   /** The calendar invite's text. */
   description: string | null
-  /** Everyone invited on the calendar event, the owner marked as themselves. */
-  attendees: { name: string | null; email: string; isSelf: boolean }[]
+  /** Everyone invited on the calendar event. */
+  attendees: { name: string | null; email: string }[]
+  /** The owner's address as their calendar gives it; null when it isn't known. */
+  ownAddress: string | null
   /** The owner's private notes. */
   notes: string | null
   lines: SummaryLine[]
@@ -91,12 +93,12 @@ function block(name: string, text: string): string {
 }
 
 /**
- * With the owner known among those invited, one other person invited and one other voice heard,
- * the voice is theirs.
+ * With the owner's own address known, one other person invited and one other voice heard, the
+ * voice is theirs.
  */
-function otherSpeaker({ attendees, lines }: SummaryInput) {
-  const others = attendees.filter(({ isSelf }) => !isSelf)
-  if (others.length === attendees.length) return null
+function otherSpeaker({ attendees, ownAddress, lines }: SummaryInput) {
+  if (ownAddress === null) return null
+  const others = attendees.filter(({ email }) => email !== ownAddress)
   const voices = new Set(
     lines.flatMap(({ kind, track, speakerLabel }) =>
       kind === 'speech' && track === 'others' && speakerLabel ? [speakerLabel] : []
