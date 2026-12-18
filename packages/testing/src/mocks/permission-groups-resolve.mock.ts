@@ -16,7 +16,8 @@ export interface MockUserAccessControlContext {
  * Controllable mock functions for `@/lib/permission-groups/resolve.server`.
  *
  * Defaults model "no permission group governs this user" (the unrestricted state):
- * every config/group lookup resolves `null`, `isOrganizationPermissionRegimeActive` resolves
+ * every config/group lookup resolves `null` (per workspace for
+ * `resolveUserPermissionConfigsForWorkspaces`), `isOrganizationPermissionRegimeActive` resolves
  * `false`, `resolveSearchApiAccess` grants with no config, `resolveVerifiedUserAccessControlContext` resolves an unentitled context with no group,
  * and `mergeEnvAllowlist` returns its input (the real behavior when no env allowlist is set).
  *
@@ -45,6 +46,13 @@ export const permissionGroupsResolveMockFns = {
     })
   ),
   mockGetUserPermissionConfig: vi.fn(async (..._args: unknown[]): Promise<unknown> => null),
+  mockResolveUserPermissionConfigsForWorkspaces: vi.fn(
+    async (
+      _userId: string,
+      _organizationId: string,
+      workspaceIds: readonly string[]
+    ): Promise<Map<string, unknown>> => new Map(workspaceIds.map((id) => [id, null]))
+  ),
   mockGetUserPermissionConfigForOrganization: vi.fn(
     async (..._args: unknown[]): Promise<unknown> => null
   ),
@@ -77,6 +85,8 @@ export const permissionGroupsResolveMock = {
   resolveVerifiedUserAccessControlContext:
     permissionGroupsResolveMockFns.mockResolveVerifiedUserAccessControlContext,
   getUserPermissionConfig: permissionGroupsResolveMockFns.mockGetUserPermissionConfig,
+  resolveUserPermissionConfigsForWorkspaces:
+    permissionGroupsResolveMockFns.mockResolveUserPermissionConfigsForWorkspaces,
   getUserPermissionConfigForOrganization:
     permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization,
   isOrganizationPermissionRegimeActive:

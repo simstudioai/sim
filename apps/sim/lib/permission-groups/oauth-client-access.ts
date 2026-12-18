@@ -30,16 +30,32 @@ export async function isOAuthClientDenied(
   clientId: string,
   executor: DbOrTx = db
 ): Promise<boolean> {
-  if (!config) return false
-  if (config.allowedOAuthApps === null) return false
+  if (!config || config.allowedOAuthApps === null) return false
+  return oauthClientDeniedBy(config, await loadOAuthClientRedirectUris(clientId, executor))
+}
+
+/** The callbacks `clientId` registered, empty when there is no such client. */
+export async function loadOAuthClientRedirectUris(
+  clientId: string,
+  executor: DbOrTx = db
+): Promise<string[]> {
   const [client] = await executor
     .select({ redirectUris: oauthClient.redirectUris })
     .from(oauthClient)
     .where(eq(oauthClient.clientId, clientId))
     .limit(1)
-  if (!client?.redirectUris.length) return true
+  return client?.redirectUris ?? []
+}
+
+/** {@link isOAuthClientDenied} for a client whose callbacks are already loaded. */
+export function oauthClientDeniedBy(
+  config: PermissionGroupConfig | null,
+  redirectUris: readonly string[]
+): boolean {
+  if (!config || config.allowedOAuthApps === null) return false
+  if (!redirectUris.length) return true
   const ownCallback = config.allowedOAuthApps.length > 0 ? getMcpOauthRedirectUrl() : null
-  return client.redirectUris.some((uri) => uri !== ownCallback && RULE.deniedBy(config, uri))
+  return redirectUris.some((uri) => uri !== ownCallback && RULE.deniedBy(config, uri))
 }
 
 /** Throws the `oauth_apps.client` refusal when {@link isOAuthClientDenied}. */
