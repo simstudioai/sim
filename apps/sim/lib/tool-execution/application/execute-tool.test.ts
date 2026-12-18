@@ -58,10 +58,12 @@ vi.mock('@/lib/credentials/access', () => credentialsAccessMock)
 
 vi.mock('@/lib/integrations/principal-scope.server', () => ({
   allowedIntegrationTypes: hoisted.allowedIntegrationTypes,
-  principalUserId: (principal: { kind: string; userId?: string }) =>
+  principalUserId: (principal: { kind: string; userId?: string; subjectUserId?: string }) =>
     principal.kind === 'session' || principal.kind === 'personal_api_key'
       ? principal.userId
-      : undefined,
+      : principal.kind === 'delegated'
+        ? principal.subjectUserId
+        : undefined,
 }))
 
 vi.mock('@/lib/core/config/block-visibility', () => blockVisibilityMock)
@@ -102,8 +104,12 @@ vi.mock('@/lib/billing/core/usage-gate-cache', () => billingUsageGateCacheMock)
 
 vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
+import { observeContentDelivery } from '@/lib/core/application'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { executeFileTool } from '@/lib/internal/file/execute-tool'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
+import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
 import {
   executeToolForCaller,
   ToolUsageLimitExceededError,
@@ -368,6 +374,61 @@ describe('executeToolForCaller', () => {
       enforceCredentialAccess: true,
     })
   })
+
+  it.each([
+    [
+      'no secret actor resolves no reference',
+      {
+        secretActorUserId: null,
+        secretMountPolicy: { secretScope: 'all' as const, mountedSecrets: [] },
+      },
+      'off',
+      false,
+    ],
+    [
+      'a selected mount policy bounds every reference',
+      {
+        secretActorUserId: 'user-1',
+        secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['MOUNTED'] },
+      },
+      'explicit',
+      true,
+    ],
+  ])(
+    "holds a Copilot run's call to its secret authority: %s",
+    async (_case, authority, mode, readsEnv) => {
+      environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue({
+        FIRECRAWL_KEY: 'fc-own',
+        MOUNTED: 'mounted',
+      })
+      const copilot = createCopilotChatPrincipal(
+        { userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
+        TOOL_EXECUTION_DELEGATION_AUDIENCE
+      )
+      markCopilotWorkspaceInvocation(copilot, authority)
+
+      await observeContentDelivery({ admit: async (sources) => sources.map(() => true) }, () =>
+        executeToolForCaller.execute({
+          principal: copilot,
+          input: {
+            workspaceId: WORKSPACE_ID,
+            toolId: 'firecrawl_scrape',
+            input: { url: 'https://example.com', apiKey: '{{FIRECRAWL_KEY}}' },
+          },
+        })
+      )
+
+      const [, params] = mocks.executeRegistryTool.mock.calls[0]
+      expect(params.apiKey).toBe('{{FIRECRAWL_KEY}}')
+      expect(params._context).toMatchObject({
+        envReferenceMode: mode,
+        secretMountPolicy: authority.secretMountPolicy,
+      })
+      expect(environmentUtilsMockFns.mockGetEffectiveDecryptedEnv).toHaveBeenCalledTimes(
+        readsEnv ? 1 : 0
+      )
+    }
+  )
 
   it('conceals a tool no visible block exposes as absent', async () => {
     await expect(run({ toolId: 'preview_call' })).rejects.toMatchObject({

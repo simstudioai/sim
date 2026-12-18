@@ -28,6 +28,7 @@ import {
 } from '@/lib/api/server/routes/v2-json-route'
 import { defineAuthorizedWorkspaceUseCase, defineWorkspaceOperation } from '@/lib/core/application'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const policy = {
   permission: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
@@ -78,7 +79,12 @@ function request(workspaceId = 'target', privateCall = true) {
     headers: { 'x-api-key': 'opaque', 'x-mothership-workspace-id': 'target' },
   })
   if (privateCall)
-    markCopilotRequest(req, { userId: 'actor', workspaceId: 'target', chatId: 'owned-chat' })
+    markCopilotRequest(req, {
+      userId: 'actor',
+      workspaceId: 'target',
+      chatId: 'owned-chat',
+      secretAuthority: NO_SECRET_AUTHORITY,
+    })
   return req
 }
 beforeEach(() => {

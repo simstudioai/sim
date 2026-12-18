@@ -4,6 +4,7 @@ import {
   defineAuthorizedWorkspaceUseCase,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import {
+  copilotInvocationSecretAuthority,
   isCopilotWorkspaceInvocation,
   markCopilotWorkspaceInvocation,
 } from '@/lib/core/application/copilot-workspace-invocation'
@@ -102,10 +103,8 @@ async function authorizeOtherForkWorkspace(
   }
   let otherPrincipal = principal
   if (principal.kind === 'delegated') {
-    if (
-      !isCopilotWorkspaceInvocation(principal) ||
-      other.organizationId !== context.workspaceOrganizationId
-    ) {
+    const secretAuthority = copilotInvocationSecretAuthority(principal)
+    if (!secretAuthority || other.organizationId !== context.workspaceOrganizationId) {
       throw new OrchestrationError('not_found', 'Workspace not found in this organization')
     }
     otherPrincipal = Object.freeze({
@@ -115,7 +114,7 @@ async function authorizeOtherForkWorkspace(
       ),
       expiresAt: principal.expiresAt,
     })
-    markCopilotWorkspaceInvocation(otherPrincipal)
+    markCopilotWorkspaceInvocation(otherPrincipal, secretAuthority)
   }
   await withinAuthorizedWorkspaceOperation(() =>
     authorizeWorkspaceOperation(otherPrincipal, operation, otherContext, {

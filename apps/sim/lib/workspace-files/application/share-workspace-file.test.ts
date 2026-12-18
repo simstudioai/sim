@@ -74,7 +74,10 @@ function copilotPrincipal() {
     { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
     WORKSPACE_FILES_DELEGATION_AUDIENCE
   )
-  markCopilotWorkspaceInvocation(copilot)
+  markCopilotWorkspaceInvocation(copilot, {
+    secretActorUserId: 'user-1',
+    secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
+  })
   return copilot
 }
 

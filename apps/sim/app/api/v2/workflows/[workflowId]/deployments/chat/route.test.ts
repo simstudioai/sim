@@ -450,7 +450,15 @@ describe('/api/v2/workflows/[workflowId]/deployments/chat', () => {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
         })
-        markCopilotRequest(request, { userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'c-1' })
+        markCopilotRequest(request, {
+          userId: 'user-1',
+          workspaceId: WORKSPACE_ID,
+          chatId: 'c-1',
+          secretAuthority: {
+            secretActorUserId: 'user-1',
+            secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
+          },
+        })
         return PUT(request, routeContext)
       }
 

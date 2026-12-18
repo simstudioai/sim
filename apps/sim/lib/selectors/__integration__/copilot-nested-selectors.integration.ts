@@ -20,6 +20,7 @@ import { encryptManagedMcpTokens } from '@/lib/credentials/managed-mcp'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/selectors/list/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const userId = generateId()
@@ -27,7 +28,12 @@ const workspaceId = generateId()
 const connectionId = generateManagedMcpConnectionId()
 
 function listSelector(selectorKey: string, context: Record<string, string>) {
-  const transport = createScopedCliTransport(ORIGIN, { userId, workspaceId, chatId: generateId() })
+  const transport = createScopedCliTransport(ORIGIN, {
+    userId,
+    workspaceId,
+    chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
+  })
   return withWorkspaceInvocationScope({ workspaceId }, () =>
     transport(`${ORIGIN}/api/v2/selectors/list`, {
       method: 'POST',

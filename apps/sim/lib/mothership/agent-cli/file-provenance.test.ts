@@ -63,6 +63,7 @@ import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbe
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
 import { inspectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { executeSimCli } from '@/lib/mothership/tools/handlers/sim-cli'
 import type { WorkspaceFileSecretProvenance } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/application/authorization'
@@ -202,7 +203,12 @@ function runCli(invocation: CliInvocation, trace = registry()) {
   )
 }
 
-const invocation = { userId: 'reader', workspaceId: 'workspace', chatId: 'chat' }
+const invocation = {
+  userId: 'reader',
+  workspaceId: 'workspace',
+  chatId: 'chat',
+  secretAuthority: NO_SECRET_AUTHORITY,
+}
 
 /** Chat's CLI transport as every invocation composes it: the registry gate around the routes. */
 function readTransport(trace = registry(), tracked = true): typeof fetch {
