@@ -32,7 +32,7 @@ import {
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import { useOrganizationWorkspaces } from '@/ee/access-control/hooks/permission-groups'
+import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
 import { RESOURCE_TYPE_OPTIONS } from '@/ee/audit-logs/constants'
 import {
   type AuditLogFilters,
@@ -282,10 +282,8 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
    * from an old link would otherwise be shown under a chip labelled with a bare uuid.
    */
   const workspaceScope = urlFilters.workspace
-  const orgWorkspaces = useOrganizationWorkspaces(organizationId, Boolean(workspaceScope))
-  const scopedWorkspace = workspaceScope
-    ? orgWorkspaces.data?.find((entry) => entry.id === workspaceScope)
-    : undefined
+  const scopedWorkspaceQuery = useOrganizationWorkspace(organizationId, workspaceScope)
+  const scopedWorkspace = scopedWorkspaceQuery.data ?? undefined
 
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   const dateRangeAppliedRef = useRef(false)
@@ -318,12 +316,12 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
   }
 
   /**
-   * A deep-linked workspace scope is only resolvable once the organization's workspace
-   * list has loaded. Querying before then fetches the whole organization's feed and
+   * A deep-linked workspace scope is only resolvable once its workspace lookup has
+   * loaded. Querying before then fetches the whole organization's feed and
    * immediately refetches it narrowed — two requests, with a flash of rows the link
    * did not ask for in between.
    */
-  const isWorkspaceScopePending = Boolean(workspaceScope) && orgWorkspaces.isPending
+  const isWorkspaceScopePending = Boolean(workspaceScope) && scopedWorkspaceQuery.isPending
 
   /**
    * The lookup itself failed, so whether the workspace exists is simply unknown.
@@ -333,7 +331,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
    * answer, not a cautious one, and it offers nothing to do about it. Refresh retries
    * this lookup alongside the feed.
    */
-  const isWorkspaceScopeUnavailable = Boolean(workspaceScope) && orgWorkspaces.isError
+  const isWorkspaceScopeUnavailable = Boolean(workspaceScope) && scopedWorkspaceQuery.isError
 
   /**
    * The link named a workspace this organization does not have — deleted since, or
@@ -422,7 +420,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
       whenever a scope asked for it — and skipped entirely when none did, where it is
       a disabled query with nothing to say.
     */
-    if (workspaceScope) pending.push(orgWorkspaces.refetch())
+    if (workspaceScope) pending.push(scopedWorkspaceQuery.refetch())
     Promise.all(pending).catch((error: unknown) => {
       logger.error('Failed to refresh audit logs', { error })
     })

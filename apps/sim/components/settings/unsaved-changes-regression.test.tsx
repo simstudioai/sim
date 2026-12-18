@@ -667,7 +667,6 @@ function seedScim() {
   ])
   client.setQueryData(scimKeys.activity('org-a'), [])
   client.setQueryData(permissionGroupKeys.list('org-a'), { groups: [], unavailableFeatures: [] })
-  client.setQueryData(permissionGroupKeys.orgWorkspaces('org-a'), [])
 }
 
 async function renderScim() {

@@ -10,12 +10,17 @@ import { permissionGroupOperations } from '@/lib/permission-groups/application/o
 import { listPermissionGroupWorkspaces } from '@/lib/permission-groups/application/use-cases'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
-/** A cursor resumes only the list it came from: the same organization, search and archive scope. */
-function cursorScope(organizationId: string, search: string | undefined, liveOnly?: boolean) {
-  return cursorScopeKey(cursorRoute(listOrganizationWorkspacesContract, { id: organizationId }), {
-    search,
-    liveOnly: liveOnly || undefined,
-  })
+/** A cursor resumes only the list it came from: the same organization, search, archive scope and ids. */
+function cursorScope(input: {
+  organizationId: string
+  search?: string
+  liveOnly?: boolean
+  ids?: string[]
+}) {
+  return cursorScopeKey(
+    cursorRoute(listOrganizationWorkspacesContract, { id: input.organizationId }),
+    { search: input.search, liveOnly: input.liveOnly || undefined, ids: input.ids }
+  )
 }
 
 export const GET = defineInternalJsonRoute({
@@ -27,29 +32,21 @@ export const GET = defineInternalJsonRoute({
   }),
   errorPolicy: internalPermissionGroupErrorPolicy,
   mapInput: ({ params, query }) => {
-    const search = query.search || undefined
-    const liveOnly = query.includeArchived === false
-    return {
+    const scope = {
       organizationId: params.id,
-      search,
+      search: query.search || undefined,
+      liveOnly: query.includeArchived === false,
+      ids: query.ids,
+    }
+    return {
+      ...scope,
       limit: query.limit,
-      liveOnly,
-      cursorKeys: readSortedCursor(
-        query.cursor,
-        'name',
-        'asc',
-        cursorScope(params.id, search, liveOnly)
-      ),
+      cursorKeys: readSortedCursor(query.cursor, 'name', 'asc', cursorScope(scope)),
     }
   },
   useCase: listPermissionGroupWorkspaces,
   present: ({ data, nextCursorKeys }, { input }) => ({
     workspaces: data,
-    nextCursor: writeSortedCursor(
-      nextCursorKeys,
-      'name',
-      'asc',
-      cursorScope(input.organizationId, input.search, input.liveOnly)
-    ),
+    nextCursor: writeSortedCursor(nextCursorKeys, 'name', 'asc', cursorScope(input)),
   }),
 })

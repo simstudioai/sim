@@ -208,6 +208,7 @@ export const listPermissionGroupWorkspaces = defineAuthorizedPermissionGroupUseC
       PermissionGroupListOptions<PermissionGroupWorkspaceSortBy> & {
         search?: string
         liveOnly?: boolean
+        ids?: string[]
       }
   }) => listPermissionGroupWorkspaceRecords(input.organizationId, input),
 })

@@ -86,19 +86,23 @@ export function usePermissionGroupMembers(organizationId?: string, permissionGro
   })
 }
 
-export function useOrganizationWorkspaces(organizationId?: string, enabled = true) {
-  return useQuery<PermissionGroupWorkspaceRef[]>({
-    queryKey: permissionGroupKeys.orgWorkspaces(organizationId),
+/**
+ * One of the organization's workspaces by id, archived ones included, or `null` when the
+ * organization has no such workspace. Reads that workspace alone, never the organization's list.
+ */
+export function useOrganizationWorkspace(organizationId: string, workspaceId: string | null) {
+  return useQuery<PermissionGroupWorkspaceRef | null>({
+    queryKey: permissionGroupKeys.orgWorkspace(organizationId, workspaceId ?? ''),
     queryFn: async ({ signal }) => {
-      if (!organizationId) return []
       const data = await requestJson(listOrganizationWorkspacesContract, {
         params: { id: organizationId },
-        query: {},
+        query: { ids: workspaceId ? [workspaceId] : [] },
         signal,
       })
-      return data.workspaces
+      // A server that predates `ids` ignores it and returns every workspace.
+      return data.workspaces.find((entry) => entry.id === workspaceId) ?? null
     },
-    enabled: Boolean(organizationId) && enabled,
+    enabled: Boolean(organizationId) && Boolean(workspaceId),
     staleTime: PERMISSION_GROUPS_STALE_TIME,
   })
 }
