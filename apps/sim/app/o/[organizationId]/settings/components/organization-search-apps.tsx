@@ -4,7 +4,11 @@ import { useState } from 'react'
 import { ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatRelativeTime } from '@sim/utils/formatting'
-import type { OrganizationSearchApp } from '@/lib/api/contracts/organization-search-apps'
+import {
+  ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
+  ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
+  type OrganizationSearchApp,
+} from '@/lib/api/contracts/organization-search-apps'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
@@ -33,7 +37,9 @@ function AppDescription({ app }: AppDescriptionProps) {
   const label = app.label.toLowerCase()
   const otherNames = app.names.filter((name) => name.toLowerCase() !== label)
   const counts = [
-    app.activeMembers > 0 ? `Used by ${plural(app.activeMembers, 'member')}` : null,
+    app.activeMembers > 0
+      ? `Used by ${plural(app.activeMembers, 'member')} in ${ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS} days`
+      : null,
     app.connectedMembers > 0
       ? `${plural(app.connectedMembers, 'member')} connected`
       : 'No members connected',
@@ -68,19 +74,19 @@ interface OrganizationSearchAppsProps {
 export function OrganizationSearchApps({ organizationId }: OrganizationSearchAppsProps) {
   const apps = useOrganizationSearchApps(organizationId)
   const revoke = useRevokeOrganizationSearchApp(organizationId)
-  const [pendingKey, setPendingKey] = useState<string | null>(null)
+  // A snapshot, so a refetch can't change what the open dialog promises.
+  const [pending, setPending] = useState<OrganizationSearchApp | null>(null)
 
   const list = apps.data?.apps ?? []
-  const pending = list.find((app) => app.key === pendingKey) ?? null
-  const pendingLabel = pending?.label ?? 'this app'
 
   const confirmRevoke = () => {
-    if (!pendingKey) return
-    revoke.mutate(pendingKey, {
+    if (!pending) return
+    const { key, label } = pending
+    revoke.mutate(key, {
       onSuccess: ({ revokedMembers }) =>
-        toast.success(`Revoked ${pendingLabel} for ${plural(revokedMembers, 'member')}`),
+        toast.success(`Revoked ${label} for ${plural(revokedMembers, 'member')}`),
       onError: (error) => toast.error(getErrorMessage(error, 'Failed to revoke access')),
-      onSettled: () => setPendingKey(null),
+      onSettled: () => setPending(null),
     })
   }
 
@@ -109,7 +115,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           )}
           {apps.data?.truncated && (
             <p className='text-[var(--text-muted)] text-caption'>
-              Counting only the most recently used installs.
+              {`Showing apps from the ${ORGANIZATION_SEARCH_APP_CLIENTS_MAX.toLocaleString('en-US')} most recently used connections. Some apps or members may be missing.`}
             </p>
           )}
           {list.length === 0 ? (
@@ -130,14 +136,9 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
                 trailing={
                   <span className={app.connectedMembers > 0 ? undefined : 'invisible'}>
                     <RowActionsMenu
-                      label='Connected app actions'
+                      label={`${app.label} actions`}
                       actions={[
-                        {
-                          label: 'Revoke',
-                          destructive: true,
-                          disabled: app.connectedMembers === 0,
-                          onSelect: () => setPendingKey(app.key),
-                        },
+                        { label: 'Revoke', destructive: true, onSelect: () => setPending(app) },
                       ]}
                     />
                   </span>
@@ -149,22 +150,22 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
       )}
 
       <ChipConfirmModal
-        open={pendingKey !== null}
+        open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) setPendingKey(null)
+          if (!open) setPending(null)
         }}
         defaultAction='none'
         srTitle='Revoke access'
         title='Revoke access'
         text={[
           'Revoking ',
-          { text: pendingLabel, bold: true },
+          { text: pending?.label ?? 'this app', bold: true },
           ' ',
           {
-            text: `immediately signs it out for the ${plural(pending?.connectedMembers ?? 0, 'member')} who connected it, everywhere in Sim, not only Sim Search.`,
+            text: 'immediately signs it out for every member who connected it, everywhere in Sim, not only Sim Search.',
             error: true,
           },
-          " Members can reconnect it unless your organization's allowed apps block it.",
+          ' Members can reconnect it unless OAuth App Access in their permission group blocks it.',
         ]}
         confirm={{
           label: 'Revoke',

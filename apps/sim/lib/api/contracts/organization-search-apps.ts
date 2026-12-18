@@ -9,15 +9,22 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
  */
 export const ORGANIZATION_SEARCH_APP_CLIENTS_MAX = 2000
 
+/** How many days back an app's use with Sim Search counts as used. */
+export const ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS = 90
+
 const organizationParamsSchema = z.object({ id: organizationIdSchema })
 
 const organizationSearchAppSchema = z.object({
-  /** What the allow list calls the app: an app id, an HTTPS origin, or a registered name. */
+  /**
+   * What the allow list calls the app: an app id or an HTTPS origin. An app the
+   * list can't name is `scheme:` and its app link's scheme, or `client:` and its
+   * client id.
+   */
   key: z.string(),
   label: z.string(),
   /** The names its clients registered, which they chose themselves. */
   names: z.array(z.string()),
-  /** Members who used it with Sim Search in the window. */
+  /** Members who used it with Sim Search in the last {@link ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS} days. */
   activeMembers: z.number().int().min(0),
   /** Members who still hold a grant, which revoking ends. */
   connectedMembers: z.number().int().min(0),
