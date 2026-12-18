@@ -909,27 +909,52 @@ describe('RouterBlockHandler V2', () => {
         })
       })
 
-      it('passes on a file name resolved from a secret only as its placeholder', async () => {
-        const registry = new ResolvedSecretTraceRegistry([
-          { name: 'PHOTO_NAME', plaintext: 'claim-4471.png', encryptedValue: 'encrypted' },
-        ])
-        const path = ['files', '0', 'name']
-        registry.recordResolvedAtInputPath('PHOTO_NAME', 'claim-4471.png', path)
-        registry.recordResolvedInputProjection(path, 'claim-4471.png', '{{PHOTO_NAME}}')
-        mockContext.resolvedSecretTraceRegistry = registry
-        const hydrate = hydrateFromStorage()
-        decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
-        await handler.execute(mockContext, mockRouterV2Block, {
-          ...inputs,
-          model: 'gemini-decision-2',
-          files: [{ ...photo, name: 'claim-4471.png' }],
-        })
-        expect(JSON.stringify(hydrate.mock.calls)).not.toContain('claim-4471')
-        expect(JSON.stringify(providerRequestBody().evaluation)).not.toContain('claim-4471')
-        expect(providerRequestBody().evaluation).toMatchObject({
-          files: [{ name: '{{PHOTO_NAME}}.png', type: 'image/png' }],
-        })
-      })
+      const asJson = (name: string) => JSON.stringify([{ ...photo, name }])
+      it.each([
+        [
+          'a list',
+          [{ ...photo, name: 'claim-4471.png' }],
+          ['files', '0', 'name'],
+          'claim-4471.png',
+          '{{PHOTO_NAME}}',
+        ],
+        [
+          'a single file',
+          { ...photo, name: 'claim-4471.png' },
+          ['files', 'name'],
+          'claim-4471.png',
+          '{{PHOTO_NAME}}',
+        ],
+        [
+          'JSON text',
+          asJson('claim-4471.png'),
+          ['files'],
+          asJson('claim-4471.png'),
+          asJson('{{PHOTO_NAME}}'),
+        ],
+      ])(
+        'passes on a file name resolved from a secret in %s only as its placeholder',
+        async (_shape, files, path, raw, projected) => {
+          const registry = new ResolvedSecretTraceRegistry([
+            { name: 'PHOTO_NAME', plaintext: 'claim-4471.png', encryptedValue: 'encrypted' },
+          ])
+          registry.recordResolvedAtInputPath('PHOTO_NAME', 'claim-4471.png', path)
+          registry.recordResolvedInputProjection(path, raw, projected)
+          mockContext.resolvedSecretTraceRegistry = registry
+          const hydrate = hydrateFromStorage()
+          decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
+          await handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files,
+          })
+          expect(JSON.stringify(hydrate.mock.calls)).not.toContain('claim-4471')
+          expect(JSON.stringify(providerRequestBody().evaluation)).not.toContain('claim-4471')
+          expect(providerRequestBody().evaluation).toMatchObject({
+            files: [{ name: '{{PHOTO_NAME}}.png', type: 'image/png' }],
+          })
+        }
+      )
 
       it('fails instead of dropping a file that is not stored in Sim', async () => {
         await expect(

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { isPlainRecord } from '@sim/utils/object'
 import { projectResolvedModelInput } from '@/lib/execution/model-input-provenance'
 import {
   type AutoRoutingResult,
@@ -46,6 +47,17 @@ interface RouteDefinition {
  * Handler for Router blocks that dynamically select execution paths.
  * Supports both legacy router (block-based) and router_v2 (port-based).
  */
+/**
+ * Where a secret could have resolved into the names of the Router's files, in every shape the
+ * Files field accepts: each name of a list, the whole JSON text, or a single file's name.
+ */
+function fileNameInputPaths(files: unknown): ResolvedSecretInputPath[] {
+  if (Array.isArray(files)) return files.map((_, index) => ['files', String(index), 'name'])
+  if (typeof files === 'string') return [['files']]
+  if (isPlainRecord(files)) return [['files', 'name']]
+  return []
+}
+
 export class RouterBlockHandler implements BlockHandler {
   constructor(private pathTracker?: any) {}
 
@@ -227,9 +239,7 @@ export class RouterBlockHandler implements BlockHandler {
       ...(Array.isArray(inputs.routes)
         ? inputs.routes.map((_, index) => ['routes', String(index), 'value'] as const)
         : [['routes'] as const]),
-      ...(Array.isArray(inputs.files)
-        ? inputs.files.map((_, index) => ['files', String(index), 'name'] as const)
-        : []),
+      ...fileNameInputPaths(inputs.files),
     ]
     const modelInputProjection = projectResolvedModelInput(
       ctx.resolvedSecretTraceRegistry,
