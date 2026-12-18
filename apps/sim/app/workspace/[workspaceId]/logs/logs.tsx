@@ -325,6 +325,7 @@ export default function Logs() {
     showsTraceContent:
       isCapabilityAllowed('logs.trace_spans') &&
       (logDetailsTab === 'trace' || isExecutionSnapshotOpen),
+    previewLogId,
   })
 
   const logFilters = useMemo(

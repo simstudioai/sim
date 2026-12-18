@@ -404,31 +404,35 @@ export function useFullLogDetail(
 
 /**
  * The logs panel's detail: the outline while the panel shows no trace span content, and the full
- * detail while it does (`showsTraceContent`). Only the read in use is enabled, so a running run is
- * polled by one request at a time. The panel shows whichever read is newer, and a read taking
- * over from a newer one reads again rather than step back to its own older copy.
+ * detail while it does (`showsTraceContent`) or while a run preview is open on the same log
+ * (`previewLogId`), so the panel and the preview share one read and one poll.
+ * Only the read in use is enabled, so a running run is polled by one request at a time. The panel
+ * shows whichever read is newer, and a read taking over from a newer one reads again rather than
+ * step back to its own older copy.
  */
 export function useLogPanelDetail(
   logId: string | undefined,
   workspaceId: string | undefined,
-  options: { enabled: boolean; showsTraceContent: boolean }
+  options: { enabled: boolean; showsTraceContent: boolean; previewLogId?: string | null }
 ): { data: WorkflowLogDetail | undefined; refetch: () => Promise<unknown> } {
   const queryClient = useQueryClient()
+  const readsFull =
+    options.showsTraceContent || (logId !== undefined && options.previewLogId === logId)
   const outlineReadAt =
     queryClient.getQueryState(logKeys.detail(workspaceId, logId))?.dataUpdatedAt ?? 0
   const fullReadAt =
     queryClient.getQueryState(logKeys.fullDetail(workspaceId, logId))?.dataUpdatedAt ?? 0
   const outline = useLogDetail(logId, workspaceId, {
-    enabled: options.enabled && !options.showsTraceContent,
+    enabled: options.enabled && !readsFull,
     refetchInterval: refetchWhileRunning,
     ...(fullReadAt > outlineReadAt ? { staleTime: 0 } : {}),
   })
   const full = useFullLogDetail(logId, workspaceId, {
-    enabled: options.enabled && options.showsTraceContent,
+    enabled: options.enabled && readsFull,
     refetchInterval: refetchWhileRunning,
     ...(outlineReadAt > fullReadAt ? { staleTime: 0 } : {}),
   })
-  const active = options.showsTraceContent ? full : outline
+  const active = readsFull ? full : outline
   const newest = full.dataUpdatedAt > outline.dataUpdatedAt ? full : outline
   return { data: newest.data ?? active.data, refetch: active.refetch }
 }
