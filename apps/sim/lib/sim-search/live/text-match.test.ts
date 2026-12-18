@@ -26,20 +26,10 @@ describe('text match clauses', () => {
 
   it('pairs up to eight distinct terms of a long query', () => {
     const clause = jiraTextClause(
-      'rotate expired gateway credentials ahead of quarterly compliance review deadline',
+      'rotate expired gateway credentials before quarterly compliance audit deadline',
       'any'
     )
     expect(clause.match(/text ~/g)).toHaveLength(56)
-  })
-
-  it("leaves Jira's reserved words out of pairs, since a clause of one can make Jira refuse the query", () => {
-    expect(jiraTextClause('reset user access before the build server migration', 'any')).toBe(
-      '((text ~ "migration" AND text ~ "server") OR (text ~ "migration" AND text ~ "reset") OR (text ~ "migration" AND text ~ "build") OR (text ~ "server" AND text ~ "reset") OR (text ~ "server" AND text ~ "build") OR (text ~ "reset" AND text ~ "build"))'
-    )
-    expect(jiraTextClause("user's file-access deploy pipeline", 'any')).toBe(
-      '(text ~ "pipeline" OR text ~ "deploy")'
-    )
-    expect(jiraTextClause('update user access', 'any')).toBe('text ~ "update user access"')
   })
 
   it('spends one pair slot on a word and its plural, which Jira stems alike', () => {

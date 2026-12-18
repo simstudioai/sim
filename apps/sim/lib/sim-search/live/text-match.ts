@@ -161,51 +161,12 @@ const escapeSearchPhrase = (value: string) =>
   JSON.stringify(value.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, '\\$&'))
 
 /**
- * Words Jira's default English index leaves out of text search
- * (https://support.atlassian.com/jira-software-cloud/docs/search-for-work-items-using-the-text-field/).
- * A `text ~` clause holding only these matches nothing there, and Jira can refuse the whole query.
- */
-const JIRA_RESERVED_WORDS = new Set(
-  `a an abort access add after alias all alter and any are as asc at audit avg be before begin
-   between boolean break but by byte catch cf char character check checkpoint collate collation
-   column commit connect continue count create current date decimal declare decrement default
-   defaults define delete delimiter desc difference distinct divide do double drop else empty
-   encoding end equals escape exclusive exec execute exists explain false fetch file field first
-   float for from function go goto grant greater group having identified if immediate in
-   increment index initial inner inout input insert int integer intersect intersection into is
-   isempty isnull it join last left less like limit lock long max min minus mode modify modulo
-   more multiply next no noaudit not notin nowait null number object of on option or order outer
-   output power previous prior privileges public raise raw remainder rename resource return
-   returns revoke right row rowid rownum rows select session set share size sqrt start strict
-   string subtract such sum synonym table that the their then there these they this to trans
-   transaction trigger true uid union unique update user validate values view was when whenever
-   where while will with`.split(/\s+/)
-)
-
-/**
- * Whether Jira's index keeps any of a word's parts. Jira splits `user-access` into `user` and
- * `access` and reads `user's` as `user`, and drops single letters, so a word survives only if a
- * part of two or more characters is not reserved.
- */
-function jiraSearchable(word: string): boolean {
-  return word
-    .toLowerCase()
-    .replace(/['’]s\b/gu, '')
-    .split(/[^\p{L}\p{N}]+/u)
-    .some((part) => part.length > 1 && !JIRA_RESERVED_WORDS.has(part))
-}
-
-/**
  * The `text ~` clause for a plain query in Jira JQL. `any` ORs every pair of the query's longest
  * terms, so a match contains at least two of them somewhere in the issue, or either term of a
- * two-term query. Jira stems text search, so a word and its plural share one term. Pairs leave out
- * Jira's reserved words, since a clause of one alone can make Jira refuse the query.
+ * two-term query. Jira stems text search, so a word and its plural share one term.
  */
 export function jiraTextClause(text: string, match: TextMatch = 'all'): string {
-  const terms =
-    match === 'any'
-      ? distinctTerms(text.split(/\s+/).filter(jiraSearchable).join(' '), singularKey)
-      : []
+  const terms = match === 'any' ? distinctTerms(text, singularKey) : []
   if (terms.length < 2) return `text ~ ${escapeSearchPhrase(text)}`
   const clause = (term: string) => `text ~ ${escapeSearchPhrase(term)}`
   const groups =
