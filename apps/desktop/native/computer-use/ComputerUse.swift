@@ -672,7 +672,8 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
     guard let item = titled(items) else {
         if opened { try postKey(pid: pid, code: 53) }
         let options = items.compactMap { attribute($0, kAXTitleAttribute) as? String }.filter { !$0.isEmpty }.prefix(40).map { bounded($0, 80) }
-        throw ComputerError("option_not_found", "The pop-up button has no enabled option titled \(bounded(title, 200)). Its options: \(options.joined(separator: " | ")). Observe the app again before choosing another.")
+        let listed = options.isEmpty ? "" : " Its options: \(options.joined(separator: " | "))."
+        throw ComputerError("option_not_found", "The pop-up button has no enabled option titled \(bounded(title, 200)).\(listed) Observe the app again before choosing another.")
     }
     try performAXAction(item, kAXPressAction, press: true)
     try await completeMenuPress(item, pid: pid)
@@ -1045,7 +1046,8 @@ final class Snapshot {
             if let enabled = values[kAXEnabledAttribute] as? Bool { node["enabled"] = enabled }
             // Selection, disclosure and menu check marks: what focus alone cannot say about rows, tabs and toggles.
             if values[kAXSelectedAttribute] as? Bool == true { node["selected"] = true }
-            if let expanded = (values[kAXExpandedAttribute] ?? values[kAXDisclosingAttribute]) as? Bool { node["expanded"] = expanded }
+            // Menus report AXExpanded too; their open state already shows as an on-screen frame.
+            if !isMenu, let expanded = (values[kAXExpandedAttribute] ?? values[kAXDisclosingAttribute]) as? Bool { node["expanded"] = expanded }
             if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty { node["checked"] = true }
             if let rect = axRect(position: values[kAXPositionAttribute], size: values[kAXSizeAttribute]) { node.merge(rectJSON(rect)) { _, new in new } }
             var actions: CFArray?
@@ -1090,16 +1092,17 @@ func screenshot(pid: pid_t, windowID: String, observedFrame: CGRect) async throw
     let frame = try windowRect(windowID, pid: pid)
     try requireObservedFrame(observedFrame, current: frame)
     guard window.frame == frame else { throw ComputerError("stale_window", "Window moved before capture; observe again.") }
+    // A window on one display is captured as that region of the display with the app's other windows over
+    // it (popovers, menus, panels), cropped to the window frame, so the image keeps the window's geometry.
+    let display = content.displays.first(where: { $0.frame.contains(frame) })
     let filter: SCContentFilter
-    var legacyDisplay: SCDisplay?
-    if #available(macOS 26.0, *) {
-        filter = SCContentFilter(desktopIndependentWindow: window)
-    } else {
-        guard let display = content.displays.first(where: { $0.frame.contains(frame) }) else { throw ComputerError("capture_geometry_unavailable", "On this macOS version the selected window must fit within one display for a correctly aligned screenshot.") }
-        legacyDisplay = display
-        // The app's other on-screen windows (popovers, menus, panels) are cropped to the frame with it, as the user sees them.
+    if let display {
         let appWindows = content.windows.filter { $0.owningApplication?.processID == pid && $0.isOnScreen && $0.frame.intersects(frame) }
         filter = SCContentFilter(display: display, including: appWindows.contains(where: { $0.windowID == window.windowID }) ? appWindows : [window])
+    } else if #available(macOS 26.0, *) {
+        filter = SCContentFilter(desktopIndependentWindow: window)
+    } else {
+        throw ComputerError("capture_geometry_unavailable", "On this macOS version the selected window must fit within one display for a correctly aligned screenshot.")
     }
     let config = SCStreamConfiguration()
     let scale = min(CGFloat(filter.pointPixelScale), 1600 / max(frame.width, frame.height, 1))
@@ -1108,20 +1111,21 @@ func screenshot(pid: pid_t, windowID: String, observedFrame: CGRect) async throw
     config.ignoreShadowsSingleWindow = true
     config.scalesToFit = true
     let image: CGImage
-    if #available(macOS 26.0, *) {
+    if let display {
+        config.sourceRect = CGRect(x: frame.minX - display.frame.minX, y: frame.minY - display.frame.minY, width: frame.width, height: frame.height)
+        config.ignoreShadowsDisplay = true
+        image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    } else if #available(macOS 26.0, *) {
         let screenshotConfig = SCScreenshotConfiguration()
         screenshotConfig.width = config.width; screenshotConfig.height = config.height
         screenshotConfig.showsCursor = false; screenshotConfig.ignoreShadows = true
-        // Popovers, menus and sheets the app attached to the window are what the model just opened.
-        screenshotConfig.includeChildWindows = true
+        // Child windows would widen the capture beyond the window frame and break coordinate conversion.
+        screenshotConfig.includeChildWindows = false
         let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: screenshotConfig)
         guard let captured = output.sdrImage else { throw ComputerError("capture_failed", "Screenshot did not contain an SDR image.") }
         image = captured
     } else {
-        guard let display = legacyDisplay else { throw ComputerError("capture_geometry_unavailable", "Capture display is unavailable.") }
-        config.sourceRect = CGRect(x: frame.minX - display.frame.minX, y: frame.minY - display.frame.minY, width: frame.width, height: frame.height)
-        config.ignoreShadowsDisplay = true
-        image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        throw ComputerError("capture_geometry_unavailable", "Capture display is unavailable.")
     }
     try requireObservedFrame(observedFrame, current: windowRect(windowID, pid: pid))
     guard image.width == config.width, image.height == config.height else { throw ComputerError("stale_window", "Window geometry changed during capture; observe again.") }
