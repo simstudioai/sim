@@ -1,7 +1,7 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { webhook, workflow } from '@sim/db/schema'
-import { openStoredJsonForShape } from '@sim/db/sealed-json'
+import { openSealedJsonValue } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
@@ -34,7 +34,7 @@ const payloadSchema = z
           path: z.string().nullable(),
           routingKey: z.string().nullable(),
           blockId: z.string().nullable(),
-          storedProviderConfig: z.string().nullable(),
+          sealedProviderConfig: z.unknown(),
         })
         .strict()
     ),
@@ -104,12 +104,9 @@ export const movedWebhookCleanupOutboxHandlers = {
 /** The webhook as the move found it, its provider config opened as its column would read it. */
 function fromSnapshot(snapshot: MovedWebhookSnapshot, workflowId: string) {
   return {
-    ...omit(snapshot, ['storedProviderConfig']),
+    ...omit(snapshot, ['sealedProviderConfig']),
     workflowId,
-    providerConfig:
-      snapshot.storedProviderConfig === null
-        ? {}
-        : openStoredJsonForShape(JSON.parse(snapshot.storedProviderConfig), 'webhookConfig'),
+    providerConfig: openSealedJsonValue(snapshot.sealedProviderConfig ?? {}),
   }
 }
 

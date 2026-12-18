@@ -30339,7 +30339,7 @@ export const V2_OPERATIONS = {
         kind: 'array',
         required: true,
         describe:
-          'Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts or variables are not checked.',
+          'Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts, variables or older versions are not checked.',
       },
       clearCredentials: {
         kind: 'boolean',

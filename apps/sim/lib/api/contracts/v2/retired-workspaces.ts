@@ -255,7 +255,9 @@ export const v2MoveRetiredWorkspaceItemsBodySchema = z
       .array(
         z
           .object({
-            kind: movableKindSchema.describe('Kind of item.'),
+            kind: movableKindSchema.describe(
+              'Kind of item. A workflow with a run in progress is refused until it ends. One that moves arrives undeployed with its version history: its schedules, webhooks, chats, MCP tools and public API stop, and its paused runs are cancelled. Its past runs’ logs follow over the next minutes; files from those runs stay behind. Public links to a moved file stop working, and workflows left behind no longer start when a moved table changes.'
+            ),
             id: nonEmptyIdSchema.max(255).describe('Item identifier.'),
           })
           .strict()
@@ -270,7 +272,7 @@ export const v2MoveRetiredWorkspaceItemsBodySchema = z
         'items cannot name the same item twice'
       )
       .describe(
-        'Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts or variables are not checked.'
+        'Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts, variables or older versions are not checked.'
       ),
     clearCredentials: z
       .boolean()

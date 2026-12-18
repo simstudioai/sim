@@ -3,7 +3,7 @@
  * object storage.
  */
 import { mkdtempSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { SessionPrincipal } from '@sim/auth/principal'
@@ -102,6 +102,23 @@ vi.mock('@/lib/webhooks/providers', async (importOriginal) => {
   }
 })
 const session = vi.hoisted(() => ({ userId: '' }))
+/** Runs once right after run admission reads the workflow, to race a change against the rest. */
+const admission = vi.hoisted(() => ({
+  afterWorkflowRead: undefined as (() => Promise<void>) | undefined,
+}))
+vi.mock('@sim/platform-authz/workflow', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@sim/platform-authz/workflow')>()
+  return {
+    ...original,
+    getActiveWorkflowRecord: async (workflowId: string) => {
+      const record = await original.getActiveWorkflowRecord(workflowId)
+      const race = admission.afterWorkflowRead
+      admission.afterWorkflowRead = undefined
+      await race?.()
+      return record
+    },
+  }
+})
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/uploads/core/setup.server', () => ({
   get UPLOAD_DIR_SERVER() {
@@ -1898,6 +1915,41 @@ describe('moving items out of a retired workspace', () => {
       ])
     })
 
+    it('keeps a typed secret sealed in its cleanup job, and unsubscribes with it once the workflow is gone', async () => {
+      const router = await asItem()
+      const versionId = await deploy(router.id)
+      await db.insert(webhook).values({
+        id: generateId(),
+        workflowId: router.id,
+        blockId: 'trigger',
+        path: `move-${generateId()}`,
+        provider: FIXTURE_PROVIDER,
+        providerConfig: { apiKey: 'typed-secret-value' },
+        deploymentVersionId: versionId,
+      })
+      await retire()
+      providerCalls.deleted.length = 0
+
+      await move([router])
+      const [job] = await db
+        .select({ payload: outboxEvent.payload })
+        .from(outboxEvent)
+        .where(
+          and(
+            eq(outboxEvent.eventType, MOVED_WEBHOOK_CLEANUP_EVENT),
+            sql`${outboxEvent.payload}->>'workflowId' = ${router.id}`
+          )
+        )
+      expect(JSON.stringify(job.payload)).not.toContain('typed-secret-value')
+      await archiveWorkflow(router.id, { requestId: 'move-test', notifySocket: false })
+      await db.delete(workflow).where(eq(workflow.id, router.id))
+      await runWebhookCleanups(router)
+
+      expect(providerCalls.deleted).toEqual([
+        { apiKey: 'typed-secret-value', workspaceId: sourceId, userId: leaverId },
+      ])
+    })
+
     it('gives up on a subscription it cannot remove, saying so, and keeps its row out of use', async () => {
       const router = await asItem()
       const versionId = await deploy(router.id)
@@ -1983,10 +2035,15 @@ describe('moving items out of a retired workspace', () => {
           .from(workspaceFiles)
           .where(sql`${workspaceFiles.key} LIKE ${`workspace-logos/${targetId}/%`}`)
 
+      /** The bytes in the target's storage, whether or not a row names them. */
+      const storedTargetIcons = () =>
+        readdir(path.join(storage.root, 'workspace-logos', targetId)).catch(() => [])
+
       expect(await refusal([router])).toEqual([
         blocked(router, 'missing_dependency', [{ kind: 'table', id: table.id, name: 'leads' }]),
       ])
       expect(await targetIcons()).toEqual([])
+      expect(await storedTargetIcons()).toEqual([])
       await move([router, table])
       await archiveWorkspace(sourceId, { requestId: 'move-test', actor: { kind: 'system' } })
 
@@ -2005,6 +2062,7 @@ describe('moving items out of a retired workspace', () => {
         .where(eq(workspaceFiles.key, copyKey))
       expect(copy).toEqual({ workspaceId: targetId, deletedAt: null })
       expect(await targetIcons()).toHaveLength(1)
+      expect(await storedTargetIcons()).toHaveLength(1)
       expect(await downloadFile({ key: copyKey, context: 'workspace-logos' })).toEqual(PNG)
     })
 
@@ -2179,6 +2237,37 @@ describe('moving items out of a retired workspace', () => {
       ).toEqual([])
     })
 
+    it('refuses a queued run whose workflow moves while it is admitted, even once the old workspace is back', async () => {
+      const router = await asItem()
+      await retire()
+      const billingAttribution = await resolveBillingAttribution({
+        actorUserId: ownerId,
+        workspaceId: sourceId,
+      })
+      admission.afterWorkflowRead = async () => {
+        await move([router])
+        await db.update(workspace).set({ retiredAt: null }).where(eq(workspace.id, sourceId))
+      }
+
+      const queued = await preprocessExecution({
+        workflowId: router.id,
+        userId: leaverId,
+        triggerType: 'webhook',
+        executionId: generateId(),
+        requestId: 'move-test',
+        checkRateLimit: false,
+        checkDeployment: false,
+        skipUsageLimits: true,
+        skipConcurrencyReservation: true,
+        logPreprocessingErrors: false,
+        workspaceId: sourceId,
+        billingAttribution,
+      })
+
+      expect(await workspaceOf(router)).toBe(targetId)
+      expect(queued).toMatchObject({ success: false, error: { code: 'WORKFLOW_MOVED' } })
+    })
+
     describe('dependencies', () => {
       it('names each one left behind, in the draft, nested in a tool, in the live version, or typed by hand', async () => {
         const table = await insertTable([], 'contacts')
@@ -2271,6 +2360,37 @@ describe('moving items out of a retired workspace', () => {
         const together = [router, table, typedTable, base, nestedBase, liveBase, child, image]
         await move(together)
         for (const item of together) expect(await workspaceOf(item)).toBe(targetId)
+      })
+
+      it('names the base of a document it uses, but not of one that was archived', async () => {
+        const base = await insertKnowledgeBase({ name: 'Playbooks' })
+        const insertDocument = async (archivedAt: Date | null) => {
+          const id = generateId()
+          await db.insert(document).values({
+            id,
+            knowledgeBaseId: base.id,
+            filename: 'playbook.txt',
+            fileUrl: '/api/files/serve/kb/playbook.txt',
+            fileSize: 0,
+            mimeType: 'text/plain',
+            archivedAt,
+          })
+          return id
+        }
+        const live = await insertDocument(null)
+        const archived = await insertDocument(new Date())
+        const usesLive = await asItem({ name: 'Uses live' })
+        await addBlock(usesLive.id, 'typed', 'function', { note: live })
+        const usesArchived = await asItem({ name: 'Uses archived' })
+        await addBlock(usesArchived.id, 'typed', 'function', { note: archived })
+        await retire()
+
+        const [refused] = await refusal([usesLive])
+        expect(refused.missing).toEqual([
+          expect.objectContaining({ kind: 'knowledge_base', id: base.id }),
+        ])
+        await move([usesArchived])
+        expect(await workspaceOf(usesArchived)).toBe(targetId)
       })
 
       it('ignores an id left in a field the block does not run', async () => {

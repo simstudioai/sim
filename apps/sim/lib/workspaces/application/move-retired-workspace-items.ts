@@ -42,6 +42,7 @@ import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
 import {
   copyCustomBlockIcons,
+  discardUnrecordedIconCopies,
   type MovedCustomBlockIcon,
   repointCustomBlockIcons,
 } from '@/lib/workspaces/retirement/move/custom-block-icons'
@@ -154,13 +155,13 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
           workflowIds: [...workflows.keys()],
         })
       : []
-    const cellRunLimitMs =
-      canGoAhead && idsOf(input.items, 'table').length > 0
-        ? getAsyncExecutionTimeoutForBillingAttribution(
-            await resolveSystemBillingAttribution(input.workspaceId)
-          )
-        : 0
     try {
+      const cellRunLimitMs =
+        canGoAhead && idsOf(input.items, 'table').length > 0
+          ? getAsyncExecutionTimeoutForBillingAttribution(
+              await resolveSystemBillingAttribution(input.workspaceId)
+            )
+          : 0
       return await db.transaction((tx) =>
         moveInTx(
           tx,
@@ -171,6 +172,7 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
         )
       )
     } catch (error) {
+      await discardUnrecordedIconCopies(icons)
       if (getPostgresErrorCode(error) === '23505') {
         throw new OrchestrationError(
           'conflict',

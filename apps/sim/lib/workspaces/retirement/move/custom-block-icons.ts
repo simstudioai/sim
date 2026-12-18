@@ -7,8 +7,12 @@ import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import { getServeStoragePrefix } from '@/lib/uploads/config'
 import { buildStorageKeySegment } from '@/lib/uploads/core/storage-key'
-import { downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
-import { getFileMetadataByKey, insertImmutableFileMetadata } from '@/lib/uploads/server/metadata'
+import { deleteFile, downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
+import {
+  getFileMetadataByKey,
+  getFileMetadataByKeys,
+  insertImmutableFileMetadata,
+} from '@/lib/uploads/server/metadata'
 import { storageKeyOfStoredValue } from '@/lib/uploads/utils/file'
 import type { MoveScope } from '@/lib/workspaces/retirement/move/scope'
 
@@ -44,10 +48,8 @@ export interface MovedCustomBlockIcon {
  * that cannot be read is dropped, and the block shows the default icon.
  *
  * Only the bytes are written here. The file row that makes them the target's is written in the
- * move's transaction ({@link repointCustomBlockIcons}), so a refused move leaves bytes that nothing
- * names. Nothing reads those, and the target's storage sweep deletes every key under its
- * `workspace-logos/<workspace>/` prefix that no row names once the workspace is erased, as it does
- * for the other bytes a move copies ahead of its transaction.
+ * move's transaction ({@link repointCustomBlockIcons}); a move that does not commit deletes them
+ * with {@link discardUnrecordedIconCopies}.
  */
 export async function copyCustomBlockIcons(input: {
   sourceWorkspaceId: string
@@ -108,6 +110,33 @@ async function copyIcon(
     originalName: source.originalName,
     contentType: source.contentType,
     size: bytes.length,
+  }
+}
+
+/**
+ * Deletes the copies no file row names, for a move that was refused or failed: each attempt copies
+ * under a new key, so they would pile up in the target's storage for as long as it lives. A copy a
+ * row names is kept, in case the move committed after all. Best effort: a copy that cannot be
+ * deleted is logged and left to the target's storage sweep once the workspace is erased.
+ */
+export async function discardUnrecordedIconCopies(
+  icons: readonly MovedCustomBlockIcon[]
+): Promise<void> {
+  const keys = icons.flatMap((icon) => (icon.copy ? [icon.copy.key] : []))
+  if (keys.length === 0) return
+  const recorded = new Set(
+    (await getFileMetadataByKeys(keys, ICON_CONTEXT, db, { includeDeleted: true })).map(
+      (row) => row.key
+    )
+  )
+  for (const key of keys) {
+    if (recorded.has(key)) continue
+    await deleteFile({ key, context: ICON_CONTEXT }).catch((error: unknown) => {
+      logger.warn('Could not delete the icon copy of a move that did not happen', {
+        key,
+        error: toError(error).message,
+      })
+    })
   }
 }
 

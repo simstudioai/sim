@@ -11,8 +11,8 @@ const MOVED_WEBHOOK_CLEANUP_MAX_ATTEMPTS = 12
 
 /**
  * A moved webhook as the move found it, for when its row is gone before the cleanup runs: deleting
- * the workflow for good takes its webhook rows with it. The provider config is kept as stored, its
- * secrets still sealed.
+ * the workflow for good takes its webhook rows with it. The provider config keeps its secrets
+ * sealed as the column stores them, since the event is stored in plain JSON.
  */
 export interface MovedWebhookSnapshot {
   id: string
@@ -20,7 +20,7 @@ export interface MovedWebhookSnapshot {
   path: string | null
   routingKey: string | null
   blockId: string | null
-  storedProviderConfig: string | null
+  sealedProviderConfig: unknown
 }
 
 interface MovedWebhookCleanupPayload {

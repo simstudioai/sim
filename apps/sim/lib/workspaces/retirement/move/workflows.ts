@@ -9,7 +9,7 @@ import {
   workflowExecutionLogs,
   workspace,
 } from '@sim/db/schema'
-import { sealBlockSubBlocks } from '@sim/db/sealed-json'
+import { sealBlockSubBlocks, sealWorkflowSecrets } from '@sim/db/sealed-json'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
@@ -317,8 +317,7 @@ async function takeWebhooks(
         path: webhook.path,
         routingKey: webhook.routingKey,
         blockId: webhook.blockId,
-        /** As stored, so its secrets stay sealed in the event. */
-        storedProviderConfig: sql<string | null>`${webhook.providerConfig}::text`,
+        providerConfig: webhook.providerConfig,
       })
     if (taken.length === 0) continue
     await enqueueMovedWebhookCleanup(tx, {
@@ -326,7 +325,10 @@ async function takeWebhooks(
       workspaceId: sourceWorkspaceId,
       ownerUserId: row.userId,
       webhookIds: taken.map((hook) => hook.id),
-      webhooks: taken,
+      webhooks: taken.map(({ providerConfig, ...hook }) => ({
+        ...hook,
+        sealedProviderConfig: sealWorkflowSecrets(providerConfig, 'webhookConfig'),
+      })),
     })
   }
 }

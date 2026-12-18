@@ -243,7 +243,8 @@ export async function findMissingDependencies(
           anyOf(document.id, documentIds),
           eq(knowledgeBase.workspaceId, scope.sourceWorkspaceId),
           isNull(knowledgeBase.deletedAt),
-          isNull(document.deletedAt)
+          isNull(document.deletedAt),
+          isNull(document.archivedAt)
         )
       )
     resolved.set(
