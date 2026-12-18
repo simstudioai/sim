@@ -1,9 +1,18 @@
 import { createHash } from 'node:crypto'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import {
+  type AccessRequestActor,
+  actingUserId,
+} from '@/ee/access-requests/lib/application/principal'
+import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
 import {
   type AccessRequestDecision,
   storedAccessRequestDecisionSchema,
 } from '@/ee/access-requests/lib/schemas'
+import type { StoredAccessRequestTarget } from '@/ee/access-requests/lib/targets'
 import type { AccessRequestPreview } from '@/ee/access-requests/lib/types'
 
 /**
@@ -40,4 +49,26 @@ export function decisionFromPreview(
     fingerprint: preview.fingerprint,
     ...applied,
   })
+}
+
+/**
+ * The organization mutation lock, then the approver's and requester's organization `member` rows,
+ * before an apply reads the workspace: every writer of workspace access takes member rows ahead
+ * of the workspace row (the role editor among them), so taking the workspace first deadlocks
+ * against a role change for either of them.
+ */
+export async function lockApproverAndRequester(
+  tx: DbTransaction,
+  row: StoredAccessRequest,
+  _target: StoredAccessRequestTarget,
+  actor: AccessRequestActor
+): Promise<undefined> {
+  await acquireOrganizationMutationLock(tx, row.organizationId)
+  const approverId = actingUserId(actor)
+  await lockOrganizationMemberRows(
+    tx,
+    row.organizationId,
+    approverId ? [approverId, row.requesterId] : [row.requesterId]
+  )
+  return undefined
 }

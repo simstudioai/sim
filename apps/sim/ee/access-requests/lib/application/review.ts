@@ -13,6 +13,7 @@ import type {
   AccessRequestKindResolver,
 } from '@/ee/access-requests/lib/application/kinds/types'
 import { accessRequestOperations } from '@/ee/access-requests/lib/application/operations'
+import { resolveActor } from '@/ee/access-requests/lib/application/principal'
 import { ACCESS_REQUEST_EXPIRED_REASON } from '@/ee/access-requests/lib/constants'
 import { decideAccessRequest, isAccessRequestExpired } from '@/ee/access-requests/lib/filing'
 import {
@@ -151,15 +152,21 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
   },
   /**
    * A kind's apply may need locks the platform ranks ahead of the organization mutation lock,
-   * such as a membership request's workspace access locks. A request's target and workspace
-   * never change, so the row is read unlocked to choose them.
+   * such as a membership request's workspace access locks, and rows it must hold before the
+   * workspace row, such as the approver's and requester's memberships. A request's target and
+   * workspace never change, so the row is read unlocked to choose them.
    */
-  async lock({ input, executor }) {
+  async lock({ input, executor, principal }) {
     if (input.decision.action !== 'apply') return undefined
     const row = await loadStoredAccessRequest(executor, input.organizationId, input.requestId)
     const target = storedAccessRequestTargetSchema.safeParse(row.target)
     if (row.status !== 'pending' || !target.success) return undefined
-    return accessRequestKindFor(target.data).lock?.(executor, row, target.data)
+    return accessRequestKindFor(target.data).lock?.(
+      executor,
+      row,
+      target.data,
+      resolveActor(principal)
+    )
   },
   async execute({
     input,

@@ -37,6 +37,7 @@ import {
   revertPendingInvitationGrants,
   sendInvitationEmail,
 } from '@/lib/invitations/send'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   getEffectiveWorkspacePermission,
@@ -155,24 +156,13 @@ async function ensureExistingMemberOrganizationRole({
       userId,
       organizationIds: [organizationId],
     })
-    const [actorMembership] = await tx
-      .select({ role: member.role })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, context.inviterId)))
-      .for('update')
-      .limit(1)
-    const [targetMembership] = await tx
-      .select({ role: member.role })
-      .from(member)
-      .where(
-        and(
-          eq(member.id, memberId),
-          eq(member.organizationId, organizationId),
-          eq(member.userId, userId)
-        )
-      )
-      .for('update')
-      .limit(1)
+    /** Both rows in one ordered statement, so a role change locking the same two cannot cross it. */
+    const memberships = await lockOrganizationMemberRows(tx, organizationId, [
+      context.inviterId,
+      userId,
+    ])
+    const actorMembership = memberships.find((row) => row.userId === context.inviterId)
+    const targetMembership = memberships.find((row) => row.userId === userId && row.id === memberId)
     const needsPromotion = requestedRole === 'admin' && !isOrgAdminRole(targetMembership?.role)
     if (!targetMembership || (needsPromotion && !isOrgAdminRole(actorMembership?.role))) {
       throw new WorkspaceInvitationError({

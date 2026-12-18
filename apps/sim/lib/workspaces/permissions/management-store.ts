@@ -346,11 +346,11 @@ export async function updateWorkspacePermissionRecords(
 
   /**
    * Retried on contention: the ordered locks below close this route against
-   * itself, but member removal takes the billed account before the departing
-   * user, so a cross-path cycle remains — and the bounded lock wait turns a
-   * slow competing writer into an abort of its own. Both are the database
-   * asking for a retry, and answering either with a 500 would surface as
-   * "Internal server error" for a click that would have worked.
+   * itself, and the workspace's invitation key against member removal, which
+   * takes it first too — but the bounded lock wait turns a slow competing
+   * writer into an abort of its own. That is the database asking for a retry,
+   * and answering it with a 500 would surface as "Internal server error" for a
+   * click that would have worked.
    */
   const { previousRoles, changedUserIds } = await withWorkspacePermissionTransaction(
     workspaceId,
@@ -444,9 +444,9 @@ export async function updateWorkspacePermissionRecords(
        * the caller matters — two admins editing each other would otherwise take
        * self-then-target in opposite orders and deadlock.
        *
-       * It does not order against other writers of these rows (member removal
-       * takes the billed account before the departing user), so it closes this
-       * route against itself rather than closing the table globally.
+       * Writers that take these rows in another order (member removal takes the
+       * billed account before the departing user) hold the workspace's
+       * invitation key first, as this route does, so they never interleave.
        */
       const lockedRows = await tx
         .select({ userId: permissions.userId, permissionType: permissions.permissionType })
