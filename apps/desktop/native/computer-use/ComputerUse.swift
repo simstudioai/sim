@@ -666,16 +666,16 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
             attribute($0, kAXRoleAttribute) as? String == kAXMenuRole && (elementRect($0)?.height ?? 0) > 0
         }
     }
-    var opened = false
-    // Only a menu this call opened is closed again; one already open is left as it was found.
-    func closeMenu() { if opened && menuOpen() { try? postKey(pid: pid, code: 53) } }
+    // A menu this call left open (by pressing the button, or an item press that opened it) is closed
+    // again; one already open when the call started is left as it was found.
+    let wasOpen = menuOpen()
+    func closeMenu() { if !wasOpen && menuOpen() { try? postKey(pid: pid, code: 53) } }
     var items = popUpMenuItems(popUp)
     var match = titled(items)
     // Apps that build or update the menu on demand list its real items only once it opens.
-    if match == nil && !menuOpen() {
-        try performAXAction(popUp, kAXPressAction, press: true)
-        opened = true
+    if match == nil && !wasOpen {
         do {
+            try performAXAction(popUp, kAXPressAction, press: true)
             for _ in 0..<20 {
                 try checkCancellation()
                 items = popUpMenuItems(popUp)
@@ -700,7 +700,7 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
         try await completeMenuPress(item.element, pid: pid)
         for _ in 0..<10 {
             try checkCancellation()
-            if (attribute(popUp, kAXValueAttribute) as? String ?? attribute(popUp, kAXTitleAttribute) as? String) == item.title { return true }
+            if (attribute(popUp, kAXValueAttribute) as? String ?? attribute(popUp, kAXTitleAttribute) as? String) == item.title { closeMenu(); return true }
             try await Task.sleep(for: .milliseconds(50))
         }
     } catch {
