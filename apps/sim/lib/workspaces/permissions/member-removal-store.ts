@@ -22,10 +22,10 @@ import type { AccessRequestActor } from '@/ee/access-requests/lib/application/pr
 
 const logger = createLogger('WorkspaceMemberRemoval')
 
-class WorkspaceMovedDuringRemovalError extends TransactionRetryRequestedError {
+class WorkspaceChangedDuringRemovalError extends TransactionRetryRequestedError {
   constructor() {
-    super('The workspace changed organizations while a member was being removed')
-    this.name = 'WorkspaceMovedDuringRemovalError'
+    super('The workspace changed organizations or billed account while a member was being removed')
+    this.name = 'WorkspaceChangedDuringRemovalError'
   }
 }
 
@@ -33,8 +33,8 @@ class WorkspaceMovedDuringRemovalError extends TransactionRetryRequestedError {
  * Removes workspace access and best-effort reconciles the remaining organization membership.
  * Every guard reads under the workspace row lock, in the transaction that revokes, so two
  * concurrent writers cannot each leave the other as the last explicit admin. The departing
- * member's organization `member` row is locked before the workspace row, the order every writer
- * of workspace access keeps.
+ * member's and the billed account's organization `member` rows are locked before the workspace
+ * row, the order every writer of workspace access keeps.
  */
 export async function removeWorkspaceMemberRecord(
   workspaceId: string,
@@ -56,13 +56,24 @@ export async function removeWorkspaceMemberRecord(
       await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
       await boundWorkspacePermissionLockWaits(tx)
       await lockProjectsForResourceDepartureTx(tx, [workspaceId])
+      /**
+       * The departing member's row and the billed account's, which the resource handoff reads as
+       * the successor, in one ordered statement before the workspace row.
+       */
       const [unlocked] = await tx
-        .select({ organizationId: workspace.organizationId })
+        .select({
+          organizationId: workspace.organizationId,
+          billedAccountUserId: workspace.billedAccountUserId,
+        })
         .from(workspace)
         .where(eq(workspace.id, workspaceId))
         .limit(1)
       if (unlocked?.organizationId)
-        await lockOrganizationMemberRows(tx, unlocked.organizationId, [userId])
+        await lockOrganizationMemberRows(
+          tx,
+          unlocked.organizationId,
+          unlocked.billedAccountUserId ? [userId, unlocked.billedAccountUserId] : [userId]
+        )
       const [workspaceRow] = await tx
         .select({
           ownerId: workspace.ownerId,
@@ -84,12 +95,15 @@ export async function removeWorkspaceMemberRecord(
         throw new OrchestrationError('not_found', 'Workspace not found')
       }
       /**
-       * Defensive: every writer of `workspace.organizationId` takes the invitation key held above,
-       * so the workspace cannot move between choosing the member row and locking the workspace. If
-       * one ever does, a fresh attempt locks the new organization's row.
+       * A move cannot land here (every writer of `workspace.organizationId` holds the invitation
+       * key taken above), but the billed account can change without it: a fresh attempt locks the
+       * member rows the workspace row now names.
        */
-      if (workspaceRow.organizationId !== (unlocked?.organizationId ?? null))
-        throw new WorkspaceMovedDuringRemovalError()
+      if (
+        workspaceRow.organizationId !== (unlocked?.organizationId ?? null) ||
+        workspaceRow.billedAccountUserId !== (unlocked?.billedAccountUserId ?? null)
+      )
+        throw new WorkspaceChangedDuringRemovalError()
 
       if (workspaceRow.billedAccountUserId === userId) {
         throw new OrchestrationError(

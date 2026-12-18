@@ -81,7 +81,10 @@ function queueWorkspace(
   queueTableRows(schemaMock.workspace, [workspaceRow])
   queueTableRows(schemaMock.workspace, [workspaceRow])
   if (options.organizationId)
-    queueTableRows(schemaMock.member, [{ userId: options.userId ?? 'target', role: 'member' }])
+    queueTableRows(schemaMock.member, [
+      { userId: options.userId ?? 'target', role: 'member' },
+      { userId: workspaceRow.billedAccountUserId, role: 'owner' },
+    ])
   queueTableRows(
     schemaMock.permissions,
     options.missingTarget

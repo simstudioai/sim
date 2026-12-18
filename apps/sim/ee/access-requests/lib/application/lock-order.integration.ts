@@ -12,6 +12,7 @@ import { db } from '@sim/db'
 import {
   member,
   organization,
+  organizationWebhookEvent,
   outboxEvent,
   permissionAccessRequest,
   permissionGroup,
@@ -19,6 +20,7 @@ import {
   permissions,
   subscription,
   user,
+  workflow,
   workspace,
 } from '@sim/db/schema'
 import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
@@ -56,10 +58,11 @@ function newFixture() {
   return {
     orgId: generateId(),
     groupId: generateId(),
-    ownerId: generateId(),
-    adminId: generateId(),
-    otherAdminId: generateId(),
-    writerId: generateId(),
+    /** Ranked, so the owner's member row sorts before the admin's in every ordered lock. */
+    ownerId: `a-${generateId()}`,
+    adminId: `b-${generateId()}`,
+    otherAdminId: `c-${generateId()}`,
+    writerId: `d-${generateId()}`,
     team: generateId(),
     other: generateId(),
   }
@@ -326,6 +329,9 @@ afterEach(async () => {
   await db
     .delete(permissionAccessRequest)
     .where(eq(permissionAccessRequest.organizationId, f.orgId))
+  await db
+    .delete(organizationWebhookEvent)
+    .where(eq(organizationWebhookEvent.organizationId, f.orgId))
   await deleteWorkspaceFixture(db, inArray(workspace.id, [f.team, f.other]))
   await db.delete(permissionGroup).where(eq(permissionGroup.organizationId, f.orgId))
   await db.delete(subscription).where(eq(subscription.referenceId, f.orgId))
@@ -407,6 +413,48 @@ describe('access-request writes against role changes and removals, on PostgreSQL
         message: 'The requester’s membership changed. Ask them to send a new request.',
       },
     })
+    expect(await roleOf(f.adminId)).toBeUndefined()
+  })
+
+  /**
+   * Removing someone who created shared work hands it to the workspace's billed account, here the
+   * owner, whose organization admin role stands in for a grant: the handoff reads the owner's
+   * member row, which the owner's approval of the leaver's request holds.
+   */
+  it('approves a budget request while its requester leaves work to the approver, without deadlocking', async () => {
+    const now = new Date()
+    await db.insert(workflow).values({
+      id: generateId(),
+      userId: f.adminId,
+      workspaceId: f.team,
+      name: 'Shared work',
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    const { request } = await fileRequest(f.adminId, BUDGET_TARGET)
+    const apply = await approve(request.id, { newWorkspaceLimitCredits: 500 })
+    const before = await deadlocks()
+    const gate = await holdUserRow(f.ownerId)
+
+    const removing = removeWorkspaceMemberRecord(f.team, f.adminId, {
+      kind: 'user',
+      userId: f.otherAdminId,
+    })
+    let approving: ReturnType<typeof apply> | undefined
+    try {
+      const removalPid = await waitForBlockedBy(gate.pid)
+      approving = apply()
+      await waitForBlockedBy(removalPid)
+    } finally {
+      await gate.release()
+    }
+    const [removed, approved] = await Promise.allSettled([removing, approving])
+
+    expect(await deadlocks()).toBe(before)
+    expect(deadlockRetries()).toBe(0)
+    expect(removed).toMatchObject({ status: 'fulfilled' })
+    expect(approved).toMatchObject({ status: 'rejected', reason: { code: 'conflict' } })
     expect(await roleOf(f.adminId)).toBeUndefined()
   })
 
