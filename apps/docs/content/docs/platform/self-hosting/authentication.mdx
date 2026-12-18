@@ -122,7 +122,7 @@ Or enable SSO alone:
 SSO_ENABLED=true
 ```
 
-Apply the change by recreating the containers on Compose (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`) or with `helm upgrade` on Kubernetes. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
+Apply the change with `npx sim-setup restart` on Compose (or `docker compose up -d`) or with `helm upgrade` on Kubernetes. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
 
 Most other enterprise features read settings from the organization that owns a workspace. Set `INSTANCE_ORG_NAME` to place new members in one organization, or provision organizations through the Admin API. See [SSO](/platform/enterprise/sso) and [Self-hosted enterprise features](/platform/enterprise/self-hosted) for provider setup, organization patterns, and billing-enabled behavior.
 

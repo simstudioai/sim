@@ -3,6 +3,7 @@ import path from 'node:path'
 import {
   deploymentSettingKeys,
   isGeneratedSetting,
+  isLengthCheckedSecret,
 } from '@sim/deployment-config/deployment-settings'
 import {
   type EnvCapabilityValues,
@@ -289,12 +290,9 @@ export const HEX_SECRET_KEYS: ReadonlySet<string> = new Set<string>(
   deploymentSettingKeys((setting) => setting.kind === 'hexKey')
 )
 
-/**
- * Secrets the app holds to 32 characters: only the required ones (`deploymentSettingProblems` in
- * the app). An optional one such as `CRON_SECRET` works at any length.
- */
+/** Secrets the app and realtime hold to 32 characters; `CRON_SECRET` works at any length. */
 const LENGTH_CHECKED_SECRET_KEYS: ReadonlySet<string> = new Set<string>(
-  deploymentSettingKeys((setting) => setting.kind === 'secret' && setting.required)
+  deploymentSettingKeys(isLengthCheckedSecret)
 )
 
 /** Whether the app accepts `value` for the generated secret `key`. */

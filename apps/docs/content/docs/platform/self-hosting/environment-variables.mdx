@@ -17,6 +17,8 @@ Set these in `.env` on Compose or through your [secret strategy](/platform/self-
 | `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters |
 | `NEXT_PUBLIC_APP_URL` | Your public app URL: the real origin users visit, not `localhost`. Auth and realtime use it too |
 | `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. See [Redis](/platform/self-hosting/redis) |
+| `API_ENCRYPTION_KEY` | Exactly 64 hex characters. Encrypts stored Sim API keys; without it they are stored in plain text. Keys stored before you set it keep working |
+| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints. Without it no [background job](/platform/self-hosting/background-jobs) runs |
 
 Generate secrets with `openssl rand -hex 32` and keep the encryption keys for the life of the database; see [Secrets](/platform/self-hosting/security#secrets).
 
@@ -26,8 +28,6 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 
 | Variable | Description |
 |----------|-------------|
-| `API_ENCRYPTION_KEY` | Encrypts stored Sim API-key material; exactly 64 hex characters. When unset, legacy API keys can be stored in plain text, and the app logs a warning |
-| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints. Required for [background jobs](/platform/self-hosting/background-jobs) |
 | `REDIS_TLS_SERVERNAME` | TLS server name for a `rediss://` `REDIS_URL` with an IPv4 address. Required then, on the app and realtime. See [TLS to an IP address](/platform/self-hosting/redis#tls-to-an-ip-address) |
 | `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host |
 | `TRUSTED_ORIGINS` | Comma-separated additional origins (apex + `www`, alias domains) that auth and realtime trust. Pages on these origins can also use a visitor's access to a protected chat. Each must be a full `http://` or `https://` origin; other entries are ignored with a warning |
@@ -256,7 +256,7 @@ Plain JavaScript without imports runs in isolated-vm workers in the app containe
 | Variable | Description |
 |----------|-------------|
 | `COPILOT_API_KEY`, `SIM_AGENT_API_URL`, `MOTHERSHIP_SIM_TRANSPORT` | Connect to the Chat service; see [Connection settings](/platform/self-hosting/chat#connection-settings) |
-| `NEXT_PUBLIC_CHAT_DISABLED` | `true` hides the Chat module. See [Hide Chat](/platform/self-hosting/chat#hide-chat) |
+| `NEXT_PUBLIC_CHAT_DISABLED` | `true` hides the Chat module, even with `COPILOT_API_KEY` set. See [Hide Chat](/platform/self-hosting/chat#hide-chat) |
 | `PII_URL` | Base URL of the Presidio service behind PII detection and redaction. The Helm chart wires it to its `pii` Service when `pii.enabled`; on Compose, point it at the PII service on your network. Unset, it is `http://localhost:5001`. See [PII redaction](/platform/self-hosting/security#pii-redaction) |
 | `ADMIN_API_KEY` | Admin API key for GitOps operations and organization provisioning |
 

@@ -330,7 +330,7 @@ export async function runFeatureSetup(feature: string, args: readonly string[]):
   p.outro(
     theme.accent(
       destination.deployment === 'compose'
-        ? `${label} written to .env. Run npx sim-setup start to recreate the containers.`
+        ? `${label} written to .env. Run npx sim-setup restart to apply it.`
         : `${label} configured.`
     )
   )

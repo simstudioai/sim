@@ -29,16 +29,16 @@ Healthy output shows `msg="job succeeded"` for each run. To add, drop, or resche
 
 ## Docker Compose
 
-The `cron` service runs [supercronic](https://github.com/aptible/supercronic) with the schedules in `docker/crontab`. Without `CRON_SECRET` in `.env` it prints what to set and exits; add the value and recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`).
+The `cron` service runs [supercronic](https://github.com/aptible/supercronic) with the schedules in `docker/crontab`. Compose refuses to start the stack without `CRON_SECRET` in `.env`.
 
 ```bash
-docker compose -f docker-compose.prod.yml logs -f cron
+docker compose logs -f cron
 ```
 
 Healthy output shows `msg="job succeeded"` for each run. The crontab is baked into the cron image; to change it, copy `docker/crontab` from your release, edit it, and mount it with an overlay:
 
 ```yaml
-# cron-custom.yml — docker compose -f docker-compose.prod.yml -f cron-custom.yml up -d cron
+# cron-custom.yml — add it to COMPOSE_FILE in .env, then: docker compose up -d cron
 services:
   cron:
     volumes:

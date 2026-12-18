@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { isLoopbackHostname } from '@sim/security/hostnames'
+import { normalizeSSODomain } from '@sim/utils/sso-domain'
 import { EMAIL_SETUP, STORAGE_SETUP } from '../capability-config'
 import { promptCapabilitySetup, stageCapabilitySetupTransition } from '../capability-setup'
 import { ensureProductionComposeFile } from '../compose-asset'
@@ -27,6 +29,7 @@ import { SetupError } from '../errors'
 import { ensurePortsFree } from '../ports'
 import { httpHealth, waitFor } from '../probes'
 import * as p from '../prompter'
+import { fetchLatestRelease } from '../release'
 import {
   chatFlagValues,
   collectSecrets,
@@ -97,6 +100,64 @@ async function resolvePublicUrl(
   const parsed = parsePublicUrl(answer)
   if ('error' in parsed) throw new SetupError(parsed.error)
   return parsed.url
+}
+
+/** Settings that already decide who may create an account. */
+const SIGNUP_POLICY_KEYS = ['REGISTRATION_MODE', 'ALLOWED_LOGIN_DOMAINS', 'ALLOWED_LOGIN_EMAILS']
+
+/** Whether `url` is served only to this machine. */
+function isLoopbackUrl(url: string): boolean {
+  const parsed = parsePublicUrl(url)
+  return 'url' in parsed && isLoopbackHostname(new URL(parsed.url).hostname)
+}
+
+/**
+ * Makes an install others can reach safe to start: asks who may create an account, and whether a
+ * reverse proxy on this host serves it, which then gets the only route in. Each question is
+ * skipped once its settings are in `.env`.
+ */
+export async function promptPublicAccess(
+  vars: ReadonlyMap<string, string>,
+  appUrl: string
+): Promise<Record<string, string>> {
+  const values: Record<string, string> = {}
+  if (!SIGNUP_POLICY_KEYS.some((key) => vars.get(key))) {
+    const signup = await p.select({
+      message: `Who can create an account at ${appUrl}?`,
+      options: [
+        { value: 'domain', label: 'People with an email at my domain' },
+        { value: 'open', label: `Anyone who can reach ${appUrl}` },
+      ],
+      initialValue: 'domain',
+    })
+    if (signup === 'open') {
+      values.REGISTRATION_MODE = 'open'
+    } else {
+      const domains = await p.text({
+        message: 'Email domains allowed to sign up and sign in (comma-separated)',
+        placeholder: 'example.com',
+        validate: (value) =>
+          value.split(',').every((domain) => normalizeSSODomain(domain))
+            ? undefined
+            : 'enter domains like example.com, separated by commas',
+      })
+      values.ALLOWED_LOGIN_DOMAINS = domains
+        .split(',')
+        .map((domain) => normalizeSSODomain(domain))
+        .join(',')
+    }
+  }
+  if (!vars.get('SIM_APP_PUBLISH') && !vars.get('SIM_REALTIME_PUBLISH')) {
+    const proxied = await p.confirm({
+      message: `Does a reverse proxy on this machine serve ${appUrl}? (publishes Sim on 127.0.0.1 only)`,
+      initialValue: appUrl.startsWith('https:'),
+    })
+    if (proxied) {
+      values.SIM_APP_PUBLISH = '127.0.0.1:3000'
+      values.SIM_REALTIME_PUBLISH = '127.0.0.1:3002'
+    }
+  }
+  return values
 }
 
 /**
@@ -208,13 +269,15 @@ export async function runComposeMode(
     recordedFiles: recordedProject?.files,
   })
   for (const warning of composeFileWarnings) p.log.warn(warning)
-  if (composeFiles.length > 1 && !root.vars.get('COMPOSE_FILE')) {
+  if (!root.vars.get('COMPOSE_FILE')) {
     values.COMPOSE_FILE = composeFileEnvValue(
       composeFiles,
       ROOT,
       root.vars.get('COMPOSE_PATH_SEPARATOR') || undefined
     )
-    p.log.step(`Saving COMPOSE_FILE=${values.COMPOSE_FILE} so these files apply after down`)
+    p.log.step(
+      `Saving COMPOSE_FILE=${values.COMPOSE_FILE} so plain docker compose uses these files`
+    )
   }
   if (
     configuredComposeProject &&
@@ -256,6 +319,9 @@ export async function runComposeMode(
   if (publicUrl) values.NEXT_PUBLIC_APP_URL = publicUrl
   else if (publicUrl === null) remove.add('NEXT_PUBLIC_APP_URL')
   const appUrl = publicUrl === undefined ? configuredAppUrl(root.vars) : (publicUrl ?? APP_URL)
+  if (variant === 'prod' && !isLoopbackUrl(appUrl)) {
+    Object.assign(values, await promptPublicAccess(root.vars, appUrl))
+  }
   const stagedVars = new Map(root.vars)
   for (const [key, value] of Object.entries(values)) stagedVars.set(key, value)
   const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'compose' })
@@ -281,6 +347,19 @@ export async function runComposeMode(
     const security = await promptSecurity(root.vars)
     stageCapabilitySetupTransition(stagedVars, values, remove, security.sim)
     stageCapabilitySetupTransition(stagedVars, values, remove, await promptUnlocks(root.vars))
+  }
+  // Only a new install: pinning an existing one that tracks latest could jump it past a release
+  // it must stop at, which `update` checks for.
+  if (variant === 'prod' && !root.exists) {
+    const release = await fetchLatestRelease()
+    if (release) {
+      values.SIM_VERSION = release
+      p.log.step(`Pinned SIM_VERSION=${release}, the newest release; npx sim-setup update moves it`)
+    } else {
+      p.log.warn(
+        'Could not look up the newest release on GitHub, so the images track latest. Set SIM_VERSION in .env to pin one.'
+      )
+    }
   }
   if (!root.vars.get('LOG_LEVEL')) {
     values.LOG_LEVEL = 'INFO'

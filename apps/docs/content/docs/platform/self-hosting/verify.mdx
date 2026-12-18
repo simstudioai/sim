@@ -18,7 +18,7 @@ npx sim-setup doctor
 | Group | Checks |
 | --- | --- |
 | Env files | Required files exist. `--fix` creates missing ones. |
-| Schema | Required keys are set, not placeholders, and well-formed. `ENCRYPTION_KEY` must be 64 hex characters. Optional secrets, including `API_ENCRYPTION_KEY`, are not shape-checked. |
+| Schema | Required keys are set, not placeholders, and well-formed. `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be 64 hex characters. |
 | Consistency | Shared secrets agree between app and realtime, and the app and migrations use the same database. |
 | Coherence | Feature flags agree with their dependencies, storage and OAuth client configuration are complete, and `MICROSOFT_CLOUD` and `MICROSOFT_TENANT_ID` are valid. |
 | Live | The database, app, realtime, migrations, and Redis are reachable, and the app's self-check passes. Details are below the table. |
@@ -82,8 +82,8 @@ The migrations init container must complete before the app starts. The scheduler
 For Compose:
 
 ```bash
-docker compose -f docker-compose.prod.yml ps -a
-docker compose -f docker-compose.prod.yml logs migrations cron
+docker compose ps -a
+docker compose logs migrations cron
 curl -fsS http://localhost:3000/api/health
 ```
 

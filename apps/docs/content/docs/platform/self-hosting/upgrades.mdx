@@ -15,7 +15,7 @@ The app, realtime, and migrations images must run the same release; they share t
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (such as the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`.
+Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (such as the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`. `npx sim-setup` pins a new install to the newest release, and `npx sim-setup update` pins one that tracks `latest`.
 
 ```bash
 SIM_VERSION=<release-tag>
@@ -64,10 +64,10 @@ Read every entry between your current release and the target. Chart-only value c
 #### Keep uploads from before the volume
 
 ```bash
-docker compose -f docker-compose.prod.yml cp simstudio:/app/apps/sim/uploads ./uploads-backup
+docker compose cp simstudio:/app/apps/sim/uploads ./uploads-backup
 # run npx sim-setup update, or switch to the new docker-compose.prod.yml, then:
-docker compose -f docker-compose.prod.yml cp ./uploads-backup/. simstudio:/app/apps/sim/uploads
-docker compose -f docker-compose.prod.yml exec -u 0 simstudio chown -R nextjs:nodejs /app/apps/sim/uploads
+docker compose cp ./uploads-backup/. simstudio:/app/apps/sim/uploads
+docker compose exec -u 0 simstudio chown -R nextjs:nodejs /app/apps/sim/uploads
 ```
 
 ### v0.9.65
@@ -115,23 +115,23 @@ If a pooler such as PgBouncer sits in front of the database, give migrations a d
 
 ```bash
 # Back up (use your POSTGRES_USER and POSTGRES_DB if you changed them)
-docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "pre-upgrade-$(date +%F).sql"
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "pre-upgrade-$(date +%F).sql"
 
 # Set SIM_VERSION in .env to the target release, then:
 npx sim-setup update
-docker compose -f docker-compose.prod.yml logs migrations
+docker compose logs migrations
 ```
 
-`update` works for `sim-setup` and manual installs. It refreshes the Compose file, pulls the images for `SIM_VERSION` (or rebuilds a source stack), and recreates the stack with every file in `COMPOSE_FILE`, keeping the data volumes. A manually downloaded Compose file is first moved to `docker-compose.prod.yml.bak-<time>` after you confirm; `--yes` skips that prompt and the one for uploads still inside an old app container. It refuses to overwrite a Compose file you edited after `sim-setup` installed it, so keep customizations in an overlay. Compose has no rolling updates; plan a short maintenance window.
+`update` works for `sim-setup` and manual installs. It refreshes the Compose file, pulls the images for `SIM_VERSION` (or rebuilds a source stack), and recreates the stack with every file in `COMPOSE_FILE`, keeping the data volumes. Without `SIM_VERSION` it pins the newest release first, after you confirm. It refuses an upgrade from the running release that would skip v0.9.80 or v0.9.82, and names the release to set first. A manually downloaded Compose file is first moved to `docker-compose.prod.yml.bak-<time>` after you confirm; `--yes` skips that prompt and the one for uploads still inside an old app container. It refuses to overwrite a Compose file you edited after `sim-setup` installed it, so keep customizations in an overlay. Compose has no rolling updates; plan a short maintenance window.
 
-To upgrade without `sim-setup`, download the Compose file from the target release and pull its images:
+To upgrade without `sim-setup`, download the Compose file from the target release and pull its images (with `COMPOSE_FILE` in `.env`, as in the [manual install](/platform/self-hosting/docker#production-setup)):
 
 ```bash
 SIM_VERSION=<release-tag>
 curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/${SIM_VERSION}/docker-compose.prod.yml"
 # set SIM_VERSION in .env to the same tag, then:
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
+docker compose pull
+docker compose up -d
 ```
 
 Without object storage, also back up the uploads volume, named `<project>_sim_uploads`. `<project>` is the Compose project name: the one `sim-setup` wrote to `.env`, or else the directory name (`sim` for a manual install in `./sim`); `docker volume ls` lists it:
@@ -171,7 +171,7 @@ Moving an existing Helm release onto a cloud example values file keeps its data 
 
 ## Rolling back
 
-**Application only**, when no migrations ran or the previous release is verified compatible with the migrated schema: `helm rollback sim -n simstudio`, or set the previous `SIM_VERSION` in `.env` and run `docker compose -f docker-compose.prod.yml up -d`.
+**Application only**, when no migrations ran or the previous release is verified compatible with the migrated schema: `helm rollback sim -n simstudio`, or set the previous `SIM_VERSION` in `.env` and run `docker compose up -d`.
 
 **Across a schema change**, restore the pre-upgrade backup; writes since the backup are lost:
 
@@ -184,8 +184,8 @@ The restore below deletes the current database first: a backup loaded over an ex
 
 ```bash
 # Compose restore into the bundled database
-docker compose -f docker-compose.prod.yml stop simstudio realtime cron
-docker compose -f docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB" && psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 "$POSTGRES_DB"' < pre-upgrade-<date>.sql
+docker compose stop simstudio realtime cron
+docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB" && psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 "$POSTGRES_DB"' < pre-upgrade-<date>.sql
 ```
 
 ## When a migration fails
@@ -194,7 +194,7 @@ The app does not start while migrations fail. Read the logs:
 
 ```bash
 kubectl logs -n simstudio deploy/sim-app -c migrations --tail=200
-docker compose -f docker-compose.prod.yml logs migrations
+docker compose logs migrations
 ```
 
 | Symptom | Cause |

@@ -48,7 +48,7 @@ Every other source needs an app that you register with the provider. Register it
 <Step>
 ### Apply the changes
 
-Recreate the containers on Compose (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`), or run `helm upgrade` on Kubernetes.
+On Compose, run `npx sim-setup restart` (or `docker compose up -d`), or run `helm upgrade` on Kubernetes.
 </Step>
 
 <Step>

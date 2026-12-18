@@ -119,7 +119,7 @@ kubectl exec -n simstudio deploy/sim-app -- sh -c 'test -n "$REDIS_URL" && echo 
 kubectl exec -n simstudio deploy/sim-realtime -- sh -c 'test -n "$REDIS_URL" && echo "REDIS_URL is set"'
 
 # Docker Compose
-docker compose -f docker-compose.prod.yml exec redis redis-cli ping   # PONG
+docker compose exec redis redis-cli ping   # PONG
 ```
 
 `redis-cli ping` checks only the bundled instance. Read the app and realtime logs for `Redis` connection errors, such as a wrong password or unreachable host, then open one workflow in browser sessions served by different replicas and confirm edits appear in both.

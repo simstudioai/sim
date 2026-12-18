@@ -43,7 +43,7 @@ kubectl logs -n simstudio deploy/sim-app -c migrations --tail=100
 ```
 
 ```bash
-docker compose -f docker-compose.prod.yml logs -f simstudio
+docker compose logs -f simstudio
 ```
 
 On Compose, set log rotation in Docker's `daemon.json` (`"log-opts": {"max-size": "10m", "max-file": "3"}`), or container logs grow without limit.

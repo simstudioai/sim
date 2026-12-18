@@ -9,7 +9,7 @@ The production Compose stack runs the app, realtime, PostgreSQL with pgvector, R
 
 ## Prerequisites
 
-- Docker Engine or Docker Desktop with Compose 2.24.0 or later. Give Docker Desktop at least 8 GiB of memory.
+- Docker Engine or Docker Desktop with Compose 2.24.4 or later. Give Docker Desktop at least 8 GiB of memory.
 - Node.js 20 or later, for `npx sim-setup`.
 - Free host ports 3000 and 3002, and the [resources](/platform/self-hosting#requirements) for your workload.
 - A domain and a TLS proxy for access from other machines.
@@ -20,7 +20,7 @@ The production Compose stack runs the app, realtime, PostgreSQL with pgvector, R
 npx sim-setup --url https://sim.yourdomain.com
 ```
 
-The wizard writes `docker-compose.prod.yml` and a generated `.env` to `./sim`, and starts the published images. Leave out `--url` to serve [http://localhost:3000](http://localhost:3000) only. `--dir <path>` picks another directory, and `bunx sim-setup` works too.
+The wizard writes `docker-compose.prod.yml` and a generated `.env` to `./sim`, pins `SIM_VERSION` to the newest release, and starts the published images. Leave out `--url` to serve [http://localhost:3000](http://localhost:3000) only. With a public `--url` it also asks who can create an account and whether a reverse proxy on this host serves Sim, and then publishes the ports on loopback only. `--dir <path>` picks another directory, and `bunx sim-setup` works too.
 
 ## Manual install [#production-setup]
 
@@ -38,6 +38,7 @@ Create `.env` beside it. Run this once, for a new installation only: it generate
 umask 077
 cat > .env << EOF
 SIM_VERSION=${SIM_VERSION}
+COMPOSE_FILE=docker-compose.prod.yml
 NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 ENCRYPTION_KEY=$(openssl rand -hex 32)
@@ -46,23 +47,21 @@ INTERNAL_API_SECRET=$(openssl rand -hex 32)
 CRON_SECRET=$(openssl rand -hex 32)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 LOG_LEVEL=INFO
-# Chat: set COPILOT_API_KEY, or keep Chat hidden
-NEXT_PUBLIC_CHAT_DISABLED=true
 EOF
 ```
 
 - Compose derives `DATABASE_URL` from `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`; setting it in `.env` has no effect.
-- Compose refuses to start without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, or `POSTGRES_PASSWORD`. Keep the `POSTGRES_*` values URL-safe (letters, digits, `.`, `_`, `~`, `-`), because they are inserted into the database URL unescaped.
+- `COMPOSE_FILE` lets plain `docker compose` commands in this directory find the Compose file; the commands in these guides rely on it.
+- Compose refuses to start without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `CRON_SECRET`, or `POSTGRES_PASSWORD`. Keep the `POSTGRES_*` values URL-safe (letters, digits, `.`, `_`, `~`, `-`), because they are inserted into the database URL unescaped.
 - PostgreSQL applies its credentials only when it creates the volume; changing `.env` later does not change the password. See [PostgreSQL on Compose](#postgres-on-compose).
-- Without `CRON_SECRET` the scheduler prints what to set and exits; everything else runs. See [Background jobs](/platform/self-hosting/background-jobs).
 - Back up `.env` now: the encryption keys cannot be recovered. See [Secrets](/platform/self-hosting/security#secrets).
-- [Chat](/platform/self-hosting/chat) needs `COPILOT_API_KEY`; set it and remove `NEXT_PUBLIC_CHAT_DISABLED` to show Chat.
+- [Chat](/platform/self-hosting/chat) stays hidden until you set `COPILOT_API_KEY`.
 
 ## Start and check
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d
-docker compose -f docker-compose.prod.yml ps -a
+docker compose up -d
+docker compose ps -a
 curl -fsS http://localhost:3000/api/health
 ```
 
@@ -93,7 +92,7 @@ SIM_REALTIME_PUBLISH=127.0.0.1:3002
 
 ## External PostgreSQL and Redis
 
-To use your own Redis, set `REDIS_URL` in `.env` and recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`); the app and realtime both read it.
+To use your own Redis, set `REDIS_URL` in `.env` and run `npx sim-setup restart` (or `docker compose up -d`); the app and realtime both read it.
 
 For your own PostgreSQL (with the `vector` extension available; see [Managed PostgreSQL](/platform/self-hosting/reference-architectures#managed-postgresql)), add an overlay that points the app, realtime, and migrations at it and stops starting the bundled database. Save it as `external-db.yml`:
 
@@ -134,14 +133,14 @@ EXTERNAL_DATABASE_URL=postgresql://<user>:<password>@<host>:5432/simstudio?sslmo
 COMPOSE_FILE=docker-compose.prod.yml:external-db.yml
 ```
 
-`!override` needs Compose 2.24.4 or later. Keep `POSTGRES_PASSWORD` set to any value: the base file still requires it. With `COMPOSE_FILE` in `.env`, plain `docker compose` commands and `npx sim-setup update` apply both files.
+Keep `POSTGRES_PASSWORD` set to any value: the base file still requires it. With both files in `COMPOSE_FILE`, `docker compose` and `npx sim-setup` commands apply both; a `-f` option would replace the list.
 
 ## PostgreSQL on Compose [#postgres-on-compose]
 
-The bundled `db` service is not published on a host port; `simstudio`, `realtime`, and `migrations` reach it as `db:5432` on the Compose network. To reach it from the host, use `docker compose -f docker-compose.prod.yml exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'` (with your `POSTGRES_USER` and `POSTGRES_DB` if you changed them), or publish it on loopback only and connect over an SSH tunnel:
+The bundled `db` service is not published on a host port; `simstudio`, `realtime`, and `migrations` reach it as `db:5432` on the Compose network. To reach it from the host, use `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'` (with your `POSTGRES_USER` and `POSTGRES_DB` if you changed them), or publish it on loopback only and connect over an SSH tunnel:
 
 ```yaml
-# db-port.yml — docker compose -f docker-compose.prod.yml -f db-port.yml up -d
+# db-port.yml — add it to COMPOSE_FILE in .env, then: docker compose up -d
 services:
   db:
     ports:
@@ -152,9 +151,9 @@ services:
   Compose files before `POSTGRES_PASSWORD` was required published the database on every host interface (`5432:5432`), and an unset password fell back to `postgres`. A Docker `ports:` mapping writes its own iptables rules, so a host firewall that seems to block 5432 usually does not. Update the Compose file, then:
 
   - **If you set `POSTGRES_PASSWORD` before the first start**, nothing else is needed.
-  - **If you never set it**, the database still uses `postgres`, because PostgreSQL applies the password only when it creates the volume. Set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose -f docker-compose.prod.yml exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` if you set one), set `POSTGRES_PASSWORD` to the same value, and recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`). A new value in `.env` alone locks the app out.
+  - **If you never set it**, the database still uses `postgres`, because PostgreSQL applies the password only when it creates the volume. Set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` if you set one), set `POSTGRES_PASSWORD` to the same value, and run `npx sim-setup restart` (or `docker compose up -d`). A new value in `.env` alone locks the app out.
 
-  `npx sim-setup start` and `npx sim-setup update` write the right value and print these steps.
+  `npx sim-setup start`, `restart`, and `update` write the right value and print these steps.
 </Callout>
 
 ## Local models [#ollama]
@@ -163,21 +162,21 @@ To run Ollama, LM Studio, or vLLM with this stack, see [Local models](/platform/
 
 ## The `sim-setup` CLI
 
-Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and the `sim-dev` Helm release that `--mode k8s` creates (not other Helm releases), and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them. Lifecycle commands and `status` exit `1` when nothing is installed, except `reset`. Without a terminal, the wizard, `add`, and `down`, `reset`, or `update` without `--yes` stop with a message instead of prompting.
+Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and the `sim-dev` Helm release that `--mode k8s` creates (not other Helm releases), and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`, which lifecycle commands write when it is unset. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them. Lifecycle commands and `status` exit `1` when nothing is installed, except `reset`. Without a terminal, the wizard, `add`, and `down`, `reset`, or `update` without `--yes` stop with a message instead of prompting.
 
 | Command | Behavior |
 | --- | --- |
 | `sim-setup` | Wizard. Options are listed below the table. |
 | `status` | Reports detected installations and their health; exits `1` when the app or realtime is unhealthy. |
 | `logs` | Follows Compose logs or the `sim-dev` release's app Deployment. |
-| `start` / `stop` / `restart` | Manages Compose services. For Kubernetes, prints the commands instead of running them. `restart` does not apply changed environment; recreate the containers. |
-| `update` | Upgrades a Compose install to `SIM_VERSION`; see [Upgrades](/platform/self-hosting/upgrades#upgrade-procedure). `--yes` skips its prompts. Refuses dev and Kubernetes installs. |
+| `start` / `stop` / `restart` | Manages Compose services. `restart` recreates the containers, so they pick up changes to `.env`. For Kubernetes, prints the commands instead of running them. |
+| `update` | Upgrades a Compose install to its pinned `SIM_VERSION`, or pins and upgrades to the newest release, refusing to skip a release every install must stop at; see [Upgrades](/platform/self-hosting/upgrades#upgrade-procedure). `--yes` skips its prompts. Refuses dev and Kubernetes installs. |
 | `down` | Removes managed containers, or uninstalls the `sim-dev` Helm release, after confirming (`--yes` skips it). Data volumes remain. |
 | `reset` | Archives env files and removes managed Compose data after confirming (`--yes` skips it). On Kubernetes it uninstalls the `sim-dev` release; PostgreSQL PVCs remain. |
 | `config` | Reports configured capabilities and integrations. |
 | `doctor` | Checks env files and reachable services. `--fix` writes supported repairs; `--json` prints structured findings. |
 | `add <feature>` | Configures `email`, `storage`, `sandbox`, `jobs`, `knowledge`, `knowledge-embeddings`, `chat`, `llm`, or `integration <slug>` in a writable `.env`. Refuses Helm releases. |
-| `desktop` | Prints this deployment's desktop installer links. `--url <url>` skips discovery. |
+| `desktop` | Finds this deployment's desktop installer for this computer (macOS or Windows), prints its download link and the server URL to enter, and offers to open the download. `--url <url>` skips discovery; `--no-open` skips the offer. |
 
 Wizard options:
 
@@ -188,7 +187,7 @@ Wizard options:
 `--dir <path>` works with every command and scopes it to that installation.
 
 <Callout type="warn">
-  `add` and `doctor --fix` write `.env`. To apply the change, recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`).
+  `add` and `doctor --fix` write `.env`. To apply the change, run `npx sim-setup restart` (or `docker compose up -d`).
 </Callout>
 
 ## Back up and upgrade [#commands]

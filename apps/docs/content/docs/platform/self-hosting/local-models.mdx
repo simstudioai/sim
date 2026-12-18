@@ -27,31 +27,31 @@ Save the address in `.env` beside `docker-compose.prod.yml`:
 OLLAMA_URL=http://host.docker.internal:11434
 ```
 
-Then recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`). Ollama must listen where the container reaches the host. On Linux, bind it to the Docker bridge address, usually `OLLAMA_HOST=172.17.0.1:11434` (check with `ip -4 addr show docker0`). Its API has no authentication, so bind `0.0.0.0` only behind a firewall that blocks port 11434 from outside the host.
+Then run `npx sim-setup restart` (or `docker compose up -d`). Ollama must listen where the container reaches the host. On Linux, bind it to the Docker bridge address, usually `OLLAMA_HOST=172.17.0.1:11434` (check with `ip -4 addr show docker0`). Its API has no authentication, so bind `0.0.0.0` only behind a firewall that blocks port 11434 from outside the host.
 
 ## Ollama in the Compose stack
 
-`docker-compose.ollama.yml` adds an Ollama server to the production stack, reachable only inside the Compose network as `ollama:11434`. Add the address to `.env` first; the overlay refuses to start without it:
+`docker-compose.ollama.yml` adds an Ollama server to the production stack, reachable only inside the Compose network as `ollama:11434`. Add the overlay, a server profile, and the address to `.env`; the overlay refuses to start without the address:
 
 ```bash
+COMPOSE_FILE=docker-compose.prod.yml:docker-compose.ollama.yml
+# NVIDIA GPU (requires the NVIDIA Container Toolkit); use cpu without a GPU
+COMPOSE_PROFILES=gpu
 OLLAMA_URL=http://ollama:11434
 ```
 
-Start the stack with one server profile, then pull the starter model, `gemma3:4b`:
+`docker compose` and `npx sim-setup` commands then include Ollama. Start the stack, then pull the starter model, `gemma3:4b`:
 
 ```bash
-# NVIDIA GPU (requires the NVIDIA Container Toolkit); use --profile cpu without a GPU
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile gpu up -d
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile setup run --rm model-setup
+docker compose up -d
+docker compose --profile setup run --rm model-setup
 ```
 
 Pull other models inside the server's container, `ollama` for the GPU profile or `ollama-cpu` for the CPU profile:
 
 ```bash
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile gpu exec ollama ollama pull llama3.2
+docker compose exec ollama ollama pull llama3.2
 ```
-
-Set `COMPOSE_FILE=docker-compose.prod.yml:docker-compose.ollama.yml` and `COMPOSE_PROFILES=gpu` (or `cpu`) in `.env` so plain `docker compose` commands and `npx sim-setup update` include Ollama.
 
 ## Ollama on Kubernetes
 
@@ -71,7 +71,7 @@ Select the discovered `vllm/<model>` entry in the model picker. A raw model ID t
 ## Check the connection
 
 ```bash
-docker compose -f docker-compose.prod.yml exec simstudio printenv OLLAMA_URL VLLM_BASE_URL
+docker compose exec simstudio printenv OLLAMA_URL VLLM_BASE_URL
 ```
 
-Each variable the container received prints one line. A missing line means it never reached the container: confirm it is in `.env` and recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`).
+Each variable the container received prints one line. A missing line means it never reached the container: confirm it is in `.env` and run `npx sim-setup restart` (or `docker compose up -d`).

@@ -64,7 +64,8 @@ The wizard:
 
 1. checks Docker, available ports, memory, and disk space
 2. creates or reuses the installation directory
-3. generates authentication, encryption, internal API, and scheduler secrets
+3. generates authentication, encryption, internal API, and scheduler secrets, and
+   pins `SIM_VERSION` to the newest release
 4. optionally connects Sim Chat and model providers
 5. writes `.env` and the managed production Compose file
 6. starts PostgreSQL, Redis, the Sim application, realtime, and scheduled jobs
@@ -87,13 +88,13 @@ preserved.
 
 ## Chat and model access
 
-Sim can run without the optional Chat API key. If you skip Chat setup, the
-wizard hides the Chat module instead of leaving it enabled but unusable. Connect
-or replace the key later with:
+Sim can run without the optional Chat API key. Without it, Sim hides the Chat
+module instead of leaving it enabled but unusable. Connect or replace the key
+later with:
 
 ```bash
 npx sim-setup add chat
-npx sim-setup start
+npx sim-setup restart
 ```
 
 Agent blocks also need access to a model provider. Save provider keys for a
@@ -102,7 +103,7 @@ deployment's own credentials:
 
 ```bash
 npx sim-setup add llm
-npx sim-setup start
+npx sim-setup restart
 ```
 
 Choose **AWS Bedrock only** there to send every model call to Bedrock. It sets the
@@ -112,8 +113,7 @@ provider's embeddings stop working. The deployment needs an AWS role or keys wit
 Bedrock access.
 
 For Docker Compose installations, `add` updates `.env` but does not recreate the
-application container. Run `npx sim-setup start` afterward to apply the changed
-environment. `restart` only restarts containers with their current configuration.
+application container. Run `npx sim-setup restart` afterward to apply it.
 
 ## Manage the installation
 
@@ -126,8 +126,8 @@ specific installation.
 | `npx sim-setup logs` | Follow the last 100 lines of Docker Compose logs |
 | `npx sim-setup start` | Start or reconcile the containers; data is kept |
 | `npx sim-setup stop` | Stop containers without removing them |
-| `npx sim-setup restart` | Restart the current containers |
-| `npx sim-setup update` | Refresh the managed Compose file, pull images, recreate services, and run migrations |
+| `npx sim-setup restart` | Recreate the containers so they read the current `.env` |
+| `npx sim-setup update` | Move to the pinned `SIM_VERSION`, or pin the newest release, then refresh the Compose file, pull images, recreate services, and run migrations |
 | `npx sim-setup down` | Remove containers but keep data volumes |
 | `npx sim-setup reset` | Remove containers and delete managed data volumes, then archive `.env` |
 
@@ -165,8 +165,8 @@ running and healthy?”
 
 ### Install the desktop app
 
-`desktop` resolves the macOS installer from your own deployment and prints the
-server URL to enter in the app:
+`desktop` finds the desktop installer for this computer (macOS or Windows) on
+your own deployment and prints the server URL to enter in the app:
 
 ```bash
 npx sim-setup desktop
@@ -192,7 +192,7 @@ npx sim-setup add llm
 npx sim-setup add integration slack
 ```
 
-Run `npx sim-setup start` after changing a Docker Compose capability so the app
+Run `npx sim-setup restart` after changing a Docker Compose capability so the app
 container receives the new environment.
 
 ## Update
@@ -243,12 +243,13 @@ recreating such a container.
 The generated Compose installation is suitable for local evaluation and a
 single-node deployment. Before exposing it publicly, configure at least:
 
-- a public application URL and TLS reverse proxy
+- a public application URL and TLS reverse proxy (with `--url`, the wizard asks
+  who can sign up and can publish Sim on loopback for a proxy on the same host)
 - database and `.env` backups
 - durable object storage for uploaded files
 - email delivery for invitations and email-based authentication
 - OAuth applications for integrations you plan to use
-- a pinned Sim version and an upgrade procedure
+- an upgrade procedure
 
 See the [Docker deployment guide](https://docs.sim.ai/platform/self-hosting/docker)
 and the complete [self-hosting documentation](https://docs.sim.ai/platform/self-hosting).
