@@ -52,7 +52,7 @@ afterEach(() => {
   unmount = undefined
 })
 
-async function confirmMention(searchLoading: boolean) {
+async function renderMenu(searchLoading: boolean, mentionQuery?: string) {
   state.searchLoading = searchLoading
   const onResourceSelect = vi.fn()
   const menu = createRef<PlusMenuHandle>()
@@ -69,7 +69,7 @@ async function confirmMention(searchLoading: boolean) {
         ref={menu}
         workspaceId='ws-1'
         organizationId='org-1'
-        mentionQuery='report'
+        mentionQuery={mentionQuery}
         onResourceSelect={onResourceSelect}
         onWorkspaceSelect={vi.fn()}
         onClose={vi.fn()}
@@ -78,12 +78,35 @@ async function confirmMention(searchLoading: boolean) {
       />
     )
   await act(async () => render())
-  await act(async () => menu.current?.open({ left: 0, top: 0 }, { mention: true }))
+  await act(async () =>
+    menu.current?.open({ left: 0, top: 0 }, { mention: mentionQuery !== undefined })
+  )
+  return { menu, onResourceSelect }
+}
+
+async function confirmMention(searchLoading: boolean) {
+  const { menu, onResourceSelect } = await renderMenu(searchLoading, 'report')
   let outcome: ReturnType<PlusMenuHandle['selectActive']> | undefined
   await act(async () => {
     outcome = menu.current?.selectActive()
   })
   return { outcome, onResourceSelect }
+}
+
+/** Types into the `+` menu's own search box and presses Enter there. */
+async function confirmMenuSearch(searchLoading: boolean) {
+  const { onResourceSelect } = await renderMenu(searchLoading)
+  const input = document.querySelector<HTMLInputElement>('input[placeholder="Search resources"]')
+  if (!input) throw new Error('search input not rendered')
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    setValue?.call(input, 'report')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+  return onResourceSelect
 }
 
 describe('PlusMenuDropdown organization mention confirmation', () => {
@@ -99,5 +122,13 @@ describe('PlusMenuDropdown organization mention confirmation', () => {
 
     expect(outcome).toBe('selected')
     expect(onResourceSelect).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds Enter in the menu search box while the organization search loads', async () => {
+    expect(await confirmMenuSearch(true)).not.toHaveBeenCalled()
+  })
+
+  it('selects from the menu search box once the organization search has settled', async () => {
+    expect(await confirmMenuSearch(false)).toHaveBeenCalledTimes(1)
   })
 })

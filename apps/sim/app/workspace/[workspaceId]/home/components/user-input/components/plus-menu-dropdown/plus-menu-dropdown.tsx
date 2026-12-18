@@ -362,6 +362,7 @@ export const PlusMenuDropdown = React.memo(
         highlightIndex(Math.max(activeIndex - 1, 0))
       } else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
         e.preventDefault()
+        if (holdSelectionRef.current) return
         const target = filteredItems[activeIndex] ?? filteredItems[0]
         if (target) handleCandidateSelect(target)
       }
