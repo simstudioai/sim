@@ -106,15 +106,15 @@ async function resolvePublicUrl(
 }
 
 /**
- * Whether `url` is served only to this machine, and whether over IPv4, which setup's health
- * checks reach; `null` when other machines can reach it.
+ * How only this machine reaches `url`: `'local'` for localhost or 127.0.0.1, where setup's health
+ * checks probe, `'other'` for any other loopback address, and `null` when other machines can.
  */
-function loopbackFamily(url: string): 'ipv4' | 'ipv6' | null {
+function loopbackKind(url: string): 'local' | 'other' | null {
   const parsed = parsePublicUrl(url)
   if ('error' in parsed) return null
   const host = new URL(parsed.url).hostname
-  if (host === 'localhost' || (isIPv4(host) && isLoopbackIp(host))) return 'ipv4'
-  return isLoopbackHostname(host) ? 'ipv6' : null
+  if (host === 'localhost' || host === '127.0.0.1') return 'local'
+  return isLoopbackHostname(host) || (isIPv4(host) && isLoopbackIp(host)) ? 'other' : null
 }
 
 const PUBLISH_KEYS = ['SIM_APP_PUBLISH', 'SIM_REALTIME_PUBLISH'] as const
@@ -124,9 +124,9 @@ const LOOPBACK_PUBLISH = {
 }
 
 /**
- * Where a new install publishes its ports: on IPv4 loopback only for a localhost URL, which no
- * other machine can sign in through anyway, or for a public URL a reverse proxy on this host
- * serves. An IPv6 loopback URL keeps Docker's default, which listens on both families. A publish
+ * Where a new install publishes its ports: on 127.0.0.1 only for a localhost URL, which no other
+ * machine can sign in through anyway, or for a public URL a reverse proxy on this host serves.
+ * Any other loopback URL, such as 127.0.0.5 or [::1], keeps Docker's default, which answers on it. A publish
  * setting exported in the shell, which Compose reads first, is kept instead. For a public URL it
  * also says sign-up is open: nothing it could set limits sign-up before the first account exists.
  */
@@ -135,9 +135,9 @@ export async function newInstallPublishing(appUrl: string): Promise<Record<strin
   const exported = Object.fromEntries(
     PUBLISH_KEYS.flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : []))
   )
-  const loopback = loopbackFamily(appUrl)
-  if (loopback === 'ipv4') return { ...LOOPBACK_PUBLISH, ...exported }
-  if (loopback === 'ipv6') return exported
+  const loopback = loopbackKind(appUrl)
+  if (loopback === 'local') return { ...LOOPBACK_PUBLISH, ...exported }
+  if (loopback === 'other') return exported
   p.log.warn(
     `Anyone who can reach ${appUrl} can create an account. Once yours exists, set REGISTRATION_MODE=closed in .env and run npx sim-setup restart: ${SIGNUP_DOCS}`
   )

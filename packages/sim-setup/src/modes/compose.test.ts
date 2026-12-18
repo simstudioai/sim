@@ -20,11 +20,8 @@ describe('the ports a new Compose install publishes', () => {
     expect(mockConfirm).not.toHaveBeenCalled()
   })
 
-  it('binds any IPv4 loopback URL to loopback, and leaves an IPv6 one on the default', async () => {
-    await expect(newInstallPublishing('http://127.0.0.5:3000')).resolves.toEqual({
-      SIM_APP_PUBLISH: '127.0.0.1:3000',
-      SIM_REALTIME_PUBLISH: '127.0.0.1:3002',
-    })
+  it('leaves another loopback URL on the default publishing, which answers on it', async () => {
+    await expect(newInstallPublishing('http://127.0.0.5:3000')).resolves.toEqual({})
     await expect(newInstallPublishing('http://[::1]:3000')).resolves.toEqual({})
     expect(mockConfirm).not.toHaveBeenCalled()
   })
