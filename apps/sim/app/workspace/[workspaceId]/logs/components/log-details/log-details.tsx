@@ -754,7 +754,7 @@ export function LogDetailsContent({
             {isExecutionSnapshotOpen && traceContent.status === 'loading' ? (
               <SnapshotModalFallback isOpen onClose={() => setIsExecutionSnapshotOpen(false)} />
             ) : isExecutionSnapshotOpen && traceContent.status === 'error' ? (
-              <SnapshotLoadFailure />
+              <SnapshotLoadFailure error={traceContent.error} />
             ) : (
               <ExecutionSnapshot
                 executionId={log.executionId}

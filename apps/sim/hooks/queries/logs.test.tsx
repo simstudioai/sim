@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiClientError } from '@/lib/api/client/errors'
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
@@ -428,7 +429,7 @@ describe('trace span content', () => {
     failFullRead = true
     const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', true))
     unmount = hook.unmount
-    await flushQueries()
+    await advance(10_000)
 
     const failed = hook.result()
     expect(failed.status).toBe('error')
@@ -523,7 +524,7 @@ describe('trace span content', () => {
     let shown = true
     const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', shown))
     unmount = hook.unmount
-    await flushQueries()
+    await advance(10_000)
     expect(hook.result().status).toBe('error')
     // The app's client never retries a failed query on mount by default.
     hook.queryClient.setDefaultOptions({ queries: { retry: false, retryOnMount: false } })
@@ -534,6 +535,64 @@ describe('trace span content', () => {
     shown = true
     hook.rerender()
     await flushQueries()
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+  })
+
+  it('never shows an older full read beside a newer outline, reading it again instead', async () => {
+    let shown = true
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', shown))
+    unmount = hook.unmount
+    await flushQueries()
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+
+    // The trace closes and the outline moves on (the run finished); the full read stays as it was.
+    shown = false
+    hook.rerender()
+    await advance(1_000)
+    hook.queryClient.setQueryData(logKeys.detail('ws-1', 'log-1'), outlineLog)
+    failFullRead = true
+    const fullReads = readsOf('full')
+
+    shown = true
+    hook.rerender()
+    expect(hook.result().status).toBe('loading')
+    await advance(10_000)
+
+    expect(readsOf('full')).toBeGreaterThan(fullReads)
+    expect(hook.result().status).toBe('error')
+  })
+
+  it('does not read a deleted log again', async () => {
+    mockRequestJson.mockImplementation(async () => {
+      throw new ApiClientError({ status: 404, message: 'Not found', body: null, rawBody: '' })
+    })
+    let shown = false
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', shown))
+    unmount = hook.unmount
+    // The app's client retries failed reads.
+    hook.queryClient.setDefaultOptions({ queries: { retry: 3 } })
+    shown = true
+    hook.rerender()
+    await advance(10_000)
+
+    expect(readsOf('full')).toBe(1)
+    expect(hook.result().status).toBe('error')
+  })
+
+  it('catches up when the outline moves on while the content is already shown', async () => {
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', true))
+    unmount = hook.unmount
+    await flushQueries()
+    const fullReads = readsOf('full')
+
+    // A refresh or a hover read moves the outline on; the full read stays enabled throughout.
+    await advance(1_000)
+    hook.queryClient.setQueryData(logKeys.detail('ws-1', 'log-1'), outlineLog)
+    hook.rerender()
+    expect(hook.result().status).toBe('loading')
+    await flushQueries()
+
+    expect(readsOf('full')).toBe(fullReads + 1)
     expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
   })
 })

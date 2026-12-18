@@ -1,4 +1,5 @@
-import { getErrorMessage } from '@sim/utils/errors'
+import { useEffect } from 'react'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import {
   type InfiniteData,
@@ -351,6 +352,11 @@ interface UseLogDetailOptions {
     | ((query: { state: { data?: WorkflowLogDetail } }) => number | false | undefined)
 }
 
+/** A deleted or hidden log answers 404 for good, so only other failures are read again. */
+function retryLogDetailRead(failureCount: number, error: unknown): boolean {
+  return !(isApiClientError(error) && error.status === 404) && failureCount < 3
+}
+
 export function useLogDetail(
   logId: string | undefined,
   workspaceId: string | undefined,
@@ -363,8 +369,7 @@ export function useLogDetail(
     enabled: Boolean(logId) && Boolean(workspaceId) && (options?.enabled ?? true),
     refetchInterval: options?.refetchInterval ?? false,
     staleTime: options?.staleTime ?? LOG_DETAIL_STALE_TIME,
-    retry: (failureCount, err) =>
-      !(isApiClientError(err) && err.status === 404) && failureCount < 3,
+    retry: retryLogDetailRead,
   })
 }
 
@@ -391,6 +396,7 @@ export function useFullLogDetail(
     enabled: Boolean(logId) && Boolean(workspaceId) && (options?.enabled ?? true),
     refetchInterval: options?.refetchInterval ?? false,
     staleTime: options?.staleTime ?? LOG_DETAIL_STALE_TIME,
+    retry: retryLogDetailRead,
     // Opening a view that shows the content again tries a failed read again.
     retryOnMount: true,
   })
@@ -430,25 +436,48 @@ export function useLogPanelDetail(
 export type LogTraceSpansState =
   | { status: 'ready'; traceSpans: WorkflowLogTraceSpans | undefined }
   | { status: 'loading' }
-  | { status: 'error'; retry: () => void }
+  | { status: 'error'; error: Error; retry: () => void }
 
 /**
  * A log's trace spans with their content, for a view that shows it (`enabled`). A detail read as
  * an outline (`traceSpanContentOmitted`) has the spans without content, so the full detail is read
- * here, and the view shows it loading or failed until then rather than spans that look empty.
- * Any other detail already holds the content and is returned as is. Never polls: the view that
- * owns the log keeps it current.
+ * here. Its content is shown only when that read is at least as new as the outline beside it; an
+ * older one is read again, and the view shows it loading or failed meanwhile rather than an old
+ * trace or spans that look empty. Any other detail already holds the content and is returned as
+ * is. Never polls: the view that owns the log keeps it current.
  */
 export function useLogTraceSpans(
   log: Pick<WorkflowLogRow, 'id' | 'executionData'> | null | undefined,
   workspaceId: string | undefined,
   enabled: boolean
 ): LogTraceSpansState {
+  const queryClient = useQueryClient()
   const contentOmitted = log?.executionData?.traceSpanContentOmitted === true
+  const outlineReadAt =
+    queryClient.getQueryState(logKeys.detail(workspaceId, log?.id))?.dataUpdatedAt ?? 0
+  const fullReadAt =
+    queryClient.getQueryState(logKeys.fullDetail(workspaceId, log?.id))?.dataUpdatedAt ?? 0
   const query = useFullLogDetail(log?.id, workspaceId, { enabled: enabled && contentOmitted })
+  const isBehindOutline =
+    enabled &&
+    contentOmitted &&
+    fullReadAt > 0 &&
+    fullReadAt < outlineReadAt &&
+    !query.isFetching &&
+    !query.isError
+  const { refetch } = query
+  // The outline can move on while the full read is already shown (a refresh, an invalidation, a
+  // hover read), which no query option refetches for: read the full detail again to catch up.
+  useEffect(() => {
+    if (isBehindOutline) void refetch()
+  }, [isBehindOutline, refetch])
   if (!contentOmitted) return { status: 'ready', traceSpans: log?.executionData?.traceSpans }
-  if (query.data) return { status: 'ready', traceSpans: query.data.executionData?.traceSpans }
-  if (query.isError) return { status: 'error', retry: () => void query.refetch() }
+  if (query.data && query.dataUpdatedAt >= outlineReadAt) {
+    return { status: 'ready', traceSpans: query.data.executionData?.traceSpans }
+  }
+  if (query.error && !query.isFetching) {
+    return { status: 'error', error: toError(query.error), retry: () => void query.refetch() }
+  }
   return { status: 'loading' }
 }
 

@@ -16,7 +16,6 @@ import {
   pickLatestCompletedMarker,
   pickLatestStartedMarker,
 } from '@/lib/logs/execution/progress-markers'
-import { summarizeTraceSpansWithoutIo } from '@/lib/logs/execution/trace-spans/summarize'
 import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
 import { workflowExecutionOriginSql } from '@/lib/logs/execution-origin'
 import { isLiveWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
@@ -60,8 +59,8 @@ interface FetchLogDetailArgs {
    */
   hideCostInfo: boolean
   /**
-   * Leave the content out of every trace span ({@link withOutlinedTraceSpans}), for a view that
-   * shows the content only on request and reads the full detail then.
+   * Leave the content out of every trace span, joined child runs included, for a view that shows
+   * the content only on request and reads the full detail then ({@link withOutlineMarker}).
    */
   outlineTraceSpans?: boolean
 }
@@ -156,20 +155,16 @@ export function withheldSpendData(executionData: Record<string, unknown>): Recor
 }
 
 /**
- * When `outline`, the execution data with each trace span's content left out
- * ({@link summarizeTraceSpansWithoutIo}) and `traceSpanContentOmitted` set, so a reader knows to
- * load the full detail before showing it. The tree, names, timing, status and usage stay.
+ * Marks execution data read as an outline (`traceSpanContentOmitted`), so a reader knows to load
+ * the full detail before showing span content. The trace store and child-run joins already left
+ * the content out.
  */
-function withOutlinedTraceSpans(
+function withOutlineMarker(
   executionData: Record<string, unknown>,
   outline: boolean | undefined
 ): Record<string, unknown> {
   if (!outline || !Array.isArray(executionData.traceSpans)) return executionData
-  return {
-    ...executionData,
-    traceSpans: summarizeTraceSpansWithoutIo(executionData.traceSpans as TraceSpan[]),
-    traceSpanContentOmitted: true,
-  }
+  return { ...executionData, traceSpanContentOmitted: true }
 }
 
 /**
@@ -284,7 +279,10 @@ export async function readLogDetail({
     // A custom block's child ran in another workspace and kept its spans on its
     // own log row. Join in the ones whose publisher opened them to consumers.
     if (Array.isArray(executionData?.traceSpans)) {
-      await hydrateChildTraces(executionData.traceSpans as TraceSpan[], { viewerUserId })
+      await hydrateChildTraces(executionData.traceSpans as TraceSpan[], {
+        viewerUserId,
+        omitTraceSpanContent: outlineTraceSpans,
+      })
       signal?.throwIfAborted()
     }
 
@@ -327,7 +325,7 @@ export async function readLogDetail({
       hasPendingPause,
       executionData: {
         totalDuration: log.totalDurationMs,
-        ...withOutlinedTraceSpans(executionData, outlineTraceSpans),
+        ...withOutlineMarker(executionData, outlineTraceSpans),
         ...(mergedStartedBlock ? { lastStartedBlock: mergedStartedBlock } : {}),
         ...(mergedCompletedBlock ? { lastCompletedBlock: mergedCompletedBlock } : {}),
         enhanced: true as const,
@@ -398,7 +396,7 @@ export async function readLogDetail({
     hasPendingPause: false,
     executionData: {
       totalDuration: jobLog.totalDurationMs,
-      ...withOutlinedTraceSpans(execData, outlineTraceSpans),
+      ...withOutlineMarker(execData, outlineTraceSpans),
       enhanced: true as const,
     },
     files: null,

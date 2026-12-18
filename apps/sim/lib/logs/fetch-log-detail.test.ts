@@ -190,25 +190,10 @@ describe('readLogDetail', () => {
       finalOutput: { answer: 'done' },
       traceSpans: [{ id: 'span-block', name: 'Custom block', type: 'workflow' }],
     }
-    /** A custom block's child run, joined in after the trace store read, with its content. */
-    const hydratedChild = {
-      id: 'span-child',
-      name: 'Agent 1',
-      type: 'agent',
-      input: { prompt: 'x'.repeat(1000) },
-      output: { content: 'y'.repeat(1000) },
-      children: [{ id: 'span-model', name: 'Model', type: 'model', thinking: 'reasoning' }],
-    }
 
     beforeEach(() => {
       queueTableRows(usageLog, [])
       mockMaterializeExecutionData.mockResolvedValue(structuredClone(STORED_EXECUTION_DATA))
-      mocks.hydrateChildTraces.mockImplementation(
-        async (spans: Array<{ children?: unknown[] }>) => {
-          spans[0].children = [structuredClone(hydratedChild)]
-          return { hydrated: 1, dropped: {} }
-        }
-      )
     })
 
     function read(outlineTraceSpans: boolean) {
@@ -223,7 +208,7 @@ describe('readLogDetail', () => {
       })
     }
 
-    it('asks the trace store for an outline, outlines joined child runs, and says so', async () => {
+    it('reads the run and its joined child runs as outlines, and says so', async () => {
       const result = await read(true)
 
       expect(() => workflowLogDetailSchema.parse(result)).not.toThrow()
@@ -234,19 +219,22 @@ describe('readLogDetail', () => {
           omitTraceSpanContent: true,
         }
       )
+      expect(mocks.hydrateChildTraces).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ omitTraceSpanContent: true })
+      )
       expect(result?.executionData.traceSpanContentOmitted).toBe(true)
-      const child = result?.executionData.traceSpans?.[0]?.children?.[0]
-      expect(child).toMatchObject({ id: 'span-child', name: 'Agent 1' })
-      for (const key of ['input', 'output']) expect(child).not.toHaveProperty(key)
-      expect(child?.children?.[0]).not.toHaveProperty('thinking')
       expect(result?.executionData.finalOutput).toEqual({ answer: 'done' })
     })
 
-    it('is opt-in: a default read keeps every span whole', async () => {
+    it('is opt-in: a default read asks for every span whole', async () => {
       const result = await read(false)
 
       expect(result?.executionData).not.toHaveProperty('traceSpanContentOmitted')
-      expect(result?.executionData.traceSpans?.[0]?.children?.[0]).toEqual(hydratedChild)
+      expect(mocks.hydrateChildTraces).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ omitTraceSpanContent: false })
+      )
     })
   })
 })

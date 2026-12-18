@@ -1,8 +1,6 @@
 'use client'
 
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -64,11 +62,6 @@ import {
   Resource,
   type ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  SnapshotBoundary,
-  SnapshotLoadFailure,
-  SnapshotModalFallback,
-} from '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/snapshot-boundary'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
 import { useSearchState } from '@/app/workspace/[workspaceId]/logs/hooks/use-search-state'
@@ -87,10 +80,8 @@ import { getBlockDisplay } from '@/blocks/display'
 import { useFolderMap, useFolders } from '@/hooks/queries/folders'
 import {
   prefetchLogDetail,
-  refetchWhileRunning,
   useCancelExecution,
   useDashboardStats,
-  useFullLogDetail,
   useLogByExecutionId,
   useLogPanelDetail,
   useLogSnapshotUpdates,
@@ -104,7 +95,7 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFilterStore } from '@/stores/logs/filters/store'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
-import { Dashboard, LogDetails, LogRowContextMenu } from './components'
+import { Dashboard, LogDetails, LogRowContextMenu, RunPreview } from './components'
 import {
   formatDate,
   getDisplayStatus,
@@ -117,20 +108,6 @@ import {
   TriggerBadge,
   workflowEditorPath,
 } from './utils'
-
-/**
- * Lazy per the code-splitting rule in `sim-imports.md`: the snapshot renders the workflow
- * preview canvas, whose graph is ~7.6 MB of source (the editor's sub-block components and
- * the generated tool metadata). Both render sites are gated on client-only state (a preview
- * selection / an opened detail), so the chunk is fetched on first use, never during SSR or
- * hydration. The now-dead barrel re-export is deleted — with no `sideEffects: false`, a
- * leftover re-export would silently defeat this split.
- */
-const ExecutionSnapshot = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot'
-  ).then((m) => ({ default: m.ExecutionSnapshot }))
-)
 
 const LOGS_PER_PAGE = 50 as const
 const LIVE_REFRESH_INTERVAL_MS = 10_000 as const
@@ -350,10 +327,6 @@ export default function Logs() {
       (logDetailsTab === 'trace' || isExecutionSnapshotOpen),
   })
 
-  const previewDetailQuery = useFullLogDetail(previewLogId ?? undefined, workspaceId, {
-    refetchInterval: refetchWhileRunning,
-  })
-
   const logFilters = useMemo(
     () => ({
       timeRange,
@@ -431,6 +404,8 @@ export default function Logs() {
   const handleLogHover = useCallback(
     (rowId: string) => {
       if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current)
+      // The open row is already read by the panel, in whichever shape it shows.
+      if (rowId === selectedLogIdRef.current && isSidebarOpenRef.current) return
       hoverPrefetchTimerRef.current = setTimeout(() => {
         hoverPrefetchTimerRef.current = null
         prefetchLogDetail(queryClient, rowId, workspaceId)
@@ -1282,23 +1257,7 @@ export default function Logs() {
       />
 
       {previewLogId !== null && (
-        <SnapshotBoundary key={previewLogId} isOpen onLoadError={handleClosePreview}>
-          <Suspense fallback={<SnapshotModalFallback isOpen onClose={handleClosePreview} />}>
-            {previewDetailQuery.isError ? (
-              <SnapshotLoadFailure />
-            ) : previewDetailQuery.data?.executionId ? (
-              <ExecutionSnapshot
-                executionId={previewDetailQuery.data.executionId}
-                traceSpans={previewDetailQuery.data.executionData?.traceSpans}
-                isModal
-                isOpen
-                onClose={handleClosePreview}
-              />
-            ) : (
-              <SnapshotModalFallback isOpen onClose={handleClosePreview} />
-            )}
-          </Suspense>
-        </SnapshotBoundary>
+        <RunPreview logId={previewLogId} workspaceId={workspaceId} onClose={handleClosePreview} />
       )}
     </>
   )
