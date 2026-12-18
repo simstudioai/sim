@@ -7806,6 +7806,13 @@ export const usageLog = pgTable(
   },
   (table) => ({
     userCreatedAtIdx: index('usage_log_user_created_at_idx').on(table.userId, table.createdAt),
+    /**
+     * A member's rows that predate billing attribution, for an organization member's Stripe-period
+     * sum. Nothing writes such rows any more, so the index never grows.
+     */
+    legacyUserCreatedAtIdx: index('usage_log_legacy_user_created_at_idx')
+      .on(table.userId, table.createdAt)
+      .where(sql`${table.billingEntityType} IS NULL`),
     sourceIdx: index('usage_log_source_idx').on(table.source),
     workflowIdIdx: index('usage_log_workflow_id_idx').on(table.workflowId),
     eventKeyUnique: uniqueIndex('usage_log_event_key_unique')

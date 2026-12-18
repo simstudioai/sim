@@ -3690,6 +3690,13 @@
       "when": 1797542873525,
       "tag": "0527_people_directory_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 528,
+      "version": "7",
+      "when": 1797620178439,
+      "tag": "0528_usage_log_legacy_user_created_at_index",
+      "breakpoints": true
     }
   ]
 }

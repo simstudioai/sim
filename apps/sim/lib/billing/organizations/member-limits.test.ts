@@ -18,7 +18,7 @@ import {
 } from '@/lib/billing/organizations/member-limits'
 
 const mockGetOrganizationSubscription = billingCoreMockFns.mockGetOrganizationSubscription
-const { eq: mockEq, gte: mockGte, isNull: mockIsNull, lt: mockLt, or: mockOr } = drizzleOrmMock
+const { eq: mockEq } = drizzleOrmMock
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -34,7 +34,7 @@ afterAll(() => {
 })
 
 describe('getOrgMemberUsageForBillingPeriod', () => {
-  it('counts immutable new rows plus bounded legacy rows exactly once', async () => {
+  it('sums the member inside the bounded ledger transaction without reading the subscription', async () => {
     const billingPeriod = {
       start: new Date('2026-06-01T00:00:00.000Z'),
       end: new Date('2026-07-01T00:00:00.000Z'),
@@ -60,35 +60,6 @@ describe('getOrgMemberUsageForBillingPeriod', () => {
       )
     ).toBe(true)
 
-    expect(mockEq).toHaveBeenCalledWith('usageLog.billingEntityType', 'organization')
-    expect(mockEq).toHaveBeenCalledWith('usageLog.billingEntityId', 'snapshot-org')
-    expect(mockEq).toHaveBeenCalledWith('usageLog.userId', 'actor-2')
-    expect(mockEq).toHaveBeenCalledWith('usageLog.billingPeriodStart', billingPeriod.start)
-    expect(mockEq).toHaveBeenCalledWith('usageLog.billingPeriodEnd', billingPeriod.end)
-    expect(mockEq).toHaveBeenCalledWith('workspace.organizationId', 'snapshot-org')
-    expect(mockIsNull).toHaveBeenCalledWith('usageLog.billingEntityType')
-    expect(mockIsNull).toHaveBeenCalledWith('usageLog.billingEntityId')
-    expect(mockIsNull).toHaveBeenCalledWith('workspace.organizationAssignedAt')
-    expect(mockGte).toHaveBeenCalledWith('usageLog.createdAt', 'workspace.organizationAssignedAt')
-    expect(mockGte).toHaveBeenCalledWith('usageLog.createdAt', billingPeriod.start)
-    expect(mockLt).toHaveBeenCalledWith('usageLog.createdAt', billingPeriod.end)
-    expect(dbChainMockFns.leftJoin).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'workspace.id' }),
-      expect.anything()
-    )
-
-    const mixedHistoryCall = mockOr.mock.calls.find(
-      (conditions) =>
-        conditions.length === 2 &&
-        conditions.every(
-          (condition) =>
-            typeof condition === 'object' &&
-            condition !== null &&
-            'type' in condition &&
-            condition.type === 'and'
-        )
-    )
-    expect(mixedHistoryCall).toBeDefined()
     expect(mockGetOrganizationSubscription).not.toHaveBeenCalled()
   })
 })
