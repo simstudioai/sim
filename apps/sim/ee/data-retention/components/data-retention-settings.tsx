@@ -60,7 +60,7 @@ import {
   useOrganizationRetention,
   useUpdateOrganizationRetention,
 } from '@/ee/data-retention/hooks/data-retention'
-import { useWorkspacesQuery, type Workspace } from '@/hooks/queries/workspace'
+import { useWorkspacesQuery, type WorkspaceSummary } from '@/hooks/queries/workspace'
 
 const logger = createLogger('DataRetentionSettings')
 
@@ -746,7 +746,7 @@ interface DataRetentionSettingsProps {
 interface DataRetentionFormProps {
   initialData: DataRetentionResponse
   orgId: string
-  workspaces: Workspace[]
+  workspaces: WorkspaceSummary[]
 }
 
 function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetentionFormProps) {

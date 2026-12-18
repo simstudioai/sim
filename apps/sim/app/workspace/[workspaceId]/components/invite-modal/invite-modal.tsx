@@ -119,18 +119,16 @@ export function InviteModal({
    * Only organization invites offer a choice of workspaces: a personal
    * workspace has no siblings an invite can span.
    */
-  const { data: adminWorkspaces } = useAdminWorkspaces(
-    session?.user?.id,
-    organizationId ?? undefined,
-    { enabled: open && isOrganizationInvite && !organizationOnly }
-  )
+  const { data: adminWorkspaces } = useAdminWorkspaces(organizationId, {
+    enabled: open && isOrganizationInvite && !organizationOnly,
+  })
 
   const workspaceOptions = useMemo<ChipDropdownOption[]>(() => {
     if (!isOrganizationInvite) {
       return workspaceId ? [{ value: workspaceId, label: workspaceName ?? 'This workspace' }] : []
     }
     return (adminWorkspaces ?? [])
-      .filter((workspace) => workspace.canInvite || workspace.id === workspaceId)
+      .filter((workspace) => workspace.inviteMembersEnabled || workspace.id === workspaceId)
       .map((workspace) => ({ value: workspace.id, label: workspace.name }))
   }, [isOrganizationInvite, adminWorkspaces, workspaceId, workspaceName])
 

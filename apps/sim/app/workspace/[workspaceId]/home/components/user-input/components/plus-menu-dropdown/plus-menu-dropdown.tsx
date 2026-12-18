@@ -42,7 +42,7 @@ import type {
   MothershipResource,
   MothershipResourceType,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useOrderedWorkspacesQuery, type Workspace } from '@/hooks/queries/workspace'
+import { useOrderedWorkspacesQuery, type WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useSettledTerminalCommands } from '@/hooks/use-settled-terminal-commands'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
 import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
@@ -58,7 +58,7 @@ const RESOURCE_MENU_WIDTH_CLASS = 'w-[360px] min-w-0 max-w-[min(360px,calc(100vw
 
 type MentionCandidate =
   | ResourceMentionCandidate
-  | { type: 'workspace'; item: Pick<Workspace, 'id' | 'name' | 'logoUrl'> }
+  | { type: 'workspace'; item: Pick<WorkspaceSummary, 'id' | 'name' | 'logoUrl'> }
 
 function candidateKey({ type, item }: MentionCandidate): string {
   return `${type}:${'workspaceId' in item ? item.workspaceId : ''}:${item.id}`

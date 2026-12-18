@@ -142,7 +142,7 @@ import {
 } from '@/hooks/queries/mothership-chats'
 import { useUserProfile } from '@/hooks/queries/user-profile'
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
-import type { Workspace } from '@/hooks/queries/workspace'
+import type { WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useMothershipChatEvents } from '@/hooks/use-mothership-chat-events'
@@ -1199,7 +1199,7 @@ export const Sidebar = memo(function Sidebar({
   const requestLeave = useSettingsDirtyStore((s) => s.requestLeave)
 
   const handleWorkspaceSwitch = useCallback(
-    (workspace: Workspace) => {
+    (workspace: WorkspaceSummary) => {
       if (workspace.id === workspaceId) {
         setIsWorkspaceMenuOpen(false)
         return
