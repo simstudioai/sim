@@ -6,11 +6,7 @@ import {
   assertDecisionLimits,
   toEvaluationText,
 } from '@/providers/evaluation/schema'
-import type { EvaluationContent, EvaluationQuestion } from '@/providers/evaluation/types'
-
-const QUESTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
-/** 1 to 128 characters: ordinary spaces inside only, and no control, format, or separator characters. */
-const OPTION_PATTERN = /^(?! )(?:[^\p{Cc}\p{Cf}\p{Z}]| ){1,128}(?<! )$/u
+import type { EvaluationQuestion } from '@/providers/evaluation/types'
 
 const responseSchema = z.object({
   answers: answersSchema,
@@ -22,10 +18,6 @@ const responseSchema = z.object({
 
 /** Vertex AI reports a blocked input as a success with a reason and no answers. */
 const blockedSchema = z.object({ prompt_feedback: z.object({ block_reason: z.string() }) })
-
-function isBlank(content: EvaluationContent): boolean {
-  return toEvaluationText(content).trim() === ''
-}
 
 function toGeminiQuestion(question: EvaluationQuestion) {
   const instructions = toEvaluationText(question.instructions)
@@ -67,27 +59,6 @@ export const geminiDecisionsFormat: Pick<EvaluationAdapter, 'buildBody' | 'parse
   buildBody: (call) => {
     assertDecisionLimits(call, GEMINI_DECISION_LIMITS)
     const { model, state, questions } = call
-    if (Object.keys(questions).some((id) => !QUESTION_ID_PATTERN.test(id))) {
-      throw new Error(
-        `${model} question IDs must be 1–64 letters, numbers, underscores, or hyphens`
-      )
-    }
-    for (const question of Object.values(questions)) {
-      if (isBlank(question.instructions)) {
-        throw new Error(`${model} questions need instructions`)
-      }
-      if (
-        question.type === 'choice' &&
-        Object.keys(question.criteria).some((option) => !OPTION_PATTERN.test(option))
-      ) {
-        throw new Error(
-          `${model} Choice options must be 1–128 visible characters with no leading or trailing spaces`
-        )
-      }
-      if (question.type === 'score' && question.criteria.some(isBlank)) {
-        throw new Error(`${model} Score levels cannot be empty`)
-      }
-    }
     return {
       model,
       input: toEvaluationText(state),

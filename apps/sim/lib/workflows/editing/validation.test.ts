@@ -1533,6 +1533,32 @@ describe('validateInputsForBlock - decision model questions', () => {
     expect(jev.errors).toEqual([])
   })
 
+  it('refuses a model switch that the saved questions break, keeping both saved values', () => {
+    const saved = JSON.stringify({
+      team: { type: 'choice', instructions: 'Which team?', criteria: { billing: null } },
+    })
+
+    const result = validateInputsForBlock('agent', { model: 'gemini-decision-2' }, 'agent-1', {
+      model: 'jev-latest',
+      evaluationQuestions: saved,
+    })
+
+    expect(result.validInputs.model).toBeUndefined()
+    expect(result.errors[0]?.field).toBe('evaluationQuestions')
+    expect(result.errors[0]?.error).toContain('at least 2 options')
+  })
+
+  it("refuses question IDs and blank instructions that Gemini's API rejects", () => {
+    const questions = JSON.stringify({ 'bad id': { type: 'noul', instructions: '   ' } })
+
+    const gemini = validateInputsForBlock('agent', { evaluationQuestions: questions }, 'agent-1', {
+      model: 'gemini-decision-2',
+    })
+
+    expect(gemini.errors[0]?.error).toContain('question IDs must be')
+    expect(gemini.errors[0]?.error).toContain('need instructions')
+  })
+
   it('names the first few problems of a large malformed set and counts the rest', () => {
     const questions = Object.fromEntries(
       Array.from({ length: 8 }, (_, index) => [`q${index}`, { type: 'noul' }])

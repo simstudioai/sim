@@ -335,15 +335,31 @@ export function validateInputsForBlock(
       if (validationResult.error) errors.push(validationResult.error)
       continue
     }
-    const questionsError =
-      key === EVALUATION_QUESTIONS_FIELD
-        ? evaluationQuestionsError(validationResult.value, conditionValues.model)
-        : null
-    if (questionsError) {
-      errors.push({ blockId, blockType, field: key, value, error: questionsError })
-      continue
-    }
     validatedInputs[key] = validationResult.value
+  }
+
+  if (
+    subBlockMap.has(EVALUATION_QUESTIONS_FIELD) &&
+    (EVALUATION_QUESTIONS_FIELD in validatedInputs || 'model' in validatedInputs)
+  ) {
+    const questions =
+      validatedInputs[EVALUATION_QUESTIONS_FIELD] ?? existingValues[EVALUATION_QUESTIONS_FIELD]
+    const error = evaluationQuestionsError(questions, conditionValues.model)
+    if (error) {
+      errors.push({
+        blockId,
+        blockType,
+        field: EVALUATION_QUESTIONS_FIELD,
+        value: questions,
+        error,
+      })
+      const {
+        [EVALUATION_QUESTIONS_FIELD]: refusedQuestions,
+        model: refusedModel,
+        ...rest
+      } = validatedInputs
+      return { validInputs: rest, errors }
+    }
   }
 
   return { validInputs: validatedInputs, errors }
@@ -351,7 +367,8 @@ export function validateInputsForBlock(
 
 /**
  * Why literal questions for a decision model would be refused when the block runs, or null.
- * Questions that hold a reference are judged only once it resolves, so they are always accepted.
+ * Checked whenever the questions or the model change, since a model switch can bring stricter
+ * vendor limits. Questions that hold a reference are judged only once it resolves.
  */
 function evaluationQuestionsError(value: unknown, model: unknown): string | null {
   if (typeof value !== 'string' || !value.trim() || containsReference(value)) return null
