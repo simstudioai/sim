@@ -38,6 +38,7 @@ import { closeRedisConnection, getRedisClient } from '@/lib/core/config/redis'
 import { executeAgentCliRequest } from '@/lib/mothership/agent-cli'
 import { createFileCopyCliTransport } from '@/lib/mothership/agent-cli/file-copy-transport'
 import { createCopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { proxySandboxResourceRequest } from '@/lib/mothership/tools/sandbox-resource-transport'
 import { listProjectsServerTool } from '@/lib/mothership/tools/server/project-list'
 import { createProjectFile } from '@/lib/projects/files/application/content'
@@ -254,6 +255,7 @@ describe('authenticated workbench copy callback', () => {
         organizationId: f.organizationId,
         apiKeyHash: sha256Hex(apiKey),
         fileOwnerProtocolVersion: 1 as const,
+        authority: runSecretAuthority({ userId: f.editorId }),
       }
       await db.insert(copilotRuns).values({
         id: scope.runId,
