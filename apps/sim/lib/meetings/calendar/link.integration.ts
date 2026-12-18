@@ -44,6 +44,7 @@ import {
   type FakeEvent,
   fakeCalendarProviders,
   googleRefusal,
+  OUTLOOK_OWNER,
 } from '@/lib/meetings/calendar/providers.test-helpers'
 import {
   MEETING_ATTENDEES_MAX,
@@ -574,6 +575,7 @@ describe('linking', () => {
       scheduledEnd: at(30).toISOString(),
       title: 'Weekly sync',
       description: 'Agenda: budget\nand hiring',
+      ownAddress: GOOGLE.calendarId,
       replacedTitle: { title: 'Standup', titleSource: 'automatic' },
     })
     expect(await invited(id)).toEqual([GOOGLE.calendarId, 'priya@partner.test', 'sam@partner.test'])
@@ -591,6 +593,19 @@ describe('linking', () => {
       { email: 'sam@partner.test', name: null, isOrganizer: false },
     ])
     expect((await link(id, { ...OUTLOOK, eventId: 'alone' })).attendees).toEqual([])
+  })
+
+  it('knows the owner by the address Outlook names them by, and no room as a person', async () => {
+    await connect('microsoft', [
+      {
+        ...weekly,
+        people: [...(weekly.people ?? []), { email: 'Room-5@Partner.test', room: 'typed' }],
+      },
+    ])
+    const id = await addOwnMeeting()
+    await link(id, { ...OUTLOOK, eventId: 'weekly' })
+    expect(await invited(id)).toEqual(['priya@partner.test', 'sam@partner.test'])
+    expect((await meetingRow(id)).calendarEvent?.ownAddress).toBe(OUTLOOK_OWNER)
   })
 
   it('links a meeting that is still being recorded', async () => {
@@ -903,6 +918,31 @@ describe('linking at the start of a recording', () => {
     expect(audits).toEqual([{ action: 'meeting.calendar_event_linked', actorId: owner }])
   })
 
+  it('links one the owner organized without being listed in it', async () => {
+    await connect('google', [
+      oneOnOne('organized', 2, {
+        answer: undefined,
+        people: [{ email: 'priya@partner.test' }, { email: 'sam@partner.test' }],
+      }),
+    ])
+    expect(await linkedTo((await started()).id)).toBe('organized')
+  })
+
+  it('leaves a meeting deleted while its calendars were being read', async () => {
+    const calendar = await connect('google', [oneOnOne('deleted', 2)])
+    const id = generateId()
+    let removed: Promise<unknown> | undefined
+    const input = { organizationId, meetingId: id }
+    calendar.wait = () => {
+      removed ??= stopMeeting
+        .execute({ principal: as(owner), input: { ...input, capture: 1 } })
+        .then(() => deleteMeeting.execute({ principal: as(owner), input }))
+      return removed
+    }
+    await started(id)
+    expect(await linkedTo(id)).toBeNull()
+  })
+
   it('takes the one beginning nearest, an event under way included', async () => {
     await connect('google', [
       oneOnOne('earlier', -10),
@@ -938,7 +978,7 @@ describe('linking at the start of a recording', () => {
     ],
     ['has nobody else in it', oneOnOne('event', 2, { people: [] })],
     ['begins too long after the start', oneOnOne('event', 16)],
-    ['ended before the start', oneOnOne('event', -20, { minutes: 10 })],
+    ['ended just before the start', oneOnOne('event', -12, { minutes: 10 })],
   ])('ignores an event that %s', async (_case, event) => {
     const iCalUid = 'event@partner.test'
     await connect('google', [{ ...event, iCalUid }])

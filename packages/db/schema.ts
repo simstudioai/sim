@@ -10813,6 +10813,8 @@ export interface MeetingCalendarEvent {
   /** The event's own title and invite text, for the owner's eyes only. */
   title?: string
   description?: string
+  /** The address the owner is invited at, as their calendar named it. */
+  ownAddress?: string
   /** What the meeting was called before the event named it, if it did. */
   replacedTitle?: {
     title: string

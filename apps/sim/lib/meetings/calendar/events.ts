@@ -8,8 +8,8 @@ import type { CalendarEvent, CalendarProvider } from '@/lib/meetings/calendar/so
 const AROUND_MS = 12 * 3_600_000
 /** As many as someone will look through. */
 const EVENTS_SHOWN = 50
-/** How far from the start of a recording the event it is of may begin. */
-const STARTS_NEAR_MS = 15 * 60_000
+/** How soon after a recording starts the event it is of may begin. */
+const STARTS_WITHIN_MS = 15 * 60_000
 
 /** When a meeting took place. It has no end while it is being recorded. */
 export interface MeetingTime {
@@ -91,8 +91,8 @@ export async function readNearbyEvent(
 
 /**
  * The event a recording that starts now is of: one the person organized or accepted, with someone
- * else in it, under way or beginning within 15 minutes either side. Of several, the one that
- * begins nearest; none when two begin as near, or no calendar can be read.
+ * else in it, under way or beginning within 15 minutes. Of several, the one that begins nearest;
+ * none when two begin as near, or no calendar can be read.
  */
 export async function findStartingEvent(
   actor: MeetingActor,
@@ -100,17 +100,17 @@ export async function findStartingEvent(
 ): Promise<ReadEvent | null> {
   const start = startedAt.getTime()
   const readings = await readCalendars(actor, {
-    from: new Date(start - STARTS_NEAR_MS),
-    to: new Date(start + STARTS_NEAR_MS),
+    from: startedAt,
+    to: new Date(start + STARTS_WITHIN_MS),
   })
-  const distance = ({ startsAt }: CalendarEvent) => Math.abs(startsAt.getTime() - start)
   const candidates = eventsRead(readings).filter(
-    (event) =>
-      event.isAccepted &&
-      event.attendees.length >= 2 &&
-      (distance(event) <= STARTS_NEAR_MS ||
-        (event.startsAt.getTime() <= start && start < event.endsAt.getTime()))
+    ({ isAccepted, attendees, startsAt, endsAt }) =>
+      isAccepted &&
+      attendees.length >= 2 &&
+      start < endsAt.getTime() &&
+      startsAt.getTime() - start <= STARTS_WITHIN_MS
   )
+  const distance = ({ startsAt }: CalendarEvent) => Math.abs(startsAt.getTime() - start)
   const [nearest, next] = sortBy(candidates, [distance])
   if (!nearest || (next && distance(next) === distance(nearest))) return null
   return nearest

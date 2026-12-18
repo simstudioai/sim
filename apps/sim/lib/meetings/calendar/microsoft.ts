@@ -8,7 +8,10 @@ import {
   calendarIdentifier,
 } from '@/lib/meetings/calendar/source'
 
-const calendarSchema = z.object({ id: calendarIdentifier })
+const calendarSchema = z.object({
+  id: calendarIdentifier,
+  owner: z.object({ address: z.string().nullish() }).nullish(),
+})
 const pageSchema = z.object({
   value: z.array(z.unknown()),
   '@odata.nextLink': z.string().optional(),
@@ -32,6 +35,7 @@ const eventSchema = z.object({
   attendees: z
     .array(z.object({ type: z.string().nullish(), emailAddress: personSchema }))
     .nullish(),
+  locations: z.array(z.object({ locationEmailAddress: z.string().nullish() })).nullish(),
 })
 const EVENT_FIELDS = Object.keys(eventSchema.shape).join(',')
 
@@ -49,16 +53,25 @@ function eventsUrl({ from, to }: CalendarWindow): string {
   return microsoftGraphUrl(`/v1.0/me/calendarView?${query}`)
 }
 
-function parseEvent(item: unknown, calendarId: string) {
+function parseEvent(item: unknown, calendar: z.output<typeof calendarSchema>) {
   const { data: event } = eventSchema.safeParse(item)
   if (!event || event.isCancelled || event.isAllDay) return null
   const response = event.responseStatus?.response
   if (response === 'declined') return null
-  const people = (event.attendees ?? []).filter(({ type }) => type !== 'resource')
+  // A room typed in among the people is one of them, but is also where the event takes place.
+  const rooms = new Set(
+    (event.locations ?? []).flatMap(({ locationEmailAddress }) =>
+      locationEmailAddress ? [locationEmailAddress.toLowerCase()] : []
+    )
+  )
+  const people = (event.attendees ?? []).filter(
+    ({ type, emailAddress }) =>
+      type !== 'resource' && !rooms.has(emailAddress?.address?.toLowerCase() ?? '')
+  )
   // Graph names the organizer apart from the people they invited, if any.
   const organizer = people.length > 0 ? event.organizer?.emailAddress : null
   return calendarEvent({
-    calendarId,
+    calendarId: calendar.id,
     eventId: event.id,
     iCalUid: event.iCalUId,
     recurringEventId: event.seriesMasterId ?? undefined,
@@ -75,6 +88,7 @@ function parseEvent(item: unknown, calendarId: string) {
       })),
     ],
     isAccepted: response === 'organizer' || response === 'accepted',
+    ownAddress: calendar.owner?.address,
   })
 }
 
@@ -86,7 +100,7 @@ export const microsoftCalendar = (accessToken: string): CalendarSource => ({
       lacksConsent: () => true,
     })
     const [calendar, items] = await Promise.all([
-      read(microsoftGraphUrl('/v1.0/me/calendar?$select=id'), calendarSchema),
+      read(microsoftGraphUrl('/v1.0/me/calendar?$select=id,owner'), calendarSchema),
       readPages(eventsUrl(window), async (url) => {
         const page = await read(url, pageSchema)
         const next = page['@odata.nextLink']
@@ -94,6 +108,6 @@ export const microsoftCalendar = (accessToken: string): CalendarSource => ({
         return { items: page.value, next: next && isMicrosoftGraphUrl(next) ? next : undefined }
       }),
     ])
-    return items.flatMap((item) => parseEvent(item, calendar.id) ?? [])
+    return items.flatMap((item) => parseEvent(item, calendar) ?? [])
   },
 })

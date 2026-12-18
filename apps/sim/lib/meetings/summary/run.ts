@@ -40,12 +40,12 @@ async function write(source: SummarySource): Promise<WrittenSummary | null> {
         startedAt: source.startedAt,
         timeZone: source.timeZone,
         ownerName: source.ownerName,
-        ownerAddresses: [
-          source.ownerEmail,
-          ...(source.calendarEvent ? [source.calendarEvent.calendarId] : []),
-        ],
         description: source.calendarEvent?.description ?? null,
-        attendees: source.attendees,
+        attendees: source.attendees.map(({ name, email }) => ({
+          name,
+          email,
+          isSelf: email === source.calendarEvent?.ownAddress,
+        })),
         notes: source.notes,
         lines: source.lines,
         transcriptFullAtMs: source.transcript.fullAtMs,

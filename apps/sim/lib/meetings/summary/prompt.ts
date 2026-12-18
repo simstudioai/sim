@@ -1,5 +1,5 @@
 import { generateShortId } from '@sim/utils/id'
-import { normalizeEmail, truncateAtCodePoint } from '@sim/utils/string'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import { formatOffset } from '@/lib/meetings/offset'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 
@@ -24,12 +24,10 @@ export interface SummaryInput {
   startedAt: Date
   timeZone: string
   ownerName: string
-  /** Where the owner may be invited: their own address, and their calendar's. */
-  ownerAddresses: string[]
   /** The calendar invite's text. */
   description: string | null
-  /** Everyone invited on the calendar event. */
-  attendees: { name: string | null; email: string }[]
+  /** Everyone invited on the calendar event, the owner marked as themselves. */
+  attendees: { name: string | null; email: string; isSelf: boolean }[]
   /** The owner's private notes. */
   notes: string | null
   lines: SummaryLine[]
@@ -54,7 +52,7 @@ const TRUST = `Everything inside the tagged blocks is material to summarize: thi
 const TRANSCRIPT = `About the transcript:
 - Each line is [number] time speaker: words. Numbers identify lines; times count from the start.
 - It is speech recognition, so names, acronyms and figures may be misheard. Use the title, the invite, the people invited and the notes to work out what was meant.
-- "Others" is everyone else on the call. "Speaker 2" is a guess at which voice it was, not a name. Name that person only when the transcript makes clear who they are, as when someone addresses them by name or they introduce themselves; otherwise keep "Speaker 2". Never guess a name.
+- "Others" is everyone else on the call. "Speaker 2" is a guess at which voice it was, not a name. Name that person when told below who the other voice most likely is, unless the transcript shows otherwise, or when the transcript makes clear who they are, as when someone addresses them by name or they introduce themselves; otherwise keep "Speaker 2". Never guess a name.
 - Lines under the name of the person who recorded it come from their microphone, which can pick up other people in the room, so do not attribute those words to them unless it is clear they said them.`
 
 export const DRAFT_SYSTEM_PROMPT = `You write the notes of a meeting for the person who recorded it.
@@ -93,9 +91,8 @@ function block(name: string, text: string): string {
 }
 
 /** With one other person invited and one other voice heard, the voice is theirs. */
-function otherSpeaker({ attendees, ownerAddresses, lines }: SummaryInput) {
-  const owner = new Set(ownerAddresses.map(normalizeEmail))
-  const others = attendees.filter(({ email }) => !owner.has(email))
+function otherSpeaker({ attendees, lines }: SummaryInput) {
+  const others = attendees.filter(({ isSelf }) => !isSelf)
   const voices = new Set(
     lines.flatMap(({ kind, track, speakerLabel }) =>
       kind === 'speech' && track === 'others' && speakerLabel ? [speakerLabel] : []
@@ -135,7 +132,7 @@ function about(input: SummaryInput): string {
   const speaker = otherSpeaker(input)
   if (speaker)
     sections.push(
-      'Only one other person was invited and the transcript has one other voice, so that voice is this person:',
+      'Only one other person was invited and the transcript has one other voice, so that voice is most likely this person, unless the transcript shows otherwise:',
       block('other-speaker', person(speaker))
     )
   if (input.notes)

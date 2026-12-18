@@ -36,7 +36,6 @@ const input: SummaryInput = {
   startedAt: new Date('2026-12-01T17:00:00Z'),
   timeZone: 'UTC',
   ownerName: 'Ada',
-  ownerAddresses: ['ada@example.com'],
   description: null,
   attendees: [],
   notes: null,

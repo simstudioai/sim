@@ -41,6 +41,8 @@ export interface CalendarEvent {
   attendees: CalendarAttendee[]
   /** The person organized it or said yes, rather than only being invited or answering maybe. */
   isAccepted: boolean
+  /** The address the person is invited at, when their calendar says. Lower case. */
+  ownAddress?: string
 }
 
 /** A person's primary calendar. */
@@ -79,6 +81,11 @@ interface RawAttendee {
   isOrganizer: boolean
 }
 
+function address(email: string | null | undefined): string | undefined {
+  const normalized = normalizeEmail(email ?? '')
+  return isValidEmailSyntax(normalized) ? normalized : undefined
+}
+
 /** Each address once, the organizer first so that a long list never loses them. */
 function uniqueAttendees(people: RawAttendee[]): CalendarAttendee[] {
   const attendees = new Map<string, CalendarAttendee>()
@@ -86,8 +93,8 @@ function uniqueAttendees(people: RawAttendee[]): CalendarAttendee[] {
     ...people.filter((person) => person.isOrganizer),
     ...people.filter((person) => !person.isOrganizer),
   ]) {
-    const email = normalizeEmail(person.email ?? '')
-    if (!isValidEmailSyntax(email) || attendees.has(email)) continue
+    const email = address(person.email)
+    if (!email || attendees.has(email)) continue
     const name = singleLine(person.name, NAME_MAX_LENGTH)
     attendees.set(email, {
       email,
@@ -112,6 +119,7 @@ interface RawEvent {
   /** Without rooms and equipment. */
   attendees: RawAttendee[]
   isAccepted: boolean
+  ownAddress: string | null | undefined
 }
 
 /** The event as Sim keeps it, or null when its times make no sense. */
@@ -130,5 +138,6 @@ export function calendarEvent(raw: RawEvent): CalendarEvent | null {
     endsAt,
     attendees: uniqueAttendees(raw.attendees),
     isAccepted: raw.isAccepted,
+    ownAddress: address(raw.ownAddress),
   }
 }

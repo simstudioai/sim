@@ -698,6 +698,59 @@ describe('writing a summary', () => {
   })
 })
 
+describe('the other voice in a meeting of two', () => {
+  /** What the prompt says the other voice most likely is, for a meeting with Priya. */
+  async function otherVoice(ownAddress: string | undefined, labels: string[]) {
+    const id = await start()
+    const batch = lines(14)
+    await appendMeetingLines.execute({
+      principal: as(owner),
+      input: {
+        organizationId,
+        meetingId: id,
+        lines: batch,
+        speakers: batch
+          .filter(({ track }) => track === 'others')
+          .map(({ seq }, index) => ({ seq, label: labels[index % labels.length] })),
+      },
+    })
+    await stop(id)
+    await startsFinished()
+    await backdate(id, {
+      calendarEvent: {
+        provider: 'google',
+        calendarId: 'c',
+        eventId: 'e',
+        linkedAt: new Date().toISOString(),
+        scheduledStart: new Date().toISOString(),
+        scheduledEnd: new Date().toISOString(),
+        ownAddress,
+      },
+    })
+    await db.insert(meetingAttendee).values([
+      { meetingId: id, email: 'owner@calendar.test', name: 'Owner', isOrganizer: true },
+      { meetingId: id, email: 'priya@partner.test', name: 'Priya' },
+    ])
+    answers(draft())
+    await run(id)
+    const prompt = String(requestOf(0).messages?.[0].content)
+    return prompt.match(/<other-speaker-[\w-]+>\n(.*)\n/)?.[1] ?? null
+  }
+
+  it('is the one other person invited, besides the owner as their calendar names them', async () => {
+    expect(await otherVoice('owner@calendar.test', ['Speaker 1'])).toBe(
+      'Priya (priya@partner.test)'
+    )
+  })
+
+  it.each([
+    ['the owner is not known, as when linked before', undefined, ['Speaker 1']],
+    ['two other voices were heard', 'owner@calendar.test', ['Speaker 1', 'Speaker 2']],
+  ])('is nobody when %s', async (_case, ownAddress, labels) => {
+    expect(await otherVoice(ownAddress, labels)).toBeNull()
+  })
+})
+
 describe('a meeting that changes while it is summarized', () => {
   it('discards the result once it is resumed, and summarizes all of it after the next stop', async () => {
     const id = await stopped()

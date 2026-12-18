@@ -78,6 +78,7 @@ export async function linkEvent(
           scheduledEnd: event.endsAt.toISOString(),
           title,
           description,
+          ownAddress: event.ownAddress,
           replacedTitle: isRenamed ? current : undefined,
         },
         updatedAt: now,

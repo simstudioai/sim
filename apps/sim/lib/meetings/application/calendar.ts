@@ -19,15 +19,29 @@ import {
   readNearbyEvent,
 } from '@/lib/meetings/calendar/events'
 import { linkEvent, readLinkableMeeting, unlinkEvent } from '@/lib/meetings/calendar/link'
+import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import type { Recording } from '@/lib/meetings/recording'
 import { getMeeting } from '@/lib/meetings/repository'
+
+type AuditedLink = 'linked' | 'linked_at_start' | 'unlinked'
+
+const LINK_AUDITS: Record<AuditedLink, { linked: boolean; description: string }> = {
+  linked: { linked: true, description: 'Linked a meeting to a calendar event' },
+  linked_at_start: {
+    linked: true,
+    description: 'Linked a meeting to a calendar event automatically when recording started',
+  },
+  unlinked: { linked: false, description: 'Unlinked a meeting from its calendar event' },
+}
 
 /** Leaves out the event, as sharing does the title: admins read the audit log but not meetings. */
 function auditLink(
   tx: DbTransaction,
-  { principal, request, input }: OrganizationUseCaseContext<MeetingInput>,
-  linked: boolean
+  { principal, request, input }: OrganizationUseCaseContext<OrganizationInput>,
+  meetingId: string,
+  audited: AuditedLink
 ): Promise<void> {
+  const { linked, description } = LINK_AUDITS[audited]
   return recordUseCaseAuditTx(
     tx,
     {
@@ -43,10 +57,8 @@ function auditLink(
         ? AuditAction.MEETING_CALENDAR_EVENT_LINKED
         : AuditAction.MEETING_CALENDAR_EVENT_UNLINKED,
       resourceType: AuditResourceType.MEETING,
-      resourceId: input.meetingId,
-      description: linked
-        ? 'Linked a meeting to a calendar event'
-        : 'Unlinked a meeting from its calendar event',
+      resourceId: meetingId,
+      description,
     }
   )
 }
@@ -67,7 +79,9 @@ export const linkMeetingCalendarEvent = defineAuthorizedOrganizationUseCase({
     const { meetingId, provider } = input
     const meeting = await readLinkableMeeting(context, meetingId)
     const event = await readNearbyEvent(context, meeting, input)
-    await linkEvent(context, meetingId, { provider, event }, (tx) => auditLink(tx, call, true))
+    await linkEvent(context, meetingId, { provider, event }, (tx) =>
+      auditLink(tx, call, meetingId, 'linked')
+    )
     return getMeeting(await loadMeetingReader(context), meetingId)
   },
 })
@@ -77,7 +91,9 @@ export const unlinkMeetingCalendarEvent = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireEnabled,
   async execute(call: OrganizationUseCaseContext<MeetingInput>) {
     const { input, context } = call
-    await unlinkEvent(context, input.meetingId, (tx) => auditLink(tx, call, false))
+    await unlinkEvent(context, input.meetingId, (tx) =>
+      auditLink(tx, call, input.meetingId, 'unlinked')
+    )
     return getMeeting(await loadMeetingReader(context), input.meetingId)
   },
 })
@@ -92,11 +108,15 @@ export async function linkStartingEvent(
 ): Promise<void> {
   const event = await findStartingEvent(call.context, started.startedAt)
   if (!event) return
-  const linking = { ...call, input: { ...call.input, meetingId: started.id } }
-  await linkEvent(
-    call.context,
-    started.id,
-    { provider: event.provider, event, keepsLinked: true },
-    (tx) => auditLink(tx, linking, true)
-  )
+  try {
+    await linkEvent(
+      call.context,
+      started.id,
+      { provider: event.provider, event, keepsLinked: true },
+      (tx) => auditLink(tx, call, started.id, 'linked_at_start')
+    )
+  } catch (error) {
+    // Deleted while its calendars were being read.
+    if (!(error instanceof MeetingNotFoundError)) throw error
+  }
 }

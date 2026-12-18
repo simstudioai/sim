@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { draftPrompt, type SummaryInput, type SummaryLine } from '@/lib/meetings/summary/prompt'
 
-const PRIYA = { name: 'Priya', email: 'priya@partner.test' }
-const SAM = { name: null, email: 'sam@partner.test' }
+const ADA = { name: 'Ada', email: 'ada@example.com', isSelf: true }
+const PRIYA = { name: 'Priya', email: 'priya@partner.test', isSelf: false }
+const SAM = { name: null, email: 'sam@partner.test', isSelf: false }
 
 const said = (track: SummaryLine['track'], speakerLabel: string | null): SummaryLine => ({
   seq: 1,
@@ -19,9 +20,8 @@ const input = (values: Partial<SummaryInput>): SummaryInput => ({
   startedAt: new Date('2026-12-01T17:00:00Z'),
   timeZone: 'UTC',
   ownerName: 'Ada',
-  ownerAddresses: ['ada@example.com', 'ada@calendar.test'],
   description: null,
-  attendees: [{ name: 'Ada', email: 'ada@example.com' }, PRIYA],
+  attendees: [ADA, PRIYA],
   notes: null,
   lines: [said('me', null), said('others', 'Speaker 1'), said('others', 'Speaker 1')],
   transcriptFullAtMs: null,
@@ -29,24 +29,20 @@ const input = (values: Partial<SummaryInput>): SummaryInput => ({
   ...values,
 })
 
-/** Who the prompt says the other voice is, if anyone. */
+/** Who the prompt says the other voice most likely is, if anyone. */
 const otherSpeaker = (values: Partial<SummaryInput>) =>
   draftPrompt(input(values), '').match(/<other-speaker-[\w-]+>\n(.*)\n/)?.[1] ?? null
 
 describe('the other voice in a meeting of two', () => {
-  it('is the one other person invited, however the owner is listed', () => {
+  it('is the one other person invited, whether or not the owner is listed', () => {
     expect(otherSpeaker({})).toBe('Priya (priya@partner.test)')
-    expect(otherSpeaker({ attendees: [PRIYA] })).toBe('Priya (priya@partner.test)')
-    expect(otherSpeaker({ attendees: [{ name: null, email: 'ada@calendar.test' }, SAM] })).toBe(
-      'sam@partner.test'
-    )
-    expect(otherSpeaker({ ownerAddresses: ['Ada@Example.com'] })).toBe('Priya (priya@partner.test)')
+    expect(otherSpeaker({ attendees: [SAM] })).toBe('sam@partner.test')
   })
 
   it.each([
-    ['nobody else was invited', { attendees: [] }],
-    ['two others were invited', { attendees: [PRIYA, SAM] }],
-    ['the owner is not known among them', { ownerAddresses: ['someone@else.test'] }],
+    ['nobody else was invited', { attendees: [ADA] }],
+    ['two others were invited', { attendees: [ADA, PRIYA, SAM] }],
+    ['the owner is not marked among them', { attendees: [{ ...ADA, isSelf: false }, PRIYA] }],
     [
       'two voices were heard',
       { lines: [said('others', 'Speaker 1'), said('others', 'Speaker 2')] },

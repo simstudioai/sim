@@ -31,7 +31,6 @@ function meeting(said: Said[], overrides: Partial<Omit<SummaryInput, 'lines'>> =
     startedAt: new Date('2026-12-08T09:00:00Z'),
     timeZone: 'Europe/Berlin',
     ownerName: 'Mara Lindt',
-    ownerAddresses: ['mara@example.test'],
     description: null,
     attendees: [],
     notes: null,
