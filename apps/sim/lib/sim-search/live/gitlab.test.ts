@@ -640,46 +640,99 @@ describe('GitLab group code search', () => {
     scopes: [],
     native: { provider: 'gitlab', query, kind: 'code' },
   })
-  /** A group search backend without exact code search, which refuses `exclude_forks` with a 400. */
-  function basicBackend(groups: number[], refuses: (query: string) => boolean = () => false) {
-    const sent: Array<{ group: number; forks: boolean }> = []
-    const { client } = gitlab(
-      Object.fromEntries(
-        groups.map((group) => [
-          `/api/v4/groups/${group}/search`,
-          (query: Record<string, string | string[]> | undefined) => {
-            const forks = query?.exclude_forks !== undefined
-            sent.push({ group, forks })
-            if (forks || refuses(String(query?.search)))
-              throw new NativeSearchError('unavailable', 'Rejected (400).', undefined, 400)
-            return []
-          },
-        ])
-      )
-    )
-    return { client, sent }
+  const blob = (path: string) => ({
+    basename: path,
+    path,
+    data: 'cache',
+    project_id: 42,
+    ref: 'main',
+  })
+  /**
+   * A group search backend that answers code searches after a tick, recording whether each sent
+   * `exclude_forks` and how many were in flight at once; `accepts` decides whether it takes the
+   * option, and `refuses` whether it refuses the query itself.
+   */
+  function backend(
+    group: number,
+    options: { accepts: () => boolean; refuses?: (query: string) => boolean }
+  ) {
+    const sent: boolean[] = []
+    let inFlight = 0
+    let mostInFlight = 0
+    const { client } = gitlab({
+      '/api/v4/projects/42': () => PROJECT,
+      [`/api/v4/groups/${group}/search`]: async (query) => {
+        const forks = query?.exclude_forks !== undefined
+        sent.push(forks)
+        mostInFlight = Math.max(mostInFlight, ++inFlight)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        inFlight--
+        if ((forks && !options.accepts()) || options.refuses?.(String(query?.search)))
+          throw new NativeSearchError('unavailable', 'Rejected (400).', undefined, 400)
+        return [blob(forks ? 'with-forks.ts' : 'without-forks.ts')]
+      },
+    })
+    return {
+      client,
+      sent,
+      takeMostInFlight: () => {
+        const most = mostInFlight
+        mostInFlight = 0
+        return most
+      },
+    }
   }
+  const paths = (page: { documents: Array<{ title?: string }> }) =>
+    page.documents.map((document) => document.title)
 
-  it('stops offering the fork option to a group whose backend refused it', async () => {
-    const { client, sent } = basicBackend([7, 8])
-    await searchGitLab(client, codeSearch('cache'), { groupId: 7, backend: 'source-a/7' })
-    await searchGitLab(client, codeSearch('eviction'), { groupId: 7, backend: 'source-a/7' })
-    await searchGitLab(client, codeSearch('cache'), { groupId: 8, backend: 'source-a/8' })
-    expect(sent).toEqual([
-      { group: 7, forks: true },
-      { group: 7, forks: false },
-      { group: 7, forks: false },
-      { group: 8, forks: true },
-      { group: 8, forks: false },
-    ])
+  it('starts the search without the fork option at once for a group whose backend refused it', async () => {
+    const gitlabGroup = backend(7, { accepts: () => false })
+    const first = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 7,
+      backend: 'source-a/7',
+    })
+    expect(gitlabGroup.takeMostInFlight()).toBe(1)
+    gitlabGroup.sent.length = 0
+    const second = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 7,
+      backend: 'source-a/7',
+    })
+    expect(gitlabGroup.takeMostInFlight()).toBe(2)
+    expect(gitlabGroup.sent).toEqual([true, false])
+    expect(paths(second)).toEqual(paths(first))
   })
 
-  it('keeps offering it when the search fails without it too, since the query was refused', async () => {
-    const { client, sent } = basicBackend([9], (query) => query === 'bad[')
+  it('keeps the answer with forks once the backend accepts the option, and forgets the refusal', async () => {
+    let accepts = false
+    const gitlabGroup = backend(8, { accepts: () => accepts })
+    await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 8,
+      backend: 'source-a/8',
+    })
+    accepts = true
+    const page = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 8,
+      backend: 'source-a/8',
+    })
+    expect(paths(page)).toEqual(['with-forks.ts'])
+    gitlabGroup.sent.length = 0
+    await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 8,
+      backend: 'source-a/8',
+    })
+    expect(gitlabGroup.sent).toEqual([true])
+  })
+
+  it('never remembers a refusal of the query itself as one of the fork option', async () => {
+    const gitlabGroup = backend(9, { accepts: () => false, refuses: (query) => query === 'bad[' })
     await expect(
-      searchGitLab(client, codeSearch('bad['), { groupId: 9, backend: 'source-b/9' })
+      searchGitLab(gitlabGroup.client, codeSearch('bad['), { groupId: 9, backend: 'source-b/9' })
     ).rejects.toThrow()
-    await searchGitLab(client, codeSearch('cache'), { groupId: 9, backend: 'source-b/9' })
-    expect(sent.map(({ forks }) => forks)).toEqual([true, false, true, false])
+    gitlabGroup.takeMostInFlight()
+    await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 9,
+      backend: 'source-b/9',
+    })
+    expect(gitlabGroup.takeMostInFlight()).toBe(1)
   })
 })
