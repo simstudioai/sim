@@ -36,7 +36,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/core/config/deployment-shape', () => deploymentShapeMock)
-vi.mock('@/hooks/queries/skills', () => ({
+vi.mock('@/hooks/queries/skills', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useSkills: () => ({ data: [] }),
   useOrganizationSkills: (organizationId: string, options: { enabled: boolean }) =>
     mocks.organizationSkills(organizationId, options),
@@ -328,6 +329,7 @@ async function renderWhileSkillsLoad() {
           ? [{ id: 'skill-a', name: 'review', workspaceId: 'workspace-a', workspaceName: 'Team' }]
           : undefined,
       isLoading: enabled && !loaded,
+      failureCount: 0,
     })
   )
   let restore: (text: string) => void = () => {}
@@ -438,7 +440,7 @@ it('shows global built-ins once with no workspace label and submits no invented 
 })
 
 it('holds Enter and Send on a typed skill while the organization skills load, choosing no built-in', async () => {
-  mocks.organizationSkills.mockReturnValue({ data: undefined, isLoading: true })
+  mocks.organizationSkills.mockReturnValue({ data: undefined, isLoading: true, failureCount: 0 })
   await render(true, '', 'agent')
   const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')
   if (!input) throw new Error('The composer input did not render')
