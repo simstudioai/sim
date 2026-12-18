@@ -8,6 +8,7 @@ import type Stripe from 'stripe'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
+  enqueueOrReschedulePendingOutboxEvent,
   enqueueOutboxEvent,
   listInflightOutboxEvents,
   patchRetryableOutboxEvents,
@@ -147,6 +148,13 @@ export async function enqueueCancelAtPeriodEndSync(
 /**
  * Enqueue the Stripe sync for a Team subscription's plan and `seats` as written in this
  * transaction. The caller must hold the subscription row lock.
+ *
+ * A subscription keeps at most one `pending` seat sync: the handler pushes the row's current plan
+ * and the value recorded on its event, and the commit above has just recorded the new value on
+ * every sync that can still run, so a pending one already carries this change. A burst of joins
+ * therefore ends in one Stripe update instead of one event (and one rewrite of every earlier
+ * event) per join. A sync already `processing`, or one waiting to retry after a failed attempt,
+ * is not reused: the new event covers a change it missed with a full attempt budget.
  */
 export async function enqueueSubscriptionSeatsSync(
   tx: DbOrTx,
@@ -156,7 +164,11 @@ export async function enqueueSubscriptionSeatsSync(
     seats: payload.seats,
   })
   const intent: SubscriptionSeatsSyncPayload = { ...payload, ...committed }
-  return enqueueOutboxEvent(tx, SEATS_SYNC, intent)
+  return enqueueOrReschedulePendingOutboxEvent(tx, SEATS_SYNC, intent, {
+    coalesceOn: subscriptionSubject(payload.subscriptionId),
+    keep: 'earlier',
+    unattemptedOnly: true,
+  })
 }
 
 /**

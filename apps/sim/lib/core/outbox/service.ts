@@ -274,6 +274,11 @@ export interface CoalescedOutboxEnqueueOptions extends EnqueueOptions {
    * work is ready now cuts a wait short.
    */
   keep?: 'later' | 'earlier'
+  /**
+   * Coalesce only onto a pending event no worker has attempted yet. One that failed and waits to
+   * retry has spent part of its attempt budget, so new work gets a fresh event instead.
+   */
+  unattemptedOnly?: boolean
 }
 
 /**
@@ -303,6 +308,7 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
       and(
         eq(outboxEvent.eventType, eventType),
         eq(outboxEvent.status, 'pending'),
+        options.unattemptedOnly ? eq(outboxEvent.attempts, 0) : undefined,
         sql`${outboxEvent.payload} ->> ${options.coalesceOn.payloadKey} = ${options.coalesceOn.payloadValue}`
       )
     )
