@@ -3,11 +3,11 @@ import type { AdminWorkspaceImportSource } from '@/lib/admin/workspaces/import'
 import { adminV1WorkspaceImportBodySchema } from '@/lib/api/contracts/v1/admin'
 import { bodyTooLargeMessage, parseJsonBody } from '@/lib/api/server/validation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { PROXY_CLIENT_MAX_BODY_BYTES } from '@/lib/core/utils/proxied-body'
 import {
   assertContentLengthWithinLimit,
   isMultipartFieldValidationError,
   isPayloadSizeLimitError,
-  PROXY_CLIENT_MAX_BODY_BYTES,
   readFormDataWithLimit,
   readStreamToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'

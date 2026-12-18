@@ -12,6 +12,10 @@ import {
   isForeignSessionMutation,
 } from '@/lib/core/security/csrf'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
+import {
+  DECLARED_BODY_LENGTH_HEADER,
+  PROXY_CLIENT_MAX_BODY_BYTES,
+} from '@/lib/core/utils/proxied-body'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath } from '@/lib/navigation/paths'
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
@@ -19,10 +23,6 @@ import { getEnv } from './lib/core/config/env'
 import { isAuthDisabled, isHosted } from './lib/core/config/env-flags'
 import { generateRuntimeCSP } from './lib/core/security/csp'
 import { getClientIp } from './lib/core/utils/request'
-import {
-  DECLARED_BODY_LENGTH_HEADER,
-  PROXY_CLIENT_MAX_BODY_BYTES,
-} from './lib/core/utils/stream-limits'
 import { isNonCanonicalSimHost } from './lib/core/utils/urls'
 
 const logger = createLogger('Proxy')
@@ -370,7 +370,10 @@ export function proxy(request: NextRequest) {
   const mcpPath = resolveSimMcpHostPath(request.headers.get('host'), url.pathname)
   if (mcpPath === 'not_found') return new NextResponse(null, { status: 404 })
   if (mcpPath && mcpPath !== url.pathname) {
-    const rewrite = NextResponse.rewrite(new URL(`${mcpPath}${url.search}`, request.url))
+    const rewrite = NextResponse.rewrite(
+      new URL(`${mcpPath}${url.search}`, request.url),
+      forwardDeclaredBodyLength(request) ? { request } : undefined
+    )
     if (mcpPath !== SIM_MCP_ROUTE_PATH) return rewrite
     /** The endpoint keeps the `/api` CORS policy it has on the app host; its metadata sets its own. */
     const policy = resolveApiCorsPolicy(request)

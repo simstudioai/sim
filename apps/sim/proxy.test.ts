@@ -149,6 +149,14 @@ describe('proxy on the dedicated MCP host', () => {
     expect(response.headers.get('Access-Control-Allow-Headers')).toContain('Authorization')
   })
 
+  it('passes on the length a client declared for an endpoint body Next.js will cut off', () => {
+    const request = mcpRequest('/mcp')
+    request.headers.set('content-length', String(10 * 1024 * 1024 + 1))
+    expect(proxy(request).headers.get('x-middleware-request-x-sim-declared-body-length')).toBe(
+      String(10 * 1024 * 1024 + 1)
+    )
+  })
+
   it('serves nothing else on the MCP host', () => {
     expect(proxy(mcpRequest('/login', 'GET')).status).toBe(404)
   })

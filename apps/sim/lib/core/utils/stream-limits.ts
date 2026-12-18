@@ -1,5 +1,6 @@
 import { toError } from '@sim/utils/errors'
 import { containsNulCharacter } from '@sim/utils/string'
+import { contentLength, declaredBodyLength } from '@/lib/core/utils/proxied-body'
 
 export const DEFAULT_MAX_ERROR_BODY_BYTES = 64 * 1024
 
@@ -44,42 +45,14 @@ export function assertKnownSizeWithinLimit(size: number, maxBytes: number, label
   }
 }
 
-/**
- * The size of a request body past the proxy's limit, as its client declared it. Next.js cuts such
- * a body off at `PROXY_CLIENT_MAX_BODY_BYTES` and rewrites `content-length` to the bytes it kept,
- * so `apps/sim/proxy.ts` passes the declared size on under this header; it removes any copy a
- * client sends.
- */
-export const DECLARED_BODY_LENGTH_HEADER = 'x-sim-declared-body-length'
-
-/** Next.js's `experimental.proxyClientMaxBodySize` default: the most of a body any proxied route receives. */
-export const PROXY_CLIENT_MAX_BODY_BYTES = 10 * 1024 * 1024
-
-function parseLength(rawLength: string | null | undefined): number | null {
-  if (!rawLength) return null
-  const parsed = Number.parseInt(rawLength, 10)
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
-}
-
-/** The larger of `content-length` and the declared length the proxy forwarded, or null without either. */
-function getContentLength(
-  headers: { get(name: string): string | null } | undefined
-): number | null {
-  const lengths = [
-    parseLength(headers?.get('content-length')),
-    parseLength(headers?.get(DECLARED_BODY_LENGTH_HEADER)),
-  ].filter((length) => length !== null)
-  return lengths.length > 0 ? Math.max(...lengths) : null
-}
-
 export function assertContentLengthWithinLimit(
   headers: { get(name: string): string | null } | undefined,
   maxBytes: number,
   label: string
 ): void {
-  const contentLength = getContentLength(headers)
-  if (contentLength !== null) {
-    assertKnownSizeWithinLimit(contentLength, maxBytes, label)
+  const declaredLength = declaredBodyLength(headers)
+  if (declaredLength !== null) {
+    assertKnownSizeWithinLimit(declaredLength, maxBytes, label)
   }
 }
 
@@ -360,10 +333,10 @@ export async function readResponseToBufferWithLimit(
     return Buffer.alloc(0)
   }
 
-  const contentLength = getContentLength(response.headers ?? options.headers)
+  const knownLength = contentLength(response.headers ?? options.headers)
   try {
-    if (contentLength !== null) {
-      assertKnownSizeWithinLimit(contentLength, options.maxBytes, options.label)
+    if (knownLength !== null) {
+      assertKnownSizeWithinLimit(knownLength, options.maxBytes, options.label)
     }
   } catch (error) {
     if (isPayloadSizeLimitError(error)) {
@@ -371,7 +344,7 @@ export async function readResponseToBufferWithLimit(
     }
     throw error
   }
-  if (!options.allowNoBodyFallback && !response.body && contentLength === null) {
+  if (!options.allowNoBodyFallback && !response.body && knownLength === null) {
     throw new PayloadSizeLimitError({
       label: options.label,
       maxBytes: options.maxBytes,

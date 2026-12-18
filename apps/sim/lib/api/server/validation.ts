@@ -14,10 +14,10 @@ import {
 } from '@/lib/api/server/blank-query-values'
 import { nulByteValidationError } from '@/lib/api/server/nul-bytes'
 import { env } from '@/lib/core/config/env'
+import { PROXY_CLIENT_MAX_BODY_BYTES } from '@/lib/core/utils/proxied-body'
 import {
   assertContentLengthWithinLimit,
   isPayloadSizeLimitError,
-  PROXY_CLIENT_MAX_BODY_BYTES,
   readStreamToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
 
