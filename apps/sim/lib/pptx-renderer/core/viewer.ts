@@ -9,6 +9,9 @@ import { renderSlide as renderSlideInternal } from '../renderer/slide-renderer'
 
 export type { SlideHandle } from '../renderer/slide-renderer'
 
+/** The gap below a list slide, as a share of its width, so a scroll offset scales with slides. */
+const LIST_GAP_RATIO = 1 / 48
+
 export type FitMode = 'contain' | 'none'
 
 export type PreviewInput = ArrayBuffer | Uint8Array | Blob
@@ -34,6 +37,17 @@ export interface ViewerOptions {
   onNodeError?: (nodeId: string, error: unknown) => void
   onRenderStart?: () => void
   onRenderComplete?: () => void
+}
+
+interface SlideMetrics {
+  scale: number
+  displayWidth: number
+  displayHeight: number
+}
+
+interface ScrollOffset {
+  left: number
+  top: number
 }
 
 export interface ListRenderOptions {
@@ -72,11 +86,15 @@ export class PptxViewer extends EventTarget {
   private suppressScrollChange = false
   /** Where the last jump to a slide left the scroll, until the reader moves it. */
   private jumpScrollTop: number | null = null
+  /** Where the last resize meant to scroll to, and where the deck's end stopped it. */
+  private resizeScroll: { wanted: ScrollOffset; reached: ScrollOffset } | null = null
   private ensureListSlideMountedFn?: (index: number) => void
   private resizeObserver?: ResizeObserver
   private windowResizeHandler?: () => void
   private resizeRafId: number | null = null
   private lastMeasuredContainerWidth = 0
+  /** The size the list's slides are shown at, which a resize changes without drawing them again. */
+  private listMetrics: SlideMetrics = { scale: 1, displayWidth: 0, displayHeight: 0 }
   private mountedSlides = new Set<number>()
   private slideHandles = new Map<number, SlideHandle>()
   private activeRenderMode: 'list' | 'slide' | null = null
@@ -293,6 +311,7 @@ export class PptxViewer extends EventTarget {
       if (targetChild) {
         targetChild.scrollIntoView(scrollOptions ?? { behavior: 'instant', block: 'start' })
         this.jumpScrollTop = this.viewerOptions.scrollContainer?.scrollTop ?? null
+        this.resizeScroll = null
       }
     }
   }
@@ -466,7 +485,7 @@ export class PptxViewer extends EventTarget {
     return Number.isFinite(val) && val > 0 ? val : fallback
   }
 
-  private getDisplayMetrics(): { scale: number; displayWidth: number; displayHeight: number } {
+  private getDisplayMetrics(): SlideMetrics {
     if (!this.presentation) {
       return { scale: 1, displayWidth: 0, displayHeight: 0 }
     }
@@ -503,7 +522,8 @@ export class PptxViewer extends EventTarget {
     if (!this.presentation) return
     this.emitRenderStart()
     try {
-      const { scale, displayWidth, displayHeight } = this.getDisplayMetrics()
+      const metrics = this.getDisplayMetrics()
+      const { scale, displayWidth, displayHeight } = metrics
 
       this.cleanupScrollObserver?.()
       this.cleanupScrollObserver = undefined
@@ -521,18 +541,16 @@ export class PptxViewer extends EventTarget {
 
       if (this.activeRenderMode === 'slide') {
         this.renderSingleSlide(scale, displayWidth, displayHeight)
-      } else if (this.listOptions.windowed) {
-        await this.renderAllSlidesWindowed(scale, displayWidth, displayHeight)
       } else {
-        await this.renderAllSlidesFull(scale, displayWidth, displayHeight)
-      }
-
-      // Post-render width correction: appending slides may cause a scrollbar
-      // to appear on the page, narrowing the container. If the measured width
-      // changed, patch wrapper sizes and scale transforms in-place so content
-      // is not clipped by the (now narrower) container.
-      if (this.activeRenderMode !== 'slide') {
-        this.correctListMetricsIfNeeded()
+        this.listMetrics = metrics
+        this.resizeScroll = null
+        if (this.listOptions.windowed) {
+          await this.renderAllSlidesWindowed(displayWidth, displayHeight)
+        } else {
+          await this.renderAllSlidesFull(scale, displayWidth, displayHeight)
+        }
+        // The container may have been resized meanwhile, or narrowed by a scrollbar the slides need.
+        this.fitListToContainer()
       }
 
       this.emitSlideChange(this.currentSlide)
@@ -548,14 +566,18 @@ export class PptxViewer extends EventTarget {
 
     const nextWidth = this.container.clientWidth || 0
     if (!nextWidth || nextWidth === this.lastMeasuredContainerWidth) return
-    this.lastMeasuredContainerWidth = nextWidth
 
     if (this.resizeRafId !== null) {
       cancelAnimationFrame(this.resizeRafId)
     }
     this.resizeRafId = requestAnimationFrame(() => {
       this.resizeRafId = null
-      this.queueRender().catch((error) => this.emitSlideError(this.currentSlide, error))
+      if (this.activeRenderMode === 'slide') {
+        this.queueRender().catch((error) => this.emitSlideError(this.currentSlide, error))
+      } else if (!this._isRendering) {
+        // A render in progress fits the list itself, once its slides are up.
+        this.fitListToContainer()
+      }
     })
   }
 
@@ -627,8 +649,7 @@ export class PptxViewer extends EventTarget {
   ): { item: HTMLDivElement; wrapper: HTMLDivElement } {
     const item = document.createElement('div')
     item.dataset.slideIndex = String(index)
-    // The gap scales with the slide, so a scroll offset scales by the zoom ratio alone.
-    item.style.cssText = `width: fit-content; margin: 0 auto ${displayWidth / 48}px;`
+    item.style.cssText = `width: fit-content; margin: 0 auto ${displayWidth * LIST_GAP_RATIO}px;`
 
     const wrapper = document.createElement('div')
     Object.assign(wrapper.style, {
@@ -742,7 +763,6 @@ export class PptxViewer extends EventTarget {
   }
 
   private async renderAllSlidesWindowed(
-    scale: number,
     displayWidth: number,
     displayHeight: number
   ): Promise<void> {
@@ -770,11 +790,12 @@ export class PptxViewer extends EventTarget {
 
     const mount = (idx: number): void => {
       if (idx < 0 || idx >= wrappers.length) return
+      const { scale, displayWidth, displayHeight } = this.listMetrics
       this.mountListSlide(idx, wrappers[idx], scale, displayWidth, displayHeight)
     }
     const unmount = (idx: number): void => {
       if (idx < 0 || idx >= wrappers.length) return
-      this.unmountListSlide(idx, wrappers[idx], displayHeight)
+      this.unmountListSlide(idx, wrappers[idx], this.listMetrics.displayHeight)
     }
 
     const initial = this.listOptions.initialSlides
@@ -789,9 +810,7 @@ export class PptxViewer extends EventTarget {
     }
 
     const ioRoot = this.viewerOptions.scrollContainer ?? null
-    const overscanViewport = this.listOptions.overscanViewport
-    const rootHeight = ioRoot ? ioRoot.clientHeight : window.innerHeight
-    const rootMargin = `${Math.round(rootHeight * overscanViewport)}px 0px`
+    const rootMargin = `${this.listOptions.overscanViewport * 100}% 0px`
     const observer = new IO(
       (entries) => {
         for (const entry of entries) {
@@ -925,40 +944,70 @@ export class PptxViewer extends EventTarget {
   }
 
   /**
-   * After list-mode rendering, a scrollbar may appear on the page body
-   * (or a scroll ancestor), narrowing the container. If the container's
-   * clientWidth now differs from the width used to compute the initial
-   * scale, patch every wrapper's dimensions and each slide element's
-   * transform in-place — no DOM rebuild required.
+   * Resizes the list's slides in place to the container's width, and scrolls by the same ratio so
+   * the reader stays where they were.
    */
-  private correctListMetricsIfNeeded(): void {
+  private fitListToContainer(): void {
     if (!this.presentation) return
     if (this._fitMode !== 'contain') return
     if (this.viewerOptions.width !== undefined) return
+    if (!this.container.clientWidth) return
 
-    const currentWidth = this.container.clientWidth || 0
-    if (!currentWidth || currentWidth === this.lastMeasuredContainerWidth) return
-
-    // Width changed — recompute metrics
-    this.lastMeasuredContainerWidth = currentWidth
-    const fitScale = currentWidth / this.presentation.width
-    const newScale = fitScale * this.zoomFactor
-    const newDisplayW = this.presentation.width * newScale
-    const newDisplayH = this.presentation.height * newScale
-
-    // Patch every slide wrapper in the list
     const items = this.container.querySelectorAll<HTMLElement>('[data-slide-index]')
+    const metrics = this.getDisplayMetrics()
+    const ratio = metrics.displayWidth / this.listMetrics.displayWidth
+    if (!items.length || ratio === 1) return
+
+    // A deck still hidden is being drawn to replace the one the scroll belongs to.
+    const isWaiting = this.container.style.visibility === 'hidden'
+    const scroller = isWaiting ? undefined : this.viewerOptions.scrollContainer
+    const isAtJump = scroller?.scrollTop === this.jumpScrollTop
+    const from = scroller && this.readingOffset(scroller)
+    this.listMetrics = metrics
+
     for (const item of items) {
+      item.style.marginBottom = `${metrics.displayWidth * LIST_GAP_RATIO}px`
       const wrapper = item.firstElementChild as HTMLElement | null
       if (!wrapper) continue
-      wrapper.style.width = `${newDisplayW}px`
-      wrapper.style.height = `${newDisplayH}px`
+      wrapper.style.width = `${metrics.displayWidth}px`
+      wrapper.style.height = `${metrics.displayHeight}px`
       // The slide element is the first child of the wrapper
       const slideEl = wrapper.firstElementChild as HTMLElement | null
       if (slideEl) {
-        slideEl.style.transform = `scale(${newScale})`
+        slideEl.style.transform = `scale(${metrics.scale})`
       }
     }
+
+    if (!scroller || !from) return
+    const wanted = { left: from.left * ratio, top: from.top * ratio }
+    scroller.scrollLeft = wanted.left
+    scroller.scrollTop = wanted.top
+    const reached = { left: scroller.scrollLeft, top: scroller.scrollTop }
+    this.resizeScroll = { wanted, reached }
+    if (isAtJump) this.jumpScrollTop = reached.top
+  }
+
+  /**
+   * The scroll offset a resize starts from. A narrow deck can be too short to scroll as far as the
+   * reader was, so until they scroll again it is where they would be, not where its end stopped them.
+   */
+  private readingOffset(scroller: HTMLElement): ScrollOffset {
+    const { scrollLeft: left, scrollTop: top } = scroller
+    if (this.resizeScroll) {
+      const { wanted, reached } = this.resizeScroll
+      // A panel that has grown since can have pulled the scroll back further by itself.
+      const endLeft = scroller.scrollWidth - scroller.clientWidth
+      const endTop = scroller.scrollHeight - scroller.clientHeight
+      const isUnmoved =
+        Math.abs(left - Math.min(reached.left, endLeft)) < 1 &&
+        Math.abs(top - Math.min(reached.top, endTop)) < 1
+      return isUnmoved ? wanted : { left, top }
+    }
+    if (top !== this.jumpScrollTop) return { left, top }
+
+    const { displayWidth, displayHeight } = this.listMetrics
+    const slideTop = this.currentSlide * (displayHeight + displayWidth * LIST_GAP_RATIO)
+    return { left, top: Math.max(top, slideTop) }
   }
 
   private handleNavigate(target: { slideIndex?: number; url?: string }): void {
