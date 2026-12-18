@@ -135,6 +135,7 @@ import {
   type WorkspaceFileSecretProvenanceIdentity,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { deleteFiles } from '@/lib/uploads/core/storage-service'
+import { withCalculatedFormulas } from '@/lib/uploads/documents/xlsx-recalc'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
 import { getWorkflowById } from '@/lib/workflows/utils'
 import { rebindWorkspaceFileDelegatedPrincipal } from '@/lib/workspace-files/application/delegated-principal'
@@ -1643,6 +1644,7 @@ async function maybeExportSandboxFileToWorkspace(args: {
   overwriteFileId?: string
   outputMode?: 'create' | 'overwrite'
   exportedFileContent?: string | Buffer
+  sandboxProfile?: 'mothership'
   result: unknown
   stdout: string
   executionTime: number
@@ -1660,6 +1662,7 @@ async function maybeExportSandboxFileToWorkspace(args: {
     overwriteFileId,
     outputMode,
     exportedFileContent,
+    sandboxProfile,
     result,
     stdout,
     executionTime,
@@ -1727,9 +1730,13 @@ async function maybeExportSandboxFileToWorkspace(args: {
       cost
     )
   }
-  const fileBuffer = Buffer.isBuffer(exportedFileContent)
+  const exportedBuffer = Buffer.isBuffer(exportedFileContent)
     ? exportedFileContent
     : Buffer.from(exportedFileContent, isBinary ? 'base64' : 'utf-8')
+  const fileBuffer =
+    sandboxProfile === 'mothership' && isBinary
+      ? await withCalculatedFormulas(exportedBuffer, fileName)
+      : exportedBuffer
   const secretProvenance = await getOutputFileSecretProvenance(fileBuffer, isBinary, routeContext, {
     userId: authUserId,
     workspaceId: resolvedWorkspaceId,
@@ -1822,6 +1829,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
   outputFiles: OutputFileDeclaration[]
   exportedFiles?: Record<string, string | Buffer>
   exportedFileContent?: string | Buffer
+  sandboxProfile?: 'mothership'
   result: unknown
   stdout: string
   executionTime: number
@@ -1855,6 +1863,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
       exportedFileContent:
         (file.sandboxPath ? args.exportedFiles?.[file.sandboxPath] : undefined) ??
         args.exportedFileContent,
+      sandboxProfile: args.sandboxProfile,
       result: args.result,
       stdout: args.stdout,
       executionTime: args.executionTime,
@@ -1901,8 +1910,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         ? getMimeTypeFromExtension(getFileExtension(fileName))
         : FORMAT_TO_CONTENT_TYPE[resolveOutputFormat(fileName, file.format)]) ||
       'application/octet-stream'
-    const size = Buffer.byteLength(content, isBinary ? 'base64' : 'utf-8')
-    totalOutputBytes += size
+    totalOutputBytes += Buffer.byteLength(content, isBinary ? 'base64' : 'utf-8')
     if (totalOutputBytes > MAX_SANDBOX_OUTPUT_BYTES) {
       return exportFailure(
         args.routeContext,
@@ -1913,11 +1921,15 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         args.cost
       )
     }
-    const scanBuffer = Buffer.isBuffer(content)
+    const exportedBuffer = Buffer.isBuffer(content)
       ? content
       : Buffer.from(content, isBinary ? 'base64' : 'utf-8')
+    const buffer =
+      args.sandboxProfile === 'mothership' && isBinary
+        ? await withCalculatedFormulas(exportedBuffer, fileName)
+        : exportedBuffer
     const secretProvenance = await getOutputFileSecretProvenance(
-      scanBuffer,
+      buffer,
       isBinary,
       args.routeContext,
       { userId: args.authUserId, workspaceId: resolvedWorkspaceId }
@@ -1925,10 +1937,8 @@ async function maybeExportSandboxFilesToWorkspace(args: {
     preparedFiles.push({
       file,
       sandboxPath,
-      content,
+      buffer,
       resolvedMimeType,
-      isBinary,
-      size,
       secretProvenance,
       target: {
         path: (file.mode ?? 'create') === 'create' ? outputPath : file.path,
@@ -1983,9 +1993,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
   const writtenFiles = []
   try {
     for (const prepared of preparedFiles) {
-      const buffer = Buffer.isBuffer(prepared.content)
-        ? prepared.content
-        : Buffer.from(prepared.content, prepared.isBinary ? 'base64' : 'utf-8')
+      const { buffer } = prepared
       let previousSize: number | undefined
       let unchanged = false
       if (prepared.target.mode === 'overwrite') {
@@ -2013,7 +2021,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         sandboxPath: prepared.sandboxPath,
         mode: prepared.file.mode ?? 'create',
         mimeType: prepared.resolvedMimeType,
-        size: prepared.size,
+        size: buffer.length,
         previousSize,
         sha256,
         unchanged,
@@ -2917,6 +2925,7 @@ export async function executeFunctionRequest(
           outputFiles,
           exportedFiles,
           exportedFileContent,
+          sandboxProfile: auth.sandboxProfile,
           result: shellResult,
           stdout: shellStdout,
           executionTime,
@@ -3090,6 +3099,7 @@ export async function executeFunctionRequest(
             outputFiles,
             exportedFiles,
             exportedFileContent,
+            sandboxProfile: auth.sandboxProfile,
             result: e2bResult,
             stdout,
             executionTime,
@@ -3224,6 +3234,7 @@ export async function executeFunctionRequest(
           outputFiles,
           exportedFiles,
           exportedFileContent,
+          sandboxProfile: auth.sandboxProfile,
           result: e2bResult,
           stdout,
           executionTime,

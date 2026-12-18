@@ -50,6 +50,7 @@ const {
   mockMountContributors,
   mockUnprovenancedMountCount,
   mockRenderedMountContributors,
+  mockWithCalculatedFormulas,
 } = vi.hoisted(() => ({
   mockValidateWorkspaceFileWriteTarget: vi.fn(),
   mockWriteWorkspaceFileByPath: vi.fn(),
@@ -57,6 +58,11 @@ const {
   mockMountContributors: vi.fn(),
   mockUnprovenancedMountCount: vi.fn(),
   mockRenderedMountContributors: vi.fn(),
+  mockWithCalculatedFormulas: vi.fn(),
+}))
+
+vi.mock('@/lib/uploads/documents/xlsx-recalc', () => ({
+  withCalculatedFormulas: mockWithCalculatedFormulas,
 }))
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
@@ -263,6 +269,7 @@ const MOUNT_REF = {
 describe('Function execution request', () => {
   beforeEach(() => {
     resetDbChainMock()
+    mockWithCalculatedFormulas.mockImplementation(async (buffer: Buffer) => buffer)
     mockMountContributors.mockReturnValue(undefined)
     mockUnprovenancedMountCount.mockReturnValue(0)
     mockRenderedMountContributors.mockReturnValue(undefined)
@@ -2128,6 +2135,99 @@ describe('Function execution request', () => {
           })
         )
         expect(mockUploadFile).not.toHaveBeenCalled()
+      }
+    )
+
+    const NOTES = Buffer.from('notes')
+
+    it.each([
+      ['alone', false],
+      ['beside another file', true],
+    ])(
+      'saves formula results into a workbook the agent harvests from its workbench %s',
+      async (_name, withNotes) => {
+        envFlagsMock.isMothershipSandboxEnabled = true
+        hybridAuthMockFns.mockCheckInternalAuth.mockResolvedValue({
+          success: true,
+          userId: 'user-123',
+          authType: 'internal_jwt',
+          sandboxProfile: 'mothership',
+        })
+        const workbook = Buffer.from('PK\x03\x04 openpyxl workbook')
+        const recalculated = Buffer.from('PK\x03\x04 recalculated workbook')
+        mockWithCalculatedFormulas.mockResolvedValueOnce(recalculated)
+        const collect = (relativePath: string, content: Buffer) => ({
+          path: `/tmp/sim/outputs/call-test/${relativePath}`,
+          relativePath,
+          contentBase64: content.toString('base64'),
+          byteLength: content.length,
+        })
+        mockExecuteInSandbox.mockResolvedValueOnce({
+          result: null,
+          stdout: '',
+          sandboxId: 'sbx',
+          collectedFiles: [
+            collect('model.xlsx', workbook),
+            ...(withNotes ? [collect('notes.txt', NOTES)] : []),
+          ],
+        })
+
+        const response = await POST(
+          createMockRequest('POST', {
+            code: 'x',
+            language: 'python',
+            workspaceId: 'workspace-1',
+            sandboxSessionKey: 'same-chat',
+          })
+        )
+
+        expect(response.status).toBe(200)
+        expect(mockWithCalculatedFormulas).toHaveBeenCalledWith(workbook, 'model.xlsx')
+        expect(mockWriteWorkspaceFileByPath).toHaveBeenCalledWith(
+          expect.objectContaining({ buffer: recalculated })
+        )
+      }
+    )
+
+    it.each([
+      ['alone', false],
+      ['beside another file', true],
+    ])(
+      'never rewrites a workbook a workflow Function block exports %s',
+      async (_name, withNotes) => {
+        envFlagsMock.isRemoteSandboxEnabled = true
+        const workbook = Buffer.from('PK\x03\x04 user workbook')
+        mockExecuteInSandbox.mockResolvedValueOnce({
+          result: null,
+          stdout: '',
+          sandboxId: 'sbx',
+          exportedFiles: {
+            '/home/user/model.xlsx': workbook.toString('base64'),
+            ...(withNotes ? { '/home/user/notes.txt': NOTES.toString('utf-8') } : {}),
+          },
+        })
+
+        const response = await POST(
+          createMockRequest('POST', {
+            code: 'x',
+            language: 'python',
+            workspaceId: 'workspace-1',
+            outputs: {
+              files: [
+                { path: 'files/model.xlsx', sandboxPath: '/home/user/model.xlsx' },
+                ...(withNotes
+                  ? [{ path: 'files/notes.txt', sandboxPath: '/home/user/notes.txt' }]
+                  : []),
+              ],
+            },
+          })
+        )
+
+        expect(response.status).toBe(200)
+        expect(mockWithCalculatedFormulas).not.toHaveBeenCalled()
+        expect(mockWriteWorkspaceFileByPath).toHaveBeenCalledWith(
+          expect.objectContaining({ buffer: workbook })
+        )
       }
     )
 
