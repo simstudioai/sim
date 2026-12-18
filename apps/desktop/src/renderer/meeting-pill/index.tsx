@@ -94,7 +94,8 @@ function Pill({ api, initialView }: PillProps) {
           {phase === 'recording' ? (
             <Elapsed key={view.elapsedMs} fromMs={view.elapsedMs} />
           ) : (
-            <span className='text-[var(--text-body)]'>{LABELS[phase]}</span>
+            // A message below already says what became of the recording.
+            !message && <span className='text-[var(--text-body)]'>{LABELS[phase]}</span>
           )}
         </div>
         {phase === 'recording' && <Chip onClick={() => api.send('pause')}>Pause</Chip>}
