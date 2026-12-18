@@ -141,7 +141,8 @@ export function safeReturnPath(raw: string | null, appOrigin: string): string | 
  * Reads the sign-in the user started in the app window: where the login page
  * would have returned them, which provider they picked (from the identity
  * provider the page was heading to, or the SSO page it left from), and for SSO
- * the email they entered, which an OIDC provider's URL carries as `login_hint`.
+ * the email they entered, which the provider's URL carries as `login_hint`
+ * (OIDC sets it, and the SSO page adds it to a SAML URL).
  */
 export function loginHandoffIntent(
   currentUrl: string,

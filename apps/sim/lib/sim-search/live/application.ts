@@ -919,7 +919,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           status: {
             ...statusFor(target),
             status: failure.status,
-            message: cursorRefused ? LIVE_CURSOR_REFUSED_MESSAGE : failure.message,
+            message: cursorRefused
+              ? LIVE_CURSOR_REFUSED_MESSAGE
+              : failure.messageFor(target.native?.query),
             retryAfterSeconds: failure.retryAfterSeconds,
           },
           results: [],

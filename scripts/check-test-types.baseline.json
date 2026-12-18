@@ -68,9 +68,6 @@
   "apps/sim/app/api/chat/validate/route.test.ts": {
     "TS2554": 1
   },
-  "apps/sim/app/api/cli/auth/approve/route.test.ts": {
-    "TS2554": 9
-  },
   "apps/sim/app/api/cli/auth/poll/route.test.ts": {
     "TS2554": 6
   },
