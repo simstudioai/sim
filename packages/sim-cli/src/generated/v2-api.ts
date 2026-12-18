@@ -4407,6 +4407,15 @@ export type CreatePermissionGroupBody = {
       | 'cursor'
       | 'vscode'
       | 'grok'
+      | 'claude-code'
+      | 'codex'
+      | 'sim-cli'
+      | 'gemini-cli'
+      | 'copilot-cli'
+      | 'opencode'
+      | 'kiro'
+      | 'devin-cli'
+      | 'command-line-other'
       | string
     > | null
     deniedModelVendors?: Array<'cohere' | 'falai'>
@@ -4488,6 +4497,15 @@ type CreatePermissionGroupResponseRef0 = {
       | 'cursor'
       | 'vscode'
       | 'grok'
+      | 'claude-code'
+      | 'codex'
+      | 'sim-cli'
+      | 'gemini-cli'
+      | 'copilot-cli'
+      | 'opencode'
+      | 'kiro'
+      | 'devin-cli'
+      | 'command-line-other'
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
@@ -9112,6 +9130,15 @@ type GetPermissionGroupResponseRef0 = {
       | 'cursor'
       | 'vscode'
       | 'grok'
+      | 'claude-code'
+      | 'codex'
+      | 'sim-cli'
+      | 'gemini-cli'
+      | 'copilot-cli'
+      | 'opencode'
+      | 'kiro'
+      | 'devin-cli'
+      | 'command-line-other'
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
@@ -11713,6 +11740,15 @@ type GetWorkspacePermissionConfigResponseRef0 = {
       | 'cursor'
       | 'vscode'
       | 'grok'
+      | 'claude-code'
+      | 'codex'
+      | 'sim-cli'
+      | 'gemini-cli'
+      | 'copilot-cli'
+      | 'opencode'
+      | 'kiro'
+      | 'devin-cli'
+      | 'command-line-other'
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
@@ -14118,6 +14154,15 @@ type ListPermissionGroupsResponseRef0 = {
       | 'cursor'
       | 'vscode'
       | 'grok'
+      | 'claude-code'
+      | 'codex'
+      | 'sim-cli'
+      | 'gemini-cli'
+      | 'copilot-cli'
+      | 'opencode'
+      | 'kiro'
+      | 'devin-cli'
+      | 'command-line-other'
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
@@ -21371,6 +21416,15 @@ export type UpdatePermissionGroupBody = {
       | 'cursor'
       | 'vscode'
       | 'grok'
+      | 'claude-code'
+      | 'codex'
+      | 'sim-cli'
+      | 'gemini-cli'
+      | 'copilot-cli'
+      | 'opencode'
+      | 'kiro'
+      | 'devin-cli'
+      | 'command-line-other'
       | string
     > | null
     deniedModelVendors?: Array<'cohere' | 'falai'>
@@ -21452,6 +21506,15 @@ type UpdatePermissionGroupResponseRef0 = {
       | 'cursor'
       | 'vscode'
       | 'grok'
+      | 'claude-code'
+      | 'codex'
+      | 'sim-cli'
+      | 'gemini-cli'
+      | 'copilot-cli'
+      | 'opencode'
+      | 'kiro'
+      | 'devin-cli'
+      | 'command-line-other'
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>

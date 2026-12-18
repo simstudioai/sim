@@ -27132,7 +27132,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -27761,7 +27770,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -28300,7 +28318,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -35198,7 +35225,16 @@
                                 "command-line",
                                 "cursor",
                                 "vscode",
-                                "grok"
+                                "grok",
+                                "claude-code",
+                                "codex",
+                                "sim-cli",
+                                "gemini-cli",
+                                "copilot-cli",
+                                "opencode",
+                                "kiro",
+                                "devin-cli",
+                                "command-line-other"
                               ]
                             },
                             {

@@ -1,10 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { OAuthAccessTokenPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { oauthAccessToken, oauthClient, oauthTokenFamily, user } from '@sim/db/schema'
+import { oauthAccessToken, oauthClient, oauthConsent, oauthTokenFamily, user } from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
@@ -193,4 +193,34 @@ export async function revokeOAuthGrantsForUsers(
   if (userIds.length === 0) return
   await database.delete(oauthTokenFamily).where(inArray(oauthTokenFamily.userId, [...userIds]))
   await database.delete(oauthAccessToken).where(inArray(oauthAccessToken.userId, [...userIds]))
+}
+
+/**
+ * Signs `userIds` out of one OAuth client: their consent (so the next sign-in
+ * asks again), their refresh families (so it can't mint another access token),
+ * and their access tokens (so the ones it holds stop working). The client's
+ * registration is left alone. Returns the users who held anything.
+ */
+export async function revokeOAuthClientGrantsForUsers(
+  clientId: string,
+  userIds: SQLWrapper,
+  database: DbOrTx = db
+): Promise<string[]> {
+  const consents = await database
+    .delete(oauthConsent)
+    .where(and(eq(oauthConsent.clientId, clientId), inArray(oauthConsent.userId, userIds)))
+    .returning({ userId: oauthConsent.userId })
+  const families = await database
+    .delete(oauthTokenFamily)
+    .where(and(eq(oauthTokenFamily.clientId, clientId), inArray(oauthTokenFamily.userId, userIds)))
+    .returning({ userId: oauthTokenFamily.userId })
+  const tokens = await database
+    .delete(oauthAccessToken)
+    .where(and(eq(oauthAccessToken.clientId, clientId), inArray(oauthAccessToken.userId, userIds)))
+    .returning({ userId: oauthAccessToken.userId })
+  return [
+    ...new Set(
+      [...consents, ...families, ...tokens].flatMap(({ userId }) => (userId ? [userId] : []))
+    ),
+  ]
 }

@@ -170,6 +170,8 @@ const fixtures: readonly CoercionFixture[] = [
       allowedOAuthApps: [
         'claude',
         'command-line',
+        'claude-code',
+        'command-line-other',
         'https://partner.example',
         'https://partner.example/callback',
         'http://x.example',
@@ -230,7 +232,13 @@ const fixtures: readonly CoercionFixture[] = [
       deniedAccessRequests: ['feature:hideTablesTab'],
       disableComputerUse: true,
       defaultAgentModel: null,
-      allowedOAuthApps: ['claude', 'command-line', 'https://partner.example'],
+      allowedOAuthApps: [
+        'claude',
+        'command-line',
+        'claude-code',
+        'command-line-other',
+        'https://partner.example',
+      ],
       disableMeetingRecording: true,
       deniedModelVendors: ['falai'],
       invitationApproval: 'required',

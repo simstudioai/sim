@@ -432,6 +432,102 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     })
   })
 
+  it.each([
+    ['kiro', ['claude-code'], false],
+    ['Claude Code (sim)', ['claude-code'], true],
+    ['kiro', ['command-line'], true],
+    ['kiro', ['command-line-other'], false],
+    ['cline', ['command-line-other'], true],
+  ] as const)(
+    'judges a command-line app registered as %s against %j by its name',
+    async (name, allowedOAuthApps, allowed) => {
+      const { db, schema, eq } = runtime
+      const groupId = await createDefaultGroup()
+      await grantConsent()
+      await db
+        .update(schema.oauthClient)
+        .set({ name, redirectUris: ['http://localhost/callback'] })
+        .where(eq(schema.oauthClient.clientId, clientId))
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: [...allowedOAuthApps] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+
+      expect(await attemptAsClient()).toEqual({
+        authorize: allowed,
+        issue: allowed,
+        request: allowed,
+      })
+    }
+  )
+
+  it.each([
+    ['Cursor', true],
+    ['kiro', false],
+  ] as const)(
+    "judges Cursor's loopback callback beside its cloud callback by its registered name (%s), with only Cursor listed",
+    async (name, allowed) => {
+      const { db, schema, eq } = runtime
+      const groupId = await createDefaultGroup()
+      await grantConsent()
+      await db
+        .update(schema.oauthClient)
+        .set({
+          name,
+          redirectUris: [
+            'https://www.cursor.com/agents/mcp/oauth/callback',
+            'http://localhost:8787/callback',
+          ],
+        })
+        .where(eq(schema.oauthClient.clientId, clientId))
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: ['cursor'] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+
+      expect(await attemptAsClient()).toEqual({
+        authorize: allowed,
+        issue: allowed,
+        request: allowed,
+      })
+    }
+  )
+
+  it.each([
+    ['kiro', false],
+    ['Claude Code (sim)', true],
+  ] as const)(
+    'refreshes a command-line app registered as %s only while its name stays allowed',
+    async (name, refreshes) => {
+      const { db, schema, eq } = runtime
+      const groupId = await createDefaultGroup()
+      await grantConsent()
+      await db
+        .update(schema.oauthClient)
+        .set({ name, redirectUris: ['http://localhost/callback'] })
+        .where(eq(schema.oauthClient.clientId, clientId))
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: ['command-line'] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+      const family = await issueFamily()
+
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: ['claude-code'] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+
+      await expect(
+        runtime.rotateOAuthRefreshToken({
+          credentials: { clientId, method: 'none' },
+          refreshToken: family.refreshToken,
+        })
+      ).resolves.toMatchObject(
+        refreshes ? { success: true } : { success: false, error: 'invalid_grant' }
+      )
+    }
+  )
+
   it('ends an existing grant on its next refresh and request once its app is removed', async () => {
     const { db, schema, eq } = runtime
     const groupId = await createDefaultGroup()

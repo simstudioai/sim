@@ -42,11 +42,41 @@ describe('OAuth app allowlist editor', () => {
     await act(async () => checkbox.click())
   }
 
+  const everyCommandLineAppBut = (app: string) =>
+    [
+      'claude-code',
+      'codex',
+      'sim-cli',
+      'gemini-cli',
+      'copilot-cli',
+      'opencode',
+      'kiro',
+      'devin-cli',
+      'command-line-other',
+    ].filter((id) => id !== app)
+
   it.each([
-    { initial: ['claude'], app: 'cursor', after: ['claude', 'cursor', 'command-line'] },
-    { initial: ['claude', 'cursor', 'command-line'], app: 'command-line', after: ['claude'] },
+    { initial: ['claude'], app: 'cursor', after: ['claude', 'cursor'] },
+    {
+      initial: ['claude', 'cursor', 'command-line'],
+      app: 'command-line',
+      after: ['claude', 'cursor'],
+    },
     { initial: ['command-line', 'cursor'], app: 'cursor', after: ['command-line'] },
     { initial: ['claude'], app: 'command-line', after: ['claude', 'command-line'] },
+    {
+      initial: ['claude', 'command-line'],
+      app: 'kiro',
+      after: ['claude', ...everyCommandLineAppBut('kiro')],
+    },
+    { initial: ['claude', 'codex'], app: 'claude-code', after: ['claude', 'claude-code', 'codex'] },
+    { initial: ['claude', 'codex', 'kiro'], app: 'codex', after: ['claude', 'kiro'] },
+    { initial: ['claude', 'codex'], app: 'command-line', after: ['claude', 'command-line'] },
+    {
+      initial: ['claude', ...everyCommandLineAppBut('devin-cli')],
+      app: 'devin-cli',
+      after: ['claude', 'command-line'],
+    },
   ])('toggling $app in $initial saves $after', async ({ initial, app, after }) => {
     await toggle(initial, app)
     expect(saved).toEqual(after)
@@ -54,10 +84,18 @@ describe('OAuth app allowlist editor', () => {
 
   it.each([
     { initial: ['claude'], app: 'claude' },
-    { initial: ['cursor', 'command-line'], app: 'command-line' },
+    { initial: ['command-line'], app: 'command-line' },
+    { initial: ['codex'], app: 'codex' },
   ])('keeps $initial and says why instead of saving an empty list', async ({ initial, app }) => {
     await toggle(initial, app)
     expect(saved).toEqual(initial)
     expect(container.querySelector('[role="alert"]')).not.toBeNull()
+  })
+
+  it('shows a saved command-line list as every command-line app without rewriting it', async () => {
+    await act(async () => root.render(<Editor initial={['claude', 'command-line']} />))
+    const kiro = container.querySelector<HTMLElement>('[id$="-kiro"]')
+    expect(kiro?.getAttribute('aria-checked')).toBe('true')
+    expect(saved).toEqual(['claude', 'command-line'])
   })
 })

@@ -10,7 +10,7 @@ const RULE = CAPABILITY_RULES['oauth_apps.client']
 
 /**
  * Whether `config` refuses the OAuth app `clientId`, judged by every callback it
- * registered.
+ * registered and the name it registered.
  *
  * Reads the client only when the group restricts apps, so an organization
  * without the policy pays nothing per request. The Sim CLI is judged like any
@@ -31,31 +31,40 @@ export async function isOAuthClientDenied(
   executor: DbOrTx = db
 ): Promise<boolean> {
   if (!config || config.allowedOAuthApps === null) return false
-  return oauthClientDeniedBy(config, await loadOAuthClientRedirectUris(clientId, executor))
+  return oauthClientDeniedBy(config, await loadOAuthClientRegistration(clientId, executor))
 }
 
-/** The callbacks `clientId` registered, empty when there is no such client. */
-export async function loadOAuthClientRedirectUris(
+/** What an OAuth client registered that its allow-list decision reads. */
+interface OAuthClientRegistration {
+  redirectUris: string[]
+  name: string | null
+}
+
+/** What `clientId` registered, `null` when there is no such client. */
+export async function loadOAuthClientRegistration(
   clientId: string,
   executor: DbOrTx = db
-): Promise<string[]> {
+): Promise<OAuthClientRegistration | null> {
   const [client] = await executor
-    .select({ redirectUris: oauthClient.redirectUris })
+    .select({ redirectUris: oauthClient.redirectUris, name: oauthClient.name })
     .from(oauthClient)
     .where(eq(oauthClient.clientId, clientId))
     .limit(1)
-  return client?.redirectUris ?? []
+  return client ?? null
 }
 
-/** {@link isOAuthClientDenied} for a client whose callbacks are already loaded. */
+/** {@link isOAuthClientDenied} for a client whose registration is already loaded. */
 export function oauthClientDeniedBy(
   config: PermissionGroupConfig | null,
-  redirectUris: readonly string[]
+  client: OAuthClientRegistration | null
 ): boolean {
   if (!config || config.allowedOAuthApps === null) return false
-  if (!redirectUris.length) return true
+  if (!client?.redirectUris.length) return true
   const ownCallback = config.allowedOAuthApps.length > 0 ? getMcpOauthRedirectUrl() : null
-  return redirectUris.some((uri) => uri !== ownCallback && RULE.deniedBy(config, uri))
+  return client.redirectUris.some(
+    (redirectUri) =>
+      redirectUri !== ownCallback && RULE.deniedBy(config, { redirectUri, clientName: client.name })
+  )
 }
 
 /** Throws the `oauth_apps.client` refusal when {@link isOAuthClientDenied}. */
