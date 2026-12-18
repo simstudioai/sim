@@ -1,7 +1,7 @@
 /**
  * The workspace list's invite plan lookups against real PostgreSQL: a fixed number of statements
  * however many billed users and organizations the viewer's workspaces span, and each one's plan
- * category the same as the single lookup gives.
+ * category the same as the single lookup gives; and which workspace is the viewer's own personal one.
  */
 import { authMock } from '@sim/testing/mocks/auth.mock'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -171,5 +171,80 @@ describe('workspace list invite plans in PostgreSQL', () => {
     for (const id of orgIds) {
       expect(byOrganization.get(id)).toBe(await getInvitePlanCategoryForOrganization(id))
     }
+  })
+
+  it("marks only the viewer's own personal workspace, not another one they own or share", async () => {
+    const [alex, sam] = await seedUsers(2)
+    const [org, formerOrg] = await seedOrganizations(2)
+    const inOrg = { workspaceMode: 'organization' as const, organizationId: org }
+    const alexPersonal = {
+      id: generateId(),
+      name: 'Same name',
+      ownerId: alex,
+      billedAccountUserId: alex,
+      memberUserId: alex,
+      ...inOrg,
+    }
+    const alexOlder = {
+      id: generateId(),
+      name: 'Same name',
+      ownerId: alex,
+      billedAccountUserId: alex,
+      ...inOrg,
+    }
+    const samPersonal = {
+      id: generateId(),
+      name: 'Sam',
+      ownerId: sam,
+      billedAccountUserId: sam,
+      memberUserId: sam,
+      ...inOrg,
+    }
+    const alexRetired = {
+      id: generateId(),
+      name: 'Retired',
+      ownerId: alex,
+      billedAccountUserId: alex,
+      memberUserId: alex,
+      workspaceMode: 'organization' as const,
+      organizationId: formerOrg,
+      retiredAt: new Date(),
+    }
+    const rows = [alexPersonal, alexOlder, alexRetired, samPersonal]
+    workspaceIds.push(...rows.map((row) => row.id))
+    await insertWorkspaceFixture(db, rows)
+    const grant = (userId: string, entityId: string) => ({
+      id: generateId(),
+      userId,
+      entityType: 'workspace' as const,
+      entityId,
+      permissionType: 'admin' as const,
+    })
+    await db
+      .insert(permissions)
+      .values([
+        grant(alex, alexPersonal.id),
+        grant(alex, alexOlder.id),
+        grant(alex, alexRetired.id),
+        grant(sam, samPersonal.id),
+        grant(sam, alexPersonal.id),
+      ])
+
+    const marked = async (userId: string) =>
+      Object.fromEntries(
+        (await listWorkspacesForViewer({ userId, activeOrganizationId: null })).workspaces.map(
+          (row) => [row.id, row.isViewerMemberWorkspace]
+        )
+      )
+
+    expect(await marked(alex)).toEqual({
+      [alexPersonal.id]: true,
+      [alexOlder.id]: false,
+      [alexRetired.id]: false,
+    })
+    expect(await marked(sam)).toEqual({
+      [samPersonal.id]: true,
+      [alexPersonal.id]: false,
+    })
   })
 })

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import {
+  Badge,
   chipVariants,
   cn,
   DropdownMenuItem,
@@ -93,6 +94,11 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
               className='flex-1 text-[var(--text-body)]'
               focusTarget='nearest-interactive'
             />
+            {workspace.isViewerMemberWorkspace && (
+              <Badge variant='gray' size='sm'>
+                Personal
+              </Badge>
+            )}
           </>
         )
         const onMoreClick = (event: React.MouseEvent<HTMLButtonElement>) => {
