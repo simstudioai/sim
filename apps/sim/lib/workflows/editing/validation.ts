@@ -343,7 +343,9 @@ export function validateInputsForBlock(
     (EVALUATION_QUESTIONS_FIELD in validatedInputs || 'model' in validatedInputs)
   ) {
     const questions =
-      validatedInputs[EVALUATION_QUESTIONS_FIELD] ?? existingValues[EVALUATION_QUESTIONS_FIELD]
+      EVALUATION_QUESTIONS_FIELD in validatedInputs
+        ? validatedInputs[EVALUATION_QUESTIONS_FIELD]
+        : existingValues[EVALUATION_QUESTIONS_FIELD]
     const error = evaluationQuestionsError(questions, conditionValues.model)
     if (error) {
       errors.push({

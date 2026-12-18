@@ -1548,6 +1548,20 @@ describe('validateInputsForBlock - decision model questions', () => {
     expect(result.errors[0]?.error).toContain('at least 2 options')
   })
 
+  it('clears saved questions the model would refuse', () => {
+    const saved = JSON.stringify({
+      team: { type: 'choice', instructions: 'Which team?', criteria: { billing: null } },
+    })
+
+    const result = validateInputsForBlock('agent', { evaluationQuestions: null }, 'agent-1', {
+      model: 'gemini-decision-2',
+      evaluationQuestions: saved,
+    })
+
+    expect(result.errors).toEqual([])
+    expect(result.validInputs).toHaveProperty('evaluationQuestions', null)
+  })
+
   it("refuses question IDs and blank instructions that Gemini's API rejects", () => {
     const questions = JSON.stringify({ 'bad id': { type: 'noul', instructions: '   ' } })
 
