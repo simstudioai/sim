@@ -3,7 +3,8 @@
 # required .env secrets); this file only adds an Ollama server and points the
 # app at it. Add OLLAMA_URL=http://ollama:11434 to .env, then pick exactly one
 # of the cpu or gpu profiles. Set COMPOSE_FILE=docker-compose.prod.yml:docker-compose.ollama.yml
-# in .env so every docker compose command layers both files:
+# in .env (separate the files with ; instead of : on Windows) so every docker compose
+# command layers both files:
 #
 #   docker compose --profile cpu up -d
 #   docker compose --profile gpu up -d

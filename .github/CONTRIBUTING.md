@@ -200,7 +200,7 @@ To use local models with Sim, either point it at an Ollama server you already ru
 
   ```bash
   # In .env, change COMPOSE_FILE to docker-compose.prod.yml:docker-compose.ollama.yml
-  # so every docker compose command layers both files, then:
+  # (; instead of : on Windows) so every docker compose command layers both files, then:
   echo 'OLLAMA_URL=http://ollama:11434' >> .env
 
   # With NVIDIA GPU support
