@@ -2,10 +2,10 @@
  * Group renderer — renders grouped shapes with coordinate space remapping.
  */
 
+import type { TableNodeData } from '@/lib/pptx-renderer/model/nodes/table-node'
 import type { BaseNodeData } from '../model/nodes/base-node'
 import type { GroupNodeData } from '../model/nodes/group-node'
 import type { ShapeNodeData } from '../model/nodes/shape-node'
-import type { TableNodeData } from '../model/nodes/table-node'
 import type { RenderContext } from './render-context'
 
 // Group Rendering
