@@ -281,6 +281,9 @@ export const PlusMenuDropdown = React.memo(
     isMentionRef.current = isMention
     const isHydratingRef = useRef(isHydrating)
     isHydratingRef.current = isHydrating
+    /** An org search still loading may replace these rows, so Enter waits rather than take a stale match. */
+    const holdSelectionRef = useRef(false)
+    holdSelectionRef.current = Boolean(organizationId) && isHydrating
 
     const closeAfterSelect = () => {
       setOpen(false)
@@ -317,6 +320,7 @@ export const PlusMenuDropdown = React.memo(
           highlightIndexRef.current(next < 0 ? items.length - 1 : next >= items.length ? 0 : next)
         },
         selectActive: () => {
+          if (holdSelectionRef.current) return 'hydrating'
           const items = filteredItemsRef.current
           const target = items?.length ? (items[activeIndexRef.current] ?? items[0]) : undefined
           if (!target) return isHydratingRef.current ? 'hydrating' : 'empty'
