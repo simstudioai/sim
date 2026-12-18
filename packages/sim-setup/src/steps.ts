@@ -394,7 +394,7 @@ export async function promptSecurity(vars: Map<string, string>): Promise<Securit
   const existingEgressRanges = vars.get('EGRESS_ALLOWED_IP_RANGES')
   const egressRanges = await p.text({
     message:
-      'Addresses on your private network that workflows may reach? (CIDRs, comma-separated; single hosts, not whole ranges)',
+      'Addresses on your private network that workflows may reach? (CIDRs, comma-separated; prefer single hosts over whole ranges)',
     placeholder: '10.0.0.5/32',
     initialValue: existingEgressRanges ?? '',
     defaultValue: '',

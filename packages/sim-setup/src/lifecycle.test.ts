@@ -412,8 +412,11 @@ describe('logs on a Compose stack', () => {
   })
 })
 
-/** A Compose stack whose app container runs `image`, recording every Compose call it receives. */
-function composeStack(name: string, image: string, env: string) {
+/**
+ * A Compose stack whose app container runs `image`, recording every Compose call it receives.
+ * With `uploadsInContainer`, the container holds uploads on its own filesystem, with no volume.
+ */
+function composeStack(name: string, image: string, env: string, uploadsInContainer = false) {
   rmSync(path.join(fakeRoot, 'apps'), { recursive: true, force: true })
   const dir = mkdtempSync(path.join(tmpdir(), `sim-setup-${name}-`))
   const file = path.join(dir, 'docker-compose.prod.yml')
@@ -423,7 +426,13 @@ function composeStack(name: string, image: string, env: string) {
   mockSpawnSync.mockImplementation((command: string, args: string[]) => {
     if (command !== 'docker') return { status: 1, stdout: '', stderr: '' }
     if (args[0] === 'ps') return { status: 0, stdout: 'app-container\n', stderr: '' }
+    if (args[0] === 'inspect' && args[2] === '{{json .Mounts}}') {
+      return { status: 0, stdout: uploadsInContainer ? '[]' : 'not json', stderr: '' }
+    }
     if (args[0] === 'inspect') return { status: 0, stdout: `${image}\n`, stderr: '' }
+    if (args[0] === 'diff') {
+      return { status: 0, stdout: 'A /app/apps/sim/uploads/report.pdf\n', stderr: '' }
+    }
     if (args[0] !== 'compose') return { status: 1, stdout: '', stderr: '' }
     if (args[1] === 'ls') {
       const stack = { Name: name, Status: 'running(6)', ConfigFiles: file }
@@ -432,8 +441,55 @@ function composeStack(name: string, image: string, env: string) {
     composeCalls.push(args)
     return { status: 0, stdout: '', stderr: '' }
   })
-  return { dir, composeCalls }
+  return { dir, file, composeCalls }
 }
+
+describe('start on a Compose stack', () => {
+  const stdinIsTTY = process.stdin.isTTY
+
+  afterEach(() => {
+    process.stdin.isTTY = stdinIsTTY
+  })
+
+  it('refuses to recreate an app container that holds uploads until they are copied out', async () => {
+    const { dir, composeCalls } = composeStack(
+      'sim-uploads',
+      'ghcr.io/simstudioai/simstudio',
+      '',
+      true
+    )
+    process.stdin.isTTY = false
+
+    try {
+      await expect(runLifecycle('restart')).rejects.toMatchObject({
+        hints: [expect.stringContaining('restart --yes')],
+      })
+      expect(composeCalls.some((args) => args.includes('up'))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('stops on a required secret exported empty, which Compose would read as missing', async () => {
+    const { dir, file, composeCalls } = composeStack(
+      'sim-empty-export',
+      'ghcr.io/simstudioai/simstudio',
+      'POSTGRES_PASSWORD=pw\n'
+    )
+    writeFileSync(
+      file,
+      `services:\n  simstudio:\n    image: ghcr.io/simstudioai/simstudio\n    environment:\n      - CRON_SECRET=\${CRON_SECRET:?required}\n`
+    )
+    vi.stubEnv('CRON_SECRET', '')
+
+    try {
+      await expect(runLifecycle('start')).rejects.toThrow('CRON_SECRET is exported but empty')
+      expect(composeCalls.some((args) => args.includes('up'))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
 
 describe('a Compose install from before CRON_SECRET and API_ENCRYPTION_KEY were required', () => {
   it('gets the missing one on update, keeps the existing one, and comes up', async () => {
@@ -491,6 +547,37 @@ describe('update across a required stop', () => {
       await expect(chooseUpdateRelease(envPath, 'v0.9.79', true)).rejects.toThrow(
         'skips v0.9.80 and v0.9.82'
       )
+    } finally {
+      rmSync(path.dirname(envPath), { recursive: true, force: true })
+    }
+  })
+
+  it('checks SIM_VERSION=latest as the newest release it stands for', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ tag_name: 'v0.9.90' }))
+    )
+    const envPath = path.join(mkdtempSync(path.join(tmpdir(), 'sim-setup-env-')), '.env')
+    writeFileSync(envPath, 'SIM_VERSION=latest\n')
+
+    try {
+      await expect(chooseUpdateRelease(envPath, 'v0.9.79', true)).rejects.toThrow(
+        'skips v0.9.80 and v0.9.82'
+      )
+    } finally {
+      rmSync(path.dirname(envPath), { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a SIM_VERSION older than the running release', async () => {
+    const envPath = path.join(mkdtempSync(path.join(tmpdir(), 'sim-setup-env-')), '.env')
+    writeFileSync(envPath, 'SIM_VERSION=v0.9.82\n')
+
+    try {
+      await expect(chooseUpdateRelease(envPath, 'v0.9.84', true)).rejects.toMatchObject({
+        message: expect.stringContaining('older than the running v0.9.84'),
+        hints: [expect.any(String), expect.stringContaining('#rolling-back')],
+      })
     } finally {
       rmSync(path.dirname(envPath), { recursive: true, force: true })
     }

@@ -1,39 +1,37 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSelect, mockText, mockConfirm } = vi.hoisted(() => ({
-  mockSelect: vi.fn(),
-  mockText: vi.fn(),
-  mockConfirm: vi.fn(),
-}))
+const { mockConfirm } = vi.hoisted(() => ({ mockConfirm: vi.fn() }))
 
 vi.mock('../prompter', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../prompter')>()
-  return { ...actual, select: mockSelect, text: mockText, confirm: mockConfirm }
+  return { ...actual, confirm: mockConfirm }
 })
 
-import { promptPublicAccess } from './compose'
+import { newInstallPublishing } from './compose'
 
-describe('a Compose install served at a public URL', () => {
+describe('the ports a new Compose install publishes', () => {
   afterEach(() => vi.resetAllMocks())
 
-  it('limits sign-up to the given domains and publishes on loopback for a local proxy', async () => {
-    mockSelect.mockResolvedValue('domain')
-    mockText.mockResolvedValue(' Example.com, corp.example.org ')
+  it('keeps a localhost install off the network without asking', async () => {
+    await expect(newInstallPublishing('http://localhost:3000')).resolves.toEqual({
+      SIM_APP_PUBLISH: '127.0.0.1:3000',
+      SIM_REALTIME_PUBLISH: '127.0.0.1:3002',
+    })
+    expect(mockConfirm).not.toHaveBeenCalled()
+  })
+
+  it('publishes on loopback only for a reverse proxy on this host', async () => {
     mockConfirm.mockResolvedValue(true)
 
-    await expect(promptPublicAccess('https://sim.example.com')).resolves.toEqual({
-      ALLOWED_LOGIN_DOMAINS: 'example.com,corp.example.org',
+    await expect(newInstallPublishing('https://sim.example.com')).resolves.toEqual({
       SIM_APP_PUBLISH: '127.0.0.1:3000',
       SIM_REALTIME_PUBLISH: '127.0.0.1:3002',
     })
   })
 
-  it('records open sign-up as a choice and keeps the ports public without a local proxy', async () => {
-    mockSelect.mockResolvedValue('open')
+  it('keeps the ports public when no proxy runs here, and writes no sign-up limit', async () => {
     mockConfirm.mockResolvedValue(false)
 
-    await expect(promptPublicAccess('https://sim.example.com')).resolves.toEqual({
-      REGISTRATION_MODE: 'open',
-    })
+    await expect(newInstallPublishing('https://sim.example.com')).resolves.toEqual({})
   })
 })

@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { isLoopbackHostname } from '@sim/security/hostnames'
-import { normalizeSSODomain } from '@sim/utils/sso-domain'
 import { EMAIL_SETUP, STORAGE_SETUP } from '../capability-config'
 import { promptCapabilitySetup, stageCapabilitySetupTransition } from '../capability-setup'
 import { ensureProductionComposeFile } from '../compose-asset'
@@ -45,6 +44,8 @@ import { glyph, theme } from '../theme'
 import { APP_URL, configuredAppUrl, parsePublicUrl, signupUrl } from '../urls'
 
 const REQUIRED_PORTS = [3000, 3002] as const
+const SIGNUP_DOCS =
+  'https://docs.sim.ai/platform/self-hosting/authentication#controlling-who-can-sign-up'
 
 /**
  * Returns the active Compose project already associated with this exact
@@ -108,45 +109,27 @@ function isLoopbackUrl(url: string): boolean {
   return 'url' in parsed && isLoopbackHostname(new URL(parsed.url).hostname)
 }
 
+const LOOPBACK_PUBLISH = {
+  SIM_APP_PUBLISH: '127.0.0.1:3000',
+  SIM_REALTIME_PUBLISH: '127.0.0.1:3002',
+}
+
 /**
- * Makes a new install others can reach safe to start: asks who may create an account, and whether
- * a reverse proxy on this host serves it, which then gets the only route in.
+ * Where a new install publishes its ports: on loopback only for a localhost URL, which no other
+ * machine can sign in through anyway, or for a public URL a reverse proxy on this host serves.
+ * For a public URL it also says sign-up is open: nothing it could set limits sign-up before the
+ * first account exists.
  */
-export async function promptPublicAccess(appUrl: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {}
-  const signup = await p.select({
-    message: `Who can create an account at ${appUrl}?`,
-    options: [
-      { value: 'domain', label: 'People with an email at my domain (limits sign-up and sign-in)' },
-      { value: 'open', label: `Anyone who can reach ${appUrl}` },
-    ],
-    initialValue: 'domain',
-  })
-  if (signup === 'open') {
-    values.REGISTRATION_MODE = 'open'
-  } else {
-    const domains = await p.text({
-      message: 'Email domains allowed to sign up and sign in (comma-separated)',
-      placeholder: 'example.com',
-      validate: (value) =>
-        value.split(',').every((domain) => normalizeSSODomain(domain))
-          ? undefined
-          : 'enter domains like example.com, separated by commas',
-    })
-    values.ALLOWED_LOGIN_DOMAINS = domains
-      .split(',')
-      .map((domain) => normalizeSSODomain(domain))
-      .join(',')
-  }
+export async function newInstallPublishing(appUrl: string): Promise<Record<string, string>> {
+  if (isLoopbackUrl(appUrl)) return { ...LOOPBACK_PUBLISH }
+  p.log.warn(
+    `Anyone who can reach ${appUrl} can create an account. Once yours exists, set REGISTRATION_MODE=closed in .env and run npx sim-setup restart: ${SIGNUP_DOCS}`
+  )
   const proxied = await p.confirm({
     message: `Does a reverse proxy on this machine serve ${appUrl}? (publishes Sim on 127.0.0.1 only)`,
     initialValue: appUrl.startsWith('https:'),
   })
-  if (proxied) {
-    values.SIM_APP_PUBLISH = '127.0.0.1:3000'
-    values.SIM_REALTIME_PUBLISH = '127.0.0.1:3002'
-  }
-  return values
+  return proxied ? { ...LOOPBACK_PUBLISH } : {}
 }
 
 /**
@@ -308,10 +291,8 @@ export async function runComposeMode(
   if (publicUrl) values.NEXT_PUBLIC_APP_URL = publicUrl
   else if (publicUrl === null) remove.add('NEXT_PUBLIC_APP_URL')
   const appUrl = publicUrl === undefined ? configuredAppUrl(root.vars) : (publicUrl ?? APP_URL)
-  // Only a new install: on an existing one, limiting sign-in could lock out accounts it has.
-  if (variant === 'prod' && !root.exists && !isLoopbackUrl(appUrl)) {
-    Object.assign(values, await promptPublicAccess(appUrl))
-  }
+  // Only a new install, so an existing one keeps the ports it publishes.
+  if (variant === 'prod' && !root.exists) Object.assign(values, await newInstallPublishing(appUrl))
   const stagedVars = new Map(root.vars)
   for (const [key, value] of Object.entries(values)) stagedVars.set(key, value)
   const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'compose' })
@@ -341,10 +322,11 @@ export async function runComposeMode(
   // Only a new install: pinning an existing one that tracks latest could jump it past a release
   // it must stop at, which `update` checks for.
   if (variant === 'prod' && !root.exists) {
-    const release = await fetchLatestRelease()
+    // Compose runs a SIM_VERSION exported in the shell, so that is the release to pin.
+    const release = process.env.SIM_VERSION || (await fetchLatestRelease())
     if (release) {
       values.SIM_VERSION = release
-      p.log.step(`Pinned SIM_VERSION=${release}, the newest release; npx sim-setup update moves it`)
+      p.log.step(`Pinned SIM_VERSION=${release}; npx sim-setup update moves it`)
     } else {
       p.log.warn(
         'Could not look up the newest release on GitHub, so the images track latest. Set SIM_VERSION in .env to pin one.'

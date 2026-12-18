@@ -36,6 +36,13 @@ export function skippedStops(from: string, to: string): string[] {
   })
 }
 
+/** Whether release `to` is older than release `from`, a downgrade across their migrations. */
+export function isOlderRelease(to: string, from: string): boolean {
+  const end = releaseParts(to)
+  const start = releaseParts(from)
+  return end !== null && start !== null && compareReleases(end, start) < 0
+}
+
 /** The newest Sim release tag, the one GitHub marks Latest, or `null` when it cannot be read. */
 export async function fetchLatestRelease(timeoutMs = 10_000): Promise<string | null> {
   try {

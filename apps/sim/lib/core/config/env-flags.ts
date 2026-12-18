@@ -81,8 +81,8 @@ export const isHosted = forceHosted || isSimHostedHostname(appHostname)
  *
  * This governs presentation only; the paths that call the Mothership (the Sim Chat block,
  * prompt-job claims, inbox execution) check `COPILOT_API_KEY` themselves. The key never reaches
- * the browser, which reads the server's answer from the deployment-shape projection, or only the
- * off switch on a document without one.
+ * the browser, which reads the server's answer from the deployment-shape projection. A document
+ * without one (a bare 404 or `global-error` shell) shows Chat only on a Sim Cloud hostname.
  *
  * Read at module scope or inline during render only. Resolving it through
  * `useState`/`useEffect` would render chat surfaces before removing them.
@@ -91,7 +91,7 @@ export const isChatEnabled =
   !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED')) &&
   (typeof window === 'undefined'
     ? isHosted || Boolean(env.COPILOT_API_KEY)
-    : (readProjectedBoolean('chatEnabled') ?? true))
+    : (readProjectedBoolean('chatEnabled') ?? isSimHostedHostname(window.location.hostname)))
 
 /**
  * Forces the sidebar service-status notice into its critical preview state.

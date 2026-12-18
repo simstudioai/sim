@@ -243,8 +243,9 @@ recreating such a container.
 The generated Compose installation is suitable for local evaluation and a
 single-node deployment. Before exposing it publicly, configure at least:
 
-- a public application URL and TLS reverse proxy (with `--url`, the wizard asks
-  who can sign up and can publish Sim on loopback for a proxy on the same host)
+- a public application URL and TLS reverse proxy (with `--url`, the wizard can
+  publish Sim on loopback for a proxy on the same host)
+- who can sign up: anyone who reaches the URL can, until you set `REGISTRATION_MODE`
 - database and `.env` backups
 - durable object storage for uploaded files
 - email delivery for invitations and email-based authentication
