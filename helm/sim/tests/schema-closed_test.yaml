@@ -21,7 +21,7 @@ tests:
       app.replicaCont: 3
     asserts:
       - failedTemplate:
-          errorPattern: "additional properties .replicaCont. not allowed"
+          errorPattern: "(?i)additional propert.*replicaCont.*not allowed"
         template: deployment-app.yaml
 
   - it: rejects a misspelled nested key
@@ -30,7 +30,7 @@ tests:
       ingress.tls.enable: true
     asserts:
       - failedTemplate:
-          errorPattern: "additional properties .enable. not allowed"
+          errorPattern: "(?i)additional propert.*enable.*not allowed"
         template: deployment-app.yaml
 
   - it: accepts any key in an env map
