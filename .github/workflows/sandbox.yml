@@ -1091,7 +1091,7 @@ jobs:
       - name: Generate app secrets
         run: |
           set -euo pipefail
-          for name in AUTH ENCRYPTION INTERNAL CRON DB; do
+          for name in AUTH ENCRYPTION API_ENCRYPTION INTERNAL CRON DB; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::${value}"
             echo "E2E_${name}_SECRET=${value}" >> "$GITHUB_ENV"
@@ -1109,6 +1109,7 @@ jobs:
             --values .github/sandbox-kubernetes-e2e/app-values.yaml \
             --set "app.env.BETTER_AUTH_SECRET=${E2E_AUTH_SECRET}" \
             --set "app.env.ENCRYPTION_KEY=${E2E_ENCRYPTION_SECRET}" \
+            --set "app.env.API_ENCRYPTION_KEY=${E2E_API_ENCRYPTION_SECRET}" \
             --set "app.env.INTERNAL_API_SECRET=${E2E_INTERNAL_SECRET}" \
             --set "app.env.CRON_SECRET=${E2E_CRON_SECRET}" \
             --set "postgresql.auth.password=${E2E_DB_SECRET}" \
