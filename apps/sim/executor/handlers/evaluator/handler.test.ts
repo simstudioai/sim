@@ -74,6 +74,13 @@ function providerRequestBody(index = 0): ProviderRequest & { provider: string } 
   return { provider, ...request }
 }
 
+/** What a test reads back from an evaluation. */
+interface EvaluatorOutput {
+  [output: string]: unknown
+  passed: boolean
+  results: Record<string, Record<string, unknown>>
+}
+
 function providerRuntimeRegistry(index = 0): ResolvedSecretTraceRegistry | undefined {
   return mockExecuteProviderRequest.mock.calls[index][2]?.resolvedSecretTraceRegistry
 }
@@ -518,5 +525,302 @@ describe('EvaluatorBlockHandler', () => {
     const result = await handler.execute(mockContext, mockBlock, inputs)
 
     expect((result as any).score).toBe(0)
+  })
+
+  describe('typed metrics', () => {
+    const typedMetrics = [
+      {
+        name: 'Accuracy',
+        description: 'Are the claims supported?',
+        type: 'score',
+        levels: ['Wrong', 'Partly right', 'Right'],
+        minScore: 2,
+      },
+      { name: 'safe', description: 'Is it safe to publish?', type: 'passfail' },
+      {
+        name: 'tone',
+        description: 'Overall tone',
+        type: 'label',
+        labels: ['friendly', 'neutral', 'hostile'],
+        passLabels: ['friendly', 'neutral'],
+      },
+    ]
+
+    function reply(content: unknown) {
+      mockExecuteProviderRequest.mockResolvedValueOnce({
+        content: JSON.stringify(content),
+        model: 'gpt-4o',
+        tokens: { input: 10, output: 5, total: 15 },
+        cost: 0,
+      })
+    }
+
+    function evaluate(inputs: Record<string, unknown>) {
+      return handler.execute(mockContext, mockBlock, {
+        content: 'The launch is on Friday.',
+        model: 'gpt-4o',
+        apiKey: 'test-api-key',
+        ...inputs,
+      }) as Promise<EvaluatorOutput>
+    }
+
+    it('reports each metric, whether it passed, and whether every rule passed', async () => {
+      reply({ accuracy: 3, safe: true, tone: 'hostile' })
+
+      const result = await evaluate({ metrics: typedMetrics })
+
+      expect(result).toMatchObject({
+        accuracy: 3,
+        safe: 1,
+        tone: 'hostile',
+        passed: false,
+        results: {
+          accuracy: { score: 3, passed: true },
+          safe: { score: 1, passed: true },
+          tone: { label: 'hostile', passed: false },
+        },
+      })
+    })
+
+    it('passes a metric with no passing rule without reporting a pass of its own', async () => {
+      reply({ accuracy: 1 })
+
+      const result = await evaluate({
+        metrics: [{ ...typedMetrics[0], minScore: undefined }],
+      })
+
+      expect(result.passed).toBe(true)
+      expect(result.results.accuracy).toEqual({ score: 1 })
+    })
+
+    it.each([
+      ['a score outside the levels', { accuracy: 4, safe: true, tone: 'friendly' }, 'Accuracy'],
+      ['a fractional score', { accuracy: 2.5, safe: true, tone: 'friendly' }, 'Accuracy'],
+      ['a missing pass/fail answer', { accuracy: 2, tone: 'friendly' }, 'safe'],
+      ['a label that is not listed', { accuracy: 2, safe: true, tone: 'angry' }, 'tone'],
+      ['an unreadable reply', 'I cannot evaluate this', 'Accuracy'],
+    ])('fails the block on %s instead of scoring 0', async (_case, answer, metric) => {
+      if (typeof answer === 'string') {
+        mockExecuteProviderRequest.mockResolvedValueOnce({ content: answer, model: 'gpt-4o' })
+      } else {
+        reply(answer)
+      }
+
+      await expect(evaluate({ metrics: typedMetrics })).rejects.toThrow(
+        `gave no valid answer for metric "${metric}"`
+      )
+    })
+
+    it.each([
+      ['an Evaluator output name', [{ ...typedMetrics[1], name: 'Cost' }], 'Evaluator output'],
+      [
+        'the name of another metric in another case',
+        [typedMetrics[1], { ...typedMetrics[1], name: 'SAFE' }],
+        'Another metric is already named',
+      ],
+      [
+        'a passing level past the last level',
+        [{ ...typedMetrics[0], minScore: 4 }],
+        'passing level',
+      ],
+    ])(
+      'refuses a typed metric with %s before calling the model',
+      async (_case, metrics, message) => {
+        await expect(evaluate({ metrics })).rejects.toThrow(message)
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      }
+    )
+
+    it('asks for a reason per metric when Reasons is on and returns it with the result', async () => {
+      reply({
+        accuracy: { value: 2, reason: 'One claim is unsupported.' },
+        legacy: { value: 7, reason: 'Mostly clear.' },
+      })
+
+      const result = await evaluate({
+        reasons: true,
+        reference: 'The launch is on Thursday.',
+        metrics: [typedMetrics[0], { name: 'legacy', description: '', range: { min: 0, max: 10 } }],
+      })
+
+      const request = providerRequestBody()
+      expect(request.systemPrompt).toContain('The launch is on Thursday.')
+      expect(request.responseFormat?.schema.properties.accuracy).toEqual({
+        type: 'object',
+        properties: {
+          value: { type: 'integer', enum: [1, 2, 3] },
+          reason: { type: 'string' },
+        },
+        required: ['value', 'reason'],
+        additionalProperties: false,
+      })
+      expect(result.results).toEqual({
+        accuracy: { score: 2, passed: true, reason: 'One claim is unsupported.' },
+        legacy: { score: 7, reason: 'Mostly clear.' },
+      })
+      expect(result.legacy).toBe(7)
+    })
+  })
+
+  describe('decision models', () => {
+    function answer(answers: Record<string, unknown>) {
+      mockExecuteProviderRequest.mockResolvedValueOnce({
+        content: JSON.stringify(answers),
+        answers,
+        model: 'gemini-decision-2',
+        tokens: { input: 10, output: 0, total: 10 },
+        cost: 0,
+      })
+    }
+
+    function evaluate(metrics: unknown[], extra: Record<string, unknown> = {}) {
+      return handler.execute(mockContext, mockBlock, {
+        content: { claim: 'Delivered on time' },
+        model: 'gemini-decision-2',
+        apiKey: 'test-api-key',
+        metrics,
+        ...extra,
+      }) as Promise<EvaluatorOutput>
+    }
+
+    it('asks each metric as a typed question and maps the answers back', async () => {
+      answer({
+        metric_1: {
+          type: 'score',
+          score: 1.5,
+          legend: { '0': 'Wrong', '1': 'Partly right', '2': 'Right' },
+          probabilities: { '0': 0.1, '1': 0.3, '2': 0.6 },
+          confidence: 0.7,
+        },
+        metric_2: { type: 'noul', noul: 0.4 },
+        metric_3: {
+          type: 'choice',
+          choice: 'neutral',
+          probabilities: { friendly: 0.2, neutral: 0.8 },
+          confidence: 0.8,
+        },
+        metric_4: {
+          type: 'score',
+          score: 3,
+          legend: {},
+          probabilities: { '0': 0, '3': 1 },
+          confidence: 1,
+        },
+        metric_5: { type: 'noul', noul: 0.9 },
+      })
+
+      const result = await evaluate(
+        [
+          {
+            name: 'accuracy',
+            description: 'Supported?',
+            type: 'score',
+            levels: ['Wrong', 'Partly right', 'Right'],
+            minScore: 2,
+          },
+          { name: 'safe', description: 'Safe to publish?', type: 'passfail' },
+          {
+            name: 'tone',
+            description: 'Tone',
+            type: 'label',
+            labels: ['friendly', 'neutral'],
+            passLabels: ['friendly'],
+          },
+          { name: 'stars', description: 'Rating', range: { min: 1, max: 5 } },
+          { name: 'clear', description: 'Clear?', range: { min: 0, max: 1 } },
+        ],
+        { reasons: true, reference: 'On time' }
+      )
+
+      const request = providerRequestBody()
+      expect(request.systemPrompt).toBeUndefined()
+      expect(request.evaluation).toEqual({
+        state: { content: { claim: 'Delivered on time' }, reference: 'On time' },
+        questions: {
+          metric_1: {
+            type: 'score',
+            instructions: 'Supported?',
+            criteria: ['Wrong', 'Partly right', 'Right'],
+          },
+          metric_2: { type: 'noul', instructions: 'Safe to publish?' },
+          metric_3: {
+            type: 'choice',
+            instructions: 'Tone',
+            criteria: { friendly: null, neutral: null },
+          },
+          metric_4: {
+            type: 'score',
+            instructions: 'Rating\nRate from 1 (lowest) to 5 (highest).',
+            criteria: ['1', '2', '3', '4', '5'],
+          },
+          metric_5: { type: 'noul', instructions: 'Clear?' },
+        },
+      })
+      expect(result).toMatchObject({
+        accuracy: 2.5,
+        safe: 0.4,
+        tone: 'neutral',
+        stars: 4,
+        clear: 0.9,
+        passed: false,
+        results: {
+          accuracy: {
+            score: 2.5,
+            passed: true,
+            confidence: 0.7,
+            probabilities: { '1': 0.1, '2': 0.3, '3': 0.6 },
+          },
+          safe: { score: 0.4, passed: false },
+          tone: { label: 'neutral', passed: false, confidence: 0.8 },
+          stars: { score: 4, probabilities: { '1': 0, '4': 1 } },
+          clear: { score: 0.9 },
+        },
+      })
+      expect(result.results.safe).not.toHaveProperty('reason')
+    })
+
+    it.each([
+      ['the top level, most likely but not certain', 4, { '2': 0.05, '3': 0.95 }, 3.95],
+      ['a level more likely than the ones below it', 3, { '1': 0.4, '2': 0.6 }, 2.6],
+    ])(
+      'passes %s even though the expected level is lower',
+      async (_case, minScore, probabilities, score) => {
+        answer({
+          metric_1: { type: 'score', score: score - 1, legend: {}, probabilities, confidence: 0.9 },
+        })
+
+        const result = await evaluate([
+          {
+            name: 'quality',
+            description: 'Quality',
+            type: 'score',
+            levels: ['Poor', 'Fair', 'Good', 'Excellent'],
+            minScore,
+          },
+        ])
+
+        expect(result.results.quality).toMatchObject({ score, passed: true })
+        expect(result.passed).toBe(true)
+      }
+    )
+
+    it.each([
+      ['0–100', { min: 0, max: 100 }],
+      ['0–10, eleven levels', { min: 0, max: 10 }],
+      ['fractional bounds', { min: 0.5, max: 3.5 }],
+    ])('refuses a range metric of %s it cannot ask cleanly', async (_case, range) => {
+      await expect(evaluate([{ name: 'quality', description: 'Quality', range }])).rejects.toThrow(
+        'Metric "quality" has a range a decision model cannot score; give it a type'
+      )
+      expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+    })
+
+    it('fails when the model declines a metric', async () => {
+      answer({ metric_1: { type: 'refusal' } })
+
+      await expect(
+        evaluate([{ name: 'safe', description: 'Safe?', type: 'passfail' }])
+      ).rejects.toThrow('gemini-decision-2 declined to answer metric "safe"')
+    })
   })
 })

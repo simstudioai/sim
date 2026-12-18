@@ -34,6 +34,7 @@ import {
   type SelectorReference,
   validateSelectorIds,
 } from '@/lib/workflows/editing/selector-validator'
+import { findMetricProblems } from '@/lib/workflows/evaluator-metrics'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getSkillById } from '@/lib/workflows/skills/operations'
 import {
@@ -875,6 +876,25 @@ export function validateValueForSubBlockType(
       }
 
       return { valid: true, value }
+    }
+
+    case 'eval-input': {
+      const metrics = parseArrayInput(value)
+      if (!Array.isArray(metrics)) return { valid: true, value }
+      const problems = findMetricProblems(metrics).map(
+        ({ index, message }) => `metrics[${index}]: ${message}`
+      )
+      if (problems.length === 0) return { valid: true, value }
+      return {
+        valid: false,
+        error: {
+          blockId,
+          blockType,
+          field: fieldName,
+          value,
+          error: `${problems.join('; ')}. Read blocks get evaluator for the metrics valueSchema.`,
+        },
+      }
     }
 
     case 'condition-input': {

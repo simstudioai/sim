@@ -1224,7 +1224,7 @@ export const EVALUATOR_GATE_WORKFLOW: PreviewWorkflow = {
       position: { x: 640, y: 0 },
       rows: [],
       branches: [
-        { id: 'condition-if', label: 'If', value: '<evaluator.accuracy> >= 4' },
+        { id: 'condition-if', label: 'If', value: '<evaluator.passed>' },
         { id: 'condition-else', label: 'else' },
       ],
     },

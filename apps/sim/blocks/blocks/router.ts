@@ -4,9 +4,9 @@ import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
 import { AuthMode, type BlockConfig } from '@/blocks/types'
 import {
   BEDROCK_SAVED_CREDENTIAL_INPUTS,
+  getDecisionModelOptions,
   getModelOptionsWithAuto,
   getProviderCredentialSubBlocks,
-  getRouterModelOptions,
   PROVIDER_CREDENTIAL_INPUTS,
   resolveModelProviderId,
 } from '@/blocks/utils'
@@ -254,7 +254,7 @@ export const RouterV2Block: BlockConfig = {
       placeholder: 'Type or select a model...',
       required: true,
       defaultValue: DEFAULT_BLOCK_MODEL,
-      options: getRouterModelOptions,
+      options: getDecisionModelOptions,
     },
     ...getProviderCredentialSubBlocks({ bedrockSavedCredential: true }),
     {

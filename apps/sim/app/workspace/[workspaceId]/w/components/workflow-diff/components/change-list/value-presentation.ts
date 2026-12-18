@@ -242,7 +242,10 @@ const PRESENTATIONS = {
   'eval-input': structured((value) =>
     projectRows(value, [
       ['name', 'Metric'],
+      ['type', 'Type'],
       ['description', 'Description'],
+      ['levels', 'Levels'],
+      ['labels', 'Labels'],
       ['range', 'Range'],
     ])
   ),

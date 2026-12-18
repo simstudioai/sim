@@ -137,6 +137,11 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
   google_ads: [{ from: 'developerToken', to: '_removed_developerToken' }],
   /** Google shut down the Deep Research agent, the only model that read a previous interaction. */
   agent: [{ from: 'previousInteractionId', to: '_removed_previousInteractionId' }],
+  /** Hidden fields the handler never read: it builds its own prompt and fixes the temperature. */
+  evaluator: [
+    { from: 'systemPrompt', to: '_removed_systemPrompt' },
+    { from: 'temperature', to: '_removed_temperature' },
+  ],
   /** Help Scout triggers now register their own webhook and generate its signing secret. */
   helpscout: [{ from: 'webhookSecret', to: '_removed_webhookSecret' }],
   instagram: [{ from: 'metrics', to: 'insightMetrics' }],

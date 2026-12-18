@@ -24,6 +24,7 @@ import { createModelAccessGate } from '@/lib/permission-groups/model-access'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { getBlockOutputs } from '@/lib/workflows/blocks/outputs'
+import { evaluatorMetricsValueSchema } from '@/lib/workflows/evaluator-metrics'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getBlock } from '@/blocks'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
@@ -40,6 +41,9 @@ export interface CurationViewer {
 const { $schema: _inputFormatVersion, ...inputFormatSchema } =
   z.toJSONSchema(inputFormatValueSchema)
 const { $schema: _questionsVersion, ...evaluationQuestionsSchema } = z.toJSONSchema(questionsSchema)
+const { $schema: _metricsVersion, ...evaluatorMetricsSchema } = z.toJSONSchema(
+  evaluatorMetricsValueSchema
+)
 
 const outputConditionSchema = mothershipBlockDetailSchema.shape.outputs.valueType.shape.condition
 
@@ -139,6 +143,7 @@ function withViewerModelDefault(
 function valueSchemaFor(field: V2BlockDetail['inputSchema'][number]) {
   if (field.type === 'input-format') return inputFormatSchema
   if (field.id === EVALUATION_QUESTIONS_FIELD) return evaluationQuestionsSchema
+  if (field.type === 'eval-input') return evaluatorMetricsSchema
   return undefined
 }
 
