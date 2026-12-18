@@ -926,9 +926,8 @@ describe('RouterBlockHandler V2', () => {
         })
         expect(JSON.stringify(hydrate.mock.calls)).not.toContain('claim-4471')
         expect(JSON.stringify(providerRequestBody().evaluation)).not.toContain('claim-4471')
-        expect(providerRequestBody().evaluation.files[0]).toMatchObject({
-          name: '{{PHOTO_NAME}}',
-          type: 'image/png',
+        expect(providerRequestBody().evaluation).toMatchObject({
+          files: [{ name: '{{PHOTO_NAME}}.png', type: 'image/png' }],
         })
       })
 

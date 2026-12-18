@@ -476,13 +476,13 @@ describe('AgentBlockHandler', () => {
           files: [{ ...receipt, name: 'q4-report.pdf', type: 'text/x-pdflibjs' }],
         })
         expect(read.mock.calls[0][0]).toEqual([
-          expect.objectContaining({ name: '{{REPORT_NAME}}', type: 'text/x-pdflibjs' }),
+          expect.objectContaining({ name: '{{REPORT_NAME}}.pdf', type: 'text/x-pdflibjs' }),
         ])
         expect(JSON.stringify(read.mock.calls)).not.toContain('q4-report')
         const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
         expect(JSON.stringify(evaluation)).not.toContain('q4-report')
         expect(evaluation.files[0]).toMatchObject({
-          name: '{{REPORT_NAME}}',
+          name: '{{REPORT_NAME}}.pdf',
           type: 'application/pdf',
         })
       })

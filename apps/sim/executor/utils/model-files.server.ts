@@ -4,6 +4,7 @@ import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
 import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
+  getFileExtension,
   processFilesToUserFiles,
   type RawFileInput,
   tryInferContextFromKey,
@@ -78,6 +79,22 @@ export async function hydrateFilesForModel(
 }
 
 /**
+ * The name a decision file is read, reported and sent under: its placeholder when a secret
+ * resolved into the name, keeping the real extension, since storage renders a generated document
+ * by its extension. The extension alone says no more than the file's type does.
+ */
+function placeholderName(realName: unknown, projectedEntry: unknown): string | undefined {
+  const real = typeof realName === 'string' ? realName : undefined
+  if (!isPlainRecord(projectedEntry) || typeof projectedEntry.name !== 'string') return real
+  const placeholder = projectedEntry.name
+  if (real === undefined || placeholder === real) return placeholder
+  const extension = getFileExtension(real)
+  return extension && getFileExtension(placeholder) !== extension
+    ? `${placeholder}.${extension}`
+    : placeholder
+}
+
+/**
  * Reads a decision model's Files input into files carrying their bytes. Bytes always come from
  * Sim storage, read as the run may read them: inline `base64` on the input is dropped. Fails,
  * rather than leaving a file out, when one cannot be read or verified, because an answer about
@@ -111,15 +128,15 @@ export async function prepareEvaluationFiles(
     if (!isPlainRecord(entry)) {
       throw new NonRetryableExecutionError('Files must be file objects from an upload or a block')
     }
-    const placeholder: unknown = projected[index]
-    const name =
-      isPlainRecord(placeholder) && typeof placeholder.name === 'string'
-        ? placeholder.name
-        : entry.name
-    const [file] = processFilesToUserFiles([{ ...entry, name }], requestId, logger)
+    const name = placeholderName(entry.name, projected[index])
+    const [file] = processFilesToUserFiles(
+      [{ ...entry, ...(name === undefined ? {} : { name }) }],
+      requestId,
+      logger
+    )
     if (!file) {
       throw new NonRetryableExecutionError(
-        `File "${typeof name === 'string' ? name : 'a file'}" is not stored in Sim, so a decision model cannot read it`
+        `File "${name ?? 'a file'}" is not stored in Sim, so a decision model cannot read it`
       )
     }
     const type = inferAttachmentMimeType({
