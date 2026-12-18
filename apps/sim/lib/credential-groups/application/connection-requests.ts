@@ -161,32 +161,34 @@ export const getOrganizationAccountConnectionStatus = defineAuthorizedWorkspaceU
       requireWorkspacePolicy(context),
       input.providerId
     )
-    return connectionStatusFor(context, options, { ...input, email })
+    return connectionStatusFor(context, options, { ...input, email }, email)
   },
 })
 
 /**
- * `linkEmail` is who the connect page will accept; it defaults to the looked-up address and differs
- * only for someone who changed their Sim email after enrolling, since the page checks the current one.
+ * The person's status, read from the enrollment at `enrolledEmail` (none: not connected), with a
+ * connect link for `input.email`, the address the connect page checks the viewer against.
  */
 async function connectionStatusFor(
   context: OrganizationAccountsWorkspaceContext,
   options: { id: string }[],
   input: OrganizationAccountConnectionInput,
-  linkEmail = input.email
+  enrolledEmail: string | null
 ): Promise<OrganizationAccountConnectionStatusResult> {
-  const { status, credentialId } = await loadOrganizationAccountConnectionStatus({
-    organizationId: context.organizationId,
-    credentialGroupId: context.credentialGroupId,
-    credentialGroupOptionIds: options.map((option) => option.id),
-    email: input.email,
-    providerId: input.providerId,
-  })
+  const { status, credentialId } = enrolledEmail
+    ? await loadOrganizationAccountConnectionStatus({
+        organizationId: context.organizationId,
+        credentialGroupId: context.credentialGroupId,
+        credentialGroupOptionIds: options.map((option) => option.id),
+        email: enrolledEmail,
+        providerId: input.providerId,
+      })
+    : { status: 'not_connected' as const, credentialId: null }
   return {
     status,
     connected: status === 'connected',
     credentialId,
-    connectUrl: personConnectUrl(context, linkEmail, input),
+    connectUrl: personConnectUrl(context, input.email, input),
   }
 }
 
@@ -209,14 +211,13 @@ async function requireAskerEnrollment(
 ): Promise<CredentialGroupEnrollmentAccess | null> {
   const subject = requireCredentialGroupWorkflowActor(principal)
   if (!subject) throw new OrchestrationError('forbidden', NO_ASKER_MESSAGE)
+  if (subject.kind === 'sim_user' && subject.userId !== askerUserId)
+    throw new OrchestrationError('forbidden', ASKER_MISMATCH)
   const own = await loadCredentialGroupEnrollmentAccessForSubject(credentialGroupId, {
     kind: 'sim_user',
     userId: askerUserId,
   })
-  if (subject.kind === 'sim_user') {
-    if (subject.userId !== askerUserId) throw new OrchestrationError('forbidden', ASKER_MISMATCH)
-    return own
-  }
+  if (subject.kind === 'sim_user') return own
   const bySender = await loadCredentialGroupEnrollmentAccessForSubject(credentialGroupId, subject)
   if (!own || bySender?.enrollmentId !== own.enrollmentId)
     throw new OrchestrationError('forbidden', ASKER_MISMATCH)
@@ -264,14 +265,7 @@ export const getAskerAccountConnectionStatus = defineAuthorizedWorkspaceUseCase(
       input.askerUserId
     )
     const email = await requireVerifiedEmail(input.askerUserId)
-    if (enrollment)
-      return connectionStatusFor(context, options, { ...input, email: enrollment.email }, email)
-    return {
-      status: 'not_connected' as const,
-      connected: false,
-      credentialId: null,
-      connectUrl: personConnectUrl(context, email, input),
-    }
+    return connectionStatusFor(context, options, { ...input, email }, enrollment?.email ?? null)
   },
 })
 
