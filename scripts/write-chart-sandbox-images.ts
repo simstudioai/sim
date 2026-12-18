@@ -74,13 +74,12 @@ function renderedPrePullImage(): string {
     'sim',
     '--show-only',
     'templates/daemonset-sandbox-prepull.yaml',
+    // The chart's CI values hold every secret it requires, so a newly required one cannot make
+    // this render (which runs only when a release publishes) fail where pull requests passed.
+    '--values',
+    resolve(CHART_DIR, 'ci/default-values.yaml'),
     '--set',
     [
-      'app.env.BETTER_AUTH_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-      `app.env.ENCRYPTION_KEY=${'0'.repeat(64)}`,
-      'app.env.INTERNAL_API_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-      'app.env.CRON_SECRET=x',
-      'postgresql.auth.password=xxxxxxxx',
       'sandbox.kubernetes.enabled=true',
       'sandbox.kubernetes.runtimeClass.preset=gvisor',
       'sandbox.kubernetes.prePull.enabled=true',
