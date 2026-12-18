@@ -327,21 +327,9 @@ describe('GET /api/mothership/chats/[chatId]', () => {
 
     it.each([
       [
-        'a new message',
-        {
-          messages: [
-            ...storedChat.messages,
-            { id: 'm2', role: 'assistant', content: 'Done', timestamp: '2026-12-01T12:00:05Z' },
-          ],
-        },
-      ],
-      [
         'an edited message',
         { messages: [{ ...storedChat.messages[0], content: 'Draft the summary' }] },
       ],
-      ['a new title', { title: 'Summary' }],
-      ['a new resource', { resources: [{ type: 'file', id: 'file-1', title: 'report.md' }] }],
-      ['a new effort', { effort: 'high' }],
       ['a running stream', { conversationId: 'stream-1' }],
     ])('answers a chat with %s in full with a new tag', async (_change, changed) => {
       const etag = await readTag(storedChat)

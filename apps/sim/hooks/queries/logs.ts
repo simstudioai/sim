@@ -29,6 +29,7 @@ import { cancelWorkflowExecutionContract } from '@/lib/api/contracts/workflows'
 import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/filters'
 import { parseQuery, queryToApiParams } from '@/lib/logs/query-parser'
 import { isLiveWorkflowExecutionStatus } from '@/lib/logs/types'
+import { prefetchQueryOnIntent } from '@/hooks/queries/utils/prefetch-query-on-intent'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
 export type { DashboardStatsResponse, WorkflowStats }
@@ -343,6 +344,7 @@ export function useNewLogCount(
 
 interface UseLogDetailOptions {
   enabled?: boolean
+  staleTime?: number
   refetchInterval?:
     | number
     | false
@@ -360,13 +362,12 @@ export function useLogDetail(
       fetchLogDetail(logId as string, workspaceId as string, signal, 'outline'),
     enabled: Boolean(logId) && Boolean(workspaceId) && (options?.enabled ?? true),
     refetchInterval: options?.refetchInterval ?? false,
-    staleTime: LOG_DETAIL_STALE_TIME,
+    staleTime: options?.staleTime ?? LOG_DETAIL_STALE_TIME,
     retry: (failureCount, err) =>
       !(isApiClientError(err) && err.status === 404) && failureCount < 3,
   })
 }
 
-/** How often an open run's detail is read again while it is still running. */
 const ACTIVE_RUN_DETAIL_REFRESH_MS = 3_000
 
 /** Reads a log's detail again every few seconds while the read itself says the run is live. */
@@ -389,33 +390,66 @@ export function useFullLogDetail(
     queryFn: ({ signal }) => fetchLogDetail(logId as string, workspaceId as string, signal),
     enabled: Boolean(logId) && Boolean(workspaceId) && (options?.enabled ?? true),
     refetchInterval: options?.refetchInterval ?? false,
-    staleTime: LOG_DETAIL_STALE_TIME,
+    staleTime: options?.staleTime ?? LOG_DETAIL_STALE_TIME,
+    // Opening a view that shows the content again tries a failed read again.
+    retryOnMount: true,
   })
 }
 
 /**
- * A log's trace spans with their content, for a view that shows it. A detail read as an outline
- * (`traceSpanContentOmitted`) has the spans without content, so the full detail is read here,
- * only while `enabled`, and again while the run is still running; until it arrives, or if it
- * fails, the outline is returned so the tree still shows. Any other detail already holds the
- * content and is returned as is.
+ * The logs panel's detail: the outline while the panel shows no trace span content, and the full
+ * detail while it does (`showsTraceContent`). Only the read in use is enabled, so a running run is
+ * polled by one request at a time. The panel shows whichever read is newer, and a read taking
+ * over from a newer one reads again rather than step back to its own older copy.
+ */
+export function useLogPanelDetail(
+  logId: string | undefined,
+  workspaceId: string | undefined,
+  options: { enabled: boolean; showsTraceContent: boolean }
+): { data: WorkflowLogDetail | undefined; refetch: () => Promise<unknown> } {
+  const queryClient = useQueryClient()
+  const outlineReadAt =
+    queryClient.getQueryState(logKeys.detail(workspaceId, logId))?.dataUpdatedAt ?? 0
+  const fullReadAt =
+    queryClient.getQueryState(logKeys.fullDetail(workspaceId, logId))?.dataUpdatedAt ?? 0
+  const outline = useLogDetail(logId, workspaceId, {
+    enabled: options.enabled && !options.showsTraceContent,
+    refetchInterval: refetchWhileRunning,
+    ...(fullReadAt > outlineReadAt ? { staleTime: 0 } : {}),
+  })
+  const full = useFullLogDetail(logId, workspaceId, {
+    enabled: options.enabled && options.showsTraceContent,
+    refetchInterval: refetchWhileRunning,
+    ...(outlineReadAt > fullReadAt ? { staleTime: 0 } : {}),
+  })
+  const active = options.showsTraceContent ? full : outline
+  const newest = full.dataUpdatedAt > outline.dataUpdatedAt ? full : outline
+  return { data: newest.data ?? active.data, refetch: active.refetch }
+}
+
+export type LogTraceSpansState =
+  | { status: 'ready'; traceSpans: WorkflowLogTraceSpans | undefined }
+  | { status: 'loading' }
+  | { status: 'error'; retry: () => void }
+
+/**
+ * A log's trace spans with their content, for a view that shows it (`enabled`). A detail read as
+ * an outline (`traceSpanContentOmitted`) has the spans without content, so the full detail is read
+ * here, and the view shows it loading or failed until then rather than spans that look empty.
+ * Any other detail already holds the content and is returned as is. Never polls: the view that
+ * owns the log keeps it current.
  */
 export function useLogTraceSpans(
   log: Pick<WorkflowLogRow, 'id' | 'executionData'> | null | undefined,
   workspaceId: string | undefined,
   enabled: boolean
-): { traceSpans: WorkflowLogTraceSpans | undefined; isLoading: boolean } {
-  const outline = log?.executionData?.traceSpans
+): LogTraceSpansState {
   const contentOmitted = log?.executionData?.traceSpanContentOmitted === true
-  const query = useFullLogDetail(log?.id, workspaceId, {
-    enabled: enabled && contentOmitted,
-    refetchInterval: refetchWhileRunning,
-  })
-  if (!contentOmitted) return { traceSpans: outline, isLoading: false }
-  return {
-    traceSpans: query.data?.executionData?.traceSpans ?? outline,
-    isLoading: enabled && query.isPending,
-  }
+  const query = useFullLogDetail(log?.id, workspaceId, { enabled: enabled && contentOmitted })
+  if (!contentOmitted) return { status: 'ready', traceSpans: log?.executionData?.traceSpans }
+  if (query.data) return { status: 'ready', traceSpans: query.data.executionData?.traceSpans }
+  if (query.isError) return { status: 'error', retry: () => void query.refetch() }
+  return { status: 'loading' }
 }
 
 type WorkflowLogTraceSpans = NonNullable<WorkflowLogDetail['executionData']>['traceSpans']
@@ -515,7 +549,7 @@ async function pollForTerminalExecution(params: {
 }
 
 export function prefetchLogDetail(queryClient: QueryClient, logId: string, workspaceId: string) {
-  queryClient.prefetchQuery({
+  prefetchQueryOnIntent(queryClient, {
     queryKey: logKeys.detail(workspaceId, logId),
     queryFn: ({ signal }) => fetchLogDetail(logId, workspaceId, signal, 'outline'),
     staleTime: LOG_DETAIL_STALE_TIME,
@@ -627,20 +661,17 @@ export function useCancelExecution(workspaceId: string) {
         }
       })
 
-      let previousDetail: WorkflowLogDetail | undefined
-      if (affectedLogId) {
-        previousDetail = queryClient.getQueryData<WorkflowLogDetail>(
-          logKeys.detail(workspaceId, affectedLogId)
-        )
-        if (previousDetail) {
-          queryClient.setQueryData<WorkflowLogDetail>(logKeys.detail(workspaceId, affectedLogId), {
-            ...previousDetail,
-            status: 'cancelling',
+      /** The outline and the full read of the run's detail, each restored on its own. */
+      const previousDetails = affectedLogId
+        ? queryClient.getQueriesData<WorkflowLogDetail>({
+            queryKey: logKeys.detail(workspaceId, affectedLogId),
           })
-        }
+        : []
+      for (const [queryKey, detail] of previousDetails) {
+        if (detail) queryClient.setQueryData(queryKey, { ...detail, status: 'cancelling' })
       }
 
-      return { previousQueries, affectedLogId, previousDetail }
+      return { previousQueries, previousDetails }
     },
     onError: (_err, { executionId }, context) => {
       for (const [queryKey, data] of context?.previousQueries ?? []) {
@@ -661,10 +692,10 @@ export function useCancelExecution(workspaceId: string) {
           }
         })
       }
-      if (context?.affectedLogId && context.previousDetail !== undefined) {
-        queryClient.setQueryData<WorkflowLogDetail>(
-          logKeys.detail(workspaceId, context.affectedLogId),
-          (current) => (current?.status === 'cancelling' ? context.previousDetail : current)
+      for (const [queryKey, previousDetail] of context?.previousDetails ?? []) {
+        if (!previousDetail) continue
+        queryClient.setQueryData<WorkflowLogDetail>(queryKey, (current) =>
+          current?.status === 'cancelling' ? previousDetail : current
         )
       }
     },

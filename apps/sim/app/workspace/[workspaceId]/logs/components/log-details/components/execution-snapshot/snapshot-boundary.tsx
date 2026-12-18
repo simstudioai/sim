@@ -52,6 +52,14 @@ export function SnapshotModalFallback({ isOpen, onClose }: SnapshotModalFallback
 }
 
 /**
+ * Hands a failed read the snapshot depends on to the {@link SnapshotBoundary} above it, which
+ * closes the open snapshot with the same toast as any other snapshot load failure.
+ */
+export function SnapshotLoadFailure(): never {
+  throw new Error('Run snapshot data failed to load')
+}
+
+/**
  * Error boundary for the lazily loaded execution snapshot.
  *
  * `Suspense` handles the pending state of the lazy import but not its

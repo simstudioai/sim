@@ -66,6 +66,7 @@ import {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   SnapshotBoundary,
+  SnapshotLoadFailure,
   SnapshotModalFallback,
 } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/snapshot-boundary'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
@@ -91,7 +92,7 @@ import {
   useDashboardStats,
   useFullLogDetail,
   useLogByExecutionId,
-  useLogDetail,
+  useLogPanelDetail,
   useLogSnapshotUpdates,
   useLogsSnapshot,
   useNewLogCount,
@@ -138,7 +139,10 @@ const LIVE_REFRESH_INTERVAL_MS = 10_000 as const
  * through rows reads only the row the user stops on.
  */
 const STEPPED_DETAIL_SETTLE_MS = 250
-/** How long the pointer rests on a row before its detail is prefetched, so a sweep reads none. */
+/**
+ * How long after the pointer enters a row its detail is prefetched; a sweep across rows reads only
+ * the last row it entered.
+ */
 const HOVER_PREFETCH_DWELL_MS = 150
 
 const LOG_COLUMNS: ResourceColumn[] = [
@@ -288,7 +292,7 @@ export default function Logs() {
    * orchestrator must clear it when the panel closes so a lingering `?tab=trace`
    * never carries over to the next log opened from the list.
    */
-  const [, setLogDetailsTab] = useQueryState(logDetailsTabParam.key, {
+  const [logDetailsTab, setLogDetailsTab] = useQueryState(logDetailsTabParam.key, {
     ...logDetailsTabParam.parser,
     ...logDetailsTabUrlKeys,
   })
@@ -338,9 +342,12 @@ export default function Logs() {
 
   const queryClient = useQueryClient()
 
-  const selectedDetailQuery = useLogDetail(selectedLogId ?? undefined, workspaceId, {
+  const [isExecutionSnapshotOpen, setIsExecutionSnapshotOpen] = useState(false)
+  const selectedDetailQuery = useLogPanelDetail(selectedLogId ?? undefined, workspaceId, {
     enabled: isSidebarOpen && (!isStepping || settledLogId === selectedLogId),
-    refetchInterval: refetchWhileRunning,
+    showsTraceContent:
+      isCapabilityAllowed('logs.trace_spans') &&
+      (logDetailsTab === 'trace' || isExecutionSnapshotOpen),
   })
 
   const previewDetailQuery = useFullLogDetail(previewLogId ?? undefined, workspaceId, {
@@ -534,8 +541,8 @@ export default function Logs() {
   }, [writeExecutionId])
 
   /**
-   * Strip the `tab` param whenever the detail panel transitions from open to
-   * closed — by the X button, toggling the same row, or the keyboard — so
+   * Strip the `tab` param and close the run snapshot whenever the detail panel transitions from
+   * open to closed — by the X button, toggling the same row, or the keyboard — so
    * reopening another log starts on overview rather than inheriting the closed
    * log's tab. Guarded on a prior-open ref so an initial deep-linked `?tab=` is
    * preserved (the panel isn't open yet on first mount).
@@ -547,6 +554,7 @@ export default function Logs() {
     } else if (wasSidebarOpenRef.current) {
       wasSidebarOpenRef.current = false
       setLogDetailsTab(null)
+      setIsExecutionSnapshotOpen(false)
     }
   }, [isSidebarOpen, setLogDetailsTab])
 
@@ -852,6 +860,8 @@ export default function Logs() {
       onRetryExecution={handleRetrySidebarExecution}
       isRetryPending={retryExecution.isPending}
       onActiveTabChange={handleActiveTabChange}
+      isExecutionSnapshotOpen={isExecutionSnapshotOpen}
+      onExecutionSnapshotOpenChange={setIsExecutionSnapshotOpen}
     />
   )
 
@@ -1271,20 +1281,22 @@ export default function Logs() {
         hasActiveFilters={filtersActive}
       />
 
-      {previewLogId !== null && previewDetailQuery.data?.executionId && (
-        <SnapshotBoundary
-          key={previewDetailQuery.data.executionId}
-          isOpen
-          onLoadError={handleClosePreview}
-        >
+      {previewLogId !== null && (
+        <SnapshotBoundary key={previewLogId} isOpen onLoadError={handleClosePreview}>
           <Suspense fallback={<SnapshotModalFallback isOpen onClose={handleClosePreview} />}>
-            <ExecutionSnapshot
-              executionId={previewDetailQuery.data.executionId}
-              traceSpans={previewDetailQuery.data.executionData?.traceSpans}
-              isModal
-              isOpen={previewLogId !== null}
-              onClose={handleClosePreview}
-            />
+            {previewDetailQuery.isError ? (
+              <SnapshotLoadFailure />
+            ) : previewDetailQuery.data?.executionId ? (
+              <ExecutionSnapshot
+                executionId={previewDetailQuery.data.executionId}
+                traceSpans={previewDetailQuery.data.executionData?.traceSpans}
+                isModal
+                isOpen
+                onClose={handleClosePreview}
+              />
+            ) : (
+              <SnapshotModalFallback isOpen onClose={handleClosePreview} />
+            )}
           </Suspense>
         </SnapshotBoundary>
       )}

@@ -274,7 +274,8 @@ export async function readLogDetail({
         workflowId: log.workflowId,
         executionId: log.executionId,
         userId: viewerUserId,
-      }
+      },
+      { omitTraceSpanContent: outlineTraceSpans }
     )
     const withheldPayloads = hideTraceSpans ? withheldExecutionData(materialized) : materialized
     const executionData = hideCostInfo ? withheldSpendData(withheldPayloads) : withheldPayloads
@@ -369,7 +370,8 @@ export async function readLogDetail({
       workflowId: null,
       executionId: jobLog.executionId,
       userId: viewerUserId,
-    }
+    },
+    { omitTraceSpanContent: outlineTraceSpans }
   )
   const withheldJobPayloads = hideTraceSpans
     ? withheldExecutionData(materializedJobData)
