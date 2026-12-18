@@ -53,7 +53,7 @@ An ordinary workspace group starts by governing all members of its selected work
 
 Assignment checks allow at most one all-members group per workspace and at most one explicit group per person on a shared workspace. Conflicting individual assignments are rejected; conflicting people in bulk additions are skipped. Scope changes or removing the last inheritance-mode member can also be rejected if they would create a conflict. Sim does not silently move memberships between groups.
 
-A non-default group without workspaces governs nobody until you add one. External workspace members cannot be selected as named organization members; the workspace's all-members group or organization default can still govern them.
+A non-default group without workspaces governs nobody until you add one, though its named members still receive what it grants for their own keys: [Search API](#search-api) and creating personal keys. External workspace members cannot be selected as named organization members; the workspace's all-members group or organization default can still govern them.
 
 ### Model Providers
 
@@ -106,7 +106,7 @@ Most platform restrictions refuse the protected operation at the server and leav
 | Collaboration | Member Directory | Withholds the organization roster's names and emails; organization owners and **Admins** retain access. |
 | Credentials & Access | Integrations | Prevents viewing, adding, or removing integration connections. |
 | Credentials & Access | Secrets | Prevents reading, adding, or changing workspace environment variables. |
-| Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys, and creating personal keys for the General API. People still see and delete their own. |
+| Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys, and in the organization default, creating personal keys for the General API unless a group naming the person allows it (see [Organization-level permissions](#organization-level-permissions)). People still see and delete their own. |
 | Credentials & Access | Personal API Keys | Prevents using personal API keys against the workspace. OAuth apps follow **OAuth App Access** instead, and organization Search follows [Search API](#search-api). |
 | Credentials & Access | Personal Credentials | Prevents connecting personal credentials, leaving workspace-shared credentials available. |
 | Credentials & Access | CLI Access | Prevents CLI sign-in approval and use of CLI OAuth tokens for the public API. API keys retain their separate policies. |
@@ -157,7 +157,9 @@ It replaces the **API Keys** and **Personal API Keys** checks for these keys onl
 
 **Workspace Creation**, **Member Directory**, and **Browser Telemetry** read only the organization default, because those actions have no workspace scope. Other groups show them as inactive with an **Organization** tag, and **Set shown to…** skips them. With **Member Directory** withheld, people granted access to a workspace still see each other there, but not organization owners and **Admins** who only inherit access to it. A newly created workspace uses the organization default until you add it to a workspace group.
 
-**Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: minting a personal key, sending organization invitations, approving CLI sign-in, authorizing or refreshing OAuth, and account-level billing or audit reads.
+**Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: sending organization invitations, approving CLI sign-in, authorizing or refreshing OAuth, and account-level billing or audit reads.
+
+Creating a personal key for the General API, in **Settings → Account → API keys** or with `sim login`, is allowed when the organization default allows **API Keys** or any other group the person is a member of does. To let a few people create personal keys without letting everyone, withhold **API Keys** in the default group and allow it in a group with those people as members; that group needs no workspaces. A group without named members allows it for no one, even where it governs everyone in a workspace. Each request with the key is still checked against the group of the workspace it reaches, under **Personal API Keys**.
 
 ## How enforcement applies
 

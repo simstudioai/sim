@@ -23,6 +23,7 @@ import {
   isHosted,
 } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
@@ -465,21 +466,34 @@ export async function isOrganizationPermissionRegimeActive(
 }
 
 /**
- * The organization's config, as {@link getUserPermissionConfigForOrganization} reads it, with whether
- * `userId` may use Search and the Assistant with an API key: the default group allows it, or another
- * group that names them as a member does. A group without members names no one, even in `inherit` mode.
+ * What a person may do with their own API keys, across every group that names them.
  *
- * Where permission groups govern nothing it is granted, as every rule allows; where they govern and
- * no group grants it, it is not, for admins too. Callers establish current membership first. Nothing
- * is cached, so removing a grant applies to the next request.
+ * `config` is the organization's config, as {@link getUserPermissionConfigForOrganization} reads it,
+ * and still decides everything else a personal key reaches (Knowledge Base for Search, Chat for the
+ * Assistant). The two grants read every group that applies to the person instead: the default group,
+ * which covers every member, and any other group that names them as a member. A group without members
+ * names no one, even in `inherit` mode, since a personal key belongs to no workspace.
+ *
+ * - `searchApiGranted`: some such group turns on the Search API.
+ * - `generalScopesGranted`: some such group allows API keys, so the person may create a personal
+ *   key for the General API. This only widens who may create one; each request with the key is
+ *   still checked against the group of the workspace it reaches.
+ *
+ * Where permission groups govern nothing both are granted, as every rule allows. Where they govern and
+ * no group grants Search, it is not granted, for admins too. Callers establish current membership
+ * first. Nothing is cached, so removing a grant applies to the next request.
  */
-export async function resolveSearchApiAccess(
+export async function resolvePersonalKeyAccess(
   userId: string,
   organizationId: string,
   executor?: DbOrTx
-): Promise<{ config: PermissionGroupConfig | null; granted: boolean }> {
+): Promise<{
+  config: PermissionGroupConfig | null
+  searchApiGranted: boolean
+  generalScopesGranted: boolean
+}> {
   if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
-    return { config: mergeEnvAllowlist(null), granted: true }
+    return { config: mergeEnvAllowlist(null), searchApiGranted: true, generalScopesGranted: true }
   }
   const rows = await (executor ?? db)
     .select({ isDefault: permissionGroup.isDefault, config: permissionGroup.config })
@@ -501,9 +515,12 @@ export async function resolveSearchApiAccess(
     isDefault,
     config: parsePermissionGroupConfig(config),
   }))
+  const defaultConfig = groups.find(({ isDefault }) => isDefault)?.config ?? null
   return {
-    config: mergeEnvAllowlist(groups.find(({ isDefault }) => isDefault)?.config ?? null),
-    granted: groups.some(({ config }) => config.allowSearchApi),
+    config: mergeEnvAllowlist(defaultConfig),
+    searchApiGranted: groups.some(({ config }) => config.allowSearchApi),
+    generalScopesGranted:
+      !defaultConfig || groups.some(({ config }) => !capabilityDeniedBy('api_keys.manage', config)),
   }
 }
 

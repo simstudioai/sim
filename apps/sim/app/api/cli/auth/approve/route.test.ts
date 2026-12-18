@@ -35,6 +35,7 @@ const mockEnforceUserRateLimit = rateLimiterMockFns.mockEnforceUserRateLimit
 const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
 const mockGetOrgPermissionConfig =
   permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
+const mockResolvePersonalKeyAccess = permissionGroupsResolveMockFns.mockResolvePersonalKeyAccess
 const mockGetPermissions = permissionsMockFns.mockGetUserEntityPermissions
 const mockGetUserOrganization = organizationMembershipMockFns.mockGetUserOrganization
 const mockGetSession = authMockFns.mockGetSession
@@ -151,8 +152,12 @@ describe('POST /api/cli/auth/approve', () => {
       expect(mockCreateApproval).not.toHaveBeenCalled()
     })
 
-    it('refuses a personal platform approval when the organization group withholds it', async () => {
-      mockGetOrgPermissionConfig.mockResolvedValue({ hideApiKeysTab: true })
+    it('refuses a personal platform approval when no group that applies allows API keys', async () => {
+      mockResolvePersonalKeyAccess.mockResolvedValueOnce({
+        config: null,
+        searchApiGranted: false,
+        generalScopesGranted: false,
+      })
 
       const response = await POST(
         createMockRequest('POST', { request: REQUEST, challenge: CHALLENGE, scope: 'platform' })
@@ -160,7 +165,24 @@ describe('POST /api/cli/auth/approve', () => {
 
       expect(response.status).toBe(403)
       await expect(response.json()).resolves.toEqual({ error: REFUSAL })
+      expect(mockResolvePersonalKeyAccess).toHaveBeenCalledWith('user-1', 'org-1')
       expect(mockCreateApproval).not.toHaveBeenCalled()
+    })
+
+    it('approves a personal platform key that a group naming the person allows, though the default withholds it', async () => {
+      mockGetOrgPermissionConfig.mockResolvedValue({ hideApiKeysTab: true })
+      mockResolvePersonalKeyAccess.mockResolvedValueOnce({
+        config: { hideApiKeysTab: true },
+        searchApiGranted: false,
+        generalScopesGranted: true,
+      })
+
+      const response = await POST(
+        createMockRequest('POST', { request: REQUEST, challenge: CHALLENGE, scope: 'platform' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(mockCreateApproval).toHaveBeenCalled()
     })
 
     it('leaves a copilot approval alone — a separate key space the API-keys surface never manages', async () => {

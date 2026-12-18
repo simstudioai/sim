@@ -9,11 +9,12 @@ import {
   capabilityDeniedBy,
   capabilityRefusal,
 } from '@/lib/permission-groups/capability-assertions'
-import { resolveSearchApiAccess } from '@/lib/permission-groups/resolve.server'
+import { resolvePersonalKeyAccess } from '@/lib/permission-groups/resolve.server'
 
 /**
  * The scopes `userId` may put on a new personal API key. The key form offers exactly these, and
- * creation refuses any other. Every request rechecks the same rules, so a key never outlives them.
+ * creation refuses any other, in settings and through `sim login` alike. Every request rechecks the
+ * same rules, so a key never outlives them.
  */
 export async function listAvailablePersonalKeyScopes(
   userId: string
@@ -22,13 +23,15 @@ export async function listAvailablePersonalKeyScopes(
   const membership = await getUserOrganization(userId)
   if (!membership) return general
   const { organizationId } = membership
-  const [{ config, granted }, searchAvailable] = await Promise.all([
-    resolveSearchApiAccess(userId, organizationId),
+  const [{ config, searchApiGranted, generalScopesGranted }, searchAvailable] = await Promise.all([
+    resolvePersonalKeyAccess(userId, organizationId),
     isKnowledgeMemberAccessAvailable({ organizationId }),
   ])
-  // permission-group-enforced: api_keys.manage — a personal key belongs to no workspace, so the organization's default group decides
-  const scopes = capabilityDeniedBy('api_keys.manage', config) ? [] : general
-  if (!granted || !searchAvailable || capabilityDeniedBy('knowledge.use', config)) return scopes
+  // permission-group-enforced: api_keys.manage — a personal key belongs to no workspace, so groups naming the person count too ({@link resolvePersonalKeyAccess})
+  const scopes = generalScopesGranted ? general : []
+  if (!searchApiGranted || !searchAvailable || capabilityDeniedBy('knowledge.use', config)) {
+    return scopes
+  }
   return capabilityDeniedBy('copilot.use', config)
     ? [...scopes, 'search:read']
     : [...scopes, 'search:read', 'assistant:use']
