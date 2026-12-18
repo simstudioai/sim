@@ -460,6 +460,30 @@ describe('AgentBlockHandler', () => {
         expect(evaluation.files[0].name).toBe('{{PRIVATE_TEXT}}')
       })
 
+      it('reads a generated PDF whose whole name is a secret, sending only the placeholder', async () => {
+        const registry = new ResolvedSecretTraceRegistry([
+          { name: 'REPORT_NAME', plaintext: 'q4-report.pdf', encryptedValue: 'encrypted' },
+        ])
+        const path = ['files', '0', 'name']
+        registry.recordResolvedAtInputPath('REPORT_NAME', 'q4-report.pdf', path)
+        registry.recordResolvedInputProjection(path, 'q4-report.pdf', '{{REPORT_NAME}}')
+        mockContext.resolvedSecretTraceRegistry = registry
+        const read = hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [{ ...receipt, name: 'q4-report.pdf', type: 'text/x-pdflibjs' }],
+        })
+        expect(read.mock.calls[0][0]).toEqual([expect.objectContaining({ name: 'q4-report.pdf' })])
+        const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
+        expect(JSON.stringify(evaluation)).not.toContain('q4-report')
+        expect(evaluation.files[0]).toMatchObject({
+          name: '{{REPORT_NAME}}',
+          type: 'application/pdf',
+        })
+      })
+
       it('fails instead of deciding without a file that holds a secret', async () => {
         hydrate(source)
         mockImportWorkspaceFileSecretProvenanceForModelView.mockResolvedValueOnce(false)

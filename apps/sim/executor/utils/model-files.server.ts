@@ -11,7 +11,7 @@ import {
 import { hydrateUserFilesWithBase64 } from '@/lib/uploads/utils/user-file-base64.server'
 import { normalizeFileInput } from '@/blocks/utils'
 import type { ExecutionContext, UserFile } from '@/executor/types'
-import { findUnreadableAttachment } from '@/providers/attachments'
+import { findUnreadableAttachment, inferAttachmentMimeType } from '@/providers/attachments'
 import {
   describeOversizedEvaluationFiles,
   MAX_EVALUATION_FILE_BYTES,
@@ -83,11 +83,16 @@ export async function hydrateFilesForModel(
  * rather than leaving a file out, when one cannot be read or verified, because an answer about
  * part of the evidence reads as an answer about all of it. A model that reads no files ignores
  * the input, which its block hides but keeps from a model chosen before.
+ *
+ * `projectedInput` is the same input with secret-resolved file names replaced by placeholders.
+ * Errors and the returned files use those names, with each file's type read from its real name,
+ * so a placeholder never makes a readable file look unsupported.
  */
 export async function prepareEvaluationFiles(
   ctx: ExecutionContext,
   input: unknown,
-  model: string
+  model: string,
+  projectedInput: unknown = input
 ): Promise<UserFile[] | undefined> {
   if (getModelInputs(model).length === 0) return undefined
   const raw = normalizeFileInput(input)
@@ -98,25 +103,35 @@ export async function prepareEvaluationFiles(
     }
     return undefined
   }
+  const projected = normalizeFileInput(projectedInput) ?? []
+  const safeName = (index: number, fallback: string) => {
+    const entry: unknown = projected[index]
+    return isPlainRecord(entry) && typeof entry.name === 'string' ? entry.name : fallback
+  }
   const requestId = ctx.executionId || ctx.workflowId || 'evaluation-files'
-  const files = (raw as RawFileInput[]).map((entry) => {
+  const files = (raw as RawFileInput[]).map((entry, index) => {
     if (!isPlainRecord(entry)) {
       throw new NonRetryableExecutionError('Files must be file objects from an upload or a block')
     }
     const [file] = processFilesToUserFiles([entry], requestId, logger)
     if (!file) {
-      const name = typeof entry.name === 'string' ? entry.name : 'a file'
+      const name = safeName(index, 'a file')
       throw new NonRetryableExecutionError(
         `File "${name}" is not stored in Sim, so a decision model cannot read it`
       )
     }
     return { ...file, base64: undefined }
   })
+  const safe = files.map((file, index) => ({
+    ...file,
+    name: safeName(index, file.name),
+    type: inferAttachmentMimeType(file),
+  }))
 
-  const unreadable = findUnreadableAttachment(model, files)
+  const unreadable = findUnreadableAttachment(model, safe)
   if (unreadable) throw new NonRetryableExecutionError(unreadable)
   const declaredOversize = describeOversizedEvaluationFiles(
-    files.map(({ name, size }) => ({ name, bytes: Number.isFinite(size) ? size : 0 }))
+    safe.map(({ name, size }) => ({ name, bytes: Number.isFinite(size) ? size : 0 }))
   )
   if (declaredOversize) throw new NonRetryableExecutionError(declaredOversize)
 
@@ -124,7 +139,8 @@ export async function prepareEvaluationFiles(
   // reads past it.
   const hydrated: UserFile[] = []
   let readBytes = 0
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    const { name, type } = safe[index]
     // The download stops at the limit too, so a generated document whose source is larger is refused.
     const remaining = MAX_EVALUATION_FILE_BYTES - readBytes
     const [read] = await hydrateFilesForModel(ctx, [file], {
@@ -132,17 +148,15 @@ export async function prepareEvaluationFiles(
       maxSourceBytes: remaining,
     })
     if (read === null) {
-      throw new NonRetryableExecutionError(
-        `File "${file.name}" could not be verified for model use`
-      )
+      throw new NonRetryableExecutionError(`File "${name}" could not be verified for model use`)
     }
     if (!read.base64) {
       throw new NonRetryableExecutionError(
-        `File "${file.name}" could not be read. It may no longer be accessible, or take the files past the ${MAX_EVALUATION_FILE_BYTES / (1024 * 1024)}MB limit for decision models.`
+        `File "${name}" could not be read. It may no longer be accessible, or take the files past the ${MAX_EVALUATION_FILE_BYTES / (1024 * 1024)}MB limit for decision models.`
       )
     }
     readBytes += toDecodedSize(read).bytes
-    hydrated.push(read)
+    hydrated.push({ ...read, name, type })
   }
   return hydrated
 }

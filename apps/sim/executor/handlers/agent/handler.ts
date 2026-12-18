@@ -711,7 +711,12 @@ export class AgentBlockHandler implements BlockHandler {
        * inside the chain and re-fork there. A decision model has no fallbacks.
        */
       const evaluationFiles = isEvaluationModel(model)
-        ? await prepareEvaluationFiles(ctx, evaluationFileNames, model)
+        ? await prepareEvaluationFiles(
+            ctx,
+            filteredInputs.evaluationFiles,
+            model,
+            evaluationFileNames
+          )
         : undefined
       const hydratedByProvider = new Map<string, Message[] | undefined>([
         [
