@@ -493,8 +493,8 @@ const ComputerUseNodeSchema = z.strictObject({
   expanded: z
     .boolean()
     .optional()
-    .describe("Whether a disclosure row, outline item or menu button is expanded."),
-  checked: z.boolean().optional().describe("The menu item shows a check mark."),
+    .describe("True when a disclosure row, outline item, combo box or menu button is expanded."),
+  checked: z.boolean().optional().describe("The menu item shows a check mark (not a mixed-state mark)."),
   placeholder: z.string().max(1024).optional(),
   actions: z.array(z.string().max(128)).max(128),
   windowId: WindowId.optional(),

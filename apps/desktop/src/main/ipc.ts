@@ -101,7 +101,7 @@ import {
 } from '@/main/browser-import'
 import { getSearchSuggestions } from '@/main/browser-search/suggestions'
 import { listSites } from '@/main/browser-sites'
-import type { ComputerUseService } from '@/main/computer-use/service'
+import { type ComputerUseService, withoutNodeState } from '@/main/computer-use/service'
 import { isSafeInternalPath } from '@/main/config'
 import type { DesktopSettingsService } from '@/main/desktop-settings'
 import { isDesktopPreferenceKey } from '@/main/desktop-settings'
@@ -2488,7 +2488,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           event.sender.on('did-start-navigation', onNavigation)
           try {
             if (event.sender.isDestroyed()) throw new Error('Computer Use session ended.')
-            return await computerUse.executeAuthorized(toolCallId, async () => {
+            const options = args[2]
+            const nodeState = isRecordLike(options) && options.nodeState === true
+            const result = await computerUse.executeAuthorized(toolCallId, async () => {
               const authorization = await fetchDesktopToolAuthorization(
                 event,
                 deps,
@@ -2504,6 +2506,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
                 throw new Error('Computer Use session ended.')
               return { scopeId: authorization.chatId, input: authorization.args }
             })
+            return nodeState ? result : withoutNodeState(result)
           } catch (error) {
             /** Electron drops custom Error properties; keep native dispatch certainty in data. */
             if (error instanceof ComputerUseError)

@@ -707,6 +707,42 @@ describe('registerIpcHandlers', () => {
     expectComputerListenersRemoved(owner.sender)
   })
 
+  it.each([
+    { options: undefined, kept: false },
+    { options: { nodeState: true }, kept: true },
+  ])(
+    'sends node selection state only to a web app that parses it ($options)',
+    async ({ options, kept }) => {
+      const { native, execute } = computerFixture()
+      native.request.mockImplementation(async (method: string) =>
+        method === 'get_app_state'
+          ? {
+              kind: 'state',
+              bundleId: 'com.example.Fixture',
+              snapshotId: 's1',
+              windowId: '1',
+              windows: [],
+              nodes: [
+                { elementId: 'e1', role: 'AXRow', actions: [], selected: true, expanded: false },
+              ],
+              truncated: false,
+            }
+          : { kind: 'apps', apps: [] }
+      )
+      const owner = computerSender(
+        vi.fn(async () =>
+          computerAuthorization({ action: 'get_app_state', bundleId: 'com.example.Fixture' })
+        )
+      )
+      const result = await execute(owner, 'sim_tool_node_state', { action: 'status' }, options)
+      const node = (result as { nodes: Record<string, unknown>[] }).nodes[0]
+      expect(node).toMatchObject({ elementId: 'e1', role: 'AXRow' })
+      if (kept) expect(node).toMatchObject({ selected: true, expanded: false })
+      else expect(node).not.toHaveProperty('selected')
+      if (!kept) expect(node).not.toHaveProperty('expanded')
+    }
+  )
+
   it('does not label an unstructured native failure as safely undispatched', async () => {
     const { native, execute } = computerFixture()
     native.request.mockRejectedValueOnce(new Error('Helper disconnected after input.'))

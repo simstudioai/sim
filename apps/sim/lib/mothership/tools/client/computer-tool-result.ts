@@ -26,7 +26,17 @@ interface KnownTree {
   changesSinceFull: number
 }
 
-const knownTrees = new LRUCache<string, KnownTree>({ max: 64 })
+/** Row text is held twice per tree (sent and all rows), so the cache is bounded by characters too. */
+const knownTrees = new LRUCache<string, KnownTree>({
+  max: 64,
+  maxSize: 8 * 1024 * 1024,
+  sizeCalculation: (tree) => {
+    let size = 1
+    for (const row of tree.rows.values()) size += row.length
+    for (const row of tree.allRows.values()) size += row.length
+    return size
+  },
+})
 
 export interface ComputerToolResultContext {
   /** The snapshot the action consumed; its observation then lists only rows that changed since it. */
@@ -84,6 +94,8 @@ function isWrapper(node: SnapshotNode): boolean {
     !node.value &&
     !node.placeholder &&
     !node.focused &&
+    !node.selected &&
+    !node.expanded &&
     !node.editable &&
     node.enabled !== false &&
     node.actions.length === 0
@@ -104,7 +116,7 @@ function nodeRow(
     fields.push(`placeholder=${JSON.stringify(truncateAtCodePoint(node.placeholder, 256, ''))}`)
   if (node.focused) fields.push('focused')
   if (node.selected) fields.push('selected')
-  if (node.expanded !== undefined) fields.push(node.expanded ? 'expanded' : 'collapsed')
+  if (node.expanded) fields.push('expanded')
   if (node.checked) fields.push('checked')
   if (node.editable) fields.push('editable')
   if (node.enabled === false) fields.push('disabled')
@@ -143,7 +155,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     windows,
     omittedWindowCount: allWindows.length - windows.length,
     treeFormat:
-      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [selected] [expanded|collapsed] [checked] [editable] [disabled] [actions=JSON array of exact names] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points]. Empty layout groups are folded into their parent.',
+      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [selected] [expanded] [checked] [editable] [disabled] [actions=JSON array of exact names] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points]. Empty layout groups are folded into their parent.',
     accessibilityTree: '',
     omittedNodeCount: nodes.filter((node) => !isWrapper(node)).length,
     nodeTextLimit: 512,
@@ -223,7 +235,11 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
       return {
         ...changed,
         truncated:
-          state.truncated || windows.length < allWindows.length || clipped || screenshotOmitted,
+          state.truncated ||
+          sent.size < shown.length ||
+          windows.length < allWindows.length ||
+          clipped ||
+          screenshotOmitted,
         ...(image
           ? {
               observations: [

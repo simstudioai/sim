@@ -273,6 +273,20 @@ describe('native computer model projection', () => {
     expect(rows.find((row) => row.startsWith('save '))).toContain('parent=pane')
   })
 
+  it('keeps a layout group that is selected or expanded', () => {
+    const state = snapshot()
+    state.nodes = [
+      { elementId: 'tab', role: 'AXGroup', actions: [], selected: true },
+      { elementId: 'section', role: 'AXGroup', actions: [], expanded: true },
+      { elementId: 'plain', role: 'AXGroup', actions: [] },
+    ]
+    const result = computerToolResultForModel(state) as { accessibilityTree: string }
+    expect(result.accessibilityTree.split('\n')).toEqual([
+      'tab AXGroup selected',
+      'section AXGroup expanded',
+    ])
+  })
+
   it('does not split an emoji when bounding text for the model', () => {
     const state = snapshot()
     state.nodes[0] = {
@@ -352,16 +366,20 @@ describe('change-only observations after an action', () => {
   })
 
   it('lists only what changed when the earlier whole tree left rows out for space', () => {
-    const many = Array.from({ length: 400 }, (_, index) => `Button number ${index} ${'x'.repeat(40)}`)
+    const many = Array.from(
+      { length: 400 },
+      (_, index) => `Button number ${index} ${'x'.repeat(40)}`
+    )
     const first = computerToolResultForModel(buttons('m1', many)) as { omittedNodeCount: number }
     expect(first.omittedNodeCount).toBeGreaterThan(0)
-    const result = computerToolResultForModel(
-      click(buttons('m2', ['Renamed', ...many.slice(1)])),
-      { ...stable, baseSnapshotId: 'm1' }
-    )
+    const result = computerToolResultForModel(click(buttons('m2', ['Renamed', ...many.slice(1)])), {
+      ...stable,
+      baseSnapshotId: 'm1',
+    })
     expect(field(result, 'changedSince')).toBe('m1')
     expect(tree(result).split('\n')).toEqual(['e0 AXButton label="Renamed" actions=["AXPress"]'])
     expect(field(result, 'omittedNodeCount')).toBe(first.omittedNodeCount)
+    expect(field(result, 'truncated')).toBe(true)
   })
 
   it('folds earlier change lists into what the next action is compared against', () => {

@@ -653,7 +653,7 @@ func popUpMenuItems(_ popUp: AXUIElement) -> [(element: AXUIElement, title: Stri
 }
 /// Chooses a pop-up button's option by its title, as a user would by opening the menu and picking it:
 /// the item is pressed through its menu, opened first when the app builds the menu only on demand.
-/// Returns whether the button then shows that option. An unknown title closes the menu and lists the options.
+/// Returns whether the button then shows that option. An unknown title lists the options and leaves no menu open.
 func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async throws -> Bool {
     func titled(_ items: [(element: AXUIElement, title: String?, enabled: Bool)]) -> (element: AXUIElement, title: String?, enabled: Bool)? {
         let enabled = items.filter(\.enabled)
@@ -661,22 +661,32 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
         let folded = enabled.filter { $0.title?.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
         return folded.count == 1 ? folded[0] : nil
     }
+    func menuOpen() -> Bool {
+        (attribute(popUp, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains {
+            attribute($0, kAXRoleAttribute) as? String == kAXMenuRole && (elementRect($0)?.height ?? 0) > 0
+        }
+    }
+    func closeMenu() { if menuOpen() { try? postKey(pid: pid, code: 53) } }
     var items = popUpMenuItems(popUp)
     var match = titled(items)
-    var opened = false
-    if match == nil {
+    // Apps that build the menu on demand list no items until it opens; one that lists them already has no such option.
+    if match == nil && items.isEmpty {
         try performAXAction(popUp, kAXPressAction, press: true)
-        opened = true
-        for _ in 0..<20 {
-            try checkCancellation()
-            items = popUpMenuItems(popUp)
-            match = titled(items)
-            if match != nil { break }
-            try await Task.sleep(for: .milliseconds(50))
+        do {
+            for _ in 0..<20 {
+                try checkCancellation()
+                items = popUpMenuItems(popUp)
+                match = titled(items)
+                if match != nil { break }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        } catch {
+            closeMenu()
+            throw error
         }
     }
     guard let item = match else {
-        if opened { try postKey(pid: pid, code: 53) }
+        closeMenu()
         let options = items.compactMap(\.title).filter { !$0.isEmpty }.prefix(40).map { bounded($0, 80) }
         let listed = options.isEmpty ? "" : " Its options: \(options.joined(separator: " | "))."
         throw ComputerError("option_not_found", "The pop-up button has no enabled option titled \(bounded(title, 200)).\(listed) Observe the app again before choosing another.")
@@ -1052,9 +1062,11 @@ final class Snapshot {
             if let enabled = values[kAXEnabledAttribute] as? Bool { node["enabled"] = enabled }
             // Selection, disclosure and menu check marks: what focus alone cannot say about rows, tabs and toggles.
             if values[kAXSelectedAttribute] as? Bool == true { node["selected"] = true }
-            // Menus report AXExpanded too; their open state already shows as an on-screen frame.
-            if !isMenu, let expanded = (values[kAXExpandedAttribute] ?? values[kAXDisclosingAttribute]) as? Bool { node["expanded"] = expanded }
-            if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty { node["checked"] = true }
+            // Only expanded is news: leaf rows and closed pop-ups report false too, and menus show their open
+            // state as an on-screen frame. A collapsed row's disclosure triangle carries its own value.
+            if !isMenu, (values[kAXExpandedAttribute] ?? values[kAXDisclosingAttribute]) as? Bool == true { node["expanded"] = true }
+            // "-" marks a mixed state, not a checked one.
+            if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty, mark != "-" { node["checked"] = true }
             if let rect = axRect(position: values[kAXPositionAttribute], size: values[kAXSizeAttribute]) { node.merge(rectJSON(rect)) { _, new in new } }
             var actions: CFArray?
             if AXUIElementCopyActionNames(element, &actions) == .success { node["actions"] = Array((actions as? [String] ?? []).prefix(128)).map { bounded($0, 128) } }
@@ -1100,7 +1112,10 @@ func screenshot(pid: pid_t, windowID: String, observedFrame: CGRect) async throw
     guard window.frame == frame else { throw ComputerError("stale_window", "Window moved before capture; observe again.") }
     // A window on one display is captured as that region of the display with the app's other windows over
     // it (popovers, menus, panels), cropped to the window frame, so the image keeps the window's geometry.
-    let display = content.displays.first(where: { $0.frame.contains(frame) })
+    // A display region shows only what is on screen, so on macOS 26 a hidden or off-Space window is captured on its own.
+    var onDisplay = true
+    if #available(macOS 26.0, *) { onDisplay = window.isOnScreen }
+    let display = onDisplay ? content.displays.first(where: { $0.frame.contains(frame) }) : nil
     let config = SCStreamConfiguration()
     config.showsCursor = false
     config.scalesToFit = true

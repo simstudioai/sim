@@ -249,6 +249,23 @@ function writeSummary(command: AppCommand, destination: string | undefined): str
   }
 }
 
+const NODE_STATE_FIELDS = ['selected', 'expanded', 'checked'] as const
+
+/**
+ * A reply without nodes' selected, expanded and checked fields, for a web app that did not say it
+ * parses them: an older (self-hosted) web app parses nodes strictly and would reject the whole reply.
+ */
+export function withoutNodeState(result: ComputerUseResult): ComputerUseResult {
+  const strip = (snapshot: ComputerUseSnapshot): ComputerUseSnapshot => ({
+    ...snapshot,
+    nodes: snapshot.nodes.map((node) => omit(node, [...NODE_STATE_FIELDS])),
+  })
+  if (result.kind === 'state') return strip(result)
+  if (result.kind === 'action' && result.observation)
+    return { ...result, observation: strip(result.observation) }
+  return result
+}
+
 function notFound(kind: string, read: string): ComputerUseError {
   return new ComputerUseError({
     code: 'not_found',
