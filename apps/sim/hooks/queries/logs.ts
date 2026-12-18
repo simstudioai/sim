@@ -21,12 +21,14 @@ import {
   type ListLogsQuery,
   listLogsContract,
   type WorkflowLogDetail,
+  type WorkflowLogRow,
   type WorkflowLogSummary,
   type WorkflowStats,
 } from '@/lib/api/contracts/logs'
 import { cancelWorkflowExecutionContract } from '@/lib/api/contracts/workflows'
 import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/filters'
 import { parseQuery, queryToApiParams } from '@/lib/logs/query-parser'
+import { isLiveWorkflowExecutionStatus } from '@/lib/logs/types'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
 export type { DashboardStatsResponse, WorkflowStats }
@@ -67,6 +69,12 @@ export const logKeys = {
   details: () => [...logKeys.all, 'detail'] as const,
   detail: (workspaceId: string | undefined, logId: string | undefined) =>
     [...logKeys.details(), workspaceId ?? '', logId ?? ''] as const,
+  /**
+   * The detail with its trace span content, for the views that show it. Under the log's `detail`
+   * key, so invalidating the detail invalidates it too.
+   */
+  fullDetail: (workspaceId: string | undefined, logId: string | undefined) =>
+    [...logKeys.detail(workspaceId, logId), 'full'] as const,
   byExecutionAll: () => [...logKeys.all, 'byExecution'] as const,
   byExecution: (workspaceId: string | undefined, executionId: string | undefined) =>
     [...logKeys.byExecutionAll(), workspaceId ?? '', executionId ?? ''] as const,
@@ -172,14 +180,19 @@ async function fetchLogsPage(
   }
 }
 
+/**
+ * `outline` leaves trace span content out (`traceSpanContentOmitted`); {@link useLogTraceSpans}
+ * reads it in full when a view shows it.
+ */
 async function fetchLogDetail(
   logId: string,
   workspaceId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  spans?: 'outline'
 ): Promise<WorkflowLogDetail> {
   const { data } = await requestJson(getLogDetailContract, {
     params: { id: logId },
-    query: { workspaceId },
+    query: { workspaceId, spans },
     signal,
   })
   return data
@@ -343,7 +356,8 @@ export function useLogDetail(
 ) {
   return useQuery({
     queryKey: logKeys.detail(workspaceId, logId),
-    queryFn: ({ signal }) => fetchLogDetail(logId as string, workspaceId as string, signal),
+    queryFn: ({ signal }) =>
+      fetchLogDetail(logId as string, workspaceId as string, signal, 'outline'),
     enabled: Boolean(logId) && Boolean(workspaceId) && (options?.enabled ?? true),
     refetchInterval: options?.refetchInterval ?? false,
     staleTime: LOG_DETAIL_STALE_TIME,
@@ -351,6 +365,60 @@ export function useLogDetail(
       !(isApiClientError(err) && err.status === 404) && failureCount < 3,
   })
 }
+
+/** How often an open run's detail is read again while it is still running. */
+const ACTIVE_RUN_DETAIL_REFRESH_MS = 3_000
+
+/** Reads a log's detail again every few seconds while the read itself says the run is live. */
+export function refetchWhileRunning(query: {
+  state: { data?: WorkflowLogDetail }
+}): number | false {
+  return isLiveWorkflowExecutionStatus(query.state.data?.status)
+    ? ACTIVE_RUN_DETAIL_REFRESH_MS
+    : false
+}
+
+/** The detail with its trace span content, for a view that shows the spans whole. */
+export function useFullLogDetail(
+  logId: string | undefined,
+  workspaceId: string | undefined,
+  options?: UseLogDetailOptions
+) {
+  return useQuery({
+    queryKey: logKeys.fullDetail(workspaceId, logId),
+    queryFn: ({ signal }) => fetchLogDetail(logId as string, workspaceId as string, signal),
+    enabled: Boolean(logId) && Boolean(workspaceId) && (options?.enabled ?? true),
+    refetchInterval: options?.refetchInterval ?? false,
+    staleTime: LOG_DETAIL_STALE_TIME,
+  })
+}
+
+/**
+ * A log's trace spans with their content, for a view that shows it. A detail read as an outline
+ * (`traceSpanContentOmitted`) has the spans without content, so the full detail is read here,
+ * only while `enabled`, and again while the run is still running; until it arrives, or if it
+ * fails, the outline is returned so the tree still shows. Any other detail already holds the
+ * content and is returned as is.
+ */
+export function useLogTraceSpans(
+  log: Pick<WorkflowLogRow, 'id' | 'executionData'> | null | undefined,
+  workspaceId: string | undefined,
+  enabled: boolean
+): { traceSpans: WorkflowLogTraceSpans | undefined; isLoading: boolean } {
+  const outline = log?.executionData?.traceSpans
+  const contentOmitted = log?.executionData?.traceSpanContentOmitted === true
+  const query = useFullLogDetail(log?.id, workspaceId, {
+    enabled: enabled && contentOmitted,
+    refetchInterval: refetchWhileRunning,
+  })
+  if (!contentOmitted) return { traceSpans: outline, isLoading: false }
+  return {
+    traceSpans: query.data?.executionData?.traceSpans ?? outline,
+    isLoading: enabled && query.isPending,
+  }
+}
+
+type WorkflowLogTraceSpans = NonNullable<WorkflowLogDetail['executionData']>['traceSpans']
 
 async function fetchLogByExecutionId(
   workspaceId: string,
@@ -449,7 +517,7 @@ async function pollForTerminalExecution(params: {
 export function prefetchLogDetail(queryClient: QueryClient, logId: string, workspaceId: string) {
   queryClient.prefetchQuery({
     queryKey: logKeys.detail(workspaceId, logId),
-    queryFn: ({ signal }) => fetchLogDetail(logId, workspaceId, signal),
+    queryFn: ({ signal }) => fetchLogDetail(logId, workspaceId, signal, 'outline'),
     staleTime: LOG_DETAIL_STALE_TIME,
   })
 }

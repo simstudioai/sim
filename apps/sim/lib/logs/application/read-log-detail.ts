@@ -22,6 +22,8 @@ export interface ReadLogDetailInput {
   lookupColumn: 'id' | 'executionId'
   lookupValue: string
   signal?: AbortSignal
+  /** Leave trace span content out of the detail (`spans=outline`). */
+  outlineTraceSpans?: boolean
 }
 
 interface ReadLogDetailContext extends ActiveWorkspaceApplicationContext {
@@ -99,6 +101,7 @@ const authorizedReadLogDetailUseCase = defineAuthorizedWorkspaceUseCase({
       lookupColumn: input.lookupColumn,
       lookupValue: input.lookupValue,
       signal: input.signal,
+      outlineTraceSpans: input.outlineTraceSpans,
       ...projection,
     })
     input.signal?.throwIfAborted()

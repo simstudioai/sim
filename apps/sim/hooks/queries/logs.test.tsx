@@ -23,8 +23,10 @@ import {
   logKeys,
   NEW_LOG_COUNT_STALE_TIME,
   useCancelExecution,
+  useLogDetail,
   useLogSnapshotUpdates,
   useLogsSnapshot,
+  useLogTraceSpans,
   useNewLogCount,
 } from '@/hooks/queries/logs'
 
@@ -350,5 +352,106 @@ describe('useCancelExecution', () => {
     expect(result().isError).toBe(true)
 
     unmount()
+  })
+})
+
+describe('trace span content', () => {
+  const outlineSpans = [{ id: 'span-1', name: 'Agent 1', type: 'agent' }]
+  const fullSpans = [{ ...outlineSpans[0], input: { prompt: 'hi' }, output: { content: 'hello' } }]
+  const outlineLog = {
+    id: 'log-1',
+    status: 'completed',
+    executionData: { traceSpans: outlineSpans, traceSpanContentOmitted: true as const },
+  }
+  let unmount: (() => void) | undefined
+  let failFullRead: boolean
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    failFullRead = false
+    mockRequestJson.mockImplementation(async (_contract, { query }) => {
+      if (query.spans === 'outline') return { data: outlineLog }
+      if (failFullRead) throw new Error('Read failed')
+      return { data: { ...outlineLog, executionData: { traceSpans: fullSpans } } }
+    })
+  })
+
+  afterEach(() => {
+    unmount?.()
+    unmount = undefined
+    vi.useRealTimers()
+  })
+
+  it('reads the panel detail as an outline', async () => {
+    const hook = renderHookWithClient(() => useLogDetail('log-1', 'ws-1'))
+    unmount = hook.unmount
+    await flushQueries()
+
+    expect(mockRequestJson).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ query: { workspaceId: 'ws-1', spans: 'outline' } })
+    )
+    expect(hook.result().data?.executionData?.traceSpanContentOmitted).toBe(true)
+  })
+
+  it('reads the content only once a view shows it, showing the outline until then', async () => {
+    let enabled = false
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', enabled))
+    unmount = hook.unmount
+    await flushQueries()
+    expect(mockRequestJson).not.toHaveBeenCalled()
+
+    enabled = true
+    hook.rerender()
+    expect(hook.result()).toEqual({ traceSpans: outlineSpans, isLoading: true })
+    await flushQueries()
+
+    expect(mockRequestJson).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ query: { workspaceId: 'ws-1', spans: undefined } })
+    )
+    expect(hook.result()).toEqual({ traceSpans: fullSpans, isLoading: false })
+  })
+
+  it('keeps reading the content until its own read says the run finished', async () => {
+    let fullStatus = 'running'
+    mockRequestJson.mockImplementation(async () => ({
+      data: { ...outlineLog, status: fullStatus, executionData: { traceSpans: fullSpans } },
+    }))
+    // The outline already says the run finished; the content read must not stop on that alone.
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', true))
+    unmount = hook.unmount
+    await flushQueries()
+    expect(mockRequestJson).toHaveBeenCalledTimes(1)
+
+    fullStatus = 'completed'
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000)
+    })
+    expect(mockRequestJson).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9_000)
+    })
+    expect(mockRequestJson).toHaveBeenCalledTimes(2)
+  })
+
+  it('never reads again for a log that already holds the content', async () => {
+    const wholeLog = { ...outlineLog, executionData: { traceSpans: fullSpans } }
+    const hook = renderHookWithClient(() => useLogTraceSpans(wholeLog, 'ws-1', true))
+    unmount = hook.unmount
+    await flushQueries()
+
+    expect(mockRequestJson).not.toHaveBeenCalled()
+    expect(hook.result()).toEqual({ traceSpans: fullSpans, isLoading: false })
+  })
+
+  it('falls back to the outline when the full read fails', async () => {
+    failFullRead = true
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', true))
+    unmount = hook.unmount
+    await flushQueries()
+
+    expect(hook.result()).toEqual({ traceSpans: outlineSpans, isLoading: false })
   })
 })

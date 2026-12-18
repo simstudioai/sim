@@ -30,11 +30,7 @@ import { formatDuration } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import type {
-  WorkflowLogDetail,
-  WorkflowLogRow,
-  WorkflowLogSummary,
-} from '@/lib/api/contracts/logs'
+import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
 import { formatDateShort } from '@/lib/core/utils/date-display'
@@ -90,8 +86,10 @@ import { getBlockDisplay } from '@/blocks/display'
 import { useFolderMap, useFolders } from '@/hooks/queries/folders'
 import {
   prefetchLogDetail,
+  refetchWhileRunning,
   useCancelExecution,
   useDashboardStats,
+  useFullLogDetail,
   useLogByExecutionId,
   useLogDetail,
   useLogSnapshotUpdates,
@@ -135,7 +133,13 @@ const ExecutionSnapshot = lazy(() =>
 
 const LOGS_PER_PAGE = 50 as const
 const LIVE_REFRESH_INTERVAL_MS = 10_000 as const
-const ACTIVE_RUN_DETAIL_REFRESH_MS = 3_000 as const
+/**
+ * How long a row stepped to by keyboard stays selected before its detail is read, so stepping
+ * through rows reads only the row the user stops on.
+ */
+const STEPPED_DETAIL_SETTLE_MS = 250
+/** How long the pointer rests on a row before its detail is prefetched, so a sweep reads none. */
+const HOVER_PREFETCH_DWELL_MS = 150
 
 const LOG_COLUMNS: ResourceColumn[] = [
   { id: 'workflow', header: 'Workflow' },
@@ -151,6 +155,8 @@ const LOG_COLUMNS_WITHOUT_COST = LOG_COLUMNS.filter((column) => column.id !== 'c
 interface LogSelectionState {
   selectedLogId: string | null
   isSidebarOpen: boolean
+  /** Whether the selection was last moved by keyboard stepping rather than opened directly. */
+  isStepping: boolean
 }
 
 type LogSelectionAction =
@@ -166,15 +172,17 @@ function logSelectionReducer(
   switch (action.type) {
     case 'TOGGLE_LOG':
       if (state.selectedLogId === action.logId && state.isSidebarOpen) {
-        return { selectedLogId: null, isSidebarOpen: false }
+        return { selectedLogId: null, isSidebarOpen: false, isStepping: false }
       }
-      return { selectedLogId: action.logId, isSidebarOpen: true }
+      return { selectedLogId: action.logId, isSidebarOpen: true, isStepping: false }
     case 'SELECT_LOG':
-      return { ...state, selectedLogId: action.logId }
+      return { ...state, selectedLogId: action.logId, isStepping: true }
     case 'CLOSE_SIDEBAR':
-      return { selectedLogId: null, isSidebarOpen: false }
+      return { selectedLogId: null, isSidebarOpen: false, isStepping: false }
     case 'TOGGLE_SIDEBAR':
-      return state.selectedLogId ? { ...state, isSidebarOpen: !state.isSidebarOpen } : state
+      return state.selectedLogId
+        ? { ...state, isSidebarOpen: !state.isSidebarOpen, isStepping: false }
+        : state
     default:
       return state
   }
@@ -233,13 +241,6 @@ function getTriggerIcon(
   return TriggerIcon
 }
 
-function activeRunRefetchInterval(query: { state: { data?: WorkflowLogDetail } }) {
-  const status = query.state.data?.status
-  return status === 'running' || status === 'pending' || status === 'redacting'
-    ? ACTIVE_RUN_DETAIL_REFRESH_MS
-    : false
-}
-
 /**
  * Logs page component displaying workflow execution history.
  * Supports filtering, search, live updates, and detailed log inspection.
@@ -272,10 +273,12 @@ export default function Logs() {
   const setViewMode = useFilterStore((s) => s.setViewMode)
   const isDashboardView = viewMode === 'dashboard'
 
-  const [{ selectedLogId, isSidebarOpen }, dispatch] = useReducer(logSelectionReducer, {
+  const [{ selectedLogId, isSidebarOpen, isStepping }, dispatch] = useReducer(logSelectionReducer, {
     selectedLogId: null,
     isSidebarOpen: false,
+    isStepping: false,
   })
+  const settledLogId = useDebounce(selectedLogId, STEPPED_DETAIL_SETTLE_MS)
 
   const [executionId, setExecutionId] = useQueryState(executionIdParam.key, executionIdParam.parser)
   const [pendingExecutionId, setPendingExecutionId] = useState<string | null>(() => executionId)
@@ -336,12 +339,12 @@ export default function Logs() {
   const queryClient = useQueryClient()
 
   const selectedDetailQuery = useLogDetail(selectedLogId ?? undefined, workspaceId, {
-    enabled: isSidebarOpen,
-    refetchInterval: activeRunRefetchInterval,
+    enabled: isSidebarOpen && (!isStepping || settledLogId === selectedLogId),
+    refetchInterval: refetchWhileRunning,
   })
 
-  const previewDetailQuery = useLogDetail(previewLogId ?? undefined, workspaceId, {
-    refetchInterval: activeRunRefetchInterval,
+  const previewDetailQuery = useFullLogDetail(previewLogId ?? undefined, workspaceId, {
+    refetchInterval: refetchWhileRunning,
   })
 
   const logFilters = useMemo(
@@ -417,11 +420,22 @@ export default function Logs() {
   const selectedLogFromList = selectedLogIndex >= 0 ? logs[selectedLogIndex] : null
   const selectedLog = selectedDetailQuery.data ?? selectedLogFromList ?? null
 
+  const hoverPrefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const handleLogHover = useCallback(
     (rowId: string) => {
-      prefetchLogDetail(queryClient, rowId, workspaceId)
+      if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current)
+      hoverPrefetchTimerRef.current = setTimeout(() => {
+        hoverPrefetchTimerRef.current = null
+        prefetchLogDetail(queryClient, rowId, workspaceId)
+      }, HOVER_PREFETCH_DWELL_MS)
     },
     [queryClient, workspaceId]
+  )
+  useEffect(
+    () => () => {
+      if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current)
+    },
+    []
   )
 
   useFolders(workspaceId)

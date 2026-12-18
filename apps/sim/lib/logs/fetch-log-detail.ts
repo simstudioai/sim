@@ -16,9 +16,10 @@ import {
   pickLatestCompletedMarker,
   pickLatestStartedMarker,
 } from '@/lib/logs/execution/progress-markers'
+import { summarizeTraceSpansWithoutIo } from '@/lib/logs/execution/trace-spans/summarize'
 import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
 import { workflowExecutionOriginSql } from '@/lib/logs/execution-origin'
-import type { TraceSpan } from '@/lib/logs/types'
+import { isLiveWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
 
 type LookupColumn = 'id' | 'executionId'
 
@@ -58,6 +59,11 @@ interface FetchLogDetailArgs {
    * Required for the same reason as {@link FetchLogDetailArgs.hideTraceSpans}.
    */
   hideCostInfo: boolean
+  /**
+   * Leave the content out of every trace span ({@link withOutlinedTraceSpans}), for a view that
+   * shows the content only on request and reads the full detail then.
+   */
+  outlineTraceSpans?: boolean
 }
 
 /**
@@ -150,6 +156,23 @@ export function withheldSpendData(executionData: Record<string, unknown>): Recor
 }
 
 /**
+ * When `outline`, the execution data with each trace span's content left out
+ * ({@link summarizeTraceSpansWithoutIo}) and `traceSpanContentOmitted` set, so a reader knows to
+ * load the full detail before showing it. The tree, names, timing, status and usage stay.
+ */
+function withOutlinedTraceSpans(
+  executionData: Record<string, unknown>,
+  outline: boolean | undefined
+): Record<string, unknown> {
+  if (!outline || !Array.isArray(executionData.traceSpans)) return executionData
+  return {
+    ...executionData,
+    traceSpans: summarizeTraceSpansWithoutIo(executionData.traceSpans as TraceSpan[]),
+    traceSpanContentOmitted: true,
+  }
+}
+
+/**
  * Canonical workflow-log detail loader after workspace authorization. Returns
  * `null` when no matching row exists in either execution-log table.
  *
@@ -165,6 +188,7 @@ export async function readLogDetail({
   signal,
   hideTraceSpans,
   hideCostInfo,
+  outlineTraceSpans,
 }: FetchLogDetailArgs): Promise<WorkflowLogDetail | null> {
   signal?.throwIfAborted()
   const workflowMatch: SQL =
@@ -263,10 +287,9 @@ export async function readLogDetail({
       signal?.throwIfAborted()
     }
 
-    const liveMarkers =
-      log.status === 'running' || log.status === 'pending' || log.status === 'redacting'
-        ? ((await getProgressMarkers(log.executionId)) ?? {})
-        : {}
+    const liveMarkers = isLiveWorkflowExecutionStatus(log.status)
+      ? ((await getProgressMarkers(log.executionId)) ?? {})
+      : {}
     signal?.throwIfAborted()
     const rowMarkers = (executionData ?? {}) as ExecutionProgressMarkers
     const mergedStartedBlock = pickLatestStartedMarker(
@@ -303,7 +326,7 @@ export async function readLogDetail({
       hasPendingPause,
       executionData: {
         totalDuration: log.totalDurationMs,
-        ...executionData,
+        ...withOutlinedTraceSpans(executionData, outlineTraceSpans),
         ...(mergedStartedBlock ? { lastStartedBlock: mergedStartedBlock } : {}),
         ...(mergedCompletedBlock ? { lastCompletedBlock: mergedCompletedBlock } : {}),
         enhanced: true as const,
@@ -373,7 +396,7 @@ export async function readLogDetail({
     hasPendingPause: false,
     executionData: {
       totalDuration: jobLog.totalDurationMs,
-      ...execData,
+      ...withOutlinedTraceSpans(execData, outlineTraceSpans),
       enhanced: true as const,
     },
     files: null,

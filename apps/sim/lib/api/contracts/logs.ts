@@ -56,6 +56,15 @@ const logDetailQuerySchema = z.object({
   workspaceId: z.string().min(1),
 })
 
+const logDetailReadQuerySchema = logDetailQuerySchema.extend({
+  /**
+   * `outline` leaves each trace span's content (input, output, thinking, the model's tool calls)
+   * out and sets `executionData.traceSpanContentOmitted`; a view reads the full detail when it
+   * shows that content.
+   */
+  spans: z.literal('outline').optional(),
+})
+
 /**
  * Largest number of time buckets the dashboard stats read will build.
  *
@@ -309,6 +318,8 @@ const executionDataDetailSchema = z
     workflowInput: z.unknown().optional(),
     blockInput: z.record(z.string(), z.unknown()).optional(),
     trigger: z.unknown().optional(),
+    /** Set when the read left trace span content out (`spans=outline`). */
+    traceSpanContentOmitted: z.literal(true).optional(),
   })
   .passthrough()
 
@@ -430,7 +441,7 @@ export const getLogDetailContract = defineRouteContract({
   method: 'GET',
   path: '/api/logs/[id]',
   params: logIdParamsSchema,
-  query: logDetailQuerySchema,
+  query: logDetailReadQuerySchema,
   response: {
     mode: 'json',
     schema: z.object({

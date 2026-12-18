@@ -277,6 +277,93 @@ describe('GET /api/mothership/chats/[chatId]', () => {
     expect(toolParams['tc-running'].stdout).toHaveLength(50_000)
   })
 
+  describe('revalidation by ETag', () => {
+    const storedChat = {
+      id: 'chat-etag',
+      type: 'mothership',
+      title: 'Report',
+      messages: [
+        { id: 'm1', role: 'user', content: 'Draft the report', timestamp: '2026-12-01T12:00:00Z' },
+      ],
+      resources: [],
+      conversationId: null,
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+      updatedAt: new Date('2026-12-01T12:00:00Z'),
+    }
+
+    function revalidate(etag: string) {
+      return GET(
+        createMockRequest(
+          'GET',
+          undefined,
+          { 'If-None-Match': etag },
+          'http://localhost:3000/api/mothership/chats/chat-etag'
+        ),
+        createRouteContext({ chatId: 'chat-etag' })
+      )
+    }
+
+    async function readTag(chat: Record<string, unknown>): Promise<string> {
+      mockGetAccessibleCopilotChat.mockResolvedValueOnce(chat)
+      const response = await GET(
+        createRequest('chat-etag'),
+        createRouteContext({ chatId: 'chat-etag' })
+      )
+      expect(response.status).toBe(200)
+      expect(response.headers.get('cache-control')).toBe('private, no-cache')
+      const etag = response.headers.get('etag')
+      expect(etag).toMatch(/^"[0-9a-f]{64}"$/)
+      return etag as string
+    }
+
+    it('answers an unchanged chat with a bodiless 304', async () => {
+      const etag = await readTag(storedChat)
+      mockGetAccessibleCopilotChat.mockResolvedValueOnce(structuredClone(storedChat))
+      const response = await revalidate(etag)
+      expect(response.status).toBe(304)
+      expect(response.headers.get('etag')).toBe(etag)
+      expect(await response.text()).toBe('')
+    })
+
+    it.each([
+      [
+        'a new message',
+        {
+          messages: [
+            ...storedChat.messages,
+            { id: 'm2', role: 'assistant', content: 'Done', timestamp: '2026-12-01T12:00:05Z' },
+          ],
+        },
+      ],
+      [
+        'an edited message',
+        { messages: [{ ...storedChat.messages[0], content: 'Draft the summary' }] },
+      ],
+      ['a new title', { title: 'Summary' }],
+      ['a new resource', { resources: [{ type: 'file', id: 'file-1', title: 'report.md' }] }],
+      ['a new effort', { effort: 'high' }],
+      ['a running stream', { conversationId: 'stream-1' }],
+    ])('answers a chat with %s in full with a new tag', async (_change, changed) => {
+      const etag = await readTag(storedChat)
+      mockGetAccessibleCopilotChat.mockResolvedValueOnce({ ...storedChat, ...changed })
+      const response = await revalidate(etag)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('etag')).not.toBe(etag)
+      expect((await response.json()).chat.id).toBe('chat-etag')
+    })
+
+    it('never answers 304 to a caller who cannot read the chat', async () => {
+      const etag = await readTag(storedChat)
+      mockGetAccessibleCopilotChat.mockResolvedValueOnce(null)
+      expect((await revalidate(etag)).status).toBe(404)
+      copilotHttpMockFns.mockAuthenticateCopilotRequestSessionOnly.mockResolvedValueOnce({
+        userId: null,
+        isAuthenticated: false,
+      })
+      expect((await revalidate(etag)).status).toBe(401)
+    })
+  })
+
   it('clears activeStreamId when the redis lock has expired (stuck-yellow bug)', async () => {
     mockGetAccessibleCopilotChat.mockResolvedValueOnce({
       id: 'chat-stuck',

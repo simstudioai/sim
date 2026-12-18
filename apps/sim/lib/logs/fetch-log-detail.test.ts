@@ -184,4 +184,81 @@ describe('readLogDetail', () => {
       expect(span).toMatchObject({ id: 'span-1', name: 'Agent 1' })
     })
   })
+
+  describe('an outline read', () => {
+    const CONTENT_BEARING_EXECUTION_DATA = {
+      finalOutput: { answer: 'done' },
+      workflowInput: { topic: 'report' },
+      traceSpans: [
+        {
+          id: 'span-agent',
+          name: 'Agent 1',
+          type: 'agent',
+          status: 'error',
+          errorMessage: 'Tool failed',
+          input: { prompt: 'x'.repeat(1000) },
+          output: { content: 'y'.repeat(1000) },
+          toolCalls: [
+            { name: 'search', input: { q: 'report' }, output: { hits: 3 }, error: 'timeout' },
+          ],
+          children: [
+            {
+              id: 'span-model',
+              name: 'Model',
+              type: 'model',
+              input: { messages: ['hi'] },
+              output: { content: 'hello' },
+              thinking: 'reasoning',
+              modelToolCalls: [{ id: 'call-1', name: 'search', arguments: {} }],
+            },
+          ],
+        },
+      ],
+    }
+
+    beforeEach(() => {
+      queueTableRows(usageLog, [])
+      mockMaterializeExecutionData.mockResolvedValue(
+        structuredClone(CONTENT_BEARING_EXECUTION_DATA)
+      )
+    })
+
+    function read(outlineTraceSpans: boolean) {
+      queueWorkflowLogRow()
+      return readLogDetail({
+        viewerUserId: 'user-1',
+        workspaceId: 'workspace-1',
+        lookupColumn: 'id',
+        lookupValue: 'log-1',
+        hideCostInfo: false,
+        outlineTraceSpans,
+      })
+    }
+
+    it('leaves the content of every span out, at every depth, and says so', async () => {
+      const result = await read(true)
+
+      expect(() => workflowLogDetailSchema.parse(result)).not.toThrow()
+      expect(result?.executionData.traceSpanContentOmitted).toBe(true)
+      const [agent] = result?.executionData.traceSpans ?? []
+      for (const key of ['input', 'output', 'errorMessage']) expect(agent).not.toHaveProperty(key)
+      expect(agent?.toolCalls?.[0]).toEqual({ name: 'search' })
+      const model = agent?.children?.[0]
+      for (const key of ['input', 'output', 'thinking']) expect(model).not.toHaveProperty(key)
+      expect(model?.modelToolCalls).toEqual([{ id: 'call-1', name: 'search' }])
+
+      // The tree, its status, and the run's own input and output stay.
+      expect(agent).toMatchObject({ id: 'span-agent', name: 'Agent 1', status: 'error' })
+      expect(model).toMatchObject({ id: 'span-model', name: 'Model', type: 'model' })
+      expect(result?.executionData.finalOutput).toEqual({ answer: 'done' })
+      expect(result?.executionData.workflowInput).toEqual({ topic: 'report' })
+    })
+
+    it('is opt-in: a default read keeps every span whole', async () => {
+      const result = await read(false)
+
+      expect(result?.executionData).not.toHaveProperty('traceSpanContentOmitted')
+      expect(result?.executionData.traceSpans).toEqual(CONTENT_BEARING_EXECUTION_DATA.traceSpans)
+    })
+  })
 })

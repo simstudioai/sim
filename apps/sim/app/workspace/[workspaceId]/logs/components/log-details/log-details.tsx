@@ -83,6 +83,7 @@ import {
   TriggerBadge,
   workflowEditorPath,
 } from '@/app/workspace/[workspaceId]/logs/utils'
+import { useLogTraceSpans } from '@/hooks/queries/logs'
 import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { formatCost } from '@/providers/utils'
@@ -363,10 +364,16 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
     isWorkflowExecutionLog && !!log.executionId && log.trigger !== 'mothership' && canViewTrace
 
   const showTraceTab = canViewTrace && isLikelyExecution
-  // double-cast-allowed: contract schema makes duration/startTime optional for legacy persisted JSON; runtime data always supplies them.
-  const traceSpans = log.executionData?.traceSpans as unknown as TraceSpan[] | undefined
 
   const resolvedTab: LogDetailsTab = activeTab === 'trace' && !showTraceTab ? 'overview' : activeTab
+
+  const { traceSpans: loadedTraceSpans, isLoading: isTraceLoading } = useLogTraceSpans(
+    log,
+    workspaceId,
+    resolvedTab === 'trace' || isExecutionSnapshotOpen
+  )
+  // double-cast-allowed: contract schema makes duration/startTime optional for legacy persisted JSON; runtime data always supplies them.
+  const traceSpans = loadedTraceSpans as unknown as TraceSpan[] | undefined
 
   useLayoutEffect(() => {
     onActiveTabChange?.(resolvedTab)
@@ -711,13 +718,20 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
               />
             }
           >
-            <ExecutionSnapshot
-              executionId={log.executionId}
-              traceSpans={traceSpans}
-              isModal
-              isOpen={isExecutionSnapshotOpen}
-              onClose={() => setIsExecutionSnapshotOpen(false)}
-            />
+            {isTraceLoading ? (
+              <SnapshotModalFallback
+                isOpen={isExecutionSnapshotOpen}
+                onClose={() => setIsExecutionSnapshotOpen(false)}
+              />
+            ) : (
+              <ExecutionSnapshot
+                executionId={log.executionId}
+                traceSpans={traceSpans}
+                isModal
+                isOpen={isExecutionSnapshotOpen}
+                onClose={() => setIsExecutionSnapshotOpen(false)}
+              />
+            )}
           </Suspense>
         </SnapshotBoundary>
       )}
