@@ -595,7 +595,7 @@ describe('gmailPollingHandler slow attachments', () => {
     mockResolveOAuthCredential.mockResolvedValue('access-token')
     mockProcessEvent.mockResolvedValue({ success: true })
     const download = new AbortController()
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(download.signal)
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(download.signal)
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -623,7 +623,13 @@ describe('gmailPollingHandler slow attachments', () => {
 
     await gmailPollingHandler.pollWebhook(context({ historyId: '100', includeAttachments: true }))
 
-    expect(mockProcessEvent).toHaveBeenCalledTimes(1)
+    expect(mockProcessEvent.mock.calls.map(([, , payload]) => payload)).toEqual([
+      expect.objectContaining({
+        email: expect.objectContaining({ id: 'm-heavy', hasAttachments: true, attachments: [] }),
+      }),
+    ])
+    const claimMs = 60 * 60_000
+    expect(Math.max(...timeout.mock.calls.map(([ms]) => ms))).toBeLessThan(claimMs)
   })
 })
 

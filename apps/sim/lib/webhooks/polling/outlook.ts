@@ -21,12 +21,11 @@ import {
   POLL_ATTACHMENT_TIMEOUT_MS,
   PollFetchError,
   readPollRetryAfterMs,
-  readWebhookProviderConfig,
   recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
-  updateWebhookProviderConfig,
+  updateWebhookProviderConfigFromStored,
 } from '@/lib/webhooks/polling/utils'
 import { processPolledWebhookEvent } from '@/lib/webhooks/processor'
 import { downloadAttachments } from '@/tools/outlook/read'
@@ -206,19 +205,18 @@ export const outlookPollingHandler: PollingProviderHandler = {
       )
       const failedCount = failed.size
 
-      const saved =
-        (await readWebhookProviderConfig(webhookId, logger)) ?? webhookData.providerConfig
-      await updateWebhookProviderConfig(
+      await updateWebhookProviderConfigFromStored(
         webhookId,
-        nextPollState({
-          read,
-          stoppedAt,
-          failed,
-          inProgress,
-          refused,
-          saved: getProviderConfig<OutlookWebhookConfig>(saved),
-          pollStartedAt,
-        }),
+        (stored) =>
+          nextPollState({
+            read,
+            stoppedAt,
+            failed,
+            inProgress,
+            refused,
+            saved: getProviderConfig<OutlookWebhookConfig>(stored),
+            pollStartedAt,
+          }),
         logger
       )
 

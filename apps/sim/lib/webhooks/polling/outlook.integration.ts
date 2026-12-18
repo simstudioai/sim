@@ -2,9 +2,10 @@ import { db } from '@sim/db'
 import { user, webhook, workflow, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createLogger } from '@sim/logger'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { eq, sql } from 'drizzle-orm'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockFetch, mockProcessEvent } = vi.hoisted(() => ({
   mockFetch: vi.fn(),
@@ -19,19 +20,18 @@ vi.mock('@/lib/webhooks/polling/utils', async (importOriginal) => ({
 
 import { getRedisClient } from '@/lib/core/config/redis'
 import { outlookPollingHandler } from '@/lib/webhooks/polling/outlook'
+import { POLL_ATTACHMENT_TIMEOUT_MS } from '@/lib/webhooks/polling/utils'
 
 const owner = generateId()
 const workspaceId = generateId()
 const workflowId = generateId()
-const webhookId = generateId()
 
 const STARTED_AT = Date.parse('2026-12-18T09:00:00.000Z')
 const MINUTE = 60_000
-const MAIL = [
-  { id: 'interrupted', receivedDateTime: '2026-12-18T08:59:30Z' },
-  { id: 'waiting', receivedDateTime: '2026-12-18T08:59:40Z' },
-  { id: 'newer', receivedDateTime: '2026-12-18T09:02:00Z' },
-]
+
+let webhookId: string
+/** What Graph lists, as each email is received. */
+let mailbox: { id: string; internetMessageId?: string; receivedDateTime: string }[]
 
 beforeAll(async () => {
   const now = new Date()
@@ -59,6 +59,22 @@ beforeAll(async () => {
     updatedAt: now,
     isDeployed: true,
   })
+})
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  mockFetch.mockImplementation(async (input: string) => {
+    const since = Date.parse(
+      new URL(input).searchParams.get('$filter')?.replace('receivedDateTime ge ', '') ?? ''
+    )
+    return Response.json({
+      value: mailbox.filter(({ receivedDateTime }) => {
+        const receivedAt = Date.parse(receivedDateTime)
+        return receivedAt >= since && receivedAt <= Date.now()
+      }),
+    })
+  })
+  webhookId = generateId()
   await db.insert(webhook).values({
     id: webhookId,
     workflowId,
@@ -97,18 +113,11 @@ async function pollAt(at: number) {
 
 describe('an Outlook poll whose process dies while handing over an email', () => {
   it('holds up no other mail, and the email runs once its claim runs out', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    mockFetch.mockImplementation(async (input: string) => {
-      const since = Date.parse(
-        new URL(input).searchParams.get('$filter')?.replace('receivedDateTime ge ', '') ?? ''
-      )
-      return Response.json({
-        value: MAIL.filter(({ receivedDateTime }) => {
-          const receivedAt = Date.parse(receivedDateTime)
-          return receivedAt >= since && receivedAt <= Date.now()
-        }),
-      })
-    })
+    mailbox = [
+      { id: 'interrupted', receivedDateTime: '2026-12-18T08:59:30Z' },
+      { id: 'waiting', receivedDateTime: '2026-12-18T08:59:40Z' },
+      { id: 'newer', receivedDateTime: '2026-12-18T09:02:00Z' },
+    ]
     const ran: string[] = []
     const handOver = async (_webhook: unknown, _workflow: unknown, body: object) => {
       ran.push((body as { email: { id: string } }).email.id)
@@ -130,7 +139,7 @@ describe('an Outlook poll whose process dies while handing over an email', () =>
 
     const claim = `idempotency:polling:outlook:${webhookId}:interrupted`
     const claimExpiresInMs = await getRedisClient().pttl(claim)
-    expect(claimExpiresInMs).toBeGreaterThan(0)
+    expect(claimExpiresInMs).toBeGreaterThan(POLL_ATTACHMENT_TIMEOUT_MS)
     expect(claimExpiresInMs).toBeLessThanOrEqual(60 * MINUTE)
     await getRedisClient().del(claim)
 
@@ -138,5 +147,59 @@ describe('an Outlook poll whose process dies while handing over an email', () =>
     await pollAt(STARTED_AT + 62 * MINUTE)
 
     expect(ran).toEqual(['waiting', 'newer', 'interrupted'])
+  }, 15_000)
+})
+
+describe('two Outlook polls of one trigger that finish together', () => {
+  it('both keep what they handled, so emails the workflow moved do not run again', async () => {
+    mailbox = [
+      {
+        id: 'first',
+        internetMessageId: '<first@example.com>',
+        receivedDateTime: '2026-12-18T08:59:30Z',
+      },
+      {
+        id: 'second',
+        internetMessageId: '<second@example.com>',
+        receivedDateTime: '2026-12-18T09:02:00Z',
+      },
+    ]
+    const ran: string[] = []
+    const handovers = createDeferred<{ success: boolean }>()
+    mockProcessEvent.mockImplementation((_webhook, _workflow, { email }) => {
+      ran.push(email.id)
+      return handovers.promise
+    })
+    const polls = [pollAt(STARTED_AT)]
+    await vi.waitFor(() => expect(ran).toEqual(['first']))
+    polls.push(pollAt(STARTED_AT + 3 * MINUTE))
+    await vi.waitFor(() => expect(ran).toEqual(['first', 'second']))
+
+    const locked = createDeferred<void>()
+    const unlock = createDeferred<void>()
+    const holder = db.transaction(async (tx) => {
+      await tx
+        .select({ id: webhook.id })
+        .from(webhook)
+        .where(eq(webhook.id, webhookId))
+        .for('update')
+      locked.resolve()
+      await unlock.promise
+    })
+    await locked.promise
+    for (const email of mailbox) email.id += '-moved'
+    handovers.resolve({ success: true })
+    await vi.waitFor(async () => {
+      const [{ waiting }] = await db.execute<{ waiting: number }>(
+        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
+      )
+      expect(waiting).toBe(2)
+    })
+    unlock.resolve()
+    await Promise.all([holder, ...polls])
+
+    await pollAt(STARTED_AT + 4 * MINUTE)
+
+    expect(ran).toEqual(['first', 'second'])
   }, 15_000)
 })

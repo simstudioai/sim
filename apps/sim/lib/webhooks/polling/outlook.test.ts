@@ -30,8 +30,7 @@ import { outlookPollingHandler } from '@/lib/webhooks/polling/outlook'
 import type { PollWebhookContext } from '@/lib/webhooks/polling/types'
 
 const {
-  mockUpdateWebhookProviderConfig: mockUpdateConfig,
-  mockReadWebhookProviderConfig: mockReadConfig,
+  mockUpdateWebhookProviderConfigFromStored: mockUpdateConfig,
   mockResolveOAuthCredential,
   mockMarkWebhookFailed,
   mockMarkWebhookSuccess,
@@ -183,15 +182,13 @@ describe('outlookPollingHandler across polls', () => {
     mockResolveOAuthCredential.mockResolvedValue('access-token')
     mockProcessEvent.mockReset()
     mockProcessEvent.mockResolvedValue({ success: true })
-    mockReadConfig.mockImplementation(async () => saved)
-    mockUpdateConfig.mockImplementation(async (_webhookId, updates) => {
-      saved = filterUndefined({ ...saved, ...(updates as Record<string, unknown>) })
+    mockUpdateConfig.mockImplementation(async (_webhookId, getUpdates) => {
+      saved = filterUndefined({ ...saved, ...getUpdates(saved) })
     })
   })
 
   afterEach(() => {
     mockExecuteOrSkip.mockReset()
-    mockReadConfig.mockReset()
     mockUpdateConfig.mockReset()
     vi.useRealTimers()
   })
@@ -416,7 +413,9 @@ describe('outlookPollingHandler across polls', () => {
 
     await poll(1)
 
-    expect(ranEmails()).toEqual(['heavy'])
+    expect(mockProcessEvent.mock.calls.map(([, , payload]) => payload)).toEqual([
+      expect.objectContaining({ email: expect.objectContaining({ id: 'heavy', attachments: [] }) }),
+    ])
     expect(timeout.mock.calls[0][0]).toBeLessThan(60 * MINUTE)
   })
 

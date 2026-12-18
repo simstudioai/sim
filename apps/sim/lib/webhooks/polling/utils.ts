@@ -420,23 +420,33 @@ export async function updateWebhookProviderConfig(
 }
 
 /**
- * The config a webhook has stored now, which a poll that overlapped this one may have changed.
- * `undefined` when it cannot be read: a failure is logged, not thrown.
+ * {@link updateWebhookProviderConfig} for updates that depend on what is stored, which an
+ * overlapping poll may have changed. The row stays locked from the read to the write, so
+ * `getUpdates` must not wait on anything.
  */
-export async function readWebhookProviderConfig(
+export async function updateWebhookProviderConfigFromStored(
   webhookId: string,
+  getUpdates: (stored: Record<string, unknown>) => Record<string, unknown>,
   logger: Logger
-): Promise<Record<string, unknown> | undefined> {
+): Promise<void> {
   try {
-    const [row] = await db
-      .select({ providerConfig: webhook.providerConfig })
-      .from(webhook)
-      .where(eq(webhook.id, webhookId))
-      .limit(1)
-    return row && toRecord(row.providerConfig)
+    await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ providerConfig: webhook.providerConfig })
+        .from(webhook)
+        .where(eq(webhook.id, webhookId))
+        .for('update')
+      if (!row) return
+      await tx
+        .update(webhook)
+        .set({
+          providerConfig: mergedProviderConfigSql(getUpdates(toRecord(row.providerConfig))),
+          updatedAt: new Date(),
+        })
+        .where(eq(webhook.id, webhookId))
+    })
   } catch (err) {
-    logger.error('Failed to read webhook config', { webhookId, error: err })
-    return undefined
+    logger.error('Failed to update webhook config', { webhookId, error: err })
   }
 }
 
