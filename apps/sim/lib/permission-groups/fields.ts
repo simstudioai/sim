@@ -576,7 +576,7 @@ export const PERMISSION_GROUP_FIELDS = {
   }),
   allowedOAuthApps: allowlist(oauthApp, 'capability', {
     limited:
-      'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps.',
+      'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID.',
     empty: 'No OAuth apps are allowed.',
   }),
   disableMeetingRecording: booleanRestriction('capability', {

@@ -4,7 +4,10 @@ import type {
   PermissionGroupConfig,
   PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
-import { isOAuthRedirectAllowed } from '@/lib/permission-groups/oauth-apps'
+import {
+  isOAuthRedirectAllowed,
+  type OAuthClientCallback,
+} from '@/lib/permission-groups/oauth-apps'
 
 /**
  * Every capability a permission group can withhold.
@@ -97,9 +100,9 @@ export interface StaticCapabilityRule extends CapabilityRuleBase {
  * to account by the audit's annotation rule instead. They are not valid as an
  * operation's declared capability.
  */
-export interface ParameterizedCapabilityRule extends CapabilityRuleBase {
+export interface ParameterizedCapabilityRule<TParameter = unknown> extends CapabilityRuleBase {
   readonly kind: 'parameterized'
-  deniedBy(config: PermissionGroupConfig, parameter: string): boolean
+  deniedBy(config: PermissionGroupConfig, parameter: TParameter): boolean
 }
 
 export type CapabilityRule = StaticCapabilityRule | ParameterizedCapabilityRule
@@ -227,7 +230,8 @@ export const CAPABILITY_RULES = {
     configKeys: ['allowedChatDeployAuthTypes'],
     detailCode: 'CHAT_AUTH_MODE_NOT_PERMITTED',
     describe: 'This chat authentication mode',
-    deniedBy: (config, mode) => allowlistDenies(config.allowedChatDeployAuthTypes, mode),
+    deniedBy: (config: PermissionGroupConfig, mode: string) =>
+      allowlistDenies(config.allowedChatDeployAuthTypes, mode),
   },
   'file_share.publish': {
     kind: 'static',
@@ -241,7 +245,8 @@ export const CAPABILITY_RULES = {
     configKeys: ['allowedFileShareAuthTypes'],
     detailCode: 'PUBLIC_SHARING_NOT_ALLOWED',
     describe: 'This file-share authentication mode',
-    deniedBy: (config, mode) => allowlistDenies(config.allowedFileShareAuthTypes, mode),
+    deniedBy: (config: PermissionGroupConfig, mode: string) =>
+      allowlistDenies(config.allowedFileShareAuthTypes, mode),
   },
   'public_api.use': {
     kind: 'static',
@@ -355,7 +360,7 @@ export const CAPABILITY_RULES = {
     configKeys: ['allowedKnowledgeConnectors'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'This knowledge base connector',
-    deniedBy: (config, connectorType) =>
+    deniedBy: (config: PermissionGroupConfig, connectorType: string) =>
       allowlistDenies(config.allowedKnowledgeConnectors, connectorType),
   },
   /**
@@ -481,19 +486,20 @@ export const CAPABILITY_RULES = {
     deniedBy: (config) => config.disableComputerUse || config.hideCopilot,
   },
   /**
-   * Decided per callback the app registered. Nothing records which callback a
-   * grant used, so an app passes only when all of them pass: an app listing an
-   * allowed origin beside a loopback callback is refused unless command-line
-   * apps are allowed too.
+   * Decided per callback the app registered, with its client id and the name
+   * it registered, which tell loopback callbacks apart. Nothing records which callback a grant
+   * used, so an app passes only when all of them pass: an app listing an allowed
+   * origin beside a loopback callback is refused unless the list also allows
+   * that loopback callback by the app's name.
    */
   'oauth_apps.client': {
     kind: 'parameterized',
     configKeys: ['allowedOAuthApps'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'This OAuth app',
-    deniedBy: (config: PermissionGroupConfig, redirectUri: string) =>
+    deniedBy: (config: PermissionGroupConfig, callback: OAuthClientCallback) =>
       config.allowedOAuthApps !== null &&
-      !isOAuthRedirectAllowed(config.allowedOAuthApps, redirectUri),
+      !isOAuthRedirectAllowed(config.allowedOAuthApps, callback),
   },
 } satisfies { readonly [K in PermissionGroupCapability]: CapabilityRule }
 
@@ -510,7 +516,9 @@ export type StaticPermissionGroupCapability = {
 
 /** The request value a parameterized capability is decided on; a static one takes none. */
 type CapabilityParameter<C extends PermissionGroupCapability> =
-  C extends StaticPermissionGroupCapability ? [] : [parameter: string]
+  C extends StaticPermissionGroupCapability
+    ? []
+    : [parameter: Parameters<(typeof CAPABILITY_RULES)[C]['deniedBy']>[1]]
 
 /**
  * The one way to ask whether a permission group withholds a capability.

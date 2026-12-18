@@ -9,7 +9,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
-  loadOAuthClientRedirectUris,
+  loadOAuthClientRegistration,
   oauthClientDeniedBy,
 } from '@/lib/permission-groups/oauth-client-access'
 import {
@@ -116,11 +116,11 @@ export const listPublicWorkspaces: OperationUseCase<
     const candidates = await listPersonalKeyWorkspaceCandidates(principal.userId)
     const configs = await resolveCandidateConfigs(principal.userId, candidates)
     /** Read once, and only when some workspace's group restricts OAuth apps. */
-    const redirectUris =
+    const client =
       principal.kind === 'oauth_access_token' &&
       [...configs.values()].some((config) => config && config.allowedOAuthApps !== null)
-        ? await loadOAuthClientRedirectUris(principal.clientId)
-        : []
+        ? await loadOAuthClientRegistration(principal.clientId)
+        : null
     const governed = candidates.filter(({ id }) => {
       const config = configs.get(id) ?? null
       if (principal.kind === 'personal_api_key')
@@ -131,7 +131,7 @@ export const listPublicWorkspaces: OperationUseCase<
       if (capabilityDeniedBy('oauth_apps.use', config)) return false
 
       /** permission-group-enforced: oauth_apps.client — omit workspaces whose group doesn't allow this app. */
-      if (oauthClientDeniedBy(config, redirectUris)) return false
+      if (oauthClientDeniedBy(config, client)) return false
 
       return principal.clientId !== SIM_CLI_CLIENT_ID || !capabilityDeniedBy('cli.use', config)
     })

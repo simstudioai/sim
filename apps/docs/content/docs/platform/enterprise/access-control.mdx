@@ -125,15 +125,17 @@ Restricting **Tool Auto-Approval** prevents remembering approval for future call
 
 #### OAuth app allowlist
 
-Leave **OAuth App Access** on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Gemini, Perplexity, Mistral, Devin, Notion, Antigravity, Replit, Lovable, Dust, v0, Make, Command-line apps, Cursor, VS Code, and Grok. Add any other app, such as your Databricks workspace, by its HTTPS address; a pasted callback URL is saved as its address.
+Leave **OAuth App Access** on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Gemini, Perplexity, Mistral, Devin, Notion, Antigravity, Replit, Lovable, Dust, v0, Make, Cursor, VS Code, Grok, and Command-line apps. Add any other app, such as your Databricks workspace, by its HTTPS address; a pasted callback URL is saved as its address.
 
-Sim recognizes each app by where it receives its sign-in code, not by the name it registers. An app is allowed only when every callback it registered is allowed. Removing an app ends its existing grants on their next request. Sim itself is allowed whenever the list allows at least one app, so a workspace can still add Sim Search or the Sim MCP server as an MCP server.
+Sim recognizes each app by where it receives its sign-in code. An app that receives it on the member's own device is recognized by the name it registered instead, since nothing else tells those apps apart. An app is allowed only when every callback it registered is allowed. Removing an app ends its existing grants on their next request. Sim itself is allowed whenever the list allows at least one app, so a workspace can still add Sim Search or the Sim MCP server as an MCP server.
 
 | Choice | What it allows |
 | --- | --- |
-| **Command-line apps** | Apps that sign in on the member's own device, such as the Sim CLI, Claude Code, Codex CLI, and Devin CLI. These can't be told apart, so they are allowed together; the Sim CLI also needs **CLI Access**. |
-| **Cursor** | Cursor's `cursor://` app link and its cloud agents. Cursor also registers a callback on the member's device, so choosing it also allows **Command-line apps**. |
-| **VS Code**, **Grok** | The app, plus **Command-line apps**, for the same reason as Cursor. |
+| **Command-line apps** | Every app that signs in on the member's own device. Choose it to allow them all, or choose some of them: Claude Code, Codex, the Sim CLI, Gemini CLI, GitHub Copilot CLI, OpenCode, Kiro, and Devin CLI. **Other command-line apps** covers any app on the device that no app here claims; a device app named Cursor, VS Code or Grok counts as that app, not as another command-line app. The Sim CLI also needs **CLI Access**. |
+| **Cursor** | Cursor's `cursor://` app link, its cloud agents, and its sign-in on the member's device. |
+| **VS Code**, **Grok** | The app, including its sign-in on the member's device. |
+
+A command-line app is identified by the name it reports when it registers. That name is not verified, so an app could copy another's name to pass as it. Choose individual command-line apps to keep honest apps apart, not to stop one that impersonates another.
 
 Where the list applies:
 

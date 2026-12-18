@@ -16,6 +16,8 @@ interface ClientOption {
   value: string
   label: string
   callbacks: readonly string[]
+  /** The name the app registers, which tells its callback on the member's device from another app's. */
+  clientName?: string
   hint: string
   /** The terminal command that connects the app, given the shell-quoted endpoint. */
   command?: (endpoint: string) => string
@@ -39,10 +41,11 @@ function webApp(value: string, label: string, ...callbacks: string[]): ClientOpt
 function commandLineApp(
   value: string,
   label: string,
+  clientName: string,
   command: (endpoint: string) => string,
   hint: string
 ): ClientOption {
-  return { value, label, callbacks: [DEVICE_CALLBACK], command, hint }
+  return { value, label, callbacks: [DEVICE_CALLBACK], clientName, command, hint }
 }
 
 /**
@@ -79,16 +82,22 @@ const CLIENTS: readonly ClientOption[] = [
       `https://${host}.perplexity.com/rest/connections/oauth_callback`,
     ])
   ),
-  webApp(
-    'grok',
-    'Grok',
-    'https://grok.com/connectors-oauth-exchange-code/',
-    'https://console.x.ai/connectors-oauth-exchange-code/',
-    'http://localhost:8787/callback'
-  ),
+  {
+    value: 'grok',
+    label: 'Grok',
+    callbacks: [
+      'https://grok.com/connectors-oauth-exchange-code/',
+      'https://console.x.ai/connectors-oauth-exchange-code/',
+      'http://localhost:8787/callback',
+    ],
+    /** Unverified: Grok's hosted client metadata names it, but no registration from it has been seen. */
+    clientName: 'Grok',
+    hint: 'In Grok, add a custom MCP connector with this URL, then sign in to Sim.',
+  },
   webApp('mistral', 'Mistral', 'https://callback.mistral.ai/v1/integrations_auth/oauth2_callback'),
   commandLineApp(
     'codex',
+    'Codex',
     'Codex',
     (endpoint) => `codex mcp add sim-search --url ${endpoint}`,
     'Run this command and sign in to Sim in the browser. To reconnect, run codex mcp login sim-search.'
@@ -96,6 +105,7 @@ const CLIENTS: readonly ClientOption[] = [
   commandLineApp(
     'claude-code',
     'Claude Code',
+    'Claude Code (sim-search)',
     (endpoint) => `claude mcp add --transport http sim-search ${endpoint}`,
     'Run this command, then open /mcp in Claude Code to connect and sign in to Sim.'
   ),
@@ -107,6 +117,7 @@ const CLIENTS: readonly ClientOption[] = [
       'https://www.cursor.com/agents/mcp/oauth/callback',
       'http://localhost:8787/callback',
     ],
+    clientName: 'Cursor',
     hint: 'Add sim-search to mcpServers in ~/.cursor/mcp.json, then connect Sim Search in Cursor and sign in to Sim.',
     config: (endpoint) => ({ mcpServers: { 'sim-search': { url: endpoint } } }),
   },
@@ -118,17 +129,20 @@ const CLIENTS: readonly ClientOption[] = [
       'https://insiders.vscode.dev/redirect',
       DEVICE_CALLBACK,
     ],
+    clientName: 'Visual Studio Code',
     hint: 'Add sim-search to servers in .vscode/mcp.json, then start it in VS Code and sign in to Sim.',
     config: (endpoint) => ({ servers: { 'sim-search': { type: 'http', url: endpoint } } }),
   },
   commandLineApp(
     'gemini-cli',
     'Gemini CLI',
+    'Gemini CLI MCP Client',
     (endpoint) => `gemini mcp add --transport http sim-search ${endpoint}`,
     'Run this command, then run /mcp auth sim-search in Gemini CLI to sign in to Sim.'
   ),
   commandLineApp(
     'copilot-cli',
+    'GitHub Copilot CLI',
     'GitHub Copilot CLI',
     (endpoint) => `copilot mcp add --transport http sim-search ${endpoint}`,
     'Run this command, then run /mcp auth sim-search in GitHub Copilot CLI to sign in to Sim.'
@@ -136,12 +150,14 @@ const CLIENTS: readonly ClientOption[] = [
   commandLineApp(
     'opencode',
     'OpenCode',
+    'opencode',
     (endpoint) => `opencode mcp add sim-search --url ${endpoint}`,
     'Run this command, then run opencode mcp auth sim-search to sign in to Sim.'
   ),
   commandLineApp(
     'kiro-cli',
     'Kiro CLI',
+    'Kiro',
     (endpoint) => `kiro-cli mcp add --name sim-search --url ${endpoint}`,
     'Run this command, then start Kiro CLI and sign in to Sim in the browser.'
   ),
@@ -153,6 +169,7 @@ const CLIENTS: readonly ClientOption[] = [
   },
   commandLineApp(
     'devin-cli',
+    'Devin CLI',
     'Devin CLI',
     (endpoint) => `devin mcp add sim-search ${endpoint}`,
     'Run this command, then run devin mcp login sim-search to sign in to Sim.'
@@ -197,8 +214,15 @@ const DATABRICKS_HOST =
  */
 function allowedClients(allowedApps: readonly string[] | null) {
   if (allowedApps === null) return CLIENTS
-  const isNamed = ({ callbacks }: ClientOption) =>
-    callbacks.length > 0 && callbacks.every((uri) => isOAuthRedirectAllowed(allowedApps, uri))
+  const isNamed = ({ callbacks, clientName }: ClientOption) =>
+    callbacks.length > 0 &&
+    callbacks.every((redirectUri) =>
+      isOAuthRedirectAllowed(allowedApps, {
+        redirectUri,
+        clientId: null,
+        clientName: clientName ?? null,
+      })
+    )
   const namedOrigins = CLIENTS.filter(isNamed).flatMap(({ callbacks }) =>
     callbacks.map((uri) => new URL(uri).origin)
   )

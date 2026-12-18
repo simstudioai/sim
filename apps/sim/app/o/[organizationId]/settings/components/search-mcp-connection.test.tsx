@@ -130,14 +130,17 @@ describe('Search MCP client connection', () => {
     expect(await offeredClients()).toEqual(offered)
   })
 
-  it.each(OAUTH_APP_IDS.filter((id) => id !== 'command-line'))(
-    'offers %s to an organization that allows it by name',
-    async (id) => {
-      const { label, requires } = OAUTH_APPS[id]
-      await render(ENDPOINT, requires ? [id, requires] : [id])
-      expect(await offeredClients()).toContain(label)
-    }
-  )
+  it.each(
+    OAUTH_APP_IDS.filter((id) => !['command-line', 'command-line-other', 'sim-cli'].includes(id))
+  )('offers %s to an organization that allows it by name', async (id) => {
+    await render(ENDPOINT, [id])
+    expect(await offeredClients()).toContain(OAUTH_APPS[id].label)
+  })
+
+  it('offers only the command-line apps the organization allows by name', async () => {
+    await render(ENDPOINT, ['claude-code', 'kiro-cli'])
+    expect(await offeredClients()).toEqual(['Claude Code', 'Kiro CLI'])
+  })
 
   it('starts on an allowed app when Claude is not one', async () => {
     await render(ENDPOINT, ['devin'])
@@ -148,7 +151,7 @@ describe('Search MCP client connection', () => {
     const picker = () => container.querySelector('[aria-label^="MCP app: "]')
     await render(ENDPOINT, ['claude'])
     expect(picker()).not.toBeNull()
-    await render(ENDPOINT, ['cursor'])
+    await render(ENDPOINT, ['command-line-other'])
     expect(picker()).toBeNull()
   })
 })

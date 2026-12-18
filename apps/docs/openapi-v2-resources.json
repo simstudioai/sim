@@ -27132,7 +27132,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro-cli",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -27146,7 +27155,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID. Null permits every value; an empty list permits none."
               },
               "deniedModelVendors": {
                 "default": [],
@@ -27761,7 +27770,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro-cli",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -27775,7 +27793,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID. Null permits every value; an empty list permits none."
               },
               "deniedModelVendors": {
                 "type": "array",
@@ -28300,7 +28318,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro-cli",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -28314,7 +28341,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID. Null permits every value; an empty list permits none."
               },
               "deniedModelVendors": {
                 "type": "array",
@@ -35198,7 +35225,16 @@
                                 "command-line",
                                 "cursor",
                                 "vscode",
-                                "grok"
+                                "grok",
+                                "claude-code",
+                                "codex",
+                                "sim-cli",
+                                "gemini-cli",
+                                "copilot-cli",
+                                "opencode",
+                                "kiro-cli",
+                                "devin-cli",
+                                "command-line-other"
                               ]
                             },
                             {
@@ -35212,7 +35248,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                    "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID. Null permits every value; an empty list permits none."
                   },
                   "deniedModelVendors": {
                     "default": [],
