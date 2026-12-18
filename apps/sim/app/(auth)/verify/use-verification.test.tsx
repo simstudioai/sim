@@ -10,6 +10,7 @@ vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('next/navigation', () => nextNavigationMock)
 
 import {
+  DEFAULT_POST_AUTH_ROUTE,
   POST_AUTH_REDIRECT_STORAGE_KEY,
   VERIFY_FROM_SIGNUP_ROUTE,
 } from '@/app/(auth)/auth-redirect'
@@ -185,7 +186,28 @@ describe('a signup whose browser another tab signed in to a different, verified 
     )
   })
 
-  it('keeps it when a code is refused', async () => {
+  it.each([
+    ['', {}, DEFAULT_POST_AUTH_ROUTE],
+    [
+      ' through two-factor',
+      { data: { twoFactorRedirect: true } },
+      `/two-factor?callbackUrl=${encodeURIComponent(DEFAULT_POST_AUTH_ROUTE)}`,
+    ],
+  ])(
+    'takes the other account to the default page%s and drops the destination',
+    async (_, accepted, next) => {
+      mocks.verify.mockResolvedValue(accepted)
+      const location = stubLocation()
+      const result = renderVerification()
+      act(() => result.current.handleOtpChange('123456'))
+      await act(() => vi.advanceTimersByTimeAsync(1_300))
+      expect(mocks.verify).toHaveBeenCalledWith({ email: 'other@example.com', otp: '123456' })
+      expect(location.href).toBe(next)
+      expect(sessionStorage.getItem(POST_AUTH_REDIRECT_STORAGE_KEY)).toBeNull()
+    }
+  )
+
+  it('keeps the new member’s destination when a code is refused', async () => {
     mocks.verify.mockResolvedValue({ error: { code: 'INVALID_OTP' } })
     mocks.getSession.mockResolvedValue(otherAccount)
     const location = stubLocation()

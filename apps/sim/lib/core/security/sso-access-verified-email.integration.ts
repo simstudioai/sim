@@ -18,6 +18,7 @@ import {
   workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
@@ -42,6 +43,7 @@ vi.mock('@/lib/posthog/server', () => posthogServerMock)
 
 import { chatVerifiedEmailRequiredSchema } from '@/lib/api/contracts/chats'
 import { auth } from '@/lib/auth/auth'
+import { authorizePublicFileShare, readPublicFileShare } from '@/lib/public-shares/application'
 import ChatPage from '@/app/(interfaces)/chat/[identifier]/page'
 import { GET as openChat, POST as sendChatMessage } from '@/app/api/chat/[identifier]/route'
 import { validateChatAuth } from '@/app/api/chat/utils'
@@ -249,15 +251,33 @@ describe('SSO access for a signed-in visitor on the allow-list', () => {
     })
   })
 
-  it('tells the chat page which address to verify, in an answer nothing may cache', async () => {
-    const response = await openChat(
-      request(`/api/chat/${identifier}`),
-      createRouteContext({ identifier })
-    )
-    expect(chatVerifiedEmailRequiredSchema.parse(await response.json())).toMatchObject({
-      emailVerification: { email: visitorEmail, route: { kind: 'code' } },
+  it.each(surfaces.slice(0, 2))(
+    'says which address to verify when refusing %s, in an answer nothing may cache',
+    async (_, open) => {
+      const response = await open()
+      expect(chatVerifiedEmailRequiredSchema.parse(await response.json())).toMatchObject({
+        emailVerification: { email: visitorEmail, route: { kind: 'code' } },
+      })
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+    }
+  )
+
+  it('stops reading the file for a visitor whose email stops being verified', async () => {
+    await setVisitorVerified(true)
+    const access = await authorizePublicFileShare({
+      token,
+      credential: {
+        method: 'GET',
+        sessionPrincipal: createSessionPrincipal({ userId: visitorId }),
+      },
     })
-    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    if (!access.authorized) throw new Error('Verified visitor was refused')
+    await expect(readPublicFileShare({ grant: access.grant })).resolves.toBeDefined()
+
+    await setVisitorVerified(false)
+    await expect(readPublicFileShare({ grant: access.grant })).rejects.toMatchObject({
+      code: 'not_found',
+    })
   })
 
   it('sends them from the file page to verify and back to the same file', async () => {

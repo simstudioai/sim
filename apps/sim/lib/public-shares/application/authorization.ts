@@ -211,6 +211,7 @@ async function validateState(tx: DbTransaction, state: GrantState) {
   if (state.session) {
     const session = await loadSession(tx, state.session.userId)
     if (!session || session.email !== state.session.email) unavailable()
+    if (state.session.emailVerified && !session.emailVerified) unavailable()
   }
   return snapshot
 }
