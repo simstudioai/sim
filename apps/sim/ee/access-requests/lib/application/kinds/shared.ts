@@ -12,6 +12,7 @@ import {
   type AccessRequestDecision,
   storedAccessRequestDecisionSchema,
 } from '@/ee/access-requests/lib/schemas'
+import type { StoredAccessRequestTarget } from '@/ee/access-requests/lib/targets'
 import type { AccessRequestPreview } from '@/ee/access-requests/lib/types'
 
 /**
@@ -59,8 +60,9 @@ export function decisionFromPreview(
 export async function lockApproverAndRequester(
   tx: DbTransaction,
   row: StoredAccessRequest,
+  _target: StoredAccessRequestTarget,
   actor: AccessRequestActor
-): Promise<void> {
+): Promise<undefined> {
   await acquireOrganizationMutationLock(tx, row.organizationId)
   const approverId = actingUserId(actor)
   await lockOrganizationMemberRows(
@@ -68,4 +70,5 @@ export async function lockApproverAndRequester(
     row.organizationId,
     approverId ? [approverId, row.requesterId] : [row.requesterId]
   )
+  return undefined
 }

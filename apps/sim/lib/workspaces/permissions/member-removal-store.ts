@@ -13,6 +13,7 @@ import { lockProjectsForResourceDepartureTx } from '@/lib/projects/resource-hand
 import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 import {
   assertAnotherExplicitWorkspaceAdmin,
+  boundWorkspacePermissionLockWaits,
   withWorkspacePermissionTransaction,
 } from '@/lib/workspaces/permissions/management-store'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
@@ -53,6 +54,7 @@ export async function removeWorkspaceMemberRecord(
        * `revokeWorkspaceAccessTx` takes them in.
        */
       await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
+      await boundWorkspacePermissionLockWaits(tx)
       await lockProjectsForResourceDepartureTx(tx, [workspaceId])
       const [unlocked] = await tx
         .select({ organizationId: workspace.organizationId })
@@ -81,7 +83,11 @@ export async function removeWorkspaceMemberRecord(
       ) {
         throw new OrchestrationError('not_found', 'Workspace not found')
       }
-      /** Moved since the member row was chosen: lock the new organization's on a fresh attempt. */
+      /**
+       * Defensive: every writer of `workspace.organizationId` takes the invitation key held above,
+       * so the workspace cannot move between choosing the member row and locking the workspace. If
+       * one ever does, a fresh attempt locks the new organization's row.
+       */
       if (workspaceRow.organizationId !== (unlocked?.organizationId ?? null))
         throw new WorkspaceMovedDuringRemovalError()
 

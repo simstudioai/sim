@@ -444,9 +444,9 @@ export async function updateWorkspacePermissionRecords(
        * the caller matters — two admins editing each other would otherwise take
        * self-then-target in opposite orders and deadlock.
        *
-       * It does not order against other writers of these rows (member removal
-       * takes the billed account before the departing user), so it closes this
-       * route against itself rather than closing the table globally.
+       * Writers that take these rows in another order (member removal takes the
+       * billed account before the departing user) hold the workspace's
+       * invitation key first, as this route does, so they never interleave.
        */
       const lockedRows = await tx
         .select({ userId: permissions.userId, permissionType: permissions.permissionType })

@@ -15,7 +15,6 @@ import {
 } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import {
   ACCESS_REQUEST_DELEGATION_AUDIENCE,
   type AccessRequestOperation,
@@ -227,8 +226,6 @@ async function resolveAccessRequestSubject(
  * Canonical scope, the caller's authority over it, and the current membership of the member the
  * request is for, loaded together on the transaction's connection. `expected` is the authorization
  * taken before the transaction: a changed workspace organization or membership reads as missing.
- * Under lock, the caller's and the member's organization `member` rows are taken first, ahead of
- * the workspace row, the order every writer of workspace access keeps.
  */
 export async function authorizeAccessRequestScope(
   principal: AccessRequestPrincipal,
@@ -244,15 +241,6 @@ export async function authorizeAccessRequestScope(
     throw new PrincipalKindAuthorizationError(principal.kind, operation.id)
   }
   const actor = resolveActor(principal)
-  if (forUpdate && expected?.context.organizationId) {
-    const actorUserId = actingUserId(actor)
-    const { subjectUserId } = expected
-    await lockOrganizationMemberRows(
-      executor,
-      expected.context.organizationId,
-      actorUserId ? [actorUserId, subjectUserId] : [subjectUserId]
-    )
-  }
   const canonicalWorkspace =
     scope.kind === 'workspace'
       ? await loadCanonicalWorkspace(

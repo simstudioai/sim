@@ -28,6 +28,7 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
@@ -76,6 +77,8 @@ vi.mock('@/ee/access-requests/lib/invitation-approval', async (importOriginal) =
   readInvitationApproval.mockImplementation(original.readInvitationApproval)
   return { ...original, readInvitationApproval }
 })
+
+vi.mock('@sim/logger', async () => (await import('@sim/testing/mocks/logger.mock')).loggerMock)
 
 /** Counts the invitation emails each test sends, delivering them as usual. */
 vi.mock('@/lib/messaging/email/mailer', async (importOriginal) => {
@@ -976,6 +979,8 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     const [request] = await requestsFor('target')
     const { fingerprint } = await preview(request.id)
     const deadlocksBefore = await deadlocks()
+    const retries = getMockLogger('DbTransaction').warn
+    retries.mockClear()
     const gate = await holdWorkspaceRow()
 
     const approving = resolve(request.id, { action: 'apply', expectedFingerprint: fingerprint })
@@ -996,6 +1001,11 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(removed).toMatchObject({ status: 'rejected', reason: { code: 'validation' } })
     expect(await roleOf('target')).toBe('write')
     expect(await deadlocks()).toBe(deadlocksBefore)
+    /** The retry's own log line, in case the database's deadlock counter lags. */
+    expect(retries).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: '40P01' })
+    )
   })
 
   it.each([

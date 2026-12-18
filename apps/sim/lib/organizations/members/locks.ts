@@ -1,15 +1,16 @@
 import { member } from '@sim/db/schema'
 import { and, eq, inArray } from 'drizzle-orm'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 
 /**
  * Locks `userIds`' membership rows in the organization in one statement ordered by user, and
- * returns them. Every writer of workspace access takes organization `member` rows this way and
- * first among its row locks, so two writers locking the same people cannot take them in opposite
- * orders. Users who are not members return no row.
+ * returns them. Every writer of workspace access takes organization `member` rows this way, after
+ * its advisory locks (member removal's include its Project locks) and first among its row locks,
+ * so two writers locking the same people cannot take them in opposite orders. Users who are not
+ * members return no row.
  */
 export async function lockOrganizationMemberRows(
-  tx: DbOrTx,
+  tx: DbTransaction,
   organizationId: string,
   userIds: readonly string[]
 ) {

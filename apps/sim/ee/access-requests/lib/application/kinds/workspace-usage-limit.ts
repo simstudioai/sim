@@ -112,8 +112,8 @@ export const workspaceUsageLimitKind: AccessRequestKindResolver = {
    * member rows, then the workspace row FOR SHARE, so a move or archive, which locks that row
    * before the workspace's requests, waits.
    */
-  async lock(executor, row, _target, actor) {
-    await lockApproverAndRequester(executor, row, actor)
+  async lock(executor, row, target, actor) {
+    await lockApproverAndRequester(executor, row, target, actor)
     await loadWorkspaceScope(executor, budgetWorkspaceId(row), row.organizationId, {
       lock: 'share',
     })

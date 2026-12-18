@@ -25,6 +25,7 @@ import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { redisConfigMock, redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -32,7 +33,10 @@ import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setOrganizationWorkspaceBudget } from '@/lib/billing/application/workspace-budgets/use-cases'
 import type { DbTransaction } from '@/lib/db/types'
-import { updateWorkspacePermissionRecords } from '@/lib/workspaces/permissions/management-store'
+import {
+  updateWorkspacePermissionRecords,
+  WorkspaceBusyError,
+} from '@/lib/workspaces/permissions/management-store'
 import { removeWorkspaceMemberRecord } from '@/lib/workspaces/permissions/member-removal-store'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { createAccessRequest } from '@/ee/access-requests/lib/application/requests'
@@ -44,6 +48,7 @@ import type { CreateAccessRequestInput } from '@/ee/access-requests/lib/types'
 
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 vi.mock('@/lib/core/config/redis', () => redisConfigMock)
+vi.mock('@sim/logger', async () => (await import('@sim/testing/mocks/logger.mock')).loggerMock)
 
 const DAY_MS = 86_400_000
 
@@ -70,7 +75,8 @@ function people() {
 /**
  * An Enterprise organization's team workspace with a credit budget and a group hiding Tables:
  * its owner approves, two members administer the workspace, and a third writes in it. The first
- * admin also reads another workspace, so leaving the team one keeps them in the organization.
+ * admin and the writer also read another workspace, so leaving the team one keeps them in the
+ * organization.
  */
 async function seed() {
   const now = new Date()
@@ -136,6 +142,7 @@ async function seed() {
       grant(f.otherAdminId, 'admin'),
       grant(f.writerId, 'write'),
       grant(f.adminId, 'read', f.other),
+      grant(f.writerId, 'read', f.other),
     ])
   await db.insert(permissionGroup).values({
     id: f.groupId,
@@ -189,6 +196,16 @@ async function approve(requestId: string, decision: { newWorkspaceLimitCredits?:
         decision: { action: 'apply', expectedFingerprint: fingerprint, ...decision },
       },
     })
+}
+
+/**
+ * Transactions retried after PostgreSQL broke a deadlock, read from the retry's own log line: the
+ * database's deadlock counter can lag behind the test.
+ */
+function deadlockRetries() {
+  return getMockLogger('DbTransaction').warn.mock.calls.filter(
+    ([, meta]) => (meta as { code?: string } | undefined)?.code === '40P01'
+  ).length
 }
 
 /** Deadlocks PostgreSQL has broken in this database, the ones a retry hid included. */
@@ -289,6 +306,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   setEnvFlags({ isHosted: true, isBillingEnabled: true, isAccessControlEnabled: true })
   redisConfigMockFns.mockGetRedisClient.mockReturnValue(redis)
+  getMockLogger('DbTransaction').warn.mockClear()
   f = newFixture()
   await seed()
 })
@@ -330,6 +348,7 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     const race = await raceRoleChange(f.ownerId, apply, { target: f.adminId, role: 'write' })
 
     expect(race.deadlocks).toBe(0)
+    expect(deadlockRetries()).toBe(0)
     expect(race.written).toMatchObject({
       status: 'fulfilled',
       value: { request: { status: 'fulfilled' } },
@@ -345,6 +364,7 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     const race = await raceRoleChange(f.writerId, apply, { target: f.writerId, role: 'read' })
 
     expect(race.deadlocks).toBe(0)
+    expect(deadlockRetries()).toBe(0)
     expect(race.written).toMatchObject({
       status: 'fulfilled',
       value: { request: { status: 'fulfilled' } },
@@ -353,6 +373,10 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     expect(await roleOf(f.writerId)).toBe('read')
   })
 
+  /**
+   * Approval now locks member rows before the workspace, so removal must too: with removal's
+   * member-row lock reverted, removal holds the workspace while approval holds the requester.
+   */
   it('approves a budget request while the requester is removed from the workspace, without deadlocking', async () => {
     const { request } = await fileRequest(f.adminId, BUDGET_TARGET)
     const apply = await approve(request.id, { newWorkspaceLimitCredits: 500 })
@@ -374,6 +398,7 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     const [removed, approved] = await Promise.allSettled([removing, approving])
 
     expect(await deadlocks()).toBe(before)
+    expect(deadlockRetries()).toBe(0)
     expect(removed).toMatchObject({ status: 'fulfilled' })
     expect(approved).toMatchObject({
       status: 'rejected',
@@ -385,6 +410,47 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     expect(await roleOf(f.adminId)).toBeUndefined()
   })
 
+  it('removes a member while their role changes, without deadlocking', async () => {
+    const before = await deadlocks()
+    const gate = await holdWorkspaceRow()
+
+    const removing = removeWorkspaceMemberRecord(f.team, f.writerId, {
+      kind: 'user',
+      userId: f.otherAdminId,
+    })
+    let roleChange: ReturnType<typeof updateWorkspacePermissionRecords> | undefined
+    try {
+      const removalPid = await waitForBlockedBy(gate.pid)
+      roleChange = updateWorkspacePermissionRecords(f.team, f.otherAdminId, [
+        { userId: f.writerId, permissions: 'read' },
+      ])
+      await waitForBlockedBy(removalPid)
+    } finally {
+      await gate.release()
+    }
+    const [removed, changed] = await Promise.allSettled([removing, roleChange])
+
+    expect(await deadlocks()).toBe(before)
+    expect(deadlockRetries()).toBe(0)
+    expect(removed).toMatchObject({ status: 'fulfilled' })
+    expect(changed).toMatchObject({ status: 'rejected' })
+    expect(await roleOf(f.writerId)).toBeUndefined()
+  })
+
+  it('gives up removing a member after the bounded lock wait when the workspace stays locked', async () => {
+    const gate = await holdWorkspaceRow()
+    const started = Date.now()
+    try {
+      await expect(
+        removeWorkspaceMemberRecord(f.team, f.writerId, { kind: 'user', userId: f.otherAdminId })
+      ).rejects.toBeInstanceOf(WorkspaceBusyError)
+    } finally {
+      await gate.release()
+    }
+    /** Three attempts at the 3 s bound, not at the invitation key's 10 s. */
+    expect(Date.now() - started).toBeLessThan(20_000)
+  }, 60_000)
+
   it('files a request while the filer’s role changes, without deadlocking', async () => {
     const race = await raceRoleChange(f.adminId, () => fileRequest(f.adminId, BUDGET_TARGET), {
       target: f.adminId,
@@ -392,6 +458,7 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     })
 
     expect(race.deadlocks).toBe(0)
+    expect(deadlockRetries()).toBe(0)
     expect(race.written).toMatchObject({
       status: 'fulfilled',
       value: { request: { status: 'pending' } },
