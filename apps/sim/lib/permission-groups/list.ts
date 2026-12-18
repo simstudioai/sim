@@ -173,7 +173,6 @@ export async function listPermissionGroupWorkspaceRecords(
       )
     )
     .orderBy(...listOrderBy(keysetColumns(keys), order))
-    .$dynamic()
   if (options.offset !== undefined) {
     const page = options.limit === undefined ? query : query.limit(options.limit)
     const [data, [{ total }]] = await Promise.all([
