@@ -104,34 +104,38 @@ export async function prepareEvaluationFiles(
     return undefined
   }
   const projected = normalizeFileInput(projectedInput) ?? []
-  const safeName = (index: number, fallback: string) => {
-    const entry: unknown = projected[index]
-    return isPlainRecord(entry) && typeof entry.name === 'string' ? entry.name : fallback
-  }
   const requestId = ctx.executionId || ctx.workflowId || 'evaluation-files'
+  // Files are read by key under their own type, so only the type a model reads needs the real
+  // name; everything logged, thrown or sent carries the placeholder.
   const files = (raw as RawFileInput[]).map((entry, index) => {
     if (!isPlainRecord(entry)) {
       throw new NonRetryableExecutionError('Files must be file objects from an upload or a block')
     }
-    const [file] = processFilesToUserFiles([entry], requestId, logger)
+    const placeholder: unknown = projected[index]
+    const name =
+      isPlainRecord(placeholder) && typeof placeholder.name === 'string'
+        ? placeholder.name
+        : entry.name
+    const [file] = processFilesToUserFiles([{ ...entry, name }], requestId, logger)
     if (!file) {
-      const name = safeName(index, 'a file')
       throw new NonRetryableExecutionError(
-        `File "${name}" is not stored in Sim, so a decision model cannot read it`
+        `File "${typeof name === 'string' ? name : 'a file'}" is not stored in Sim, so a decision model cannot read it`
       )
     }
-    return { ...file, base64: undefined }
+    const type = inferAttachmentMimeType({
+      name: typeof entry.name === 'string' ? entry.name : file.name,
+      type: file.type,
+    })
+    return { file: { ...file, base64: undefined }, type }
   })
-  const safe = files.map((file, index) => ({
-    ...file,
-    name: safeName(index, file.name),
-    type: inferAttachmentMimeType(file),
-  }))
 
-  const unreadable = findUnreadableAttachment(model, safe)
+  const unreadable = findUnreadableAttachment(
+    model,
+    files.map(({ file, type }) => ({ name: file.name, type }))
+  )
   if (unreadable) throw new NonRetryableExecutionError(unreadable)
   const declaredOversize = describeOversizedEvaluationFiles(
-    safe.map(({ name, size }) => ({ name, bytes: Number.isFinite(size) ? size : 0 }))
+    files.map(({ file: { name, size } }) => ({ name, bytes: Number.isFinite(size) ? size : 0 }))
   )
   if (declaredOversize) throw new NonRetryableExecutionError(declaredOversize)
 
@@ -139,8 +143,7 @@ export async function prepareEvaluationFiles(
   // reads past it.
   const hydrated: UserFile[] = []
   let readBytes = 0
-  for (const [index, file] of files.entries()) {
-    const { name, type } = safe[index]
+  for (const { file, type } of files) {
     // The download stops at the limit too, so a generated document whose source is larger is refused.
     const remaining = MAX_EVALUATION_FILE_BYTES - readBytes
     const [read] = await hydrateFilesForModel(ctx, [file], {
@@ -148,15 +151,17 @@ export async function prepareEvaluationFiles(
       maxSourceBytes: remaining,
     })
     if (read === null) {
-      throw new NonRetryableExecutionError(`File "${name}" could not be verified for model use`)
+      throw new NonRetryableExecutionError(
+        `File "${file.name}" could not be verified for model use`
+      )
     }
     if (!read.base64) {
       throw new NonRetryableExecutionError(
-        `File "${name}" could not be read. It may no longer be accessible, or take the files past the ${MAX_EVALUATION_FILE_BYTES / (1024 * 1024)}MB limit for decision models.`
+        `File "${file.name}" could not be read. It may no longer be accessible, or take the files past the ${MAX_EVALUATION_FILE_BYTES / (1024 * 1024)}MB limit for decision models.`
       )
     }
     readBytes += toDecodedSize(read).bytes
-    hydrated.push({ ...read, name, type })
+    hydrated.push({ ...read, type })
   }
   return hydrated
 }

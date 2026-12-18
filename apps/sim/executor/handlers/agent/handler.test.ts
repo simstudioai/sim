@@ -460,7 +460,7 @@ describe('AgentBlockHandler', () => {
         expect(evaluation.files[0].name).toBe('{{PRIVATE_TEXT}}')
       })
 
-      it('reads a generated PDF whose whole name is a secret, sending only the placeholder', async () => {
+      it('reads a generated PDF whose whole name is a secret, passing on only the placeholder', async () => {
         const registry = new ResolvedSecretTraceRegistry([
           { name: 'REPORT_NAME', plaintext: 'q4-report.pdf', encryptedValue: 'encrypted' },
         ])
@@ -475,7 +475,10 @@ describe('AgentBlockHandler', () => {
           model: 'gemini-decision-2',
           files: [{ ...receipt, name: 'q4-report.pdf', type: 'text/x-pdflibjs' }],
         })
-        expect(read.mock.calls[0][0]).toEqual([expect.objectContaining({ name: 'q4-report.pdf' })])
+        expect(read.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ name: '{{REPORT_NAME}}', type: 'text/x-pdflibjs' }),
+        ])
+        expect(JSON.stringify(read.mock.calls)).not.toContain('q4-report')
         const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
         expect(JSON.stringify(evaluation)).not.toContain('q4-report')
         expect(evaluation.files[0]).toMatchObject({

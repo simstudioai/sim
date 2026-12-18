@@ -227,10 +227,13 @@ export class RouterBlockHandler implements BlockHandler {
       ...(Array.isArray(inputs.routes)
         ? inputs.routes.map((_, index) => ['routes', String(index), 'value'] as const)
         : [['routes'] as const]),
+      ...(Array.isArray(inputs.files)
+        ? inputs.files.map((_, index) => ['files', String(index), 'name'] as const)
+        : []),
     ]
     const modelInputProjection = projectResolvedModelInput(
       ctx.resolvedSecretTraceRegistry,
-      { context: inputs.context, routes: inputs.routes },
+      { context: inputs.context, routes: inputs.routes, files: inputs.files },
       modelInputPaths
     )
     if (!modelInputProjection.complete) {
@@ -285,7 +288,12 @@ export class RouterBlockHandler implements BlockHandler {
       await validateModelProvider(ctx.userId, ctx.workspaceId, resolved.model, ctx)
       const providerId = getProviderFromModel(resolved.model)
       const files = isDecision
-        ? await prepareEvaluationFiles(ctx, inputs.files, resolved.model)
+        ? await prepareEvaluationFiles(
+            ctx,
+            inputs.files,
+            resolved.model,
+            modelInputProjection.value.files
+          )
         : undefined
 
       const providerRequest: ProviderRequest = {
