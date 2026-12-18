@@ -6,7 +6,7 @@ description: Build and verify remote Function images for Python, Shell, and impo
 import { Tab, Tabs } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
 
-Plain JavaScript runs in an isolated-vm worker inside the app container. Python, Shell, JavaScript imports, and custom workspace sandboxes need a remote provider: E2B or Daytona, which need an account and a Function base image you build there, or [your own Kubernetes cluster](#kubernetes-no-third-party), which runs images Sim publishes.
+Plain JavaScript runs in an isolated-vm worker inside the app container. Python, Shell, JavaScript imports, and custom workspace sandboxes need a remote provider: E2B, Daytona, or boxd, which need an account and a Function base image you build there, or [your own Kubernetes cluster](#kubernetes-no-third-party), which runs images Sim publishes.
 
 ## Choose the execution path
 
@@ -23,7 +23,7 @@ Selecting a sandbox without a configured provider is refused with 503. File-path
 
 Run these scripts from a checkout with dependencies installed (`bun install` at the repository root), with provider credentials in the environment. Custom workspace sandboxes layer their packages on this base. The Kubernetes provider skips this section.
 
-<Tabs items={['E2B', 'Daytona']}>
+<Tabs items={['E2B', 'Daytona', 'boxd']}>
   <Tab value="E2B">
 
 ```bash
@@ -69,10 +69,36 @@ SANDBOX_PARITY_MANIFEST_BASELINE=/tmp/function-sandbox-manifest.json \
 ```
 
   </Tab>
+  <Tab value="boxd">
+
+[boxd](https://boxd.sh?ref=sim) runs each sandbox as an isolated microVM restored from a snapshot. Like Daytona, the builder reconstructs packages from an accepted E2B manifest, so complete the E2B build and verification first. It boots a build machine in the region you pick, installs the Function surface, saves the snapshot, and deletes the build machine. Snapshots stay in their region, so build in the region you will run in.
+
+```bash
+BOXD_API_KEY=... \
+BOXD_REGION=nyc \
+  bun run apps/sim/scripts/build-function-boxd-snapshot.ts \
+  --name "sim-function-<release>" \
+  --parity-manifest /tmp/function-sandbox-manifest.json
+```
+
+The builder prints a version-pinned `<snapshot-id>@<version>` reference. Verify it against the accepted E2B baseline:
+
+```bash
+SANDBOX_PROVIDER=boxd \
+BOXD_API_KEY=... \
+BOXD_REGION=nyc \
+BOXD_FUNCTION_SNAPSHOT='<snapshot>@<version>' \
+SANDBOX_PARITY_MANIFEST_BASELINE=/tmp/function-sandbox-manifest.json \
+  bun run apps/sim/scripts/verify-sandbox-parity.ts
+```
+
+Replace the placeholders before running.
+
+  </Tab>
 </Tabs>
 
 <Callout type="warn">
-  Function images must be immutable, and the credential alone does not enable a sandbox. `E2B_FUNCTION_TEMPLATE_ID` must be `<template>:<build-id>` with a UUID build ID (E2B tags can be reassigned), plus the positive `E2B_FUNCTION_TEMPLATE_GENERATION` printed by that build. `DAYTONA_FUNCTION_SNAPSHOT_ID` must be the snapshot UUID, not its name. Missing or invalid values fail with a configuration error; they never fall back to a shell image.
+  Function images must be immutable, and the credential alone does not enable a sandbox. `E2B_FUNCTION_TEMPLATE_ID` must be `<template>:<build-id>` with a UUID build ID (E2B tags can be reassigned), plus the positive `E2B_FUNCTION_TEMPLATE_GENERATION` printed by that build. `DAYTONA_FUNCTION_SNAPSHOT_ID` must be the snapshot UUID, not its name. `BOXD_FUNCTION_SNAPSHOT` must be a `<snapshot>@<version>` pin: re-saving a boxd snapshot under the same name creates a new version, and Sim refuses a machine restored from any other version. Missing or invalid values fail with a configuration error; they never fall back to a shell image.
 </Callout>
 
 ## Configure the deployment
@@ -91,6 +117,13 @@ E2B_FUNCTION_TEMPLATE_GENERATION=<release-epoch-ms>
 # SANDBOX_PROVIDER=daytona
 # DAYTONA_API_KEY=...
 # DAYTONA_FUNCTION_SNAPSHOT_ID=<snapshot-uuid>
+
+# boxd instead: replace the E2B lines with
+# SANDBOX_PROVIDER=boxd
+# BOXD_API_KEY=...
+# BOXD_REGION=<region-of-the-snapshot>
+# BOXD_FUNCTION_SNAPSHOT=<snapshot>@<version>
+# BOXD_ORG=<org>  (optional, defaults to the key's org)
 ```
 
 ### Enable sandbox access and controls
@@ -115,6 +148,9 @@ MOTHERSHIP_E2B_TEMPLATE_ID=<shell-template-ref>
 
 # Daytona shell image
 DAYTONA_SHELL_SNAPSHOT_ID=<shell-snapshot-ref>
+
+# boxd shell snapshot
+BOXD_SHELL_SNAPSHOT=<shell-snapshot>
 ```
 
 Chat's document generation runs Python on a separate document image. Without one, documents compile through a JavaScript path in the app instead.
@@ -125,11 +161,14 @@ MOTHERSHIP_E2B_DOC_TEMPLATE_ID=<doc-template-ref>
 
 # Daytona document image
 DAYTONA_DOC_SNAPSHOT_ID=<doc-snapshot-ref>
+
+# boxd document snapshot
+BOXD_DOC_SNAPSHOT=<doc-snapshot>
 ```
 
-Each takes effect with its provider's API key: `E2B_API_KEY` or `DAYTONA_API_KEY`.
+Each takes effect with its provider's API key: `E2B_API_KEY`, `DAYTONA_API_KEY`, or `BOXD_API_KEY`.
 
-Shell, Function, document, and Pi images have separate package contracts and release cadences. Pi runs on its own image, `E2B_PI_TEMPLATE_ID` or `DAYTONA_PI_SNAPSHOT_ID`. The Pi block's cloud modes appear when the selected provider is enabled and has its Pi image: on Daytona, `DAYTONA_API_KEY` and `DAYTONA_PI_SNAPSHOT_ID`. On E2B, `E2B_ENABLED` alone reveals them, but runs fail closed until `E2B_PI_TEMPLATE_ID` is set.
+Shell, Function, document, and Pi images have separate package contracts and release cadences. Pi runs on its own image, `E2B_PI_TEMPLATE_ID`, `DAYTONA_PI_SNAPSHOT_ID`, or `BOXD_PI_SNAPSHOT`. The Pi block's cloud modes appear when the selected provider is enabled and has its Pi image: on Daytona, `DAYTONA_API_KEY` and `DAYTONA_PI_SNAPSHOT_ID`; on boxd, `BOXD_API_KEY` and `BOXD_PI_SNAPSHOT`. On E2B, `E2B_ENABLED` alone reveals them, but runs fail closed until `E2B_PI_TEMPLATE_ID` is set.
 
 Build the E2B Pi image with `E2B_API_KEY=<key> bun run apps/sim/scripts/build-pi-e2b-template.ts`, then set `E2B_PI_TEMPLATE_ID` to the template name it prints (default `sim-pi`). A Pi sandbox has 4 vCPUs and 8 GiB of memory, and providers bill for those allocated resources per second. Its sizing is fixed when the image is built, so rebuild to change it. A Pi sandbox lives no longer than the run's remaining time, and at most the provider's ceiling: 24 hours on E2B Pro, 1 hour on Hobby. `PI_SANDBOX_LIFETIME_MS` lowers that ceiling, to no less than 31 minutes. A sandbox keeps billing until its lifetime ends, even if the Sim process that started it stops.
 

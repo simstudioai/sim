@@ -240,7 +240,7 @@ The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE
 
 | Variable | Description |
 |----------|-------------|
-| `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default), `daytona`, or `kubernetes` |
+| `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default), `daytona`, `kubernetes`, or `boxd` |
 | `SANDBOXES_ENABLED` | Grants the custom sandbox entitlement on a billing-disabled deployment; see [Enable sandbox access](/platform/self-hosting/sandboxes#enable-sandbox-access-and-controls) |
 | `IVM_POOL_SIZE` | Isolated-vm worker processes in the app container (default `4`) |
 | `IVM_MAX_STDOUT_CHARS` | Characters of console output kept from one Function execution that runs inside Sim (default `200000`) |
@@ -249,7 +249,7 @@ The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE
 | `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Largest argument payload of one such call, in JSON characters (default `262144`) |
 | `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Largest result payload of one such call, in JSON characters (default `16777216`) |
 
-Plain JavaScript without imports runs in isolated-vm workers in the app container. Everything else needs a remote provider; its `E2B_*`, `DAYTONA_*`, and `SANDBOX_K8S_*` variables are in [Sandboxes](/platform/self-hosting/sandboxes).
+Plain JavaScript without imports runs in isolated-vm workers in the app container. Everything else needs a remote provider; its `E2B_*`, `DAYTONA_*`, `BOXD_*`, and `SANDBOX_K8S_*` variables are in [Sandboxes](/platform/self-hosting/sandboxes).
 
 ## Chat and PII [#chat--pii]
 
