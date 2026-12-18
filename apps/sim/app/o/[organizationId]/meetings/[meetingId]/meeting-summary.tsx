@@ -5,6 +5,7 @@ import { MEETING_REFUSALS } from '@sim/desktop-bridge'
 import { Chip, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
+import { MEETING_MIN_SPEECH_MS } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
@@ -30,11 +31,16 @@ function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
   )
 }
 
-/** Why a finished meeting has no summary: nobody spoke, or they said too little to summarize. */
+/**
+ * Why a finished meeting has no summary: nobody spoke, or they said too little to summarize. The
+ * microphone is blamed only in a meeting long enough to have had something to summarize.
+ */
 function NoSummary({ organizationId, meeting }: SummaryOfMeetingProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
+  const lengthMs = meeting.endedAt ? Date.parse(meeting.endedAt) - Date.parse(meeting.startedAt) : 0
   if (transcript.isLoading) return <LoadingStatus>Loading transcript…</LoadingStatus>
-  if (hasSpeech(transcript)) return <EmptyState title='Too short to summarize' />
+  if (hasSpeech(transcript) || lengthMs < MEETING_MIN_SPEECH_MS)
+    return <EmptyState title='Too short to summarize' />
   return transcript.isSuccess && !transcript.hasNextPage ? (
     <EmptyState
       title='Nothing was transcribed'

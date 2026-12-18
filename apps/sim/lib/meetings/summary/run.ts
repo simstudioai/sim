@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { MEETING_MIN_SPEECH_MS } from '@/lib/meetings/constants'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import { summarizeNewMaterial } from '@/lib/meetings/summary/request'
@@ -21,8 +22,6 @@ const logger = createLogger('MeetingSummaryRun')
 const WRITE_TIMEOUT_MS = 240_000
 /** Failures that trying again cannot fix, so the first is the last. */
 const FINAL_FAILURES: ReadonlySet<SummaryFailure> = new Set(['usage_limit', 'model_unavailable'])
-/** Less speech than this is not worth summarizing. */
-const MIN_SPEECH_MS = 60_000
 
 function speechMs({ lines }: SummarySource): number {
   return lines
@@ -31,7 +30,7 @@ function speechMs({ lines }: SummarySource): number {
 }
 
 async function write(source: SummarySource): Promise<WrittenSummary | null> {
-  if (speechMs(source) < MIN_SPEECH_MS) return null
+  if (speechMs(source) < MEETING_MIN_SPEECH_MS) return null
   const signal = AbortSignal.timeout(WRITE_TIMEOUT_MS)
   const billing = await openSummaryBilling(source)
   try {
