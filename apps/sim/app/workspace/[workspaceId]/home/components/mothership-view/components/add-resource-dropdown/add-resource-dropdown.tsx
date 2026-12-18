@@ -45,7 +45,7 @@ import type {
   MothershipResource,
   MothershipResourceType,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useOrderedWorkspacesQuery, type Workspace } from '@/hooks/queries/workspace'
+import { useOrderedWorkspacesQuery, type WorkspaceSummary } from '@/hooks/queries/workspace'
 
 export interface AddResourceDropdownProps {
   workspaceId?: string
@@ -461,7 +461,7 @@ function WorkspaceResourceMenuContent({
 }
 
 interface WorkspaceResourceSubmenuProps {
-  workspace: Pick<Workspace, 'id' | 'name' | 'logoUrl'>
+  workspace: Pick<WorkspaceSummary, 'id' | 'name' | 'logoUrl'>
   /** Must be referentially stable (a module constant) — it keys the group memo. */
   excludeTypes?: readonly MothershipResourceType[]
   selectFolders?: boolean
@@ -470,7 +470,7 @@ interface WorkspaceResourceSubmenuProps {
    * Offers the workspace itself as the first entry, the way a folder submenu
    * offers its folder, for pickers that can attach a whole workspace.
    */
-  onSelectWorkspace?: (workspace: Pick<Workspace, 'id' | 'name'>) => void
+  onSelectWorkspace?: (workspace: Pick<WorkspaceSummary, 'id' | 'name'>) => void
   subContentClassName?: string
 }
 

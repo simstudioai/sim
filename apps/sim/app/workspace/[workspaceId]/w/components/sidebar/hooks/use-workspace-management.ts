@@ -12,7 +12,7 @@ import {
   useToggleWorkspacePin,
   useUpdateWorkspace,
   useWorkspaceCreationPolicy,
-  type Workspace,
+  type WorkspaceSummary,
 } from '@/hooks/queries/workspace'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
@@ -86,7 +86,7 @@ export function useWorkspaceManagement({
   const updateWorkspaceMutation = useUpdateWorkspace()
 
   const workspaceIdRef = useRef<string>(workspaceId)
-  const workspacesRef = useRef<Workspace[]>(workspaces)
+  const workspacesRef = useRef<WorkspaceSummary[]>(workspaces)
   const routerRef = useRef<ReturnType<typeof useRouter>>(router)
 
   workspaceIdRef.current = workspaceId
@@ -109,7 +109,7 @@ export function useWorkspaceManagement({
     if (workspaceId && sessionUserId) recordWorkspaceVisit(workspaceId)
   }, [workspaceId, sessionUserId, recordWorkspaceVisit])
 
-  const activeWorkspaceRef = useRef<Workspace | null>(activeWorkspace)
+  const activeWorkspaceRef = useRef<WorkspaceSummary | null>(activeWorkspace)
   activeWorkspaceRef.current = activeWorkspace
 
   const updateWorkspace = useCallback(
@@ -130,7 +130,7 @@ export function useWorkspaceManagement({
   )
 
   const switchWorkspace = useCallback(
-    async (workspace: Workspace) => {
+    async (workspace: WorkspaceSummary) => {
       if (activeWorkspaceRef.current?.id === workspace.id) {
         return
       }
@@ -170,7 +170,7 @@ export function useWorkspaceManagement({
   )
 
   const confirmDeleteWorkspace = useCallback(
-    async (workspaceToDelete: Workspace) => {
+    async (workspaceToDelete: WorkspaceSummary) => {
       try {
         logger.info('Deleting workspace:', workspaceToDelete.id)
 
@@ -196,7 +196,7 @@ export function useWorkspaceManagement({
   )
 
   const handleLeaveWorkspace = useCallback(
-    async (workspaceToLeave: Workspace) => {
+    async (workspaceToLeave: WorkspaceSummary) => {
       if (!sessionUserId) {
         logger.error('Cannot leave workspace: no session user ID')
         return

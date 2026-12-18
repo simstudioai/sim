@@ -109,7 +109,6 @@ export function useForkWorkspace() {
         return { ...previous, workspaces: [newWorkspace, ...previous.workspaces] }
       })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.adminLists() })
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: forkKeys.lineages() })

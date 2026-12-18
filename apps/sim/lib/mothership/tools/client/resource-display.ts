@@ -66,7 +66,7 @@ function inventoryKeys(type: NamedResource, workspaceId: string): readonly Query
       return getQueryClient()
         .getQueryCache()
         .findAll({ queryKey: workspaceKeys.all })
-        .filter((query) => query.queryKey[1] === 'list' || query.queryKey[1] === 'adminList')
+        .filter((query) => query.queryKey[1] === 'list')
         .map((query) => query.queryKey)
     default:
       return []
@@ -122,7 +122,7 @@ export function resolveResourceDisplayName(
 
 /** Only successful inventory writes should refresh labels, never chat or tool-stream writes. */
 export function isResourceNameQuery(key: QueryKey, workspaceId?: string): boolean {
-  if (key[0] === workspaceKeys.all[0]) return key[1] === 'list' || key[1] === 'adminList'
+  if (key[0] === workspaceKeys.all[0]) return key[1] === 'list'
   if (key[0] === skillsKeys.all[0] && key[1] === skillsKeys.organizations()[1]) return true
   if (key[0] === workspaceFilesKeys.all[0]) {
     return isWorkspaceFileRecordKey(key, workspaceId)

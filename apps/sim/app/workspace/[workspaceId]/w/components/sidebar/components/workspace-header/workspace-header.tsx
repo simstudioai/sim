@@ -53,8 +53,8 @@ import { ViewInvitationsModal } from '@/app/workspace/[workspaceId]/w/components
 import { SIDEBAR_RAIL_CHIP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { invitationKeys } from '@/hooks/queries/invitations'
 import {
-  type Workspace,
   type WorkspaceCreationPolicy,
+  type WorkspaceSummary,
   workspaceKeys,
 } from '@/hooks/queries/workspace'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
@@ -94,7 +94,7 @@ interface WorkspaceHeaderProps {
   /** Current workspace ID */
   workspaceId: string
   /** List of available workspaces, already ordered pinned-first */
-  workspaces: Workspace[]
+  workspaces: WorkspaceSummary[]
   /** Ids of workspaces the viewer pinned to the top of the switcher */
   pinnedWorkspaceIds: ReadonlySet<string>
   /** Callback to toggle a workspace's pinned state */
@@ -110,7 +110,7 @@ interface WorkspaceHeaderProps {
   /** Callback to set workspace menu open state */
   setIsWorkspaceMenuOpen: (isOpen: boolean) => void
   /** Callback when workspace is switched */
-  onWorkspaceSwitch: (workspace: Workspace) => void
+  onWorkspaceSwitch: (workspace: WorkspaceSummary) => void
   /** Callback when create workspace is confirmed with a name */
   onCreateWorkspace: (name: string) => Promise<void>
   /** Callback to rename the workspace */
@@ -163,9 +163,9 @@ function WorkspaceHeaderImpl({
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const [isViewInvitationsOpen, setIsViewInvitationsOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<WorkspaceSummary | null>(null)
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
-  const [leaveTarget, setLeaveTarget] = useState<Workspace | null>(null)
+  const [leaveTarget, setLeaveTarget] = useState<WorkspaceSummary | null>(null)
   const [editingWorkspaceId, setEditingWorkspaceId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
   const [isListRenaming, setIsListRenaming] = useState(false)
@@ -179,7 +179,7 @@ function WorkspaceHeaderImpl({
    * {@link openContextMenuAt}, but only that state re-renders — so anything the menu
    * *renders* must read the state, and only handlers may read this ref.
    */
-  const capturedWorkspaceRef = useRef<Workspace | null>(null)
+  const capturedWorkspaceRef = useRef<WorkspaceSummary | null>(null)
   /**
    * Set by context-menu actions whose result is only visible in the still-open
    * switcher — renaming (the inline input lives there) and pinning (the row moves
@@ -322,7 +322,7 @@ function WorkspaceHeaderImpl({
   /**
    * Opens the context menu for a workspace at the specified position
    */
-  const openContextMenuAt = (workspace: Workspace, x: number, y: number) => {
+  const openContextMenuAt = (workspace: WorkspaceSummary, x: number, y: number) => {
     isContextMenuOpeningRef.current = true
     contextMenuClosedRef.current = false
 
@@ -335,7 +335,7 @@ function WorkspaceHeaderImpl({
   /**
    * Handle right-click context menu
    */
-  const handleContextMenu = (e: React.MouseEvent, workspace: Workspace) => {
+  const handleContextMenu = (e: React.MouseEvent, workspace: WorkspaceSummary) => {
     e.preventDefault()
     e.stopPropagation()
     openContextMenuAt(workspace, e.clientX, e.clientY)
