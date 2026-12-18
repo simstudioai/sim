@@ -4,7 +4,6 @@ import type { DesktopPlatform } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { isPermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
 import { toError } from '@sim/utils/errors'
-import { truncateAtCodePoint } from '@sim/utils/string'
 import { LRUCache } from 'lru-cache'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
@@ -62,8 +61,6 @@ const EMAIL_TAGLINE_CACHE_TTL_MS = 5_000
 const EMAIL_TAGLINE_CACHE_MAX_ENTRIES = 20_000
 /** One per schema surface and personal-accounts mode; the cap only backstops a new surface. */
 const INTEGRATION_TOOL_SCHEMA_VARIANT_MAX_ENTRIES = 8
-/** Long enough for any real name; the stored one is unbounded. */
-const ORGANIZATION_NAME_LIMIT = 200
 
 interface BuildPayloadParams {
   message: string
@@ -547,9 +544,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
   if (organizationName)
     allContexts.push({
       type: 'organization',
-      content: `This conversation belongs to the organization ${JSON.stringify(
-        truncateAtCodePoint(organizationName, ORGANIZATION_NAME_LIMIT)
-      )}.`,
+      content: `This conversation belongs to the organization ${JSON.stringify(organizationName)}.`,
     })
   return {
     entitlements,
