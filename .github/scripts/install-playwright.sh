@@ -2,9 +2,10 @@
 # The dependency dry run uses the pinned driver's package list without updating apt.
 set -euo pipefail
 
-# A healthy apt install takes under a minute. A stalled mirror download otherwise holds the
-# install, and with it the whole suite step's budget, with no output: apt's inactivity timeout
-# misses a download that trickles. Each retry resumes apt's partial downloads.
+# A slow mirror can take minutes to deliver the browsers' system packages. Downloading them first
+# keeps a stall away from dpkg: a download cut off by the time limit resumes on the next attempt,
+# while dpkg cut off halfway through an upgrade leaves packages that only `apt-get -f install`
+# can repair. The install then runs from the local archive, with little or nothing left to fetch.
 DEPS_ATTEMPT_SECONDS=120
 DEPS_ATTEMPTS=3
 
@@ -16,23 +17,46 @@ for argument in "$@"; do
   esac
 done
 
+# Runs playwright's own `apt-get update && apt-get install` as root, so a stalled apt never
+# outlives the attempt holding its lock. Extra arguments are environment assignments for apt.
+install_deps() {
+  sudo env "PATH=$PATH" DEBIAN_FRONTEND=noninteractive "$@" \
+    timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" \
+    bunx --no-install playwright install-deps "${browsers[@]}"
+}
+
+# Finishes an install a previous attempt left half done.
+repair_packages() {
+  if ! sudo timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" dpkg --configure -a ||
+    ! sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" \
+      apt-get install -f -y --no-install-recommends; then
+    echo "Browser system package repair failed or stalled; retrying anyway." >&2
+  fi
+}
+
 if ! bunx --no-install playwright install-deps --dry-run "${browsers[@]}"; then
+  download_only=$(mktemp)
+  printf 'APT::Get::Download-Only "true";\n' > "$download_only"
   for attempt in $(seq "$DEPS_ATTEMPTS"); do
-    # Run as root so playwright starts apt directly: under playwright's own sudo, apt runs as root
-    # beyond this user's timeout, and a stalled one outlives the attempt holding apt's lock.
-    if sudo env "PATH=$PATH" timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" \
-      bunx --no-install playwright install-deps "${browsers[@]}"; then
+    if install_deps "APT_CONFIG=$download_only"; then
+      break
+    fi
+    if [ "$attempt" -eq "$DEPS_ATTEMPTS" ]; then
+      echo "::error::Browser system packages did not download in $DEPS_ATTEMPTS attempts." >&2
+      exit 1
+    fi
+    echo "Browser system package download attempt $attempt failed or stalled; resuming." >&2
+  done
+  for attempt in $(seq "$DEPS_ATTEMPTS"); do
+    if install_deps; then
       break
     fi
     if [ "$attempt" -eq "$DEPS_ATTEMPTS" ]; then
       echo "::error::Browser system packages did not install in $DEPS_ATTEMPTS attempts." >&2
       exit 1
     fi
-    echo "Browser system package install attempt $attempt failed or stalled; retrying." >&2
-    # An attempt cut off while dpkg was unpacking leaves it interrupted, which blocks the retry.
-    if ! sudo timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" dpkg --configure -a; then
-      echo "Browser system package recovery failed or stalled; retrying anyway." >&2
-    fi
+    echo "Browser system package install attempt $attempt failed or stalled; repairing and retrying." >&2
+    repair_packages
   done
 fi
 exec bunx --no-install playwright install "$@"
