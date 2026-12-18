@@ -1,8 +1,19 @@
 import { createLogger } from '@sim/logger'
-import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import {
+  isHexEncryptionKey,
+  isSealed,
+  SecretDecryptionError,
+  seal,
+  sealedKeyId,
+  sealingKeyId,
+  secretDecryptionReason,
+  unseal,
+} from '@sim/security/encryption'
 import { isFalsyEnv } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
 import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
+
+const logger = createLogger('SealedValue')
 
 /** Operators read the key id and the sealing state from this report, so it logs at any configured level. */
 const reportLogger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
@@ -92,9 +103,42 @@ export function sealText(plaintext: string, context: string): string {
   return isSealed(plaintext) ? plaintext : seal(plaintext, readEncryptionKey(), context)
 }
 
-/** The plaintext of a stored value, which is either sealed or written before sealing was enabled. */
+/**
+ * The key reads open sealed values with. Without a usable one, a read of a sealed value fails like
+ * any other value that does not open: the generic {@link SecretDecryptionError}, logged by reason.
+ */
+export function readOpeningKey(): Buffer {
+  const key = readEncryptionKeyOrNull()
+  if (key) return key
+  logger.error('Sealed value could not be opened', { reason: 'key-unavailable' })
+  throw new SecretDecryptionError('key-unavailable')
+}
+
+/** Why a sealed value did not open, as safe log fields: the reason and the key id it names, never the value. */
+export function unopenedValueDetails(error: unknown, envelope: string) {
+  return {
+    reason: secretDecryptionReason(error),
+    keyId: sealedKeyId(envelope),
+  }
+}
+
+/**
+ * The plaintext of a stored value, which is either sealed or written before sealing was enabled. A
+ * sealed value that does not open throws {@link SecretDecryptionError}, whose message is the same
+ * whatever the cause, and logs why.
+ */
 export function openText(stored: string, context: string): string {
-  return isSealed(stored) ? unseal(stored, readEncryptionKey(), context) : stored
+  if (!isSealed(stored)) return stored
+  const key = readOpeningKey()
+  try {
+    return unseal(stored, key, context)
+  } catch (error) {
+    logger.error('Sealed value could not be opened', {
+      ...unopenedValueDetails(error, stored),
+      context,
+    })
+    throw error
+  }
 }
 
 interface SealedTextOptions {

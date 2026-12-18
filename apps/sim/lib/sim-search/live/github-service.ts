@@ -1,4 +1,4 @@
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson } from '@/lib/core/security/encryption'
 import type { PinnedConnectionPool } from '@/lib/core/security/input-validation.server'
 import {
   assertGitHubInstallationRepositoryActive,
@@ -86,8 +86,7 @@ export function createGitHubServiceVerifier(
         signal.throwIfAborted()
         if (!source.encryptedKey || source.encryptedKey.length > 16_384)
           throw new NativeSearchError('unavailable', 'Reconnect the GitHub App installation.')
-        const { decrypted } = await decryptSecret(source.encryptedKey)
-        const binding = parseGitHubInstallationBinding(JSON.parse(decrypted))
+        const binding = parseGitHubInstallationBinding(await decryptSecretJson(source.encryptedKey))
         if (
           binding.installationId !== source.installationId ||
           binding.accountId !== source.accountId

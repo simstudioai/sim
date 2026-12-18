@@ -12,7 +12,7 @@ import {
   resourceScopeFromOwner,
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import {
   type OrganizationCredentialType,
   organizationOAuthCredentialType,
@@ -157,8 +157,7 @@ export async function decryptManagedOAuthTokenSet(
   encryptedTokenSet: string
 ): Promise<ManagedOAuthTokenSet> {
   try {
-    const { decrypted } = await decryptSecret(encryptedTokenSet)
-    const parsed: unknown = JSON.parse(decrypted)
+    const parsed = await decryptSecretJson(encryptedTokenSet)
     if (!isManagedOAuthTokenSet(parsed)) throw new Error('Invalid managed OAuth token envelope')
     return parsed
   } catch (error) {

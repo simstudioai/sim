@@ -182,9 +182,8 @@ async function projectOrganizationByokKey(
   try {
     const { decrypted } = await decryptSecret(key.encryptedApiKey)
     maskedKey = maskByokApiKey(decrypted)
-  } catch (error) {
+  } catch {
     logger.error('Failed to decrypt organization BYOK key for display', {
-      error,
       organizationId,
       providerId: key.providerId,
       keyId: key.id,

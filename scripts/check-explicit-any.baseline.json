@@ -1389,7 +1389,6 @@
     "apps/sim/lib/knowledge/__integration__/stored-document-recovery.integration.ts": 2,
     "apps/sim/lib/knowledge/__integration__/workspace-import.integration.ts": 2,
     "apps/sim/lib/knowledge/__integration__/workspace-kb-document-access.integration.ts": 2,
-    "apps/sim/lib/knowledge/access/github-installation.ts": 1,
     "apps/sim/lib/knowledge/access/live-sources.ts": 3,
     "apps/sim/lib/knowledge/access/scope.ts": 1,
     "apps/sim/lib/knowledge/api/internal-route.ts": 1,

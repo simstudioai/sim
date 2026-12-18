@@ -6,7 +6,7 @@ import { requireOrganizationSubjectMembership } from '@/lib/core/application/org
 import { getJobQueue, isAsyncJobEnqueueError } from '@/lib/core/async-jobs'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { createPinnedConnectionPool } from '@/lib/core/security/input-validation.server'
 import { readConnectorPermissionMetadata } from '@/lib/knowledge/connectors/permission-store'
 import { retryWithExponentialBackoff } from '@/lib/knowledge/documents/utils'
@@ -171,8 +171,7 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
   const started = Date.now()
   const pool = createPinnedConnectionPool()
   try {
-    const { decrypted } = await decryptSecret(encrypted)
-    const request = requestSchema.parse(JSON.parse(decrypted))
+    const request = requestSchema.parse(await decryptSecretJson(encrypted))
     const { mode, config } = request
     const { organizationId } = await requireOrganizationSubjectMembership(
       state.userId,

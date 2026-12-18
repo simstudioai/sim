@@ -94,13 +94,8 @@ async function decryptBYOKPool(
     try {
       const { decrypted } = await decryptSecret(key.encryptedApiKey)
       return { apiKey: decrypted, isBYOK: true, scope: scopeName, baseUrl: key.baseUrl }
-    } catch (error) {
-      logger.error('Failed to decrypt BYOK key, skipping', {
-        ...scope,
-        providerId,
-        keyId: key.id,
-        error,
-      })
+    } catch {
+      logger.error('Failed to decrypt BYOK key, skipping', { ...scope, providerId, keyId: key.id })
     }
   }
 

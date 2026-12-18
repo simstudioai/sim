@@ -1,7 +1,9 @@
 import {
   readEncryptionKey,
   readEncryptionKeyOrNull,
+  readOpeningKey,
   UNUSABLE_KEY_REASON,
+  unopenedValueDetails,
 } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security/encryption'
@@ -34,19 +36,22 @@ export const SEALED_JSON_CONTEXT = 'workflow-field-secret:v1'
  * unopened secret is never mistaken for an absent one.
  */
 function openLeaf(envelope: string): unknown {
-  const key = readEncryptionKey()
+  const key = readOpeningKey()
   try {
     return JSON.parse(unseal(envelope, key, SEALED_JSON_CONTEXT))
-  } catch {
-    reportUnopenedLeaf()
+  } catch (error) {
+    reportUnopenedLeaf(error, envelope)
     return envelope
   }
 }
 
-function reportUnopenedLeaf(): void {
+function reportUnopenedLeaf(error: unknown, envelope: string): void {
   if (reportedUnopenedLeaf) return
   reportedUnopenedLeaf = true
-  logger.warn('A sealed JSON leaf did not open and was read as stored')
+  logger.warn(
+    'A sealed JSON leaf did not open and was read as stored',
+    unopenedValueDetails(error, envelope)
+  )
 }
 
 /**
@@ -122,13 +127,13 @@ function openPausedSnapshot(seed: unknown): unknown {
   if (typeof snapshot !== 'string' || !snapshot.includes('"enc:v1:')) return seed
   let key: Buffer | undefined
   const opened = snapshot.replace(QUOTED_ENVELOPE, (quoted, envelope: string) => {
-    key ??= readEncryptionKey()
+    key ??= readOpeningKey()
     try {
       const text = unseal(envelope, key, SEALED_JSON_CONTEXT)
       JSON.parse(text)
       return text
-    } catch {
-      reportUnopenedLeaf()
+    } catch (error) {
+      reportUnopenedLeaf(error, envelope)
       return quoted
     }
   })

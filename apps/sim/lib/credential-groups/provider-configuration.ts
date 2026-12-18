@@ -1,10 +1,9 @@
 import { db } from '@sim/db'
 import { credentialGroup, slackApp } from '@sim/db/schema'
-import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import type { DbOrTx } from '@/lib/db/types'
 import { resolveSlackAppCredentials } from '@/lib/slack-search/app-configuration'
 import { requireSlackSearchAppAvailable } from '@/lib/slack-search/shared-app'
@@ -103,12 +102,11 @@ export async function decryptCredentialGroupProviderConfiguration(
 ): Promise<CredentialGroupProviderConfiguration> {
   if (!encryptedConfiguration) return emptyCredentialGroupProviderConfiguration()
   try {
-    const decrypted = await decryptSecret(encryptedConfiguration)
-    return parseCredentialGroupProviderConfiguration(JSON.parse(decrypted.decrypted) as unknown)
-  } catch (error) {
-    throw new Error(
-      `Credential Group provider configuration could not be read: ${getErrorMessage(error)}`
+    return parseCredentialGroupProviderConfiguration(
+      await decryptSecretJson(encryptedConfiguration)
     )
+  } catch (error) {
+    throw new Error('Credential Group provider configuration could not be read', { cause: error })
   }
 }
 
