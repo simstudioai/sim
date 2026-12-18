@@ -37,6 +37,7 @@ import {
 import { markPayerPrefixesToppedUp } from '@/lib/billing/core/reporting-usage-epoch'
 import { apportionCredits } from '@/lib/billing/credits/conversion'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
+import { readRolledUpUsageCost } from '@/lib/billing/usage-rollup/read'
 import type { InternalUsageLogSource } from '@/lib/billing/usage-sources'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
@@ -236,6 +237,10 @@ async function resolveBillingContext(
 /**
  * Returns attributed ledger usage for a billing entity/period. The ledger is
  * the sole source of truth for usage — there is no userStats baseline.
+ *
+ * A total over every source is read from the usage cost rollup once its backfill is complete,
+ * which gives the same exact sum while reading one row per day instead of one per charge (see
+ * `lib/billing/usage-rollup/read.ts`); otherwise, and for a source subset, it sums the ledger.
  */
 export async function getBillingPeriodUsageCost(
   billingEntity: BillingEntity,
@@ -260,19 +265,23 @@ export async function getBillingPeriodUsageCost(
     )
   }
 
-  const [row] = await readLedgerBounded(
+  const cost = await readLedgerBounded(
     executor,
-    (tx) =>
-      tx
+    async (tx) => {
+      const rolledUp = source ? null : await readRolledUpUsageCost(tx, billingEntity, billingPeriod)
+      if (rolledUp !== null) return rolledUp
+      const [row] = await tx
         .select({
           cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
         })
         .from(usageLog)
-        .where(and(...conditions)),
+        .where(and(...conditions))
+      return row?.cost
+    },
     budgetMs
   )
 
-  return Number.parseFloat(row?.cost ?? '0')
+  return Number.parseFloat(cost ?? '0')
 }
 
 /**

@@ -3704,6 +3704,13 @@
       "when": 1797629911819,
       "tag": "0529_file_search_owner_cover_index",
       "breakpoints": true
+    },
+    {
+      "idx": 530,
+      "version": "7",
+      "when": 1797637221102,
+      "tag": "0530_usage_log_cost_rollup",
+      "breakpoints": true
     }
   ]
 }
