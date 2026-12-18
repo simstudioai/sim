@@ -648,9 +648,9 @@ describe('GitLab group code search', () => {
     ref: 'main',
   })
   /**
-   * A group search backend that answers code searches after a tick, recording whether each sent
-   * `exclude_forks` and how many were in flight at once; `accepts` decides whether it takes the
-   * option, and `refuses` whether it refuses the query itself.
+   * A group search backend that answers code searches a microtask after taking them, recording
+   * whether each sent `exclude_forks` and how many were in flight at once; `accepts` decides
+   * whether it takes the option, and `refuses` whether it refuses the query itself.
    */
   function backend(
     group: number,
@@ -665,7 +665,7 @@ describe('GitLab group code search', () => {
         const forks = query?.exclude_forks !== undefined
         sent.push(forks)
         mostInFlight = Math.max(mostInFlight, ++inFlight)
-        await new Promise((resolve) => setTimeout(resolve, 5))
+        await Promise.resolve()
         inFlight--
         if ((forks && !options.accepts()) || options.refuses?.(String(query?.search)))
           throw new NativeSearchError('unavailable', 'Rejected (400).', undefined, 400)
