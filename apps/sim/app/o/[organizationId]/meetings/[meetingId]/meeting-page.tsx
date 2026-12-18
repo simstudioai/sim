@@ -1,6 +1,7 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import {
   ChipLink,
   ChipSwitch,
@@ -74,9 +75,11 @@ function describeMeeting({
 interface MeetingViewProps {
   organizationId: string
   meeting: Meeting
+  /** What this Mac is recording, or last recorded. */
+  recording: DesktopMeetingRecording | null | undefined
 }
 
-function MeetingView({ organizationId, meeting }: MeetingViewProps) {
+function MeetingView({ organizationId, meeting, recording }: MeetingViewProps) {
   const router = useRouter()
   const [{ tab, panel, line }, setPanel] = useQueryStates(meetingParsers)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -117,11 +120,14 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const closeTranscript = () => void setPanel({ panel: askOpen ? 'ask' : closed, line: null })
   const closeAsk = () => void setPanel({ panel: transcriptOpen ? 'transcript' : closed })
   const bothOpen = askOpen && transcriptOpen
-  const recording = useRecording()
   const resume = useResumeMeeting(meeting.id, recording)
   const recorder = getMeetingRecorder()
   const isBeingRecorded = recording?.meetingId === meeting.id && recording.phase !== 'stopped'
   const stopped = !isRecording(meeting.status)
+  // The server hears that a recording stopped only once this Mac has uploaded it.
+  const localPhase = recording?.meetingId === meeting.id ? recording.phase : undefined
+  const status =
+    !stopped && (localPhase === 'saving' || localPhase === 'stopped') ? 'saving' : meeting.status
   const description = describeMeeting(meeting)
 
   return (
@@ -168,7 +174,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
         ]}
         aside={
           <span className='mr-2 flex min-w-0 items-center gap-2 max-md:hidden'>
-            <MeetingStatus status={meeting.status} />
+            <MeetingStatus status={status} />
             <span className='whitespace-nowrap text-[var(--text-muted)] text-sm'>
               {description}
             </span>
@@ -254,7 +260,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
           >
             <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
               <div className='mb-4 flex items-center gap-2 text-[var(--text-muted)] text-small md:hidden'>
-                <MeetingStatus status={meeting.status} />
+                <MeetingStatus status={status} />
                 {description}
               </div>
               <MeetingEvent organizationId={organizationId} meeting={meeting} />
@@ -330,10 +336,18 @@ interface MeetingPageProps {
 
 export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
   const query = useMeeting(organizationId, meetingId)
+  const recording = useRecording()
+  const localPhase = recording?.meetingId === meetingId ? recording.phase : undefined
+  const { refetch } = query
+  useEffect(() => {
+    if (localPhase) void refetch()
+  }, [localPhase, refetch])
   const refused = isRefused(query.error)
   // A failed check keeps the page as it was; a refusal takes it away.
   if (query.data && !refused)
-    return <MeetingView organizationId={organizationId} meeting={query.data} />
+    return (
+      <MeetingView organizationId={organizationId} meeting={query.data} recording={recording} />
+    )
   if (!query.error) return <MeetingLoading />
   return (
     <Resource>
