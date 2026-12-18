@@ -67,11 +67,12 @@ const trigger = vi.hoisted(() => ({
       }
     | undefined,
 }))
-const { model, dispatch, outbox, flags, usage, detached } = vi.hoisted(() => {
+const { model, dispatch, listRuns, outbox, flags, usage, detached } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   return {
     model: vi.fn(),
     dispatch: vi.fn(),
+    listRuns: vi.fn(),
     outbox: { failAfterEnqueue: false },
     flags: { included: false as boolean | null, triggerDev: true },
     usage: vi.fn(),
@@ -107,6 +108,7 @@ vi.mock('@trigger.dev/sdk', async (importOriginal) => {
   return {
     ...actual,
     tasks: { ...actual.tasks, trigger: dispatch },
+    runs: { ...actual.runs, list: listRuns },
     task: (definition: typeof trigger.definition) => {
       trigger.definition = definition
       return definition
@@ -290,6 +292,7 @@ beforeEach(async () => {
   owner = await addMember(organizationId, 'owner')
   model.mockReset()
   dispatch.mockReset()
+  listRuns.mockReset().mockResolvedValue({ data: [] })
   outbox.failAfterEnqueue = false
   flags.included = false
   flags.triggerDev = true
@@ -1158,6 +1161,29 @@ describe('starting a summary', () => {
     await deliver(request.id)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'never_finished' })
     expect((await requests(id))[0].status).toBe('completed')
+  })
+
+  it('waits for a run that has not finished, without using up an attempt', async () => {
+    const id = await stopped()
+    const [request] = await requests(id)
+    expect(dispatch.mock.calls[0][2]).toMatchObject({ tags: [`summaryRequest:${request.id}`] })
+    listRuns.mockResolvedValue({ data: [{ id: 'run_queued', status: 'QUEUED' }] })
+    await makeDue(request.id, request.maxAttempts - 1)
+    await deliver(request.id)
+    expect(listRuns).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tag: `summaryRequest:${request.id}` })
+    )
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect((await state(id)).status).toBe('processing')
+    expect((await requests(id))[0]).toMatchObject({
+      status: 'pending',
+      attempts: request.maxAttempts - 1,
+    })
+
+    listRuns.mockResolvedValue({ data: [] })
+    await makeDue(request.id, 1)
+    await deliver(request.id)
+    expect(dispatch).toHaveBeenCalledTimes(2)
   })
 
   it('drops a request whose ending has passed, without starting or failing the next one', async () => {

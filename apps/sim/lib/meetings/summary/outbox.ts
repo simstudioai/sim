@@ -16,10 +16,20 @@ import type { meetingSummaryTask } from '@/background/meeting-summary'
 const CHECK_BACK_AFTER_MS = 20 * 60_000
 /** Longer than one attempt takes in this process. */
 const HANDLER_TIMEOUT_MS = 300_000
+/** A run that has not finished: waiting to start, running, or between retries. */
+const UNFINISHED_STATUSES = [
+  'PENDING_VERSION',
+  'DELAYED',
+  'QUEUED',
+  'DEQUEUED',
+  'EXECUTING',
+  'WAITING',
+] as const
 
 /**
- * Where Trigger.dev is enabled, starts the summary there and checks back: a run that died without
- * a trace leaves the meeting `processing`, and is started again until the event runs out of
+ * Where Trigger.dev is enabled, starts the summary there and checks back: while a run started for
+ * the request has not finished, it waits without using up an attempt; a run that finished without
+ * a summary leaves the meeting `processing`, and is started again until the event runs out of
  * attempts. Elsewhere writes it here, one attempt at a time. A request whose ending has passed is
  * dropped.
  */
@@ -32,17 +42,23 @@ export const meetingSummaryOutboxHandlers = {
       await summarizeMeeting(request, { lastAttempt })
       return
     }
+    if (!(await awaitsSummary(request))) return
+    const [{ runs, tasks }, { resolveTriggerRegion }] = await Promise.all([
+      import('@trigger.dev/sdk'),
+      import('@/lib/core/async-jobs/region'),
+    ])
+    const tag = `summaryRequest:${request.id}`
+    const unfinished = await runs.list({ tag, status: [...UNFINISHED_STATUSES], limit: 1 })
+    if (unfinished.data.length > 0) {
+      return deferOutboxHandler('Waiting for the meeting summary', CHECK_BACK_AFTER_MS, false)
+    }
     if (lastAttempt) {
       await failSummary(request, 'never_finished')
       return
     }
-    if (!(await awaitsSummary(request))) return
-    const [{ tasks }, { resolveTriggerRegion }] = await Promise.all([
-      import('@trigger.dev/sdk'),
-      import('@/lib/core/async-jobs/region'),
-    ])
     await tasks.trigger<typeof meetingSummaryTask>(MEETING_SUMMARY_TASK_ID, request, {
       idempotencyKey: `${context.eventId}:${context.attempts}`,
+      tags: [tag],
       region: await resolveTriggerRegion(),
     })
     return deferOutboxHandler('Waiting for the meeting summary', CHECK_BACK_AFTER_MS)
