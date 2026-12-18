@@ -33,6 +33,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  not,
   or,
   type SQL,
   sql,
@@ -320,7 +321,7 @@ export interface ForkContentPlan {
  * A table carries its child definition id; a KB carries its child id (dropping it cascade-removes
  * its documents + embeddings) and the child ids of the document placeholders pre-created in the
  * fork tx, so `document-selector` references clear too. A standalone `knowledge-document` (a doc
- * copied into an existing target KB) carries just its child id - dropping that one row (its
+ * copied into an existing target KB) carries its child id and that KB's - dropping that one row (its
  * embeddings cascade) without touching the existing KB. A `file` carries the COPIED child storage
  * key whose blob duplication failed: its `file-upload` references are cleared so no block points at
  * a missing object. Unlike the others, a failed file drops no row - the metadata row is left so the
@@ -329,7 +330,7 @@ export interface ForkContentPlan {
 export type ForkFailedResource =
   | { kind: 'table'; childId: string }
   | { kind: 'knowledge-base'; childId: string; documentChildIds: string[] }
-  | { kind: 'knowledge-document'; childId: string }
+  | { kind: 'knowledge-document'; childId: string; childKnowledgeBaseId: string }
   | { kind: 'file'; childKey: string }
 
 /** Display names of the copied resources, by kind, for the fork activity report. */
@@ -1386,7 +1387,11 @@ export async function copyForkResourceContent(params: {
       await logSkippedConnectorDocuments(kb)
       for (const childDocumentId of await reconcileStalePlannedDocuments(kb)) {
         failedResources += 1
-        failures.push({ kind: 'knowledge-document', childId: childDocumentId })
+        failures.push({
+          kind: 'knowledge-document',
+          childId: childDocumentId,
+          childKnowledgeBaseId: kb.childId,
+        })
       }
       let afterDocId: string | null = null
       for (;;) {
@@ -1424,14 +1429,14 @@ export async function copyForkResourceContent(params: {
           childDocumentId:
             kb.documentIdMap[source.id] ?? deriveCopyIdentity('document', kb.childId, source.id),
         }))
-        const activeTargetDocumentIds = await getActiveTargetDocumentIds(
+        const filledTargetDocumentIds = await getFilledTargetDocumentIds(
           documentCopies.map(({ childDocumentId }) => ({
             childDocumentId,
             childKnowledgeBaseId: kb.childId,
           }))
         )
         const documentsToCopy = documentCopies.filter(
-          ({ childDocumentId }) => !activeTargetDocumentIds.has(childDocumentId)
+          ({ childDocumentId }) => !filledTargetDocumentIds.has(childDocumentId)
         )
         /** Drain every worker before propagating interruptions or rolling back the knowledge base. */
         if (documentsToCopy.length > 0) {
@@ -1531,9 +1536,9 @@ export async function copyForkResourceContent(params: {
 
   // Fill the documents copied into an already-existing target KB (sync-only U-docs path). The
   // placeholder rows were inserted in the promote tx; here we re-key each blob and copy its
-  // embeddings into the existing KB. A per-document failure drops just that placeholder (its
-  // embeddings cascade) and clears its `document-selector` references - the existing KB and its
-  // own documents are never touched.
+  // embeddings into the existing KB. A per-document failure is only reported here: the cleanup
+  // drops just that placeholder (its embeddings cascade) with its mapping, and clears its
+  // `document-selector` references - the existing KB and its own documents are never touched.
   for (const docEntry of contentPlan.documents) {
     assertForkCopyActive(control)
     if (control?.progress?.completed.includes(`document:${docEntry.childDocId}`)) {
@@ -1541,11 +1546,11 @@ export async function copyForkResourceContent(params: {
       continue
     }
     try {
-      const active = await isActiveTargetDocument({
+      const filled = await isFilledTargetDocument({
         childDocumentId: docEntry.childDocId,
         childKnowledgeBaseId: docEntry.childKnowledgeBaseId,
       })
-      if (active) {
+      if (filled) {
         await completeForkCopyResource(control, `document:${docEntry.childDocId}`)
         copiedResources += 1
         continue
@@ -1599,9 +1604,28 @@ export async function copyForkResourceContent(params: {
       copiedResources += 1
     } catch (error) {
       rethrowForkCopyInterruption(error, control)
-      await dropCopiedDocumentMapping(docEntry.childDocId)
+      // Two syncs can copy one document. A failed check counts as a failed copy: the cleanup
+      // checks again before it removes anything.
+      const finished = await isFinishedDocumentCopy(db, {
+        childDocumentId: docEntry.childDocId,
+        childKnowledgeBaseId: docEntry.childKnowledgeBaseId,
+      }).catch(() => false)
+      if (finished) {
+        logger.warn('Failed to copy a document that another sync has copied', {
+          requestId,
+          sourceDocumentId: docEntry.sourceDocId,
+          error: getErrorMessage(error),
+        })
+        await completeForkCopyResource(control, `document:${docEntry.childDocId}`)
+        copiedResources += 1
+        continue
+      }
       failedResources += 1
-      failures.push({ kind: 'knowledge-document', childId: docEntry.childDocId })
+      failures.push({
+        kind: 'knowledge-document',
+        childId: docEntry.childDocId,
+        childKnowledgeBaseId: docEntry.childKnowledgeBaseId,
+      })
       logger.warn('Failed to copy document into mapped KB during sync', {
         requestId,
         sourceDocumentId: docEntry.sourceDocId,
@@ -1660,7 +1684,91 @@ export async function copyForkResourceContent(params: {
   return { copied: copiedResources, failed: failedResources, failures }
 }
 
-async function getActiveTargetDocumentIds(
+/**
+ * Whether the document is a finished copy rather than the unfilled placeholder of one: active, or
+ * archived since by the unused document review or with its knowledge base, whose deletion stamps
+ * both rows with one time. Filling it again would restore it and charge it twice.
+ */
+function finishedCopyCondition(): SQL {
+  const byReview = db
+    .select({ documentId: documentReview.documentId })
+    .from(documentReview)
+    .where(and(eq(documentReview.documentId, document.id), isNotNull(documentReview.archivedAt)))
+  const withKnowledgeBase = db
+    .select({ id: knowledgeBase.id })
+    .from(knowledgeBase)
+    .where(
+      and(
+        eq(knowledgeBase.id, document.knowledgeBaseId),
+        eq(knowledgeBase.deletedAt, document.archivedAt)
+      )
+    )
+  return sql`(${isNull(document.deletedAt)} AND (${isNull(document.archivedAt)} OR ${exists(byReview)} OR ${exists(withKnowledgeBase)}))`
+}
+
+/** Whether the target holds a finished copy, which is in the expected base with its own storage. */
+async function isFinishedDocumentCopy(
+  executor: DbOrTx,
+  { childDocumentId, childKnowledgeBaseId }: TargetDocumentExpectation
+): Promise<boolean> {
+  const [finished] = await executor
+    .select({ storageKey: document.storageKey })
+    .from(document)
+    .where(
+      and(
+        eq(document.id, childDocumentId),
+        eq(document.knowledgeBaseId, childKnowledgeBaseId),
+        finishedCopyCondition()
+      )
+    )
+    .limit(1)
+  if (!finished) return false
+  return (
+    finished.storageKey === null || isKbDocumentStorageKey(finished.storageKey, childDocumentId)
+  )
+}
+
+/**
+ * Remove the placeholder of a failed document copy together with its mapping, unless another copy
+ * has finished the document. One statement decides and deletes, so a copy finishing at the same time
+ * is either kept or finds its placeholder gone and fails. The knowledge base is locked first, as
+ * finishing a copy and deleting the base do. Returns false when a finished copy stays.
+ */
+export async function discardUnfinishedDocumentCopy(
+  target: TargetDocumentExpectation,
+  mappingContext: ForkDocumentMappingContext | undefined
+): Promise<boolean> {
+  const { childDocumentId, childKnowledgeBaseId } = target
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: knowledgeBase.id })
+      .from(knowledgeBase)
+      .where(eq(knowledgeBase.id, childKnowledgeBaseId))
+      .for('no key update')
+    await tx
+      .delete(document)
+      .where(
+        and(
+          eq(document.id, childDocumentId),
+          eq(document.knowledgeBaseId, childKnowledgeBaseId),
+          not(finishedCopyCondition())
+        )
+      )
+    if (await isFinishedDocumentCopy(tx, target)) return false
+    if (mappingContext) {
+      await deleteCopiedResourceMappingsByTargets({
+        executor: tx,
+        edgeChildWorkspaceId: mappingContext.edgeChildWorkspaceId,
+        sourceIsParent: mappingContext.sourceIsParent,
+        targets: [{ resourceType: 'knowledge_document', resourceId: childDocumentId }],
+      })
+    }
+    return true
+  })
+}
+
+/** The targets whose copy is finished: active ones, and those a review archived since. */
+async function getFilledTargetDocumentIds(
   expectations: TargetDocumentExpectation[]
 ): Promise<Set<string>> {
   if (expectations.length === 0) return new Set()
@@ -1672,8 +1780,10 @@ async function getActiveTargetDocumentIds(
       storageKey: document.storageKey,
       archivedAt: document.archivedAt,
       deletedAt: document.deletedAt,
+      reviewArchivedAt: documentReview.archivedAt,
     })
     .from(document)
+    .leftJoin(documentReview, eq(documentReview.documentId, document.id))
     .where(
       inArray(
         document.id,
@@ -1681,17 +1791,18 @@ async function getActiveTargetDocumentIds(
       )
     )
     .limit(expectations.length)
-  const activeIds = new Set<string>()
+  const filledIds = new Set<string>()
   for (const row of existing) {
     const expected = expectedById.get(row.id)
     if (!expected) throw new Error(`Copied document ${row.id} was not requested`)
-    if (validateTargetDocumentState(row, expected) === 'active') activeIds.add(row.id)
+    const state = validateTargetDocumentState(row, expected)
+    if (state === 'active' || row.reviewArchivedAt) filledIds.add(row.id)
   }
-  return activeIds
+  return filledIds
 }
 
-async function isActiveTargetDocument(expectation: TargetDocumentExpectation): Promise<boolean> {
-  return (await getActiveTargetDocumentIds([expectation])).has(expectation.childDocumentId)
+async function isFilledTargetDocument(expectation: TargetDocumentExpectation): Promise<boolean> {
+  return (await getFilledTargetDocumentIds([expectation])).has(expectation.childDocumentId)
 }
 
 /**
@@ -1784,13 +1895,13 @@ async function finalizeKbDocument(params: {
           eq(document.id, childDocumentId),
           eq(document.knowledgeBaseId, childKnowledgeBaseId),
           isNull(document.deletedAt),
-          isNotNull(document.archivedAt)
+          not(finishedCopyCondition())
         )
       )
       .returning({ id: document.id })
 
     if (!activated) {
-      const [active] = await tx
+      const [filled] = await tx
         .select({
           id: document.id,
           knowledgeBaseId: document.knowledgeBaseId,
@@ -1801,37 +1912,31 @@ async function finalizeKbDocument(params: {
           uploadedBy: document.uploadedBy,
         })
         .from(document)
-        .where(
-          and(
-            eq(document.id, childDocumentId),
-            isNull(document.deletedAt),
-            isNull(document.archivedAt)
-          )
-        )
+        .where(and(eq(document.id, childDocumentId), finishedCopyCondition()))
         .limit(1)
-      if (!active) throw new Error(`Copied document placeholder ${childDocumentId} is missing`)
-      if (active.knowledgeBaseId !== childKnowledgeBaseId) {
+      if (!filled) throw new Error(`Copied document placeholder ${childDocumentId} is missing`)
+      if (filled.knowledgeBaseId !== childKnowledgeBaseId) {
         throw new Error(`Copied document ${childDocumentId} has conflicting active storage`)
       }
       if (fileOwnership) {
-        const activeStorageKey = active.storageKey
-        if (!activeStorageKey || !isKbDocumentStorageKey(activeStorageKey, childDocumentId)) {
+        const filledStorageKey = filled.storageKey
+        if (!filledStorageKey || !isKbDocumentStorageKey(filledStorageKey, childDocumentId)) {
           throw new Error(`Copied document ${childDocumentId} has conflicting active storage`)
         }
         await recordKnowledgeBaseFileOwnership(
           {
-            key: activeStorageKey,
-            userId: active.uploadedBy ?? fileOwnership.userId,
+            key: filledStorageKey,
+            userId: filled.uploadedBy ?? fileOwnership.userId,
             workspaceId: fileOwnership.workspaceId,
-            originalName: active.filename,
-            contentType: active.mimeType,
-            size: active.fileSize,
+            originalName: filled.filename,
+            contentType: filled.mimeType,
+            size: filled.fileSize,
           },
           tx
         )
       }
       assertForkCopyActive(params.control)
-      return active.storageKey
+      return filled.storageKey
     }
 
     if (fileOwnership) {

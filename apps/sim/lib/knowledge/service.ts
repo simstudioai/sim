@@ -5,7 +5,7 @@ import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/erro
 import { generateId } from '@sim/utils/id'
 import { filterUndefined } from '@sim/utils/object'
 import type { SQL } from 'drizzle-orm'
-import { and, count, eq, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import type { V2KnowledgeBaseSortBy } from '@/lib/api/contracts/v2/knowledge'
 import type { CursorKey, KeysetKey, ListSortOrder } from '@/lib/api/list-query'
 import {
@@ -1079,7 +1079,8 @@ export async function restoreKnowledgeBase(
     throw new KnowledgeBaseNotFoundError(knowledgeBaseId)
   }
 
-  if (!kb.deletedAt) {
+  const { deletedAt } = kb
+  if (!deletedAt) {
     throw new OrchestrationError('conflict', 'Knowledge base is not archived')
   }
 
@@ -1153,7 +1154,12 @@ export async function restoreKnowledgeBase(
           })
           .where(eq(knowledgeBase.id, knowledgeBaseId))
 
-        /** A document the unused document review archived stays archived until restored itself. */
+        /**
+         * A document the unused document review archived stays archived until restored itself. So
+         * does the unfilled placeholder of a workspace fork copy, which only finishing the copy may
+         * activate: it has no file, and not the base's deletion time, which deleting the base gives
+         * every document it archives.
+         */
         await tx
           .update(document)
           .set({ archivedAt: null })
@@ -1162,6 +1168,11 @@ export async function restoreKnowledgeBase(
               eq(document.knowledgeBaseId, knowledgeBaseId),
               isNotNull(document.archivedAt),
               isNull(document.deletedAt),
+              or(
+                isNotNull(document.storageKey),
+                ne(document.fileUrl, ''),
+                eq(document.archivedAt, deletedAt)
+              ),
               notExists(
                 tx
                   .select({ id: documentReview.documentId })

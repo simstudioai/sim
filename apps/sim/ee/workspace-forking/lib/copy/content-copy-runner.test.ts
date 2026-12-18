@@ -13,7 +13,11 @@ vi.mock('@/ee/workspace-forking/lib/background-work/store', () => ({
   finishBackgroundWork: mockFinishBackgroundWork,
 }))
 vi.mock('@/ee/workspace-forking/lib/copy/cleanup-failed', () => ({
-  clearFailedForkResourceReferences: vi.fn(async () => ({ cleared: 0, clearingFailed: false })),
+  clearFailedForkResourceReferences: vi.fn(async () => ({
+    cleared: 0,
+    clearingFailed: false,
+    finishedElsewhere: 0,
+  })),
 }))
 vi.mock('@/ee/workspace-forking/lib/copy/copy-files', () => ({
   executeForkFileBlobCopies: mockExecuteForkFileBlobCopies,

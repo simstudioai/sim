@@ -733,7 +733,13 @@ describe('copyForkResourceContent', () => {
     expect(result).toEqual({
       copied: 0,
       failed: 1,
-      failures: [{ kind: 'knowledge-document', childId: 'child-doc-1' }],
+      failures: [
+        {
+          kind: 'knowledge-document',
+          childId: 'child-doc-1',
+          childKnowledgeBaseId: 'existing-target-kb',
+        },
+      ],
     })
     expect(progress).toEqual(prior)
     expect(dbChainMockFns.values.mock.calls).toHaveLength(copiedWrites)
@@ -798,7 +804,13 @@ describe('copyForkResourceContent', () => {
       requestId: 'test',
     })
 
-    expect(result.failures).toEqual([{ kind: 'knowledge-document', childId: 'child-doc-1' }])
+    expect(result.failures).toEqual([
+      {
+        kind: 'knowledge-document',
+        childId: 'child-doc-1',
+        childKnowledgeBaseId: 'existing-target-kb',
+      },
+    ])
     expect(mockIncrementStorageUsageInTx).not.toHaveBeenCalled()
   })
 })

@@ -1,6 +1,7 @@
 import {
   document,
   knowledgeBase,
+  userTableDefinitions,
   workflow,
   workflowBlocks,
   workflowDeploymentVersion,
@@ -258,7 +259,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 0, clearingFailed: false })
+      expect(cleaned).toEqual({ cleared: 0, clearingFailed: false, finishedElsewhere: 0 })
       expect(dbChainMockFns.update).not.toHaveBeenCalled()
       expect(dbChainMockFns.delete).not.toHaveBeenCalled()
       expect(mockInvalidateDeployedStateCache).not.toHaveBeenCalled()
@@ -293,11 +294,30 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false })
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false, finishedElsewhere: 0 })
       const cleared = updates()[0].values.subBlocks as Record<string, { value: unknown }>
       expect(cleared.knowledgeBaseId.value).toBe('failed-kb')
       expect(cleared.documentId.value).toBe('')
       expect(deletes().map(({ table }) => table)).toEqual([document])
+    })
+
+    it('leaves only the document whose placeholder could not be dropped', async () => {
+      queueTableRows(workflow, [{ id: 'wf-1' }])
+      queueTableRows(workflowBlocks, [draftBlockRow('other-kb')])
+      dbChainMockFns.transaction.mockRejectedValueOnce(new Error('connection lost'))
+
+      const cleaned = await clearFailedForkResourceReferences({
+        childWorkspaceId: 'child-ws',
+        failures: [
+          { kind: 'knowledge-document', childId: 'doc-keep', childKnowledgeBaseId: 'other-kb' },
+          { kind: 'table', childId: 'failed-table' },
+        ],
+        requestId: 'test',
+      })
+
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: true, finishedElsewhere: 0 })
+      expect(updates()).toEqual([])
+      expect(deletes()).toEqual([{ table: userTableDefinitions }])
     })
 
     it('guards the final KB delete against a non-fork document inserted during cleanup', async () => {
@@ -334,7 +354,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false })
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false, finishedElsewhere: 0 })
       expect(updates().map((u) => u.table)).toContain(workflowDeploymentVersion)
       expect(mockInvalidateDeployedStateCache).toHaveBeenCalledWith('dv-1')
       // Clearing succeeded, so the placeholder is dropped.
@@ -351,7 +371,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false })
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false, finishedElsewhere: 0 })
       expect(updates()).toHaveLength(1)
       expect(updates()[0].table).toBe(workflowBlocks)
       const cleared = updates()[0].values.subBlocks as Record<string, { value: unknown }>
@@ -374,7 +394,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
       // The count must NOT overstate: nothing was cleared and the flag marks cleanup incomplete.
-      expect(cleaned).toEqual({ cleared: 0, clearingFailed: true })
+      expect(cleaned).toEqual({ cleared: 0, clearingFailed: true, finishedElsewhere: 0 })
       // The drop is skipped, so the placeholder row survives (no delete issued).
       expect(dbChainMockFns.delete).not.toHaveBeenCalled()
     })
@@ -396,7 +416,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 0, clearingFailed: true })
+      expect(cleaned).toEqual({ cleared: 0, clearingFailed: true, finishedElsewhere: 0 })
       expect(dbChainMockFns.delete).not.toHaveBeenCalled()
     })
   })
