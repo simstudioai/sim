@@ -50,6 +50,7 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
 import { requiresScopedRetrieval } from '@/lib/sim-search/live/policy-schema'
 import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
 import { trackChatUpload } from '@/lib/uploads/contexts/workspace/file-manager'
+import { isHiddenFromDisplay } from '@/blocks/types'
 import { deriveHostedApiKeySupport } from '@/tools/hosted-api-key'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -349,7 +350,7 @@ async function buildIntegrationToolSchemaVariant(
         ...(toolConfig.outputs && {
           outputs: Object.fromEntries(
             Object.entries(toolConfig.outputs)
-              .filter(([, output]) => output != null)
+              .filter(([, output]) => output != null && !isHiddenFromDisplay(output))
               .map(([key, output]) => [key, { type: output.type, description: output.description }])
           ),
         }),

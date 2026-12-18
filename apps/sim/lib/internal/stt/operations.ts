@@ -75,6 +75,7 @@ interface ElevenLabsApiResponse {
   text?: string
   words?: TimedWord[]
   language_code?: string
+  audio_duration_secs?: number | null
   detail?: string | { message?: string }
   message?: string
 }
@@ -410,10 +411,7 @@ export async function executeSttOperation(
           signal
         )
         transcript = result.transcript
-        segments = result.segments
         detectedLanguage = result.language
-        duration = result.duration
-        confidence = result.confidence
       } else {
         return Response.json({ error: `Unknown provider: ${provider}` }, { status: 400 })
       }
@@ -513,8 +511,10 @@ async function transcribeWithWhisper(
 
   let segments: TranscriptSegment[] | undefined
   if (timestamps !== 'none') {
-    segments = (data.segments || data.words || []).map((seg) => ({
-      text: seg.text,
+    /** Translations carry no word timestamps, so they keep their sentence segments. */
+    const timed = (timestamps === 'word' && data.words) || data.segments || []
+    segments = timed.map((seg) => ({
+      text: seg.word ?? seg.text,
       start: seg.start,
       end: seg.end,
     }))
@@ -681,7 +681,7 @@ async function transcribeWithElevenLabs(
     transcript: data.text || '',
     segments: segments.length > 0 ? segments : undefined,
     language: data.language_code,
-    duration: undefined, // ElevenLabs doesn't return duration in response
+    duration: data.audio_duration_secs ?? undefined,
   }
 }
 
@@ -865,10 +865,7 @@ async function transcribeWithGemini(
   signal?: AbortSignal
 ): Promise<{
   transcript: string
-  segments?: TranscriptSegment[]
   language?: string
-  duration?: number
-  confidence?: number
 }> {
   const requestedModel = model || DEFAULT_GEMINI_STT_MODEL
   const modelName = getModelSuccessor(requestedModel) ?? requestedModel
