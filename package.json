@@ -46,7 +46,7 @@
     "generate:v2-route-table": "bun run scripts/generate-v2-route-table.ts",
     "check:v2-route-table": "bun run scripts/generate-v2-route-table.ts --check",
     "check:canonical-index": "bun run scripts/check-canonical-index-surface.ts",
-    "check:cron-parity": "bun run scripts/check-cron-parity.ts",
+    "check:crontab": "bun run scripts/check-crontab.ts",
     "check:api-validation:strict": "bun run scripts/check-api-validation-contracts.ts --check --enforce-boundary-baseline",
     "check:realtime-prune": "bun run scripts/check-realtime-prune-graph.ts",
     "check:tool-request-boundary": "bun run scripts/check-tool-request-boundary.ts",

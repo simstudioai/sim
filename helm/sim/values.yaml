@@ -676,7 +676,7 @@ postgresql:
 
   # PostgreSQL configuration
   # Sized for the 2Gi memory limit above: shared_buffers at a quarter of it, and room for about
-  # six app pods (each pools up to ~30 connections). Raise both with the limit.
+  # five app pods (each opens up to ~37 connections). Raise both with the limit.
   config:
     maxConnections: 200
     sharedBuffers: "512MB"
@@ -1422,6 +1422,11 @@ cron:
     tag: ""
     digest: ""
     pullPolicy: IfNotPresent
+
+  # Replaces the image's schedule: to add, drop or reschedule jobs, paste docker/crontab from
+  # your release here and edit it. Every line authenticates with $CRON_SECRET against $SIM_URL.
+  # Empty runs the schedule the image ships with.
+  crontab: ""
 
   resources:
     limits:

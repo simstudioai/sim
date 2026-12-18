@@ -12,7 +12,7 @@ description: Services, request paths, and durable state in a self-hosted deploym
 | **migrations** | `ghcr.io/simstudioai/migrations` | None | Yes, once per release |
 | **postgresql** | `pgvector/pgvector:pg17` | 5432 | Yes |
 | **redis** | `redis:7-alpine` | 6379 | Yes |
-| **scheduler** | `ghcr.io/simstudioai/cron` (Compose), `curlimages/curl` CronJobs (Helm) | None | For scheduled work |
+| **scheduler** | `ghcr.io/simstudioai/cron` (Compose and Helm) | None | For scheduled work |
 | **pii** | `ghcr.io/simstudioai/pii` | 5001 | Optional |
 | **ollama** | `ollama/ollama` | 11434 | Optional |
 | **copilot** | Private Mothership image | 8080 | Optional; see [Chat service](/platform/self-hosting/chat) |

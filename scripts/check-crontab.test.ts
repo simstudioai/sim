@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseCronJobs } from './check-cron-parity'
+import { parseCronJobs } from './check-crontab'
 
 function job(schedule: string, timeout: string, path: string): string {
   return `${schedule} curl -fsS -m ${timeout} -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL${path}"`

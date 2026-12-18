@@ -21,7 +21,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareStrings } from '@sim/utils/string'
-import { type CronJob, parseCronJobs } from './check-cron-parity'
+import { type CronJob, parseCronJobs } from './check-crontab'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SELF_HOSTING_DIR = path.join(ROOT, 'apps/docs/content/docs/platform/self-hosting')

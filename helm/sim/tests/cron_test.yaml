@@ -91,6 +91,44 @@ tests:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/simstudioai/cron:v1.0.0
 
+  # The Helm way to add, drop or reschedule jobs, like a mounted crontab on Compose.
+  - it: replaces the built-in schedule with cron.crontab
+    template: deployment-cron.yaml
+    set:
+      cron.crontab: |
+        # nightly-cleanup: Runs an operator-owned job
+        0 3 * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-tasks"
+    asserts:
+      - matchRegex:
+          path: data.crontab
+          pattern: "/api/cron/cleanup-tasks"
+        documentSelector:
+          path: kind
+          value: ConfigMap
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: crontab
+            mountPath: /etc/sim/crontab
+            subPath: crontab
+            readOnly: true
+        documentSelector:
+          path: kind
+          value: Deployment
+      - equal:
+          path: spec.template.spec.volumes[0].configMap.name
+          value: t-sim-cron
+        documentSelector:
+          path: kind
+          value: Deployment
+
+  - it: runs the image's own schedule when cron.crontab is empty
+    template: deployment-cron.yaml
+    asserts:
+      - hasDocuments: { count: 1 }
+      - notExists:
+          path: spec.template.spec.volumes
+
   - it: renders nothing with cron.enabled=false
     template: deployment-cron.yaml
     set:

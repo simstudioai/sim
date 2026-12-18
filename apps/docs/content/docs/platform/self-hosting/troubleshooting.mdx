@@ -98,7 +98,7 @@ A CORS error means the bucket does not allow the Sim origin; browsers upload str
 
 ## Scheduled workflows and polling triggers never run
 
-Check the scheduler: `docker compose -f docker-compose.prod.yml logs --tail=50 cron`, or `kubectl get cronjobs,jobs -n simstudio`. A `401` means `CRON_SECRET` differs between the scheduler and the app. Call the endpoint from inside the pod, quoting so `$CRON_SECRET` expands there:
+Check the scheduler: `docker compose -f docker-compose.prod.yml logs --tail=50 cron`, or `kubectl logs -n simstudio deploy/sim-cron --tail=50`. A `401` means `CRON_SECRET` differs between the scheduler and the app. Call the endpoint from inside the pod, quoting so `$CRON_SECRET` expands there:
 
 ```bash
 kubectl exec -n simstudio deploy/sim-app -- sh -c \

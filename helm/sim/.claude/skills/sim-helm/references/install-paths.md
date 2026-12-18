@@ -81,7 +81,7 @@ postgresql:
       name: sim-postgres-secret
 ```
 
-**The chart cannot introspect your Secret.** If you forget a required key, the pod will fail at runtime with `CreateContainerConfigError: secret key "X" not found`. The required keys are: `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, plus `CRON_SECRET` when cronjobs are enabled.
+**The chart cannot introspect your Secret.** If you forget a required key, the pod will fail at runtime with `CreateContainerConfigError: secret key "X" not found`. The required keys are: `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, plus `CRON_SECRET` while `cron.enabled`.
 
 For GitOps (Sealed Secrets / SOPS), seal/encrypt the Secret YAML before committing — never commit a plain `kubectl create secret` output.
 
@@ -116,7 +116,7 @@ externalSecrets:
       BETTER_AUTH_SECRET: sim/app/better-auth-secret
       ENCRYPTION_KEY: sim/app/encryption-key
       INTERNAL_API_SECRET: sim/app/internal-api-secret
-      CRON_SECRET: sim/app/cron-secret     # required iff cronjobs.enabled
+      CRON_SECRET: sim/app/cron-secret     # required iff cron.enabled
       # Optional but commonly mapped:
       API_ENCRYPTION_KEY: sim/app/api-encryption-key
       OPENAI_API_KEY: sim/providers/openai
@@ -134,7 +134,7 @@ app:
 
 The chart will refuse to render if:
 
-- `externalSecrets.enabled=true` and any of `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET` (or `CRON_SECRET` when cronjobs are enabled) is **neither** set in `app.env` **nor** mapped in `remoteRefs.app`. Error message names the missing key.
+- `externalSecrets.enabled=true` and any of `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `API_ENCRYPTION_KEY` (or `CRON_SECRET` while `cron.enabled`) is **neither** set in `app.env` **nor** mapped in `remoteRefs.app`. Error message names the missing key.
 - A key is set in `app.env` with a non-empty value but not mapped in `remoteRefs.app` (would be silently dropped from the rendered Secret).
 - `redis.enabled=false` and `REDIS_URL` is neither mapped in `remoteRefs.app` nor supplied by an `extraEnvVars` entry (or an `envDefaults` entry covering each enabled component). Sim refuses to start without Redis, so the chart fails instead of rendering pods that crash.
 

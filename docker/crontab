@@ -3,7 +3,7 @@
 #
 # Each job is a "# <name>: <description>" comment directly above its line. The background jobs
 # page in the self-hosting docs is generated from these (bun run generate:self-hosting-docs),
-# and bun run check:cron-parity checks the format. curl -m is the job's request timeout.
+# and bun run check:crontab checks the format. curl -m is the job's request timeout.
 #
 # Every endpoint authenticates with CRON_SECRET as a bearer token and is a GET.
 # The application does its own overlap prevention (advisory locks / SKIP LOCKED),

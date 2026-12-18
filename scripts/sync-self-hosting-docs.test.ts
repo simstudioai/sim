@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseCronJobs } from './check-cron-parity'
+import { parseCronJobs } from './check-crontab'
 import {
   backtickedEnvNames,
   buildOAuthClientRows,

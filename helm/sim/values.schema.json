@@ -2529,6 +2529,10 @@
         },
         "securityContext": {
           "type": "object"
+        },
+        "crontab": {
+          "type": "string",
+          "description": "A crontab that replaces the image's built-in schedule (start from docker/crontab at your release); empty runs the built-in one"
         }
       },
       "additionalProperties": false

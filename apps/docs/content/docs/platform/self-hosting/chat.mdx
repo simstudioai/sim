@@ -42,13 +42,13 @@ Without a Mothership, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app. Workspace
 <Tabs items={['Kubernetes (Helm)', 'Docker']}>
   <Tab value="Kubernetes (Helm)">
 
-The chart's `copilot` values deploy the Mothership, its own PostgreSQL (bundled, or external through `copilot.database`), and a migrations Job. Start from `helm/sim/examples/values-copilot.yaml`, and remove `NEXT_PUBLIC_CHAT_DISABLED` from your values if you set it.
+The chart's `copilot` values deploy the Mothership, and its own PostgreSQL (bundled, or external through `copilot.database`); each Mothership server start applies its database migrations first. Remove `NEXT_PUBLIC_CHAT_DISABLED` from your values if you set it.
 
 | Value | Notes |
 | --- | --- |
 | `copilot.enabled` | `true` |
 | `copilot.server.image.tag` or `.digest` | Required. The image is versioned apart from the chart: pin the `main-<commit>` tag from the Mothership release notes |
-| `copilot.server.imagePullSecrets` | A `docker.io` pull Secret with username `simstudioai` and the registry token from Sim. Applies to the Mothership pods and its migrations Job |
+| `copilot.server.imagePullSecrets` | A `docker.io` pull Secret with username `simstudioai` and the registry token from Sim. Applies to the Mothership pods only |
 | `copilot.server.env.LICENSE_KEY` | The runtime license, beginning `lic-` |
 | `copilot.server.env.COPILOT_INBOUND_API_KEY` | A random value, for example `openssl rand -hex 32` |
 | `copilot.postgresql.auth.password` | A password for the bundled database, or use `copilot.database` |

@@ -60,14 +60,14 @@ The app and realtime expose no `/metrics` endpoint and send no CloudWatch metric
 - **Ingress or load balancer**: request rate, 5xx rate, p99 latency, WebSocket connections.
 - **PostgreSQL**: connections vs `max_connections`, replication lag, disk, long-running queries.
 - **Redis**: memory, evictions, connected clients.
-- **CronJobs**: last successful completion per job.
+- **Background jobs**: the `cron` scheduler's logs, which record each job run and its result.
 
 ## What to alert on
 
 | Alert | Why it matters |
 |---|---|
 | App pod restart loop / OOMKilled | Executions die mid-run |
-| A CronJob has not succeeded within its interval plus a grace period | Scheduled workflows and polling triggers may have stopped. Alert on `kube_cronjob_status_last_successful_time` per job |
+| The `cron` scheduler pod is not running, or its logs show `job failed` for the same job repeatedly | Scheduled workflows and polling triggers may have stopped |
 | Ingress 5xx rate above baseline | Broad user impact |
 | PostgreSQL connections above 80% of `max_connections` | The next replica or traffic spike starts failing |
 | PostgreSQL disk above 80% | Knowledge base embeddings grow steadily |

@@ -161,7 +161,7 @@ services:
   # Runs the background jobs the Helm chart schedules as Kubernetes CronJobs:
   # scheduled workflows, polling triggers, connector syncs, the transactional
   # outbox, subscription renewal, and data drains. Without it none of those run.
-  # Schedules live in docker/crontab and mirror helm/sim/values.yaml cronjobs.jobs.
+  # Schedules live in docker/crontab; the Helm chart runs the same image.
   cron:
     # Deliberately NOT pinned to SIM_VERSION: the scheduler only makes HTTP calls
     # and shares no database schema with the app, so it does not need to move in
