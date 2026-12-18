@@ -327,6 +327,7 @@ case "$group" in
     export API_ENCRYPTION_KEY="$ENCRYPTION_KEY"
     # Self-hosted Sim shows Chat only with a Chat key; the suite intercepts every Chat request.
     export COPILOT_API_KEY=browser-extension-e2e-ci-local-copilot-key
+    export INTERNAL_API_SECRET=browser-extension-http-ci-local-secret-at-least-32-characters
     start_browser_install "$group" "${group_browsers[@]}"
     extension_identity=$(bun - <<'JS'
       import { generateKeyPairSync, createHash } from 'node:crypto'
