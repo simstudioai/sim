@@ -373,7 +373,13 @@ interface StartInput {
   takeover: boolean
 }
 
-async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recording> {
+interface Started {
+  recording: Recording
+  /** This start made it, rather than one sent before. */
+  isNew: boolean
+}
+
+async function tryStart(actor: MeetingActor, input: StartInput): Promise<Started> {
   return db.transaction(async (tx) => {
     const [existing] = await tx
       .select(recordingColumns)
@@ -386,7 +392,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         existing.recorderDeviceId === input.deviceId
       if (!same) throw new MeetingNotFoundError()
       if (existing.deletedAt) throw new MeetingGoneError()
-      return existing
+      return { recording: existing, isNew: false }
     }
     await holdMembership(tx, actor)
     const now = new Date()
@@ -408,7 +414,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         lastHeartbeatAt: now,
       })
       .returning(recordingColumns)
-    return started
+    return { recording: started, isNew: true }
   })
 }
 
@@ -422,7 +428,7 @@ function lostRace(error: unknown): boolean {
  * Starts a recording. Membership is checked again under a lock, so one that ends meanwhile leaves
  * no meeting behind. Sending the same start again returns the meeting it made.
  */
-export async function startRecording(actor: MeetingActor, input: StartInput): Promise<Recording> {
+export async function startRecording(actor: MeetingActor, input: StartInput): Promise<Started> {
   try {
     return await tryStart(actor, input)
   } catch (error) {

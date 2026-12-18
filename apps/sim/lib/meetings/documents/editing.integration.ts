@@ -270,6 +270,7 @@ describe('editing the summary', () => {
         startedAt: new Date(),
         timeZone: 'UTC',
         ownerName: 'Ann',
+        ownerAddresses: ['ann@example.test'],
         description: null,
         attendees: [],
         notes: 'Book a room',

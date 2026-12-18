@@ -39,6 +39,8 @@ export interface CalendarEvent {
   startsAt: Date
   endsAt: Date
   attendees: CalendarAttendee[]
+  /** The person organized it or said yes, rather than only being invited or answering maybe. */
+  isAccepted: boolean
 }
 
 /** A person's primary calendar. */
@@ -109,6 +111,7 @@ interface RawEvent {
   end: string
   /** Without rooms and equipment. */
   attendees: RawAttendee[]
+  isAccepted: boolean
 }
 
 /** The event as Sim keeps it, or null when its times make no sense. */
@@ -126,5 +129,6 @@ export function calendarEvent(raw: RawEvent): CalendarEvent | null {
     startsAt,
     endsAt,
     attendees: uniqueAttendees(raw.attendees),
+    isAccepted: raw.isAccepted,
   }
 }

@@ -27,7 +27,7 @@ export interface FakeEvent {
   description?: string
   people?: FakePerson[]
   /** What the calendar's owner answered. */
-  answer?: 'accepted' | 'declined'
+  answer?: 'accepted' | 'declined' | 'tentative'
   cancelled?: boolean
   allDay?: boolean
 }
@@ -145,7 +145,10 @@ function microsoftEvent(event: FakeEvent, calendarId: string) {
       ? `040000008200E00074C5B7101A82E008${event.id}${event.startsAt.getTime()}`
       : (event.iCalUid ?? `040000008200E00074C5B7101A82E008${event.id}`),
     responseStatus: {
-      response: event.answer ?? (organizer ? 'notResponded' : 'organizer'),
+      response:
+        event.answer === 'tentative'
+          ? 'tentativelyAccepted'
+          : (event.answer ?? (organizer ? 'notResponded' : 'organizer')),
       time: '0001-01-01T00:00:00Z',
     },
     body: { contentType: 'text', content: event.description ?? '' },

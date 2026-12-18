@@ -8,6 +8,7 @@ import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspac
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { runDetached } from '@/lib/core/utils/background'
 import { loadMeetingReader } from '@/lib/meetings/access'
+import { linkStartingEvent } from '@/lib/meetings/application/calendar'
 import {
   type MeetingInput,
   type OrganizationInput,
@@ -25,23 +26,25 @@ import { hasSTTService } from '@/lib/speech/realtime'
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,
   authorizeResource: requireEnabled,
-  async execute({
-    input,
-    context,
-  }: OrganizationUseCaseContext<
-    OrganizationInput & {
-      id: string
-      title?: string
-      timeZone: string
-      deviceId: string
-      takeover: boolean
-    }
-  >) {
+  async execute(
+    call: OrganizationUseCaseContext<
+      OrganizationInput & {
+        id: string
+        title?: string
+        timeZone: string
+        deviceId: string
+        takeover: boolean
+      }
+    >
+  ) {
     // Nothing could transcribe it, so it would only look like a recording.
     if (!hasSTTService()) {
       throw new OrchestrationError('unavailable', 'Speech-to-text service is not configured')
     }
-    return recording.startRecording(context, input)
+    const started = await recording.startRecording(call.context, call.input)
+    if (started.isNew)
+      runDetached('meeting-calendar-link', () => linkStartingEvent(call, started.recording))
+    return started.recording
   },
 })
 

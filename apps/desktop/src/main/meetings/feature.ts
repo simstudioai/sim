@@ -199,7 +199,7 @@ export function createMeetings(deps: MeetingsDeps) {
     if (recording?.prompt === 'still_recording') pillHidden = false
     if (isNew) hasAnswer = false
     if (isNew && recording?.phase === 'recording') notifier.close()
-    if (recording?.prompt !== before?.prompt) notifyPrompt(recording?.prompt ?? null)
+    if (recording?.prompt !== before?.prompt) notifyPrompt(recording)
     if (!recording) meetingWindow.close()
     showPill()
     if (isNew || recording?.phase !== before?.phase) deps.onTrayChanged()
@@ -214,13 +214,20 @@ export function createMeetings(deps: MeetingsDeps) {
     })
   }
 
-  function notifyPrompt(prompt: DesktopMeetingRecording['prompt']): void {
-    if (prompt === 'still_recording') {
+  /**
+   * The pill shows over everything, so it asks "Still recording?" on its own unless it has something
+   * more pressing to tell.
+   */
+  function notifyPrompt(recording: DesktopMeetingRecording | null): void {
+    if (
+      recording?.prompt === 'still_recording' &&
+      pillView(recording, hasAnswer).message?.action?.command !== 'keep-recording'
+    ) {
       notifier.show({
         title: 'Still recording?',
         action: { label: 'Keep recording', run: keepRecording },
       })
-    } else if (prompt === 'stopping_soon') {
+    } else if (recording?.prompt === 'stopping_soon') {
       notifier.show({ title: 'Recording stops in 10 minutes' })
     } else {
       notifier.close()

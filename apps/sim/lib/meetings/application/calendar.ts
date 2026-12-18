@@ -6,14 +6,20 @@ import {
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
 import type { DbTransaction } from '@/lib/db/types'
 import { loadMeetingReader } from '@/lib/meetings/access'
-import { type MeetingInput, requireEnabled } from '@/lib/meetings/application/inputs'
+import {
+  type MeetingInput,
+  type OrganizationInput,
+  requireEnabled,
+} from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import {
   type CalendarEventReference,
+  findStartingEvent,
   listNearbyEvents,
   readNearbyEvent,
 } from '@/lib/meetings/calendar/events'
 import { linkEvent, readLinkableMeeting, unlinkEvent } from '@/lib/meetings/calendar/link'
+import type { Recording } from '@/lib/meetings/recording'
 import { getMeeting } from '@/lib/meetings/repository'
 
 /** Leaves out the event, as sharing does the title: admins read the audit log but not meetings. */
@@ -75,3 +81,22 @@ export const unlinkMeetingCalendarEvent = defineAuthorizedOrganizationUseCase({
     return getMeeting(await loadMeetingReader(context), input.meetingId)
   },
 })
+
+/**
+ * Links a recording just started to the event it is of, as its owner would have, unless they
+ * linked one first. Runs once the start has committed, so it never holds the start up.
+ */
+export async function linkStartingEvent(
+  call: OrganizationUseCaseContext<OrganizationInput>,
+  started: Pick<Recording, 'id' | 'startedAt'>
+): Promise<void> {
+  const event = await findStartingEvent(call.context, started.startedAt)
+  if (!event) return
+  const linking = { ...call, input: { ...call.input, meetingId: started.id } }
+  await linkEvent(
+    call.context,
+    started.id,
+    { provider: event.provider, event, keepsLinked: true },
+    (tx) => auditLink(tx, linking, true)
+  )
+}

@@ -61,8 +61,8 @@ function parseEvent(item: unknown, calendarId: string) {
   if (!event || event.status === 'cancelled') return null
   // An all-day event has a date instead.
   if (!event.start.dateTime || !event.end.dateTime) return null
-  if (event.attendees.some(({ self, responseStatus }) => self && responseStatus === 'declined'))
-    return null
+  const own = event.attendees.find(({ self }) => self)
+  if (own?.responseStatus === 'declined') return null
   return calendarEvent({
     calendarId,
     eventId: event.id,
@@ -79,6 +79,8 @@ function parseEvent(item: unknown, calendarId: string) {
         name: displayName,
         isOrganizer: organizer === true,
       })),
+    // Google answers yes for the organizer.
+    isAccepted: own?.responseStatus === 'accepted',
   })
 }
 

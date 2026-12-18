@@ -438,6 +438,16 @@ describe('calls', () => {
     expect(fake.calls).toEqual(['ask', 'keepRecording'])
   })
 
+  it('asks whether it is still recording in the pill, and by notification only when the pill cannot', () => {
+    allow(true)
+    show({})
+    show({ prompt: 'still_recording' })
+    expect([notifications, pill.visible]).toEqual([[], true])
+    show({})
+    show({ prompt: 'still_recording', cannotSave: true, unsentLines: 3 })
+    expect(notifications.map(({ title }) => title)).toEqual(['Still recording?'])
+  })
+
   it('stops the recording when the call is over', () => {
     allow(true)
     microphone.onChange?.([ZOOM])

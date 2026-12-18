@@ -52,7 +52,8 @@ function eventsUrl({ from, to }: CalendarWindow): string {
 function parseEvent(item: unknown, calendarId: string) {
   const { data: event } = eventSchema.safeParse(item)
   if (!event || event.isCancelled || event.isAllDay) return null
-  if (event.responseStatus?.response === 'declined') return null
+  const response = event.responseStatus?.response
+  if (response === 'declined') return null
   const people = (event.attendees ?? []).filter(({ type }) => type !== 'resource')
   // Graph names the organizer apart from the people they invited, if any.
   const organizer = people.length > 0 ? event.organizer?.emailAddress : null
@@ -73,6 +74,7 @@ function parseEvent(item: unknown, calendarId: string) {
         isOrganizer: false,
       })),
     ],
+    isAccepted: response === 'organizer' || response === 'accepted',
   })
 }
 

@@ -42,7 +42,16 @@ export async function readLinkableMeeting(
 export async function linkEvent(
   actor: MeetingActor,
   meetingId: string,
-  { provider, event }: { provider: CalendarProvider; event: CalendarEvent },
+  {
+    provider,
+    event,
+    keepsLinked = false,
+  }: {
+    provider: CalendarProvider
+    event: CalendarEvent
+    /** Leaves a meeting that already has an event as it is. */
+    keepsLinked?: boolean
+  },
   /** Runs in the transaction that links it. */
   onLinked: (tx: DbTransaction) => Promise<void>
 ): Promise<void> {
@@ -50,6 +59,7 @@ export async function linkEvent(
   await db.transaction(async (tx) => {
     const [own] = await selectOwnMeeting(tx, actor, meetingId).for('update')
     if (!own) throw new MeetingNotFoundError()
+    if (keepsLinked && own.calendarEvent) return
     const now = new Date()
     const current = titleWithoutEvent(own)
     const isRenamed = title !== undefined && current.titleSource !== 'owner'

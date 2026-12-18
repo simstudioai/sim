@@ -40,6 +40,10 @@ async function write(source: SummarySource): Promise<WrittenSummary | null> {
         startedAt: source.startedAt,
         timeZone: source.timeZone,
         ownerName: source.ownerName,
+        ownerAddresses: [
+          source.ownerEmail,
+          ...(source.calendarEvent ? [source.calendarEvent.calendarId] : []),
+        ],
         description: source.calendarEvent?.description ?? null,
         attendees: source.attendees,
         notes: source.notes,
