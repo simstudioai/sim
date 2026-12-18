@@ -1,4 +1,4 @@
-name: docs content negotiation
+name: docs-negotiation
 
 on:
   pull_request:
@@ -76,7 +76,7 @@ concurrency:
 jobs:
   benchmark:
     if: github.event_name == 'workflow_dispatch' && inputs.benchmark
-    name: docs benchmark (${{ matrix.target }})
+    name: benchmark (${{ matrix.target }})
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 150
     strategy:
@@ -170,7 +170,7 @@ jobs:
 
   changes:
     if: github.event_name != 'workflow_dispatch' || !inputs.benchmark
-    name: docs changes
+    name: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -208,7 +208,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
-    name: docs build
+    name: build
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 45
     env:
@@ -260,7 +260,7 @@ jobs:
   source:
     needs: changes
     if: needs.changes.outputs.docs_site == 'true'
-    name: docs source
+    name: source
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 45
     env:
@@ -314,7 +314,7 @@ jobs:
   acceptance:
     if: needs.changes.outputs.docs == 'true'
     needs: [changes, build]
-    name: docs acceptance (${{ matrix.group }})
+    name: acceptance (${{ matrix.group }})
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 45
     strategy:
@@ -491,7 +491,7 @@ jobs:
   http:
     if: always() && (github.event_name != 'workflow_dispatch' || !inputs.benchmark)
     needs: [changes, build, source, acceptance]
-    name: docs HTTP
+    name: http
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

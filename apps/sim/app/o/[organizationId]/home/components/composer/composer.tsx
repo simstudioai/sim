@@ -33,7 +33,7 @@ import { usePromptHistory } from '@/app/workspace/[workspaceId]/home/components/
 import type { ChatMessage, ChatRequestMode } from '@/app/workspace/[workspaceId]/home/types'
 import type { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import { filterContextsPresentInMessage } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
-import { useOrganizationSkills } from '@/hooks/queries/skills'
+import { isSkillListLoading, useOrganizationSkills } from '@/hooks/queries/skills'
 import { useAnimatedPlaceholder } from '@/hooks/use-animated-placeholder'
 import { useChatInputFocus } from '@/hooks/use-chat-input-focus'
 import type {
@@ -111,7 +111,7 @@ export function Composer({
   const editor = usePromptEditor({
     workspaceId: '',
     availableSkills: skills,
-    availableSkillsLoading: !imagesOnly && organizationSkills.isLoading,
+    availableSkillsLoading: !imagesOnly && isSkillListLoading(organizationSkills),
     organizationId: organization.id,
     contextsEnabled: !imagesOnly,
     initialValue: value,

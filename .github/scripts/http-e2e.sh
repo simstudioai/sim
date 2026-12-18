@@ -3,7 +3,7 @@
 # CI groups, which reuse the production build from `e2e-build`.
 # The job extracts it into apps/sim/.next before running these suites.
 #
-# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|mobile|public-routes>   (run from apps/sim)
+# Usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|mobile|public-routes>   (run from apps/sim)
 #
 # The job provides DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY and a Redis on 127.0.0.1:6379
 # (Redis is required, so every app and realtime server gets REDIS_URL); each group sets the rest of
@@ -21,7 +21,7 @@
 # telemetry flush runs detached and still writes .next/dev).
 set -euo pipefail
 
-group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|mobile|public-routes>}
+group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|mobile|public-routes>}
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
@@ -256,16 +256,16 @@ case "$group" in
     ;;
 
   # Self-hosted, so runs are not admitted through hosted billing's usage reservation.
-  stop-after)
+  workflow-stop-after)
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export CRON_SECRET=stop-after-e2e-local-cron-secret
     export INTERNAL_API_SECRET=stop-after-http-ci-local-secret-at-least-32-characters
     export DB_TX_TRIPWIRE=throw
     export NEXT_PUBLIC_CHAT_DISABLED=true
-    start_app stop-after 3018 workflow record-http-status
+    start_app workflow-stop-after 3018 workflow record-http-status
     STOP_AFTER_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     STOP_AFTER_E2E_DATABASE_URL="$DATABASE_URL" \
-    STOP_AFTER_E2E_REPORT_PATH="$report_dir/stop-after-http-report.json" \
+    STOP_AFTER_E2E_REPORT_PATH="$report_dir/workflow-stop-after-http-report.json" \
     STOP_AFTER_E2E_CRON_SECRET="$CRON_SECRET" \
       bun run test:workflow-stop-after:e2e
     ;;

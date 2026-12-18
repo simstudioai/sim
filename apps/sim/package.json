@@ -57,7 +57,7 @@
     "build:cli-runtime": "bun build ../../packages/sim-cli/src/runtime.ts --target=node --format=esm --packages=bundle --outfile=../../packages/sim-cli/dist/runtime.js",
     "ci:e2e-scim": "bash ../../.github/scripts/http-e2e.sh scim",
     "ci:e2e-cli": "bash ../../.github/scripts/http-e2e.sh cli",
-    "ci:e2e-stop-after": "bash ../../.github/scripts/http-e2e.sh stop-after",
+    "ci:e2e-workflow-stop-after": "bash ../../.github/scripts/http-e2e.sh workflow-stop-after",
     "ci:e2e-desktop-inbox": "bash ../../.github/scripts/http-e2e.sh desktop-inbox",
     "ci:e2e-assistant-actions": "bash ../../.github/scripts/http-e2e.sh assistant-actions",
     "ci:e2e-organization-search": "bash ../../.github/scripts/http-e2e.sh organization-search",

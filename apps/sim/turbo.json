@@ -124,7 +124,7 @@
       ],
       "cache": false
     },
-    "ci:e2e-stop-after": {
+    "ci:e2e-workflow-stop-after": {
       "dependsOn": ["ci:server"],
       "inputs": ["scripts/test-workflow-stop-after-e2e.ts"],
       "cache": false

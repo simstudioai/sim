@@ -9,8 +9,8 @@
       "task": "ci:e2e-cli"
     },
     {
-      "group": "stop-after",
-      "task": "ci:e2e-stop-after"
+      "group": "workflow-stop-after",
+      "task": "ci:e2e-workflow-stop-after"
     },
     {
       "group": "desktop-inbox",
