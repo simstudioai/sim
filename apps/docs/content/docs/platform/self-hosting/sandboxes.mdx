@@ -135,6 +135,8 @@ Build the E2B Pi image with `E2B_API_KEY=<key> bun run apps/sim/scripts/build-pi
 
 ## Kubernetes (no third party) [#kubernetes-no-third-party]
 
+<span id="how-it-works" /><span id="isolation-requirement" /><span id="install-with-helm" /><span id="network-access" /><span id="network-gate" /><span id="images" /><span id="capacity-and-cost" /><span id="cold-start-and-pre-pull" /><span id="warm-capacity" /><span id="amazon-eks-auto-mode" /><span id="verify-your-install" /><span id="limitations" />
+
 On a Helm install, Sim can run sandboxes as pods in your own cluster, under a microVM or gVisor RuntimeClass, with images Sim publishes and signs. There is nothing to build and no per-sandbox charge beyond your nodes. Compose has no Kubernetes API, so use E2B or Daytona there. See [Kubernetes sandboxes](/platform/self-hosting/kubernetes-sandboxes).
 
 ## Related docs

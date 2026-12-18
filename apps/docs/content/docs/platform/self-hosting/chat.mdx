@@ -15,7 +15,8 @@ Chat, the Sim Chat workflow block, Inbox, and **Assistant** in [Sim Search](/pla
 2. Set `COPILOT_API_KEY` to it on the app:
    - **Compose:** run `npx sim-setup add chat`, then `npx sim-setup restart`.
    - **Helm:** with inline values, set `app.env.COPILOT_API_KEY` and run `helm upgrade`. With an existing Secret or External Secrets, add the key there, then run `kubectl rollout restart deploy/sim-app -n simstudio`. See [Secret stores](/platform/self-hosting/kubernetes#secret-stores).
-3. Reload Sim. Chat appears in every workspace.
+3. If you set `NEXT_PUBLIC_CHAT_DISABLED=true` earlier (older Helm examples and `sim-setup` versions wrote it), remove it or set it to `false`, then recreate the app (`npx sim-setup restart`, or `helm upgrade` and a rollout restart).
+4. Reload Sim. Chat appears in every workspace.
 
 Sim reaches the Mothership at `https://www.copilot.sim.ai` over outbound HTTPS. The Mothership on Sim Cloud needs no route into your deployment: Sim collects its tool calls over that same outbound connection. Chat content goes to Sim's model providers. Chat attachments are stored with your other uploads; see [Object storage](/platform/self-hosting/storage#object-storage).
 
@@ -35,11 +36,13 @@ If Chat is missing or fails, see [Chat is missing or unavailable](/platform/self
 
 ### Run your own Mothership [#run-the-mothership]
 
-Enterprise customers can run the Mothership in their own cluster, with their own model provider accounts. See [Run your own Mothership](/platform/enterprise/mothership).
+<span id="connection-settings" /><span id="network-access" />
+
+Enterprise customers can run the Mothership in their own cluster, with their own model provider accounts. Its connection settings, deployment, and network access are in [Run your own Mothership](/platform/enterprise/mothership).
 
 ## Model providers
 
-Agent blocks run on provider keys a workspace **Admin** saves under **Settings → BYOK**, or on a key entered in the block. To run them on the deployment's own credentials instead, configure [Amazon Bedrock](/platform/self-hosting/environment-variables#aws-bedrock) or [Azure](/platform/self-hosting/environment-variables#azure-openai). On Compose, `npx sim-setup add llm` writes a provider's keys to `.env`, and its **AWS Bedrock only** choice sends every model call to Bedrock. [AI providers](/platform/self-hosting/environment-variables#ai-providers) lists every variable, the default model, and how to limit which providers members see.
+Agent blocks run on provider keys a workspace **Admin** saves under **Settings → BYOK**, or on a key entered in the block. To run them on the deployment's own credentials instead, configure [Amazon Bedrock](/platform/self-hosting/environment-variables#aws-bedrock) or [Azure](/platform/self-hosting/environment-variables#azure-openai). On Compose, `npx sim-setup add llm` writes a provider's keys to `.env`, and its **AWS Bedrock only** choice sends every model call the app makes to Bedrock. Chat through the Mothership on Sim Cloud still uses Sim's model providers; to run Chat on Bedrock, [run your own Mothership](/platform/enterprise/mothership). [AI providers](/platform/self-hosting/environment-variables#ai-providers) lists every variable, the default model, and how to limit which providers members see.
 
 ## Local models
 
