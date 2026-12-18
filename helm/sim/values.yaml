@@ -1419,7 +1419,7 @@ tolerations: []
 # Background jobs: workflow schedules, polling triggers, connector syncs, the outbox, and
 # cleanup. One Deployment runs the simstudioai/cron image, whose built-in schedule is
 # docker/crontab at that release (the same scheduler Docker Compose runs), and calls the app
-# Service with CRON_SECRET. See https://docs.sim.ai/platform/self-hosting/background-jobs
+# Service with CRON_SECRET. See https://docs.sim.ai/platform/self-hosting/scaling#background-jobs
 # It reads CRON_SECRET at start, like the app: after rotating it in a pre-created or External
 # Secrets-synced Secret, run kubectl rollout restart deploy/<release>-cron along with the app.
 cron:
@@ -1810,9 +1810,9 @@ externalSecrets:
       ENCRYPTION_KEY: ""
       # Path to INTERNAL_API_SECRET in external store
       INTERNAL_API_SECRET: ""
-      # Path to CRON_SECRET in external store (optional)
+      # Path to CRON_SECRET in external store (required while cron.enabled)
       CRON_SECRET: ""
-      # Path to API_ENCRYPTION_KEY in external store (optional)
+      # Path to API_ENCRYPTION_KEY in external store (required)
       API_ENCRYPTION_KEY: ""
       # Path to ENCRYPT_ACCOUNT_TOKENS in external store (optional; "false" or "0" opts out of
       # account token sealing)
