@@ -64,7 +64,7 @@ export async function lockTables(
 
 /**
  * The tables that cannot move: one with a column that runs a workflow of the source workspace, which
- * would stay behind, and one that work is still writing to. That work names the old workspace, so it
+ * would stay behind unless the request moves it too, and one that work is still writing to. That work names the old workspace, so it
  * would fail or lose its result. Work that has gone silent is dead and holds nothing here: a job
  * without progress for {@link TABLE_JOB_STALE_THRESHOLD_MINUTES}, and a cell last written longer ago than
  * `cellRunLimitMs`, the source's limit on a run, at which its worker gives up. A table job's 95 minutes
@@ -74,10 +74,14 @@ export async function findTableBlockers(
   tx: DbTransaction,
   sourceWorkspaceId: string,
   tables: readonly LockedTable[],
-  cellRunLimitMs: number
+  cellRunLimitMs: number,
+  /** Workflows moving in the same request, which a column may run. */
+  movingWorkflowIds: ReadonlySet<string>
 ): Promise<RetiredItemBlocker[]> {
   if (tables.length === 0) return []
-  const workflows = await readColumnWorkflows(tx, sourceWorkspaceId, tables)
+  const workflows = (await readColumnWorkflows(tx, sourceWorkspaceId, tables)).filter(
+    ({ id }) => !movingWorkflowIds.has(id)
+  )
   const busy = await findBusyTables(
     tx,
     tables.map((table) => table.id),
@@ -93,10 +97,11 @@ export async function findTableBlockers(
           ...item,
           reason: 'missing_dependency',
           missing: missing.map(({ id, name }) => ({ kind: 'workflow', id, name })),
+          clearable: false,
         },
       ]
     }
-    return busy.has(table.id) ? [{ ...item, reason: 'busy', missing: [] }] : []
+    return busy.has(table.id) ? [{ ...item, reason: 'busy', missing: [], clearable: false }] : []
   })
 }
 

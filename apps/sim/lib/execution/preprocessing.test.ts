@@ -361,7 +361,7 @@ describe('preprocessExecution ban gate', () => {
     })
   })
 
-  it('reports a serialized attribution for another workspace before any gate result', async () => {
+  it('refuses a run queued for another workspace before any gate result', async () => {
     mockGetActivelyBannedUserIds.mockResolvedValue(['actor-1'])
 
     const result = await preprocessExecution({
@@ -371,7 +371,7 @@ describe('preprocessExecution ban gate', () => {
 
     expect(result).toMatchObject({
       success: false,
-      error: { statusCode: 500, message: 'Error resolving billing account' },
+      error: { statusCode: 409, code: 'WORKFLOW_MOVED', workflowState: 'moved' },
     })
   })
 
