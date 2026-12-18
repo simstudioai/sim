@@ -68,11 +68,19 @@ function bindable(port: number): Promise<boolean> {
   })
 }
 
-/** A loopback TCP port, outside the ephemeral range, free at the moment of the call. */
+/** Ports already handed out, which stay unbound until their process starts. */
+const handedOutPorts = new Set<number>()
+
+/**
+ * A loopback TCP port, outside the ephemeral range, free at the moment of the call and never
+ * handed out before in this process.
+ */
 export async function freeListenPort(): Promise<number> {
   for (;;) {
     const port = randomInt(LISTEN_PORT_MIN, LISTEN_PORT_MAX + 1)
-    if (await bindable(port)) return port
+    if (handedOutPorts.has(port) || !(await bindable(port))) continue
+    handedOutPorts.add(port)
+    return port
   }
 }
 
