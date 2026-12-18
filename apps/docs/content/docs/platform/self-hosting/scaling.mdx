@@ -120,6 +120,8 @@ Embeddings, logs, and table data grow with usage and retention, not member count
 
 ## Execution concurrency
 
+<span id="concurrency" />
+
 `SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the deployment, whatever the replica count. Raise it only with memory and database headroom.
 
 ## Rate limits and quotas
@@ -171,6 +173,8 @@ Scheduled workflows, polling triggers, connector syncs, and maintenance run when
 
 ### Job authentication
 
+<span id="authentication" />
+
 Every endpoint expects `CRON_SECRET` as a bearer token, and the app and scheduler must hold the same value:
 
 ```bash
@@ -181,6 +185,8 @@ The shipped schedulers call the app's internal address; keep these endpoints off
 
 ### Scheduler on Kubernetes
 
+<span id="kubernetes" />
+
 The chart runs one `cron` Deployment from the `simstudioai/cron` image: [supercronic](https://github.com/aptible/supercronic) with the schedule in `docker/crontab`, calling the app Service. It is on by default (`cron.enabled`); with inline secrets, the chart refuses to render without `CRON_SECRET`. Its image is tagged with the chart's `appVersion`; when you pin `app.image.tag`, set `cron.image.tag` to the same release. Each call has the request timeout of its line (`curl -m`), and a job whose previous run is still going skips that tick.
 
 ```bash
@@ -190,6 +196,8 @@ kubectl logs -n simstudio deploy/sim-cron -f
 Healthy output shows `msg="job succeeded"` for each run. To add, drop, or reschedule jobs, paste `docker/crontab` from your release into `cron.crontab` and edit it; the chart mounts it in place of the built-in schedule.
 
 ### Scheduler on Docker Compose
+
+<span id="docker-compose" />
 
 The `cron` service runs [supercronic](https://github.com/aptible/supercronic) with the schedules in `docker/crontab`. Compose refuses to start the stack without `CRON_SECRET` in `.env`.
 
@@ -227,6 +235,8 @@ Add a line per endpoint to your own crontab: `cron.crontab` on Helm, or the moun
 Retention windows themselves are set per organization; see [Data retention](/platform/enterprise/data-retention).
 
 ### Verify the scheduler
+
+<span id="verify" />
 
 Deploy a workflow with an every-minute Schedule trigger and watch its logs. A run should appear within two minutes. If not, read the scheduler logs: `401` means `CRON_SECRET` differs, and `202` means the endpoint accepted the call, not that a schedule was due.
 
