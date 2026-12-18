@@ -5,7 +5,7 @@
  * - `integrations-oauth.mdx`: the "Other providers" table, from `OAUTH_CLIENT_CAPABILITIES` and the
  *   OAuth service registry, so every client a deployment can configure is listed with its env
  *   fields and redirect URIs.
- * - `background-jobs.mdx`: the shipped job table, from `docker/crontab`, the schedule the
+ * - `scaling.mdx`: the shipped job table, from `docker/crontab`, the schedule the
  *   `simstudioai/cron` image runs under Docker Compose and the Helm chart.
  *
  * In `--check` mode it also fails when a backticked UPPER_SNAKE name in a self-hosting page is not
@@ -28,7 +28,7 @@ const SELF_HOSTING_DIR = path.join(ROOT, 'apps/docs/content/docs/platform/self-h
 const INTEGRATIONS_DOCS_DIR = path.join(ROOT, 'apps/docs/content/docs/integrations')
 
 const OAUTH_DOC = path.join(SELF_HOSTING_DIR, 'integrations-oauth.mdx')
-const JOBS_DOC = path.join(SELF_HOSTING_DIR, 'background-jobs.mdx')
+const JOBS_DOC = path.join(SELF_HOSTING_DIR, 'scaling.mdx')
 
 const OAUTH_MARKER = 'self-hosting-oauth-clients'
 const JOBS_MARKER = 'self-hosting-cron-jobs'
@@ -111,7 +111,7 @@ const RETIRED_ENV_NAMES = new Set([
  * chart's `appVersion` instead.
  */
 const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
-  'sandboxes.mdx': ['v0.9.73'],
+  'kubernetes-sandboxes.mdx': ['v0.9.73'],
   'security.mdx': ['v0.9.33', 'v0.9.80', 'v0.9.81', 'v0.9.82', 'v0.9.84', 'v0.9.85'],
   'upgrades.mdx': [
     'v0.9.33',

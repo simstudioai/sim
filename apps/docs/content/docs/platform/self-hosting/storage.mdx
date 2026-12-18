@@ -1,12 +1,129 @@
 ---
-title: Object storage
-description: Configure where Sim stores uploaded files — local disk, AWS S3, Azure Blob, or Google Cloud Storage
+title: PostgreSQL, Redis, and object storage
+description: The data stores Sim needs, and how to bring your own
 ---
 
 import { Tab, Tabs } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
 
-Configure file storage before uploading durable files or adding app replicas.
+Sim keeps its data in PostgreSQL, coordinates replicas and live events through Redis, and stores files in object storage. Compose and Helm bundle PostgreSQL and Redis; configure object storage yourself for production.
+
+## PostgreSQL
+
+Sim needs PostgreSQL with the `vector` extension (pgvector). Compose and Helm bundle `pgvector/pgvector:pg17`. For production on Kubernetes, use a managed database.
+
+- **Bring your own.** On Compose, add the [external database overlay](/platform/self-hosting/docker#external-postgresql-and-redis). On Helm, set [`externalDatabase`](/platform/self-hosting/kubernetes#external-database). [Managed PostgreSQL](/platform/self-hosting/reference-architectures#managed-postgresql) lists how each cloud enables `vector`.
+- **Connection pooling.** Budget connections across replicas with [Connections](/platform/self-hosting/scaling#connections). Behind a transaction pooler such as PgBouncer, give migrations a [direct URL](/platform/self-hosting/upgrades#migration-environment).
+- **Backups.** See [Back up](/platform/self-hosting/upgrades#back-up). A backup is unreadable without the `ENCRYPTION_KEY` it was taken with.
+
+## Redis [#redis]
+
+Every Sim deployment needs Redis, even with one app replica. Compose and Helm bundle one.
+
+### What it backs
+
+Redis carries rate limits, live collaboration and execution events, cancellation, one-time passcodes, OAuth state for connections in progress, webhook verifications and deduplication, and the locks that keep a job on one replica. None of these falls back to PostgreSQL or memory.
+
+<Callout type="error">
+  The app and realtime refuse to start when `REDIS_URL` is missing or is not a `redis://` or `rediss://` URL. `next build` does not need it.
+</Callout>
+
+Redis holds cache, coordination state, and in-flight events, never committed data, so persistence is not required. Losing or restarting it still costs:
+
+- Active runs stop streaming, and a cancellation issued across the gap may not land, because cancellation markers and the cross-pod half of execution streaming live here.
+- Pending email OTPs stop working and must be requested again.
+- OAuth, MCP OAuth, and Slack OAuth connections in progress fail and must be started again.
+- Pending webhook verifications are lost.
+- Rate-limit buckets reset.
+
+Completed work is unaffected.
+
+### Eviction policy
+
+Use `maxmemory-policy noeviction`, as the bundled Helm Redis does, and size the instance so it never fills. Alert on memory use well before the limit: with `noeviction`, a full Redis rejects writes instead of silently dropping keys.
+
+Most managed services default to an evicting policy such as `volatile-lru` or `allkeys-lru`. Under memory pressure, `volatile-*` policies evict only keys with a TTL and `allkeys-*` policies evict any key. Either way, the short-lived keys Sim depends on are at risk: OTPs, OAuth state, locks, and rate-limit buckets. An evicted key looks like an expired code, a failed OAuth connection, a duplicated job, or a reset limit. Change the policy in the service's parameter group or configuration.
+
+### Use your own Redis [#configuration]
+
+```bash
+REDIS_URL=redis://:password@redis-host:6379
+# or, with TLS
+REDIS_URL=rediss://:password@redis-host:6380
+```
+
+The app and realtime must point at the same instance.
+
+<Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
+  <Tab value="Docker Compose">
+
+`docker-compose.prod.yml` runs `redis:7-alpine` and wires `REDIS_URL=redis://redis:6379` into the app and realtime. It sets no `maxmemory`, so watch its memory on a long-running host. Its port is not published to the host. To use an external instance, set `REDIS_URL` in `.env` and recreate the stack.
+
+  </Tab>
+  <Tab value="Kubernetes (Helm)">
+
+The chart deploys Redis by default: non-persistent (`--save ""`, `--appendonly no`) with a 512 MiB cap. For production you can use a managed instance instead. With `redis.enabled: false`, the chart refuses to render unless `REDIS_URL` reaches every enabled app and realtime pod. Accepted sources:
+
+- `app.env.REDIS_URL` or `realtime.env.REDIS_URL`, written into the app Secret that both pods load
+- A top-level `extraEnvVars` entry named `REDIS_URL`, such as one with `valueFrom.secretKeyRef`, which is set on both pods
+- A pre-created `app.secrets.existingSecret`, which the chart trusts because it cannot read it
+- `externalSecrets.remoteRefs.app.REDIS_URL` when External Secrets is enabled
+- `app.envDefaults.REDIS_URL` covers only the app pod, and `realtime.envDefaults.REDIS_URL` only the realtime pod, so set both when both are enabled
+
+
+```yaml
+redis:
+  enabled: false
+
+app:
+  env:
+    REDIS_URL: "rediss://:<password>@my-cache.internal:6380"
+```
+
+With `app.env.REDIS_URL` set, the chart skips the bundled Deployment. A URL in a pre-created or External Secrets Secret also wins: the bundled URL comes from a ConfigMap listed earlier in `envFrom`, and the last source wins.
+
+With `networkPolicy.enabled`, an external Redis needs its own egress rule; see [NetworkPolicy](/platform/self-hosting/security#networkpolicy).
+
+  </Tab>
+</Tabs>
+
+### Managed Redis
+
+- **AWS** — ElastiCache for Redis or MemoryDB
+- **GCP** — Memorystore for Redis
+- **Azure** — Azure Managed Redis. Azure Cache for Redis is [retiring](https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/retirement-faq).
+
+Place the instance in the same VPC/VNet as the cluster and use its private endpoint. Enable TLS (`rediss://`) and auth.
+
+Sim uses single-endpoint clients, not OSS Cluster routing, so choose a non-clustered or proxy-based configuration; a service's default clustering policy may not be compatible. Start around 1–2 GiB and measure memory, evictions, and clients. An HA tier shortens outages, but failover can still interrupt live events.
+
+### TLS to an IP address
+
+Prefer a DNS hostname that matches the Redis certificate. A `rediss://` URL with an IPv4 address needs the certificate's name in `REDIS_TLS_SERVERNAME`, on both the app and realtime:
+
+```bash
+REDIS_URL=rediss://:password@10.0.12.34:6379
+REDIS_TLS_SERVERNAME=my-cluster.abc123.ng.0001.use1.cache.amazonaws.com
+```
+
+Both refuse to start without it. It applies only to IPv4 literals, so use a certificate-matching hostname for IPv6.
+
+### Verify Redis
+
+```bash
+# Kubernetes
+kubectl exec -n simstudio deploy/sim-app -- sh -c 'test -n "$REDIS_URL" && echo "REDIS_URL is set"'
+kubectl exec -n simstudio deploy/sim-realtime -- sh -c 'test -n "$REDIS_URL" && echo "REDIS_URL is set"'
+
+# Docker Compose
+docker compose exec redis redis-cli ping   # PONG
+```
+
+`redis-cli ping` checks only the bundled instance. Read the app and realtime logs for `Redis` connection errors, such as a wrong password or unreachable host, then open one workflow in browser sessions served by different replicas and confirm edits appear in both.
+
+## Object storage [#object-storage]
+
+Configure file storage before uploading durable files or adding app replicas. Compose stores uploads on a local volume; the Helm chart has no default.
 
 | Backend | When to use |
 |---------|-------------|
@@ -19,7 +136,7 @@ Configure file storage before uploading durable files or adding app replicas.
   Local disk writes to `/app/apps/sim/uploads` inside the container. `docker-compose.prod.yml` mounts the `sim_uploads` volume there, so files survive container recreation but stay on that one host. The Helm chart mounts no volume there, so recreating a pod loses them. For any multi-replica or production deployment, use cloud storage.
 </Callout>
 
-## More than one app replica
+### More than one app replica
 
 The Helm chart refuses to render while `app.replicaCount` is above 1 or `autoscaling.enabled` is true and uploads would go to local disk. It renders once any of these holds:
 
@@ -29,7 +146,7 @@ The Helm chart refuses to render while `app.replicaCount` is above 1 or `autosca
 
 With `app.secrets.existingSecret`, the chart cannot read the Secret, so it skips the check.
 
-## How the backend is selected
+### How the backend is selected
 
 Set `STORAGE_PROVIDER` to `local`, `s3`, `azure`, or `gcs` to select a backend; it must then be valid and complete. Unset, Sim uses the first complete backend in this order:
 
@@ -40,9 +157,9 @@ Set `STORAGE_PROVIDER` to `local`, `s3`, `azure`, or `gcs` to select a backend; 
 
 A backend is activated by any of its settings: Azure by its main container or credentials, S3 by any of its bucket names or `S3_ENDPOINT`, GCS by `GCS_BUCKET_NAME` (dedicated Azure container or GCS bucket names alone do not). A partially configured backend is skipped, so a complete one later in the order still wins; if none is complete, file operations fail with `File storage is partially or incorrectly configured` rather than falling back to local disk. A present but malformed value fails the same way even when a later backend is complete. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are a pair: set both or neither.
 
-## Set up AWS S3
+### Set up AWS S3
 
-### Create the buckets
+#### Create the buckets
 
 S3 needs two buckets: one for workflow execution files, and one for everything else. **Sim never creates buckets.** Every file type has its own key prefix, so they share a bucket safely; to give one its own bucket, see the [bucket reference](#s3-bucket-reference).
 
@@ -68,7 +185,7 @@ done
 
 `us-east-1` requires omitting `LocationConstraint` ([AWS CreateBucket](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateBucket.html)). Keep every bucket **private** (block public access): uploads use short-lived signed URLs and downloads are proxied through the app.
 
-### Configure CORS on every bucket
+#### Configure CORS on every bucket
 
 Browsers upload **directly** to S3 with presigned `PUT` requests, so each bucket needs a CORS policy that allows your Sim origin. Without it, browser uploads fail even when server credentials work.
 
@@ -93,7 +210,7 @@ done
 
 Set `AllowedOrigins` to every exact origin users reach Sim from (scheme + host, no trailing slash), including an apex/`www` pair if both are live.
 
-### Grant access with an IAM policy
+#### Grant access with an IAM policy
 
 Attach this policy to the identity Sim runs as:
 
@@ -122,7 +239,7 @@ Attach this policy to the identity Sim runs as:
 
 Prefer a role: attach the policy to the EC2 instance role, ECS task role, or EKS IRSA role and leave `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` unset, so Sim uses the default AWS credential chain. Otherwise create an IAM user with the policy and set both keys.
 
-### Configure environment variables
+#### Configure environment variables
 
 ```bash
 AWS_REGION=us-east-1
@@ -135,7 +252,7 @@ S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
 
 Always set `S3_EXECUTION_FILES_BUCKET_NAME`: unset, execution files go to a bucket named `sim-execution-files`, which on AWS belongs to another account and elsewhere has to exist already. `npx sim-setup` asks for it, and `npx sim-setup doctor` warns when it is unset.
 
-### Bucket reference [#s3-bucket-reference]
+#### Bucket reference [#s3-bucket-reference]
 
 Each file type can have its own bucket or container. Unset, it uses the general one (`S3_BUCKET_NAME`, `AZURE_STORAGE_CONTAINER_NAME`, or `GCS_BUCKET_NAME`), except execution files on S3 and Azure, which default to the literal name `sim-execution-files`.
 
@@ -149,7 +266,7 @@ Each file type can have its own bucket or container. Unset, it uses the general 
 | OpenGraph preview images | `S3_OG_IMAGES_BUCKET_NAME` | `AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME` | `GCS_OG_IMAGES_BUCKET_NAME` |
 | Workspace logos | `S3_WORKSPACE_LOGOS_BUCKET_NAME` | `AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME` | `GCS_WORKSPACE_LOGOS_BUCKET_NAME` |
 
-## Set up Azure Blob Storage
+### Set up Azure Blob Storage
 
 Create two private containers, one for workflow execution files and one for everything else; Sim does not create them. Authenticate with a connection string or an account name and key.
 
@@ -193,9 +310,9 @@ az storage cors add \
 
 Sim has no workload-identity path for Blob. A Helm example is at `helm/sim/examples/values-azure.yaml`.
 
-## Set up Google Cloud Storage
+### Set up Google Cloud Storage
 
-### Create the buckets
+#### Create the buckets
 
 GCS needs one bucket; every file type has its own key prefix in it.
 
@@ -243,7 +360,7 @@ gcloud storage buckets update "gs://${SIM_BUCKET:?run the export above first}" -
 
 Keep the metadata and `x-goog-if-generation-match` headers: Sim signs create-only uploads, so a reused URL cannot replace existing bytes. See [GCS CORS configuration](https://docs.cloud.google.com/storage/docs/cross-origin).
 
-### Grant access
+#### Grant access
 
 Grant the service account your workload runs as object access on the bucket:
 
@@ -266,7 +383,7 @@ gcloud storage buckets add-iam-policy-binding "gs://${SIM_BUCKET:?run the export
 
 - **Inline key (Compose or non-GCP hosts).** Set `GCS_CREDENTIALS_JSON` to a JSON key for the service account. Signed URLs are then generated locally.
 
-### Configure environment variables
+#### Configure environment variables
 
 ```bash
 # Credentials — omit both when using Workload Identity / ADC
@@ -277,11 +394,11 @@ GCS_CREDENTIALS_JSON='{"type":"service_account","client_email":"...","private_ke
 GCS_BUCKET_NAME=myorg-sim-workspace-files
 ```
 
-### GCS bucket reference
+#### GCS bucket reference
 
 GCS needs only `GCS_BUCKET_NAME`. A Helm example with Workload Identity is at `helm/sim/examples/values-gcp.yaml`.
 
-## Set up S3-compatible storage
+### Set up S3-compatible storage
 
 Configure the store like AWS S3 (buckets, access key, secret), then set `S3_ENDPOINT`, and `S3_FORCE_PATH_STYLE=true` where the store needs path-style addressing. `S3_ENDPOINT` is trusted operator configuration: Sim accepts HTTP and private hosts there without its outbound-request guard, so never derive it from untrusted input.
 
@@ -302,7 +419,7 @@ For another provider, such as [Backblaze B2](https://www.backblaze.com/cloud-sto
   - Sim adds the `S3_ENDPOINT` origin (and its bucket subdomains, unless `S3_FORCE_PATH_STYLE` is set) to its Content Security Policy.
 </Callout>
 
-## Apply the configuration
+### Apply the configuration
 
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
@@ -327,9 +444,9 @@ app:
 
 New uploads use the selected backend. Changing the configuration does not copy existing files, so keep local files until you have migrated them.
 
-## Configure incomplete multipart cleanup
+### Configure incomplete multipart cleanup
 
-Sim uploads directly to a create-only final object key and keeps upload-session state in PostgreSQL. The `/api/cron/cleanup-tasks` endpoint expires sessions and aborts their provider multipart state, but **no shipped scheduler calls it**: schedule it yourself as in [Background jobs](/platform/self-hosting/background-jobs#schedule-upload-session-cleanup). Provider lifecycle rules are a second layer for multipart state that outlives its database row:
+Sim uploads directly to a create-only final object key and keeps upload-session state in PostgreSQL. The `/api/cron/cleanup-tasks` endpoint expires sessions and aborts their provider multipart state, but **no shipped scheduler calls it**: schedule it yourself as in [Background jobs](/platform/self-hosting/scaling#schedule-upload-session-cleanup). Provider lifecycle rules are a second layer for multipart state that outlives its database row:
 
 - On S3 and GCS, abort incomplete multipart uploads after two days on every Sim bucket.
 - Azure removes uncommitted blocks after seven days on its own.
@@ -337,11 +454,12 @@ Sim uploads directly to a create-only final object key and keeps upload-session 
 
 Keep the provider window above the 24-hour upload-session lifetime so an in-progress completion can recover. Configure the incomplete-multipart operation, not object expiration: expiring objects does not remove abandoned parts, and final upload keys must not expire.
 
-## Verify storage
+### Verify storage
 
 Upload a document to a knowledge base (or set a profile picture), confirm an object appears in the bucket or container, then reload the page: the file is served back through the app at `/api/files/serve`. If uploads fail, see [Troubleshooting](/platform/self-hosting/troubleshooting#file-uploads-fail).
 
 ## Related docs
 
-- [Background jobs](/platform/self-hosting/background-jobs)
-- [Troubleshooting](/platform/self-hosting/troubleshooting)
+- [Scaling and high availability](/platform/self-hosting/scaling)
+- [Upgrades and backups](/platform/self-hosting/upgrades)
+- [Security and secrets](/platform/self-hosting/security)

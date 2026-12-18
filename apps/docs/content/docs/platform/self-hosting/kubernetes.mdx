@@ -5,7 +5,7 @@ description: Install the Sim Helm chart on a cluster you operate
 
 import { Callout } from '@/components/ui/callout'
 
-The Helm chart deploys the app, realtime, migrations (as an init container on the app), and the [background job](/platform/self-hosting/background-jobs) scheduler, the same `simstudioai/cron` image Docker Compose runs. It bundles PostgreSQL with pgvector and Redis for evaluation. It does not provision cloud resources; see [Reference architectures](/platform/self-hosting/reference-architectures) for what you create first.
+The Helm chart deploys the app, realtime, migrations (as an init container on the app), and the [background job](/platform/self-hosting/scaling#background-jobs) scheduler, the same `simstudioai/cron` image Docker Compose runs. It bundles PostgreSQL with pgvector and Redis for evaluation. It does not provision cloud resources; see [Reference architectures](/platform/self-hosting/reference-architectures) for what you create first.
 
 ## Prerequisites
 
@@ -96,10 +96,6 @@ Store them durably before installing. The chart refuses to render without `BETTE
 Save as `my-values.yaml`, replacing the host and ingress class:
 
 ```yaml
-app:
-  env:
-    NEXT_PUBLIC_CHAT_DISABLED: "true"   # remove once you connect Chat
-
 ingress:
   enabled: true
   className: "<your-ingress-class>"
@@ -117,14 +113,14 @@ postgresql:
 ```
 
 - The public URL, `NEXT_PUBLIC_APP_URL`, is derived from the ingress: `https://sim.yourdomain.com` with `ingress.tls.enabled`, `http://` without. When TLS terminates in front of the ingress (a cloud load balancer), set `app.env.NEXT_PUBLIC_APP_URL` to the `https://` address yourself. Realtime uses the app's value.
-- With External Secrets, put non-secret settings such as `NEXT_PUBLIC_CHAT_DISABLED` in `app.envDefaults` instead; see the [External Secrets example](#secret-store-examples).
+- With External Secrets, put non-secret settings in `app.envDefaults` instead of `app.env`; see the [External Secrets example](#secret-store-examples).
 - Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS` (and, outside production, `http://localhost:3000` and `3001`). In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`; a realtime image older than the chart also needs `BETTER_AUTH_URL` there.
-- Realtime is served on the app host under `/socket.io`. For a separate realtime host, set `ingress.realtime.host`; the chart points the app at it with `NEXT_PUBLIC_SOCKET_URL` (in existing-Secret mode, set that yourself). Cover both hosts with the certificate.
+- Realtime is served on the app host under `/socket.io`, so one hostname and one certificate cover both.
 - The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).
-- Add [object storage](/platform/self-hosting/object-storage), [email](/platform/self-hosting/email), and model provider keys through the same secret strategy. The chart [refuses more than one app replica](/platform/self-hosting/object-storage#more-than-one-app-replica) without object storage.
-- [Chat](/platform/self-hosting/chat) needs `COPILOT_API_KEY` or your own Mothership. Until you connect one, `NEXT_PUBLIC_CHAT_DISABLED` hides it.
+- Add [object storage](/platform/self-hosting/storage#object-storage), [email](/platform/self-hosting/authentication#email), and model provider keys through the same secret strategy. The chart [refuses more than one app replica](/platform/self-hosting/storage#more-than-one-app-replica) without object storage.
+- [Chat](/platform/self-hosting/chat) appears once `COPILOT_API_KEY` is in your app secrets.
 - With `networkPolicy.enabled`, pods reach only port 443 outside the cluster. Allow an external database or Redis in `networkPolicy.egress`; see [Security](/platform/self-hosting/security).
-- The chart bundles Redis. To use your own, see [Redis](/platform/self-hosting/redis#configuration).
+- The chart bundles Redis. To use your own, see [Redis](/platform/self-hosting/storage#redis).
 
 Create the namespace and the TLS Secret, or let your certificate manager populate `sim-tls`:
 
@@ -159,7 +155,11 @@ kubectl port-forward -n simstudio deployment/sim-realtime 3002:3002
 
 ## Verify the release
 
-Run the commands and `helm test` in [Infrastructure checks](/platform/self-hosting/verify#infrastructure-checks), then the rest of [Verify your install](/platform/self-hosting/verify).
+Run the commands and `helm test` in [Infrastructure checks](/platform/self-hosting/production#infrastructure-checks). Then:
+
+1. Open `https://sim.yourdomain.com/signup` and create your account. Anyone who reaches the URL can sign up until you close it.
+2. Set `REGISTRATION_MODE: closed` in `app.env` (`app.envDefaults` under External Secrets) and run `helm upgrade` with your values. See [Control registration](/platform/self-hosting/authentication#controlling-who-can-sign-up).
+3. [Turn on Chat](/platform/self-hosting/chat), then work through [Go to production](/platform/self-hosting/production).
 
 ## Secret store examples [#secret-store-examples]
 
@@ -181,9 +181,6 @@ postgresql:
 **External Secrets Operator.** Create the store and remote keys first. Non-secret values go in `app.envDefaults`; realtime takes the app's `NEXT_PUBLIC_APP_URL`, which the ingress supplies unless you set it here:
 
 ```yaml
-app:
-  envDefaults:
-    NEXT_PUBLIC_CHAT_DISABLED: "true"   # remove once you connect Chat
 externalSecrets:
   enabled: true
   secretStoreRef:
@@ -200,8 +197,6 @@ externalSecrets:
       password: "sim/postgresql/password"
 ```
 
-The bundled PostgreSQL of the [Chat service](/platform/self-hosting/chat) takes its password the same way, from `copilot.postgresql.auth.existingSecret` (key `POSTGRES_PASSWORD`, letters, digits, and `- _ . ~` only).
-
 ## Cloud example values
 
 `values-aws.yaml` (EKS), `values-azure.yaml` (AKS), and `values-gcp.yaml` (GKE) are starting points, not complete configurations; `values-development.yaml` is a throwaway local install. Fetch the one matching your chart and review every provider field before merging it into your values:
@@ -214,7 +209,7 @@ curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHAR
 
 ## Ingress controllers
 
-The chart renders Ingress objects; it does not install a controller or Gateway API resources. Its defaults still name ingress-nginx, which [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/). Use a maintained controller and set its class in `ingress.className`. [Networking](/platform/self-hosting/networking) covers the body-size, timeout, and streaming settings each controller needs, including ALB and GKE.
+The chart renders Ingress objects; it does not install a controller or Gateway API resources. Its defaults still name ingress-nginx, which [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/). Use a maintained controller and set its class in `ingress.className`. [Networking](/platform/self-hosting/networking) covers the body-size, timeout, and streaming settings each controller needs; [Cloud load balancers](/platform/self-hosting/reference-architectures#cloud-load-balancers) covers ALB, GKE, and Application Gateway.
 
 ## Air-gapped installs
 
@@ -232,7 +227,7 @@ Use the `images.yaml` packaged in the chart you install: it also lists the sandb
 
 ## Code sandboxes
 
-`sandbox.kubernetes.enabled: true` runs Python, Shell, imported JavaScript, and Pi in sandbox pods on this cluster under a microVM or gVisor RuntimeClass, instead of E2B or Daytona. See [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party).
+`sandbox.kubernetes.enabled: true` runs Python, Shell, imported JavaScript, and Pi in sandbox pods on this cluster under a microVM or gVisor RuntimeClass, instead of E2B or Daytona. See [Kubernetes sandboxes](/platform/self-hosting/kubernetes-sandboxes).
 
 ## Helm repository
 
@@ -240,4 +235,4 @@ For tooling that needs a classic repository, `helm repo add sim https://charts.s
 
 ## Upgrade and uninstall [#commands]
 
-Upgrade with your full values and an explicit chart version; read [Upgrades](/platform/self-hosting/upgrades) first. `helm uninstall sim -n simstudio` removes the release but keeps the PostgreSQL PVCs; deleting them erases the data.
+Upgrade with your full values and an explicit chart version; read [Upgrades and backups](/platform/self-hosting/upgrades) first. `helm uninstall sim -n simstudio` removes the release but keeps the PostgreSQL PVCs; deleting them erases the data.

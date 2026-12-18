@@ -1,37 +1,15 @@
 ---
-title: Security and hardening
-description: Secrets, network boundaries, code sandboxing, and the settings to review before going live
+title: Security and secrets
+description: Secrets, network boundaries, code isolation, and the outbound request guard
 ---
 
 import { Callout } from '@/components/ui/callout'
 
-## Pre-launch checklist
-
-- Every secret generated fresh, stored in a secret manager, and the encryption keys backed up separately
-- Installed from a chart example older than 1.11.20? Those shipped literal placeholder secrets that passed validation; rotate any you did not override
-- A pinned chart version or `SIM_VERSION`, so app, realtime, and migrations run one release
-- TLS terminating at the ingress; HTTP redirected or disabled
-- `NEXT_PUBLIC_APP_URL` set to the real public origin
-- `AUTH_TRUSTED_PROXIES` set if behind a load balancer
-- Signup restricted (`REGISTRATION_MODE=closed` or `ALLOWED_LOGIN_DOMAINS`)
-- `DISABLE_AUTH` **not** set
-- NetworkPolicy enabled and `ingressFrom` scoped to the ingress controller
-- Namespace labeled `pod-security.kubernetes.io/enforce=restricted`, with the GPU device-plugin exception reviewed if GPU Ollama is enabled
-- With Kubernetes sandboxes, an isolating RuntimeClass configured (not `allowUnisolated`) and a CNI that enforces NetworkPolicy
-- Object storage buckets private, with CORS limited to your Sim origin
-- Database reachable only from the deployment, with a generated `POSTGRES_PASSWORD`; on Compose, see [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose)
-- TLS enforced (`sslMode: require`) on an externally managed database, or on the bundled one once you have configured it for TLS; the shipped Compose database does not enable it
-- Backups configured **and a restore rehearsed**
-- A remote sandbox with immutable images for untrusted workflow authors
-- Stored PII policy and internal masking path verified if redaction is required
-
-## Access and client IPs
-
-Restrict signup before exposing the instance, and never set `DISABLE_AUTH=true` behind a public ingress; see [Authentication](/platform/self-hosting/authentication). Behind a load balancer, set `AUTH_TRUSTED_PROXIES` so a client cannot forge its IP through `X-Forwarded-For`; see [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer).
+This page explains what each secret protects and how Sim limits network access and user code. Sign-up restrictions and trusted proxies are in [Sign-in and email](/platform/self-hosting/authentication); the checklist to work through before going live is in [Go to production](/platform/self-hosting/production#pre-launch-checklist).
 
 ## Secrets
 
-Generate each secret with `openssl rand -hex 32`, once, for a new installation only, and keep it in a secret manager with a recovery copy stored apart from database backups.
+Generate each secret with `openssl rand -hex 32`, once, for a new installation only, and keep it in a secret manager with a recovery copy stored apart from database backups. `npx sim-setup` writes them to `.env` for you; the [manual Compose install](/platform/self-hosting/docker#production-setup) and [Kubernetes](/platform/self-hosting/kubernetes#4-generate-secrets) guides have the commands.
 
 | Secret | Protects | Rotate |
 |---|---|---|
@@ -149,7 +127,7 @@ Chart workloads set `runAsNonRoot`, drop Linux capabilities, disable privilege e
 kubectl label namespace simstudio pod-security.kubernetes.io/enforce=restricted
 ```
 
-Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.enabled: true` mounts `hostPath` volumes that `restricted` forbids, so enforce it only when GPU Ollama is off, or exempt that DaemonSet. The Kubernetes sandbox namespace is labeled `enforce=baseline` by design; see [Install with Helm](/platform/self-hosting/sandboxes#install-with-helm).
+Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.enabled: true` mounts `hostPath` volumes that `restricted` forbids, so enforce it only when GPU Ollama is off, or exempt that DaemonSet. The Kubernetes sandbox namespace is labeled `enforce=baseline` by design; see [Install with Helm](/platform/self-hosting/kubernetes-sandboxes#install-with-helm).
 
 `readOnlyRootFilesystem` is not set by default: PostgreSQL and Ollama need a writable root, and the app writes to `.next/cache`. On the stateless services, set `realtime.securityContext`, `pii.securityContext`, or `copilot.server.securityContext` to `readOnlyRootFilesystem: true` and mount an `emptyDir` at `/tmp` with the matching `extraVolumes` / `extraVolumeMounts`.
 
@@ -161,7 +139,7 @@ Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.ena
 | **E2B** or **Daytona** | Remote sandbox per execution at the provider; needs outbound access to it |
 | **Kubernetes** | Pod per sandbox in a dedicated namespace on your cluster, under a microVM or gVisor RuntimeClass, with default-deny ingress, egress to the public internet only, and no ServiceAccount token. Shared-kernel `runc` is refused unless `SANDBOX_K8S_ALLOW_UNISOLATED=true` |
 
-Configuration, the required immutable images, and the entitlement are in [Sandboxes](/platform/self-hosting/sandboxes).
+Configuration, the required immutable images, and the entitlement are in [Code sandboxes](/platform/self-hosting/sandboxes).
 
 <Callout type="warn">
   With the default isolated-vm mode, treat everyone who can author a workflow as someone running code in your app container's security context. For a wide or partly trusted audience, use a remote sandbox and enable the NetworkPolicy egress restrictions.
@@ -258,12 +236,8 @@ networkPolicy:
 
 The service bundles about 2.2 GB of spaCy models. The chart requests 4 GiB and limits it to 8 GiB; each PII worker loads its own models, so allow for a slow cold start.
 
-## PostgreSQL on Compose [#postgres-on-compose]
-
-See [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose) for host access and the password rotation for installs created from an earlier Compose file.
-
 ## Related docs
 
-- [Authentication](/platform/self-hosting/authentication)
-- [Sandboxes](/platform/self-hosting/sandboxes)
-- [Verify your install](/platform/self-hosting/verify)
+- [Go to production](/platform/self-hosting/production)
+- [Sign-in and email](/platform/self-hosting/authentication)
+- [Code sandboxes](/platform/self-hosting/sandboxes)

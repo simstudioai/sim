@@ -1,11 +1,11 @@
 ---
-title: Docker
-description: Run Sim on one host with Docker Compose
+title: Docker Compose
+description: Install Sim on one host with Docker Compose and sim-setup
 ---
 
 import { Callout } from '@/components/ui/callout'
 
-The production Compose stack runs the app, realtime, PostgreSQL with pgvector, Redis, migrations, and the scheduler on one host.
+The production Compose stack runs the app, realtime, PostgreSQL with pgvector, Redis, migrations, and the scheduler on one host. This is the quickest way to run Sim.
 
 ## Prerequisites
 
@@ -20,7 +20,23 @@ The production Compose stack runs the app, realtime, PostgreSQL with pgvector, R
 npx sim-setup --url https://sim.yourdomain.com
 ```
 
-The wizard writes `docker-compose.prod.yml` and a generated `.env` to `./sim`, pins `SIM_VERSION` to the newest release, and starts the published images. Leave out `--url` to serve [http://localhost:3000](http://localhost:3000) only. A new install publishes Sim on loopback only, unless `--url` names a public URL and no reverse proxy on this host serves it; sign-up stays open until you set `REGISTRATION_MODE` (see [Authentication](/platform/self-hosting/authentication#controlling-who-can-sign-up)). `--dir <path>` picks another directory, and `bunx sim-setup` works too.
+The wizard writes `docker-compose.prod.yml` and a generated `.env` to `./sim`, pins `SIM_VERSION` to the newest release, starts the published images, and waits until the app is healthy. Leave out `--url` to serve [http://localhost:3000](http://localhost:3000) only. `--dir <path>` picks another directory, and `bunx sim-setup` works too.
+
+Without `--url`, Sim listens on this machine only. With a public URL, the wizard asks whether a reverse proxy on this host serves it: if so, Sim listens on `127.0.0.1` for the proxy; if not, on every interface. Either way, put a [TLS proxy](#serve-your-domain-over-tls) in front of a public URL.
+
+Back up `.env` now. Its encryption keys cannot be recovered, and a database restored without them cannot read stored credentials. See [Secrets](/platform/self-hosting/security#secrets).
+
+## Create your account and close sign-up [#close-sign-up]
+
+Anyone who can reach the URL can create an account until you close sign-up.
+
+1. Open `<your URL>/signup` and create your account.
+2. Add `REGISTRATION_MODE=closed` to `.env` in the installation directory (`./sim` by default).
+3. Run `npx sim-setup restart` from that directory.
+
+Existing accounts keep signing in, including to accept workspace invitations. For other modes, an email domain allowlist, and SSO, see [Control registration](/platform/self-hosting/authentication#controlling-who-can-sign-up).
+
+Next, [turn on Chat](/platform/self-hosting/chat), then work through [Go to production](/platform/self-hosting/production).
 
 ## Manual install [#production-setup]
 
@@ -54,8 +70,7 @@ EOF
 - `COMPOSE_FILE` lets plain `docker compose` commands in this directory find the Compose file; the commands in these guides rely on it.
 - Compose refuses to start without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `CRON_SECRET`, or `POSTGRES_PASSWORD`. Keep the `POSTGRES_*` values URL-safe (letters, digits, `.`, `_`, `~`, `-`), because they are inserted into the database URL unescaped.
 - PostgreSQL applies its credentials only when it creates the volume; changing `.env` later does not change the password. See [PostgreSQL on Compose](#postgres-on-compose).
-- Back up `.env` now: the encryption keys cannot be recovered. See [Secrets](/platform/self-hosting/security#secrets).
-- [Chat](/platform/self-hosting/chat) stays hidden until you set `COPILOT_API_KEY`.
+- Chat stays hidden until you set `COPILOT_API_KEY`.
 
 ## Start and check
 
@@ -75,9 +90,7 @@ curl -fsS http://localhost:3000/api/health
 | `migrations` | None | Applies migrations, then exits |
 | `uploads-init` | None | Makes the uploads volume writable, then exits |
 
-Without object storage, uploads go to the `<project>_sim_uploads` volume on this host, named after the Compose project; see [Object storage](/platform/self-hosting/object-storage). Set up [log rotation](/platform/self-hosting/observability#logs), or container logs grow without limit.
-
-Then run [Verify your install](/platform/self-hosting/verify).
+Without object storage, uploads go to the `<project>_sim_uploads` volume on this host, named after the Compose project; see [Object storage](/platform/self-hosting/storage#object-storage). Set up [log rotation](/platform/self-hosting/scaling#logs), or container logs grow without limit. Then [create your account and close sign-up](#close-sign-up), [turn on Chat](/platform/self-hosting/chat), and work through [Go to production](/platform/self-hosting/production).
 
 ## Serve your domain over TLS
 
@@ -92,7 +105,7 @@ SIM_REALTIME_PUBLISH=127.0.0.1:3002
 
 ## External PostgreSQL and Redis
 
-To use your own Redis, set `REDIS_URL` in `.env` and run `npx sim-setup restart` (or `docker compose up -d`); the app and realtime both read it.
+To use your own Redis, see [Use your own Redis](/platform/self-hosting/storage#configuration).
 
 For your own PostgreSQL (with the `vector` extension available; see [Managed PostgreSQL](/platform/self-hosting/reference-architectures#managed-postgresql)), add an overlay that points the app, realtime, and migrations at it and stops starting the bundled database. Save it as `external-db.yml`:
 
@@ -158,11 +171,11 @@ services:
 
 ## Local models [#ollama]
 
-To run Ollama, LM Studio, or vLLM with this stack, see [Local models](/platform/self-hosting/local-models).
+To run Ollama, LM Studio, or vLLM with this stack, see [Local models](/platform/self-hosting/chat#local-models).
 
-## The `sim-setup` CLI
+## The `sim-setup` CLI [#the-sim-setup-cli]
 
-Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and the `sim-dev` Helm release that `--mode k8s` creates (not other Helm releases), and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`, which lifecycle commands write when it is unset. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them. Lifecycle commands and `status` exit `1` when nothing is installed, except `reset`. Without a terminal, the wizard, `add`, and `down`, `reset`, or `update` without `--yes` stop with a message instead of prompting.
+Run `npx sim-setup <command>` from the installation directory, or pass `--dir <path>`. Lifecycle commands apply every Compose file a stack was started with; a stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them. Without a terminal, the wizard and `add` stop with a message, and so do `down`, `reset`, and `update` unless you pass `--yes`.
 
 | Command | Behavior |
 | --- | --- |
@@ -174,7 +187,7 @@ Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the c
 | `down` | Removes managed containers, or uninstalls the `sim-dev` Helm release, after confirming (`--yes` skips it). Data volumes remain. |
 | `reset` | Archives env files and removes managed Compose data after confirming (`--yes` skips it). On Kubernetes it uninstalls the `sim-dev` release; PostgreSQL PVCs remain. |
 | `config` | Reports configured capabilities and integrations. |
-| `doctor` | Checks env files and reachable services. `--fix` writes supported repairs; `--json` prints structured findings. |
+| `doctor` | Checks env files and reachable services. `--fix` writes supported repairs; `--json` prints structured findings. See [Run doctor](/platform/self-hosting/production#sim-setup-doctor). |
 | `add <feature>` | Configures `email`, `storage`, `sandbox`, `jobs`, `knowledge`, `knowledge-embeddings`, `chat`, `llm`, or `integration <slug>` in a writable `.env`. Refuses Helm releases. |
 | `desktop` | Finds this deployment's desktop installer for this computer (macOS or Windows), prints its download link and the server URL to enter, and offers to open the download. `--url <url>` skips discovery; `--no-open` skips the offer. |
 
@@ -184,7 +197,6 @@ Wizard options:
 - `--mode compose|dev|k8s` picks the target. `dev` and `k8s` need a source checkout: run `bun run sim-setup` from the repository root.
 - `--url <origin>` sets a Compose install's public URL.
 
-`--dir <path>` works with every command and scopes it to that installation.
 
 <Callout type="warn">
   `add` and `doctor --fix` write `.env`. To apply the change, run `npx sim-setup restart` (or `docker compose up -d`).
@@ -192,4 +204,4 @@ Wizard options:
 
 ## Back up and upgrade [#commands]
 
-Back up the database, the `<project>_sim_uploads` volume, and `.env`. To upgrade, set `SIM_VERSION` in `.env` and run `npx sim-setup update`. [Upgrades](/platform/self-hosting/upgrades#upgrade-procedure) has the backup, update, manual-upgrade, and rollback commands.
+Back up the database, the `<project>_sim_uploads` volume, and `.env`. To upgrade, set `SIM_VERSION` in `.env` and run `npx sim-setup update`. [Upgrades and backups](/platform/self-hosting/upgrades) has the commands.
