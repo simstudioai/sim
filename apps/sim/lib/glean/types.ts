@@ -227,6 +227,8 @@ export interface GleanMemoryItem extends GleanItemFields {
   kind: 'memory'
   /** The Glean entry it is in. What a person asked Glean to remember is all one entry. */
   entryId: string
+  /** Its own name, whole; null without one, where the title is the start of its text. */
+  name: string | null
   text: string
   /** The AI tool that saved it to Glean; absent for what is Glean's own or the person's. */
   savedBy?: string
