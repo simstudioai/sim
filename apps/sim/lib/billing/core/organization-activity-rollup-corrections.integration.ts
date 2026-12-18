@@ -199,11 +199,11 @@ describe('organization activity rollup', () => {
     /** Parks the first pass mid-read, lease held, so the second one certainly overlaps it. */
     const PARKED_PASS_LOCK = 7_101_983
     const hour = await reopenLastSettledHour()
-    const holder = await connection.reserve()
-    await holder`SELECT pg_advisory_lock(${PARKED_PASS_LOCK})`
     await gateHour(hour, `PERFORM pg_advisory_xact_lock_shared(${PARKED_PASS_LOCK});`)
+    const holder = await connection.reserve()
     let first: ReturnType<typeof runPass> | undefined
     try {
+      await holder`SELECT pg_advisory_lock(${PARKED_PASS_LOCK})`
       first = runPass()
       await expect
         .poll(async () => {
