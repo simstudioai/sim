@@ -41,6 +41,7 @@ import {
   isSecretKey,
   isShortSecret,
   isUsableSecret,
+  LATE_REQUIRED_SECRET_KEYS,
   ROOT,
   readEnvFile,
   reconcileEnvValues,
@@ -155,12 +156,6 @@ function productionComposeFileInUse(): string | undefined {
 
 export const REQUIRED_APP_KEYS = requiredDeploymentSettingKeys('app')
 
-/** Required secrets only the production Compose file requires in `.env`; the local file does not. */
-const LOCAL_COMPOSE_DEFAULTED_KEYS: ReadonlySet<string> = new Set([
-  'API_ENCRYPTION_KEY',
-  'CRON_SECRET',
-])
-
 const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   sim: REQUIRED_APP_KEYS,
   realtime: requiredDeploymentSettingKeys('realtime'),
@@ -173,19 +168,19 @@ const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
     (setting) =>
       setting.required &&
       isGeneratedSetting(setting) &&
-      !LOCAL_COMPOSE_DEFAULTED_KEYS.has(setting.key)
+      !LATE_REQUIRED_SECRET_KEYS.includes(setting.key)
   ),
 }
 
-/** Required keys for `target`, including those only the production Compose file needs. */
+/** Required keys for `target`; only the production Compose file requires the late-required ones. */
 function requiredKeys(ctx: CheckContext, target: EnvTarget): readonly string[] {
   const keys = REQUIRED_KEYS[target] ?? []
-  return target === 'root' && ctx.composeFile ? [...keys, ...LOCAL_COMPOSE_DEFAULTED_KEYS] : keys
+  return target === 'root' && ctx.composeFile ? [...keys, ...LATE_REQUIRED_SECRET_KEYS] : keys
 }
 
 /** How to apply a missing key once doctor generates it, when recreating containers matters. */
 function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined {
-  if (!LOCAL_COMPOSE_DEFAULTED_KEYS.has(key) || !ctx.composeFile) return undefined
+  if (!LATE_REQUIRED_SECRET_KEYS.includes(key) || !ctx.composeFile) return undefined
   const containers =
     key === 'CRON_SECRET' && /^ {2}cron:/m.test(readFileSync(ctx.composeFile, 'utf8'))
       ? 'the app and cron containers'

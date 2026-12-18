@@ -12,7 +12,7 @@ const USAGE = `Usage:
   sim-setup add <feature>                  configure ${SETUP_FEATURE_USAGE}
   sim-setup desktop [--url <url>] [--no-open]  find this deployment's desktop app installer
   sim-setup doctor [--fix] [--json]        check your setup
-  sim-setup start | stop | restart         start, stop, or recreate with the current .env
+  sim-setup start | stop | restart         start, stop, or apply .env changes
   sim-setup update [--yes]                 move to the newest release, or the pinned SIM_VERSION
   sim-setup status                         show what's installed and healthy
   sim-setup logs                           follow logs

@@ -102,9 +102,6 @@ async function resolvePublicUrl(
   return parsed.url
 }
 
-/** Settings that already decide who may create an account. */
-const SIGNUP_POLICY_KEYS = ['REGISTRATION_MODE', 'ALLOWED_LOGIN_DOMAINS', 'ALLOWED_LOGIN_EMAILS']
-
 /** Whether `url` is served only to this machine. */
 function isLoopbackUrl(url: string): boolean {
   const parsed = parsePublicUrl(url)
@@ -112,50 +109,42 @@ function isLoopbackUrl(url: string): boolean {
 }
 
 /**
- * Makes an install others can reach safe to start: asks who may create an account, and whether a
- * reverse proxy on this host serves it, which then gets the only route in. Each question is
- * skipped once its settings are in `.env`.
+ * Makes a new install others can reach safe to start: asks who may create an account, and whether
+ * a reverse proxy on this host serves it, which then gets the only route in.
  */
-export async function promptPublicAccess(
-  vars: ReadonlyMap<string, string>,
-  appUrl: string
-): Promise<Record<string, string>> {
+export async function promptPublicAccess(appUrl: string): Promise<Record<string, string>> {
   const values: Record<string, string> = {}
-  if (!SIGNUP_POLICY_KEYS.some((key) => vars.get(key))) {
-    const signup = await p.select({
-      message: `Who can create an account at ${appUrl}?`,
-      options: [
-        { value: 'domain', label: 'People with an email at my domain' },
-        { value: 'open', label: `Anyone who can reach ${appUrl}` },
-      ],
-      initialValue: 'domain',
+  const signup = await p.select({
+    message: `Who can create an account at ${appUrl}?`,
+    options: [
+      { value: 'domain', label: 'People with an email at my domain (limits sign-up and sign-in)' },
+      { value: 'open', label: `Anyone who can reach ${appUrl}` },
+    ],
+    initialValue: 'domain',
+  })
+  if (signup === 'open') {
+    values.REGISTRATION_MODE = 'open'
+  } else {
+    const domains = await p.text({
+      message: 'Email domains allowed to sign up and sign in (comma-separated)',
+      placeholder: 'example.com',
+      validate: (value) =>
+        value.split(',').every((domain) => normalizeSSODomain(domain))
+          ? undefined
+          : 'enter domains like example.com, separated by commas',
     })
-    if (signup === 'open') {
-      values.REGISTRATION_MODE = 'open'
-    } else {
-      const domains = await p.text({
-        message: 'Email domains allowed to sign up and sign in (comma-separated)',
-        placeholder: 'example.com',
-        validate: (value) =>
-          value.split(',').every((domain) => normalizeSSODomain(domain))
-            ? undefined
-            : 'enter domains like example.com, separated by commas',
-      })
-      values.ALLOWED_LOGIN_DOMAINS = domains
-        .split(',')
-        .map((domain) => normalizeSSODomain(domain))
-        .join(',')
-    }
+    values.ALLOWED_LOGIN_DOMAINS = domains
+      .split(',')
+      .map((domain) => normalizeSSODomain(domain))
+      .join(',')
   }
-  if (!vars.get('SIM_APP_PUBLISH') && !vars.get('SIM_REALTIME_PUBLISH')) {
-    const proxied = await p.confirm({
-      message: `Does a reverse proxy on this machine serve ${appUrl}? (publishes Sim on 127.0.0.1 only)`,
-      initialValue: appUrl.startsWith('https:'),
-    })
-    if (proxied) {
-      values.SIM_APP_PUBLISH = '127.0.0.1:3000'
-      values.SIM_REALTIME_PUBLISH = '127.0.0.1:3002'
-    }
+  const proxied = await p.confirm({
+    message: `Does a reverse proxy on this machine serve ${appUrl}? (publishes Sim on 127.0.0.1 only)`,
+    initialValue: appUrl.startsWith('https:'),
+  })
+  if (proxied) {
+    values.SIM_APP_PUBLISH = '127.0.0.1:3000'
+    values.SIM_REALTIME_PUBLISH = '127.0.0.1:3002'
   }
   return values
 }
@@ -319,8 +308,9 @@ export async function runComposeMode(
   if (publicUrl) values.NEXT_PUBLIC_APP_URL = publicUrl
   else if (publicUrl === null) remove.add('NEXT_PUBLIC_APP_URL')
   const appUrl = publicUrl === undefined ? configuredAppUrl(root.vars) : (publicUrl ?? APP_URL)
-  if (variant === 'prod' && !isLoopbackUrl(appUrl)) {
-    Object.assign(values, await promptPublicAccess(root.vars, appUrl))
+  // Only a new install: on an existing one, limiting sign-in could lock out accounts it has.
+  if (variant === 'prod' && !root.exists && !isLoopbackUrl(appUrl)) {
+    Object.assign(values, await promptPublicAccess(appUrl))
   }
   const stagedVars = new Map(root.vars)
   for (const [key, value] of Object.entries(values)) stagedVars.set(key, value)

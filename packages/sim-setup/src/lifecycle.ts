@@ -24,7 +24,16 @@ import {
 } from './compose-project'
 import { resolveSetupContextAtRoot, SETUP_CONTEXT } from './context'
 import { DB_CONTAINER, type Detection, REDIS_CONTAINER, runDetection } from './detect'
-import { archiveEnvFile, archiveFile, parseEnv, ROOT, upsertEnv, writeEnvFile } from './env-files'
+import {
+  archiveEnvFile,
+  archiveFile,
+  generateSecret,
+  LATE_REQUIRED_SECRET_KEYS,
+  parseEnv,
+  ROOT,
+  upsertEnv,
+  writeEnvFile,
+} from './env-files'
 import { SetupError } from './errors'
 import { executableExists } from './executables'
 import {
@@ -321,6 +330,25 @@ function ensureComposePostgresPassword(install: ComposeInstall): void {
   })
 }
 
+/**
+ * Generates each late-required secret the install's Compose file requires (`${KEY:?…}`) but its
+ * `.env` lacks, so an install created before they were required starts instead of failing. Never
+ * replaces a value, and skips one exported in the shell, which Compose reads first.
+ */
+function ensureComposeSecrets(install: ComposeInstall): void {
+  const compose = readFileSync(install.file, 'utf8')
+  const envPath = path.join(install.dir, '.env')
+  let content = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
+  const vars = parseEnv(content)
+  const generated = LATE_REQUIRED_SECRET_KEYS.filter(
+    (key) => compose.includes(`\${${key}:?`) && !vars.get(key) && !process.env[key]
+  )
+  if (generated.length === 0) return
+  for (const key of generated) content = upsertEnv(content, key, generateSecret())
+  writeEnvFile(envPath, content)
+  p.log.step(`Generated ${generated.join(', ')} in ${envPath}, which this Compose file requires`)
+}
+
 /** Dev mode owns the split env files and, usually, the managed Postgres/Redis. */
 function devInstall(detection: Detection): DevInstall | null {
   const postgres = detection.dbContainer?.managed ?? false
@@ -433,6 +461,7 @@ function composeSignupUrl(install: ComposeInstall): string {
 function start(install: Install): void {
   if (install.kind === 'compose') {
     ensureComposePostgresPassword(install)
+    ensureComposeSecrets(install)
     persistComposeFiles(install, installComposeFiles(install))
     const spin = p.spinner()
     spin.start('Starting containers…')
@@ -497,19 +526,10 @@ function stop(install: Install): void {
 }
 
 function restart(install: Install): void {
+  // `compose restart` keeps each container's old environment; `up -d`, as `start` runs it,
+  // recreates the containers whose settings changed in `.env`.
   if (install.kind === 'compose') {
-    ensureComposePostgresPassword(install)
-    persistComposeFiles(install, installComposeFiles(install))
-    const spin = p.spinner()
-    spin.start('Recreating containers…')
-    // Recreated, not `compose restart`, which keeps each container's old environment.
-    dockerRun(
-      composeArgs(install, 'up', '-d', '--force-recreate'),
-      'docker compose up failed',
-      install.dir
-    )
-    spin.stop('Containers recreated with the current .env')
-    p.note(`open ${composeSignupUrl(install)}`, 'Running')
+    start(install)
     return
   }
   if (install.kind === 'dev') {
@@ -677,9 +697,17 @@ export async function chooseUpdateRelease(
   running: string | null,
   yes: boolean
 ): Promise<{ target: string | null; pin: boolean } | null> {
-  const pinned = existsSync(envPath)
+  const written = existsSync(envPath)
     ? parseEnv(readFileSync(envPath, 'utf8')).get('SIM_VERSION')
     : undefined
+  // Compose reads a SIM_VERSION exported in the shell over the one in `.env`.
+  const exported = process.env.SIM_VERSION
+  if (exported && written && exported !== written) {
+    p.log.warn(
+      `SIM_VERSION=${exported} in your shell overrides SIM_VERSION=${written} in ${envPath}`
+    )
+  }
+  const pinned = exported || written
   const target = pinned || (await fetchLatestRelease())
   if (!target) {
     p.log.warn('Could not look up the newest release on GitHub, so this update pulls latest.')
@@ -766,6 +794,7 @@ async function update(install: Install, yes: boolean): Promise<void> {
     p.log.step(`Pinned SIM_VERSION=${release.target} in ${envPath}`)
   }
   ensureComposePostgresPassword(install)
+  ensureComposeSecrets(install)
   const files = installComposeFiles(install)
   p.log.step(`Applying ${files.join(', ')}`)
   persistComposeFiles(install, files)

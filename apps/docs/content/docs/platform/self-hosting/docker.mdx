@@ -169,7 +169,7 @@ Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the c
 | `sim-setup` | Wizard. Options are listed below the table. |
 | `status` | Reports detected installations and their health; exits `1` when the app or realtime is unhealthy. |
 | `logs` | Follows Compose logs or the `sim-dev` release's app Deployment. |
-| `start` / `stop` / `restart` | Manages Compose services. `restart` recreates the containers, so they pick up changes to `.env`. For Kubernetes, prints the commands instead of running them. |
+| `start` / `stop` / `restart` | Manages Compose services. `start` and `restart` apply changes to `.env`, recreating the containers whose settings changed, and generate a missing `CRON_SECRET` or `API_ENCRYPTION_KEY`, as `update` does. For Kubernetes, prints the commands instead of running them. |
 | `update` | Upgrades a Compose install to its pinned `SIM_VERSION`, or pins and upgrades to the newest release, refusing to skip a release every install must stop at; see [Upgrades](/platform/self-hosting/upgrades#upgrade-procedure). `--yes` skips its prompts. Refuses dev and Kubernetes installs. |
 | `down` | Removes managed containers, or uninstalls the `sim-dev` Helm release, after confirming (`--yes` skips it). Data volumes remain. |
 | `reset` | Archives env files and removes managed Compose data after confirming (`--yes` skips it). On Kubernetes it uninstalls the `sim-dev` release; PostgreSQL PVCs remain. |

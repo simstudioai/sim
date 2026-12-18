@@ -44,6 +44,7 @@ vi.mock('./prompter', async (importOriginal) => {
 })
 
 import { ensureProductionComposeFile } from './compose-asset'
+import { parseEnv } from './env-files'
 import { SetupError } from './errors'
 import {
   chooseUpdateRelease,
@@ -434,20 +435,21 @@ function composeStack(name: string, image: string, env: string) {
   return { dir, composeCalls }
 }
 
-describe('restart on a Compose stack', () => {
-  it('recreates the containers so they read the current .env, and records the file', async () => {
+describe('a Compose install from before CRON_SECRET and API_ENCRYPTION_KEY were required', () => {
+  it('gets the missing one on update, keeps the existing one, and comes up', async () => {
     const { dir, composeCalls } = composeStack(
-      'sim-restart',
+      'sim-topup',
       'ghcr.io/simstudioai/simstudio:v0.9.84',
-      ''
+      'SIM_VERSION=v0.9.84\nPOSTGRES_PASSWORD=pw\nCRON_SECRET=existing-cron-secret\n'
     )
 
     try {
-      await expect(runLifecycle('restart')).resolves.toBe(0)
-      expect(composeCalls.at(-1)?.slice(-3)).toEqual(['up', '-d', '--force-recreate'])
-      expect(readFileSync(path.join(dir, '.env'), 'utf8')).toContain(
-        'COMPOSE_FILE=docker-compose.prod.yml'
-      )
+      await expect(runLifecycle('update', { yes: true })).resolves.toBe(0)
+      const env = parseEnv(readFileSync(path.join(dir, '.env'), 'utf8'))
+      expect(env.get('CRON_SECRET')).toBe('existing-cron-secret')
+      expect(env.get('API_ENCRYPTION_KEY')).toMatch(/^[0-9a-f]{64}$/)
+      expect(env.get('COMPOSE_FILE')).toBe('docker-compose.prod.yml')
+      expect(composeCalls.at(-1)?.slice(-2)).toEqual(['up', '-d'])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -477,6 +479,20 @@ describe('update across a required stop', () => {
       expect(composeCalls.some((args) => args.includes('pull'))).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('judges the SIM_VERSION exported in the shell, which Compose reads over .env', async () => {
+    vi.stubEnv('SIM_VERSION', 'v0.9.84')
+    const envPath = path.join(mkdtempSync(path.join(tmpdir(), 'sim-setup-env-')), '.env')
+    writeFileSync(envPath, 'SIM_VERSION=v0.9.79\n')
+
+    try {
+      await expect(chooseUpdateRelease(envPath, 'v0.9.79', true)).rejects.toThrow(
+        'skips v0.9.80 and v0.9.82'
+      )
+    } finally {
+      rmSync(path.dirname(envPath), { recursive: true, force: true })
     }
   })
 

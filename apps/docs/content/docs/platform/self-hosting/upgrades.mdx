@@ -35,6 +35,13 @@ Pin the chart with `--version`. Each chart version installs its `appVersion` rel
 
 Read every entry between your current release and the target. Chart-only value changes are in the chart's [README](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md) for the current version and its [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md) for earlier ones; read every chart version you cross.
 
+### v0.9.85
+
+| Change | What to do |
+| --- | --- |
+| The Compose file requires `CRON_SECRET` and `API_ENCRYPTION_KEY` and refuses to start without them. API keys stored before `API_ENCRYPTION_KEY` was set keep working. | `npx sim-setup update`, `start`, and `restart` generate whichever is missing. On a manual install, set each to the output of `openssl rand -hex 32` in `.env` before upgrading, and add `COMPOSE_FILE=docker-compose.prod.yml` so plain `docker compose` commands find the file. |
+| Self-hosted Sim shows Chat only when `COPILOT_API_KEY` is set, and talks to a Mothership you run (`SIM_AGENT_API_URL` outside Sim Cloud) with `direct` transport. | Nothing, unless `SIM_AGENT_API_URL` points at a proxy in front of Sim Cloud's Mothership: then set `MOTHERSHIP_SIM_TRANSPORT=checkpoint`. |
+
 ### v0.9.84
 
 | Change | What to do |

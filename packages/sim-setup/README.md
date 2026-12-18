@@ -126,7 +126,7 @@ specific installation.
 | `npx sim-setup logs` | Follow the last 100 lines of Docker Compose logs |
 | `npx sim-setup start` | Start or reconcile the containers; data is kept |
 | `npx sim-setup stop` | Stop containers without removing them |
-| `npx sim-setup restart` | Recreate the containers so they read the current `.env` |
+| `npx sim-setup restart` | Apply changes to `.env`, recreating the containers whose settings changed |
 | `npx sim-setup update` | Move to the pinned `SIM_VERSION`, or pin the newest release, then refresh the Compose file, pull images, recreate services, and run migrations |
 | `npx sim-setup down` | Remove containers but keep data volumes |
 | `npx sim-setup reset` | Remove containers and delete managed data volumes, then archive `.env` |

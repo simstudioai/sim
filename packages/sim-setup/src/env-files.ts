@@ -44,6 +44,15 @@ export function isSecretKey(key: string): boolean {
   return SECRET_KEY_SET.has(key)
 }
 
+/**
+ * Required secrets an existing install may lack, because the production Compose file began
+ * requiring them after it was created. Each is safe to create for an install with data:
+ * `CRON_SECRET` only authenticates the scheduler, and API keys stored before
+ * `API_ENCRYPTION_KEY` was set stay readable. `docker-compose.local.yml` leaves both optional;
+ * keep this list in step with which of them it requires.
+ */
+export const LATE_REQUIRED_SECRET_KEYS: readonly string[] = ['API_ENCRYPTION_KEY', 'CRON_SECRET']
+
 /** Keys whose value must parse as a URL. */
 const URL_KEYS: ReadonlySet<string> = new Set(
   deploymentSettingKeys((setting) => setting.kind === 'url')
