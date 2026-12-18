@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { type DecisionLimits, findDecisionLimitProblems } from '@/providers/evaluation/limits'
 import type {
   EvaluationAnswer,
   EvaluationAnswers,
@@ -8,41 +9,56 @@ import type {
   EvaluationQuestions,
 } from '@/providers/evaluation/types'
 
-const contentSchema: z.ZodType<EvaluationContent> = z.union([
-  z.string(),
-  z.array(z.json()),
-  z.record(z.string(), z.json()),
-])
+const MAX_CHOICE_OPTIONS = 255
+const MAX_REPORTED_PROBLEMS = 5
 
-const questionSchema: z.ZodType<EvaluationQuestion> = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('choice'),
-    instructions: contentSchema,
-    criteria: z
-      .record(z.string(), contentSchema.nullable())
-      .refine(
-        (criteria) => Object.keys(criteria).length >= 1 && Object.keys(criteria).length <= 255,
-        'Choice criteria must contain between 1 and 255 options'
-      ),
-  }),
-  z.object({
-    type: z.literal('score'),
-    instructions: contentSchema,
-    criteria: z.array(contentSchema).min(2).max(10),
-  }),
-  z.object({
-    type: z.literal('noul'),
-    instructions: contentSchema,
-    criteria: z
-      .object({ true: contentSchema.optional(), false: contentSchema.optional() })
-      .strict()
-      .optional(),
-  }),
-])
+/** The id of the Agent field that holds a decision model's questions. */
+export const EVALUATION_QUESTIONS_FIELD = 'evaluationQuestions'
 
-const questionsSchema = z
+const jsonValueSchema = z.json()
+
+const contentSchema: z.ZodType<EvaluationContent> = z.union(
+  [z.string(), z.array(jsonValueSchema), z.record(z.string(), jsonValueSchema)],
+  { error: 'Expected text, a JSON array, or a JSON object' }
+)
+
+const questionSchema: z.ZodType<EvaluationQuestion> = z.discriminatedUnion(
+  'type',
+  [
+    z.object({
+      type: z.literal('choice'),
+      instructions: contentSchema,
+      criteria: z
+        .record(z.string(), contentSchema.nullable())
+        .refine(
+          (criteria) =>
+            Object.keys(criteria).length >= 1 && Object.keys(criteria).length <= MAX_CHOICE_OPTIONS,
+          `Choice criteria must contain between 1 and ${MAX_CHOICE_OPTIONS} options`
+        )
+        .meta({ minProperties: 1, maxProperties: MAX_CHOICE_OPTIONS }),
+    }),
+    z.object({
+      type: z.literal('score'),
+      instructions: contentSchema,
+      criteria: z.array(contentSchema).min(2).max(10),
+    }),
+    z.object({
+      type: z.literal('noul'),
+      instructions: contentSchema,
+      criteria: z
+        .object({ true: contentSchema.optional(), false: contentSchema.optional() })
+        .strict()
+        .optional(),
+    }),
+  ],
+  { error: 'Expected a question whose type is choice, score, or noul' }
+)
+
+/** Questions keyed by ID; its JSON Schema is published to the mothership as the field's value schema. */
+export const questionsSchema = z
   .record(z.string(), questionSchema)
   .refine((questions) => Object.keys(questions).length > 0, 'Provide at least one question')
+  .meta({ minProperties: 1 })
 
 export const probabilitySchema = z.number().min(0).max(1)
 const probabilitiesSchema = z.record(z.string(), probabilitySchema)
@@ -68,12 +84,29 @@ export const answersSchema: z.ZodType<Record<string, EvaluationAnswer>> = z.reco
   ])
 )
 
-function parseJson(value: unknown): unknown {
-  if (typeof value !== 'string') return value
-  try {
-    return JSON.parse(value)
-  } catch {
-    throw new Error('Evaluation questions must be valid JSON')
+/** The questions, or each way they break the schema, named by where in the questions it is. */
+export function parseEvaluationQuestions(
+  value: unknown
+): { questions: EvaluationQuestions } | { problems: string[] } {
+  let questions = value
+  if (typeof value === 'string') {
+    try {
+      questions = JSON.parse(value)
+    } catch {
+      return { problems: ['Expected valid JSON'] }
+    }
+  }
+  const parsed = questionsSchema.safeParse(questions)
+  if (parsed.success) return { questions: parsed.data }
+  const problems = parsed.error.issues.map(({ path, message }) =>
+    path.length > 0 ? `${path.join('.')}: ${message}` : message
+  )
+  const unreported = problems.length - MAX_REPORTED_PROBLEMS
+  return {
+    problems:
+      unreported > 0
+        ? [...problems.slice(0, MAX_REPORTED_PROBLEMS), `…and ${unreported} more`]
+        : problems,
   }
 }
 
@@ -81,15 +114,13 @@ export function parseEvaluationInput(input: { state: unknown; questions: unknown
   state: EvaluationContent
   questions: EvaluationQuestions
 } {
-  const questions = questionsSchema.safeParse(parseJson(input.questions))
-  if (!questions.success) {
-    throw new Error(
-      'Invalid evaluation questions: provide typed questions with instructions, 1–255 Choice options, 2–10 Score levels, or optional true/false Noul criteria'
-    )
+  const questions = parseEvaluationQuestions(input.questions)
+  if ('problems' in questions) {
+    throw new Error(`Invalid evaluation questions: ${questions.problems.join('; ')}`)
   }
   const state = contentSchema.safeParse(input.state)
   if (!state.success) throw new Error('Evaluation state must be text, a JSON object, or an array')
-  return { state: state.data, questions: questions.data }
+  return { state: state.data, questions: questions.questions }
 }
 
 /** Text form of a state, instruction, or criterion for vendors that read only text there. */
@@ -97,19 +128,14 @@ export function toEvaluationText(content: EvaluationContent): string {
   return typeof content === 'string' ? content : JSON.stringify(content)
 }
 
-/** Refuses a request that Gemini and OpenAI would reject or decline, naming the limit it breaks. */
+/** Refuses a request that the vendor would reject or decline, naming the limit it breaks. */
 export function assertDecisionLimits(
   { model, state, questions }: EvaluationCall,
-  maxQuestions: number
+  limits: DecisionLimits
 ): void {
   if (state === '') throw new Error(`${model} requires a non-empty evaluation state`)
-  const asked = Object.values(questions)
-  if (asked.length > maxQuestions) {
-    throw new Error(`${model} accepts up to ${maxQuestions} questions per request`)
-  }
-  if (asked.some(({ type, criteria }) => type === 'choice' && Object.keys(criteria).length < 2)) {
-    throw new Error(`${model} Choice questions need at least 2 options`)
-  }
+  const [problem] = findDecisionLimitProblems(model, questions, limits)
+  if (problem) throw new Error(problem)
 }
 
 /** Checks that the vendor answered exactly what was asked, and returns answers in question order. */

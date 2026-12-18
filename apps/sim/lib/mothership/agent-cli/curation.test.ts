@@ -1,13 +1,17 @@
 import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
 import { permissionCheckMock } from '@sim/testing/mocks/permission-check.mock'
 import { permissionGroupsResolveMockFns } from '@sim/testing/mocks/permission-groups-resolve.mock'
+import Ajv from 'ajv/dist/2020'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mothershipBlockDetailSchema } from '@/lib/api/contracts/mothership-catalog'
 import { type V2BlockDetail, v2BlockDetailSchema } from '@/lib/api/contracts/v2/catalog'
 import { curateBlockDetail } from '@/lib/mothership/agent-cli/curation'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
+import { getBlock } from '@/blocks'
+import { AgentBlock } from '@/blocks/blocks/agent'
+import { RouterV2Block } from '@/blocks/blocks/router'
 import { PI_DEFAULT_MODEL } from '@/providers/default-model'
-import { PROVIDER_DEFINITIONS } from '@/providers/models'
+import { getEvaluationModels, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 permissionGroupsResolveMockFns.mockGetUserPermissionConfig.mockImplementation(
   async () => permissionConfig.current
@@ -181,12 +185,96 @@ describe('curateBlockDetail', () => {
       const option = field.options!.find((option) => option.id === model.id)!
       expect(option.recommended).toBe(model.recommended || undefined)
       expect(option.speedOptimized).toBe(model.speedOptimized || undefined)
+      expect(option.decision).toBe(model.capabilities.evaluation || undefined)
       expect(option.sunset).toEqual(model.sunset)
       expect(option).not.toHaveProperty('runnable')
       expect(option).not.toHaveProperty('pricing')
     }
     expect(field.options!.at(-1)).toEqual({ id: 'private-local-model' })
     expect(v2BlockDetailSchema.parse(detail)).toEqual(original)
+  })
+
+  it("publishes the decision questions' accepted shape as the field's value schema", async () => {
+    const original = {
+      ...blockDetail(),
+      id: 'agent',
+      inputSchema: [{ id: 'evaluationQuestions', type: 'code' }],
+    }
+    const result = await curateBlockDetail(ok(JSON.stringify(original)), viewer)
+    const detail = mothershipBlockDetailSchema.parse(JSON.parse(result.stdout))
+    const accepts = new Ajv().compile(detail.inputSchema[0]?.valueSchema ?? false)
+
+    expect(
+      accepts({
+        team: {
+          type: 'choice',
+          instructions: 'Owning team?',
+          criteria: { billing: null, tech: 'Bugs' },
+        },
+        urgency: { type: 'score', instructions: 'How urgent?', criteria: ['low', 'high'] },
+        spam: { type: 'noul', instructions: 'Is it spam?' },
+      })
+    ).toBe(true)
+    expect(accepts({})).toBe(false)
+    expect(accepts({ team: { type: 'choice', instructions: 'x', criteria: ['a', 'b'] } })).toBe(
+      false
+    )
+    expect(accepts({ team: { type: 'choice', instructions: 'x', criteria: {} } })).toBe(false)
+    expect(accepts({ urgency: { type: 'score', instructions: 'x', criteria: ['only'] } })).toBe(
+      false
+    )
+    expect(accepts({ spam: { type: 'noul', instructions: 'x', criteria: { yes: 'y' } } })).toBe(
+      false
+    )
+    expect(v2BlockDetailSchema.parse(detail).inputSchema[0]).not.toHaveProperty('valueSchema')
+  })
+
+  it('publishes which configuration produces each conditional output', async () => {
+    const blocks = { agent: AgentBlock, router_v2: RouterV2Block }
+    vi.mocked(getBlock).mockImplementation((id) => blocks[id as keyof typeof blocks])
+    const decisionModels = { field: 'model', value: getEvaluationModels() }
+    const read = async (id: string, outputs: Record<string, { type: string }>) => {
+      const result = await curateBlockDetail(
+        ok(JSON.stringify({ ...blockDetail(), id, outputs })),
+        viewer
+      )
+      return mothershipBlockDetailSchema.parse(JSON.parse(result.stdout)).outputs
+    }
+
+    const agent = await read('agent', { answers: { type: 'json' }, content: { type: 'string' } })
+    expect(agent.answers?.condition).toEqual(decisionModels)
+    expect(agent.content).not.toHaveProperty('condition')
+
+    const router = await read('router_v2', {
+      reasoning: { type: 'string' },
+      confidence: { type: 'number' },
+    })
+    expect(router.reasoning?.condition).toEqual({ ...decisionModels, not: true })
+    expect(router.confidence?.condition).toEqual(decisionModels)
+  })
+
+  it('keeps an output condition that excludes an operation, unlike an operation gate', async () => {
+    vi.mocked(getBlock).mockReturnValue({
+      ...AgentBlock,
+      outputs: {
+        listed: { type: 'string', condition: { field: 'operation', value: 'send' } },
+        excluded: { type: 'string', condition: { field: 'operation', value: 'send', not: true } },
+      },
+    })
+    const outputs = { listed: { type: 'string' }, excluded: { type: 'string' } }
+
+    const result = await curateBlockDetail(
+      ok(JSON.stringify({ ...blockDetail(), outputs })),
+      viewer
+    )
+    const detail = mothershipBlockDetailSchema.parse(JSON.parse(result.stdout))
+
+    expect(detail.outputs.listed).not.toHaveProperty('condition')
+    expect(detail.outputs.excluded?.condition).toEqual({
+      field: 'operation',
+      value: 'send',
+      not: true,
+    })
   })
 
   describe("a new block's model default", () => {
