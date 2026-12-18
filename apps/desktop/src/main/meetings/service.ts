@@ -320,6 +320,8 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     refreshAccount,
     async readPolicy(organizationId: string): Promise<DesktopMeetingPolicy> {
       const { canRecord } = await readPolicy(organizationId)
+      // Meetings may have been turned on since this app last asked, and heard no.
+      if (canRecord && access.current?.organizationId !== organizationId) void access.check()
       return { canRecord }
     },
     access: () => access.current,
