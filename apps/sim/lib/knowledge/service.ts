@@ -45,6 +45,7 @@ import { mirrorsSourceAcls } from '@/lib/knowledge/connectors/access-modes'
 import { ACTIVE_DOCUMENT_CONDITIONS } from '@/lib/knowledge/documents/active'
 import { type KnowledgeReadAccess, knowledgeReadAccessBatches } from '@/lib/knowledge/read-access'
 import {
+  findKnowledgeBasesWithWorkInFlightInTx,
   readKnowledgeBaseStorageBytesInTx,
   rebindKnowledgeBaseFilesInTx,
 } from '@/lib/knowledge/rehome'
@@ -95,6 +96,17 @@ class KnowledgeBaseNotFoundError extends OrchestrationError {
   constructor(knowledgeBaseId: string) {
     super('not_found', `Knowledge base ${knowledgeBaseId} not found`)
     this.name = 'KnowledgeBaseNotFoundError'
+  }
+}
+
+/** Raised when a knowledge base would change workspace while work billed to its current one runs. */
+class KnowledgeBaseBusyError extends OrchestrationError {
+  constructor() {
+    super(
+      'conflict',
+      'This knowledge base can’t move while its documents are being synced, imported or indexed. Try again once that finishes.'
+    )
+    this.name = 'KnowledgeBaseBusyError'
   }
 }
 
@@ -719,6 +731,13 @@ export async function updateKnowledgeBase(
         throw new Error(
           `Knowledge base ${knowledgeBaseId} workspace changed; retry with fresh storage billing contexts`
         )
+      }
+
+      if (
+        storageMove &&
+        (await findKnowledgeBasesWithWorkInFlightInTx(tx, [knowledgeBaseId])).size > 0
+      ) {
+        throw new KnowledgeBaseBusyError()
       }
 
       if (updates.workspaceId !== undefined) {
