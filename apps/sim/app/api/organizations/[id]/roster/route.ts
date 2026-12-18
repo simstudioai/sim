@@ -1,4 +1,5 @@
 import { getOrganizationRosterContract } from '@/lib/api/contracts/organization'
+import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import {
   defineInternalJsonRoute,
   internalRateLimits,
@@ -9,6 +10,14 @@ import {
   readOrganizationRoster,
   readOrganizationRosterOperation,
 } from '@/lib/organizations/application/member-roster'
+import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
+
+/** A cursor resumes only the roster and search it was minted for. */
+function cursorScope(organizationId: string, search: string | undefined) {
+  return cursorScopeKey(cursorRoute(getOrganizationRosterContract, { id: organizationId }), {
+    search,
+  })
+}
 
 export const GET = defineInternalJsonRoute({
   contract: getOrganizationRosterContract,
@@ -23,11 +32,37 @@ export const GET = defineInternalJsonRoute({
         return { status: 403, body: { error: 'Forbidden - Not a member of this organization' } }
       if (error instanceof OrchestrationError && error.code === 'forbidden')
         return { status: 403, body: { error: error.message } }
+      if (error instanceof OrchestrationError && error.code === 'validation')
+        return { status: 400, body: { error: error.message } }
       return null
     },
     unhandled: () => ({ status: 500, body: { error: 'Failed to fetch organization roster' } }),
   },
-  mapInput: ({ params }) => ({ organizationId: params.id }),
+  mapInput: ({ params, query }) => {
+    const search = query.search || undefined
+    return {
+      organizationId: params.id,
+      limit: query.limit,
+      search,
+      cursorKeys:
+        query.limit === undefined
+          ? undefined
+          : readSortedCursor(query.cursor, 'email', 'asc', cursorScope(params.id, search)),
+    }
+  },
   useCase: readOrganizationRoster,
-  present: (data) => ({ success: true, data }),
+  present: ({ nextCursorKeys, ...data }, { input }) => ({
+    success: true,
+    data,
+    ...(input.limit === undefined
+      ? {}
+      : {
+          nextCursor: writeSortedCursor(
+            nextCursorKeys,
+            'email',
+            'asc',
+            cursorScope(input.organizationId, input.search)
+          ),
+        }),
+  }),
 })

@@ -37,7 +37,7 @@ import {
   WorkspaceOperationConflict,
   type WorkspaceOperationReport,
 } from '@/lib/workspaces/operations/receipts'
-import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { filterWorkspaceMemberUserIds } from '@/lib/workspaces/permissions/utils'
 import { admitForkSync } from '@/ee/workspace-forking/application/admit-sync'
 import {
   assertForkPreviewFresh,
@@ -332,11 +332,10 @@ async function propagateCredentialAccess(
     plan: ForkPromotePlan
     sourceWorkspaceId: string
     targetWorkspaceId: string
-    targetMembers: string[]
     now: Date
   }
 ): Promise<void> {
-  const { plan, sourceWorkspaceId, targetWorkspaceId, targetMembers, now } = params
+  const { plan, sourceWorkspaceId, targetWorkspaceId, now } = params
   const credentialPairs = collectCredentialPairs(plan)
   const propagationTargetIds = credentialPairs.map(([, targetCredId]) => targetCredId)
   const propagationSourceIds = credentialPairs.map(([sourceCredId]) => sourceCredId)
@@ -376,8 +375,7 @@ async function propagateCredentialAccess(
   if (validPairs.length === 0) return
 
   // Batch all source credentials' active members in one query (instead of one per pair),
-  // then build a single insert. `targetMembers` becomes a Set for O(1) membership checks.
-  const targetMemberSet = new Set(targetMembers)
+  // then keep those who are members of the target and build a single insert.
   const memberRows = await tx
     .select({
       credentialId: credentialMember.credentialId,
@@ -394,6 +392,11 @@ async function propagateCredentialAccess(
         eq(credentialMember.status, 'active')
       )
     )
+  const targetMemberSet = await filterWorkspaceMemberUserIds(
+    targetWorkspaceId,
+    memberRows.map((row) => row.userId),
+    tx
+  )
   const membersBySource = new Map<
     string,
     Array<Pick<(typeof memberRows)[number], 'userId' | 'role'>>
@@ -551,8 +554,6 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
     knowledgeBaseIds: params.copyResources?.knowledgeBases,
   })
   await assertForkStorageHeadroom({ targetWorkspaceId, bytes: requestedCopyBytes })
-
-  const targetMembers = (await getUsersWithPermissions(targetWorkspaceId)).map((m) => m.userId)
 
   // The target workspace's display name seeds carried chat identifiers
   // (`{target-workspace}-{workflow}-{randomnum}`); read pre-tx like the other lookups.
@@ -1213,7 +1214,6 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
         plan,
         sourceWorkspaceId,
         targetWorkspaceId,
-        targetMembers,
         now,
       })
 

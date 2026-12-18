@@ -1,10 +1,17 @@
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
-import type { ContractBodyInput } from '@/lib/api/contracts'
+import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts'
 import {
   cancelInvitationContract,
   resendInvitationContract,
@@ -73,40 +80,52 @@ export function useOrganizationSummary(
   })
 }
 
-export type { OrganizationRoster, RosterMember }
+export type { RosterMember }
 
-async function fetchOrganizationRoster(
-  orgId: string,
-  signal?: AbortSignal
-): Promise<OrganizationRoster | null> {
-  if (!orgId) return null
+const ORGANIZATION_ROSTER_PAGE_SIZE = 50
 
-  try {
-    const payload = await requestJson(getOrganizationRosterContract, {
-      params: { id: orgId },
-      signal,
-    })
-    return payload.data
-  } catch (error) {
-    if (error instanceof ApiClientError && error.status === 404) {
-      return null
-    }
-    throw error
-  }
+type OrganizationRosterPage = ContractJsonResponse<typeof getOrganizationRosterContract>
+
+/** One roster: the people of every loaded page, the rest from the first page, which carries it. */
+function selectOrganizationRoster(data: InfiniteData<OrganizationRosterPage>): OrganizationRoster {
+  const [first] = data.pages
+  return { ...first.data, members: data.pages.flatMap((page) => page.data.members) }
 }
 
-export function organizationRosterQueryOptions(orgId: string) {
-  return queryOptions({
-    queryKey: organizationKeys.roster(orgId),
-    queryFn: ({ signal }) => fetchOrganizationRoster(orgId, signal),
+export function organizationRosterQueryOptions(orgId: string, search = '') {
+  return infiniteQueryOptions({
+    queryKey: organizationKeys.rosterSearch(orgId, search),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson(getOrganizationRosterContract, {
+        params: { id: orgId },
+        query: {
+          limit: ORGANIZATION_ROSTER_PAGE_SIZE,
+          cursor: pageParam,
+          search: search || undefined,
+        },
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     staleTime: ORGANIZATION_ROSTER_STALE_TIME,
   })
 }
 
-export function useOrganizationRoster(orgId: string | undefined | null) {
-  return useQuery({
-    ...organizationRosterQueryOptions(orgId ?? ''),
-    enabled: !!orgId,
+/**
+ * The organization roster a page of people at a time, searched on the server. A new search keeps
+ * the current rows on screen until it answers; another organization never shows this one's.
+ */
+export function useOrganizationRoster(
+  orgId: string | undefined | null,
+  search = '',
+  options: { enabled?: boolean } = {}
+) {
+  return useInfiniteQuery({
+    ...organizationRosterQueryOptions(orgId ?? '', search),
+    select: selectOrganizationRoster,
+    enabled: Boolean(orgId) && (options.enabled ?? true),
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === orgId ? previous : undefined,
   })
 }
 

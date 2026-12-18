@@ -1,7 +1,17 @@
 import { db } from '@sim/db'
 import { member, scimConnection, scimUser } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { type AnyColumn, and, Column, eq, getTableName, is, type SQL, sql } from 'drizzle-orm'
+import {
+  type AnyColumn,
+  and,
+  Column,
+  eq,
+  getTableName,
+  inArray,
+  is,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application'
 import type { DbOrTx } from '@/lib/db/types'
 import { isScimDeploymentEnabled, isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
@@ -123,16 +133,21 @@ async function refuseIfDirectoryManaged(
 /**
  * The members whose organization role {@link assertMembershipNotScimManaged} refuses to change,
  * for showing it as locked. Only a display hint: when the plan cannot be read, the members stay
- * listed rather than failing the caller, and the refusal still decides.
+ * listed rather than failing the caller, and the refusal still decides. `userIds` limits the read
+ * to those members, such as one page of a roster.
  */
-export async function listDirectoryManagedMemberIds(organizationId: string): Promise<Set<string>> {
-  if (!isScimDeploymentEnabled()) return new Set()
+export async function listDirectoryManagedMemberIds(
+  organizationId: string,
+  userIds?: string[]
+): Promise<Set<string>> {
+  if (!isScimDeploymentEnabled() || userIds?.length === 0) return new Set()
   const rows = await db
     .select({ userId: member.userId })
     .from(member)
     .where(
       and(
         eq(member.organizationId, organizationId),
+        userIds === undefined ? undefined : inArray(member.userId, userIds),
         scimManagedUserPredicate(organizationId, member.userId)
       )
     )

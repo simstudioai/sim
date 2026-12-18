@@ -11,6 +11,7 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  type ComboboxOption,
   OverflowText,
   toast,
 } from '@sim/emcn'
@@ -18,6 +19,7 @@ import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { MEETING_SHARE_BATCH_MAX } from '@/lib/meetings/constants'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { copyMeetingLink } from '@/app/o/[organizationId]/meetings/copy-meeting-link'
 import {
   useMeetingShares,
@@ -25,7 +27,8 @@ import {
   useShareMeeting,
   useUnshareMeeting,
 } from '@/hooks/queries/meetings'
-import { useOrganizationRoster } from '@/hooks/queries/organization'
+import { type RosterMember, useOrganizationRoster } from '@/hooks/queries/organization'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 type SharedPerson = ContractJsonResponse<typeof listMeetingSharesContract>['people'][number]
 
@@ -105,26 +108,41 @@ export function ShareMeetingModal({
   open,
   onClose,
 }: ShareMeetingModalProps) {
-  const roster = useOrganizationRoster(open ? organizationId : null)
+  const [search, setSearch] = useState('')
+  const term = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
+  const roster = useOrganizationRoster(organizationId, term, { enabled: open })
   const shares = useMeetingShares(organizationId, meeting.id, open)
   const share = useShareMeeting(organizationId, meeting.id)
-  const [selected, setSelected] = useState<string[]>([])
+  /** Kept whole, so a pick stays named after a new search drops it from the options. */
+  const [selectedPeople, setSelectedPeople] = useState<RosterMember[]>([])
   const [emailFailedFor, setEmailFailedFor] = useState<ReadonlySet<string>>(new Set())
 
   const people = shares.data ?? []
   const hasAccess = new Set([meeting.owner.id, ...people.map(({ userId }) => userId)])
-  const candidates = (roster.data?.members ?? []).filter(
-    ({ userId, suspendedAt }) => !suspendedAt && !hasAccess.has(userId)
-  )
-  const selectedNames = candidates
-    .filter(({ userId }) => selected.includes(userId))
-    .map(({ name }) => name)
-    .join(', ')
+  const waiting = search.trim() !== term || roster.isPlaceholderData
+  const candidates = waiting
+    ? []
+    : (roster.data?.members ?? []).filter(
+        ({ userId, suspendedAt }) => !suspendedAt && !hasAccess.has(userId)
+      )
+  const selected = selectedPeople.map(({ userId }) => userId)
+  const selectedNames = selectedPeople.map(({ name }) => name).join(', ')
+  const toOption = ({ userId, name, email, image }: RosterMember): ComboboxOption => ({
+    value: userId,
+    label: `${name} · ${email}`,
+    iconElement: <Avatar size='xs' name={name} src={image} aria-hidden />,
+  })
+  const options = [
+    ...candidates.map(toOption),
+    ...selectedPeople
+      .filter(({ userId }) => !candidates.some((candidate) => candidate.userId === userId))
+      .map((person) => ({ ...toOption(person), hidden: true })),
+  ]
 
   const tooMany = selected.length > MEETING_SHARE_BATCH_MAX
 
   const close = () => {
-    setSelected([])
+    setSelectedPeople([])
     share.reset()
     onClose()
   }
@@ -132,7 +150,7 @@ export function ShareMeetingModal({
   const add = () =>
     share.mutate(selected, {
       onSuccess: ({ emailFailedFor: failed }) => {
-        setSelected([])
+        setSelectedPeople([])
         setEmailFailedFor((current) => {
           const next = new Set(current)
           for (const userId of selected) next.delete(userId)
@@ -172,22 +190,33 @@ export function ShareMeetingModal({
               aria-label='Add people'
               multiSelect
               searchable
-              options={candidates.map(({ userId, name, email, image }) => ({
-                value: userId,
-                label: `${name} · ${email}`,
-                iconElement: <Avatar size='xs' name={name} src={image} aria-hidden />,
-              }))}
+              options={options}
               multiSelectValues={selected}
               onMultiSelectChange={(next) => {
-                setSelected(next)
+                setSelectedPeople((current) =>
+                  next.flatMap((userId) => {
+                    const person =
+                      current.find((each) => each.userId === userId) ??
+                      candidates.find((each) => each.userId === userId)
+                    return person ? [person] : []
+                  })
+                )
                 if (share.isError) share.reset()
               }}
               overlayContent={selectedNames || undefined}
               overlayLabel={selectedNames || undefined}
               placeholder='Add people in your organization'
               searchPlaceholder='Search people...'
-              emptyMessage='No one to add'
-              isLoading={roster.isLoading || shares.isLoading}
+              searchMode='server'
+              searchMaxLength={200}
+              onSearchChange={setSearch}
+              emptyMessage={term ? 'No people found' : 'No one to add'}
+              hasMore={roster.hasNextPage && !waiting}
+              isLoadingMore={roster.isFetchingNextPage}
+              onLoadMore={() => void roster.fetchNextPage()}
+              isLoading={
+                waiting || (roster.isFetching && !roster.isFetchingNextPage) || shares.isLoading
+              }
               error={roster.error?.message}
               disabled={share.isPending}
               className='w-full'

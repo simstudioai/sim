@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  type InfiniteData,
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
@@ -28,6 +29,7 @@ import {
   type UserPermissionConfig,
   updatePermissionGroupContract,
 } from '@/lib/api/contracts/permission-groups'
+import type { ContractJsonResponse } from '@/lib/api/contracts/types'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import {
   PERMISSION_GROUP_MEMBERS_STALE_TIME,
@@ -70,19 +72,47 @@ export function usePermissionGroups(organizationId?: string, enabled = true) {
   })
 }
 
-export function usePermissionGroupMembers(organizationId?: string, permissionGroupId?: string) {
-  return useQuery<PermissionGroupMember[]>({
-    queryKey: permissionGroupKeys.members(organizationId, permissionGroupId),
-    queryFn: async ({ signal }) => {
-      if (!organizationId || !permissionGroupId) return []
-      const data = await requestJson(listPermissionGroupMembersContract, {
+const GROUP_MEMBERS_PAGE_SIZE = 50
+
+type PermissionGroupMemberPages = InfiniteData<
+  ContractJsonResponse<typeof listPermissionGroupMembersContract>,
+  string | undefined
+>
+
+/** Every loaded page's members as one list, beside the pages the paging state reads. */
+function selectGroupMembers(data: PermissionGroupMemberPages) {
+  return { ...data, members: data.pages.flatMap((page) => page.members ?? []) }
+}
+
+/**
+ * A permission group's members in the order they were added, a page at a time, filtered on the
+ * server by name or email. A new search keeps the current rows on screen until it answers. Pass
+ * `enabled: false` while the list is not on screen.
+ */
+export function usePermissionGroupMembers(
+  organizationId: string,
+  permissionGroupId: string,
+  search: string,
+  { enabled }: { enabled: boolean }
+) {
+  return useInfiniteQuery({
+    queryKey: permissionGroupKeys.memberList(organizationId, permissionGroupId, search),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(listPermissionGroupMembersContract, {
         params: { id: organizationId, groupId: permissionGroupId },
+        query: { search: search || undefined, limit: GROUP_MEMBERS_PAGE_SIZE, cursor: pageParam },
         signal,
-      })
-      return data.members ?? []
-    },
-    enabled: Boolean(organizationId) && Boolean(permissionGroupId),
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    select: selectGroupMembers,
+    enabled: Boolean(organizationId) && Boolean(permissionGroupId) && enabled,
     staleTime: PERMISSION_GROUP_MEMBERS_STALE_TIME,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === organizationId &&
+      previousQuery.queryKey[3] === permissionGroupId
+        ? previous
+        : undefined,
   })
 }
 

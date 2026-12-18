@@ -13,6 +13,7 @@ import {
 } from '@/lib/billing/organizations/membership'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
+import { isLiveInvitation } from '@/lib/invitations/expiry'
 import {
   cancelPendingInvitation,
   createPendingInvitation,
@@ -146,7 +147,11 @@ export async function createOrganizationInvitation({
           email: normalizedEmail,
         })
       }
-      if (await findPendingOrganizationInvitation(tx, organizationId, normalizedEmail)) {
+      if (
+        isLiveInvitation(
+          await findPendingOrganizationInvitation(tx, organizationId, normalizedEmail)
+        )
+      ) {
         throw new WorkspaceInvitationError({
           message: `${normalizedEmail} already has a pending invitation. Resend it from Members.`,
           status: 409,

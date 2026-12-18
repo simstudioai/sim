@@ -533,7 +533,10 @@ describe('createWorkspaceInvitation', () => {
         }
       }
     )
-    mockFindPendingOrganizationInvitation.mockResolvedValueOnce({ id: 'inv-existing' })
+    mockFindPendingOrganizationInvitation.mockResolvedValueOnce({
+      id: 'inv-existing',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
 
     await createWorkspaceInvitation({
       context,

@@ -105,13 +105,8 @@ export function SettingsSidebar({
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const forkingAvailable = useForkingAvailable(workspaceId)
-  const { workspacePermissions, userPermissions } = useWorkspacePermissionsContext()
-  // The server-seeded viewer permission, read directly: the derived admin flag waits on the client
-  // session. Offline mode still withdraws admin; without the viewer field, fall back to the flag.
-  const viewerPermission = workspacePermissions?.viewer?.permissionType
-  const canAdminWorkspace = viewerPermission
-    ? viewerPermission === 'admin' && !userPermissions.isOfflineMode
-    : userPermissions.canAdmin
+  const { userPermissions } = useWorkspacePermissionsContext()
+  const canAdminWorkspace = userPermissions.canAdmin
 
   const userId = session?.user?.id
 

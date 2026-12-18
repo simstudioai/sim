@@ -167,7 +167,7 @@ import { prepareForkSyncDeployments } from '@/ee/workspace-forking/lib/promote/p
 import { promoteFork } from '@/ee/workspace-forking/lib/promote/promote'
 import type { ForkPromotePlan } from '@/ee/workspace-forking/lib/promote/promote-plan'
 
-const mockGetUsersWithPermissions = permissionsMockFns.mockGetUsersWithPermissions
+const mockFilterWorkspaceMemberUserIds = permissionsMockFns.mockFilterWorkspaceMemberUserIds
 
 workflowsPersistenceUtilsMockFns.mockUndeployWorkflow.mockResolvedValue({ success: true })
 
@@ -249,7 +249,7 @@ beforeEach(() => {
   resetDbChainMock()
   queueTableRows(workspace, [{ name: 'Target' }])
   queueTableRows(workspace, [{ archivedAt: null, forkSyncNewWorkflowsExcluded: false }])
-  mockGetUsersWithPermissions.mockResolvedValue([])
+  mockFilterWorkspaceMemberUserIds.mockResolvedValue(new Set())
   mockLoadSourceDeployedStates.mockResolvedValue({
     deployedWorkflows: [],
     sourceStates: new Map(),

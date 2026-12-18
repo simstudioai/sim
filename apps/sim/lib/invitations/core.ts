@@ -23,7 +23,7 @@ import {
 } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, lte, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
@@ -574,34 +574,6 @@ export async function getInvitationJoinPreview(
     organizationName: targetOrganizationName,
     workspacesToMove: ownedWorkspaces.map((row) => row.name),
     workspaceIdsToMove: ownedWorkspaces.map((row) => row.id),
-  }
-}
-
-/**
- * Flip any still-pending invitations for the given organization whose
- * `expiresAt` has already passed to `expired`. Best-effort housekeeping
- * — callers can rely on this for display freshness, but seat math also
- * defensively filters by `expiresAt` at query time.
- */
-export async function expireStalePendingInvitationsForOrganization(
-  organizationId: string
-): Promise<void> {
-  try {
-    await db
-      .update(invitation)
-      .set({ status: 'expired', updatedAt: new Date() })
-      .where(
-        and(
-          eq(invitation.organizationId, organizationId),
-          eq(invitation.status, 'pending'),
-          lte(invitation.expiresAt, new Date())
-        )
-      )
-  } catch (error) {
-    logger.error('Failed to expire stale pending invitations for organization', {
-      organizationId,
-      error,
-    })
   }
 }
 

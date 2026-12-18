@@ -41,7 +41,7 @@ import {
   listSkillsForUser,
   type SkillSortBy,
 } from '@/lib/workflows/skills/operations'
-import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { findWorkspaceMembers } from '@/lib/workspaces/permissions/utils'
 import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
 import { listOrganizationWorkspaceNamesForUser } from '@/lib/workspaces/utils'
 
@@ -182,13 +182,10 @@ async function resolveSkillEditorTarget(
     { id: context.skill.id, workspaceId: context.workspaceId },
     { includeInheritedAdmins: true }
   )
-  const workspaceMembers = await getUsersWithPermissions(context.workspaceId)
-  const member =
-    target.kind === 'user_id'
-      ? workspaceMembers.find(({ userId }) => userId === target.userId)
-      : workspaceMembers.find(
-          ({ email }) => email.toLowerCase() === target.email.trim().toLowerCase()
-        )
+  const [member] = await findWorkspaceMembers(
+    context.workspaceId,
+    target.kind === 'user_id' ? { userIds: [target.userId] } : { email: target.email }
+  )
   if (!member) {
     throw new OrchestrationError('validation', 'User is not a member of this workspace')
   }

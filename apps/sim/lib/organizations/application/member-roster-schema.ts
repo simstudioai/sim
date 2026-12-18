@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
 
 export const rosterWorkspaceAccessSchema = z.object({
   workspaceId: z.string(),
@@ -58,6 +59,18 @@ export const organizationRosterSchema = z.object({
       team: z.object({ ownerId: z.string(), billedAccountUserId: z.string() }).optional(),
     })
   ),
+  /**
+   * The caller's own standing, which a paged roster may not list on the page they read.
+   * `isRoleDirectoryManaged` is read for owners and admins only, like the members' own.
+   */
+  viewer: z
+    .object({
+      role: organizationRoleSchema,
+      isRoleDirectoryManaged: z.boolean().optional(),
+    })
+    .optional(),
+  /** Every person a paged roster lists for its search, across pages; sent with the first page only. */
+  memberTotal: z.number().int().min(0).optional(),
 })
 
 export type OrganizationRoster = z.infer<typeof organizationRosterSchema>

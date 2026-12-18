@@ -321,15 +321,28 @@ const successResponseSchema = z
   })
   .passthrough()
 
+/**
+ * The organization roster. With `limit` it is one email-ordered page of people, resumed with
+ * `cursor`; invitations, workspaces and `memberTotal` come on the first page. Without `limit`, the
+ * whole roster, as callers that predate paging read it.
+ */
 export const getOrganizationRosterContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/roster',
   params: organizationParamsSchema,
+  query: z.object({
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    /** Unbounded like other keyset cursors: it carries the last email on the page. */
+    cursor: z.string().min(1).optional(),
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
+  }),
   response: {
     mode: 'json',
     schema: z.object({
       success: z.boolean(),
       data: organizationRosterSchema,
+      /** The next page, or null on the last one. Absent on an unpaged read. */
+      nextCursor: z.string().nullable().optional(),
     }),
   },
 })
