@@ -217,6 +217,9 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- if and .Values.externalDatabase.enabled .Values.externalDatabase.existingSecret.urlKey (not $useExistingExternalDbSecret) }}
 {{- fail "externalDatabase.existingSecret.urlKey is set but externalDatabase.existingSecret.enabled is false, so the URL would not be used. Set externalDatabase.existingSecret.enabled=true and .name to the Secret holding it." }}
 {{- end }}
+{{- if and .Values.externalDatabase.enabled $useExistingExternalDbSecret $useExternalSecrets .Values.externalSecrets.remoteRefs.externalDatabase.url }}
+{{- fail "externalSecrets.remoteRefs.externalDatabase.url and externalDatabase.existingSecret are both set, but the app reads the database URL from only one. Keep the URL in your existing Secret (externalDatabase.existingSecret.urlKey) or unset externalDatabase.existingSecret.enabled to have External Secrets sync it." }}
+{{- end }}
 {{- /* Under ESO the database password Secret exists only when its remoteRef is mapped. */ -}}
 {{- if and $useExternalSecrets .Values.postgresql.enabled (not $useExistingPostgresSecret) (not .Values.externalSecrets.remoteRefs.postgresql.password) }}
 {{- fail "externalSecrets.enabled=true with the bundled PostgreSQL, but externalSecrets.remoteRefs.postgresql.password is empty: nothing would create the PostgreSQL password Secret the pods read. Set externalSecrets.remoteRefs.postgresql.password to the password's path in your secret store, or use postgresql.auth.existingSecret." }}

@@ -1228,7 +1228,7 @@ tests:
       cron.enabled: false
     asserts:
       - matchRegexRaw:
-          pattern: "WARNING: background jobs are off \\(cron.enabled=false\\)"
+          pattern: "WARNING: background jobs are off \\(no cron scheduler is deployed\\)"
 
   - it: renders the sandbox objects with background jobs off
     template: sandbox-kubernetes.yaml

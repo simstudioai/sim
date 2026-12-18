@@ -77,7 +77,8 @@ app:
   env:
     # Public origin, e.g. https://sim.example.com. Auth and realtime use it too. When empty it is
     # derived from ingress.app.host (https with ingress.tls.enabled, else http) while the ingress is
-    # enabled, and is http://localhost:3000 otherwise. Set it when TLS terminates in front of the
+    # enabled, and is http://localhost:3000 otherwise. With app.secrets.existingSecret the chart
+    # applies neither: put NEXT_PUBLIC_APP_URL in that Secret (or here). Set it when TLS terminates in front of the
     # ingress (a cloud load balancer), since the chart then cannot tell the scheme.
     NEXT_PUBLIC_APP_URL: ""
     INTERNAL_API_BASE_URL: ""  # Optional server-side internal base URL for /api self-calls (include http:// or https://); falls back to NEXT_PUBLIC_APP_URL when empty

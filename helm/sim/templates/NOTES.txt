@@ -128,9 +128,9 @@ networkPolicy.egress.
    * Docs:                  https://docs.sim.ai
    * Issues:                https://github.com/simstudioai/sim/issues
 {{- if .Values.sandbox.kubernetes.enabled }}
-{{- if not .Values.cron.enabled }}
+{{- if not (and .Values.app.enabled .Values.cron.enabled) }}
 
-WARNING: background jobs are off (cron.enabled=false), so idle session sandbox
+WARNING: background jobs are off (no cron scheduler is deployed), so idle session sandbox
 pods run to their 24-hour cap and hold quota unless something else calls
 /api/cron/cleanup-session-sandboxes. Turn on cron.enabled.
 {{- end }}

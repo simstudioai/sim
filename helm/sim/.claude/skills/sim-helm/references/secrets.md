@@ -42,7 +42,6 @@ kubectl create secret generic sim-app-secrets --namespace sim \
   --from-literal=BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET \
   --from-literal=ENCRYPTION_KEY=$ENCRYPTION_KEY \
   --from-literal=INTERNAL_API_SECRET=$INTERNAL_API_SECRET \
-  --from-literal=API_ENCRYPTION_KEY=$API_ENCRYPTION_KEY \
   --from-literal=CRON_SECRET=$CRON_SECRET \
   --from-literal=API_ENCRYPTION_KEY=$API_ENCRYPTION_KEY
 

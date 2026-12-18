@@ -103,11 +103,11 @@ These modes are **mutually exclusive** for the app Secret. ESO takes precedence 
 | `INTERNAL_API_SECRET` | `openssl rand -hex 32` | Service-to-service auth (app ↔ realtime) |
 | `CRON_SECRET` | `openssl rand -hex 32` | Required iff `cron.enabled=true` (default true) |
 
-Also needed with the chart-bundled Postgres:
+Also needed with the chart-bundled Postgres, unless `postgresql.auth.existingSecret` or External Secrets supplies its password:
 
 | Key | Generate with | Notes |
 |---|---|---|
-| `postgresql.auth.password` | `openssl rand -base64 24 \| tr -d '/+='` | Only if using chart-bundled Postgres. Must match `^[a-zA-Z0-9._-]+$` for DATABASE_URL compatibility. |
+| `postgresql.auth.password` | `openssl rand -base64 24 \| tr -d '/+='` | Inline only. Must match `^[a-zA-Z0-9._-]+$` for DATABASE_URL compatibility. |
 
 See `references/secrets.md` for storage patterns and rotation guidance.
 

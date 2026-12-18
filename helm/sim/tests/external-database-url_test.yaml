@@ -121,3 +121,13 @@ tests:
       - equal:
           path: spec.data[0].remoteRef.key
           value: "2024"
+
+  # The app reads the URL from the pre-created Secret, so a synced one would be ignored.
+  - it: fails when an External Secrets URL is mapped alongside an existing database Secret
+    template: deployment-realtime.yaml
+    set:
+      <<: *eso
+      externalDatabase.existingSecret.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "externalSecrets.remoteRefs.externalDatabase.url and externalDatabase.existingSecret are both set"
