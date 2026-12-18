@@ -34,6 +34,7 @@ import { encryptSecret } from '@/lib/core/security/encryption'
 import { CREDENTIAL_GROUP_DELEGATION_AUDIENCE } from '@/lib/credential-groups/application/authorization'
 import { getAskerAccountConnectionStatus } from '@/lib/credential-groups/application/connection-requests'
 import { buildOrganizationAccountAccessPolicy } from '@/lib/credential-groups/application/workspace-access-policy'
+import { connectRequestHandle } from '@/lib/credential-groups/connect-request-handle'
 import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
 import { slackMessageHash } from '@/lib/internal/slack/direct-ask'
@@ -415,6 +416,25 @@ describe("Get Asker's Account", () => {
       expect(result).toMatchObject({ status: 'needs_reconnect', credentialId: null })
     } finally {
       await setJira(askerId, 'active')
+    }
+  })
+
+  it('links someone who changed their email since enrolling to their current address', async () => {
+    const current = `renamed-${emailOf(askerId)}`
+    await db.update(user).set({ email: current }).where(eq(user.id, askerId))
+    try {
+      slackShows('UASKER')
+      const result = await askerAccount(runContext(fromSlack('UASKER')))
+      expect(result).toMatchObject({ connected: true, credentialId: jiraCredentialOf[askerId] })
+      const { connectUrl } = result as { connectUrl: string }
+      expect(new URL(connectUrl).searchParams.get('for')).toBe(
+        connectRequestHandle(groupId, current)
+      )
+    } finally {
+      await db
+        .update(user)
+        .set({ email: emailOf(askerId) })
+        .where(eq(user.id, askerId))
     }
   })
 

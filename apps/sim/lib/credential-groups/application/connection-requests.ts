@@ -165,10 +165,15 @@ export const getOrganizationAccountConnectionStatus = defineAuthorizedWorkspaceU
   },
 })
 
+/**
+ * `linkEmail` is who the connect page will accept; it defaults to the looked-up address and differs
+ * only for someone who changed their Sim email after enrolling, since the page checks the current one.
+ */
 async function connectionStatusFor(
   context: OrganizationAccountsWorkspaceContext,
   options: { id: string }[],
-  input: OrganizationAccountConnectionInput
+  input: OrganizationAccountConnectionInput,
+  linkEmail = input.email
 ): Promise<OrganizationAccountConnectionStatusResult> {
   const { status, credentialId } = await loadOrganizationAccountConnectionStatus({
     organizationId: context.organizationId,
@@ -181,7 +186,7 @@ async function connectionStatusFor(
     status,
     connected: status === 'connected',
     credentialId,
-    connectUrl: personConnectUrl(context, input.email, input),
+    connectUrl: personConnectUrl(context, linkEmail, input),
   }
 }
 
@@ -218,7 +223,7 @@ async function requireAskerEnrollment(
   return own
 }
 
-/** A verified address to send someone with no enrollment yet to connect with. */
+/** The address the connect page checks a link against: the person's current verified email. */
 async function requireVerifiedEmail(userId: string): Promise<string> {
   const [row] = await db
     .select({ email: user.email })
@@ -258,9 +263,9 @@ export const getAskerAccountConnectionStatus = defineAuthorizedWorkspaceUseCase(
       context.credentialGroupId,
       input.askerUserId
     )
-    if (enrollment)
-      return connectionStatusFor(context, options, { ...input, email: enrollment.email })
     const email = await requireVerifiedEmail(input.askerUserId)
+    if (enrollment)
+      return connectionStatusFor(context, options, { ...input, email: enrollment.email }, email)
     return {
       status: 'not_connected' as const,
       connected: false,
