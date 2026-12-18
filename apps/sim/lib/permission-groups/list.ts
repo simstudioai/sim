@@ -146,6 +146,8 @@ export async function listPermissionGroupWorkspaceRecords(
     search?: string
     /** Leave out archived workspaces, as the workspace picker does. */
     liveOnly?: boolean
+    /** Only these workspaces, to label ids a caller already holds without listing the rest. */
+    ids?: string[]
   } = {}
 ) {
   const sortBy = options.sortBy ?? 'name'
@@ -159,6 +161,7 @@ export async function listPermissionGroupWorkspaceRecords(
       and(
         eq(workspace.organizationId, organizationId),
         options.liveOnly ? isNull(workspace.archivedAt) : undefined,
+        options.ids ? inArray(workspace.id, options.ids) : undefined,
         searchFilter(workspace.name, options.search),
         resumeKeyset(keys, options.cursorKeys, order)
       )

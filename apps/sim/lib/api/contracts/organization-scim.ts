@@ -92,6 +92,11 @@ const groupMappingSchema = z.object({
   targetKind: z.enum(['permission_group', 'workspace', 'org_role']),
   permissionGroupId: z.string().nullable(),
   workspaceId: z.string().nullable(),
+  /**
+   * The mapped workspace's name, so a page labels it without listing the organization's
+   * workspaces. Sent by the mapping list only; optional while older instances serve the API.
+   */
+  workspaceName: z.string().nullable().optional(),
   permissionType: z.enum(['admin', 'write', 'read']).nullable(),
   role: z.string().nullable(),
   /** Optional while older application instances still serve the settings API. */
