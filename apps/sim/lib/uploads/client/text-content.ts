@@ -73,11 +73,29 @@ export const TEXT_SAMPLE_BYTES = 8192
  * order mark. Text in a legacy encoding counts, since {@link readFileText} shows it legibly; UTF-16
  * without a mark does not, since it cannot be decoded for display.
  */
-export function isTextSample(sample: Uint8Array): boolean {
+function isTextSample(sample: Uint8Array): boolean {
   if ((sample[0] === 0xff && sample[1] === 0xfe) || (sample[0] === 0xfe && sample[1] === 0xff)) {
     return true
   }
   return !sample.includes(0)
+}
+
+/** What a file's first bytes show it to be, for a file of no type the viewer knows. */
+export type FileSampleKind = 'text' | 'zip' | 'binary'
+
+/** A zip archive starts with a local file header, or with the end record when it is empty. */
+function isZipSample(sample: Uint8Array): boolean {
+  return (
+    sample[0] === 0x50 &&
+    sample[1] === 0x4b &&
+    ((sample[2] === 0x03 && sample[3] === 0x04) || (sample[2] === 0x05 && sample[3] === 0x06))
+  )
+}
+
+/** Tells a zip archive, such as a `.plugin` or `.skill` bundle, from text and other binary data. */
+export function sampleKind(sample: Uint8Array): FileSampleKind {
+  if (isZipSample(sample)) return 'zip'
+  return isTextSample(sample) ? 'text' : 'binary'
 }
 
 /** Reads at most `limit` bytes from the start of a response body and cancels the rest. */
