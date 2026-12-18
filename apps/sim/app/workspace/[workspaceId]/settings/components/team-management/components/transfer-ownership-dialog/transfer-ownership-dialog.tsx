@@ -151,7 +151,7 @@ export function TransferOwnershipDialog({
               <Skeleton className='h-10 w-full' />
             </div>
           </div>
-        ) : everyone.isError && !everyone.isFetchNextPageError ? (
+        ) : everyone.isLoadingError ? (
           <SettingsQueryErrorState
             error={everyone.error}
             fallback='Could not load members'

@@ -182,10 +182,17 @@ async function resolveSkillEditorTarget(
     { id: context.skill.id, workspaceId: context.workspaceId },
     { includeInheritedAdmins: true }
   )
-  const [member] = await findWorkspaceMembers(
+  const matches = await findWorkspaceMembers(
     context.workspaceId,
     target.kind === 'user_id' ? { userIds: [target.userId] } : { email: target.email }
   )
+  if (matches.length > 1) {
+    throw new OrchestrationError(
+      'validation',
+      'More than one workspace member uses this email. Choose the person by user ID.'
+    )
+  }
+  const [member] = matches
   if (!member) {
     throw new OrchestrationError('validation', 'User is not a member of this workspace')
   }

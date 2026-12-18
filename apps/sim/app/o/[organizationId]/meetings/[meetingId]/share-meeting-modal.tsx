@@ -142,6 +142,7 @@ export function ShareMeetingModal({
   const tooMany = selected.length > MEETING_SHARE_BATCH_MAX
 
   const close = () => {
+    setSearch('')
     setSelectedPeople([])
     share.reset()
     onClose()
