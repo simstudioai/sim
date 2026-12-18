@@ -74,6 +74,13 @@ async function loadWorkflows(principal: SelectorPrincipal, workspaceId: string) 
   return workflows
 }
 
+/** A signed-in member, or Mothership acting for one; API keys have no organization account pickers. */
+function readsOrganizationAccounts(
+  principal: SelectorPrincipal
+): principal is Extract<SelectorPrincipal, { kind: 'session' | 'delegated' }> {
+  return principal.kind === 'session' || principal.kind === 'delegated'
+}
+
 export const internalSelectorAttachments = {
   'knowledge.documents': {
     destination: 'fixed',
@@ -231,10 +238,14 @@ export const internalSelectorAttachments = {
   'workspace.credentialGroupProviders': {
     destination: 'fixed',
     async execute(args: ExecuteServerSelectorArgs) {
-      if (args.principal.kind !== 'session') throw new SelectorContextUnavailableError()
-      if (!args.workspaceId) throw new SelectorContextUnavailableError()
+      if (!readsOrganizationAccounts(args.principal) || !args.workspaceId)
+        throw new SelectorContextUnavailableError()
       const result = await getWorkspaceOrganizationAccounts.execute({
-        principal: args.principal,
+        principal: nestedSelectorPrincipal(
+          args.principal,
+          args.workspaceId,
+          getWorkspaceOrganizationAccounts
+        ),
         input: { workspaceId: args.workspaceId },
       })
       if (!result.allowed) throw new SelectorOptionsUnavailableError()
@@ -249,10 +260,14 @@ export const internalSelectorAttachments = {
   'workspace.organizationMcpProviders': {
     destination: 'fixed',
     async execute(args: ExecuteServerSelectorArgs) {
-      if (args.principal.kind !== 'session') throw new SelectorContextUnavailableError()
-      if (!args.workspaceId) throw new SelectorContextUnavailableError()
+      if (!readsOrganizationAccounts(args.principal) || !args.workspaceId)
+        throw new SelectorContextUnavailableError()
       const result = await getWorkspaceOrganizationAccounts.execute({
-        principal: args.principal,
+        principal: nestedSelectorPrincipal(
+          args.principal,
+          args.workspaceId,
+          getWorkspaceOrganizationAccounts
+        ),
         input: { workspaceId: args.workspaceId },
       })
       if (!result.allowed) throw new SelectorOptionsUnavailableError()

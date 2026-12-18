@@ -30,6 +30,7 @@ import { createExecutionContext } from '@sim/testing/factories'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { CREDENTIAL_GROUP_DELEGATION_AUDIENCE } from '@/lib/credential-groups/application/authorization'
 import { getAskerAccountConnectionStatus } from '@/lib/credential-groups/application/connection-requests'
@@ -38,6 +39,10 @@ import { connectRequestHandle } from '@/lib/credential-groups/connect-request-ha
 import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
 import { slackMessageHash } from '@/lib/internal/slack/direct-ask'
+import { SELECTOR_DELEGATION_AUDIENCE } from '@/lib/selectors/application/operations'
+import { SelectorOptionsUnavailableError } from '@/lib/selectors/server/errors'
+import { internalSelectorAttachments } from '@/lib/selectors/server/internal'
+import { createSelectorProtectedValues } from '@/lib/selectors/server/protected-values'
 import { CredentialBlockHandler } from '@/executor/handlers/credential/handler'
 import type { ExecutionContext, ExecutorDelegationOrigin, SlackAsk } from '@/executor/types'
 import type { SerializedBlock } from '@/serializer/types'
@@ -450,5 +455,50 @@ describe("Get Asker's Account", () => {
     await expect(askerAccount(runContext(origin, run))).rejects.toThrow(
       'Connected account groups → Access'
     )
+  })
+})
+
+/** Which integrations Mothership may pick for a workspace, read as the member it acts for. */
+describe('the integration picker Mothership reads', () => {
+  const asMothership = async (userId: string, inWorkspaceId = workspaceId) => {
+    const principal = {
+      kind: 'delegated' as const,
+      serviceId: 'copilot' as const,
+      workspaceId: inWorkspaceId,
+      subjectUserId: userId,
+      delegationId: generateId(),
+      audience: SELECTOR_DELEGATION_AUDIENCE,
+      issuedAt: new Date(Date.now() - 1000),
+      expiresAt: new Date(Date.now() + 60_000),
+    }
+    markCopilotWorkspaceInvocation(principal)
+    return internalSelectorAttachments['workspace.credentialGroupProviders'].execute({
+      selectorKey: 'workspace.credentialGroupProviders',
+      context: {},
+      request: { kind: 'list' },
+      scope: { kind: 'workspace', workspaceId: inWorkspaceId },
+      workspaceId: inWorkspaceId,
+      principal,
+      requesterUserId: userId,
+      references: new Map(),
+      protectedValues: createSelectorProtectedValues(),
+    })
+  }
+
+  it('lists the integrations an allowed workspace may use', async () => {
+    const result = await asMothership(ownerId)
+    expect(result).toMatchObject({ kind: 'list' })
+    const ids = 'items' in result ? result.items.map(({ id }) => id).sort() : []
+    expect(ids).toEqual([JIRA, getCredentialGroupProviderId('slack')].sort())
+  })
+
+  it('says a workspace the Access tab leaves out has none', async () => {
+    await expect(asMothership(ownerId, outsideWorkspaceId)).rejects.toBeInstanceOf(
+      SelectorOptionsUnavailableError
+    )
+  })
+
+  it('refuses Mothership acting for someone with no access to the workspace', async () => {
+    await expect(asMothership(askerId)).rejects.toThrow('Insufficient workspace permissions')
   })
 })
