@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  */
 export function useConnectionAttempts() {
   const pending = useRef<AbortController | null>(null)
-  const leftToFinish = useRef(new Set<AbortController>())
+  const leftToFinish = useRef<AbortController[]>([])
   /** The newest attempt, from when its window looks closed until its result arrives. */
   const [closedAttempt, setClosedAttempt] = useState<AbortController | null>(null)
 
@@ -20,11 +20,11 @@ export function useConnectionAttempts() {
     setClosedAttempt(null)
     const onWindowClosedChange = (isClosed: boolean) => {
       if (isClosed) {
-        leftToFinish.current.add(controller)
+        leftToFinish.current.push(controller)
         pending.current = null
         setClosedAttempt(controller)
       } else {
-        leftToFinish.current.delete(controller)
+        leftToFinish.current = leftToFinish.current.filter((attempt) => attempt !== controller)
         setClosedAttempt((current) => (current === controller ? null : current))
       }
     }
