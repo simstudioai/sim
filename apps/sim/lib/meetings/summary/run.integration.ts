@@ -67,7 +67,7 @@ const trigger = vi.hoisted(() => ({
       }
     | undefined,
 }))
-const { model, dispatch, listRuns, outbox, flags, usage, detached } = vi.hoisted(() => {
+const { model, dispatch, listRuns, outbox, flags, usage, detached, startWait } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
   return {
@@ -78,6 +78,8 @@ const { model, dispatch, listRuns, outbox, flags, usage, detached } = vi.hoisted
     flags: { included: false as boolean | null, triggerDev: true },
     usage: vi.fn(),
     detached: [] as Promise<void>[],
+    /** Holds a start's wait until the test has read what Stop stored. */
+    startWait: { held: Promise.resolve(), release: () => {} },
   }
 })
 
@@ -85,6 +87,7 @@ const { model, dispatch, listRuns, outbox, flags, usage, detached } = vi.hoisted
 vi.mock('@sim/utils/helpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sim/utils/helpers')>()),
   sleep: async (ms: number) => {
+    await startWait.held
     await db
       .update(outboxEvent)
       .set({ availableAt: sql`${outboxEvent.availableAt} - make_interval(secs => ${ms / 1000})` })
@@ -322,10 +325,12 @@ beforeEach(async () => {
   flags.included = false
   flags.triggerDev = true
   usage.mockReset().mockResolvedValue({ isExceeded: false })
+  startWait.held = Promise.resolve()
 })
 
 afterEach(async () => {
   /** A start left running would outlive the rows it reads. */
+  startWait.release()
   await startsFinished()
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT))
   await removeFixtures()
@@ -1223,11 +1228,15 @@ describe('starting a summary', () => {
   it('gives notes typed right before Stop time to save before it starts', async () => {
     const id = await start()
     await append(id, lines(14))
+    startWait.held = new Promise((resolve) => {
+      startWait.release = resolve
+    })
     const stoppedAt = Date.now()
     await stop(id)
     const [request] = await requests(id)
     expect(request.availableAt.getTime() - stoppedAt).toBeGreaterThan(5_000)
     expect(await deliver(request.id)).toBe('pending')
+    startWait.release()
     await startsFinished()
     expect(dispatch).toHaveBeenCalledTimes(1)
   })

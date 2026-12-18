@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { db } from '@sim/db'
 import { document, embedding, knowledgeConnector, knowledgeConnectorSyncLog } from '@sim/db/schema'
 import { toNumberOrNull } from '@sim/utils/coerce'
 import { generateId } from '@sim/utils/id'
 import { toArray, toRecord } from '@sim/utils/object'
+import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -98,26 +100,35 @@ describe('durable source and member cycles in PostgreSQL', () => {
       await db.delete(document).where(eq(document.connectorId, connectorId))
       await db.delete(knowledgeConnector).where(eq(knowledgeConnector.id, connectorId))
     })
-    const row = (id: string) => ({
-      id,
-      knowledgeBaseId: ids.knowledgeBaseId,
-      connectorId,
-      externalId: id,
-      filename: id,
-      fileUrl: '',
-      fileSize: 0,
-      mimeType: 'text/plain',
-      processingStatus: 'completed',
-      contentHash: `hash-${id}`,
-      acl,
-      aclVerifiedAt: startedAt,
-    })
+    /**
+     * Places the connector's documents in the middle of the other documents' ids (`-` sorts below
+     * every hex digit) whatever its random id is, so a walk through the primary key that reads the
+     * documents before them fails the bound on every run rather than only when the id sorts high.
+     */
+    const MID_ID_SPACE = '8-'
+    const row = (key: string) => {
+      const id = `${MID_ID_SPACE}${key}`
+      return {
+        id,
+        knowledgeBaseId: ids.knowledgeBaseId,
+        connectorId,
+        externalId: id,
+        filename: id,
+        fileUrl: '',
+        fileSize: 0,
+        mimeType: 'text/plain',
+        processingStatus: 'completed',
+        contentHash: `hash-${id}`,
+        acl,
+        aclVerifiedAt: startedAt,
+      }
+    }
     /**
      * Seeds a connector whose listing already completed, so the pass goes straight to
-     * reconciliation. Other documents spread across the id space keep the connector the minority
-     * it is at scale; a connector that is nearly the whole table may be walked through the
-     * primary key instead, one row at a time all the same, reading the other rows between its
-     * own.
+     * reconciliation. As many other documents, with ids spread across the id space, keep the
+     * connector the minority it is at scale. Its documents go in hash order, as ids arrive in
+     * production: inserted in id order, their table order matches the primary key's, and the
+     * planner can take a walk through the primary key as cheap.
      */
     const seed = async (rows: ReturnType<typeof row>[], listedCount: number) => {
       await db.execute(sql`
@@ -141,8 +152,12 @@ describe('durable source and member cycles in PostgreSQL', () => {
         syncLockToken: runId,
         listingCheckpoint: checkpoint,
       })
-      for (let offset = 0; offset < rows.length; offset += 1_000)
-        await db.insert(document).values(rows.slice(offset, offset + 1_000))
+      const hashOrder = rows
+        .map((item) => ({ item, hash: createHash('md5').update(item.id).digest('hex') }))
+        .sort((a, b) => compareStrings(a.hash, b.hash))
+        .map(({ item }) => item)
+      for (let offset = 0; offset < hashOrder.length; offset += 1_000)
+        await db.insert(document).values(hashOrder.slice(offset, offset + 1_000))
       await db.execute(sql`ANALYZE document`)
     }
     const isWindowStatement = (query: string) => /^\s*with "document" as materialized/i.test(query)
