@@ -57,7 +57,8 @@ export function useOrganizationMentions(
   const result = useQuery({
     queryKey: organizationMentionKeys.search(organizationId, settled),
     queryFn: ({ signal }) => fetchOrganizationMentions(organizationId, settled, signal),
-    enabled: active,
+    // A search that has not settled yet still reads as empty; that is not a request for everything.
+    enabled: active && (settled !== '' || typed === ''),
     staleTime: ORGANIZATION_MENTIONS_STALE_TIME,
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2] === organizationId ? previous : undefined,

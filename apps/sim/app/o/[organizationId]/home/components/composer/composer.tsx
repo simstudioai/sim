@@ -161,10 +161,8 @@ export function Composer({
     getValue: () => editor.getPlainValue(),
     onChange: (text) => editor.setValue(text),
   })
-  // Enter is already held here; Send must be too, or the `/skill` goes out as plain text.
-  const skillResolving = editor.skillsLoading && editor.slashQuery !== null
   const canSubmit =
-    !skillResolving &&
+    !editor.skillsResolving &&
     !files.attachedFiles.some((file) => file.uploading) &&
     (value.trim().length > 0 ||
       files.attachedFiles.some((file) => file.key) ||

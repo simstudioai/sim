@@ -22,7 +22,10 @@ import {
   type PlusMenuHandle,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
 import type { SkillsMenuHandle } from '@/app/workspace/[workspaceId]/home/components/user-input/components/skills-menu-dropdown/skills-menu-dropdown'
-import { useSkillAutoMention } from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-skill-auto-mention'
+import {
+  hasTypedSkillTrigger,
+  useSkillAutoMention,
+} from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-skill-auto-mention'
 import { computeMentionRanges } from '@/app/workspace/[workspaceId]/home/components/user-message-content/utils'
 import type {
   ChatMessageContext,
@@ -125,6 +128,14 @@ export interface PromptEditorKeyPolicy {
   onNavigateHistory?: (direction: -1 | 1) => boolean
 }
 
+/**
+ * Whether sending now could drop a skill: the skills are loading and the text holds a typed
+ * `/name`, or the slash menu is open, that they may yet chip.
+ */
+function isResolvingSkill(skillsLoading: boolean, text: string, slashMenuOpen: boolean): boolean {
+  return skillsLoading && (slashMenuOpen || hasTypedSkillTrigger(text))
+}
+
 export interface UsePromptEditorProps {
   /** Whether this surface accepts workspace context, skills and attachments. */
   contextsEnabled?: boolean
@@ -143,7 +154,7 @@ export interface UsePromptEditorProps {
    */
   initialContexts?: ChatContext[]
   availableSkills?: SkillOption[]
-  /** `availableSkills` is still loading, so `/name` + Enter waits rather than sending the text. */
+  /** `availableSkills` is still loading, so a `/name` waits rather than going out as text. */
   availableSkillsLoading?: boolean
   /**
    * Notified when a context is added through an interactive path — a mention
@@ -187,17 +198,22 @@ export function usePromptEditor({
   initialValue = '',
   initialContexts,
   availableSkills,
-  availableSkillsLoading: skillsLoading = false,
+  availableSkillsLoading = false,
   onContextAdd,
   onPasteFiles,
 }: UsePromptEditorProps) {
   const contextsEnabledRef = useRef(contextsEnabled)
   contextsEnabledRef.current = contextsEnabled
-  const { data: queriedSkills = [], isPlaceholderData: skillsAreStale } = useSkills(
-    contextsEnabled ? workspaceId : ''
-  )
+  const {
+    data: queriedSkills = [],
+    isPlaceholderData: skillsAreStale,
+    isLoading: queriedSkillsLoading,
+  } = useSkills(contextsEnabled ? workspaceId : '')
   const skills: SkillOption[] =
     availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
+  const skillsLoading = availableSkills ? availableSkillsLoading : queriedSkillsLoading
+  const skillsLoadingRef = useRef(skillsLoading)
+  skillsLoadingRef.current = skillsLoading
   const { data: allMcpServers = [] } = useMcpToolServers(
     contextsEnabled && !organizationId ? workspaceId : ''
   )
@@ -1072,6 +1088,15 @@ export function usePromptEditor({
         policy?.onSubmit
       ) {
         e.preventDefault()
+        if (
+          isResolvingSkill(
+            skillsLoadingRef.current,
+            valueRef.current,
+            slashRangeRef.current !== null
+          )
+        ) {
+          return
+        }
         policy.onSubmit()
         return
       }
@@ -1478,6 +1503,8 @@ export function usePromptEditor({
     openResourceMenu,
     /** The editor's textarea element — focus management, caret restore. */
     textareaRef,
+    /** Send waits while a `/name` may yet become a skill chip. */
+    skillsResolving: isResolvingSkill(skillsLoading, value, slashQuery !== null),
 
     /** @internal Wiring consumed by the {@link PromptEditor} view. */
     workspaceId,

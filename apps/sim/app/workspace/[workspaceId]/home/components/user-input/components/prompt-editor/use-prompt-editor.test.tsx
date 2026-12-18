@@ -7,7 +7,11 @@ import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/hooks/queries/skills', () => ({ useSkills: () => ({ data: [] }) }))
+const workspaceSkills = vi.hoisted(() => ({
+  current: { data: [] as { id: string; name: string }[], isLoading: false },
+}))
+
+vi.mock('@/hooks/queries/skills', () => ({ useSkills: () => workspaceSkills.current }))
 vi.mock('@/hooks/queries/mcp', () => ({ useMcpToolServers: () => ({ data: [] }) }))
 vi.mock('@/blocks/integration-matcher', () => integrationMatcherMock)
 
@@ -588,6 +592,55 @@ it('re-chipifies a seeded draft once organization skills finish loading after th
     ])
   } finally {
     act(() => root.unmount())
+  }
+})
+
+it('holds Enter on a seeded skill while the workspace skills load, then chips and sends it', () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  workspaceSkills.current = { data: [], isLoading: true }
+  const onSubmit = vi.fn()
+  let latest: ReturnType<typeof usePromptEditor> | undefined
+  function Editor() {
+    const editor = usePromptEditor({ workspaceId: 'ws-1' })
+    latest = editor
+    return (
+      <textarea
+        ref={editor.textareaRef}
+        value={editor.value}
+        onChange={editor.handleInputChange}
+        onKeyDown={(event) => editor.handleKeyDown(event, { onSubmit })}
+      />
+    )
+  }
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const enter = () =>
+    act(() => {
+      container
+        .querySelector('textarea')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+  try {
+    act(() => root.render(<Editor />))
+    act(() => latest?.setValue('/review the draft', { seed: true }))
+    expect(latest?.skillsResolving).toBe(true)
+    enter()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    workspaceSkills.current = { data: [{ id: 'review', name: 'review' }], isLoading: false }
+    act(() => root.render(<Editor />))
+    expect(latest?.skillsResolving).toBe(false)
+    expect(latest?.getActiveContexts()).toEqual([
+      { kind: 'skill', skillId: 'review', label: 'review' },
+    ])
+    enter()
+    expect(onSubmit).toHaveBeenCalledOnce()
+  } finally {
+    workspaceSkills.current = { data: [], isLoading: false }
+    act(() => root.unmount())
+    container.remove()
   }
 })
 
