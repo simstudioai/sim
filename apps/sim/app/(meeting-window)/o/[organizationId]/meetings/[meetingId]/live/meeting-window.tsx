@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useState } from 'react'
+import { memo, type ReactNode, useEffect, useState } from 'react'
 import type { DesktopMeetingRecording, SimMeetingWindowApi } from '@sim/desktop-bridge'
 import { Badge, Button, Chip, ChipLink, cn, OverflowText } from '@sim/emcn'
 import { FileText, MessageSquareText, Minus, PanelLeft } from '@sim/emcn/icons'
@@ -39,10 +39,12 @@ interface RecordingControlsProps {
   bridge: SimMeetingWindowApi
   /** The meeting's page in Sim. */
   pageHref: string
+  /** Shown before the controls. */
+  children?: ReactNode
 }
 
 /** How the recording is going, and what can be done about it. */
-function RecordingControls({ recording, bridge, pageHref }: RecordingControlsProps) {
+function RecordingControls({ recording, bridge, pageHref, children }: RecordingControlsProps) {
   const elapsed = useElapsed(recording)
   const { meetings, openMeeting } = bridge
   const { phase } = recording
@@ -58,6 +60,7 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
         <Badge variant={variant} dot className='mr-auto whitespace-nowrap tabular-nums'>
           {label} {formatOffset(elapsed)}
         </Badge>
+        {children}
         {phase === 'recording' ? (
           <Chip onClick={() => void meetings.pause()}>Pause</Chip>
         ) : (
@@ -74,6 +77,7 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
       <Badge variant='gray' className='mr-auto whitespace-nowrap tabular-nums'>
         {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatOffset(elapsed)}`}
       </Badge>
+      {children}
       {recording.resumableUntil && <Chip onClick={() => void resume()}>Resume</Chip>}
       {openMeeting ? (
         <Chip variant='primary' onClick={() => openMeeting()}>
@@ -187,6 +191,11 @@ interface LiveMeetingProps {
   meeting: Meeting
   bridge: SimMeetingWindowApi
   transcribing: boolean
+  canAsk: boolean
+  panel: Panel | null
+  onPanelChange: (panel: Panel | null) => void
+  line: number | null
+  onLineChange: (line: number | null) => void
 }
 
 /** Memoized because a recording's state changes with every line, and little of it matters here. */
@@ -195,36 +204,37 @@ const LiveMeeting = memo(function LiveMeeting({
   meeting,
   bridge,
   transcribing,
+  canAsk,
+  panel,
+  onPanelChange,
+  line,
+  onLineChange,
 }: LiveMeetingProps) {
-  const [panel, setPanel] = useState<Panel | null>(null)
   const [askOpened, setAskOpened] = useState(false)
-  const [line, setLine] = useState<number | null>(null)
-  const { mothershipAvailable, searchAccess } = useOrganizationContext()
-  const canAsk = mothershipAvailable && searchAccess.memberScoped
+  if (panel === 'ask' && !askOpened) setAskOpened(true)
 
   const togglePanel = (next: Panel) => {
-    setPanel(panel === next ? null : next)
-    setLine(null)
-    if (next === 'ask') setAskOpened(true)
+    onPanelChange(panel === next ? null : next)
+    onLineChange(null)
   }
   const showLine = (seq: number) => {
-    setLine(seq)
-    setPanel('transcript')
+    onLineChange(seq)
+    onPanelChange('transcript')
   }
   const beside = '@3xl:w-[400px] @3xl:flex-none @3xl:border-l border-[var(--border)]'
 
   return (
     <>
-      <div className='flex shrink-0 gap-1 px-3 py-2'>
-        <Chip
-          leftIcon={FileText}
-          active={panel === 'transcript'}
-          aria-pressed={panel === 'transcript'}
-          onClick={() => togglePanel('transcript')}
-        >
-          Transcript
-        </Chip>
-        {canAsk && (
+      {canAsk && (
+        <div className='flex shrink-0 gap-1 px-3 py-2'>
+          <Chip
+            leftIcon={FileText}
+            active={panel === 'transcript'}
+            aria-pressed={panel === 'transcript'}
+            onClick={() => togglePanel('transcript')}
+          >
+            Transcript
+          </Chip>
           <Chip
             leftIcon={MessageSquareText}
             active={panel === 'ask'}
@@ -233,8 +243,8 @@ const LiveMeeting = memo(function LiveMeeting({
           >
             Ask
           </Chip>
-        )}
-      </div>
+        </div>
+      )}
       <div className='@container flex min-h-0 flex-1'>
         <div
           className={cn(
@@ -262,7 +272,7 @@ const LiveMeeting = memo(function LiveMeeting({
             transcribing={transcribing}
             visible={panel === 'transcript'}
             line={line}
-            onLineChange={setLine}
+            onLineChange={onLineChange}
           />
         </div>
         {/* Once opened it stays, so reading the transcript loses neither a draft nor an answer. */}
@@ -302,6 +312,23 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
   const refused = isRefused(query.error)
   const meeting = refused ? undefined : query.data
   const pageHref = organizationRoutes(organizationId).meeting(meetingId)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [line, setLine] = useState<number | null>(null)
+  const { mothershipAvailable, searchAccess } = useOrganizationContext()
+  const canAsk = mothershipAvailable && searchAccess.memberScoped
+  const transcriptChip = meeting && !canAsk && (
+    <Chip
+      leftIcon={FileText}
+      active={panel === 'transcript'}
+      aria-pressed={panel === 'transcript'}
+      onClick={() => {
+        setPanel(panel === 'transcript' ? null : 'transcript')
+        setLine(null)
+      }}
+    >
+      Transcript
+    </Chip>
+  )
 
   useEffect(() => {
     const found = getMeetingWindow()
@@ -321,11 +348,17 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
           <WindowButtons bridge={bridge} />
         </div>
         {recording ? (
-          <RecordingControls recording={recording} bridge={bridge} pageHref={pageHref} />
+          <RecordingControls recording={recording} bridge={bridge} pageHref={pageHref}>
+            {transcriptChip}
+          </RecordingControls>
         ) : (
-          meeting && (
-            <div className='flex'>
-              <MeetingStatus status={meeting.status} />
+          meeting &&
+          (meeting.status !== 'ready' || transcriptChip) && (
+            <div className='flex items-center gap-1'>
+              <div className='mr-auto flex'>
+                <MeetingStatus status={meeting.status} />
+              </div>
+              {transcriptChip}
             </div>
           )
         )}
@@ -337,6 +370,11 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
           meeting={meeting}
           bridge={bridge}
           transcribing={recording?.phase === 'recording'}
+          canAsk={canAsk}
+          panel={panel}
+          onPanelChange={setPanel}
+          line={line}
+          onLineChange={setLine}
         />
       ) : refused ? (
         <EmptyState title='You no longer have access to this meeting' />

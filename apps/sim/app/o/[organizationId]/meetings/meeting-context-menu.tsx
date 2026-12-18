@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@sim/emcn'
-import { ArrowUpRight, Duplicate, Trash, Undo } from '@sim/emcn/icons'
+import { ArrowUpRight, Duplicate, Trash } from '@sim/emcn/icons'
 
 interface MeetingContextMenuProps {
   isOpen: boolean
@@ -16,7 +16,6 @@ interface MeetingContextMenuProps {
   /** Each action is present only where it applies to the meeting and the viewer. */
   onOpen?: () => void
   onCopyLink?: () => void
-  onRestore?: () => void
   onDelete?: () => void
 }
 
@@ -27,7 +26,6 @@ export function MeetingContextMenu({
   onClose,
   onOpen,
   onCopyLink,
-  onRestore,
   onDelete,
 }: MeetingContextMenuProps) {
   return (
@@ -56,12 +54,6 @@ export function MeetingContextMenu({
           <DropdownMenuItem onSelect={onCopyLink}>
             <Duplicate />
             Copy link
-          </DropdownMenuItem>
-        )}
-        {onRestore && (
-          <DropdownMenuItem onSelect={onRestore}>
-            <Undo />
-            Restore
           </DropdownMenuItem>
         )}
         {onDelete && (

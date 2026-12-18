@@ -1,7 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { type DesktopMeetingActionResult, MEETING_REFUSALS } from '@sim/desktop-bridge'
+import {
+  type DesktopMeetingActionResult,
+  type DesktopMeetingRecording,
+  MEETING_REFUSALS,
+} from '@sim/desktop-bridge'
 import { ChipConfirmModal, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
@@ -92,8 +96,10 @@ export function useRecordMeeting(organizationId: string) {
  * Goes on recording a meeting this Mac lately stopped; null when it cannot. It must be called
  * straight from a click, as {@link useRecordMeeting}'s `start` must.
  */
-export function useResumeMeeting(meetingId: string): (() => Promise<void>) | null {
-  const recording = useRecording()
+export function useResumeMeeting(
+  meetingId: string,
+  recording: DesktopMeetingRecording | null | undefined
+): (() => Promise<void>) | null {
   const recorder = getMeetingRecorder()
   if (!recorder || recording?.meetingId !== meetingId || recording.resumableUntil === null)
     return null

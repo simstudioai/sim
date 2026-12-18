@@ -150,6 +150,19 @@ describe("a meeting's window", () => {
     expect(transcript()?.dataset.line).toBeUndefined()
   })
 
+  it('opens the transcript from the recording controls when Ask is off', async () => {
+    organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue({
+      mothershipAvailable: false,
+      searchAccess: { memberScoped: true },
+    })
+    await render()
+    expect(button('Ask')).toBeUndefined()
+    await press('Transcript')
+    expect(transcript()).not.toBeNull()
+    await press('Transcript')
+    expect(transcript()).toBeNull()
+  })
+
   it('shows the line an answer cites', async () => {
     await press('Ask')
     await press('Cited line 9')

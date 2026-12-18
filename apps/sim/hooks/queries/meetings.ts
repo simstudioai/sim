@@ -310,6 +310,17 @@ export function useDeleteMeeting(organizationId: string, meetingId: string) {
       requestJson(deleteMeetingContract, { params: { id: organizationId, meetingId } }),
     onSuccess: () => {
       client.removeQueries({ queryKey: meetingKeys.detail(organizationId, meetingId) })
+      client.setQueriesData<MeetingList>(
+        { queryKey: meetingKeys.lists(organizationId) },
+        (list) =>
+          list && {
+            ...list,
+            pages: list.pages.map((page) => ({
+              ...page,
+              meetings: page.meetings.filter((item) => item.id !== meetingId),
+            })),
+          }
+      )
       void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
     },
     onError: () => recheckAccess(client, organizationId, meetingId),

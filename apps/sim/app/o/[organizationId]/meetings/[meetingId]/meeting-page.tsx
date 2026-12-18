@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
+import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
@@ -24,7 +25,10 @@ import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loadin
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { MeetingEvent } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-event'
 import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
-import { meetingParsers } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
+import {
+  MEETING_TABS,
+  meetingParsers,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
@@ -67,11 +71,6 @@ function describeMeeting({
     .join(' · ')
 }
 
-const TABS = [
-  { value: 'summary', label: 'Summary' },
-  { value: 'notes', label: 'My notes' },
-] as const
-
 interface MeetingViewProps {
   organizationId: string
   meeting: Meeting
@@ -94,7 +93,9 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
 
   // Decided once, so that clearing the notes while writing them does not leave them.
   const [firstTab] = useState<'summary' | 'notes'>(() =>
-    meeting.status === 'ready' && !meeting.summary && meeting.notes ? 'notes' : 'summary'
+    isRecording(meeting.status) || (meeting.status === 'ready' && !meeting.summary && meeting.notes)
+      ? 'notes'
+      : 'summary'
   )
   const shownTab = meeting.isOwner ? (tab ?? firstTab) : 'summary'
   const unsummarized = meeting.status === 'ready' && !meeting.summary
@@ -116,8 +117,9 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const closeTranscript = () => void setPanel({ panel: askOpen ? 'ask' : closed, line: null })
   const closeAsk = () => void setPanel({ panel: transcriptOpen ? 'transcript' : closed })
   const bothOpen = askOpen && transcriptOpen
-  const resume = useResumeMeeting(meeting.id)
   const recording = useRecording()
+  const resume = useResumeMeeting(meeting.id, recording)
+  const recorder = getMeetingRecorder()
   const isBeingRecorded = recording?.meetingId === meeting.id && recording.phase !== 'stopped'
   const stopped = !isRecording(meeting.status)
   const description = describeMeeting(meeting)
@@ -173,7 +175,17 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
           </span>
         }
         actions={[
-          ...(meeting.transcriptUnavailable === 'imported'
+          ...(recorder && isBeingRecorded
+            ? [
+                {
+                  id: 'open-recording',
+                  text: 'Open recording',
+                  icon: Mic,
+                  onSelect: () => void recorder.openWindow(),
+                },
+              ]
+            : []),
+          ...(meeting.transcriptUnavailable
             ? []
             : [
                 {
@@ -230,7 +242,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
               <ChipSwitch
                 aria-label='Meeting view'
                 value={shownTab}
-                options={TABS}
+                options={MEETING_TABS}
                 onChange={(next) => void setPanel({ tab: next })}
               />
             </div>

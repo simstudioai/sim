@@ -104,24 +104,37 @@ interface MeetingSummaryProps extends SummaryOfMeetingProps {
   onLineSelect: (line: number) => void
 }
 
-/** A meeting's summary: its owner's to edit once it is ready, and everyone else's to read. */
+/**
+ * A meeting's summary: its owner's to edit once it is ready, or once rewriting it failed, and
+ * everyone else's to read.
+ */
 export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: MeetingSummaryProps) {
   const { organizationId, meeting } = props
   if (!meeting.summary) return <MissingSummary {...props} />
-  if (meeting.isOwner && meeting.status === 'ready' && !isBeingRecorded)
-    return <MeetingDocument {...props} part='summary' onLineSelect={onLineSelect} />
+  const failureNotice = meeting.status === 'failed' && (
+    <SummaryNotice action={meeting.isOwner && <RetrySummary {...props} />}>
+      {meeting.outOfUsage
+        ? `The summary couldn't be updated. ${MEETING_REFUSALS.out_of_usage}`
+        : "The summary couldn't be updated"}
+    </SummaryNotice>
+  )
+  if (
+    meeting.isOwner &&
+    (meeting.status === 'ready' || meeting.status === 'failed') &&
+    !isBeingRecorded
+  )
+    return (
+      <>
+        {failureNotice}
+        <MeetingDocument {...props} part='summary' onLineSelect={onLineSelect} />
+      </>
+    )
   const { gist, body } = meeting.summary
   if (meeting.status === 'ready' && !gist && !body) return <EmptyState title='No summary' />
   return (
     <>
       {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}
-      {meeting.status === 'failed' && (
-        <SummaryNotice action={meeting.isOwner && <RetrySummary {...props} />}>
-          {meeting.outOfUsage
-            ? `The summary couldn't be updated. ${MEETING_REFUSALS.out_of_usage}`
-            : "The summary couldn't be updated"}
-        </SummaryNotice>
-      )}
+      {failureNotice}
       {gist && (
         <p className='break-words text-[var(--text-primary)] text-base leading-relaxed'>{gist}</p>
       )}

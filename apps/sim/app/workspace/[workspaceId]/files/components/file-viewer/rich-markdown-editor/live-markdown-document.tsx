@@ -259,17 +259,15 @@ function LiveSurface({
   const showsSavedCopy = awaitsSharedContent(status, collaboration?.doc)
   return (
     <div className={cn('relative flex flex-1 flex-col', isEditable && 'cursor-text')}>
-      <div className='-mx-4 sticky top-0 z-10 bg-[var(--bg)]'>
+      <div className='sticky top-0 z-10 bg-[var(--bg)]'>
         <CollaborationNotice
           status={status}
           failure={collaboration?.provider?.joinError ?? null}
           keepsChanges={keepsChanges && isEditable}
+          className='border-b-0 px-0'
         />
         {sizeProblem && (
-          <p
-            role='status'
-            className='border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'
-          >
+          <p role='status' className='py-2 text-[var(--text-muted)] text-small'>
             {SIZE_PROBLEMS[sizeProblem]}
           </p>
         )}
