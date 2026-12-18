@@ -153,8 +153,9 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
   /**
    * A kind's apply may need locks the platform ranks ahead of the organization mutation lock,
    * such as a membership request's workspace access locks, and rows it must hold before the
-   * workspace row, such as the approver's and requester's memberships. A request's target and
-   * workspace never change, so the row is read unlocked to choose them.
+   * workspace row, such as the approver's and requester's memberships, which the kind locks after
+   * taking the organization mutation lock itself. A request's target and workspace never change,
+   * so the row is read unlocked to choose them.
    */
   async lock({ input, executor, principal }) {
     if (input.decision.action !== 'apply') return undefined
