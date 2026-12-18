@@ -133,6 +133,8 @@ export function createDesktopExecutorService(
   let executor: DesktopExecutor | null = null
   let doorbell: InboxDoorbell | null = null
   let reconcileTimer: ReturnType<typeof setTimeout> | null = null
+  /** Pulls under way; while any runs, the one that ends last arms the next. */
+  let pullsInFlight = 0
   let registrationTimer: ReturnType<typeof setTimeout> | null = null
   let registering = false
   let registerAgain = false
@@ -218,11 +220,16 @@ export function createDesktopExecutorService(
     return deps.appSession().fetch(url, init)
   }
 
-  /** Arms the next pull, counted from the last one. */
-  function scheduleReconcile(): void {
+  /**
+   * Arms the next pull, counted from when the last one started: Sim marks the device present as a
+   * pull arrives, so a pull that hangs until it times out is followed at once by the next attempt.
+   * Nothing is armed while a pull runs; it arms the next one when it ends.
+   */
+  function scheduleReconcile(lastPullStartedAt = Date.now()): void {
     if (reconcileTimer) clearTimeout(reconcileTimer)
+    reconcileTimer = null
     // Stopped loops (a dormant or unrecognized device) stay stopped until registration restarts them.
-    if (!timing || !executor || !doorbell) return
+    if (!timing || !executor || !doorbell || pullsInFlight > 0) return
     // An open doorbell delivers new work as it happens, so the timer only catches a lost ring. A
     // failed read is retried soon either way: pulls are what keep this device present.
     const interval =
@@ -230,16 +237,25 @@ export function createDesktopExecutorService(
         ? timing.connectedReconcileMs
         : timing.reconcileMs
     const delay = interval * (1 - RECONCILE_JITTER + randomFloat() * RECONCILE_JITTER)
-    reconcileTimer = setTimeout(() => {
-      reconcileTimer = null
-      void executor?.reconcile().finally(scheduleReconcile)
-    }, delay)
+    reconcileTimer = setTimeout(pull, Math.max(0, lastPullStartedAt + delay - Date.now()))
   }
 
-  /** Pulls now; the next pull is armed from when this one ends. */
+  /** Reads the inbox now, then arms the next pull. */
+  function pull(): void {
+    const current = executor
+    if (!current) return
+    if (reconcileTimer) clearTimeout(reconcileTimer)
+    reconcileTimer = null
+    pullsInFlight += 1
+    const startedAt = Date.now()
+    void current.reconcile().finally(() => {
+      pullsInFlight -= 1
+      scheduleReconcile(startedAt)
+    })
+  }
+
   function ring(): void {
-    if (suspended) return
-    void executor?.reconcile().finally(scheduleReconcile)
+    if (!suspended) pull()
   }
 
   /**
@@ -302,7 +318,7 @@ export function createDesktopExecutorService(
       doorbell = new InboxDoorbell({
         client,
         onRing: ring,
-        onDisconnect: scheduleReconcile,
+        onDisconnect: () => scheduleReconcile(),
         onUnregistered: handleUnrecognized,
       })
       if (!suspended) doorbell.start()

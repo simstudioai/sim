@@ -81,8 +81,11 @@ function fakeSim(protocolVersion = 1, options: FakeSimOptions = {}) {
   }
   /** Calls the inbox offers; a claim answers for the first one. */
   const offered: string[] = []
-  /** Inbox reads still to fail, as during a deploy. */
-  const inbox = { failures: 0 }
+  /**
+   * Inbox reads still to fail, as during a deploy. With `holdNext`, the next read waits for
+   * `release`, like a slow or hung request.
+   */
+  const inbox = { failures: 0, holdNext: false, release: () => {} }
   /**
    * Answers to pending registrations: enabled or not, an HTTP status Sim fails with, or
    * `'offline'` for a request that never reached Sim.
@@ -120,6 +123,12 @@ function fakeSim(protocolVersion = 1, options: FakeSimOptions = {}) {
       return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } })
     }
     if (path === '/api/desktop/inbox') {
+      if (inbox.holdNext) {
+        inbox.holdNext = false
+        await new Promise<void>((resolve) => {
+          inbox.release = resolve
+        })
+      }
       if (inbox.failures > 0) {
         inbox.failures -= 1
         return Response.json({ error: 'Bad gateway' }, { status: 502 })
@@ -441,7 +450,9 @@ describe('inbox reconcile', () => {
   async function connectedDevice(simOptions: FakeSimOptions) {
     running = await service(1, undefined, { doorbell: true, ...simOptions })
     const { sim, desktopExecutor } = running
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    })
     desktopExecutor.start()
     await vi.waitFor(() => expect(sim.registrations).toHaveLength(1))
     sim.registrations[0]?.(true)
@@ -486,6 +497,37 @@ describe('inbox reconcile', () => {
     await vi.advanceTimersByTimeAsync(10_000)
 
     expect(inboxPulls(sim.requests)).toBe(pullsBefore + 2)
+  })
+
+  it('starts the next pull at once when a pull hangs until it times out', async () => {
+    const { sim, pullsBefore } = await connectedDevice({ connectedReconcileMs: 25_000 })
+
+    // The next pull, due 20–25 s after the last good one, hangs for the device's 15 s request
+    // timeout and then fails.
+    sim.inbox.holdNext = true
+    sim.inbox.failures = 1
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect(inboxPulls(sim.requests)).toBe(pullsBefore + 1)
+    await vi.advanceTimersByTimeAsync(15_000)
+    sim.inbox.release()
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    // 41 s after the last good pull: still inside presence's 45 s.
+    expect(inboxPulls(sim.requests)).toBe(pullsBefore + 2)
+  })
+
+  it('makes no extra pull when a slow pull runs past the time the next was due', async () => {
+    const { sim, pullsBefore } = await connectedDevice({ connectedReconcileMs: 25_000 })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    sim.inbox.holdNext = true
+    sim.doorbell.write('event: inbox_changed\ndata: {"reason":"call"}\n\n')
+    // The slow pull answers 25 s after the last one, past when the timer was due (20–25 s).
+    await vi.advanceTimersByTimeAsync(15_000)
+    sim.inbox.release()
+    await vi.advanceTimersByTimeAsync(4_000)
+
+    expect(inboxPulls(sim.requests)).toBe(pullsBefore + 1)
   })
 
   it('returns to the short interval as soon as the doorbell drops', async () => {

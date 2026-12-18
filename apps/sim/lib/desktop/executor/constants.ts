@@ -16,11 +16,12 @@ export const DESKTOP_INBOX_RECONCILE_MS = 10_000
 
 /**
  * The device's inbox pull while its doorbell is open, which delivers new work as it happens. The
- * pull still proves the device is awake: counted from the last pull, plus a pull that hangs until
- * the device's 15 s request timeout, it stays under {@link DESKTOP_PRESENCE_TTL_SECONDS}, and the
- * device retries a failed pull at {@link DESKTOP_INBOX_RECONCILE_MS}. Accepted trade-off: it is
- * longer than the pickup window (`DESKTOP_TOOL_PICKUP_GRACE_MS`), so a ring lost while the doorbell
- * still looks open is no longer rescued in time, and its call fails as not started.
+ * pull still proves the device is awake. The device counts each pull from when the last one
+ * started and retries a failed one at {@link DESKTOP_INBOX_RECONCILE_MS} from that start, so after
+ * a good pull its next attempt begins within this interval plus its 15 s request timeout: 40 s,
+ * under {@link DESKTOP_PRESENCE_TTL_SECONDS}. Accepted trade-off: it is longer than the pickup
+ * window (`DESKTOP_TOOL_PICKUP_GRACE_MS`), so a ring lost while the doorbell still looks open is no
+ * longer rescued in time, and its call fails as not started.
  */
 export const DESKTOP_INBOX_CONNECTED_RECONCILE_MS = 25_000
 
