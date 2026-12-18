@@ -130,10 +130,20 @@ export interface PromptEditorKeyPolicy {
 
 /**
  * Whether sending now could drop a skill: the skills are loading and the text holds a typed
- * `/name`, or the slash menu is open, that they may yet chip.
+ * `/name` they may yet chip, one that is not already a loaded MCP server.
  */
-function isResolvingSkill(skillsLoading: boolean, text: string, slashMenuOpen: boolean): boolean {
-  return skillsLoading && (slashMenuOpen || hasTypedSkillTrigger(text))
+function isResolvingSkill(
+  skillsLoading: boolean,
+  text: string,
+  mcpServers: readonly McpServer[]
+): boolean {
+  return (
+    skillsLoading &&
+    hasTypedSkillTrigger(
+      text,
+      mcpServers.map((server) => server.name)
+    )
+  )
 }
 
 export interface UsePromptEditorProps {
@@ -221,6 +231,8 @@ export function usePromptEditor({
     () => allMcpServers.filter((server) => server.enabled && server.workspaceId === workspaceId),
     [allMcpServers, workspaceId]
   )
+  const mcpServersRef = useRef(mcpServers)
+  mcpServersRef.current = mcpServers
 
   const [value, setValueState] = useState(initialValue)
   const valueRef = useRef(value)
@@ -1088,13 +1100,7 @@ export function usePromptEditor({
         policy?.onSubmit
       ) {
         e.preventDefault()
-        if (
-          isResolvingSkill(
-            skillsLoadingRef.current,
-            valueRef.current,
-            slashRangeRef.current !== null
-          )
-        ) {
+        if (isResolvingSkill(skillsLoadingRef.current, valueRef.current, mcpServersRef.current)) {
           return
         }
         policy.onSubmit()
@@ -1504,7 +1510,7 @@ export function usePromptEditor({
     /** The editor's textarea element — focus management, caret restore. */
     textareaRef,
     /** Send waits while a `/name` may yet become a skill chip. */
-    skillsResolving: isResolvingSkill(skillsLoading, value, slashQuery !== null),
+    skillsResolving: isResolvingSkill(skillsLoading, value, mcpServers),
 
     /** @internal Wiring consumed by the {@link PromptEditor} view. */
     workspaceId,

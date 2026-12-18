@@ -6,6 +6,7 @@ import { jsonResponse } from '@sim/testing/helpers/http'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   type OrganizationMentions,
   useOrganizationMentions,
@@ -47,15 +48,23 @@ describe('useOrganizationMentions', () => {
   })
 
   it('sends only the settled term when typing starts a search', async () => {
-    const { searched, latest, render, unmount } = mount({ query: '', enabled: false })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const { searched, latest, render, unmount } = mount({ query: '', enabled: false })
 
-    render({ query: 'a', enabled: true })
-    render({ query: 'abc', enabled: true })
-    expect(latest.current?.isPending).toBe(true)
+      render({ query: 'a', enabled: true })
+      render({ query: 'abc', enabled: true })
+      await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1))
+      expect(latest.current?.isPending).toBe(true)
+      expect(searched).toEqual([])
 
-    await vi.waitFor(() => expect(latest.current?.matchedQuery).toBe('abc'))
-    expect(latest.current?.isPending).toBe(false)
-    expect(searched).toEqual(['abc'])
-    unmount()
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      await vi.waitFor(() => expect(latest.current?.matchedQuery).toBe('abc'))
+      expect(latest.current?.isPending).toBe(false)
+      expect(searched).toEqual(['abc'])
+      unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

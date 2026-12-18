@@ -12,7 +12,13 @@ const workspaceSkills = vi.hoisted(() => ({
 }))
 
 vi.mock('@/hooks/queries/skills', () => ({ useSkills: () => workspaceSkills.current }))
-vi.mock('@/hooks/queries/mcp', () => ({ useMcpToolServers: () => ({ data: [] }) }))
+const workspaceMcpServers = vi.hoisted(() => ({
+  current: [] as { id: string; name: string; enabled: boolean; workspaceId: string }[],
+}))
+
+vi.mock('@/hooks/queries/mcp', () => ({
+  useMcpToolServers: () => ({ data: workspaceMcpServers.current }),
+}))
 vi.mock('@/blocks/integration-matcher', () => integrationMatcherMock)
 
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
@@ -595,10 +601,10 @@ it('re-chipifies a seeded draft once organization skills finish loading after th
   }
 })
 
-it('holds Enter on a seeded skill while the workspace skills load, then chips and sends it', () => {
+/** Mounts a workspace editor whose Enter submits, with the skills and MCP servers it loads. */
+function renderSubmittingEditor() {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
-  workspaceSkills.current = { data: [], isLoading: true }
   const onSubmit = vi.fn()
   let latest: ReturnType<typeof usePromptEditor> | undefined
   function Editor() {
@@ -616,31 +622,67 @@ it('holds Enter on a seeded skill while the workspace skills load, then chips an
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
-  const enter = () =>
-    act(() => {
-      container
-        .querySelector('textarea')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    })
+  const rerender = () => act(() => root.render(<Editor />))
+  rerender()
+  return {
+    onSubmit,
+    editor: () => {
+      if (!latest) throw new Error('Missing editor')
+      return latest
+    },
+    rerender,
+    enter: () =>
+      act(() => {
+        container
+          .querySelector('textarea')
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      }),
+    unmount: () => {
+      workspaceSkills.current = { data: [], isLoading: false }
+      workspaceMcpServers.current = []
+      act(() => root.unmount())
+      container.remove()
+    },
+  }
+}
+
+it('holds Enter on a seeded skill while the workspace skills load, then chips and sends it', () => {
+  workspaceSkills.current = { data: [], isLoading: true }
+  const view = renderSubmittingEditor()
   try {
-    act(() => root.render(<Editor />))
-    act(() => latest?.setValue('/review the draft', { seed: true }))
-    expect(latest?.skillsResolving).toBe(true)
-    enter()
-    expect(onSubmit).not.toHaveBeenCalled()
+    act(() => view.editor().setValue('/review the draft', { seed: true }))
+    expect(view.editor().skillsResolving).toBe(true)
+    view.enter()
+    expect(view.onSubmit).not.toHaveBeenCalled()
 
     workspaceSkills.current = { data: [{ id: 'review', name: 'review' }], isLoading: false }
-    act(() => root.render(<Editor />))
-    expect(latest?.skillsResolving).toBe(false)
-    expect(latest?.getActiveContexts()).toEqual([
+    view.rerender()
+    expect(view.editor().skillsResolving).toBe(false)
+    expect(view.editor().getActiveContexts()).toEqual([
       { kind: 'skill', skillId: 'review', label: 'review' },
     ])
-    enter()
-    expect(onSubmit).toHaveBeenCalledOnce()
+    view.enter()
+    expect(view.onSubmit).toHaveBeenCalledOnce()
   } finally {
-    workspaceSkills.current = { data: [], isLoading: false }
-    act(() => root.unmount())
-    container.remove()
+    view.unmount()
+  }
+})
+
+it.each([
+  ['sends a loaded MCP server', '/github list my issues', true],
+  ['holds a name that may still be a skill', '/github-review list my issues', false],
+])('%s while the workspace skills load', (_name, text, sent) => {
+  workspaceSkills.current = { data: [], isLoading: true }
+  workspaceMcpServers.current = [
+    { id: 'mcp-github', name: 'GitHub', enabled: true, workspaceId: 'ws-1' },
+  ]
+  const view = renderSubmittingEditor()
+  try {
+    act(() => view.editor().setValue(text, { chipify: false }))
+    view.enter()
+    expect(view.onSubmit).toHaveBeenCalledTimes(sent ? 1 : 0)
+  } finally {
+    view.unmount()
   }
 })
 
