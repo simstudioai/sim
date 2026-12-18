@@ -1532,9 +1532,9 @@ export async function copyForkResourceContent(params: {
 
   // Fill the documents copied into an already-existing target KB (sync-only U-docs path). The
   // placeholder rows were inserted in the promote tx; here we re-key each blob and copy its
-  // embeddings into the existing KB. A per-document failure drops just that placeholder (its
-  // embeddings cascade) and clears its `document-selector` references - the existing KB and its
-  // own documents are never touched.
+  // embeddings into the existing KB. A per-document failure is only reported here: the cleanup
+  // drops just that placeholder (its embeddings cascade) with its mapping, and clears its
+  // `document-selector` references - the existing KB and its own documents are never touched.
   for (const docEntry of contentPlan.documents) {
     assertForkCopyActive(control)
     if (control?.progress?.completed.includes(`document:${docEntry.childDocId}`)) {
@@ -1600,7 +1600,18 @@ export async function copyForkResourceContent(params: {
       copiedResources += 1
     } catch (error) {
       rethrowForkCopyInterruption(error, control)
-      await dropCopiedDocumentMapping(docEntry.childDocId)
+      // Two syncs can copy one document. A failed check counts as a failed copy: the cleanup
+      // checks again before it removes anything.
+      if (await isFinishedDocumentCopy(docEntry.childDocId).catch(() => false)) {
+        logger.warn('Failed to copy a document that another sync has copied', {
+          requestId,
+          sourceDocumentId: docEntry.sourceDocId,
+          error: getErrorMessage(error),
+        })
+        await completeForkCopyResource(control, `document:${docEntry.childDocId}`)
+        copiedResources += 1
+        continue
+      }
       failedResources += 1
       failures.push({ kind: 'knowledge-document', childId: docEntry.childDocId })
       logger.warn('Failed to copy document into mapped KB during sync', {
@@ -1662,16 +1673,79 @@ export async function copyForkResourceContent(params: {
 }
 
 /**
- * Whether the unused document review archived the document. Only a finished copy can be, so it is
- * never an unfilled placeholder, and filling it again would restore it and charge it twice.
+ * Whether the document is a finished copy rather than the unfilled placeholder of one: active, or
+ * archived since by the unused document review or with its knowledge base, whose deletion stamps
+ * both rows with one time. Filling it again would restore it and charge it twice.
  */
-function archivedByReview(): SQL {
-  return exists(
-    db
-      .select({ documentId: documentReview.documentId })
-      .from(documentReview)
-      .where(and(eq(documentReview.documentId, document.id), isNotNull(documentReview.archivedAt)))
-  )
+function finishedCopyCondition(): SQL {
+  const byReview = db
+    .select({ documentId: documentReview.documentId })
+    .from(documentReview)
+    .where(and(eq(documentReview.documentId, document.id), isNotNull(documentReview.archivedAt)))
+  const withKnowledgeBase = db
+    .select({ id: knowledgeBase.id })
+    .from(knowledgeBase)
+    .where(
+      and(
+        eq(knowledgeBase.id, document.knowledgeBaseId),
+        eq(knowledgeBase.deletedAt, document.archivedAt)
+      )
+    )
+  return sql`(${isNull(document.deletedAt)} AND (${isNull(document.archivedAt)} OR ${exists(byReview)} OR ${exists(withKnowledgeBase)}))`
+}
+
+async function isFinishedDocumentCopy(childDocumentId: string): Promise<boolean> {
+  const [finished] = await db
+    .select({ id: document.id })
+    .from(document)
+    .where(and(eq(document.id, childDocumentId), finishedCopyCondition()))
+    .limit(1)
+  return finished !== undefined
+}
+
+/**
+ * Remove the placeholder of a failed document copy together with its mapping, unless another copy
+ * has finished the document. One statement decides and deletes, so a copy finishing at the same time
+ * is either kept or finds its placeholder gone and fails. The knowledge base is locked first, as
+ * finishing a copy and deleting the base do. Returns whether the document is gone.
+ */
+export async function discardUnfinishedDocumentCopy(
+  childDocumentId: string,
+  mappingContext: ForkDocumentMappingContext | undefined
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: knowledgeBase.id })
+      .from(knowledgeBase)
+      .where(
+        inArray(
+          knowledgeBase.id,
+          tx
+            .select({ id: document.knowledgeBaseId })
+            .from(document)
+            .where(eq(document.id, childDocumentId))
+        )
+      )
+      .for('no key update')
+    await tx
+      .delete(document)
+      .where(and(eq(document.id, childDocumentId), not(finishedCopyCondition())))
+    const [kept] = await tx
+      .select({ id: document.id })
+      .from(document)
+      .where(eq(document.id, childDocumentId))
+      .limit(1)
+    if (kept) return false
+    if (mappingContext) {
+      await deleteCopiedResourceMappingsByTargets({
+        executor: tx,
+        edgeChildWorkspaceId: mappingContext.edgeChildWorkspaceId,
+        sourceIsParent: mappingContext.sourceIsParent,
+        targets: [{ resourceType: 'knowledge_document', resourceId: childDocumentId }],
+      })
+    }
+    return true
+  })
 }
 
 /** The targets whose copy is finished: active ones, and those a review archived since. */
@@ -1802,8 +1876,7 @@ async function finalizeKbDocument(params: {
           eq(document.id, childDocumentId),
           eq(document.knowledgeBaseId, childKnowledgeBaseId),
           isNull(document.deletedAt),
-          isNotNull(document.archivedAt),
-          not(archivedByReview())
+          not(finishedCopyCondition())
         )
       )
       .returning({ id: document.id })
@@ -1820,13 +1893,7 @@ async function finalizeKbDocument(params: {
           uploadedBy: document.uploadedBy,
         })
         .from(document)
-        .where(
-          and(
-            eq(document.id, childDocumentId),
-            isNull(document.deletedAt),
-            or(isNull(document.archivedAt), archivedByReview())
-          )
-        )
+        .where(and(eq(document.id, childDocumentId), finishedCopyCondition()))
         .limit(1)
       if (!filled) throw new Error(`Copied document placeholder ${childDocumentId} is missing`)
       if (filled.knowledgeBaseId !== childKnowledgeBaseId) {
