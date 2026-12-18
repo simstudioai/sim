@@ -1,0 +1,44 @@
+suite: values.schema.json — a misspelled key fails instead of being ignored
+release:
+  name: t
+  namespace: sim
+defaults: &defaults
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+templates:
+  - deployment-app.yaml
+  # referenced by the app's checksum annotations
+  - secrets-app.yaml
+  - external-secret-app.yaml
+tests:
+  - it: rejects a misspelled component key
+    set:
+      <<: *defaults
+      app.replicaCont: 3
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties .replicaCont. not allowed"
+        template: deployment-app.yaml
+
+  - it: rejects a misspelled nested key
+    set:
+      <<: *defaults
+      ingress.tls.enable: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties .enable. not allowed"
+        template: deployment-app.yaml
+
+  - it: accepts any key in an env map
+    set:
+      <<: *defaults
+      app.env.SOME_NEW_SETTING: "on"
+      app.envDefaults.ANOTHER_SETTING: "1"
+      realtime.env.REALTIME_SETTING: "1"
+    asserts:
+      - notFailedTemplate: {}
+        template: deployment-app.yaml

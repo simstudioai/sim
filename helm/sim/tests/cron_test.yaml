@@ -1,0 +1,107 @@
+suite: cron — one scheduler Deployment runs the background jobs
+templates:
+  - deployment-cron.yaml
+  # referenced by the scheduler's checksum/secret annotation
+  - secrets-app.yaml
+  - external-secret-app.yaml
+release:
+  name: t
+  namespace: sim
+chart:
+  appVersion: v9.9.9
+set:
+  app.env.BETTER_AUTH_SECRET: test-better-auth-secret-32-bytes
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  app.env.INTERNAL_API_SECRET: test-internal-api-secret-32-bytes
+  app.env.CRON_SECRET: test-cron-secret-32-bytes
+  postgresql.auth.password: testpassword
+tests:
+  - it: runs the cron image of the chart's release against the app Service with CRON_SECRET
+    template: deployment-cron.yaml
+    asserts:
+      - isKind: { of: Deployment }
+      - equal: { path: metadata.name, value: t-sim-cron }
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/simstudioai/cron:v9.9.9
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: SIM_URL
+              value: http://t-sim-app:3000
+            - name: CRON_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: t-sim-app-secrets
+                  key: CRON_SECRET
+
+  - it: keeps exactly one scheduler, also while rolling out
+    template: deployment-cron.yaml
+    asserts:
+      - equal: { path: spec.replicas, value: 1 }
+      - equal: { path: spec.strategy.type, value: Recreate }
+
+  - it: joins the pod group the app NetworkPolicy admits
+    template: deployment-cron.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["simstudio.ai/component-group"]
+          value: cronjob
+
+  - it: runs on a read-only root filesystem
+    template: deployment-cron.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: reads CRON_SECRET from a pre-created app Secret
+    template: deployment-cron.yaml
+    set:
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: my-app-secrets
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CRON_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: my-app-secrets
+                key: CRON_SECRET
+
+  - it: a pinned cron image tag wins over the app tag
+    template: deployment-cron.yaml
+    set:
+      app.image.tag: v1.0.0
+      cron.image.tag: v1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/simstudioai/cron:v1.2.3
+
+  # The schedule must match the app release, or it calls endpoints the app does not have.
+  - it: follows a pinned app image tag
+    template: deployment-cron.yaml
+    set:
+      app.image.tag: v1.0.0
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/simstudioai/cron:v1.0.0
+
+  - it: renders nothing with cron.enabled=false
+    template: deployment-cron.yaml
+    set:
+      cron.enabled: false
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: renders nothing with app.enabled=false, and does not require CRON_SECRET then
+    template: deployment-cron.yaml
+    set:
+      app.enabled: false
+      app.env.CRON_SECRET: ""
+    asserts:
+      - hasDocuments: { count: 0 }

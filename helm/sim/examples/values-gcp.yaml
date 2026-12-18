@@ -18,13 +18,14 @@
 #     --values values-gcp.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
+#     --set app.env.API_ENCRYPTION_KEY="$API_ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
 #     --set app.env.CRON_SECRET="$CRON_SECRET" \
 #     --set postgresql.auth.password="$POSTGRES_PASSWORD"
 #
-# The --set flags above pass secrets inline. For production keep them out of Helm: use
-# values-existing-secret.yaml (a pre-created Secret) or values-external-secrets.yaml
-# (External Secrets Operator, e.g. Google Secret Manager).
+# The --set flags above pass secrets inline. For production keep them out of Helm with a
+# pre-created Secret or the External Secrets Operator (e.g. Google Secret Manager); see
+# https://docs.sim.ai/platform/self-hosting/kubernetes#secret-stores
 
 # Global configuration
 global:
@@ -45,15 +46,13 @@ app:
     requests:
       memory: "2Gi"
 
-  # BETTER_AUTH_SECRET, ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET are REQUIRED:
-  # pass them with --set (see Install above) or a secret manager; the install fails while
-  # any is empty. Generate each with: openssl rand -hex 32. API_ENCRYPTION_KEY (same
-  # command) is optional but recommended: it encrypts stored API keys.
+  # BETTER_AUTH_SECRET, ENCRYPTION_KEY, API_ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET
+  # are REQUIRED: pass them with --set (see Install above) or a secret manager; the install
+  # fails while any is empty. Generate each with: openssl rand -hex 32.
   env:
     # Production URLs (REQUIRED - update with your actual domain names)
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
-    NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
+    # Realtime is served on the app host under /socket.io, so NEXT_PUBLIC_SOCKET_URL stays unset.
 
     # Google Cloud Storage Configuration (RECOMMENDED for production)
     # Create GCS buckets in your project and grant the Workload Identity
@@ -139,7 +138,6 @@ ingress:
   className: gce
 
   annotations:
-    nginx.ingress.kubernetes.io/force-ssl-redirect: null  # Drop the chart's nginx default; allow-http below keeps traffic on HTTPS
     kubernetes.io/ingress.class: gce
     kubernetes.io/ingress.global-static-ip-name: "simstudio-ip"
     networking.gke.io/managed-certificates: "simstudio-ssl-cert"
@@ -148,12 +146,6 @@ ingress:
   # Main application
   app:
     host: simstudio.acme.com
-  # Realtime service
-  realtime:
-    host: simstudio-ws.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
 
   # TLS comes from the GKE ManagedCertificate referenced by the
   # networking.gke.io/managed-certificates annotation above. The chart does NOT
@@ -170,7 +162,6 @@ ingress:
   #   spec:
   #     domains:
   #       - simstudio.acme.com
-  #       - simstudio-ws.acme.com
   #   EOF
   #
   # Keep the chart's secret-based TLS off with GCE managed certificates — an

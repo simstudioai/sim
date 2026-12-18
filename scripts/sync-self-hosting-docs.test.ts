@@ -12,69 +12,26 @@ import {
   yamlEnvNames,
 } from './sync-self-hosting-docs'
 
-const VALUES = `app:
-  env: {}
-cronjobs:
-  enabled: true
-  jobs:
-    scheduleExecution:
-      enabled: true
-      name: schedule-execution
-      description: "Runs scheduled workflows"
-      schedule: "*/1 * * * *"
-      path: "/api/schedules/execute"
-    # A comment between jobs
-    outboxProcess:
-      name: outbox-process
-      description: "Retries outbox side effects"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/outbox/process"
-      requestTimeoutSeconds: 810
-  image:
-    repository: curlimages/curl
-    name: not-a-job
-telemetry:
-  enabled: false
+const CRONTAB = `SHELL=/bin/sh
+
+# schedule-execution: Runs scheduled workflows
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/schedules/execute"
+
+# outbox-process: Retries the outbox | it's idempotent
+*/1 * * * * curl -fsS -m 810 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/outbox/process"
 `
 
-describe('parseCronJobs', () => {
-  it('reads every job and stops at the sibling keys after cronjobs.jobs', () => {
-    expect(parseCronJobs(VALUES).map((job) => [job.name, job.path, job.description])).toEqual([
-      ['schedule-execution', '/api/schedules/execute', 'Runs scheduled workflows'],
-      ['outbox-process', '/api/webhooks/outbox/process', 'Retries outbox side effects'],
-    ])
-  })
-
-  it('rejects a job without a description instead of shortening the table', () => {
-    const withoutDescription = VALUES.replace(
-      '      description: "Retries outbox side effects"\n',
-      ''
+describe('renderCronTable', () => {
+  it('lists every crontab job and escapes pipes in its description', () => {
+    const table = renderCronTable(parseCronJobs(CRONTAB))
+    expect(table).toContain(
+      '| `schedule-execution` | `/api/schedules/execute` | `*/1 * * * *` | Runs scheduled workflows |'
     )
-    expect(() => parseCronJobs(withoutDescription)).toThrow('outboxProcess has no description')
-  })
-
-  it('reads a job key with a hyphen or underscore instead of merging it into the previous job', () => {
-    const renamed = VALUES.replace('    outboxProcess:', '    outbox-process_v2:')
-    expect(parseCronJobs(renamed).map((job) => job.key)).toEqual([
-      'scheduleExecution',
-      'outbox-process_v2',
-    ])
-  })
-})
-
-describe('cron values', () => {
-  it('reads single-quoted values without their quotes and escapes pipes in the table', () => {
-    const quoted = VALUES.replace(
-      '      description: "Retries outbox side effects"',
-      "      description: 'Retries the outbox | it''s idempotent'"
-    )
-    const job = parseCronJobs(quoted)[1]
-    expect(job.description).toBe("Retries the outbox | it's idempotent")
-    expect(renderCronTable([job])).toContain("Retries the outbox \\| it's idempotent |")
+    expect(table).toContain("Retries the outbox \\| it's idempotent |")
   })
 
   it('keeps a pipe escaped when the text already holds a backslash before it', () => {
-    const job = { ...parseCronJobs(VALUES)[1], description: 'Splits on a\\|b' }
+    const job = { ...parseCronJobs(CRONTAB)[1], description: 'Splits on a\\|b' }
     expect(renderCronTable([job])).toContain('Splits on a\\\\\\|b |')
   })
 })

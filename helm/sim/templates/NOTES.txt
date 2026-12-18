@@ -6,6 +6,14 @@ Keep this short and action-oriented. Users land here and decide what to do next.
 Thank you for installing {{ .Chart.Name }} ({{ .Chart.Name }}-{{ .Chart.Version }}, app {{ .Chart.AppVersion }}).
 
 Your release is named {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+{{- if eq (toString .Chart.AppVersion) "latest" }}
+
+WARNING: this chart comes from a source checkout, so every Sim image whose tag you
+left empty runs `latest`, which moves with each release and is not re-pulled by
+nodes that already have it. Install the published chart
+(oci://ghcr.io/simstudioai/charts/sim), or pin one release with the image tags of
+app, realtime and migrations.
+{{- end }}
 {{- if include "sim.localStorageInUse" . }}
 
 WARNING: no object storage is configured, so uploads stay on each app pod and
@@ -44,6 +52,11 @@ networkPolicy.egress.
 
    If DNS is not yet wired up, point your hostname at the ingress controller's
    external IP/LoadBalancer.
+{{- if eq (include "sim.envValue" (dict "root" . "key" "NEXT_PUBLIC_APP_URL" "component" "app")) (printf "http://%s" .Values.ingress.app.host) }}
+
+   NEXT_PUBLIC_APP_URL is http://{{ .Values.ingress.app.host }}. If TLS terminates in front of the
+   ingress, set app.env.NEXT_PUBLIC_APP_URL to the https:// address.
+{{- end }}
 {{- else }}
 
    Ingress is disabled. Use port-forward to reach the app locally:
@@ -59,12 +72,12 @@ networkPolicy.egress.
    Then open http://localhost:{{ .Values.app.service.port | default 3000 }}
 
    To expose Sim on the public internet, enable `ingress.enabled=true` and set
-   `ingress.app.host`. See examples/values-production.yaml.
+   `ingress.app.host`. See https://docs.sim.ai/platform/self-hosting/kubernetes.
 {{- end }}
 
 3. Required secrets:
 
-   Sim requires four application secrets and a Postgres password to start.
+   Sim requires five application secrets and a Postgres password to start.
    {{- if .Values.externalSecrets.enabled }}
 
    Using External Secrets Operator. Verify the ExternalSecret has synced:
@@ -77,7 +90,7 @@ networkPolicy.egress.
 
    Secrets are set inline. For production, prefer pre-existing Kubernetes
    Secrets or External Secrets Operator — see
-   examples/values-existing-secret.yaml and examples/values-external-secrets.yaml.
+   https://docs.sim.ai/platform/self-hosting/kubernetes#secret-stores.
    {{- end }}
 
 4. Useful commands:
@@ -104,11 +117,10 @@ networkPolicy.egress.
    * Docs:                  https://docs.sim.ai
    * Issues:                https://github.com/simstudioai/sim/issues
 {{- if .Values.sandbox.kubernetes.enabled }}
-{{- $cleanup := .Values.cronjobs.jobs.cleanupSessionSandboxes | default dict }}
-{{- if not (and .Values.cronjobs.enabled $cleanup.enabled) }}
+{{- if not .Values.cron.enabled }}
 
-WARNING: the cleanup-session-sandboxes cron job is off, so idle session sandbox
-pods run to their 24-hour cap and hold quota. Turn on cronjobs.enabled and
-cronjobs.jobs.cleanupSessionSandboxes.enabled.
+WARNING: background jobs are off (cron.enabled=false), so idle session sandbox
+pods run to their 24-hour cap and hold quota unless something else calls
+/api/cron/cleanup-session-sandboxes. Turn on cron.enabled.
 {{- end }}
 {{- end }}

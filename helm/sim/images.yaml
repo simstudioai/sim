@@ -23,7 +23,7 @@
 # render it twice. That override also CHANGES where the chart pulls from, to
 # `<your-registry>/nvidia/k8s-device-plugin` — mirror the device plugin there
 # instead of to the `mirror` path listed below, or the pull fails.
-appVersion: v0.8.26
+appVersion: latest
 images:
   - source: curlimages/curl:8.5.0
     mirror: curlimages/curl:8.5.0
@@ -33,14 +33,16 @@ images:
     mirror: simstudioai/copilot:sandbox-doc-main-REPLACE
   - source: docker.io/simstudioai/copilot:sandbox-shell-main-REPLACE
     mirror: simstudioai/copilot:sandbox-shell-main-REPLACE
-  - source: ghcr.io/simstudioai/migrations:v0.8.26
-    mirror: simstudioai/migrations:v0.8.26
-  - source: ghcr.io/simstudioai/pii:v0.8.26
-    mirror: simstudioai/pii:v0.8.26
-  - source: ghcr.io/simstudioai/realtime:v0.8.26
-    mirror: simstudioai/realtime:v0.8.26
-  - source: ghcr.io/simstudioai/simstudio:v0.8.26
-    mirror: simstudioai/simstudio:v0.8.26
+  - source: ghcr.io/simstudioai/cron:latest
+    mirror: simstudioai/cron:latest
+  - source: ghcr.io/simstudioai/migrations:latest
+    mirror: simstudioai/migrations:latest
+  - source: ghcr.io/simstudioai/pii:latest
+    mirror: simstudioai/pii:latest
+  - source: ghcr.io/simstudioai/realtime:latest
+    mirror: simstudioai/realtime:latest
+  - source: ghcr.io/simstudioai/simstudio:latest
+    mirror: simstudioai/simstudio:latest
   - source: nvcr.io/nvidia/k8s-device-plugin:v0.18.2
     mirror: nvcr.io/nvidia/k8s-device-plugin:v0.18.2
   - source: ollama/ollama:0.23.2

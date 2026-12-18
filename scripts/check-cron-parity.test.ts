@@ -1,77 +1,57 @@
 import { describe, expect, it } from 'vitest'
-import { findParityErrors, parseCronJobs, parseCrontab } from './check-cron-parity'
+import { parseCronJobs } from './check-cron-parity'
 
-const VALUES = `cronjobs:
-  enabled: true
-  jobs:
-    scheduleExecution:
-      enabled: true
-      name: schedule-execution
-      description: "Runs scheduled workflows"
-      schedule: "*/1 * * * *"
-      path: "/api/schedules/execute"
-
-    runDataDrains:
-      enabled: true
-      name: run-data-drains
-      description: "Runs the enterprise data drains that are due"
-      schedule: "*/15 * * * *"
-      path: "/api/cron/run-data-drains"
-      requestTimeoutSeconds: 300
-      activeDeadlineSeconds: 360
-
-  image:
-    repository: curlimages/curl
-`
-
-function crontabLine(schedule: string, timeout: string, path: string): string {
+function job(schedule: string, timeout: string, path: string): string {
   return `${schedule} curl -fsS -m ${timeout} -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL${path}"`
 }
 
-const MATCHING_CRONTAB = [
-  crontabLine('*/1 * * * *', '60', '/api/schedules/execute'),
-  crontabLine('*/15 * * * *', '300', '/api/cron/run-data-drains'),
+const CRONTAB = [
+  '# Background jobs.',
+  '# A header comment that mentions curl is not a job.',
+  'SHELL=/bin/sh',
+  '',
+  '# schedule-execution: Runs scheduled workflows',
+  job('*/1 * * * *', '60', '/api/schedules/execute'),
+  '',
+  '# run-data-drains: Runs the enterprise data drains that are due',
+  job('*/15 * * * *', '300', '/api/cron/run-data-drains'),
 ].join('\n')
 
-describe('findParityErrors', () => {
-  it('passes when paths, schedules and request timeouts all match', () => {
-    expect(findParityErrors(parseCrontab(MATCHING_CRONTAB), parseCronJobs(VALUES))).toEqual([])
-  })
-
-  it('fails when a Helm job left at the 60-second default runs longer under Compose', () => {
-    const crontab = [
-      crontabLine('*/1 * * * *', '120', '/api/schedules/execute'),
-      crontabLine('*/15 * * * *', '300', '/api/cron/run-data-drains'),
-    ].join('\n')
-    expect(findParityErrors(parseCrontab(crontab), parseCronJobs(VALUES))).toEqual([
-      '/api/schedules/execute request timeout differs — helm: 60s, crontab: 120s',
-    ])
-  })
-
-  it('fails when a Helm job sets a timeout Compose does not use', () => {
-    const crontab = [
-      crontabLine('*/1 * * * *', '60', '/api/schedules/execute'),
-      crontabLine('*/15 * * * *', '60', '/api/cron/run-data-drains'),
-    ].join('\n')
-    expect(findParityErrors(parseCrontab(crontab), parseCronJobs(VALUES))).toEqual([
-      '/api/cron/run-data-drains request timeout differs — helm: 300s, crontab: 60s',
-    ])
-  })
-})
-
-describe('parseCrontab', () => {
-  it('refuses a curl line without a request timeout, which would hang a Compose job forever', () => {
-    const line =
-      '*/1 * * * * curl -fsS -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/schedules/execute"'
-    expect(() => parseCrontab(line)).toThrow('has no curl -m <seconds> timeout')
-  })
-})
-
 describe('parseCronJobs', () => {
-  it('refuses a requestTimeoutSeconds that is not a whole number of seconds', () => {
-    const invalid = VALUES.replace('requestTimeoutSeconds: 300', 'requestTimeoutSeconds: 5m')
-    expect(() => parseCronJobs(invalid)).toThrow(
-      'cronjobs.jobs.runDataDrains.requestTimeoutSeconds is not a whole number of seconds'
+  it('reads each job with its name, description, schedule, path and timeout, in file order', () => {
+    expect(parseCronJobs(CRONTAB)).toEqual([
+      {
+        name: 'schedule-execution',
+        description: 'Runs scheduled workflows',
+        schedule: '*/1 * * * *',
+        path: '/api/schedules/execute',
+        requestTimeoutSeconds: 60,
+      },
+      {
+        name: 'run-data-drains',
+        description: 'Runs the enterprise data drains that are due',
+        schedule: '*/15 * * * *',
+        path: '/api/cron/run-data-drains',
+        requestTimeoutSeconds: 300,
+      },
+    ])
+  })
+
+  it('refuses a job without its name and description comment instead of shortening the table', () => {
+    const undescribed = CRONTAB.replace(
+      '# run-data-drains: Runs the enterprise data drains that are due\n',
+      ''
     )
+    expect(() => parseCronJobs(undescribed)).toThrow('has no "# <name>: <description>" comment')
+  })
+
+  it('refuses a job without a request timeout, which would let a hung request hold it forever', () => {
+    const untimed = CRONTAB.replace('-m 300 ', '')
+    expect(() => parseCronJobs(untimed)).toThrow('has no curl -m <seconds> timeout')
+  })
+
+  it('refuses a job listed twice', () => {
+    const repeated = `${CRONTAB}\n\n# schedule-execution-again: Runs scheduled workflows\n${job('*/5 * * * *', '60', '/api/schedules/execute')}`
+    expect(() => parseCronJobs(repeated)).toThrow('lists the job path /api/schedules/execute twice')
   })
 })

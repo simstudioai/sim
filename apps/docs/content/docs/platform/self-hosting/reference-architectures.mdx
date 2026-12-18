@@ -57,7 +57,25 @@ The same chart runs in `us-gov-west-1` and `us-gov-east-1`. What changes:
 
 **Bedrock.** Give the IRSA role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the `us-gov` inference profiles, the models they route to, and the foundation models called in-Region (`arn:aws-us-gov:bedrock:<region>::foundation-model/*` covers Titan and Nova). Models GovCloud serves through a cross-Region profile (current Claude models, GPT-5.6 Terra and Luna) resolve to their `us-gov.` profiles; the rest, such as the Nova models, are called in-Region by their model ID. Enable model access in the linked commercial account first, then on the Bedrock **Model access** page in your GovCloud Region.
 
-To put every model call on Bedrock, layer [`values-aws-bedrock.yaml`](https://github.com/simstudioai/sim/blob/main/helm/sim/examples/values-aws-bedrock.yaml) on `values-aws.yaml` and replace its Region and ARNs. Besides the Region, FIPS, and role settings above, it sets `BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true`, `DEFAULT_MODEL=bedrock/anthropic.claude-sonnet-5-5`, `KB_EMBEDDING_MODEL=amazon.titan-embed-text-v2:0` with `EMBEDDING_OUTPUT_DIMS=1024`, and `ALLOWED_MODEL_PROVIDERS=bedrock`; [Environment variables](/platform/self-hosting/environment-variables) explains each. On Compose, run `npx sim-setup add llm` and choose **AWS Bedrock only** to write them to `.env`.
+To put every model call on Bedrock, add these to the values you layer on `values-aws.yaml`, with your Region and ARNs. [Environment variables](/platform/self-hosting/environment-variables) explains each; on Compose, run `npx sim-setup add llm` and choose **AWS Bedrock only** to write them to `.env`.
+
+```yaml
+app:
+  env:
+    AWS_REGION: "us-gov-west-1"                 # Also the Bedrock Region in GovCloud
+    AWS_USE_FIPS_ENDPOINT: "true"
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS: "true"  # Sign with the IRSA role below
+    ALLOWED_MODEL_PROVIDERS: "bedrock"
+    DEFAULT_MODEL: "bedrock/anthropic.claude-sonnet-5-5"
+    KB_EMBEDDING_MODEL: "amazon.titan-embed-text-v2:0"
+    EMBEDDING_OUTPUT_DIMS: "1024"
+ingress:
+  annotations:
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws-us-gov:acm:us-gov-west-1:123456789012:certificate/your-cert-arn"
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws-us-gov:iam::123456789012:role/SimStudioServiceRole"
+```
 
 **Knowledge-base embeddings.** Amazon Titan Text Embeddings V2 is the text-embedding model Bedrock serves in both GovCloud Regions. Knowledge bases created before the switch keep their original model, and stop working once `ALLOWED_MODEL_PROVIDERS` leaves out its provider. To index large documents faster, raise your Titan quota in Service Quotas, then the [embedding rate limit](/platform/self-hosting/environment-variables#embedding-admission) settings to match.
 
@@ -126,7 +144,7 @@ Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; se
   </Tab>
   <Tab value="Azure (AKS)">
 
-`values-azure.yaml` configures `managed-csi` storage, node targeting, and GPU tolerations. Its ingress-nginx settings are legacy; use a maintained controller and its own settings.
+`values-azure.yaml` configures `managed-csi` storage, node targeting, and GPU tolerations. Set `ingress.className` to your controller's IngressClass, or leave it empty for the cluster default, and add that controller's own settings.
 
 | You provision | Notes |
 | --- | --- |
