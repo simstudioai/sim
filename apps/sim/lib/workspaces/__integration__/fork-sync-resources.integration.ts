@@ -7,6 +7,7 @@ import {
   embedding,
   folder,
   knowledgeBase,
+  userStats,
   userTableDefinitions,
   workflow,
   workflowDeploymentOperation,
@@ -18,9 +19,10 @@ import {
 import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
+import { deleteFile, uploadFile } from '@/lib/uploads/core/storage-service'
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
 import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
@@ -684,6 +686,118 @@ describe('authorized fork and sync against PostgreSQL', () => {
     expect(reviewed.documents).toEqual([])
     expect(reviewed.docIdMap.get(fixture.source.id)).toBe(childDocId)
     expect(reviewed.mappingEntries).toHaveLength(1)
+  })
+
+  /**
+   * A stored document of the source, and the placeholder its copies fill. Each `run` is one queued
+   * copy, as two syncs planned before either copied anything would leave it.
+   */
+  async function seedQueuedCopy() {
+    const fixture = await seedKnowledgeCopy()
+    const content = Buffer.from('Stored fork copy fixture')
+    const storageKey = `kb/${generateId()}-fixture.txt`
+    await uploadFile({
+      file: content,
+      fileName: 'fixture.txt',
+      contentType: 'text/plain',
+      context: 'knowledge-base',
+      customKey: storageKey,
+      preserveKey: true,
+      persistMetadata: false,
+    })
+    await db.insert(userStats).values({ id: generateId(), userId }).onConflictDoNothing()
+    await db
+      .update(document)
+      .set({ storageKey, fileUrl: `/api/files/serve/${storageKey}`, fileSize: content.length })
+      .where(eq(document.id, fixture.source.id))
+    const childDocId = generateId()
+    await db.insert(document).values({
+      ...fixture.source,
+      id: childDocId,
+      knowledgeBaseId: fixture.childId,
+      archivedAt: new Date(),
+    })
+    const run = (checkpoint?: (progress: ForkCopyProgress) => Promise<void>) =>
+      copyForkResourceContent({
+        contentPlan: {
+          sourceWorkspaceId: fixture.sourceWorkspaceId,
+          childWorkspaceId: fixture.childWorkspaceId,
+          userId,
+          tables: [],
+          knowledgeBases: [],
+          skills: [],
+          documents: [
+            {
+              sourceDocId: fixture.source.id,
+              childDocId,
+              childKnowledgeBaseId: fixture.childId,
+              storageKey,
+              fileUrl: '',
+              fileSize: content.length,
+              filename: fixture.source.filename,
+              mimeType: fixture.source.mimeType,
+            },
+          ],
+        },
+        control: { progress: { completed: [], tables: {}, embeddings: {} }, checkpoint },
+      })
+    const target = async () =>
+      (await db.select().from(document).where(eq(document.id, childDocId)))[0]
+    onTestFinished(async () => {
+      const copiedKey = (await target()).storageKey
+      for (const key of copiedKey ? [storageKey, copiedKey] : [storageKey])
+        await deleteFile({ key, context: 'knowledge-base' })
+    })
+    /** Bytes charged to the target workspace and to its payer. */
+    const charged = async () => {
+      const [usage] = await db
+        .select({ workspace: workspace.storageUsedBytes, payer: userStats.storageUsedBytes })
+        .from(workspace)
+        .innerJoin(userStats, eq(userStats.userId, workspace.billedAccountUserId))
+        .where(eq(workspace.id, fixture.childWorkspaceId))
+      return usage
+    }
+    return { fixture, childDocId, bytes: content.length, run, target, charged }
+  }
+
+  it.each(['before', 'during'] as const)(
+    'neither restores nor charges again a finished copy a review archived %s a second queued copy',
+    async (archived) => {
+      const { fixture, childDocId, bytes, run, target, charged } = await seedQueuedCopy()
+      const finishFirstCopyAndArchive = async () => {
+        expect(await run()).toEqual({ copied: 1, failed: 0, failures: [] })
+        const archivedAt = new Date()
+        await db.update(document).set({ archivedAt }).where(eq(document.id, childDocId))
+        await db
+          .insert(documentReview)
+          .values({ documentId: childDocId, knowledgeBaseId: fixture.childId, archivedAt })
+        return { document: await target(), charged: await charged() }
+      }
+      let finished = archived === 'before' ? await finishFirstCopyAndArchive() : undefined
+      let startedCopying = false
+      /** A copy records its document in the checkpoint before it writes anything. */
+      const result = await run(async ({ embeddings }) => {
+        if (!embeddings[childDocId] || startedCopying) return
+        startedCopying = true
+        finished ??= await finishFirstCopyAndArchive()
+      })
+      expect(result).toEqual({ copied: 1, failed: 0, failures: [] })
+      expect(startedCopying).toBe(archived === 'during')
+      expect(finished?.charged.workspace).toBe(bytes)
+      expect(await charged()).toEqual(finished?.charged)
+      expect(await target()).toEqual(finished?.document)
+    }
+  )
+
+  it('still fills an unfinished copy that a review asked about but never archived', async () => {
+    const { fixture, childDocId, run, target } = await seedQueuedCopy()
+    await db.insert(documentReview).values({
+      documentId: childDocId,
+      knowledgeBaseId: fixture.childId,
+      requestedAt: new Date(),
+    })
+    expect(await run()).toEqual({ copied: 1, failed: 0, failures: [] })
+    expect((await target()).archivedAt).toBeNull()
   })
 
   it.each(['source', 'target', 'target during copy', 'ordinary'] as const)(

@@ -33,6 +33,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  not,
   or,
   type SQL,
   sql,
@@ -1424,14 +1425,14 @@ export async function copyForkResourceContent(params: {
           childDocumentId:
             kb.documentIdMap[source.id] ?? deriveCopyIdentity('document', kb.childId, source.id),
         }))
-        const activeTargetDocumentIds = await getActiveTargetDocumentIds(
+        const filledTargetDocumentIds = await getFilledTargetDocumentIds(
           documentCopies.map(({ childDocumentId }) => ({
             childDocumentId,
             childKnowledgeBaseId: kb.childId,
           }))
         )
         const documentsToCopy = documentCopies.filter(
-          ({ childDocumentId }) => !activeTargetDocumentIds.has(childDocumentId)
+          ({ childDocumentId }) => !filledTargetDocumentIds.has(childDocumentId)
         )
         /** Drain every worker before propagating interruptions or rolling back the knowledge base. */
         if (documentsToCopy.length > 0) {
@@ -1541,11 +1542,11 @@ export async function copyForkResourceContent(params: {
       continue
     }
     try {
-      const active = await isActiveTargetDocument({
+      const filled = await isFilledTargetDocument({
         childDocumentId: docEntry.childDocId,
         childKnowledgeBaseId: docEntry.childKnowledgeBaseId,
       })
-      if (active) {
+      if (filled) {
         await completeForkCopyResource(control, `document:${docEntry.childDocId}`)
         copiedResources += 1
         continue
@@ -1660,7 +1661,21 @@ export async function copyForkResourceContent(params: {
   return { copied: copiedResources, failed: failedResources, failures }
 }
 
-async function getActiveTargetDocumentIds(
+/**
+ * Whether the unused document review archived the document. Only a finished copy can be, so it is
+ * never an unfilled placeholder, and filling it again would restore it and charge it twice.
+ */
+function archivedByReview(): SQL {
+  return exists(
+    db
+      .select({ documentId: documentReview.documentId })
+      .from(documentReview)
+      .where(and(eq(documentReview.documentId, document.id), isNotNull(documentReview.archivedAt)))
+  )
+}
+
+/** The targets whose copy is finished: active ones, and those a review archived since. */
+async function getFilledTargetDocumentIds(
   expectations: TargetDocumentExpectation[]
 ): Promise<Set<string>> {
   if (expectations.length === 0) return new Set()
@@ -1672,8 +1687,10 @@ async function getActiveTargetDocumentIds(
       storageKey: document.storageKey,
       archivedAt: document.archivedAt,
       deletedAt: document.deletedAt,
+      reviewArchivedAt: documentReview.archivedAt,
     })
     .from(document)
+    .leftJoin(documentReview, eq(documentReview.documentId, document.id))
     .where(
       inArray(
         document.id,
@@ -1681,17 +1698,18 @@ async function getActiveTargetDocumentIds(
       )
     )
     .limit(expectations.length)
-  const activeIds = new Set<string>()
+  const filledIds = new Set<string>()
   for (const row of existing) {
     const expected = expectedById.get(row.id)
     if (!expected) throw new Error(`Copied document ${row.id} was not requested`)
-    if (validateTargetDocumentState(row, expected) === 'active') activeIds.add(row.id)
+    const state = validateTargetDocumentState(row, expected)
+    if (state === 'active' || row.reviewArchivedAt) filledIds.add(row.id)
   }
-  return activeIds
+  return filledIds
 }
 
-async function isActiveTargetDocument(expectation: TargetDocumentExpectation): Promise<boolean> {
-  return (await getActiveTargetDocumentIds([expectation])).has(expectation.childDocumentId)
+async function isFilledTargetDocument(expectation: TargetDocumentExpectation): Promise<boolean> {
+  return (await getFilledTargetDocumentIds([expectation])).has(expectation.childDocumentId)
 }
 
 /**
@@ -1784,13 +1802,14 @@ async function finalizeKbDocument(params: {
           eq(document.id, childDocumentId),
           eq(document.knowledgeBaseId, childKnowledgeBaseId),
           isNull(document.deletedAt),
-          isNotNull(document.archivedAt)
+          isNotNull(document.archivedAt),
+          not(archivedByReview())
         )
       )
       .returning({ id: document.id })
 
     if (!activated) {
-      const [active] = await tx
+      const [filled] = await tx
         .select({
           id: document.id,
           knowledgeBaseId: document.knowledgeBaseId,
@@ -1805,33 +1824,33 @@ async function finalizeKbDocument(params: {
           and(
             eq(document.id, childDocumentId),
             isNull(document.deletedAt),
-            isNull(document.archivedAt)
+            or(isNull(document.archivedAt), archivedByReview())
           )
         )
         .limit(1)
-      if (!active) throw new Error(`Copied document placeholder ${childDocumentId} is missing`)
-      if (active.knowledgeBaseId !== childKnowledgeBaseId) {
+      if (!filled) throw new Error(`Copied document placeholder ${childDocumentId} is missing`)
+      if (filled.knowledgeBaseId !== childKnowledgeBaseId) {
         throw new Error(`Copied document ${childDocumentId} has conflicting active storage`)
       }
       if (fileOwnership) {
-        const activeStorageKey = active.storageKey
-        if (!activeStorageKey || !isKbDocumentStorageKey(activeStorageKey, childDocumentId)) {
+        const filledStorageKey = filled.storageKey
+        if (!filledStorageKey || !isKbDocumentStorageKey(filledStorageKey, childDocumentId)) {
           throw new Error(`Copied document ${childDocumentId} has conflicting active storage`)
         }
         await recordKnowledgeBaseFileOwnership(
           {
-            key: activeStorageKey,
-            userId: active.uploadedBy ?? fileOwnership.userId,
+            key: filledStorageKey,
+            userId: filled.uploadedBy ?? fileOwnership.userId,
             workspaceId: fileOwnership.workspaceId,
-            originalName: active.filename,
-            contentType: active.mimeType,
-            size: active.fileSize,
+            originalName: filled.filename,
+            contentType: filled.mimeType,
+            size: filled.fileSize,
           },
           tx
         )
       }
       assertForkCopyActive(params.control)
-      return active.storageKey
+      return filled.storageKey
     }
 
     if (fileOwnership) {
