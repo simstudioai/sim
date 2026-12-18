@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   loadPolicyReview,
+  lockPolicyReview,
   preparePolicyReview,
 } from '@/ee/access-requests/lib/application/kinds/policy-review'
 import { decisionFromPreview } from '@/ee/access-requests/lib/application/kinds/shared'
@@ -18,6 +19,7 @@ export const permissionKind: AccessRequestKindResolver = {
   label: 'permission',
   applyField: null,
   prepare: preparePolicyReview,
+  lock: lockPolicyReview,
   async review(args) {
     const { preview, policy } = await loadPolicyReview(args)
     return {

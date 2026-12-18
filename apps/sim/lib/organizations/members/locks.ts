@@ -1,6 +1,6 @@
 import { member } from '@sim/db/schema'
 import { and, eq, inArray } from 'drizzle-orm'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx } from '@/lib/db/types'
 
 /**
  * Locks `userIds`' membership rows in the organization in one statement ordered by user, and
@@ -9,7 +9,7 @@ import type { DbTransaction } from '@/lib/db/types'
  * orders. Users who are not members return no row.
  */
 export async function lockOrganizationMemberRows(
-  tx: DbTransaction,
+  tx: DbOrTx,
   organizationId: string,
   userIds: readonly string[]
 ) {

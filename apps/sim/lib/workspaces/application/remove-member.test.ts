@@ -72,13 +72,16 @@ function queueWorkspace(
     missingTarget?: boolean
   } = {}
 ) {
-  queueTableRows(schemaMock.workspace, [
-    {
-      ownerId: options.ownerId ?? 'owner',
-      billedAccountUserId: options.billedAccountUserId ?? 'billing',
-      organizationId: options.organizationId ?? null,
-    },
-  ])
+  const workspaceRow = {
+    ownerId: options.ownerId ?? 'owner',
+    billedAccountUserId: options.billedAccountUserId ?? 'billing',
+    organizationId: options.organizationId ?? null,
+  }
+  /** Read once to choose the member row to lock, then again under the workspace row lock. */
+  queueTableRows(schemaMock.workspace, [workspaceRow])
+  queueTableRows(schemaMock.workspace, [workspaceRow])
+  if (options.organizationId)
+    queueTableRows(schemaMock.member, [{ userId: options.userId ?? 'target', role: 'member' }])
   queueTableRows(
     schemaMock.permissions,
     options.missingTarget

@@ -1,11 +1,16 @@
 import { workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
-import { fingerprintOf } from '@/ee/access-requests/lib/application/kinds/shared'
+import {
+  fingerprintOf,
+  lockApproverAndRequester,
+} from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindReviewArgs } from '@/ee/access-requests/lib/application/kinds/types'
 import { prepareAccessRequestPolicy } from '@/ee/access-requests/lib/application/prepare'
+import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
 import { loadAccessRequestGroupImpact } from '@/ee/access-requests/lib/impact'
 import {
   evaluateAccessRequestTarget,
@@ -33,6 +38,17 @@ export async function preparePolicyReview(
   if (isWorkspaceMembershipTarget(target))
     throw new OrchestrationError('internal', 'A membership request has no group policy')
   return { policy: await prepareAccessRequestPolicy(row, row.requesterId, target.kind) }
+}
+
+/** A group-policy or member credit-cap apply's locks: {@link lockApproverAndRequester}. */
+export async function lockPolicyReview(
+  executor: DbTransaction,
+  row: StoredAccessRequest,
+  _target: StoredAccessRequestTarget,
+  actor: AccessRequestActor
+): Promise<undefined> {
+  await lockApproverAndRequester(executor, row, actor)
+  return undefined
 }
 
 /**

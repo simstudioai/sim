@@ -5,7 +5,10 @@ import { and, eq } from 'drizzle-orm'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { TransactionRetryRequestedError } from '@/lib/db/transaction'
+import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import { lockProjectsForResourceDepartureTx } from '@/lib/projects/resource-handoff'
 import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 import {
@@ -18,10 +21,19 @@ import type { AccessRequestActor } from '@/ee/access-requests/lib/application/pr
 
 const logger = createLogger('WorkspaceMemberRemoval')
 
+class WorkspaceMovedDuringRemovalError extends TransactionRetryRequestedError {
+  constructor() {
+    super('The workspace changed organizations while a member was being removed')
+    this.name = 'WorkspaceMovedDuringRemovalError'
+  }
+}
+
 /**
  * Removes workspace access and best-effort reconciles the remaining organization membership.
  * Every guard reads under the workspace row lock, in the transaction that revokes, so two
- * concurrent writers cannot each leave the other as the last explicit admin.
+ * concurrent writers cannot each leave the other as the last explicit admin. The departing
+ * member's organization `member` row is locked before the workspace row, the order every writer
+ * of workspace access keeps.
  */
 export async function removeWorkspaceMemberRecord(
   workspaceId: string,
@@ -34,8 +46,21 @@ export async function removeWorkspaceMemberRecord(
   const { workspaceRow, userPermission, revocation } = await withWorkspacePermissionTransaction(
     workspaceId,
     async (tx) => {
-      /** Projects before the workspace row, the order `revokeWorkspaceAccessTx` takes them in. */
+      /**
+       * The workspace's invitation key first, as every writer of its membership takes it, so a
+       * writer that locks the workspace row before a member row waits here instead of crossing
+       * the member row taken below. Projects before the workspace row, the order
+       * `revokeWorkspaceAccessTx` takes them in.
+       */
+      await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
       await lockProjectsForResourceDepartureTx(tx, [workspaceId])
+      const [unlocked] = await tx
+        .select({ organizationId: workspace.organizationId })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+        .limit(1)
+      if (unlocked?.organizationId)
+        await lockOrganizationMemberRows(tx, unlocked.organizationId, [userId])
       const [workspaceRow] = await tx
         .select({
           ownerId: workspace.ownerId,
@@ -56,6 +81,9 @@ export async function removeWorkspaceMemberRecord(
       ) {
         throw new OrchestrationError('not_found', 'Workspace not found')
       }
+      /** Moved since the member row was chosen: lock the new organization's on a fresh attempt. */
+      if (workspaceRow.organizationId !== (unlocked?.organizationId ?? null))
+        throw new WorkspaceMovedDuringRemovalError()
 
       if (workspaceRow.billedAccountUserId === userId) {
         throw new OrchestrationError(

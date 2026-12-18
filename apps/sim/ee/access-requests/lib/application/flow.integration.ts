@@ -103,7 +103,8 @@ beforeAll(async () => {
     CREATE TABLE organization (id text PRIMARY KEY, default_member_usage_limit numeric);
     CREATE TABLE member (
       id text PRIMARY KEY, organization_id text REFERENCES organization(id),
-      user_id text REFERENCES "user"(id), role text NOT NULL
+      user_id text REFERENCES "user"(id), role text NOT NULL,
+      created_at timestamp NOT NULL DEFAULT now()
     );
     CREATE TABLE user_stats (
       user_id text PRIMARY KEY, billing_blocked boolean DEFAULT false, billing_blocked_reason text

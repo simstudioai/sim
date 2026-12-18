@@ -3,7 +3,6 @@ import {
   workspaceBudgetChangedAudit,
 } from '@/lib/billing/application/workspace-budgets/use-cases'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import {
   getWorkspaceBudgetMonthUsage,
   readWorkspaceBudgetRow,
@@ -13,6 +12,7 @@ import { loadAccessRequestMembership } from '@/ee/access-requests/lib/applicatio
 import {
   decisionFromPreview,
   fingerprintOf,
+  lockApproverAndRequester,
   readRaisedCreditLimit,
 } from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/ee/access-requests/lib/application/kinds/types'
@@ -108,11 +108,12 @@ export const workspaceUsageLimitKind: AccessRequestKindResolver = {
     return { budgetCreditsUsed: dollarsToCredits(used) }
   },
   /**
-   * The budget write's lock order: the organization mutation lock, then the workspace row FOR
-   * SHARE, so a move or archive, which locks that row before the workspace's requests, waits.
+   * The budget write's lock order: the organization mutation lock, the approver's and requester's
+   * member rows, then the workspace row FOR SHARE, so a move or archive, which locks that row
+   * before the workspace's requests, waits.
    */
-  async lock(executor, row) {
-    await acquireOrganizationMutationLock(executor, row.organizationId)
+  async lock(executor, row, _target, actor) {
+    await lockApproverAndRequester(executor, row, actor)
     await loadWorkspaceScope(executor, budgetWorkspaceId(row), row.organizationId, {
       lock: 'share',
     })

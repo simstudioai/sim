@@ -133,7 +133,8 @@ describe('access request scope authorization', () => {
         inFlight
       )
     ).rejects.toMatchObject({ code: 'not_found' })
-    expect(dbChainMockFns.from).toHaveBeenCalledExactlyOnceWith(workspace)
+    /** The caller's member row is locked ahead of the workspace row, and nothing is read after it. */
+    expect(dbChainMockFns.from.mock.calls).toEqual([[member], [workspace]])
     expect(mocks.effectiveRole).not.toHaveBeenCalled()
   })
 

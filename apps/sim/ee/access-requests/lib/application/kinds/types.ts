@@ -87,11 +87,15 @@ export interface AccessRequestKindResolver {
     row: StoredAccessRequest,
     target: StoredAccessRequestTarget
   ): Promise<PreparedAccessRequestReview>
-  /** Locks the platform orders ahead of the organization mutation lock, taken first in a resolve. */
+  /**
+   * Locks taken first in a resolve's apply, ahead of the organization mutation lock: those the
+   * platform orders before it, and the rows a kind must hold before the workspace row.
+   */
   lock?(
     executor: DbTransaction,
     row: StoredAccessRequest,
-    target: StoredAccessRequestTarget
+    target: StoredAccessRequestTarget,
+    actor: AccessRequestActor
   ): Promise<AccessRequestKindLocks | undefined>
   /** Refuses an actor who may not decide the request at all, declining included. */
   assertMayResolve?(row: StoredAccessRequest, actor: AccessRequestActor): void

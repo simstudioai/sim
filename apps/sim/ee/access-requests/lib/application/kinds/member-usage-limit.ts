@@ -3,6 +3,7 @@ import { creditsToDollars } from '@/lib/billing/credits/conversion'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import {
   loadPolicyReview,
+  lockPolicyReview,
   preparePolicyReview,
 } from '@/ee/access-requests/lib/application/kinds/policy-review'
 import {
@@ -20,6 +21,7 @@ export const memberUsageLimitKind: AccessRequestKindResolver = {
   label: 'member credit limit',
   applyField: 'newLimitCredits',
   prepare: preparePolicyReview,
+  lock: lockPolicyReview,
   async review(args) {
     const { preview } = await loadPolicyReview(args)
     return {
