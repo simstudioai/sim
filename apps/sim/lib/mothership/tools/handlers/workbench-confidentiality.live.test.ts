@@ -86,6 +86,7 @@ import type { SandboxHandle } from '@/lib/execution/remote-sandbox/types'
 import { executeFunctionRequest } from '@/lib/function-execution/execute-request'
 import { readCliInputFile } from '@/lib/mothership/agent-cli/run-cli'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { inspectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import type { ToolExecutionContext } from '@/lib/mothership/tool-executor/types'
 import { executeFunctionExecute } from '@/lib/mothership/tools/handlers/function-execute'
@@ -1024,7 +1025,6 @@ PYTHON`,
     )
     const listing = await run(`python3 - <<'PYTHON'
 import hashlib, zipfile
-import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 with open('bundle.zip', 'rb') as source:
     print(hashlib.sha256(source.read()).hexdigest())
 with zipfile.ZipFile('bundle.zip') as archive:

@@ -132,6 +132,7 @@ import { observePrivateFile } from '@/lib/mothership/agent-cli/engines/observe-p
 import { createAgentCliTransport } from '@/lib/mothership/agent-cli/transport'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery/registry-gate'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { proxySandboxResourceRequest } from '@/lib/mothership/tools/sandbox-resource-transport'
@@ -297,6 +298,7 @@ describe('content reaching Chat is admitted per item', () => {
         chatId,
         workspaceId: fixture.ids.workspaceId,
         apiKeyHash: sha256Hex(apiKey),
+        authority: runSecretAuthority({ userId: fixture.ids.aliceId }),
       }),
       'EX',
       600
