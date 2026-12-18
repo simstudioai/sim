@@ -96,7 +96,10 @@ mac:
   notarize: true
 
 pkg:
-  # Always install to /Applications, even if a user moved an earlier copy.
+  # System-wide install to /Applications only, the layout MDMs expect: no
+  # per-user or other-volume install, and no following a moved earlier copy.
+  allowAnywhere: false
+  allowCurrentUserHome: false
   isRelocatable: false
 
 dmg:
