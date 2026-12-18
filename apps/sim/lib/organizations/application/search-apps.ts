@@ -223,7 +223,6 @@ async function resolveAppClients(
   return {
     label: app[0].label,
     clientIds: [...new Set(app.map(({ clientId }) => clientId))],
-    members: new Set(app.map(({ userId }) => userId)).size,
   }
 }
 
@@ -271,25 +270,38 @@ export const listOrganizationSearchApps = defineOrganizationConfigurationUseCase
  * consent (so the next sign-in asks again), their refresh families (so a
  * client can't mint another access token), and their access tokens, expired
  * or not (so the ones it holds stop working). Each statement names at most
- * {@link REVOKE_CLIENTS_PER_STATEMENT} clients.
+ * {@link REVOKE_CLIENTS_PER_STATEMENT} clients. Returns the members whose live
+ * grants this call removed, so a revoke racing another reports only its own.
  */
-async function revokeClientGrants(tx: DbTransaction, clientIds: string[], organizationId: string) {
+async function revokeClientGrants(
+  tx: DbTransaction,
+  clientIds: string[],
+  organizationId: string
+): Promise<Set<string>> {
   const members = organizationMemberIds(organizationId)
+  const now = new Date()
+  const revoked = new Set<string>()
   for (const batch of chunkArray(clientIds, REVOKE_CLIENTS_PER_STATEMENT)) {
-    await tx
+    const consents = await tx
       .delete(oauthConsent)
       .where(and(inArray(oauthConsent.clientId, batch), inArray(oauthConsent.userId, members)))
-    await tx
+      .returning({ userId: oauthConsent.userId })
+    const families = await tx
       .delete(oauthTokenFamily)
       .where(
         and(inArray(oauthTokenFamily.clientId, batch), inArray(oauthTokenFamily.userId, members))
       )
-    await tx
+      .returning({ userId: oauthTokenFamily.userId })
+    const tokens = await tx
       .delete(oauthAccessToken)
       .where(
         and(inArray(oauthAccessToken.clientId, batch), inArray(oauthAccessToken.userId, members))
       )
+      .returning({ userId: oauthAccessToken.userId, expiresAt: oauthAccessToken.expiresAt })
+    for (const { userId } of [...consents, ...families]) if (userId) revoked.add(userId)
+    for (const { userId, expiresAt } of tokens) if (userId && expiresAt > now) revoked.add(userId)
   }
+  return revoked
 }
 
 /**
@@ -316,11 +328,15 @@ export const revokeOrganizationSearchApp = defineOrganizationConfigurationUseCas
           'No member of this organization has connected this app to Sim Search'
         )
       }
-      await revokeClientGrants(tx, app.clientIds, organizationId)
+      const revoked = await revokeClientGrants(tx, app.clientIds, organizationId)
+      // Another admin's revoke of the same app committed first.
+      if (revoked.size === 0) {
+        throw new OrchestrationError('not_found', `${app.label} was already revoked`)
+      }
       return {
         key,
         label: app.label,
-        revokedMembers: app.members,
+        revokedMembers: revoked.size,
         revokedClients: app.clientIds.length,
       }
     })

@@ -3,6 +3,7 @@
  * against real PostgreSQL: only admins reach either, only the organization's own members are
  * counted or signed out, and a revoked member's app can no longer refresh.
  */
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
@@ -210,6 +211,46 @@ describe('organization Sim Search apps in PostgreSQL', () => {
       createdAt: new Date(Date.now() - 7_200_000),
       expiresAt: new Date(Date.now() - 3_600_000),
     })
+  }
+
+  /** Holds `clientId`'s consent rows until released, so a revoke's delete waits on them. */
+  async function holdConsents(clientId: string) {
+    const { db, schema, eq } = rt
+    const holding = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holder = db.transaction(async (tx) => {
+      await tx
+        .select({ id: schema.oauthConsent.id })
+        .from(schema.oauthConsent)
+        .where(eq(schema.oauthConsent.clientId, clientId))
+        .for('update')
+      holding.resolve()
+      await released.promise
+    })
+    await holding.promise
+    return {
+      release: async () => {
+        released.resolve()
+        await holder
+      },
+    }
+  }
+
+  /**
+   * Waits until `count` backends in this test database wait on a lock. The
+   * first revoke waits on the gate; the second queues behind the first.
+   */
+  async function waitForLockWaiters(count: number) {
+    await vi.waitFor(
+      async () => {
+        const waiting = await rt.db.execute<{ pid: number }>(rt.sql`
+          select pid from pg_stat_activity
+          where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
+        `)
+        if (waiting.length < count) throw new Error(`${waiting.length} of ${count} waiting`)
+      },
+      { timeout: 10_000, interval: 25 }
+    )
   }
 
   function refresh(clientId: string, refreshToken: string) {
@@ -474,6 +515,38 @@ describe('organization Sim Search apps in PostgreSQL', () => {
       expect({ table, remaining }).toEqual({ table, remaining: 0 })
     }
   }, 120_000)
+
+  it('reports a revoke that raced another admin’s as already done, and audits only one', async () => {
+    const kiro = await seedClient('kiro', ['http://localhost/oauth/callback'])
+    await connect(memberId, kiro)
+    await connect(adminId, kiro)
+    const revoke = () =>
+      rt.revokeOrganizationSearchApp.execute({
+        principal: session(adminId),
+        input: { organizationId, key: 'kiro-cli' },
+      })
+
+    const gate = await holdConsents(kiro)
+    let revokes: Array<ReturnType<typeof revoke>> = []
+    try {
+      revokes = [revoke(), revoke()]
+      await waitForLockWaiters(2)
+    } finally {
+      await gate.release()
+    }
+    const results = await Promise.allSettled(revokes)
+
+    expect(results.filter(({ status }) => status === 'fulfilled')).toEqual([
+      {
+        status: 'fulfilled',
+        value: { key: 'kiro-cli', label: 'Kiro CLI', revokedMembers: 2, revokedClients: 1 },
+      },
+    ])
+    expect(results.filter(({ status }) => status === 'rejected')).toEqual([
+      { status: 'rejected', reason: expect.objectContaining({ code: 'not_found' }) },
+    ])
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
+  })
 
   it('lists and revokes an app whose API grant authorizes Sim Search, though never used', async () => {
     const partner = await seedClient('Partner', ['https://partner.example/oauth/callback'])
