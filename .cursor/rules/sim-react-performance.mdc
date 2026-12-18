@@ -104,7 +104,7 @@ workspace becomes hundreds of requests per load, and every navigation queues beh
 
 - **Read across workspaces with one org-scoped contract and use case**: only the workspaces the
   caller can read, only the fields shown, paged and searched on the server. `check:source-conventions`
-  flags `useQueries` mapping a workspace list inline; a hoisted array or one query-running
+  flags `useQueries` or `useSuspenseQueries` mapping a workspace list inline; a hoisted array or one query-running
   component per workspace is caught only in review.
 - **Load on intent**: when the menu opens or its trigger is typed, and only the picked workspace
   when one is enough. Mount and autofocus are not intent.

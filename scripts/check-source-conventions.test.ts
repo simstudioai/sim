@@ -577,8 +577,12 @@ describe('workspace-query-fanout', () => {
       'useQueries({ queries: workspaces?.map((ws) => listOptions(ws.id)) || [] })',
       'useQueries({ queries: enabled ? workspaces.map((ws) => listOptions(ws.id)) : [] })',
       'useQueries({ queries: (off ? [] : workspaceIds).map((id) => listOptions(id)) })',
+      'useQueries({ queries: cachedQueries ?? workspaces.map((ws) => listOptions(ws.id)) })',
+      'useQueries({ queries: (override ?? workspaces).map((ws) => listOptions(ws.id)) })',
     ].join('\n')
-    expect(lines(COMPONENT, source, 'workspace-query-fanout')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(lines(COMPONENT, source, 'workspace-query-fanout')).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ])
   })
 
   it('leaves other lists, fixed query arrays, plain renders and tests alone', () => {

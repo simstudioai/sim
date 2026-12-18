@@ -937,7 +937,7 @@ const PARALLEL_QUERY_HOOKS = new Set(['useQueries', 'useSuspenseQueries'])
 /** The name of a workspace roster: `workspaces`, `orgWorkspaces`, `workspaceIds`, `workspaceList`. */
 const WORKSPACE_LIST_NAME = /workspace(?:s|Ids|List)$/i
 
-/** The values an expression can take past a default or a condition: `list ?? []`, `on ? list : []`. */
+/** Every value an expression can take through a default or a condition: `a ?? b`, `on ? a : b`. */
 function outcomes(node: Node | undefined): Node[] {
   const current = node ? unwrap(node) : undefined
   if (!current) return []
@@ -945,7 +945,7 @@ function outcomes(node: Node | undefined): Node[] {
     current.type === 'LogicalExpression' &&
     (current.operator === '??' || current.operator === '||')
   )
-    return outcomes(current.left as Node)
+    return [...outcomes(current.left as Node), ...outcomes(current.right as Node)]
   if (current.type === 'ConditionalExpression')
     return [...outcomes(current.consequent as Node), ...outcomes(current.alternate as Node)]
   return [current]
