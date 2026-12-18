@@ -332,6 +332,7 @@ describe('CI task attribution through real Turborepo', () => {
       'mobile',
       'organization-search',
       'public-routes',
+      'sign-in-lockout',
       'workflow-code-ui',
     ])
     expect(plan.flags).toMatchObject({
@@ -459,6 +460,7 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-project-file-sharing-e2e.ts', 'project-files'],
     ['test-scim-e2e.ts', 'scim'],
     ['test-public-routes-e2e.ts', 'public-routes'],
+    ['test-sign-in-lockout-e2e.ts', 'sign-in-lockout'],
   ])('runs the affected acceptance boundary for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
     expect(plan.fallback).toBeUndefined()
@@ -522,6 +524,7 @@ describe('CI task attribution through real Turborepo', () => {
       'public-routes',
       'scim',
       'search-permissions',
+      'sign-in-lockout',
       'stop-after',
       'workflow-code-ui',
     ])

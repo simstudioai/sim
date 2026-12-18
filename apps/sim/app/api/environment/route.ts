@@ -139,8 +139,8 @@ export const GET = withRouteHandler(async () => {
         try {
           const { decrypted } = await decryptSecret(encryptedValue)
           return [key, { key, value: decrypted }] as const
-        } catch (error) {
-          logger.error(`Error decrypting variable ${key}`, error)
+        } catch {
+          logger.error('Could not decrypt a personal environment variable', { key })
           return [key, { key, value: '' }] as const
         }
       })

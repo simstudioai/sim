@@ -882,6 +882,7 @@
       "dependencies": {
         "@sim/auth": "workspace:*",
         "@sim/deployment-config": "workspace:*",
+        "@sim/security": "workspace:*",
         "@sim/utils": "workspace:*",
       },
       "devDependencies": {
