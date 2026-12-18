@@ -328,6 +328,11 @@ export interface ToolConfig<P = any, R = any> {
     method: HttpMethod | ((params: P) => HttpMethod)
     headers: (params: P) => Record<string, string>
     body?: (params: P) => Record<string, any> | string | FormData | undefined
+    /**
+     * Compresses the body on the wire and sets `Content-Encoding` to match. `body` still returns
+     * the readable text, so the size limit, secret redaction and dry-run records all see it.
+     */
+    bodyEncoding?: (params: P) => 'gzip' | undefined
     /** Raw binary downloads use the bounded file-transfer budget before file processing. */
     responseType?: 'binary'
     /**
