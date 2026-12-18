@@ -292,19 +292,23 @@ function FileViewerContent({
  * no text type, so one whose first bytes are text shows as read-only text; it stays read-only
  * because nothing says how the file may be written. Anything else offers a download.
  */
+interface UnknownTypePreviewProps {
+  file: WorkspaceFileRecord
+  workspaceId: string
+  autoFocus?: boolean
+}
+
 const UnknownTypePreview = memo(function UnknownTypePreview({
   file,
   workspaceId,
   autoFocus,
-}: {
-  file: WorkspaceFileRecord
-  workspaceId: string
-  autoFocus?: boolean
-}) {
+}: UnknownTypePreviewProps) {
   const isText = useWorkspaceFileIsText(workspaceId, file.id, file.key, {
     enabled: file.size > 0 && file.size <= MAX_TEXT_PREVIEW_BYTES,
   })
 
+  const sampleError = resolvePreviewError(isText.error, null)
+  if (sampleError) return <PreviewError label='file' error={sampleError} />
   if (isText.isLoading) {
     return <PreviewLoadingFrame className='min-h-0 flex-1' tone='surface' />
   }
