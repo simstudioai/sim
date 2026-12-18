@@ -52,7 +52,7 @@ export const workspaceKeys = {
 
 export type { WorkspaceCreationPolicy, WorkspaceMember, WorkspacePermissions, WorkspaceSummary }
 
-export const WORKSPACE_PERMISSIONS_STALE_TIME = 30 * 1000
+const WORKSPACE_PERMISSIONS_STALE_TIME = 30 * 1000
 const WORKSPACE_SETTINGS_STALE_TIME = 30 * 1000
 export const WORKSPACE_MEMBERS_STALE_TIME = 5 * 60 * 1000
 
@@ -412,16 +412,23 @@ async function fetchWorkspacePermissions(
   }
 }
 
+/** The workspace roster plus the viewer's own permission, for `useQuery` or `fetchQuery`. */
+export function workspacePermissionsQueryOptions(workspaceId: string) {
+  return queryOptions({
+    queryKey: workspaceKeys.permissions(workspaceId),
+    queryFn: ({ signal }) => fetchWorkspacePermissions(workspaceId, signal),
+    staleTime: WORKSPACE_PERMISSIONS_STALE_TIME,
+  })
+}
+
 /**
  * Fetches permissions for a specific workspace.
  * @param workspaceId - The workspace ID to fetch permissions for
  */
 export function useWorkspacePermissionsQuery(workspaceId: string | null | undefined) {
   return useQuery({
-    queryKey: workspaceKeys.permissions(workspaceId ?? ''),
-    queryFn: ({ signal }) => fetchWorkspacePermissions(workspaceId as string, signal),
+    ...workspacePermissionsQueryOptions(workspaceId ?? ''),
     enabled: Boolean(workspaceId),
-    staleTime: WORKSPACE_PERMISSIONS_STALE_TIME,
   })
 }
 
@@ -450,20 +457,13 @@ export function useWorkspaceMembersQuery(workspaceId: string | null | undefined)
 }
 
 async function fetchWorkspaceSettings(workspaceId: string, signal?: AbortSignal) {
-  const [settings, permissions] = await Promise.all([
-    requestJson(getWorkspaceContract, { params: { id: workspaceId }, signal }),
-    requestJson(getWorkspacePermissionsContract, { params: { id: workspaceId }, signal }),
-  ])
-
-  return {
-    settings,
-    permissions,
-  }
+  const settings = await requestJson(getWorkspaceContract, { params: { id: workspaceId }, signal })
+  return { settings }
 }
 
 /**
- * Prefetch a workspace's settings (and permissions) into the cache. Use on
- * hover to warm data before navigating to a settings-style route.
+ * Prefetch a workspace's settings into the cache. Use on hover to warm data before navigating
+ * to a settings-style route.
  * @param queryClient - The active QueryClient
  * @param workspaceId - The workspace ID to prefetch settings for
  */
@@ -486,7 +486,7 @@ interface UseWorkspaceSettingsOptions {
 }
 
 /**
- * Fetches workspace settings including permissions.
+ * Fetches workspace settings.
  * @param workspaceId - The workspace ID to fetch settings for
  */
 export function useWorkspaceSettings(workspaceId: string, options?: UseWorkspaceSettingsOptions) {

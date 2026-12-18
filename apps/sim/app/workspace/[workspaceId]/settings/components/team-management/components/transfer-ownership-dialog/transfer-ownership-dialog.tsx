@@ -14,14 +14,27 @@ import {
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { type RosterMember, useOrganizationMemberUsageLimit } from '@/hooks/queries/organization'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import {
+  type RosterMember,
+  useOrganizationMemberUsageLimit,
+  useOrganizationRoster,
+} from '@/hooks/queries/organization'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
+
+/** Someone the owner can hand the organization to. */
+function isCandidate(member: RosterMember, currentUserId: string) {
+  return member.userId !== currentUserId && member.role !== 'owner' && member.role !== 'external'
+}
 
 interface TransferOwnershipDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   organizationId: string
-  members: RosterMember[]
-  isLoadingMembers: boolean
+  /** The directory refuses a managed owner's leave, so they stay on as an admin. */
+  staysAsAdmin: boolean
   currentUserId: string
   isSubmitting: boolean
   error?: Error | null
@@ -36,8 +49,7 @@ export function TransferOwnershipDialog({
   open,
   onOpenChange,
   organizationId,
-  members,
-  isLoadingMembers,
+  staysAsAdmin,
   currentUserId,
   isSubmitting,
   error,
@@ -48,11 +60,20 @@ export function TransferOwnershipDialog({
   onOpenBillingPortal,
 }: TransferOwnershipDialogProps) {
   const [search, setSearch] = useState('')
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
+  /** Kept whole, so the pick and its credit-limit notice survive a search that hides it. */
+  const [selectedMember, setSelectedMember] = useState<RosterMember | null>(null)
+  const selectedUserId = selectedMember?.userId ?? null
   const { hosted } = useDeploymentShape()
+  /** Whether anyone could take over at all, read without the search so it does not flicker. */
+  const everyone = useOrganizationRoster(organizationId, '', { enabled: open })
+  const searched = useOrganizationRoster(
+    organizationId,
+    useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim(),
+    { enabled: open }
+  )
+  const members = searched.data?.members ?? []
+  const isLoadingMembers = everyone.isPending
 
-  /** The directory refuses a managed owner's leave, so they stay on as an admin. */
-  const staysAsAdmin = members.some((m) => m.userId === currentUserId && m.isRoleDirectoryManaged)
   const ownLimit = useOrganizationMemberUsageLimit(
     organizationId,
     currentUserId,
@@ -63,7 +84,6 @@ export function TransferOwnershipDialog({
     ownLimit.data?.limitSource === 'none' &&
     ownLimit.data.defaultCreditLimit !== null
 
-  const selectedMember = members.find((m) => m.userId === selectedUserId)
   const selectedLimit = useOrganizationMemberUsageLimit(
     organizationId,
     selectedMember?.userId,
@@ -71,30 +91,26 @@ export function TransferOwnershipDialog({
   )
   const removedCreditLimit = selectedLimit.data?.memberCreditLimit ?? null
 
-  const candidates = useMemo(() => {
-    const others = members.filter(
-      (m) => m.userId !== currentUserId && m.role !== 'owner' && m.role !== 'external'
-    )
-    others.sort((a, b) => {
-      if (a.role === 'admin' && b.role !== 'admin') return -1
-      if (a.role !== 'admin' && b.role === 'admin') return 1
-      return a.name.localeCompare(b.name)
-    })
-    if (!search.trim()) return others
-    const q = search.trim().toLowerCase()
-    return others.filter(
-      (m) => m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q)
-    )
-  }, [members, currentUserId, search])
-
-  const hasCandidates = members.some(
-    (m) => m.userId !== currentUserId && m.role !== 'owner' && m.role !== 'external'
+  const candidates = useMemo(
+    () =>
+      members
+        .filter((m) => isCandidate(m, currentUserId))
+        .sort((a, b) => {
+          if (a.role === 'admin' && b.role !== 'admin') return -1
+          if (a.role !== 'admin' && b.role === 'admin') return 1
+          return a.name.localeCompare(b.name)
+        }),
+    [members, currentUserId]
   )
+
+  const hasCandidates =
+    everyone.hasNextPage ||
+    (everyone.data?.members ?? []).some((member) => isCandidate(member, currentUserId))
 
   const handleClose = (next: boolean) => {
     if (!next) {
       setSearch('')
-      setSelectedUserId(null)
+      setSelectedMember(null)
     }
     onOpenChange(next)
   }
@@ -135,6 +151,14 @@ export function TransferOwnershipDialog({
               <Skeleton className='h-10 w-full' />
             </div>
           </div>
+        ) : everyone.isLoadingError ? (
+          <SettingsQueryErrorState
+            error={everyone.error}
+            fallback='Could not load members'
+            isRetrying={everyone.isFetching}
+            onRetry={() => void everyone.refetch()}
+            variant='inline'
+          />
         ) : !hasCandidates ? (
           <p className='px-2 text-[var(--text-secondary)] text-sm'>
             You're the only member of this organization. Invite another admin before leaving.
@@ -182,9 +206,17 @@ export function TransferOwnershipDialog({
             />
 
             <div className='max-h-[280px] overflow-y-auto rounded-md border border-[var(--border-1)]'>
-              {candidates.length === 0 ? (
+              {searched.isLoadingError ? (
+                <SettingsQueryErrorState
+                  error={searched.error}
+                  fallback='Could not load members'
+                  isRetrying={searched.isFetching}
+                  onRetry={() => void searched.refetch()}
+                  variant='inline'
+                />
+              ) : candidates.length === 0 && !searched.hasNextPage ? (
                 <div className='px-3 py-4 text-center text-[var(--text-muted)] text-small'>
-                  No members match "{search}"
+                  {searched.isFetching ? 'Searching…' : `No members matching “${search}”`}
                 </div>
               ) : (
                 <ul className='divide-y divide-[var(--border-1)]'>
@@ -195,7 +227,7 @@ export function TransferOwnershipDialog({
                         <button
                           type='button'
                           aria-pressed={isSelected}
-                          onClick={() => setSelectedUserId(m.userId)}
+                          onClick={() => setSelectedMember(m)}
                           className={cn(
                             'flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
                             isSelected
@@ -227,6 +259,7 @@ export function TransferOwnershipDialog({
                   })}
                 </ul>
               )}
+              <SettingsListPagination {...searched} fallback='Could not load more members' />
             </div>
 
             {selectedMember && (removedCreditLimit !== null || selectedLimit.isError) && (

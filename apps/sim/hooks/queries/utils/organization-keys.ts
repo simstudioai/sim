@@ -21,6 +21,7 @@ export const organizationKeys = {
   defaultMemberUsageLimit: (id: string) =>
     [...organizationKeys.detail(id), 'default-member-usage-limit'] as const,
   roster: (id: string) => [...organizationKeys.detail(id), 'roster'] as const,
+  rosterSearch: (id: string, search: string) => [...organizationKeys.roster(id), search] as const,
   removalImpact: (id: string, userId: string) =>
     [...organizationKeys.detail(id), 'removal-impact', userId] as const,
 }

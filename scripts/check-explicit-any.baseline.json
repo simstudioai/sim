@@ -266,7 +266,7 @@
     "apps/sim/lib/workflows/triggers/triggers.ts": 5,
     "apps/sim/lib/workflows/utils.test.ts": 1,
     "apps/sim/lib/workflows/variables/manager.test.ts": 2,
-    "apps/sim/lib/workspaces/permissions/utils.test.ts": 6,
+    "apps/sim/lib/workspaces/permissions/utils.test.ts": 5,
     "apps/sim/lib/workspaces/utils.test.ts": 5,
     "apps/sim/providers/anthropic/streaming-tool-loop.test.ts": 21,
     "apps/sim/providers/anthropic/utils.test.ts": 4,

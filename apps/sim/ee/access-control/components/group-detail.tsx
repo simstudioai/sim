@@ -40,6 +40,7 @@ import {
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { resolveAgentDefaultModel } from '@/lib/permission-groups/model-access'
 import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   groupSearchParam,
   groupSearchUrlKeys,
@@ -54,6 +55,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { getAllBlocks } from '@/blocks'
@@ -73,6 +75,7 @@ import { ProjectIssueRestrictions } from '@/ee/access-control/components/project
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import {
   type PermissionGroup,
+  type PermissionGroupMember,
   type PermissionGroupWorkspaceRef,
   useBulkAddPermissionGroupMembers,
   useDeletePermissionGroup,
@@ -95,12 +98,16 @@ import { useAccessRequestSettings } from '@/hooks/queries/access-requests'
 import { useBlacklistedProviders } from '@/hooks/queries/allowed-providers'
 import { useOrganizationRoster } from '@/hooks/queries/organization'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { getStaticProviderModels, PROVIDER_DEFINITIONS } from '@/providers/models'
 import { getAllProviderIds } from '@/providers/utils'
 
 const logger = createLogger('AccessControlGroupDetail')
 
 type ConfigTab = 'general' | 'providers' | 'blocks' | 'platform'
+
+/** Stable empty list, so memos over the members do not rerun while they load. */
+const NO_GROUP_MEMBERS: PermissionGroupMember[] = []
 
 /** Hoisted: rebuilding this per comparison allocated once per sort step. */
 const BLOCK_CATEGORY_ORDER: Record<string, number> = { triggers: 0, blocks: 1, tools: 2 }
@@ -187,7 +194,9 @@ interface OrganizationMemberOption {
 interface AddMembersModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  availableMembers: OrganizationMemberOption[]
+  organizationId: string
+  /** People already in the group, among those loaded; the add skips any others on the server. */
+  existingMemberUserIds: ReadonlySet<string>
   selectedMemberIds: Set<string>
   setSelectedMemberIds: React.Dispatch<React.SetStateAction<Set<string>>>
   onAddMembers: () => void
@@ -195,10 +204,12 @@ interface AddMembersModalProps {
   errorMessage: string | null
 }
 
+/** Picks organization members to add, searched on the server a page at a time. */
 function AddMembersModal({
   open,
   onOpenChange,
-  availableMembers,
+  organizationId,
+  existingMemberUserIds,
   selectedMemberIds,
   setSelectedMemberIds,
   onAddMembers,
@@ -206,16 +217,23 @@ function AddMembersModal({
   errorMessage,
 }: AddMembersModalProps) {
   const [searchTerm, setSearchTerm] = useState('')
+  const term = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
+  const roster = useOrganizationRoster(organizationId, term, { enabled: open })
 
-  const filteredMembers = useMemo(() => {
-    if (!searchTerm.trim()) return availableMembers
-    const query = searchTerm.toLowerCase()
-    return availableMembers.filter((m) => {
-      const name = m.user?.name || ''
-      const email = m.user?.email || ''
-      return name.toLowerCase().includes(query) || email.toLowerCase().includes(query)
-    })
-  }, [availableMembers, searchTerm])
+  const filteredMembers = useMemo<OrganizationMemberOption[]>(
+    () =>
+      (roster.data?.members ?? [])
+        .filter((m) => m.role !== 'external' && !existingMemberUserIds.has(m.userId))
+        .map((m) => ({ userId: m.userId, user: { name: m.name, email: m.email, image: m.image } })),
+    [roster.data, existingMemberUserIds]
+  )
+  const rosterFailed = roster.isError && !roster.isFetchNextPageError
+  const everyoneAdded =
+    !rosterFailed &&
+    !term &&
+    !roster.isPending &&
+    !roster.hasNextPage &&
+    filteredMembers.length === 0
 
   const allFilteredSelected = useMemo(() => {
     if (filteredMembers.length === 0) return false
@@ -263,7 +281,7 @@ function AddMembersModal({
     >
       <ChipModalHeader onClose={() => onOpenChange(false)}>Add Members</ChipModalHeader>
       <ChipModalBody>
-        {availableMembers.length === 0 ? (
+        {everyoneAdded ? (
           <p className='px-2 text-[var(--text-muted)] text-sm'>
             All organization members are already in this group.
           </p>
@@ -284,7 +302,17 @@ function AddMembersModal({
               </div>
 
               <div className='max-h-[280px] overflow-y-auto'>
-                {filteredMembers.length === 0 ? (
+                {rosterFailed ? (
+                  <SettingsQueryErrorState
+                    error={roster.error}
+                    fallback='Could not load members'
+                    isRetrying={roster.isFetching}
+                    onRetry={() => void roster.refetch()}
+                    variant='inline'
+                  />
+                ) : roster.isPending ? (
+                  <SettingsEmptyState variant='inline'>Loading members…</SettingsEmptyState>
+                ) : filteredMembers.length === 0 && !roster.hasNextPage ? (
                   <SettingsEmptyState variant='inline'>
                     No members found matching "{searchTerm}"
                   </SettingsEmptyState>
@@ -319,6 +347,7 @@ function AddMembersModal({
                     })}
                   </div>
                 )}
+                <SettingsListPagination {...roster} fallback='Could not load more members' />
               </div>
             </div>
           </ChipModalField>
@@ -419,11 +448,11 @@ export function GroupDetail({
   const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(() => new Set())
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
-  const { data: members = [], isPending: membersLoading } = usePermissionGroupMembers(
-    organizationId,
-    viewingGroup.id
-  )
-  const { data: roster } = useOrganizationRoster(organizationId)
+  const memberSearch = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
+  const groupMembers = usePermissionGroupMembers(organizationId, viewingGroup.id, memberSearch, {
+    enabled: configTab === 'general' && !viewingGroup.isDefault,
+  })
+  const members = groupMembers.data?.members ?? NO_GROUP_MEMBERS
   const { data: accessRequestSettings } = useAccessRequestSettings(organizationId)
   const blacklistedProviders = useBlacklistedProviders()
 
@@ -684,20 +713,7 @@ export function GroupDetail({
     [filteredBlocks]
   )
 
-  const organizationMembers = useMemo<OrganizationMemberOption[]>(() => {
-    if (!roster?.members) return []
-    return roster.members
-      .filter((m) => m.role !== 'external')
-      .map((m) => ({
-        userId: m.userId,
-        user: { name: m.name, email: m.email, image: m.image },
-      }))
-  }, [roster])
-
-  const availableMembersToAdd = useMemo(() => {
-    const existingMemberUserIds = new Set(members.map((m) => m.userId))
-    return organizationMembers.filter((m) => !existingMemberUserIds.has(m.userId))
-  }, [organizationMembers, members])
+  const existingMemberUserIds = useMemo(() => new Set(members.map((m) => m.userId)), [members])
 
   const featureExtras = {
     'hide-deploy-chatbot': (
@@ -1045,11 +1061,11 @@ export function GroupDetail({
                 <div className='flex flex-col gap-3'>
                   <div className='flex items-center justify-between gap-3'>
                     <span className='text-[var(--text-muted)] text-small'>
-                      {members.length === 0
+                      {group.memberCount === 0
                         ? group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
                           ? 'Applies to all members of its workspaces. Add members to restrict it to specific people.'
                           : 'No members assigned.'
-                        : `Restricted to ${members.length} member${members.length === 1 ? '' : 's'}`}
+                        : `Restricted to ${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
                     </span>
                     <Chip
                       variant='primary'
@@ -1060,7 +1076,23 @@ export function GroupDetail({
                       Add
                     </Chip>
                   </div>
-                  {membersLoading ? (
+                  {(group.memberCount > 0 || searchTerm) && (
+                    <ChipInput
+                      icon={Search}
+                      placeholder='Search members...'
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                  )}
+                  {groupMembers.isError && !groupMembers.isFetchNextPageError ? (
+                    <SettingsQueryErrorState
+                      error={groupMembers.error}
+                      fallback='Could not load members'
+                      isRetrying={groupMembers.isFetching}
+                      onRetry={() => void groupMembers.refetch()}
+                      variant='inline'
+                    />
+                  ) : groupMembers.isPending ? (
                     <div className='-mx-2 flex flex-col gap-y-0.5'>
                       {[1, 2].map((i) => (
                         <div key={i} className='flex items-center gap-2.5 p-2'>
@@ -1069,33 +1101,45 @@ export function GroupDetail({
                         </div>
                       ))}
                     </div>
-                  ) : (
-                    members.length > 0 && (
-                      <div className='-mx-2 flex flex-col gap-y-0.5'>
-                        {members.map((member) => (
-                          <MemberRow
-                            key={member.id}
-                            name={member.userName || member.userEmail || 'Unknown'}
-                            email={member.userEmail || member.userName || 'Unknown'}
-                            image={member.userImage}
-                            status={`Added ${formatDate(new Date(member.assignedAt))}`}
-                            menu={
-                              <RowActionsMenu
-                                label='Member actions'
-                                actions={[
-                                  {
-                                    label: 'Remove',
-                                    onSelect: () => handleRemoveMember(member.id),
-                                    destructive: true,
-                                  },
-                                ]}
-                              />
-                            }
-                          />
-                        ))}
-                      </div>
+                  ) : members.length === 0 ? (
+                    searchTerm && (
+                      <SettingsEmptyState variant='inline'>
+                        No members matching “{searchTerm}”
+                      </SettingsEmptyState>
                     )
+                  ) : (
+                    <div className='-mx-2 flex flex-col gap-y-0.5'>
+                      {members.map((member) => (
+                        <MemberRow
+                          key={member.id}
+                          name={member.userName || member.userEmail || 'Unknown'}
+                          email={member.userEmail || member.userName || 'Unknown'}
+                          image={member.userImage}
+                          status={`Added ${formatDate(new Date(member.assignedAt))}`}
+                          menu={
+                            <RowActionsMenu
+                              label='Member actions'
+                              actions={[
+                                {
+                                  label: 'Remove',
+                                  onSelect: () => handleRemoveMember(member.id),
+                                  destructive: true,
+                                },
+                              ]}
+                            />
+                          }
+                        />
+                      ))}
+                    </div>
                   )}
+                  <SettingsListPagination
+                    hasNextPage={groupMembers.hasNextPage}
+                    isFetchingNextPage={groupMembers.isFetchingNextPage}
+                    isFetchNextPageError={groupMembers.isFetchNextPageError}
+                    error={groupMembers.error}
+                    fetchNextPage={groupMembers.fetchNextPage}
+                    fallback='Could not load more members'
+                  />
                 </div>
               </SettingsSection>
             )}
@@ -1299,8 +1343,7 @@ export function GroupDetail({
                 </div>
                 {editingConfig.allowSearchApi &&
                   !viewingGroup.isDefault &&
-                  !membersLoading &&
-                  members.length === 0 && (
+                  group.memberCount === 0 && (
                     <span className='text-[var(--text-muted)] text-small'>
                       {group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
                         ? "Gives access to no one until you add members. Adding one limits this group's rules to them, so use a separate group without workspaces."
@@ -1329,7 +1372,8 @@ export function GroupDetail({
           setShowAddMembersModal(open)
           if (!open) setAddMembersError(null)
         }}
-        availableMembers={availableMembersToAdd}
+        organizationId={organizationId}
+        existingMemberUserIds={existingMemberUserIds}
         selectedMemberIds={selectedMemberIds}
         setSelectedMemberIds={setSelectedMemberIds}
         onAddMembers={handleAddSelectedMembers}

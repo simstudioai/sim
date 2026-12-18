@@ -11,7 +11,7 @@ import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
 import {
   getEmailSubject,
   renderBatchInvitationEmail,
@@ -134,6 +134,11 @@ async function resolveInvitationOrganizationId(
   return uniqueScopes.length === 1 ? uniqueScopes[0] : input.organizationId
 }
 
+/**
+ * The organization's `pending` invitation for `email`, lapsed or not: creating one flips a lapsed
+ * row before it inserts. A caller asking whether the invitation still holds a seat or blocks a new
+ * one checks `isLiveInvitation` from `@/lib/invitations/expiry` too.
+ */
 export async function findPendingOrganizationInvitation(
   executor: DbOrTx,
   organizationId: string,
@@ -497,9 +502,10 @@ export async function revertPendingInvitationGrants(params: {
 }
 
 /**
- * Workspaces this email already holds a pending grant for, across every
+ * Workspaces this email already holds a live pending grant for, across every
  * pending invitation. Callers use it to drop workspaces from a new invite
- * rather than rejecting the whole thing.
+ * rather than rejecting the whole thing. A lapsed invitation can no longer be
+ * accepted or resent, so it never blocks a fresh one.
  */
 export async function findPendingGrantWorkspaceIds(params: {
   workspaceIds: string[]
@@ -515,7 +521,8 @@ export async function findPendingGrantWorkspaceIds(params: {
       and(
         inArray(invitationWorkspaceGrant.workspaceId, params.workspaceIds),
         eq(invitation.email, normalizeEmail(params.email)),
-        eq(invitation.status, 'pending')
+        eq(invitation.status, 'pending'),
+        gt(invitation.expiresAt, new Date())
       )
     )
   return new Set(rows.map((row) => row.workspaceId))

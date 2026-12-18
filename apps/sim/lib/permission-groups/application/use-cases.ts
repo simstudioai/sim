@@ -117,7 +117,8 @@ export const listPermissionGroupMembers = defineAuthorizedPermissionGroupUseCase
   async execute({
     input,
   }: {
-    input: PermissionGroupInput & PermissionGroupListOptions<PermissionGroupMemberSortBy>
+    input: PermissionGroupInput &
+      PermissionGroupListOptions<PermissionGroupMemberSortBy> & { search?: string }
   }) {
     const group = await requirePermissionGroup(input.organizationId, input.groupId)
     return listPermissionGroupMemberRecords(group.id, input)

@@ -729,8 +729,7 @@ const WorkflowContent = React.memo(
         })
     }, [edges, isShowingDiff, isDiffReady, diffAnalysis, blocks])
 
-    const { userPermissions, workspacePermissions, permissionsError } =
-      useWorkspacePermissionsContext()
+    const { userPermissions } = useWorkspacePermissionsContext()
     /** Returns read-only permissions when viewing snapshot or a locked workflow. */
     const effectivePermissions = useMemo(() => {
       if (currentWorkflow.isSnapshotView || workflowReadOnly) {
@@ -1004,25 +1003,6 @@ const WorkflowContent = React.memo(
     const lastExecutionSnapshot = useLastExecutionSnapshot(workflowIdParam)
 
     const [dragStartParentId, setDragStartParentId] = useState<string | null>(null)
-
-    /** Logs permission loading results for debugging. */
-    useEffect(() => {
-      if (permissionsError) {
-        logger.error('Failed to load workspace permissions', {
-          workspaceId,
-          error: permissionsError,
-        })
-      } else if (workspacePermissions) {
-        logger.info('Workspace permissions loaded in workflow', {
-          workspaceId,
-          userCount: workspacePermissions.total,
-          permissions: workspacePermissions.users.map((u) => ({
-            email: u.email,
-            permissions: u.permissionType,
-          })),
-        })
-      }
-    }, [workspacePermissions, permissionsError, workspaceId])
 
     const updateNodeParent = useCallback(
       (nodeId: string, newParentId: string | null, affectedEdges: any[] = []) => {
@@ -1396,14 +1376,13 @@ const WorkflowContent = React.memo(
       return findLockedAncestorFolder(workflowMetadata?.folderId, folders)?.name ?? null
     }, [workflowFolderLocked, workflowMetadata?.folderId, folders])
 
-    const prevIsAdminRef = useRef(
-      workspacePermissions?.viewer?.isAdmin ?? effectivePermissions.canAdmin
-    )
+    const isWorkspaceAdmin = userPermissions.userPermissions === 'admin'
+    const prevIsAdminRef = useRef(isWorkspaceAdmin)
     const prevLockSignatureRef = useRef<string | null>(null)
     useEffect(() => {
       if (!isWorkflowReady) return
 
-      const isAdmin = workspacePermissions?.viewer?.isAdmin ?? effectivePermissions.canAdmin
+      const isAdmin = isWorkspaceAdmin
       const canAdminChanged = prevIsAdminRef.current !== isAdmin
       prevIsAdminRef.current = isAdmin
 
@@ -1453,8 +1432,7 @@ const WorkflowContent = React.memo(
       workflowFolderLocked,
       inheritedLockFolderName,
       isWorkflowReady,
-      effectivePermissions.canAdmin,
-      workspacePermissions,
+      isWorkspaceAdmin,
       clearLockNotification,
     ])
 

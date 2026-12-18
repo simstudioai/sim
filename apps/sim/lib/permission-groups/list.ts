@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { permissionGroup, permissionGroupMember, user, workspace } from '@sim/db/schema'
-import { and, count, eq, inArray, isNull } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, or } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
@@ -103,7 +103,7 @@ const memberSortKeys = {
 
 export async function listPermissionGroupMemberRecords(
   groupId: string,
-  options: PermissionGroupListOptions<PermissionGroupMemberSortBy> = {}
+  options: PermissionGroupListOptions<PermissionGroupMemberSortBy> & { search?: string } = {}
 ) {
   const keys = [
     memberSortKeys[options.sortBy ?? 'assignedAt'],
@@ -124,6 +124,9 @@ export async function listPermissionGroupMemberRecords(
     .where(
       and(
         eq(permissionGroupMember.permissionGroupId, groupId),
+        options.search === undefined
+          ? undefined
+          : or(searchFilter(user.name, options.search), searchFilter(user.email, options.search)),
         resumeKeyset(keys, options.cursorKeys, order)
       )
     )

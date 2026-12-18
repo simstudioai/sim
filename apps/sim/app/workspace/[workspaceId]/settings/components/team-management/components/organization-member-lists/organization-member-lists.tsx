@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { type ComponentProps, useMemo, useState } from 'react'
 import { ChipDropdown, ChipTag, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
@@ -34,6 +34,7 @@ import {
   type RowAction,
   RowActionsMenu,
 } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   useRemoveWorkspaceMember,
   useUpdateWorkspacePermissions,
@@ -77,7 +78,8 @@ interface OrganizationMemberListsProps {
   canOpenMemberWorkspaces: boolean
   organizationId: string
   roster: OrganizationRoster | null | undefined
-  isLoadingRoster: boolean
+  /** The roster's paging: people arrive a page at a time, and every section fills in as they do. */
+  pagination: Omit<ComponentProps<typeof SettingsListPagination>, 'fallback'>
   currentUserId: string
   /**
    * The roster filter, owned by the page so it can live in the URL — this
@@ -92,15 +94,17 @@ interface OrganizationMemberListsProps {
 /**
  * Renders the organization roster as Teammates-style sections: an org-level
  * "Members" section followed by one section per workspace, each listing that
- * workspace's members and pending grants. A single search box filters every
- * section; sections with no matches collapse while a search is active.
+ * workspace's members and pending grants. A single search box filters every section on the
+ * server, and the current rows stay until a new search answers; sections with no matches
+ * collapse while a search is active. A workspace section counts its people only once every
+ * page has loaded and no search is narrowing it.
  */
 export function OrganizationMemberLists({
   canManage,
   canOpenMemberWorkspaces,
   organizationId,
   roster,
-  isLoadingRoster,
+  pagination,
   currentUserId,
   query,
   onRemoveMember,
@@ -134,11 +138,7 @@ export function OrganizationMemberLists({
   const pendingInvitations = useMemo(() => roster?.pendingInvitations ?? [], [roster])
   const workspaces = useMemo(() => roster?.workspaces ?? [], [roster])
 
-  const q = query.trim().toLowerCase()
-  const matches = (name: string, email: string) =>
-    !q || name.toLowerCase().includes(q) || email.toLowerCase().includes(q)
-
-  const isActiveSearch = q.length > 0
+  const isActiveSearch = query.trim().length > 0
 
   const renderOrgMemberRow = (member: RosterMember) => {
     const isSelf = member.userId === currentUserId
@@ -396,13 +396,9 @@ export function OrganizationMemberLists({
     return renderInviteRow(invitation, `ws-${workspaceId}-invite`, roleControl)
   }
 
-  const filteredOrgMembers = members.filter((m) => matches(m.name, m.email))
   const orgPending = pendingInvitations.filter((inv) => inv.kind === 'organization')
-  const filteredOrgPending = orgPending.filter((inv) =>
-    matches(inv.inviteeName ?? inv.email, inv.email)
-  )
-  const orgRowCount = members.length + orgPending.length
-  const hasOrgMatches = filteredOrgMembers.length + filteredOrgPending.length > 0
+  const orgRowCount = (roster?.memberTotal ?? members.length) + orgPending.length
+  const hasOrgMatches = members.length + orgPending.length > 0
   const showMembersSection = !isActiveSearch || hasOrgMatches
 
   /**
@@ -455,39 +451,37 @@ export function OrganizationMemberLists({
       {showMembersSection && (
         <MemberSection
           label={`Members (${orgRowCount})`}
-          isEmpty={!isLoadingRoster && filteredOrgMembers.length + filteredOrgPending.length === 0}
+          isEmpty={members.length + orgPending.length === 0}
           emptyText={isActiveSearch ? `No members matching “${query}”` : 'No members yet'}
         >
-          {filteredOrgMembers.map(renderOrgMemberRow)}
-          {filteredOrgPending.map(renderOrgInviteRow)}
+          {members.map(renderOrgMemberRow)}
+          {orgPending.map(renderOrgInviteRow)}
         </MemberSection>
       )}
+      <SettingsListPagination {...pagination} fallback='Could not load more members' />
 
       {workspaceGroups.map(({ workspace, workspaceMembers, workspaceInvites }) => {
-        const visibleMembers = workspaceMembers.filter(({ member }) =>
-          matches(member.name, member.email)
-        )
-        const visibleInvites = workspaceInvites.filter(({ invitation }) =>
-          matches(invitation.inviteeName ?? invitation.email, invitation.email)
-        )
         const totalCount = workspaceMembers.length + workspaceInvites.length
-        const hasMatches = visibleMembers.length + visibleInvites.length > 0
-
-        if (isActiveSearch && !hasMatches) return null
+        if (isActiveSearch && totalCount === 0) return null
+        const isCountComplete = !pagination.hasNextPage && !isActiveSearch
 
         return (
           <MemberSection
             key={`workspace-${workspace.id}`}
-            label={`${workspace.name} (${totalCount})`}
-            isEmpty={visibleMembers.length + visibleInvites.length === 0}
+            label={isCountComplete ? `${workspace.name} (${totalCount})` : workspace.name}
+            isEmpty={totalCount === 0}
             emptyText={
-              isActiveSearch ? `No members matching “${query}”` : 'No members in this workspace'
+              isActiveSearch
+                ? `No members matching “${query}”`
+                : pagination.hasNextPage
+                  ? 'Load more members to see who has access'
+                  : 'No members in this workspace'
             }
           >
-            {visibleMembers.map(({ member, access }) =>
+            {workspaceMembers.map(({ member, access }) =>
               renderWorkspaceMemberRow(member, workspace.id, access)
             )}
-            {visibleInvites.map(({ invitation, access }) =>
+            {workspaceInvites.map(({ invitation, access }) =>
               renderWorkspaceInviteRow(invitation, workspace.id, access)
             )}
           </MemberSection>

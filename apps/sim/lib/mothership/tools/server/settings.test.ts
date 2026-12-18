@@ -167,6 +167,7 @@ describe('settings tool dispatch', () => {
         id: String(i).padStart(2, '0'),
         name: `Workspace ${i}`,
       })),
+      nextCursorKeys: null,
     })
     const result = await settingsServerTool.execute({
       scope: 'organization',

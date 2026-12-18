@@ -28,9 +28,8 @@ describe('notifyDeprecatedModelUsed', () => {
     sendEmailSpy.mockReset().mockResolvedValue({ success: true })
     emailTemplatesMockFns.mockRenderDeprecatedModelEmail.mockResolvedValue('<html></html>')
     urlsMockFns.mockGetBaseUrl.mockReturnValue('https://app.sim.ai')
-    permissionsMockFns.mockGetUsersWithPermissions.mockResolvedValue([
+    permissionsMockFns.mockFindWorkspaceMembers.mockResolvedValue([
       { userId: 'u-a', email: 'admin@example.com', name: 'Admin', permissionType: 'admin' },
-      { userId: 'u-w', email: 'writer@example.com', name: 'Writer', permissionType: 'write' },
     ])
   })
 

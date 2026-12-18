@@ -34,8 +34,8 @@ import type {
   MothershipResourceType,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { useWorkspacePermissionsQuery } from '@/hooks/queries/workspace'
 import { useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
+import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 import { useUserPermissions } from '@/hooks/use-user-permissions'
 import { EmbeddedProjectFile, ResourceActions, ResourceContent, ResourceTabs } from './components'
 
@@ -135,14 +135,10 @@ export const MothershipView = memo(
     const active = resources.find((r) => getChatResourceSelectionId(r) === activeResourceId) ?? null
     const activeWorkspaceId = active ? getChatResourceWorkspaceId(active, workspaceId) : workspaceId
     const inheritedPermissions = useUserPermissionsContext()
-    const permissions = useWorkspacePermissionsQuery(organizationId ? activeWorkspaceId : undefined)
-    const scopedPermissions = useUserPermissions(
-      permissions.data ?? null,
-      permissions.isPending,
-      permissions.error?.message ?? null
-    )
+    const scopedHost = useWorkspaceHostContextQuery(organizationId ? (activeWorkspaceId ?? '') : '')
+    const scopedPermissions = useUserPermissions(scopedHost.data?.viewer.permission ?? null)
     const canEdit = organizationId
-      ? Boolean(activeWorkspaceId) && !permissions.error && scopedPermissions.canEdit
+      ? Boolean(activeWorkspaceId) && !scopedHost.error && scopedPermissions.canEdit
       : inheritedPermissions.canEdit
     const { removeResource } = useMothershipResources()
     const browserOverlayControllerRef = useRef<BrowserPanelOverlayController | null>(null)

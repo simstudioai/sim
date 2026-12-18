@@ -11,6 +11,7 @@ import { getSubscriptionAccessState } from '@/lib/billing/client/utils'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { generateSlug, type Member } from '@/lib/workspaces/organization'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import {
@@ -38,6 +39,7 @@ import {
 import { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 import { useOpenBillingPortal, useSubscriptionData } from '@/hooks/queries/subscription'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('TeamManagement')
 
@@ -88,6 +90,10 @@ export function TeamManagement({
   const hasTeamPlan = subscriptionAccess.hasUsableTeamAccess
   const hasEnterprisePlan = subscriptionAccess.hasUsableEnterpriseAccess
 
+  const rosterQuery = useOrganizationRoster(
+    organizationId,
+    useSearchFilterValue(memberQuery, SEARCH_DEBOUNCE_MS).trim()
+  )
   const {
     data: roster,
     isLoading: isLoadingRoster,
@@ -95,11 +101,11 @@ export function TeamManagement({
     isFetchedAfterMount: isRosterFetchedAfterMount,
     isFetching: isRosterFetching,
     refetch: refetchRoster,
-  } = useOrganizationRoster(organizationId)
+  } = rosterQuery
 
-  // Only a row naming the caller (the roster) or the server's own role read is authoritative:
+  // Only the roster's own read of the caller or the server's role read is authoritative:
   // Better Auth's full-organization read caps its member list and can omit or lag the caller.
-  const rosterRole = roster?.members.find((member) => member.userId === session?.user?.id)?.role
+  const rosterRole = roster?.viewer?.role
   const organizationSummary = useOrganizationSummary(organizationId, {
     enabled: rosterError !== null,
     refetchOnMount: 'always',
@@ -467,7 +473,7 @@ export function TeamManagement({
             canOpenMemberWorkspaces={canOpenMemberWorkspaces}
             organizationId={displayOrganization.id}
             roster={roster ?? null}
-            isLoadingRoster={false}
+            pagination={rosterQuery}
             currentUserId={session?.user?.id ?? ''}
             query={memberQuery}
             onRemoveMember={handleRemoveMember}
@@ -490,8 +496,7 @@ export function TeamManagement({
         open={transferDialogOpen}
         onOpenChange={handleTransferDialogOpenChange}
         organizationId={displayOrganization.id}
-        members={roster?.members ?? []}
-        isLoadingMembers={isLoadingRoster}
+        staysAsAdmin={roster?.viewer?.isRoleDirectoryManaged === true}
         currentUserId={session?.user?.id ?? ''}
         isSubmitting={transferOwnershipMutation.isPending}
         error={transferOwnershipMutation.error}
