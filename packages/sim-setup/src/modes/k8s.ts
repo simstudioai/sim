@@ -202,9 +202,8 @@ interface PodProgress {
 
 /**
  * One-line summary of what the cluster is doing, for the install spinner. Only
- * long-running workloads count — the chart's CronJobs spawn short-lived pods
- * that finish as Completed, and counting those makes "ready" jitter downward
- * for reasons that have nothing to do with the install.
+ * long-running workloads count: one-shot pods that finish as Completed would make
+ * "ready" jitter downward for reasons that have nothing to do with the install.
  */
 function podProgress(context: string): PodProgress | null {
   const result = spawnSync(

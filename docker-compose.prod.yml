@@ -158,7 +158,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Runs the background jobs the Helm chart schedules as Kubernetes CronJobs:
+  # Runs the background jobs (the Helm chart runs the same image as its cron Deployment):
   # scheduled workflows, polling triggers, connector syncs, the transactional
   # outbox, subscription renewal, and data drains. Without it none of those run.
   # Schedules live in docker/crontab; the Helm chart runs the same image.
