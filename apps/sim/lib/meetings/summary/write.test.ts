@@ -38,6 +38,7 @@ const input: SummaryInput = {
   ownerName: 'Ada',
   description: null,
   attendees: [],
+  ownAddress: null,
   notes: null,
   lines: [],
   transcriptFullAtMs: null,

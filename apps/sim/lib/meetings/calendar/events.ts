@@ -104,7 +104,8 @@ export async function findStartingEvent(
   const start = startedAt.getTime()
   const readings = await readCalendars(actor, {
     from: startedAt,
-    to: new Date(start + STARTS_WITHIN_MS),
+    // Calendars return events beginning before this, so one beginning just at the limit needs it later.
+    to: new Date(start + STARTS_WITHIN_MS + 1_000),
   })
   // Filtered before copies merge, so a copy answered maybe can't hide one accepted elsewhere.
   const candidates = eventsRead(
