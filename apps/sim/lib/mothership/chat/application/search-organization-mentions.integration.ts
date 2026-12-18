@@ -219,6 +219,14 @@ beforeAll(async () => {
       type: 'mothership',
       title: 'fixture chat theirs',
     },
+    {
+      id: generateId(),
+      userId: memberId,
+      workspaceId: granted,
+      type: 'mothership',
+      title: null,
+      updatedAt: new Date(now.getTime() - 60_000),
+    },
   ])
 }, 30_000)
 
@@ -290,6 +298,15 @@ describe('searchOrganizationMentionsUseCase', () => {
     expect(itemsOf(result, 'workflow').map(({ name }) => name)).toEqual([
       'bulk first by name',
       ...Array.from({ length: ORGANIZATION_MENTION_LIMIT - 1 }, (_, index) => `has bulk ${index}`),
+    ])
+  })
+
+  it('lists the most recent first for an empty query, an untitled chat in its place', async () => {
+    const result = await searchAs(memberId, '')
+
+    expect(itemsOf(result, 'task').map(({ name }) => name)).toEqual([
+      'fixture chat mine',
+      'New chat',
     ])
   })
 })

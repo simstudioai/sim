@@ -11,9 +11,9 @@ export const GET = defineInternalJsonRoute({
   contract: searchOrganizationMentionsContract,
   auth: internalSessionAuth,
   operation: searchOrganizationMentionsUseCase.operation,
-  rateLimit: internalRateLimits.none({
-    reason:
-      'One read per settled `@` search in the chat box, like the per-workspace lists it replaces',
+  rateLimit: internalRateLimits.user({
+    bucketName: 'organization-mentions',
+    config: { maxTokens: 120, refillRate: 60, refillIntervalMs: 60_000 },
   }),
   errorPolicy: internalOrganizationErrorPolicy,
   mapInput: ({ params, query }) => ({ organizationId: params.id, query: query.q }),
