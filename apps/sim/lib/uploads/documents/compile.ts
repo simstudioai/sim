@@ -31,6 +31,7 @@ import {
   type DocumentSourceLanguage,
   iterateDocumentFileReferences,
 } from '@/lib/uploads/documents/references'
+import { xlsxRecalcScript } from '@/lib/uploads/documents/xlsx-recalc'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
 import {
   admitWorkspaceFiles,
@@ -341,27 +342,6 @@ async function stageReferencedImages(
 
 const DOC_COMPILE_TIMEOUT_MS = 120_000
 
-// Appended to xlsx compile scripts: LibreOffice recalculates formulas on
-// load/convert and writes cached values, then we move the result back over
-// output.xlsx so the binary read back has computed results (openpyxl alone omits
-// them). Indented at column 0 so it concatenates cleanly after the user's script.
-const XLSX_RECALC_SNIPPET = `
-import subprocess as __sim_sp, shutil as __sim_sh, os as __sim_os
-# Best-effort: bake cached formula values via LibreOffice. If recalc fails
-# (soffice crash/timeout/unsupported), keep the openpyxl workbook as-is — it's
-# still a valid file (formulas just lack cached values). Never fail the user's
-# compile over an infra recalc failure.
-try:
-    __sim_os.makedirs("/home/user/__recalc", exist_ok=True)
-    __sim_sp.run(
-        ["soffice", "--headless", "--convert-to", "xlsx", "--outdir", "/home/user/__recalc", "/home/user/output.xlsx"],
-        check=True, timeout=120, capture_output=True,
-    )
-    __sim_sh.move("/home/user/__recalc/output.xlsx", "/home/user/output.xlsx")
-except Exception as __sim_recalc_err:
-    print("xlsx recalc skipped:", __sim_recalc_err)
-`.trim()
-
 interface LegacyCompileArgs {
   source: string
   fileName: string
@@ -395,7 +375,7 @@ async function compileDocViaE2BPython(
   // evaluates formulas on load and writes cached values on convert) so the stored
   // artifact — and everything that serves it — shows computed results. pdf is
   // unaffected. Runs only after the user's script succeeds.
-  const code = fmt.ext === 'xlsx' ? `${source}\n${XLSX_RECALC_SNIPPET}` : source
+  const code = fmt.ext === 'xlsx' ? `${source}\n${xlsxRecalcScript(outputSandboxPath)}` : source
 
   const result = await executeInSandbox({
     code,
