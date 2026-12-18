@@ -2138,6 +2138,43 @@ describe('Function execution request', () => {
       }
     )
 
+    it('refuses a recalculated workbook larger than the output limit', async () => {
+      envFlagsMock.isMothershipSandboxEnabled = true
+      hybridAuthMockFns.mockCheckInternalAuth.mockResolvedValue({
+        success: true,
+        userId: 'user-123',
+        authType: 'internal_jwt',
+        sandboxProfile: 'mothership',
+      })
+      const workbook = Buffer.from('PK\x03\x04 openpyxl workbook')
+      mockWithCalculatedFormulas.mockResolvedValueOnce(Buffer.alloc(MAX_SANDBOX_OUTPUT_BYTES + 1))
+      mockExecuteInSandbox.mockResolvedValueOnce({
+        result: null,
+        stdout: '',
+        sandboxId: 'sbx',
+        collectedFiles: [
+          {
+            path: '/tmp/sim/outputs/call-test/model.xlsx',
+            relativePath: 'model.xlsx',
+            contentBase64: workbook.toString('base64'),
+            byteLength: workbook.length,
+          },
+        ],
+      })
+
+      const response = await POST(
+        createMockRequest('POST', {
+          code: 'x',
+          language: 'python',
+          workspaceId: 'workspace-1',
+          sandboxSessionKey: 'same-chat',
+        })
+      )
+
+      expect(response.status).toBe(400)
+      expect(mockWriteWorkspaceFileByPath).not.toHaveBeenCalled()
+    })
+
     const NOTES = Buffer.from('notes')
 
     it.each([
@@ -2182,7 +2219,11 @@ describe('Function execution request', () => {
         )
 
         expect(response.status).toBe(200)
-        expect(mockWithCalculatedFormulas).toHaveBeenCalledWith(workbook, 'model.xlsx')
+        expect(mockWithCalculatedFormulas).toHaveBeenCalledWith(
+          workbook,
+          'model.xlsx',
+          expect.any(AbortSignal)
+        )
         expect(mockWriteWorkspaceFileByPath).toHaveBeenCalledWith(
           expect.objectContaining({ buffer: recalculated })
         )

@@ -23,7 +23,6 @@ async function workbookWith(cells: string): Promise<Buffer> {
 
 describe('withCalculatedFormulas', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
     setEnvFlags({ isDocSandboxEnabled: true })
   })
   afterAll(resetEnvFlagsMock)
@@ -90,5 +89,18 @@ describe('withCalculatedFormulas', () => {
 
     expect(await withCalculatedFormulas(notAWorkbook, 'broken.xlsx')).toBe(notAWorkbook)
     expect(executeInSandboxMock).not.toHaveBeenCalled()
+  })
+
+  it('stops a cancelled request instead of saving the workbook', async () => {
+    const workbook = await workbookWith('<c r="A1"><f>B1*2</f><v></v></c>')
+    const controller = new AbortController()
+    executeInSandboxMock.mockImplementation(async () => {
+      controller.abort(new Error('run stopped'))
+      return { exportedFileContent: Buffer.from('PK\x03\x04 late').toString('base64') }
+    })
+
+    await expect(withCalculatedFormulas(workbook, 'model.xlsx', controller.signal)).rejects.toThrow(
+      'run stopped'
+    )
   })
 })

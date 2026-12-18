@@ -1645,6 +1645,7 @@ async function maybeExportSandboxFileToWorkspace(args: {
   outputMode?: 'create' | 'overwrite'
   exportedFileContent?: string | Buffer
   sandboxProfile?: 'mothership'
+  signal?: AbortSignal
   result: unknown
   stdout: string
   executionTime: number
@@ -1663,6 +1664,7 @@ async function maybeExportSandboxFileToWorkspace(args: {
     outputMode,
     exportedFileContent,
     sandboxProfile,
+    signal,
     result,
     stdout,
     executionTime,
@@ -1719,8 +1721,14 @@ async function maybeExportSandboxFileToWorkspace(args: {
       ? getMimeTypeFromExtension(getFileExtension(fileName))
       : FORMAT_TO_CONTENT_TYPE[resolveOutputFormat(fileName, outputFormat)]) ||
     'application/octet-stream'
-  const outputBytes = Buffer.byteLength(exportedFileContent, isBinary ? 'base64' : 'utf-8')
-  if (outputBytes > MAX_SANDBOX_OUTPUT_BYTES) {
+  const exportedBuffer = Buffer.isBuffer(exportedFileContent)
+    ? exportedFileContent
+    : Buffer.from(exportedFileContent, isBinary ? 'base64' : 'utf-8')
+  const fileBuffer =
+    sandboxProfile === 'mothership' && isBinary
+      ? await withCalculatedFormulas(exportedBuffer, fileName, signal)
+      : exportedBuffer
+  if (fileBuffer.length > MAX_SANDBOX_OUTPUT_BYTES) {
     return exportFailure(
       routeContext,
       `Sandbox output files exceed ${MAX_SANDBOX_OUTPUT_BYTES} bytes total`,
@@ -1730,13 +1738,6 @@ async function maybeExportSandboxFileToWorkspace(args: {
       cost
     )
   }
-  const exportedBuffer = Buffer.isBuffer(exportedFileContent)
-    ? exportedFileContent
-    : Buffer.from(exportedFileContent, isBinary ? 'base64' : 'utf-8')
-  const fileBuffer =
-    sandboxProfile === 'mothership' && isBinary
-      ? await withCalculatedFormulas(exportedBuffer, fileName)
-      : exportedBuffer
   const secretProvenance = await getOutputFileSecretProvenance(fileBuffer, isBinary, routeContext, {
     userId: authUserId,
     workspaceId: resolvedWorkspaceId,
@@ -1830,6 +1831,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
   exportedFiles?: Record<string, string | Buffer>
   exportedFileContent?: string | Buffer
   sandboxProfile?: 'mothership'
+  signal?: AbortSignal
   result: unknown
   stdout: string
   executionTime: number
@@ -1864,6 +1866,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         (file.sandboxPath ? args.exportedFiles?.[file.sandboxPath] : undefined) ??
         args.exportedFileContent,
       sandboxProfile: args.sandboxProfile,
+      signal: args.signal,
       result: args.result,
       stdout: args.stdout,
       executionTime: args.executionTime,
@@ -1910,7 +1913,14 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         ? getMimeTypeFromExtension(getFileExtension(fileName))
         : FORMAT_TO_CONTENT_TYPE[resolveOutputFormat(fileName, file.format)]) ||
       'application/octet-stream'
-    totalOutputBytes += Buffer.byteLength(content, isBinary ? 'base64' : 'utf-8')
+    const exportedBuffer = Buffer.isBuffer(content)
+      ? content
+      : Buffer.from(content, isBinary ? 'base64' : 'utf-8')
+    const buffer =
+      args.sandboxProfile === 'mothership' && isBinary
+        ? await withCalculatedFormulas(exportedBuffer, fileName, args.signal)
+        : exportedBuffer
+    totalOutputBytes += buffer.length
     if (totalOutputBytes > MAX_SANDBOX_OUTPUT_BYTES) {
       return exportFailure(
         args.routeContext,
@@ -1921,13 +1931,6 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         args.cost
       )
     }
-    const exportedBuffer = Buffer.isBuffer(content)
-      ? content
-      : Buffer.from(content, isBinary ? 'base64' : 'utf-8')
-    const buffer =
-      args.sandboxProfile === 'mothership' && isBinary
-        ? await withCalculatedFormulas(exportedBuffer, fileName)
-        : exportedBuffer
     const secretProvenance = await getOutputFileSecretProvenance(
       buffer,
       isBinary,
@@ -2152,6 +2155,7 @@ async function collectSandboxOutputFiles(args: {
   executionId?: string
   collectedFiles: SandboxCollectedFile[]
   sandboxProfile?: 'mothership'
+  signal?: AbortSignal
   result: unknown
   stdout: string
   executionTime: number
@@ -2926,6 +2930,7 @@ export async function executeFunctionRequest(
           exportedFiles,
           exportedFileContent,
           sandboxProfile: auth.sandboxProfile,
+          signal: executionSignal,
           result: shellResult,
           stdout: shellStdout,
           executionTime,
@@ -2944,6 +2949,7 @@ export async function executeFunctionRequest(
         executionId,
         collectedFiles: shellCollectedFiles ?? [],
         sandboxProfile: auth.sandboxProfile,
+        signal: executionSignal,
         result: shellResult,
         stdout: shellStdout,
         executionTime,
@@ -3100,6 +3106,7 @@ export async function executeFunctionRequest(
             exportedFiles,
             exportedFileContent,
             sandboxProfile: auth.sandboxProfile,
+            signal: executionSignal,
             result: e2bResult,
             stdout,
             executionTime,
@@ -3118,6 +3125,7 @@ export async function executeFunctionRequest(
           executionId,
           collectedFiles: jsCollectedFiles ?? [],
           sandboxProfile: auth.sandboxProfile,
+          signal: executionSignal,
           result: e2bResult,
           stdout,
           executionTime,
@@ -3235,6 +3243,7 @@ export async function executeFunctionRequest(
           exportedFiles,
           exportedFileContent,
           sandboxProfile: auth.sandboxProfile,
+          signal: executionSignal,
           result: e2bResult,
           stdout,
           executionTime,
@@ -3253,6 +3262,7 @@ export async function executeFunctionRequest(
         executionId,
         collectedFiles: pythonCollectedFiles ?? [],
         sandboxProfile: auth.sandboxProfile,
+        signal: executionSignal,
         result: e2bResult,
         stdout,
         executionTime,

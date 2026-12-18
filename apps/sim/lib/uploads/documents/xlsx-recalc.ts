@@ -5,7 +5,7 @@ import { CodeLanguage } from '@/lib/execution/languages'
 import { executeInSandbox } from '@/lib/execution/remote-sandbox'
 import { openOfficeArchive } from '@/lib/file-parsers/office-archive'
 import { readXmlPart } from '@/lib/file-parsers/office-text'
-import { isZipShaped } from '@/lib/file-parsers/zip-guard'
+import { assertOoxmlArchiveWithinLimits, isZipShaped } from '@/lib/file-parsers/zip-guard'
 import { getFileExtension } from '@/lib/uploads/utils/file'
 
 const logger = createLogger('XlsxRecalc')
@@ -50,6 +50,7 @@ const STRING_RESULT = /\st="str"/
  * with an empty `<v></v>`; a formula whose result is empty text is marked `t="str"` instead.
  */
 async function hasUncalculatedFormulas(workbook: Buffer): Promise<boolean> {
+  assertOoxmlArchiveWithinLimits(workbook)
   const zip = await openOfficeArchive(workbook)
   const sheets = Object.keys(zip.files).filter((path) => /^xl\/worksheets\/[^/]+\.xml$/.test(path))
   for (const path of sheets) {
@@ -66,9 +67,14 @@ async function hasUncalculatedFormulas(workbook: Buffer): Promise<boolean> {
 /**
  * The workbook with its formula results saved, for an `.xlsx` the agent wrote with code. A
  * workbook whose formulas already carry results, any other file, and any failure return the
- * input unchanged: the recalculation only adds what viewers need and never costs the file.
+ * input unchanged: the recalculation only adds what viewers need and never costs the file. A
+ * cancelled request stops the recalculation and throws, so nothing is saved after it.
  */
-export async function withCalculatedFormulas(buffer: Buffer, fileName: string): Promise<Buffer> {
+export async function withCalculatedFormulas(
+  buffer: Buffer,
+  fileName: string,
+  signal?: AbortSignal
+): Promise<Buffer> {
   if (!isDocSandboxEnabled || getFileExtension(fileName) !== 'xlsx') return buffer
   try {
     if (!(await hasUncalculatedFormulas(buffer))) return buffer
@@ -81,7 +87,9 @@ export async function withCalculatedFormulas(buffer: Buffer, fileName: string): 
       ],
       outputSandboxPath: WORKBOOK_SANDBOX_PATH,
       sandboxKind: 'doc',
+      signal,
     })
+    signal?.throwIfAborted()
     if (!result.exportedFileContent) {
       logger.warn('Workbook recalculation produced no workbook', { error: result.error })
       return buffer
@@ -89,6 +97,7 @@ export async function withCalculatedFormulas(buffer: Buffer, fileName: string): 
     const recalculated = Buffer.from(result.exportedFileContent, 'base64')
     return isZipShaped(recalculated) ? recalculated : buffer
   } catch (error) {
+    if (signal?.aborted) throw error
     logger.warn('Workbook recalculation failed', { error: toError(error).message })
     return buffer
   }
