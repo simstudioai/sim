@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
-import { downloadFile, headObject, uploadFile } from '@/lib/uploads/core/storage-service'
+import { copyFile, downloadFile, headObject, uploadFile } from '@/lib/uploads/core/storage-service'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { OWNED_FILE_CONTEXTS } from '@/lib/workspace-files/owned-files'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
@@ -344,8 +344,8 @@ export async function findCompiledDocBuilds(
  * document already showed, even for an earlier version whose inputs stay behind.
  *
  * `sourceHash` is the sha256 (hex) of the source, and `builds` what {@link findCompiledDocBuilds}
- * found for it. `readSource` reads the source only when something was published. A copy for a move
- * that then fails is inert.
+ * found for it. `readSource` reads the source only when something was published. Storage copies
+ * the objects, so their bytes never pass through here, and a copy for a move that then fails is inert.
  */
 export async function copyCompiledDoc(
   fromWorkspaceId: string,
@@ -353,32 +353,14 @@ export async function copyCompiledDoc(
   sourceHash: string,
   builds: CompiledDocBuilds,
   readSource: () => Promise<Buffer | null>,
-  ext: string,
-  contentType: string
+  ext: string
 ): Promise<void> {
-  /** False when there is nothing to copy. */
-  const copy = async (keyIn: (workspaceId: string) => string): Promise<boolean> => {
-    let binary: Buffer
-    try {
-      binary = await downloadFile({
-        key: keyIn(fromWorkspaceId),
-        context: 'copilot',
-        maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
-      })
-    } catch (error) {
-      if (isObjectNotFoundError(error)) return false
-      throw error
-    }
-    await uploadFile({
-      file: binary,
-      fileName: `doc.${ext}`,
-      contentType,
+  const copy = (keyIn: (workspaceId: string) => string) =>
+    copyFile({
+      sourceKey: keyIn(fromWorkspaceId),
+      targetKey: keyIn(toWorkspaceId),
       context: 'copilot',
-      customKey: keyIn(toWorkspaceId),
-      preserveKey: true,
     })
-    return true
-  }
   const copyPublished = async () => {
     const [pointer, source] = await Promise.all([
       loadPublishedArtifactPointer(
@@ -387,11 +369,14 @@ export async function copyCompiledDoc(
       readSource().then((bytes) => bytes?.toString('utf-8')),
     ])
     if (!pointer || !source) return
-    const { referencedInputIdentity } = pointer
-    /** The pointer goes last, so it never names a binary that is not there. */
-    if (await copy((id) => compiledArtifactKey(id, source, ext, referencedInputIdentity))) {
-      await publishCompiledDocArtifact(toWorkspaceId, source, ext, referencedInputIdentity)
+    try {
+      await copy((id) => compiledArtifactKey(id, source, ext, pointer.referencedInputIdentity))
+    } catch (error) {
+      if (isObjectNotFoundError(error)) return
+      throw error
     }
+    /** The pointer goes last, so it never names a binary that is not there. */
+    await copy((id) => publishedArtifactPointerKeyFromHash(id, sourceHash, ext))
   }
   await Promise.all([
     builds.binary && copy((workspaceId) => artifactKeyFromHash(workspaceId, sourceHash, ext)),

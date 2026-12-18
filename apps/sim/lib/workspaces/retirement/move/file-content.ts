@@ -93,17 +93,17 @@ export async function readFileReferences(
 }
 
 /**
- * Retained versions of generated documents one move may copy the builds of: four documents at their
+ * Retained versions of generated documents one move may copy the builds of: ten documents at their
  * longest history. Each version costs a check of what was built from it, and a copy of anything
  * that was, so this is what keeps a move within its request.
  */
-const MAX_GENERATED_VERSIONS_PER_MOVE = 4 * (MAX_SUPERSEDED_FILE_VERSIONS + 1)
+const MAX_GENERATED_VERSIONS_PER_MOVE = 10 * (MAX_SUPERSEDED_FILE_VERSIONS + 1)
 
-/** Existence checks run this many at a time; they carry no bytes. */
-const CHECK_CONCURRENCY = 16
+/** Existence checks and copies run this many at a time; storage does the copying. */
+const STORAGE_CONCURRENCY = 16
 
-/** Reads and copies run this many at a time, each holding the bytes of one object. */
-const COPY_CONCURRENCY = 8
+/** Sources are read this many at a time, each held in memory while it is hashed. */
+const READ_CONCURRENCY = 8
 
 /** One retained version of a generated document, from which a build may have been stored. */
 interface GeneratedSource {
@@ -144,7 +144,7 @@ export async function copyGeneratedDocuments(
   /** Only a version recorded without reading its bytes has no hash, so few are read here. */
   const hashed = await mapWithConcurrency(
     versions,
-    COPY_CONCURRENCY,
+    READ_CONCURRENCY,
     async (version): Promise<HashedSource | null> => {
       if (version.contentHash !== null) return { ...version, hash: version.contentHash }
       const content = await readSource(version)
@@ -157,7 +157,7 @@ export async function copyGeneratedDocuments(
   }
   const found = await mapWithConcurrency(
     [...unique.values()],
-    CHECK_CONCURRENCY,
+    STORAGE_CONCURRENCY,
     async (version) => ({
       version,
       builds: await findCompiledDocBuilds(sourceWorkspaceId, version.hash, version.format.ext),
@@ -165,7 +165,7 @@ export async function copyGeneratedDocuments(
   )
   await mapWithConcurrency(
     found.filter(({ builds }) => builds.binary || builds.published),
-    COPY_CONCURRENCY,
+    STORAGE_CONCURRENCY,
     ({ version, builds }) =>
       copyCompiledDoc(
         sourceWorkspaceId,
@@ -173,8 +173,7 @@ export async function copyGeneratedDocuments(
         version.hash,
         builds,
         () => readSource(version),
-        version.format.ext,
-        version.format.contentType
+        version.format.ext
       )
   )
   return new Set()

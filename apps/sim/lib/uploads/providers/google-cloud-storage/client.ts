@@ -405,6 +405,16 @@ export async function headGcsObject(
   }
 }
 
+/** Copies an object to another name of the same bucket inside GCS. */
+export async function copyGcsObject(
+  sourceKey: string,
+  targetKey: string,
+  config: GcsConfig
+): Promise<void> {
+  const bucket = (await getGcsClient()).bucket(config.bucket)
+  await bucket.file(sourceKey).copy(bucket.file(targetKey))
+}
+
 /** Deletes an upload object only if it is still the generation the caller inspected. */
 export async function deleteGcsObjectVersion(params: {
   key: string
