@@ -1255,7 +1255,7 @@ jobs:
   # Desktop release: builds, signs, notarizes, and attaches the macOS app to
   # the GitHub release created above. Gated on the Apple signing secrets so a
   # release pipeline run skips cleanly (instead of failing) until the Apple
-  # Developer account is provisioned — the moment the six secrets exist, the
+  # Developer account is provisioned — the moment the eight secrets exist, the
   # next vX.Y.Z release ships desktop artifacts with no further changes.
   # Job-level `if:` cannot read the secrets context, hence the probe job.
   desktop-signing:
