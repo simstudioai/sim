@@ -636,6 +636,20 @@ describe('deleting', () => {
     expect((await list('deleted')).data.map((row) => row.id)).toEqual([id])
   })
 
+  it('lists as deleted only what can still be restored', async () => {
+    const [kept, expired] = [await finished(), await finished()]
+    await remove(kept)
+    await remove(expired)
+    await backdate(expired, { deletedAt: ago(31 * 24 * HOUR_MS) })
+    expect((await list('deleted')).data.map((row) => row.id)).toEqual([kept])
+    await expect(
+      restoreMeeting.execute({
+        principal: as(owner),
+        input: { organizationId, meetingId: expired },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+  })
+
   it('comes back with everyone it was shared with', async () => {
     const id = await finished()
     await share(id)

@@ -29,8 +29,6 @@ const LINE_PAGE_SIZE = 500
  * then the request itself is in the outbox, however long the tries before that one take.
  */
 const ABANDONED_AFTER_MS = 30 * 60_000
-/** Many times a three-hour meeting. A transcript past it is summarized up to here. */
-const TRANSCRIPT_MAX_CHARS = 1_200_000
 
 /** Why a summary could not be written, kept on the meeting for support. */
 export type SummaryFailure =
@@ -80,7 +78,6 @@ async function transcriptState(executor: DbOrTx, reader: MeetingReader, meetingI
 
 async function loadLines(meetingId: string): Promise<SummaryLine[]> {
   const lines: SummaryLine[] = []
-  let chars = 0
   let afterSeq = -1
   for (;;) {
     const page = await db
@@ -97,11 +94,7 @@ async function loadLines(meetingId: string): Promise<SummaryLine[]> {
       .where(and(eq(meetingSegment.meetingId, meetingId), gt(meetingSegment.seq, afterSeq)))
       .orderBy(asc(meetingSegment.seq))
       .limit(LINE_PAGE_SIZE)
-    for (const line of page) {
-      chars += line.text.length
-      if (chars > TRANSCRIPT_MAX_CHARS) return lines
-      lines.push(line)
-    }
+    lines.push(...page)
     if (page.length < LINE_PAGE_SIZE) return lines
     afterSeq = page[page.length - 1].seq
   }

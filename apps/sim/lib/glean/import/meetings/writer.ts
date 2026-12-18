@@ -229,7 +229,7 @@ async function createMeeting(
   content: ImportedContent
 ): Promise<GleanWriteResult> {
   const { parts, externalId } = item
-  // Deleted ones too: without its record there is no telling what the person did with it. */
+  // Deleted ones too: without its record there is no telling what the person did with it.
   const [existing] = await tx
     .select({ id: meeting.id })
     .from(meeting)
