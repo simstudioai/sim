@@ -139,6 +139,7 @@ import {
   isRuntimeHistoryMessage,
 } from '@/providers/conversation-metadata'
 import { promptUnansweredReplies } from '@/providers/conversation-turns'
+import { currentDateLine } from '@/providers/current-date'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import {
   canUseProviderLargeFilePath,
@@ -1782,7 +1783,7 @@ export class AgentBlockHandler implements BlockHandler {
 
     // 9. Tell the model today's date, which it otherwise takes to be its training cutoff
     if (messages.length > 0) {
-      appendToSystemMessage(messages, `\n\nCurrent date: ${new Date().toISOString().slice(0, 10)}.`)
+      appendToSystemMessage(messages, `\n\n${currentDateLine()}`)
     }
 
     const messagesWithFiles = this.attachFilesToLastUserMessage(

@@ -13,6 +13,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BedrockRuntimeClient, type ConverseCommand } from '@aws-sdk/client-bedrock-runtime'
+import type { Content } from '@google/genai'
 import * as schema from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -945,6 +946,119 @@ describe('Agent memory through PostgreSQL, storage, and provider transports', ()
       expect(data.filter((message) => message.files)).toEqual([])
     },
     150_000
+  )
+
+  it.skipIf(live).each([
+    ['no user message', []],
+    ['an empty user message', [{ role: 'user' as const, content: '' }]],
+  ])(
+    'Gemini answers every run of a conversation with a system prompt and %s',
+    async (_label, user) => {
+      const sent: unknown[] = []
+      vi.stubGlobal('fetch', async (_input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)).contents)
+        return Response.json({
+          candidates: [
+            {
+              content: { role: 'model', parts: [{ text: `Haiku ${sent.length}` }] },
+              finishReason: 'STOP',
+            },
+          ],
+          usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
+        })
+      })
+      const inputs: AgentInputs = {
+        model: 'gemini-2.5-flash',
+        apiKey: 'synthetic-harness-key',
+        memoryType: 'conversation',
+        conversationId: generateId(),
+        messages: [{ role: 'system', content: 'Write a haiku.' }, ...user],
+      }
+
+      for (let run = 1; run <= 25; run++) {
+        expect(await executeTurn(context(), inputs)).toBe(`Haiku ${run}`)
+      }
+
+      const prompt = {
+        role: 'user',
+        parts: [{ text: expect.stringMatching(/^Write a haiku\.\n\nCurrent date: /) }],
+      }
+      const earlierRun = (run: number) => [
+        { role: 'user', parts: [{ text: 'Earlier run.' }] },
+        { role: 'model', parts: [{ text: `Haiku ${run}` }] },
+      ]
+      expect(sent).toEqual(
+        Array.from({ length: 25 }, (_, run) => [
+          ...Array.from({ length: run }, (_, earlier) => earlierRun(earlier + 1)).flat(),
+          prompt,
+        ])
+      )
+    }
+  )
+
+  it.skipIf(live).each([
+    {
+      reader: 'the model that made them',
+      model: 'gemini-2.5-flash',
+      history: ['earlier', 'call', 'result', 'reply', 'earlier', 'call', 'result', 'reply'],
+    },
+    {
+      reader: 'a model that only gets them as text',
+      model: 'gemini-2.5-pro',
+      history: ['record', 'reply', 'record', 'reply'],
+    },
+  ])(
+    'Gemini answers a third run after two that called tools, with the calls read by $reader',
+    async ({ model, history }) => {
+      const shapes: string[][] = []
+      vi.stubGlobal('fetch', async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const contents: Content[] = JSON.parse(String(init?.body)).contents
+        const shape = contents.map(({ role, parts }) => {
+          const part = parts?.[0]
+          if (role === 'model') return part?.functionCall ? 'call' : 'reply'
+          if (part?.functionResponse) return 'result'
+          if (part?.text === 'Earlier run.') return 'earlier'
+          return part?.text?.startsWith('Write a haiku.') ? 'prompt' : 'record'
+        })
+        shapes.push(shape)
+        const part =
+          shape.at(-1) === 'result'
+            ? { text: 'Haiku' }
+            : {
+                functionCall: { name: 'agent_memory_read', args: { target: 'history' } },
+                thoughtSignature: 'c2lnbmVk',
+              }
+        return Response.json({
+          candidates: [{ content: { role: 'model', parts: [part] }, finishReason: 'STOP' }],
+        })
+      })
+      const inputs: AgentInputs = {
+        apiKey: 'synthetic-harness-key',
+        memoryType: 'conversation',
+        conversationId: generateId(),
+        messages: [{ role: 'system', content: 'Write a haiku.' }],
+      }
+      fixture.turnHistory = true
+      try {
+        for (const runModel of ['gemini-2.5-flash', 'gemini-2.5-flash', model]) {
+          const turn = { nodeId: block.id, executionOrder: 1 }
+          expect(await executeTurn(await chatContext(), { ...inputs, model: runModel }, turn)).toBe(
+            'Haiku'
+          )
+        }
+      } finally {
+        fixture.turnHistory = false
+      }
+
+      expect(shapes).toEqual([
+        ['prompt'],
+        ['prompt', 'call', 'result'],
+        ['earlier', 'call', 'result', 'reply', 'prompt'],
+        ['earlier', 'call', 'result', 'reply', 'prompt', 'call', 'result'],
+        [...history, 'prompt'],
+        [...history, 'prompt', 'call', 'result'],
+      ])
+    }
   )
 
   it.skipIf(live)(
