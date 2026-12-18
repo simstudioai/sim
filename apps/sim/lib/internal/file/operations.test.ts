@@ -614,7 +614,7 @@ describe('file manage folder wiring', () => {
   })
 
   it('keeps appending text that holds a NUL character to the same file', async () => {
-    let stored = Buffer.from('started\n')
+    let stored: Buffer = Buffer.from('started\n')
     mockResolveWorkspaceFileReference.mockResolvedValue(workspaceFile('file-1'))
     mockFetchWorkspaceFileBuffer.mockImplementation(async () => stored)
     mockUpdateWorkspaceFileContent.mockImplementation(async (...args: unknown[]) => {
