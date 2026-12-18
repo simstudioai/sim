@@ -225,6 +225,55 @@ describe('native search network boundary', () => {
     await client.json('/api/search', { body: { query: 'launch' }, memo: true })
     expect(inputValidationMockFns.mockSecureFetchWithValidation).toHaveBeenCalledTimes(4)
   })
+  it("keeps Atlassian's reasons for refusing a query, and no other provider's response body", async () => {
+    const refusal = {
+      errorMessages: ["Field 'sprintt' does not exist."],
+      errors: { jql: 'The quoted string has not been completed.' },
+    }
+    for (const [origin, kept] of [
+      [
+        'https://api.atlassian.com',
+        ["Field 'sprintt' does not exist.", 'jql: The quoted string has not been completed.'],
+      ],
+      ['https://slack.com', []],
+    ] as const) {
+      inputValidationMockFns.mockSecureFetchWithValidation.mockResolvedValueOnce(
+        new Response(JSON.stringify(refusal), { status: 400 })
+      )
+      const client = createNativeClient({
+        origin,
+        accessToken: 'private',
+        signal: new AbortController().signal,
+      })
+      await expect(client.json('/search', { body: { query: 'x' } })).rejects.toMatchObject({
+        status: 'unavailable',
+        httpStatus: 400,
+        providerMessages: kept,
+      })
+    }
+  })
+  it("quotes the provider only for the caller's exact query, and never for Sim's own requests", () => {
+    const refusal = new NativeSearchError(
+      'unavailable',
+      'Rejected (400).',
+      undefined,
+      400,
+      'provider_http_error',
+      [
+        "Field 'sprintt' does not exist.",
+        "The value '10042' does not exist for the field 'project'.",
+      ]
+    )
+    const query = 'sprintt = 5'
+    expect(refusal.refusing(query).messageFor(query)).toBe(
+      "Rejected (400). The provider said: Field 'sprintt' does not exist. The value '10042' does not exist for the field 'project'."
+    )
+    expect(refusal.refusing(`(${query}) AND (project = "10042")`).messageFor(query)).toBe(
+      'Rejected (400). Likely cause: A field does not exist or this account cannot see it. A value does not exist for its field.'
+    )
+    expect(refusal.messageFor(query)).toBe('Rejected (400).')
+    expect(refusal.refusing(query).messageFor(undefined)).toBe('Rejected (400).')
+  })
   it('reads a quota-shaped 403 body only from Google origins', async () => {
     inputValidationMockFns.mockSecureFetchWithValidation.mockResolvedValue(
       new Response(JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED' } }), { status: 403 })

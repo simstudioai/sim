@@ -254,6 +254,38 @@ describe('Jira any-term search', () => {
   })
 })
 
+describe('Atlassian query refusals', () => {
+  /** Refuses every Jira search the way Jira refuses JQL it cannot run. */
+  const refusing: NativeClient = {
+    json: vi.fn(async (path: string) => {
+      if (path === '/oauth/token/accessible-resources') return [SITE]
+      throw new NativeSearchError('unavailable', 'Rejected (400).', undefined, 400)
+    }),
+    text: vi.fn(),
+    bytes: vi.fn(),
+  }
+
+  it('records a refused native query as sent, with the scope Sim added', async () => {
+    const policy = {
+      ...defaultLiveSearchPolicy('jira'),
+      mode: 'selected' as const,
+      included: ['10042'],
+    }
+    await expect(
+      searchAtlassian(refusing, 'jira', {
+        query: '',
+        limit: 25,
+        scopes: [],
+        native: { provider: 'jira', query: 'sprintt = 5' },
+        policy,
+      })
+    ).rejects.toMatchObject({ refusedQuery: '(sprintt = 5) AND (project = "10042")' })
+    await expect(
+      searchAtlassian(refusing, 'jira', { query: 'release process', limit: 25, scopes: [] })
+    ).rejects.toMatchObject({ refusedQuery: undefined })
+  })
+})
+
 describe('Confluence plain search ranking', () => {
   const search = '/ex/confluence/cloud/wiki/rest/api/search'
   /** Answers the all-terms query with `exact` and the relevance query with `ranked`, or its failure. */

@@ -403,7 +403,11 @@ export async function searchAtlassian(
         return { ...exact, ranking: 'unavailable' }
       }
     })
-  )
+  ).catch((error: unknown) => {
+    throw input.native?.query && error instanceof NativeSearchError
+      ? error.refusing(scopeAtlassianQuery(input.native.query, scope, order))
+      : error
+  })
   const documents = interleaveByRank(pages.map((result) => result.documents))
   const excluded = pages.some((result) => result.excluded)
   return {
