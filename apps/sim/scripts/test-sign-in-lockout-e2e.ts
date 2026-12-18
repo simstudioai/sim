@@ -141,17 +141,11 @@ const isSignIn = (response: Response) =>
   response.request().method() === 'POST' &&
   new URL(response.url()).pathname === '/api/auth/sign-in/email'
 
-/**
- * Fills the form with the wrong password. The page is server-rendered and the button enables only
- * once React holds both values, so fill until it does: a submit before hydration would be a native
- * GET carrying the form's values in the URL.
- */
+/** Fills the form with the wrong password; the button enables once React holds both values. */
 async function fillForm(page: Page) {
-  await expect(async () => {
-    await page.locator('#email').fill(email)
-    await page.locator('#password').fill(wrongPassword)
-    await expect(signInButton(page)).toBeEnabled({ timeout: 2_000 })
-  }).toPass({ timeout: PAGE_LOAD_TIMEOUT_MS })
+  await page.locator('#email').fill(email)
+  await page.locator('#password').fill(wrongPassword)
+  await expect(signInButton(page)).toBeEnabled({ timeout: PAGE_LOAD_TIMEOUT_MS })
 }
 
 async function submit(page: Page): Promise<{ response: Response; body: Record<string, unknown> }> {
@@ -169,6 +163,26 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   const page = await context.newPage()
   page.setDefaultTimeout(60_000)
+
+  await check('a form filled before the page finishes loading can be submitted', page, async () => {
+    let releaseScripts = () => {}
+    const scriptsHeld = new Promise<void>((resolve) => {
+      releaseScripts = resolve
+    })
+    await page.route('**/_next/static/chunks/**', async (route) => {
+      await scriptsHeld
+      await route.continue()
+    })
+    await page.goto(new URL('/login', baseUrl).href, {
+      waitUntil: 'commit',
+      timeout: PAGE_LOAD_TIMEOUT_MS,
+    })
+    await page.locator('#email').fill(email)
+    await page.locator('#password').fill(wrongPassword)
+    releaseScripts()
+    await expect(signInButton(page)).toBeEnabled({ timeout: PAGE_LOAD_TIMEOUT_MS })
+    await page.unrouteAll()
+  })
 
   await check('wrong passwords lock the address with the lockout response', page, async () => {
     await page.goto(new URL('/login', baseUrl).href, {

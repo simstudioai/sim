@@ -219,8 +219,8 @@ async function check(name: string, run: () => Promise<void>) {
   }
 }
 
-async function capture(name: string, timeout = 10_000) {
-  await page.screenshot({
+async function capture(name: string, timeout = 10_000, target = page) {
+  await target.screenshot({
     path: resolve(artifactDirectory, `${name}.png`),
     style: 'nextjs-portal { display: none; }',
     timeout,
@@ -316,6 +316,9 @@ async function verifyLegacyDraft(
     const drafts = toRecord(toRecord(toRecord(stored).state).drafts)
     assert.deepEqual(toRecord(drafts[draftKey]).fileAttachments, expectedDraft.fileAttachments)
     assert.equal(drafts[`${prefix}new`], undefined)
+  } catch (error) {
+    await capture('legacy-draft-failure', 5000, legacyPage).catch(() => {})
+    throw error
   } finally {
     await legacyContext.close()
   }

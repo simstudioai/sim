@@ -124,7 +124,7 @@ beforeEach(() => {
     searchAccess: { memberScoped: true },
     mothershipAvailable: true,
     canBuild: true,
-    viewer: { isAdmin: false, canUseSearchMcp: true },
+    viewer: { userId: 'reader', isAdmin: false, canUseSearchMcp: true },
   })
   mocks.apiKeys.mockReturnValue({ data: { personalKeys: [] } })
   mockAuthorizedApps([{ apps: [], nextCursor: null }])
