@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
-import { deployedChatPostContract } from '@/lib/api/contracts/chats'
+import { type ChatVerifiedEmailRequired, deployedChatPostContract } from '@/lib/api/contracts/chats'
 import { parseRequest } from '@/lib/api/server'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
@@ -16,6 +16,7 @@ import {
   type TokenBucketConfig,
 } from '@/lib/core/rate-limiter'
 import { RATE_LIMITS } from '@/lib/core/rate-limiter/types'
+import type { DeploymentAuthResult } from '@/lib/core/security/deployment-credentials'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
@@ -107,6 +108,28 @@ const CHAT_EXECUTION_IP_LIMIT = executionsPerMinute(
   Math.max(1, Math.floor(CHAT_EXECUTION_RATE_PER_MINUTE / 2))
 )
 
+/** Why the chat did not let the visitor in, and, when it can tell, what would. */
+function refusedAccessResponse(authResult: DeploymentAuthResult): NextResponse {
+  if (authResult.emailVerification) {
+    return NextResponse.json(
+      {
+        error: 'auth_required_verified_email',
+        code: 'AUTH_REQUIRED_VERIFIED_EMAIL',
+        emailVerification: authResult.emailVerification,
+      } satisfies ChatVerifiedEmailRequired,
+      { status: 401, headers: { 'Cache-Control': 'private, no-store' } }
+    )
+  }
+  const response = createCodedErrorResponse(
+    authResult.error || 'Authentication required',
+    authResult.status || 401
+  )
+  if (authResult.status === 429 && authResult.retryAfterMs !== undefined) {
+    response.headers.set('Retry-After', String(Math.ceil(authResult.retryAfterMs / 1000)))
+  }
+  return response
+}
+
 export const POST = withRouteHandler(
   async (request: NextRequest, context: { params: Promise<{ identifier: string }> }) => {
     const { identifier } = await context.params
@@ -171,16 +194,7 @@ export const POST = withRouteHandler(
       }
 
       const authResult = await validateChatAuth(requestId, deployment, request, parsedBody)
-      if (!authResult.authorized) {
-        const response = createCodedErrorResponse(
-          authResult.error || 'Authentication required',
-          authResult.status || 401
-        )
-        if (authResult.status === 429 && authResult.retryAfterMs !== undefined) {
-          response.headers.set('Retry-After', String(Math.ceil(authResult.retryAfterMs / 1000)))
-        }
-        return response
-      }
+      if (!authResult.authorized) return refusedAccessResponse(authResult)
 
       const { input, password, email, conversationId, files } = parsedBody
 
@@ -475,7 +489,7 @@ export const GET = withRouteHandler(
       const authResult = await validateChatAuth(requestId, deployment, request)
       if (!authResult.authorized) {
         logger.info(`Authentication required for chat: ${identifier}, type: ${deployment.authType}`)
-        return createCodedErrorResponse(authResult.error || 'Authentication required', 401)
+        return refusedAccessResponse(authResult)
       }
 
       return createSuccessResponse(toChatConfigResponse(deployment))
