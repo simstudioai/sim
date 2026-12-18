@@ -42,8 +42,8 @@ export function hasRecordedPages({ documentPart }: DocxDocument): boolean {
 /** A page `paginateDocx` laid out. */
 export interface DocxPage {
   size?: DocxPageSize
-  /** The section the page starts in, which numbers it. */
-  section: DocxSection
+  /** The sections on the page in order: the one it starts in, then any that start on it. */
+  sections: DocxSection[]
 }
 
 /**
@@ -66,7 +66,10 @@ export function paginateDocx({ documentPart, stylesPart }: DocxDocument): DocxPa
   let sectionIndex = 0
 
   const blocks: DocxElement[] = []
-  const pageOf = (section: DocxSection): DocxPage => ({ size: section.pageSize, section })
+  const pageOf = (section: DocxSection): DocxPage => ({
+    size: section.pageSize,
+    sections: [section],
+  })
   const pages = [pageOf(sections[0])]
   let pageIsEmpty = true
   let pageHasContent = false
@@ -100,6 +103,7 @@ export function paginateDocx({ documentPart, stylesPart }: DocxDocument): DocxPa
     sectionIndex++
     if (pageIsEmpty) pages[pages.length - 1] = pageOf(sections[sectionIndex])
     else if (startsOnNewPage(sections[sectionIndex], sectionProps)) startPage()
+    else pages[pages.length - 1].sections.push(sections[sectionIndex])
     /** The section ends with the page, or with this paragraph when the next one shares the page. */
     blocks[blocks.length - 1].sectionProps = sectionProps
   }
@@ -196,22 +200,35 @@ export interface PageStart {
 
 /**
  * Records page starts the way Word does, as a rendered break at the start of the block, or of a
- * cell of the row, for `paginateDocx` to follow.
+ * cell of the row, for `paginateDocx` to follow. A row whose cells all start with something else,
+ * such as a nested table, gets a hidden paragraph holding only the break.
  */
 export function startPagesAt({ documentPart }: DocxDocument, starts: PageStart[]): void {
   const blocks = documentPart.body.children ?? []
+  const withBreak = (children: DocxElement[] = []): DocxElement[] => [
+    { type: 'break', break: 'lastRenderedPageBreak' },
+    ...children,
+  ]
   for (const { block, row = 0 } of starts) {
     const element = blocks[block]
+    if (element?.type === 'paragraph') {
+      element.children = withBreak(element.children)
+      continue
+    }
     const cells = element?.type === 'table' ? (element.children?.[row]?.children ?? []) : []
-    const paragraph =
-      element?.type === 'paragraph'
-        ? element
-        : cells.map((cell) => cell.children?.[0]).find((first) => first?.type === 'paragraph')
-    if (!paragraph) continue
-    paragraph.children = [
-      { type: 'break', break: 'lastRenderedPageBreak' },
-      ...(paragraph.children ?? []),
-    ]
+    if (cells.length === 0 || isTooWide(element, cells)) continue
+    const paragraph = cells
+      .map((cell) => cell.children?.[0])
+      .find((first) => first?.type === 'paragraph')
+    if (paragraph) paragraph.children = withBreak(paragraph.children)
+    else {
+      const hidden: DocxElement = {
+        type: 'paragraph',
+        cssStyle: { display: 'none' },
+        children: withBreak(),
+      }
+      cells[0].children = [hidden, ...(cells[0].children ?? [])]
+    }
   }
 }
 
@@ -346,8 +363,13 @@ function headerRowsOf(table: DocxElement): DocxElement[] {
   return count < 0 ? [] : rows.slice(0, count)
 }
 
+/** A table or row wider than Word allows is left whole. */
+function isTooWide(table: DocxElement, cells: DocxElement[] = []): boolean {
+  return (table.columns?.length ?? 0) > MAX_TABLE_COLUMNS || cells.length > MAX_TABLE_COLUMNS
+}
+
 function splitTable(table: DocxElement): (DocxElement | PageBreak)[] {
-  if (table.columns && table.columns.length > MAX_TABLE_COLUMNS) return [table]
+  if (isTooWide(table)) return [table]
   const headerRows = headerRowsOf(table)
   const parts: (DocxElement | PageBreak)[] = []
   let rows: DocxElement[] = []
@@ -409,7 +431,7 @@ interface RowSplit {
  */
 function splitRow(row: DocxElement): RowSplit {
   const cells = row.children ?? []
-  if (cells.length > MAX_TABLE_COLUMNS) return { startsPage: false, pieces: [row], mergedRests: [] }
+  if (isTooWide(row, cells)) return { startsPage: false, pieces: [row], mergedRests: [] }
 
   const mergedRests: DocxElement[][][] = []
   const splits = cells.map((cell, index) => {

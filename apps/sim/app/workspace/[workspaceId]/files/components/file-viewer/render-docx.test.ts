@@ -315,6 +315,17 @@ describe('pages of a document made by code', () => {
     expect(createdBlobUrls).toBe(1)
   })
 
+  it('split a table between rows whose cells start with a nested table', async () => {
+    stubLayout()
+    const rows = Array.from({ length: 9 }, (_, index) =>
+      row(cell(table(row(cell(paragraph(run(`r${index + 1}`)))))))
+    )
+    expect(await pageTexts({ body: table(...rows), sectPr: LETTER_WITH_MARGINS })).toEqual([
+      'r1|r2|r3|r4|r5|r6|r7',
+      'r8|r9',
+    ])
+  })
+
   it('start a page at each typed break and section, and share one with a continuous section', async () => {
     expect(
       await pageTexts({
@@ -379,6 +390,27 @@ describe('page numbers of a document', () => {
       '1',
       '2',
     ])
+  })
+
+  it("write a field in its own number format over its section's", async () => {
+    const { pages } = await render({
+      header: `<w:p>${complexField('PAGE \\* ROMAN \\* MERGEFORMAT')}${run('-')}${complexField('PAGE \\* Arabic')}</w:p>`,
+      body: paragraph(run('one')) + paragraph(run('two', RENDERED)),
+      sectPr:
+        '<w:sectPr><w:headerReference w:type="default" r:id="header"/><w:pgSz w:w="12240" w:h="15840"/><w:pgNumType w:fmt="lowerLetter"/></w:sectPr>',
+    })
+
+    expect(pages.map((page) => page.querySelector('header')?.textContent)).toEqual(['I-1', 'II-2'])
+  })
+
+  it('number a section that starts partway down a page by its own count and format', async () => {
+    expect(
+      await pageTexts({
+        body: paragraph(run('one'), section()) + paragraph(`${run('two ')}${complexField('PAGE')}`),
+        sectPr:
+          '<w:sectPr><w:type w:val="continuous"/><w:pgSz w:w="12240" w:h="15840"/><w:pgNumType w:start="5" w:fmt="upperRoman"/></w:sectPr>',
+      })
+    ).toEqual(['one|two V'])
   })
 
   it('point a page reference at the page of its bookmark', async () => {

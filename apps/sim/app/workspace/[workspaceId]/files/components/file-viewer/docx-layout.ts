@@ -30,19 +30,22 @@ export interface LayoutUnit {
 /**
  * The units that start a page because the ones before them fill it. A unit that is taller than a
  * page gets one of its own, which grows to hold it. A unit kept with the next one moves to the next
- * page with it, unless that would leave its page empty.
+ * page with it, unless that would leave its page empty or the units kept together do not fit on a
+ * page, where Word lets them part.
  */
 export function layOutPages(units: LayoutUnit[]): number[] {
   const starts: number[] = []
   /** The first unit of the page being filled, or -1 before any page starts. */
   let first = -1
+  const overflows = (from: number, to: number) =>
+    units[to].bottom - units[from].top + units[from].repeated > units[from].pageSpace
   units.forEach((unit, index) => {
     if (first < 0 || unit.startsPage) {
       first = index
-    } else if (unit.bottom - units[first].top + units[first].repeated > units[first].pageSpace) {
+    } else if (overflows(first, index)) {
       let start = index
       while (start > first && units[start - 1].keepWithNext) start--
-      if (start === first) start = index
+      if (start === first || overflows(start, index)) start = index
       starts.push(start)
       first = start
     }

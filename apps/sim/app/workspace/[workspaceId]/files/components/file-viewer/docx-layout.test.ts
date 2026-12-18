@@ -34,6 +34,10 @@ describe('layOutPages', () => {
     expect(layOutPages(stack([40, 40, 40], { 0: kept, 1: kept }))).toEqual([2])
   })
 
+  it('lets units kept together part when they do not fit on one page', () => {
+    expect(layOutPages(stack([40, 20, 90], { 1: { keepWithNext: true } }))).toEqual([2])
+  })
+
   it('counts from the units that start or end a page by themselves', () => {
     expect(
       layOutPages(

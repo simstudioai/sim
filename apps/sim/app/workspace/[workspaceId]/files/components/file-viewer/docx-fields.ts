@@ -1,6 +1,7 @@
 import {
   type DocxDocument,
   type DocxElement,
+  type DocxSection,
   forEachDocxElement,
   INLINE_WRAPPERS,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-document'
@@ -12,6 +13,16 @@ const PAGE_FIELDS = {
   NUMPAGES: 'docx-pages-field',
   PAGEREF: 'docx-page-ref-field',
 } as const
+
+/** A field's own number format, kept on its run as a class with this prefix. */
+const FORMAT_CLASS = 'docx-page-format-'
+
+/** Word number formats, by the `\*` switch that asks for one. Lowercase asks for lowercase. */
+const FORMAT_SWITCHES: Record<string, { lower: string; upper: string }> = {
+  arabic: { lower: 'decimal', upper: 'decimal' },
+  roman: { lower: 'lowerRoman', upper: 'upperRoman' },
+  alphabetic: { lower: 'lowerLetter', upper: 'upperLetter' },
+}
 
 /** Word's own limit. A higher number from a file is written in digits. */
 const MAX_ROMAN = 3999
@@ -59,11 +70,22 @@ interface FieldCode {
   target?: string
 }
 
+/** The number format a field's `\*` switch asks for, such as `upperRoman` for `\* ROMAN`. */
+function formatSwitch(code: string): string | undefined {
+  for (const [, name] of code.matchAll(/\\\*\s*(\S+)/g)) {
+    const formats = FORMAT_SWITCHES[name.toLowerCase()]
+    if (formats) return name === name.toLowerCase() ? formats.lower : formats.upper
+  }
+  return undefined
+}
+
 function parseCode(code: string | undefined): FieldCode | null {
   const [name = '', target] = code?.trim().split(/\s+/) ?? []
-  const className = PAGE_FIELDS[name.toUpperCase() as keyof typeof PAGE_FIELDS]
-  if (!className) return null
-  if (className === PAGE_FIELDS.PAGEREF) return target ? { className, target } : null
+  const fieldClass = PAGE_FIELDS[name.toUpperCase() as keyof typeof PAGE_FIELDS]
+  if (!fieldClass) return null
+  const format = formatSwitch(code ?? '')
+  const className = format ? `${fieldClass} ${FORMAT_CLASS}${format}` : fieldClass
+  if (fieldClass === PAGE_FIELDS.PAGEREF) return target ? { className, target } : null
   return { className }
 }
 
@@ -215,24 +237,43 @@ function formatPageNumber(value: number, format: string | null | undefined): str
   return String(value)
 }
 
+interface PageNumber {
+  value: number
+  /** The section's number format. */
+  format?: string | null
+}
+
 /**
- * The number each page shows: one more than the page before, unless its section restarts the count
- * on its first page, in its section's format. Without `layout` the pages count from 1.
+ * The number of each section on each page, in order. A page counts one more than the page before,
+ * and a section that starts on it shares its number, unless the section restarts the count. Without
+ * `layout` the pages count from 1.
  */
-function pageNumbersOf(pageCount: number, layout: DocxPage[] | null): string[] {
+function pageNumbersOf(pageCount: number, layout: DocxPage[] | null): PageNumber[][] {
   let value = 0
-  return Array.from({ length: pageCount }, (_, index) => {
-    const section = layout?.[index]?.section
-    const { start, format } = section?.pageNumber ?? {}
-    const startsSection = section !== layout?.[index - 1]?.section
-    value = startsSection && typeof start === 'number' ? start : value + 1
-    return formatPageNumber(value, format)
-  })
+  let previous: DocxSection | undefined
+  return Array.from({ length: pageCount }, (_, index) =>
+    (layout?.[index]?.sections ?? [undefined]).map((section, position) => {
+      const { start, format } = section?.pageNumber ?? {}
+      if (section !== previous && typeof start === 'number') value = start
+      else if (position === 0) value++
+      previous = section
+      return { value, format }
+    })
+  )
+}
+
+/** The format a field's own switch asks for, which wins over its section's. */
+function fieldFormat(field: Element): string | undefined {
+  for (const name of field.classList) {
+    if (name.startsWith(FORMAT_CLASS)) return name.slice(FORMAT_CLASS.length)
+  }
+  return undefined
 }
 
 /**
  * Writes each page's number, and the page count, into the runs `markPageFields` left. `layout` is
- * what `paginateDocx` returned for these pages.
+ * what `paginateDocx` returned for these pages. docx-preview draws each section of a page as one
+ * `article`, its header from the first and its footer from the last.
  */
 export function fillPageFields(
   pages: HTMLElement[],
@@ -240,27 +281,36 @@ export function fillPageFields(
   references: PageReferences
 ): void {
   const pageNumbers = pageNumbersOf(pages.length, layout)
+  const bookmarkNumbers = new Map<string, PageNumber>()
   pages.forEach((page, index) => {
+    const sectionNumbers = pageNumbers[index]
+    const articles = Array.from(page.querySelectorAll(':scope > article'))
+    const last = sectionNumbers.length - 1
+    const numberAt = (element: Element) => {
+      const article = element.closest('article')
+      const position = article ? articles.indexOf(article) : element.closest('header') ? 0 : last
+      return sectionNumbers[Math.min(Math.max(position, 0), last)]
+    }
     for (const field of page.getElementsByClassName(PAGE_FIELDS.PAGE)) {
-      field.textContent = pageNumbers[index]
+      const { value, format } = numberAt(field)
+      field.textContent = formatPageNumber(value, fieldFormat(field) ?? format)
     }
     for (const field of page.getElementsByClassName(PAGE_FIELDS.NUMPAGES)) {
-      field.textContent = String(pages.length)
+      field.textContent = formatPageNumber(pages.length, fieldFormat(field))
+    }
+    if (references.size === 0) return
+    for (const bookmark of page.querySelectorAll('span[id]')) {
+      if (!bookmarkNumbers.has(bookmark.id)) bookmarkNumbers.set(bookmark.id, numberAt(bookmark))
     }
   })
   if (references.size === 0) return
 
-  const bookmarkPages = new Map<string, string>()
-  pages.forEach((page, index) => {
-    for (const bookmark of page.querySelectorAll('span[id]')) {
-      if (!bookmarkPages.has(bookmark.id)) bookmarkPages.set(bookmark.id, pageNumbers[index])
-    }
-  })
   for (const page of pages) {
     for (const field of page.getElementsByClassName(PAGE_FIELDS.PAGEREF)) {
       const target = references.get(field.id)
-      const pageNumber = target === undefined ? undefined : bookmarkPages.get(target)
-      if (pageNumber !== undefined) field.textContent = pageNumber
+      const number = target === undefined ? undefined : bookmarkNumbers.get(target)
+      if (number)
+        field.textContent = formatPageNumber(number.value, fieldFormat(field) ?? number.format)
       field.removeAttribute('id')
     }
   }
