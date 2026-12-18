@@ -39,9 +39,11 @@ function AppDescription({ app }: { app: OrganizationSearchApp }) {
   return (
     <span className='flex min-w-0'>
       {otherNames.length > 0 && (
-        <span className='truncate'>{`Registered as ${otherNames.join(', ')}`}&nbsp;·&nbsp;</span>
+        <span className='truncate'>{`Registered as ${otherNames.join(', ')}`}</span>
       )}
-      <span className='shrink-0'>{counts}</span>
+      <span className='shrink-0 whitespace-pre'>
+        {otherNames.length > 0 ? ` · ${counts}` : counts}
+      </span>
     </span>
   )
 }
