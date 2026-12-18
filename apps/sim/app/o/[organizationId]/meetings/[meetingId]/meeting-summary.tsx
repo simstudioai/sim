@@ -1,7 +1,6 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { MEETING_REFUSALS } from '@sim/desktop-bridge'
 import { Chip, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -12,6 +11,13 @@ import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/s
 import { SummaryWritingGraphic } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-writing-graphic'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks/queries/meetings'
+
+/** What the owner is told about why the summary failed, when it is theirs to have fixed. */
+const SUMMARY_FAILURES: Record<NonNullable<Meeting['summaryFailure']>, string> = {
+  out_of_usage: 'Your organization is out of Sim usage.',
+  model_unavailable:
+    "Sim couldn't reach the model that writes summaries. Ask an admin to check the AI model settings.",
+}
 
 interface SummaryOfMeetingProps {
   organizationId: string
@@ -77,7 +83,9 @@ function MissingSummary(props: SummaryOfMeetingProps) {
       return (
         <EmptyState
           title="The summary couldn't be written"
-          description={meeting.outOfUsage ? MEETING_REFUSALS.out_of_usage : undefined}
+          description={
+            meeting.summaryFailure ? SUMMARY_FAILURES[meeting.summaryFailure] : undefined
+          }
           action={meeting.isOwner ? <RetrySummary {...props} /> : undefined}
         />
       )
@@ -119,8 +127,8 @@ export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: Meet
   if (!meeting.summary) return <MissingSummary {...props} />
   const failureNotice = meeting.status === 'failed' && (
     <SummaryNotice action={meeting.isOwner && <RetrySummary {...props} />}>
-      {meeting.outOfUsage
-        ? `The summary couldn't be updated. ${MEETING_REFUSALS.out_of_usage}`
+      {meeting.summaryFailure
+        ? `The summary couldn't be updated. ${SUMMARY_FAILURES[meeting.summaryFailure]}`
         : "The summary couldn't be updated"}
     </SummaryNotice>
   )

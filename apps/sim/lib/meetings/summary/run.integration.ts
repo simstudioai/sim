@@ -552,8 +552,8 @@ describe('writing a summary', () => {
       principal: as(owner),
       input: { organizationId, meetingId: id },
     })
-    expect(presentMeeting(seen).meeting.outOfUsage).toBe(true)
-    expect(presentMeeting({ ...seen, isOwner: false }).meeting.outOfUsage).toBe(false)
+    expect(presentMeeting(seen).meeting.summaryFailure).toBe('out_of_usage')
+    expect(presentMeeting({ ...seen, isOwner: false }).meeting.summaryFailure).toBeNull()
   })
 
   it('charges once for a run that is repeated, and again once there is more to summarize', async () => {

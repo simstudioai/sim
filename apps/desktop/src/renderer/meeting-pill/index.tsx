@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Chip, cn } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createRoot } from 'react-dom/client'
-import { initializeShellPage } from '@/renderer/shell'
+import { cardDrawsShadow, cardRoom, initializeShellPage, mountCard } from '@/renderer/shell'
 import type { PillApi, PillView } from '@/shared/meeting-pill'
 import '@/renderer/shell.css'
 
@@ -59,13 +59,17 @@ function Pill({ api, initialView }: PillProps) {
     if (!element) return
     const measure = () => {
       const { width, height } = element.getBoundingClientRect()
-      api.resize(Math.ceil(width), Math.ceil(height))
+      api.resize(Math.ceil(width + cardRoom.width), Math.ceil(height + cardRoom.height))
     }
     // The window stays hidden until it is measured, and hidden pages observe nothing.
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
-    return () => observer.disconnect()
+    const stopCard = mountCard(element)
+    return () => {
+      observer.disconnect()
+      stopCard?.()
+    }
   }, [api])
 
   if (!view) return null
@@ -74,7 +78,10 @@ function Pill({ api, initialView }: PillProps) {
   return (
     <div
       ref={root}
-      className='w-max max-w-[420px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
+      className={cn(
+        'w-max max-w-[420px] rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]',
+        cardDrawsShadow && 'shadow-medium'
+      )}
     >
       <div className='flex items-center gap-1'>
         <div className='flex items-center gap-2 px-2'>

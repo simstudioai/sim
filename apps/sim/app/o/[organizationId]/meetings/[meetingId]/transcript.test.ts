@@ -46,6 +46,27 @@ describe('transcriptRows', () => {
       'full',
     ])
   })
+
+  it('marks one stretch of lost sound once, however many sessions and tracks reported it', () => {
+    const gap = (seq: number, track: TranscriptLine['track'], startMs: number, endMs: number) =>
+      line(seq, { kind: 'gap', text: '', track, startMs, endMs })
+    const rows = transcriptRows(
+      [
+        line(0),
+        gap(1, 'me', 0, 2_000),
+        gap(2, 'others', 0, 7_000),
+        gap(3, 'me', 9_000, 24_000),
+        gap(4, 'others', 6_000, 29_000),
+        line(5, { startMs: 30_000, endMs: 31_000 }),
+        gap(6, 'me', 40_000, 45_000),
+      ],
+      'Me',
+      null
+    )
+    expect(
+      rows.map((row) => (row.kind === 'gap' ? [row.line.startMs, row.line.endMs] : row.kind))
+    ).toEqual(['speech', [0, 29_000], 'speech', [40_000, 45_000]])
+  })
 })
 
 describe('microphoneName', () => {
