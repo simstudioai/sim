@@ -11,6 +11,7 @@ import { listSkillsUseCase } from '@/lib/skills/application/use-cases'
 import { listTablesUseCase } from '@/lib/table/application/tables'
 import { listWorkflows } from '@/lib/workflows/application/list-workflows'
 import { queryWorkspaceFilePage } from '@/lib/workspace-files/application/list-workspace-files'
+import { readWorkspaceIdentity } from '@/lib/workspaces/application/update-workspace'
 
 const logger = createLogger('WorkspaceInventory')
 
@@ -19,10 +20,11 @@ const WORLD_LIMIT = 100
 const FILE_LIMIT = 150
 
 /**
- * What exists in the workspace, by name and id, packed with every chat request so the
- * agent orients without a round of listings per world. Skills also carry their description:
- * the agent picks one from that catalog and loads its body with `skills get <id>`. Same use cases, same principal,
- * same authorization as the v2 listings the agent would otherwise call one by one.
+ * The workspace's name and what exists in it, by name and id, packed with every chat request so
+ * the agent knows where it works and orients without a round of listings per world. Skills also
+ * carry their description: the agent picks one from that catalog and loads its body with
+ * `skills get <id>`. Same use cases, same principal, same authorization as the v2 listings the
+ * agent would otherwise call one by one.
  *
  * Each world is read independently: a world that fails to list is left empty and
  * logged rather than failing the turn — the inventory is orientation, the CLI is truth.
@@ -48,6 +50,7 @@ export async function buildWorkspaceInventory(
   }
 
   const [
+    workspaceName,
     workflows,
     tables,
     knowledgeBases,
@@ -58,6 +61,11 @@ export async function buildWorkspaceInventory(
     credentials,
     secrets,
   ] = await Promise.all([
+    world<string | undefined>(
+      'identity',
+      async () => (await readWorkspaceIdentity.execute({ principal, input: { workspaceId } })).name,
+      undefined
+    ),
     world(
       'workflows',
       async () => {
@@ -199,6 +207,7 @@ export async function buildWorkspaceInventory(
   ])
 
   return {
+    workspaceName,
     workflows,
     tables,
     knowledgeBases,

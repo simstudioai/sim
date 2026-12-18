@@ -117,7 +117,7 @@ export const workspaceUpdateOperations = {
     capability: 'none',
     contentDelivery: 'none',
     workspaceApiKey: 'deny',
-    principalKinds: ['delegated'],
+    principalKinds: ['session', 'delegated'],
     delegatedServices: ['copilot'],
   }),
   /**
