@@ -475,9 +475,10 @@ function decodeMemberUsage(text: string): Map<string, number> | undefined {
 }
 
 /**
- * Each member's whole-window usage, for billing displays: a member page, a member's detail and
- * the member-limit counts. Displays come back hours apart, and a view cannot wait on a window's
- * scan, so the prefix outlives the gaps between them and a stale one is served while it refreshes.
+ * Each member's whole-window usage, for billing displays (a member page, a member's detail and
+ * the member-limit counts) and for a capped member's admission check. Displays come back hours
+ * apart, and neither a view nor a run can wait on a window's scan, so the prefix outlives the
+ * gaps between them and a stale one is served while it refreshes.
  */
 const MEMBER_USAGE_PREFIX: PrefixShape<Map<string, number>> = {
   keyPrefix: 'member-',
@@ -559,14 +560,15 @@ export function readSoftGateUsageCost(
 }
 
 /**
- * Each user's period usage for a billing display, for `userIds` or for every user with usage in
- * the period. An enterprise reporting window read on the primary pool is a stored per-member
- * prefix plus the rows since its cutoff, tolerating the same bounded under-count as
- * {@link readSoftGateUsageCost}, or the whole window summed exactly while Redis is unavailable or
- * no prefix is stored. Any other period, or a read on another executor (a replica or a
- * transaction, which keeps its own snapshot), sums the ledger exactly on `executor`. A read of some users never waits on a new
- * prefix; a read of every user may, so its caller bounds the wait. `budgetMs` bounds this read's
- * own sums, while a prefix sum keeps the ledger's full bound and is stored for the next read.
+ * Each user's period usage for a billing display or a member's credit-limit check, for `userIds`
+ * or for every user with usage in the period. An enterprise reporting window read on the primary
+ * pool is a stored per-member prefix plus the rows since its cutoff, tolerating the same bounded
+ * under-count as {@link readSoftGateUsageCost}, or the whole window summed exactly while Redis is
+ * unavailable or no prefix is stored. Any other period, or a read on another executor (a replica
+ * or a transaction, which keeps its own snapshot), sums the ledger exactly on `executor`. A read
+ * of some users never waits on a new prefix; a read of every user may, so its caller bounds the
+ * wait. `budgetMs` bounds this read's own sums, while a prefix sum keeps the ledger's full bound
+ * and is stored for the next read.
  */
 export async function readSoftMemberUsage(
   entity: BillingEntity,
