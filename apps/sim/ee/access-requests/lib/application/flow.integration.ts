@@ -185,13 +185,9 @@ beforeAll(async () => {
   `)
   select.mockImplementation((fields) => database.select(fields))
   transaction.mockImplementation((callback) => database.transaction(callback))
-})
 
-/**
- * Every transition records its organization webhook event through the provisioned
- * `enqueue_organization_webhook_event`, copied into this schema so it writes to the tables here.
- */
-beforeAll(async () => {
+  // Every transition records its organization webhook event through the provisioned
+  // `enqueue_organization_webhook_event`, copied into this schema so it writes to the tables here.
   await connection.unsafe(`
     CREATE TABLE organization_webhook_endpoint
       (LIKE public.organization_webhook_endpoint INCLUDING DEFAULTS INCLUDING CONSTRAINTS);

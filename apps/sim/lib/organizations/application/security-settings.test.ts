@@ -51,8 +51,10 @@ const mocks = {
 }
 
 setEnvFlags({ isBillingEnabled: true })
-afterAll(resetEnvFlagsMock)
-afterAll(resetEnvMock)
+afterAll(() => {
+  resetEnvMock()
+  resetEnvFlagsMock()
+})
 
 const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',

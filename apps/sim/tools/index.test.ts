@@ -553,16 +553,6 @@ for (const [id, tool] of Object.entries(mockRegistryTools)) {
   ;(tools as Record<string, any>)[id] = tool
 }
 
-afterAll(() => {
-  for (const [id, original] of replacedRegistryEntries) {
-    if (original === undefined) {
-      delete (tools as Record<string, unknown>)[id]
-    } else {
-      ;(tools as Record<string, any>)[id] = original
-    }
-  }
-})
-
 const mockCustomTool = {
   id: 'custom-tool-123',
   title: 'Custom Weather Tool',
@@ -655,13 +645,6 @@ beforeEach(() => {
   resetUrlsMock()
   resetEnvironmentUtilsMock()
   setEnv({ NEXT_PUBLIC_APP_URL: 'http://localhost:3000' })
-})
-
-afterAll(() => {
-  vi.mocked(getQueryClientModule.getQueryClient).mockRestore()
-  resetEnvMock()
-  resetUrlsMock()
-  resetEnvironmentUtilsMock()
 })
 
 /**
@@ -764,7 +747,20 @@ beforeAll(() => {
   setEnvFlags({ isDev: true })
 })
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  vi.mocked(getQueryClientModule.getQueryClient).mockRestore()
+  resetEnvMock()
+  resetUrlsMock()
+  resetEnvironmentUtilsMock()
+  for (const [id, original] of replacedRegistryEntries) {
+    if (original === undefined) {
+      delete (tools as Record<string, unknown>)[id]
+    } else {
+      ;(tools as Record<string, any>)[id] = original
+    }
+  }
+})
 
 describe('Custom Tools', () => {
   it('does not resolve custom tools through the synchronous client helper', () => {

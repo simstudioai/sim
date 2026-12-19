@@ -33,10 +33,9 @@ const mockGetBillingPeriodUsageCost = billingUsageLogMockFns.mockGetBillingPerio
 const mockGetUserUsageLimit = billingUsageMockFns.mockGetUserUsageLimit
 
 afterAll(() => {
+  resetEnvFlagsMock()
   resetDbChainMock()
 })
-
-afterAll(resetEnvFlagsMock)
 
 describe('checkUsageStatus', () => {
   beforeEach(() => {

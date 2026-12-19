@@ -216,6 +216,8 @@ async function exactSum(payer: BillingEntity, period: UsageQueryPeriod): Promise
   return Number(row?.cost ?? 0)
 }
 
+const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 0 })
+
 beforeAll(async () => {
   await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
   await connection.unsafe(`CREATE TABLE usage_log (
@@ -232,21 +234,13 @@ beforeAll(async () => {
     workspace_id text PRIMARY KEY, organization_id text NOT NULL, usage_limit numeric NOT NULL
   )`)
   transaction.mockImplementation((callback) => database.transaction(callback))
-})
-
-afterAll(async () => {
-  await connection.unsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`)
-  await connection.end()
-})
-
-const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 0 })
-
-beforeAll(async () => {
   await redis.connect()
 })
 
 afterAll(async () => {
   await redis.quit()
+  await connection.unsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`)
+  await connection.end()
 })
 
 beforeEach(() => {

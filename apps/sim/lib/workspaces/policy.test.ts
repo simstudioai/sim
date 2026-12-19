@@ -50,9 +50,10 @@ const { mockAcquirePermissionGroupOrgLock } = permissionGroupLocksMockFns
 const { mockGetOrganizationSubscription } = billingCoreMockFns
 const { mockGetHighestPrioritySubscription } = billingPlanMockFns
 
-afterAll(resetDbChainMock)
-
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetDbChainMock()
+})
 
 describe('lockWorkspaceCreationContext', () => {
   it('locks the destination organization and user before rejecting a stale org-mode policy', async () => {

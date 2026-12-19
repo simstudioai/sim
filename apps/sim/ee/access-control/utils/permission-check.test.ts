@@ -92,16 +92,10 @@ function queueGroupResolution(
   queueTableRows(permissionGroup, defaultGroup)
 }
 
-afterAll(resetDbChainMock)
-
 /** The global registry mock's getBlock, driven per-test in this suite. */
 const mockGetBlock = getBlock as Mock
 
 const defaultGetBlockImpl = mockGetBlock.getMockImplementation()
-
-afterAll(() => {
-  mockGetBlock.mockImplementation(defaultGetBlockImpl as () => unknown)
-})
 
 /**
  * Default every block to non-legacy. `vi.clearAllMocks()` (used by the
@@ -118,7 +112,11 @@ beforeAll(() => {
   setEnvFlags({ isAccessControlEnabled: true, isHosted: true })
 })
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  mockGetBlock.mockImplementation(defaultGetBlockImpl as () => unknown)
+  resetDbChainMock()
+})
 
 describe('getUserPermissionConfig (org + entitlement gating)', () => {
   beforeEach(() => {
