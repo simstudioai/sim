@@ -78,7 +78,7 @@ export async function parseZip(
 ): Promise<PptxFiles> {
   const maxConcurrency = limits.maxConcurrency ?? 8
   if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1) {
-    throwZipLimitExceeded(`maxConcurrency ${limits.maxConcurrency} must be an integer >= 1`)
+    throw new Error(`maxConcurrency ${limits.maxConcurrency} must be an integer >= 1`)
   }
 
   const zip = await openOfficeArchive(buffer)
