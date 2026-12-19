@@ -60,7 +60,7 @@ export interface ResolveFileInputOptions {
   file?: RawFileInput
   filePath?: string
   userId: string
-  /** The run's workspace: a stored file must belong to it (see `verifyFileAccess`). */
+  /** The run's workspace: a stored file must belong to it; with none, no workspace file passes. */
   workspaceId: string | undefined
   requestId: string
   logger: Logger
@@ -116,7 +116,7 @@ export async function resolveFileInputToUrl(
     if (userFile.key) {
       const context = resolveTrustedFileContext(userFile.key, userFile.context)
       const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context, {
-        workspaceId,
+        workspaceId: workspaceId ?? null,
       })
 
       if (!hasAccess) {
@@ -338,7 +338,7 @@ export async function resolveInternalFileUrl(
     const context = inferContextFromKey(storageKey)
     const { userId, workspaceId } = reader
     const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context, {
-      workspaceId,
+      workspaceId: workspaceId ?? null,
     })
 
     if (!hasAccess) {

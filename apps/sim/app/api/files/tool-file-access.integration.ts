@@ -111,7 +111,7 @@ async function check(name: string, run: () => Promise<void>) {
   }
 }
 
-async function readerCanRead(key: string, userId: string, workspaceId: string) {
+async function readerCanRead(key: string, userId: string, workspaceId: string | undefined) {
   return (await assertToolFileAccess(key, { userId, workspaceId }, 'request', logger)) === null
 }
 
@@ -121,6 +121,9 @@ it('binds an integration block file read to the run workspace, not the billed ac
   })
   await check('billed org owner cannot read another workspace execution file', async () => {
     expect(await readerCanRead(otherExecutionKey, ownerId, runWorkspaceId)).toBe(false)
+  })
+  await check('a read with no run workspace gets no workspace grant', async () => {
+    expect(await readerCanRead(otherFileKey, ownerId, undefined)).toBe(false)
   })
   await check('the file owning workspace run still reads it', async () => {
     expect(await readerCanRead(otherFileKey, ownerId, otherWorkspaceId)).toBe(true)

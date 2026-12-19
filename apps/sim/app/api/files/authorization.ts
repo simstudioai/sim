@@ -38,13 +38,14 @@ function workspacePermissionSatisfies(
 
 /**
  * The caller's permission on the workspace that owns a file. A caller acting for one workspace
- * holds none on another: an unattended run authorizes as the workspace's billed account, an
- * organization owner whose grants reach every workspace in the organization.
+ * holds none on another, and one acting for no workspace (`null`) holds none at all: an
+ * unattended run authorizes as the workspace's billed account, an organization owner whose grants
+ * reach every workspace in the organization. `undefined` leaves the caller unbound.
  */
 async function ownerWorkspacePermission(
   userId: string,
   ownerWorkspaceId: string,
-  actingWorkspaceId: string | undefined
+  actingWorkspaceId: string | null | undefined
 ): Promise<WorkspacePermission | null> {
   if (actingWorkspaceId !== undefined && ownerWorkspaceId !== actingWorkspaceId) return null
   return getUserEntityPermissions(userId, 'workspace', ownerWorkspaceId)
@@ -116,7 +117,8 @@ async function lookupWorkspaceFileByKey(
  * @param customConfig Optional custom storage configuration
  * @param context Optional explicit storage context
  * @param options.workspaceId The workspace the caller acts for. When set, a workspace grant counts
- * only on this workspace; personal ownership (such as a Copilot output) is unaffected.
+ * only on this workspace; `null` means no workspace, so no workspace grant counts. Personal
+ * ownership (such as a Copilot output) is unaffected either way.
  * @returns Promise<boolean> True if user has access, false otherwise
  */
 export async function verifyFileAccess(
@@ -127,7 +129,7 @@ export async function verifyFileAccess(
   options?: {
     requireWrite?: boolean
     knowledgeAccess?: KnowledgeFileAccess
-    workspaceId?: string
+    workspaceId?: string | null
   }
 ): Promise<boolean> {
   /** Prefix-based context checks below would read `og-images/../workspace/...` as public. */
@@ -262,7 +264,7 @@ async function isRetainedVersionKey(cloudKey: string, userId: string): Promise<b
 async function verifyWorkspaceFileAccess(
   cloudKey: string,
   userId: string,
-  actingWorkspaceId: string | undefined,
+  actingWorkspaceId: string | null | undefined,
   customConfig?: StorageConfig,
   requireWrite = false
 ): Promise<boolean> {
@@ -420,7 +422,7 @@ async function verifyPublicAssetWriteAccess(
 async function verifyExecutionFileAccess(
   cloudKey: string,
   userId: string,
-  actingWorkspaceId: string | undefined,
+  actingWorkspaceId: string | null | undefined,
   requireWrite = false
 ): Promise<boolean> {
   const parts = cloudKey.split('/')
@@ -603,7 +605,7 @@ async function resolveKnowledgeFileAccess(
 async function verifyKBFileAccess(
   cloudKey: string,
   userId: string,
-  actingWorkspaceId: string | undefined,
+  actingWorkspaceId: string | null | undefined,
   knowledgeAccess?: KnowledgeFileAccess
 ): Promise<boolean> {
   try {
@@ -717,7 +719,7 @@ export async function verifyKBFileWriteAccess(cloudKey: string, userId: string):
 async function verifyChatFileAccess(
   cloudKey: string,
   userId: string,
-  actingWorkspaceId: string | undefined,
+  actingWorkspaceId: string | null | undefined,
   customConfig?: StorageConfig,
   requireWrite = false
 ): Promise<boolean> {
@@ -758,7 +760,7 @@ async function verifyChatFileAccess(
 async function verifyRegularFileAccess(
   cloudKey: string,
   userId: string,
-  actingWorkspaceId: string | undefined,
+  actingWorkspaceId: string | null | undefined,
   customConfig?: StorageConfig,
   requireWrite = false
 ): Promise<boolean> {
@@ -840,8 +842,8 @@ async function verifyRegularFileAccess(
  * Validates that `key` is a non-empty string and that the run may read the file: its user has
  * access and, for a workspace-owned file, the file belongs to the run's workspace. An unattended
  * run's user is the workspace's billed account, whose grants can reach other workspaces, so every
- * caller must state the workspace; `undefined` (no binding) is only for a caller acting as a real
- * person outside any workspace. Returns a 404 `NextResponse` on any failure so callers can
+ * caller must state the workspace, and a read with none gets no workspace grant (a person's own
+ * files still pass). Returns a 404 `NextResponse` on any failure so callers can
  * `return` it immediately; returns `null` when access is granted.
  */
 export async function assertToolFileAccess(
@@ -855,7 +857,9 @@ export async function assertToolFileAccess(
     return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 })
   }
   const { userId, workspaceId } = reader
-  const hasAccess = await verifyFileAccess(key, userId, undefined, undefined, { workspaceId })
+  const hasAccess = await verifyFileAccess(key, userId, undefined, undefined, {
+    workspaceId: workspaceId ?? null,
+  })
   if (!hasAccess) {
     routeLogger.warn('File access denied for user', { requestId, userId, workspaceId, key })
     return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 })
