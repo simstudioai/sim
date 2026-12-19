@@ -19,7 +19,11 @@ describe('findWithheldBlockType', () => {
 
   it('permits every block type when no permission group governs the workspace', async () => {
     await expect(
-      findWithheldBlockType({ ...PARAMS, blocks: [{ type: 'gmail' }, { type: 'slack' }] })
+      findWithheldBlockType({
+        grants: true,
+        ...PARAMS,
+        blocks: [{ type: 'gmail' }, { type: 'slack' }],
+      })
     ).resolves.toBeNull()
   })
 
@@ -28,6 +32,7 @@ describe('findWithheldBlockType', () => {
 
     await expect(
       findWithheldBlockType({
+        grants: true,
         ...PARAMS,
         blocks: [{ type: 'slack' }, { type: 'gmail' }, { type: 'notion' }],
       })
@@ -44,6 +49,7 @@ describe('findWithheldBlockType', () => {
 
     await expect(
       findWithheldBlockType({
+        grants: true,
         ...PARAMS,
         blocks: [{ type: 'loop' }, { type: 'parallel' }, { type: 'slack' }],
       })

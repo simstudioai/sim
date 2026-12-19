@@ -52,6 +52,7 @@ import {
 import { getDocumentTagDefinitionsByKnowledgeBaseIds } from '@/lib/knowledge/tags/service'
 import type { DocumentTagDefinition } from '@/lib/knowledge/tags/types'
 import type { StructuredFilter } from '@/lib/knowledge/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import { estimateTokenCount } from '@/lib/tokenization/estimators'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -302,16 +303,20 @@ async function canRerank(
   >,
   context: { workspaceId?: string; organizationId?: string }
 ): Promise<boolean> {
+  const userId =
+    input.governedUserId === undefined
+      ? (resolvePrincipalSubjectUserId(principal) ?? null)
+      : input.governedUserId
   const [hasCredential, isAllowed] = await Promise.all([
     hasRerankerCredential(context.workspaceId, input.rerankerApiKey),
     isModelVendorAllowed('cohere', {
-      userId:
-        input.governedUserId === undefined
-          ? (resolvePrincipalSubjectUserId(principal) ?? null)
-          : input.governedUserId,
+      userId,
       workspaceId: context.workspaceId,
       organizationId: context.organizationId,
-      grants: input.governedUserId === undefined || input.governedSubjectHoldsGrants === true,
+      grants:
+        input.governedUserId === undefined
+          ? userId !== null && principalHoldsGrants(principal, userId)
+          : input.governedSubjectHoldsGrants === true,
     }),
   ])
   return hasCredential && isAllowed

@@ -10,21 +10,6 @@ import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
  */
 const ADMITTED = new WeakMap<DelegatedPrincipal, TurnSecretAuthority>()
 
-/**
- * Copilot principals minted for a turn whose user is the person acting, so that person's access
- * grants count. In-process only: a principal that was never marked, or was serialized, holds none.
- */
-const ACTING = new WeakSet<Principal>()
-
-export function markActingCopilotPrincipal(principal: Principal): void {
-  ACTING.add(principal)
-}
-
-/** Whether `principal` is a current Copilot principal minted for an acting person's turn. */
-export function isActingCopilotPrincipal(principal: Principal): boolean {
-  return ACTING.has(principal) && 'expiresAt' in principal && principal.expiresAt > new Date()
-}
-
 export function markCopilotWorkspaceInvocation(
   principal: DelegatedPrincipal,
   secretAuthority: TurnSecretAuthority
@@ -40,7 +25,6 @@ export function markCopilotWorkspaceInvocation(
     )
   }
   ADMITTED.set(principal, secretAuthority)
-  if (secretAuthority.userIsActing) ACTING.add(principal)
 }
 
 /** The run's secret authority when `principal` is a current Copilot invocation, else none. */

@@ -12,6 +12,7 @@ import {
 import { getWorkspaceCredential } from '@/lib/credentials/queries'
 import { credentialProviderMatchesService } from '@/lib/oauth/utils'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import type { ActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 export interface ResolvedCredentialConnectionTarget {
@@ -57,12 +58,10 @@ export async function resolveCredentialConnectionTarget(params: {
      */
     const governedUserId = capabilityGovernedPrincipalUserId(principal)
     if (governedUserId) {
-      await assertWorkspaceCapability(
-        governedUserId,
-        context.workspaceId,
-        'credentials.personal',
-        context.workspaceOrganizationId
-      )
+      await assertWorkspaceCapability(governedUserId, context.workspaceId, 'credentials.personal', {
+        grants: principalHoldsGrants(principal, governedUserId),
+        organizationId: context.workspaceOrganizationId,
+      })
     }
     return {
       provider: requireAvailableOAuthCredentialProvider(catalog, providerId),

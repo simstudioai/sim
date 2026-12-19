@@ -254,6 +254,7 @@ export async function runSlackSearchAssistant(
       mode: 'assistant',
       workspaceContext: await loadCopilotSearchIntegrations({
         userId,
+        userIsActing: true,
         organizationId: installation.organizationId,
         chatId: chat.id,
         messageId,

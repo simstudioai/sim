@@ -103,6 +103,7 @@ export async function authorizeBenchmarkTarget(
   const targetPrincipal = createTrustedOrganizationCopilotPrincipal(
     {
       userId: target.id,
+      userIsActing: false,
       organizationId: input.organizationId,
       chatId: `benchmark-selection:${operator.userId}`,
       delegationId: `benchmark-operator:${operator.userId}`,
@@ -126,6 +127,7 @@ export async function benchmarkSourcePrincipal(
   return createTrustedCopilotPrincipal(
     {
       userId: target.userId,
+      userIsActing: false,
       workspaceId: input.sourceWorkspaceId,
       delegationId: `benchmark-operator:${operator.userId}`,
     },

@@ -130,7 +130,11 @@ export const startSourceDiscovery = defineAuthorizedOrganizationUseCase({
     await requireOrganizationSearchAvailable(organizationId)
     await requireOrganizationSearchApproval(organizationId, 'gitlab')
     if (!input.sourceId)
-      await assertConnectorTypeAllowed(userId, { kind: 'organization', organizationId }, 'gitlab')
+      await assertConnectorTypeAllowed(
+        principal,
+        { kind: 'organization', organizationId },
+        'gitlab'
+      )
     const request = await groupRequest(principal, input)
     if (!request) return { status: 'ready', projects: 0 }
     const discoveryId = generateId()

@@ -59,6 +59,8 @@ export async function saveWorkflowNormalizedState(params: {
   requestId: string
   workflowId: string
   userId: string
+  /** Whether `userId` is the person acting (a session), so their access grants count. */
+  userHoldsGrants: boolean
   state: WorkflowStateContractOutput
   authorization?: WorkflowWorkspaceAuthorizationResult
 }): Promise<SaveWorkflowNormalizedStateResult> {
@@ -110,6 +112,7 @@ export async function saveWorkflowNormalizedState(params: {
        * rendered as the identical 403 and message.
        */
       subjectUserId: userId,
+      subjectHoldsGrants: params.userHoldsGrants,
       state: {
         blocks: state.blocks as Record<string, BlockState>,
         edges: state.edges as WorkflowState['edges'],

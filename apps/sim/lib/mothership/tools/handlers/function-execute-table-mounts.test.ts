@@ -250,6 +250,7 @@ describe('Mothership table mounts through code calls', () => {
           principal: {
             kind: 'delegated',
             serviceId: 'copilot',
+            userIsActing: true,
             subjectUserId: 'actor',
             workspaceId: mode === 'workspace' ? 'other' : 'workspace',
             delegationId: 'call',

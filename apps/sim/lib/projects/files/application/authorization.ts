@@ -25,6 +25,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgReadLock } from '@/lib/permission-groups/locks'
 import { loadProjectAccess } from '@/lib/projects/application/authorization'
 import { resolveCopilotProjectScope } from '@/lib/projects/application/discovery'
@@ -102,7 +103,7 @@ export async function requireCurrentCopilotProjectInvocation(
   tx: DbTransaction,
   principal: Pick<
     Extract<ProjectFilePrincipal, { kind: 'resource_delegated'; serviceId: 'copilot' }>,
-    'subjectUserId' | 'invocation'
+    'subjectUserId' | 'invocation' | 'userIsActing'
   >,
   access: Awaited<ReturnType<typeof loadProjectAccess>>,
   scope: Awaited<ReturnType<typeof resolveCopilotProjectScope>>,
@@ -146,6 +147,7 @@ export async function requireCurrentCopilotProjectInvocation(
         chat.organizationId,
         'member',
         'copilot.use',
+        principal.userIsActing,
         undefined,
         { executor: tx }
       )
@@ -189,7 +191,7 @@ export async function requireCurrentCopilotProjectInvocation(
     principal.subjectUserId,
     workspaceId,
     'copilot.use',
-    origin.workspaceOrganizationId,
+    { grants: principal.userIsActing, organizationId: origin.workspaceOrganizationId },
     tx
   )
 }
@@ -248,7 +250,10 @@ export async function requireProjectFileOwnerCapabilities(
       userId,
       environment.id,
       capability,
-      access.record.organizationId,
+      {
+        grants: principalHoldsGrants(principal, userId),
+        organizationId: access.record.organizationId,
+      },
       tx
     )
   }

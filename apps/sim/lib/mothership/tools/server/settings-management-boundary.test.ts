@@ -38,6 +38,7 @@ import { readInboxSettings, updateInboxSettings } from '@/lib/workspaces/applica
 
 const base = {
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   delegationId: 'call',
   audience: 'sim:settings',

@@ -1,9 +1,6 @@
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { ModelVendorId } from '@/lib/permission-groups/model-vendors'
-import {
-  getUserPermissionConfig,
-  getUserPermissionConfigForOrganization,
-} from '@/lib/permission-groups/resolve.server'
+import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 interface ModelVendorSubject {
   /** The person whose group decides, or `null` when nobody is acting and no group applies. */
@@ -21,9 +18,7 @@ export async function isModelVendorAllowed(
 ): Promise<boolean> {
   if (!userId) return true
   const config = workspaceId
-    ? grants
-      ? await resolvePermissionGroupConfig(userId, workspaceId, undefined)
-      : await getUserPermissionConfig(userId, workspaceId, undefined, { grants })
+    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants })
     : organizationId
       ? await getUserPermissionConfigForOrganization(organizationId, grants ? userId : null)
       : null

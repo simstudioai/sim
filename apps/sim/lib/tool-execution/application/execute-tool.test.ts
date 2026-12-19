@@ -408,7 +408,7 @@ describe('executeToolForCaller', () => {
         MOUNTED: 'mounted',
       })
       const copilot = createCopilotChatPrincipal(
-        { userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
+        { userIsActing: true, userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
         TOOL_EXECUTION_DELEGATION_AUDIENCE
       )
       markCopilotWorkspaceInvocation(copilot, authority)

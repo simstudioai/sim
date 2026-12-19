@@ -131,7 +131,7 @@ describe('extractAndPersistCustomTools', () => {
   it('re-saves a graph whose inline tool has no id and still persists the new tools beside it', async () => {
     const first = await extractAndPersistCustomTools(
       workflowStateWithInlineTools([{ title: 'Lookup order', code: 'return 1' }]),
-      { workspaceId, subjectUserId: owner },
+      { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
       owner
     )
     expect(first.errors).toEqual([])
@@ -141,7 +141,7 @@ describe('extractAndPersistCustomTools', () => {
         { title: 'Lookup order', code: 'return 1' },
         { title: 'Refund order', code: 'return 2' },
       ]),
-      { workspaceId, subjectUserId: owner },
+      { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
       owner
     )
 
@@ -161,7 +161,7 @@ describe('extractAndPersistCustomTools', () => {
 
     const result = await extractAndPersistCustomTools(
       workflowStateWithInlineTools([{ title: 'Lookup order', code: 'return "inline"' }]),
-      { workspaceId, subjectUserId: owner },
+      { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
       owner
     )
 
@@ -173,8 +173,16 @@ describe('extractAndPersistCustomTools', () => {
     const state = workflowStateWithInlineTools([{ title: 'Lookup order', code: 'return 1' }])
 
     const results = await Promise.all([
-      extractAndPersistCustomTools(state, { workspaceId, subjectUserId: owner }, owner),
-      extractAndPersistCustomTools(state, { workspaceId, subjectUserId: owner }, owner),
+      extractAndPersistCustomTools(
+        state,
+        { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
+        owner
+      ),
+      extractAndPersistCustomTools(
+        state,
+        { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
+        owner
+      ),
     ])
 
     expect(results.map((result) => result.errors)).toEqual([[], []])
@@ -200,7 +208,11 @@ describe('extractAndPersistCustomTools', () => {
     it('saves nothing for a governed writer, neither the overwrite nor the new tool', async () => {
       const result = await extractAndPersistCustomTools(
         await overwriteAndCreateState(),
-        { workspaceId: governedWorkspaceId, subjectUserId: withheldMember },
+        {
+          workspaceId: governedWorkspaceId,
+          subjectUserId: withheldMember,
+          subjectHoldsGrants: true,
+        },
         withheldMember
       )
 
@@ -213,7 +225,7 @@ describe('extractAndPersistCustomTools', () => {
     it('saves both for a write performed as no human', async () => {
       const result = await extractAndPersistCustomTools(
         await overwriteAndCreateState(),
-        { workspaceId: governedWorkspaceId, subjectUserId: null },
+        { workspaceId: governedWorkspaceId, subjectUserId: null, subjectHoldsGrants: false },
         withheldMember
       )
 

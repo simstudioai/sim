@@ -18,7 +18,7 @@ const RUN_AUTHORITY: TurnSecretAuthority = {
 
 function copilotPrincipal({ admitted = true, authority = RUN_AUTHORITY } = {}) {
   const principal = createCopilotChatPrincipal(
-    { userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
+    { userIsActing: true, userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
     'sim:chat-deployments'
   )
   if (admitted) markCopilotWorkspaceInvocation(principal, authority)

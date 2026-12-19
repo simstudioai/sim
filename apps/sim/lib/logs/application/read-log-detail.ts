@@ -11,7 +11,7 @@ import {
 } from '@/lib/logs/application/authorization'
 import { logOperations } from '@/lib/logs/application/operations'
 import { readLogDetail } from '@/lib/logs/fetch-log-detail'
-import { logProjectionSubjectUserId, resolveLogFieldProjection } from '@/lib/logs/projection'
+import { resolvePrincipalLogFieldProjection } from '@/lib/logs/projection'
 import {
   type ActiveWorkspaceApplicationContext,
   resolveActiveWorkspaceApplicationContext,
@@ -89,11 +89,7 @@ const authorizedReadLogDetailUseCase = defineAuthorizedWorkspaceUseCase({
      * payloads and its spend do not. Resolved through the shared helper, which
      * the v1 public API reads too — see {@link resolveLogFieldProjection}.
      */
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
 
     const detail = await readLogDetail({
       viewerUserId,

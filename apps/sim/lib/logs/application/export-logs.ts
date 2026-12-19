@@ -8,8 +8,7 @@ import { buildFilterConditions, type LogFilterParams } from '@/lib/logs/filters'
 import { expandFolderIdsWithDescendants } from '@/lib/logs/folder-expansion'
 import {
   assertLogCostQueryAllowed,
-  logProjectionSubjectUserId,
-  resolveLogFieldProjection,
+  resolvePrincipalLogFieldProjection,
 } from '@/lib/logs/projection'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
@@ -28,11 +27,7 @@ export const exportLogsUseCase = defineAuthorizedWorkspaceUseCase({
     resolveActiveWorkspaceApplicationContext(input.workspaceId),
   authorizationOptions: logDelegationAuthorization(),
   async execute({ principal, input, context }) {
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
     assertLogCostQueryAllowed(input, projection)
 
     const params: LogFilterParams = {

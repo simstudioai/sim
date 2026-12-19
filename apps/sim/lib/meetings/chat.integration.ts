@@ -796,6 +796,7 @@ describe('what it may do', () => {
     const load = (userId: string) =>
       loadCopilotSearchIntegrations({
         userId,
+        userIsActing: true,
         organizationId: org.organizationId,
         chatId,
         messageId: generateId(),

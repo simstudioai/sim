@@ -44,7 +44,13 @@ const context: ServerToolContext = {
   requestMode: 'agent',
 }
 const principal = createTrustedOrganizationCopilotPrincipal(
-  { userId: 'actor', organizationId: 'org', chatId: 'chat', delegationId: 'call' },
+  {
+    userIsActing: true,
+    userId: 'actor',
+    organizationId: 'org',
+    chatId: 'chat',
+    delegationId: 'call',
+  },
   { audience: 'sim:workspaces', ttlMs: 60_000 }
 )
 const creationPolicy: Awaited<ReturnType<typeof policy.getWorkspaceCreationPolicy>> = {

@@ -45,6 +45,7 @@ import {
 } from '@/lib/invitations/workspace-invitations'
 import { createOrganizationInvitation } from '@/lib/organizations/application/invitations'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   type ActiveWorkspaceApplicationContext,
   resolveActiveWorkspaceApplicationContext,
@@ -161,6 +162,7 @@ async function executeInvitationBatch(
   request?: OrchestrationRequestContext
 ): Promise<SendInvitationBatchResult> {
   const actorId = requirePrincipalSubjectUserId(principal)
+  const actorHoldsGrants = principalHoldsGrants(principal, actorId)
   if (
     input.emails.length === 0 ||
     input.emails.length > MAX_INVITE_EMAILS ||
@@ -209,7 +211,7 @@ async function executeInvitationBatch(
         actorId,
         workspaceId,
         'invitations.workspace',
-        context.workspaceOrganizationId,
+        { grants: actorHoldsGrants, organizationId: context.workspaceOrganizationId },
         db
       )
     }
@@ -235,6 +237,7 @@ async function executeInvitationBatch(
     throw new WorkspaceInvitationError({ message: 'Authenticated user not found.', status: 401 })
   const identity = {
     inviterId: actorId,
+    inviterHoldsGrants: actorHoldsGrants,
     inviterName: inviter.name || inviter.email || 'A user',
     inviterEmail: inviter.email,
     ...(principal.kind !== 'session'
@@ -338,7 +341,7 @@ async function executeInvitationBatch(
           actorId,
           workspace.id,
           'invitations.send',
-          workspace.organizationId,
+          { grants: actorHoldsGrants, organizationId: workspace.organizationId },
           tx
         )
       const policy = await getWorkspaceInvitePolicy(workspace, tx)

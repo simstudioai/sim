@@ -47,11 +47,17 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
     const mode = await authorizeTaskWake({
       principal: organizationId
         ? createTrustedOrganizationCopilotPrincipal(
-            { userId, organizationId, chatId, delegationId: `wake:${runId}` },
+            { userId, userIsActing: true, organizationId, chatId, delegationId: `wake:${runId}` },
             { audience: TASK_DELEGATION_AUDIENCE, ttlMs: 60_000 }
           )
         : createTrustedCopilotPrincipal(
-            { userId, workspaceId: workspaceId!, chatId, delegationId: `wake:${runId}` },
+            {
+              userId,
+              userIsActing: true,
+              workspaceId: workspaceId!,
+              chatId,
+              delegationId: `wake:${runId}`,
+            },
             { audience: TASK_DELEGATION_AUDIENCE, ttlMs: 60_000 }
           ),
       input,

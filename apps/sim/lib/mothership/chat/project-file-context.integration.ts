@@ -214,6 +214,7 @@ describe('Project resource context and opening use canonical metadata and curren
           await processContextsServer(
             [selected],
             f.userId,
+            true,
             '',
             f.workspaceId,
             f.chatId,
@@ -225,6 +226,7 @@ describe('Project resource context and opening use canonical metadata and curren
       const planned = await processContextsServer(
         [selected],
         f.userId,
+        true,
         '',
         f.workspaceId,
         f.chatId,
@@ -236,6 +238,7 @@ describe('Project resource context and opening use canonical metadata and curren
       const contexts = await processContextsServer(
         [{ kind: 'file', fileId: f.fileId, label: 'File', owner: f.owner }, selected],
         f.userId,
+        true,
         '',
         f.workspaceId,
         f.chatId,
@@ -257,6 +260,7 @@ describe('Project resource context and opening use canonical metadata and curren
         await processContextsServer(
           [selected],
           f.userId,
+          true,
           '',
           f.workspaceId,
           f.chatId,
@@ -322,6 +326,7 @@ describe('Project resource context and opening use canonical metadata and curren
       await processContextsServer(
         [invalidSelection],
         f.userId,
+        true,
         '',
         f.workspaceId,
         f.chatId,
@@ -575,6 +580,7 @@ describe('first-message file panel persistence', () => {
                 ? { ...legacy, title: 'Draft' }
                 : { type: 'file' as const, id: fileId, title: 'Draft' }
             const { tab } = await resolveFileAttachment(panel, {
+              userIsActing: true,
               userId: f.userId,
               workspaceId: f.workspaceId,
               chatId: f.chatId,
@@ -665,6 +671,7 @@ describe('open tabs that no longer resolve', () => {
       const logs = observeLogs()
       try {
         const contexts = await resolveResourceAttachmentContexts({
+          userIsActing: true,
           resourceAttachments: [
             { type: 'file', id: deletedId, title: 'Deleted.md' },
             { type: 'file', id: generateId(), title: 'Rejected', viewId: generateId() },
@@ -717,6 +724,7 @@ describe('open tabs that no longer resolve', () => {
       const logs = observeLogs()
       try {
         const contexts = await resolveResourceAttachmentContexts({
+          userIsActing: true,
           resourceAttachments: [{ type: 'file', id: fileId, title: 'Revoked.md' }, browserTab],
           userId: f.userId,
           workspaceId: f.workspaceId,
@@ -756,6 +764,7 @@ describe('open tabs that no longer resolve', () => {
       })
       try {
         await resolveResourceAttachmentContexts({
+          userIsActing: true,
           resourceAttachments: [{ type: 'file', id: fileId, title: 'First.md' }, search],
           userId: f.userId,
           workspaceId: f.workspaceId,

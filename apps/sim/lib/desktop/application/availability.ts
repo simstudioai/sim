@@ -5,6 +5,7 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
@@ -58,7 +59,8 @@ export const workspaceDesktopAvailability = defineAuthorizedWorkspaceUseCase({
       await resolvePermissionGroupConfig(
         principal.userId,
         input.workspaceId,
-        context.workspaceOrganizationId
+        context.workspaceOrganizationId,
+        { grants: principalHoldsGrants(principal, principal.userId) }
       )
     ),
 })

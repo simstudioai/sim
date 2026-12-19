@@ -135,7 +135,7 @@ describe('audit-log application use cases', () => {
   })
   it('rejects forged and foreign-target audit reads before returning organization data', async () => {
     const forged = createCopilotChatPrincipal(
-      { userId: 'admin-1', workspaceId: 'workspace-1' },
+      { userIsActing: true, userId: 'admin-1', workspaceId: 'workspace-1' },
       'sim:audit-logs'
     )
     await expect(
@@ -229,7 +229,9 @@ describe('audit-log application use cases', () => {
       await expect(
         listAuditLogs.execute({ principal, input: { ...listInput, organizationId: undefined } })
       ).rejects.toMatchObject({ capability: 'oauth_apps.use' })
-      expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('admin-1', 'oauth_apps.use')
+      expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('admin-1', 'oauth_apps.use', {
+        grants: true,
+      })
       expect(mocks.queryAuditLogs).not.toHaveBeenCalled()
     }
   )

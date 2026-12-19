@@ -42,14 +42,12 @@ import {
 import { MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER } from '@/lib/access-grants/constants'
 import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
-import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { requireUserCredentialCapabilities } from '@/lib/core/application/workspace-authorization'
 import {
   createCopilotApplicationPrincipal,
   createCopilotChatPrincipal,
   requireTrustedCopilotExecutionContext,
 } from '@/lib/mothership/auth/application-delegation'
-import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   getUserPermissionConfig,
@@ -57,6 +55,8 @@ import {
   resolvePersonalKeyAccess,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
+import { TABLE_DELEGATION_AUDIENCE } from '@/lib/table/application/authorization'
+import { listTablesUseCase } from '@/lib/table/application/tables'
 import {
   assertPermissionsAllowed,
   validatePublicApiAllowed,
@@ -130,7 +130,8 @@ async function grant(input: {
   })
 }
 
-const workspaceConfig = (userId: string, id = workspaceId) => getUserPermissionConfig(userId, id)
+const workspaceConfig = (userId: string, id = workspaceId) =>
+  getUserPermissionConfig(userId, id, { grants: true })
 const accountConfig = (userId: string | null) =>
   getUserPermissionConfigForOrganization(organizationId, userId)
 
@@ -384,7 +385,8 @@ describe('access grants', () => {
     const foreign = await resolveVerifiedUserAccessControlContext(
       granteeId,
       foreignWorkspaceId,
-      otherOrganizationId
+      otherOrganizationId,
+      { grants: true }
     )
     expect(foreign.config?.hideTablesTab).toBe(true)
   })
@@ -707,27 +709,39 @@ describe('access grants', () => {
 
   it('never counts grants for a Chat invocation whose turn runs for a stand-in', async () => {
     await grant({ items: ['feature:disableMcpTools'] })
-    const invocation = (userIsActing: boolean) => {
-      const principal = createCopilotChatPrincipal(
-        { userId: granteeId, workspaceId, chatId: generateId() },
-        'sim:test'
-      )
-      markCopilotWorkspaceInvocation(
-        principal,
-        runSecretAuthority({ userId: granteeId, userIsActing })
-      )
-      return principal
-    }
     const assertMcp = (userIsActing: boolean) =>
       assertPermissionsAllowed({
         userId: granteeId,
         workspaceId,
         toolKind: 'mcp',
-        grants: principalHoldsGrants(invocation(userIsActing), granteeId),
+        grants: principalHoldsGrants(
+          createCopilotChatPrincipal(
+            { userIsActing, userId: granteeId, workspaceId, chatId: generateId() },
+            'sim:test'
+          ),
+          granteeId
+        ),
       })
 
     await expect(assertMcp(true)).resolves.toBeUndefined()
     await expect(assertMcp(false)).rejects.toThrow('MCP tools are not allowed')
+  })
+
+  it('lifts a withheld feature for an acting Chat turn through the use-case funnel, never for a stand-in', async () => {
+    await grant({ items: ['feature:hideTablesTab'] })
+    const listTables = (userIsActing: boolean) =>
+      listTablesUseCase.execute({
+        principal: createCopilotChatPrincipal(
+          { userIsActing, userId: granteeId, workspaceId, chatId: generateId() },
+          TABLE_DELEGATION_AUDIENCE
+        ),
+        input: { workspaceId, sortBy: 'name', sortOrder: 'asc', limit: 10 },
+      })
+
+    await expect(listTables(true)).resolves.toMatchObject({ tables: [] })
+    await expect(listTables(false)).rejects.toMatchObject({
+      detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    })
   })
 
   it('counts grants in a workflow Chat starts only when the person is acting', async () => {

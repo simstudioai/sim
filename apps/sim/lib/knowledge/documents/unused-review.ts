@@ -267,7 +267,9 @@ interface RecipientDigest {
 /** Of `userIds`, those whose permission group withholds the Knowledge Base in the workspace. */
 async function knowledgeWithheldUserIds(workspaceId: string, userIds: string[]) {
   const withheld = await Promise.all(
-    userIds.map((userId) => isWorkspaceCapabilityWithheld(userId, workspaceId, 'knowledge.use'))
+    userIds.map((userId) =>
+      isWorkspaceCapabilityWithheld(userId, workspaceId, 'knowledge.use', { grants: true })
+    )
   )
   return userIds.filter((_, index) => withheld[index])
 }

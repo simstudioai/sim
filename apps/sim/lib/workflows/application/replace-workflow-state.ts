@@ -13,6 +13,7 @@ import { principalAuditSource } from '@/lib/core/application'
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
@@ -295,6 +296,8 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
          * reachable state.
          */
         subjectUserId,
+        subjectHoldsGrants:
+          subjectUserId !== null && principalHoldsGrants(principal, subjectUserId),
         state: {
           blocks: graph.blocks,
           edges: graph.edges,

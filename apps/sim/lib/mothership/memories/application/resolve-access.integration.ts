@@ -49,11 +49,23 @@ function principal(organizationChat = false) {
   const options = { audience: MEMORY_NOTES_ACCESS_AUDIENCE, ttlMs: 60_000 }
   return organizationChat
     ? createTrustedOrganizationCopilotPrincipal(
-        { userId: actorId, organizationId, chatId: organizationChatId, delegationId: generateId() },
+        {
+          userIsActing: true,
+          userId: actorId,
+          organizationId,
+          chatId: organizationChatId,
+          delegationId: generateId(),
+        },
         options
       )
     : createTrustedCopilotPrincipal(
-        { userId: actorId, workspaceId, chatId: workspaceChatId, delegationId: generateId() },
+        {
+          userIsActing: true,
+          userId: actorId,
+          workspaceId,
+          chatId: workspaceChatId,
+          delegationId: generateId(),
+        },
         options
       )
 }

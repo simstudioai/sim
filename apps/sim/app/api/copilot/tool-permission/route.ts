@@ -93,11 +93,9 @@ async function applyDecision(
    * always-allow is simply not remembered, and the user is asked again.
    */
   const mayRemember = run.workspaceId
-    ? !(await isWorkspaceCapabilityWithheld(
-        userId,
-        run.workspaceId,
-        'copilot.tool_auto_approval'
-      ).catch((err) => {
+    ? !(await isWorkspaceCapabilityWithheld(userId, run.workspaceId, 'copilot.tool_auto_approval', {
+        grants: true,
+      }).catch((err) => {
         logger.warn('Could not resolve the tool auto-approval capability; not remembering', {
           toolCallId,
           error: getErrorMessage(err),

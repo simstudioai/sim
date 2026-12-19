@@ -53,7 +53,8 @@ async function authorizeWorkspaceSection(
       ? resolveVerifiedUserAccessControlContext(
           input.userId,
           input.workspaceId,
-          workspace.organizationId
+          workspace.organizationId,
+          { grants: true }
         )
       : null,
     section === 'forks' ? isForkingAvailableForWorkspace(workspace.organizationId) : false,

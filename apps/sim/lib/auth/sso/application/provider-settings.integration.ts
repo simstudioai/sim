@@ -677,6 +677,7 @@ describe('Organization SSO administration through API credentials', () => {
         principal: {
           kind: 'organization_delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           organizationId,
           subjectUserId: userId,
           delegationId: generateId(),

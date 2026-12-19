@@ -252,7 +252,7 @@ export const POST = withRouteHandler(
       const sendCapability = chatOperations.send.capability
       if (
         sendCapability !== 'none' &&
-        (await isWorkspaceCapabilityWithheld(userId, workspaceId, sendCapability))
+        (await isWorkspaceCapabilityWithheld(userId, workspaceId, sendCapability, { grants: true }))
       ) {
         return v2Error('FORBIDDEN', capabilityRefusal(sendCapability), {
           details: { code: CAPABILITY_RULES[sendCapability].detailCode },

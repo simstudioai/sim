@@ -76,7 +76,7 @@ async function integrationsWithheldFromSession(
 ): Promise<boolean> {
   if (authType !== AuthType.SESSION) return false
   if (!workspaceId) return false
-  return isWorkspaceCapabilityWithheld(userId, workspaceId, 'integrations.manage')
+  return isWorkspaceCapabilityWithheld(userId, workspaceId, 'integrations.manage', { grants: true })
 }
 
 /**

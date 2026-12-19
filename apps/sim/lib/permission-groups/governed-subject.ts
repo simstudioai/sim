@@ -1,5 +1,4 @@
-import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
-import { isActingCopilotPrincipal } from '@/lib/core/application/copilot-workspace-invocation'
+import type { Principal } from '@sim/auth/principal'
 import type { ExecutionContext } from '@/executor/types'
 
 /**
@@ -26,20 +25,45 @@ export function governedSubjectUserId(
 }
 
 /**
- * Whether `principal` is the person `subjectUserId`, so that person's access grants count. A
- * principal with no person behind it (a schedule, webhook, workspace API key, public chat or
- * organization API key) never holds grants, whoever it is billed to or runs as. A Copilot principal
- * holds them only when it was minted for a turn whose user is the person acting; any other
- * Copilot principal, including an expired or serialized one, holds none.
+ * Whether `principal` is the person `subjectUserId` acting for themselves, so that person's access
+ * grants count. The one decision every grant-reading check makes:
+ *
+ * - A session, personal API key or OAuth token is its person.
+ * - A Copilot principal counts only when it was minted for its subject's own turn
+ *   (`userIsActing`), never for a turn a schedule, webhook, workspace API key or public chat
+ *   started under their identity.
+ * - A workflow executor principal counts only when the principal that started its run does.
+ * - Anything else (a workspace API key, a system principal, realtime, an organization API key)
+ *   stands in for nobody's choice and holds none.
  */
 export function principalHoldsGrants(
   principal: Principal | undefined,
   subjectUserId: string
 ): boolean {
-  if (!principal || resolvePrincipalSubjectUserId(principal) !== subjectUserId) return false
-  return 'serviceId' in principal && principal.serviceId === 'copilot'
-    ? isActingCopilotPrincipal(principal)
-    : true
+  if (!principal) return false
+  switch (principal.kind) {
+    case 'session':
+    case 'personal_api_key':
+    case 'oauth_access_token':
+      return principal.userId === subjectUserId
+    case 'delegated':
+      if (principal.serviceId === 'executor')
+        return principalHoldsGrants(principal.delegationContext?.principal, subjectUserId)
+      return (
+        principal.serviceId === 'copilot' &&
+        principal.userIsActing &&
+        principal.subjectUserId === subjectUserId
+      )
+    case 'resource_delegated':
+    case 'organization_delegated':
+      return (
+        principal.serviceId === 'copilot' &&
+        principal.userIsActing &&
+        principal.subjectUserId === subjectUserId
+      )
+    default:
+      return false
+  }
 }
 
 /**

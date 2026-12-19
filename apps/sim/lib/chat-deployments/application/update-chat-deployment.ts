@@ -25,6 +25,7 @@ import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import { getWorkflowDeploymentSummary, performFullDeploy } from '@/lib/workflows/orchestration'
@@ -210,7 +211,12 @@ export const updateChatDeployment = defineAuthorizedWorkspaceUseCase({
      * be re-saved by a title-only edit without a refusal.
      */
     if (input.authType && input.authType !== existing.authType) {
-      await validateChatDeployAuth(actingUserId, context.workspaceId, input.authType)
+      await validateChatDeployAuth(
+        actingUserId,
+        context.workspaceId,
+        principalHoldsGrants(principal, actingUserId),
+        input.authType
+      )
     }
 
     if (input.identifier && input.identifier !== existing.identifier) {

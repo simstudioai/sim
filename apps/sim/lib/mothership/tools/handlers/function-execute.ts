@@ -272,6 +272,7 @@ export async function resolveInputFiles(
     const principal = createTrustedOrganizationCopilotPrincipal(
       {
         userId: context.userId,
+        userIsActing: runHoldsGrants(context),
         organizationId,
         chatId: context.chatId,
         delegationId: context.toolCallId ?? `mount:${context.chatId}`,

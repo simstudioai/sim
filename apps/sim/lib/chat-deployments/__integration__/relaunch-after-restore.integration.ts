@@ -87,7 +87,11 @@ async function workflowWithLiveChat() {
     createdAt: now,
     updatedAt: now,
   })
-  const admitted = await admitWorkflowState(graph(), { subjectUserId: userId, workspaceId })
+  const admitted = await admitWorkflowState(graph(), {
+    subjectUserId: userId,
+    subjectHoldsGrants: true,
+    workspaceId,
+  })
   await db.transaction((tx) => saveAdmittedWorkflowState(tx, workflowId, admitted))
 
   const identifier = `relaunch-${generateId().slice(0, 8)}`

@@ -48,6 +48,7 @@ vi.mock('@/lib/core/application/organization-authorization', () => organizationA
 const principal = () =>
   createTrustedOrganizationCopilotPrincipal(
     {
+      userIsActing: true,
       userId: 'member-1',
       organizationId: 'org-1',
       chatId: 'private-chat',

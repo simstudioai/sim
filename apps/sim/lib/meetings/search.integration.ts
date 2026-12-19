@@ -88,7 +88,13 @@ async function chatPrincipal(values: Partial<typeof copilotChats.$inferInsert> =
 }
 const copilotIn = (chatId: string, userId = owner) =>
   createTrustedOrganizationCopilotPrincipal(
-    { userId, organizationId: org.organizationId, chatId, delegationId: generateId() },
+    {
+      userIsActing: true,
+      userId,
+      organizationId: org.organizationId,
+      chatId,
+      delegationId: generateId(),
+    },
     { audience: 'sim:knowledge', ttlMs: 60_000 }
   )
 

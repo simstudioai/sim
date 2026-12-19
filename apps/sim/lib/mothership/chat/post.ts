@@ -440,6 +440,7 @@ async function resolveAgentContexts(params: {
       agentContexts = await processContextsServer(
         contexts as ChatContext[],
         userId,
+        true,
         message,
         workspaceId,
         chatId,
@@ -457,6 +458,7 @@ async function resolveAgentContexts(params: {
     ...(await resolveResourceAttachmentContexts({
       resourceAttachments,
       userId,
+      userIsActing: true,
       workspaceId,
       organizationId,
       chatId,
@@ -927,7 +929,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         (await isWorkspaceCapabilityWithheld(
           authenticatedUserId,
           branch.workspaceId,
-          chatCapability
+          chatCapability,
+          { grants: true }
         ))
       ) {
         activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 403)
@@ -1134,6 +1137,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           return processContextsServer(
             normalizedContexts as ChatContext[],
             authenticatedUserId,
+            true,
             body.message
           )
         }
@@ -1199,6 +1203,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       ) {
         workspaceContext = await loadCopilotSearchIntegrations({
           userId: authenticatedUserId,
+          userIsActing: true,
           organizationId: branch.organizationId,
           chatId: actualChatId,
           messageId: userMessageId,

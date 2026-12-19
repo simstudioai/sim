@@ -283,6 +283,7 @@ async function answerSearchChat(
       assistantSearch: filters,
       workspaceContext: await loadCopilotSearchIntegrations({
         userId,
+        userIsActing: false,
         organizationId,
         chatId,
         messageId,

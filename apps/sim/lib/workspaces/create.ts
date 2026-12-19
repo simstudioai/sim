@@ -219,6 +219,7 @@ export async function createWorkspaceWithProjectInTransaction(
         /** Actorless: workspace creation seeds a platform-authored starter workflow. */
         workspaceId: null,
         subjectUserId: null,
+        subjectHoldsGrants: false,
       },
       tx
     )

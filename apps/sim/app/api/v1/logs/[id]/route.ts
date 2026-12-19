@@ -57,7 +57,10 @@ export const GET = withRouteHandler(
        */
       const projection = await resolveLogFieldProjection(
         capabilityGovernedUserId(rateLimit),
-        log.workspaceId
+        log.workspaceId,
+        {
+          grants: true,
+        }
       )
 
       const workflowSummary = {

@@ -27,6 +27,8 @@ export async function generateSlackSearchChatTitle(
     message: original.message.query,
     model: chat.model,
     userId: chat.userId,
+    /** The Slack member asking is the Sim member the installation mapped them to. */
+    userIsActing: true,
     organizationId: principal.organizationId,
     signal: AbortSignal.any([input.signal, AbortSignal.timeout(15_000)]),
   })

@@ -30,13 +30,20 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
 export async function isCapabilityWithheldForUser(
   userId: string,
   capability: StaticPermissionGroupCapability,
-  workspaceId?: string
+  options: { grants: boolean; workspaceId?: string }
 ): Promise<boolean> {
-  if (workspaceId) return isWorkspaceCapabilityWithheld(userId, workspaceId, capability)
+  if (options.workspaceId)
+    return isWorkspaceCapabilityWithheld(userId, options.workspaceId, capability, {
+      grants: options.grants,
+    })
 
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return false
-  return isOrganizationCapabilityWithheld(membership.organizationId, userId, capability)
+  return isOrganizationCapabilityWithheld(
+    membership.organizationId,
+    options.grants ? userId : null,
+    capability
+  )
 }
 
 /**

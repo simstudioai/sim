@@ -84,10 +84,11 @@ function effectiveConfig(
 /**
  * Whether a resolution counts the person's access grants. Only a person acting for themselves
  * has grants: a run whose actor stands in for nobody in particular (a schedule billed to the
- * workspace's account, a public chat running as its deployer) resolves the group alone.
+ * workspace's account, a public chat running as its deployer) resolves the group alone. Every
+ * caller states it, from its principal ({@link principalHoldsGrants}) or its run.
  */
 export interface PermissionResolutionOptions {
-  grants?: boolean
+  grants: boolean
 }
 
 /**
@@ -389,8 +390,8 @@ async function resolveUserAccessControlContextForOrganization(
   userId: string,
   workspaceId: string,
   organizationId: string | null,
-  executor?: DbOrTx,
-  options?: PermissionResolutionOptions
+  options: PermissionResolutionOptions,
+  executor?: DbOrTx
 ): Promise<UserAccessControlContext> {
   if (!organizationId) return inactiveUserAccessControlContext(null)
 
@@ -410,7 +411,7 @@ async function resolveUserAccessControlContextForOrganization(
 
   const [resolved, grantItems] = await Promise.all([
     resolveWorkspaceGroup(userId, organizationId, workspaceId, executor ?? db),
-    options?.grants === false
+    !options.grants
       ? []
       : loadHeldAccessGrantItems(
           userId,
@@ -442,8 +443,8 @@ export async function resolveVerifiedUserAccessControlContext(
   userId: string,
   workspaceId: string,
   organizationId: string | null,
-  executor?: DbOrTx,
-  options?: PermissionResolutionOptions
+  options: PermissionResolutionOptions,
+  executor?: DbOrTx
 ): Promise<UserAccessControlContext> {
   if (!isHosted && !isAccessControlEnabled) {
     return inactiveUserAccessControlContext(null)
@@ -452,8 +453,8 @@ export async function resolveVerifiedUserAccessControlContext(
     userId,
     workspaceId,
     organizationId,
-    executor,
-    options
+    options,
+    executor
   )
 }
 
@@ -468,8 +469,8 @@ export async function resolveVerifiedUserAccessControlContext(
 export async function getUserPermissionConfig(
   userId: string,
   workspaceId: string,
-  executor?: DbOrTx,
-  options?: PermissionResolutionOptions
+  options: PermissionResolutionOptions,
+  executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
   if (!isHosted && !isAccessControlEnabled) {
     return mergeEnvAllowlist(null)
@@ -483,8 +484,8 @@ export async function getUserPermissionConfig(
     userId,
     workspaceId,
     workspace?.organizationId ?? null,
-    executor,
-    options
+    options,
+    executor
   )
   return context.config
 }

@@ -1,43 +1,59 @@
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
-import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
-import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
+import { parsePrincipal, serializePrincipal } from '@sim/auth/principal'
+import {
+  createDelegatedPrincipal,
+  createExecutorPrincipal,
+  createSessionPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
+import { describe, expect, it } from 'vitest'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
-const chatPrincipal = () =>
-  createCopilotChatPrincipal(
-    { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
-    'sim:test'
-  )
+const acting = createDelegatedPrincipal({ userIsActing: true })
+const standIn = createDelegatedPrincipal({ userIsActing: false })
 
-function invocation(userIsActing: boolean) {
-  const principal = chatPrincipal()
-  markCopilotWorkspaceInvocation(principal, runSecretAuthority({ userId: 'user-1', userIsActing }))
-  return principal
+function runStartedBy(principal: Parameters<typeof serializePrincipal>[0]) {
+  return createExecutorPrincipal({
+    delegationContext: { kind: 'workflow_execution', workflowId: 'workflow-1', principal },
+  })
 }
 
 describe('principalHoldsGrants', () => {
-  it("counts a person's own principal", () => {
+  it("counts a person's own session only for that person", () => {
     expect(principalHoldsGrants(createSessionPrincipal(), 'user-1')).toBe(true)
+    expect(principalHoldsGrants(createSessionPrincipal(), 'user-2')).toBe(false)
   })
 
-  it('counts a Copilot principal only when it was minted for an acting turn', () => {
-    expect(principalHoldsGrants(invocation(true), 'user-1')).toBe(true)
-    expect(principalHoldsGrants(invocation(false), 'user-1')).toBe(false)
+  it('counts a Copilot principal only for its own acting subject', () => {
+    expect(principalHoldsGrants(acting, 'user-1')).toBe(true)
+    expect(principalHoldsGrants(standIn, 'user-1')).toBe(false)
+    expect(principalHoldsGrants(acting, 'user-2')).toBe(false)
   })
 
-  afterEach(() => {
-    vi.useRealTimers()
+  it('keeps the acting bit through serialization and reads a principal without it as a stand-in', () => {
+    expect(principalHoldsGrants(parsePrincipal(serializePrincipal(acting)), 'user-1')).toBe(true)
+    expect(principalHoldsGrants(parsePrincipal(serializePrincipal(standIn)), 'user-1')).toBe(false)
+
+    const { userIsActing: _dropped, ...legacy } = serializePrincipal(acting).principal as Record<
+      string,
+      unknown
+    >
+    expect(principalHoldsGrants(parsePrincipal({ version: 1, principal: legacy }), 'user-1')).toBe(
+      false
+    )
   })
 
-  it('holds no grants for an unmarked, serialized, or expired Copilot principal', () => {
-    const acting = invocation(true)
-    expect(principalHoldsGrants(chatPrincipal(), 'user-1')).toBe(false)
-    expect(principalHoldsGrants(structuredClone(acting), 'user-1')).toBe(false)
+  it('decides an executor principal by the principal that started its run', () => {
+    expect(principalHoldsGrants(runStartedBy(acting), 'user-1')).toBe(true)
+    expect(principalHoldsGrants(runStartedBy(createSessionPrincipal()), 'user-1')).toBe(true)
+    expect(principalHoldsGrants(runStartedBy(standIn), 'user-1')).toBe(false)
+    expect(principalHoldsGrants(runStartedBy(createWorkspaceApiKeyPrincipal()), 'user-1')).toBe(
+      false
+    )
+    expect(principalHoldsGrants(createExecutorPrincipal(), 'user-1')).toBe(false)
+  })
 
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(acting.expiresAt.getTime() + 1)
-    expect(principalHoldsGrants(acting, 'user-1')).toBe(false)
+  it('holds none for a principal that is nobody acting', () => {
+    expect(principalHoldsGrants(createWorkspaceApiKeyPrincipal(), 'user-1')).toBe(false)
+    expect(principalHoldsGrants(undefined, 'user-1')).toBe(false)
   })
 })

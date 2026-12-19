@@ -168,6 +168,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
         message: titleInput,
         model: 'claude-opus-4-8',
         userId,
+        userIsActing: actor.secretActorUserId !== null,
         workspaceId: ws.id,
       })
         .then(async (title) => {

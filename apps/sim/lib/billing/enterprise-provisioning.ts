@@ -2635,6 +2635,8 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
   const contextForInvitation = await prepareWorkspaceInvitationContext({
     workspaceIds,
     inviterId: owner.id,
+    /** Provisioning invites for the owner; the owner is not acting. */
+    inviterHoldsGrants: false,
     inviterName: owner.name || owner.email,
     inviterEmail: owner.email,
     auditActor,

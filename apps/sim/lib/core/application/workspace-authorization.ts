@@ -33,6 +33,7 @@ import {
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
   getEntitledOrganizationPermissionConfig,
@@ -247,6 +248,7 @@ function requirePermission(
  */
 async function requireCapability(
   userId: string,
+  grants: boolean,
   context: WorkspaceAuthorizationContext,
   operation: WorkspaceOperation,
   executor?: DbOrTx
@@ -259,7 +261,7 @@ async function requireCapability(
     userId,
     context.workspaceId,
     capability,
-    context.workspaceOrganizationId,
+    { grants, organizationId: context.workspaceOrganizationId },
     executor
   )
 }
@@ -294,7 +296,7 @@ async function requireCliAccessAllowed(
     userId,
     context.workspaceId,
     'cli.use',
-    context.workspaceOrganizationId,
+    { grants: true, organizationId: context.workspaceOrganizationId },
     executor
   )
 }
@@ -324,7 +326,7 @@ export async function requireUserCredentialCapabilities(
       principal.userId,
       context.workspaceId,
       'oauth_apps.use',
-      context.workspaceOrganizationId,
+      { grants: true, organizationId: context.workspaceOrganizationId },
       executor
     )
   }
@@ -380,18 +382,13 @@ async function requireOAuthClientAllowed(
   executor?: DbOrTx
 ): Promise<void> {
   if (context.workspaceOrganizationId === null) return
-  const config = executor
-    ? await resolvePermissionGroupConfig(
-        principal.userId,
-        context.workspaceId,
-        context.workspaceOrganizationId,
-        executor
-      )
-    : await resolvePermissionGroupConfig(
-        principal.userId,
-        context.workspaceId,
-        context.workspaceOrganizationId
-      )
+  const config = await resolvePermissionGroupConfig(
+    principal.userId,
+    context.workspaceId,
+    context.workspaceOrganizationId,
+    { grants: true },
+    executor
+  )
   await assertOAuthClientAllowed(config, principal.clientId, executor)
 }
 
@@ -402,18 +399,13 @@ async function requirePersonalApiKeysAllowed(
 ): Promise<void> {
   if (context.workspaceOrganizationId === null) return
 
-  const config = executor
-    ? await resolvePermissionGroupConfig(
-        userId,
-        context.workspaceId,
-        context.workspaceOrganizationId,
-        executor
-      )
-    : await resolvePermissionGroupConfig(
-        userId,
-        context.workspaceId,
-        context.workspaceOrganizationId
-      )
+  const config = await resolvePermissionGroupConfig(
+    userId,
+    context.workspaceId,
+    context.workspaceOrganizationId,
+    { grants: true },
+    executor
+  )
   if (capabilityDeniedBy('personal_api_key.use', config)) throw new PersonalApiKeysDisabledError()
 }
 
@@ -483,6 +475,7 @@ async function refuseRetiredWorkspaceWrite(
  */
 async function requireCurrentHumanAccess<C extends WorkspaceAuthorizationContext>(
   userId: string,
+  grants: boolean,
   context: C,
   operation: WorkspaceOperation,
   options?: WorkspaceAuthorizationOptions<C>
@@ -494,7 +487,7 @@ async function requireCurrentHumanAccess<C extends WorkspaceAuthorizationContext
     options,
     operationMutates(operation)
   )
-  await requireCapability(userId, context, operation, options?.executor)
+  await requireCapability(userId, grants, context, operation, options?.executor)
 }
 
 export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizationContext>(
@@ -508,7 +501,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
 
   switch (principal.kind) {
     case 'session':
-      await requireCurrentHumanAccess(principal.userId, context, operation, options)
+      await requireCurrentHumanAccess(principal.userId, true, context, operation, options)
       return
     case 'personal_api_key':
       /**
@@ -545,7 +538,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
         throw new PersonalApiKeysDisabledError()
       }
       await requirePersonalApiKeysAllowed(principal.userId, context, options?.executor)
-      await requireCapability(principal.userId, context, operation, options?.executor)
+      await requireCapability(principal.userId, true, context, operation, options?.executor)
       return
     /** OAuth scopes and expiry were checked before loading protected context. */
     case 'oauth_access_token': {
@@ -560,7 +553,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
         throw new PersonalApiKeysDisabledError()
       }
       await requireUserCredentialCapabilities(principal, context, options?.executor)
-      await requireCapability(principal.userId, context, operation, options?.executor)
+      await requireCapability(principal.userId, true, context, operation, options?.executor)
       return
     }
     /**
@@ -634,7 +627,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
           )
           return
         }
-        await requireCurrentHumanAccess(subject.userId, context, operation, options)
+        await requireCurrentHumanAccess(
+          subject.userId,
+          principalHoldsGrants(principal, subject.userId),
+          context,
+          operation,
+          options
+        )
         return
       }
       if (

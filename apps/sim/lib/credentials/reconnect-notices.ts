@@ -204,7 +204,8 @@ async function firstReconnectableCredentialPath(
         ownerId,
         candidate.workspaceId,
         'integrations.manage',
-        access.workspace?.organizationId
+        /** Notifies the owner when they could reconnect, counting what their grants let them do. */
+        { grants: true, organizationId: access.workspace?.organizationId }
       )
     )
       continue

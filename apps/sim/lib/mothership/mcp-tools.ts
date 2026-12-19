@@ -119,8 +119,12 @@ export async function buildMcpToolSchemas(
   const serverIds = [...complete, ...bestEffort]
   if (serverIds.length === 0) return { tools: [], failures: [] }
 
+  /** Discovery lists what the user could hold: listing is not authorization, execution decides. */
   const principal = () =>
-    createCopilotChatPrincipal({ userId, workspaceId }, MCP_SERVER_DELEGATION_AUDIENCE)
+    createCopilotChatPrincipal(
+      { userId, userIsActing: true, workspaceId },
+      MCP_SERVER_DELEGATION_AUDIENCE
+    )
   const discoverComplete = async (serverId: string) => {
     const tools = context
       ? await discoverMcpToolsForOperation({ workspaceId, context, serverId })

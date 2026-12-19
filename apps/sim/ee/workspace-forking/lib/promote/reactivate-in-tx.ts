@@ -112,6 +112,7 @@ export async function reactivateDeployedVersionInTx(
        */
       workspaceId: null,
       subjectUserId: null,
+      subjectHoldsGrants: false,
     },
     tx
   )

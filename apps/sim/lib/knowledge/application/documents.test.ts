@@ -458,6 +458,7 @@ describe('knowledge document application use cases', () => {
         principal: {
           kind: 'delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: 'shared-user',
           workspaceId: 'workspace-a',
           delegationId: 'tool-call-1',
@@ -501,6 +502,7 @@ describe('knowledge document application use cases', () => {
         principal: {
           kind: 'delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: 'shared-user',
           workspaceId: 'workspace-1',
           delegationId: 'tool-call-1',

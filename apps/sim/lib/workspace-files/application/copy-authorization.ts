@@ -15,6 +15,7 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadProjectAccess } from '@/lib/projects/application/authorization'
 import { resolveCopilotProjectScope } from '@/lib/projects/application/discovery'
@@ -99,7 +100,7 @@ const COPY_OWNER_POLICIES: FileOwnerAdapters<CopyOwnerPolicy> = {
         userId,
         row.id,
         fileCopyOperation.capability,
-        row.organizationId,
+        { grants: principalHoldsGrants(principal, userId), organizationId: row.organizationId },
         tx
       )
     } else {

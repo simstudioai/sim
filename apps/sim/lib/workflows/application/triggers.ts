@@ -4,6 +4,7 @@ import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import {
   type ActiveWorkflowApplicationContext,
@@ -161,12 +162,10 @@ export async function isWebhookTriggerWithheld(
 ): Promise<boolean> {
   const governedUserId = capabilityGovernedPrincipalUserId(principal)
   if (!governedUserId) return false
-  return isWorkspaceCapabilityWithheld(
-    governedUserId,
-    workspace.workspaceId,
-    'triggers.webhook',
-    workspace.workspaceOrganizationId
-  )
+  return isWorkspaceCapabilityWithheld(governedUserId, workspace.workspaceId, 'triggers.webhook', {
+    grants: principalHoldsGrants(principal, governedUserId),
+    organizationId: workspace.workspaceOrganizationId,
+  })
 }
 
 /**

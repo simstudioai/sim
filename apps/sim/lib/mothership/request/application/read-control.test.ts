@@ -29,7 +29,13 @@ const mocks = {
 const input = { chatId: 'chat-1', streamId: 'stream-1' }
 function principal() {
   return createTrustedOrganizationCopilotPrincipal(
-    { userId: 'actor', organizationId: 'org-1', chatId: 'chat-1', delegationId: 'control-1' },
+    {
+      userIsActing: true,
+      userId: 'actor',
+      organizationId: 'org-1',
+      chatId: 'chat-1',
+      delegationId: 'control-1',
+    },
     { audience: RUN_CONTROL_AUDIENCE, ttlMs: 60_000 }
   )
 }

@@ -474,7 +474,11 @@ const catalogUseCase = defineAuthorizedChatUseCase({
  */
 async function listUsableMcpServerIds(userId: string, workspaceId: string): Promise<Set<string>> {
   const { servers } = await listMcpServersUseCase.execute({
-    principal: createCopilotChatPrincipal({ userId, workspaceId }, MCP_SERVER_DELEGATION_AUDIENCE),
+    /** Listing is not authorization: it lists what the user could hold, and execution decides. */
+    principal: createCopilotChatPrincipal(
+      { userId, userIsActing: true, workspaceId },
+      MCP_SERVER_DELEGATION_AUDIENCE
+    ),
     input: { workspaceId },
   })
   return new Set(

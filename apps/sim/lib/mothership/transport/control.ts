@@ -6,6 +6,7 @@ import {
   createTrustedCopilotPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import {
   LIVE_REFERENCES_AUDIENCE,
   readLiveReferences,
@@ -68,6 +69,7 @@ export async function executeSimControl(request: SimControlRequest): Promise<Sim
     ? createTrustedOrganizationCopilotPrincipal(
         {
           userId: scope.userId,
+          userIsActing: WORKER_TURN_IS_ACTING,
           organizationId: scope.organizationId,
           chatId: scope.chatId,
           delegationId: `transport:${request.id}`,
@@ -78,7 +80,12 @@ export async function executeSimControl(request: SimControlRequest): Promise<Sim
         }
       )
     : createTrustedCopilotPrincipal(
-        { ...scope, workspaceId: scope.workspaceId!, delegationId: `transport:${request.id}` },
+        {
+          ...scope,
+          userIsActing: WORKER_TURN_IS_ACTING,
+          workspaceId: scope.workspaceId!,
+          delegationId: `transport:${request.id}`,
+        },
         {
           audience: CONTROL_AUDIENCES[operation.kind],
           ttlMs: 60_000,

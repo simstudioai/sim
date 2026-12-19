@@ -260,7 +260,7 @@ describe('table import application use cases', () => {
 
   it('creates a private CLI import for the actual Copilot subject with API keys disabled', async () => {
     const delegated = createCopilotChatPrincipal(
-      { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
+      { userIsActing: true, userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
       'sim:tables'
     )
     markCopilotWorkspaceInvocation(delegated, NO_SECRET_AUTHORITY)

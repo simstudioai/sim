@@ -224,7 +224,10 @@ export async function buildIntegrationToolSchemas(
   if (workspaceId) {
     const { resolvePermissionGroupConfig } =
       await import('@/lib/permission-groups/config-scope.server')
-    permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+    /** Listing is not authorization: it lists what the user could hold, and execution decides. */
+    permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined, {
+      grants: true,
+    })
   } else if (options.organizationId) {
     const organizationConfig = await getUserPermissionConfigForOrganization(
       options.organizationId,

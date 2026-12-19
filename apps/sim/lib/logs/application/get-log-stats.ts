@@ -9,8 +9,7 @@ import { expandFolderIdsWithDescendants } from '@/lib/logs/folder-expansion'
 import { folderScopeCondition, resolveLogFolderScope } from '@/lib/logs/folder-scope'
 import {
   assertLogCostQueryAllowed,
-  logProjectionSubjectUserId,
-  resolveLogFieldProjection,
+  resolvePrincipalLogFieldProjection,
 } from '@/lib/logs/projection'
 import { buildLogFilters, type LogFilters } from '@/lib/logs/public-filters'
 import { buildDashboardStats, resolveLogStatsWindow } from '@/lib/logs/stats'
@@ -92,11 +91,7 @@ export const getDashboardLogStats = defineAuthorizedWorkspaceUseCase({
     resolveActiveWorkspaceApplicationContext(input.workspaceId),
   authorizationOptions: logDelegationAuthorization(),
   execute: async ({ principal, input, context }) => {
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
     assertLogCostQueryAllowed(input, projection)
 
     const params: LogFilterParams = {

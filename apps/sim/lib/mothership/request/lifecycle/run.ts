@@ -369,7 +369,8 @@ async function resolveToolPermissions(
       ? await isWorkspaceCapabilityWithheld(
           options.userId,
           options.workspaceId,
-          'copilot.tool_auto_approval'
+          'copilot.tool_auto_approval',
+          { grants: options.userIsActing === true }
         ).catch((error) => {
           logger.warn('Could not resolve the tool auto-approval capability; prompting every time', {
             workspaceId: options.workspaceId,

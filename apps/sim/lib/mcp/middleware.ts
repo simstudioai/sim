@@ -69,7 +69,8 @@ async function capabilityRefusalResponse(
   if (capability === 'none') return null
   const userId = capabilityGovernedAuthUserId(auth)
   if (!userId) return null
-  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability))) return null
+  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, { grants: true })))
+    return null
 
   logger.warn('MCP request blocked by permission group', { workspaceId, userId, capability })
   return createMcpErrorResponse(null, capabilityRefusal(capability), 403)

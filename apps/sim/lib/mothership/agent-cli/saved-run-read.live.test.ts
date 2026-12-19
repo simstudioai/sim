@@ -756,7 +756,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
         'file',
         fileId,
         workspaceId,
-        'run-reader'
+        'run-reader',
+        true
       )
       expect(fileContext?.path).toBe(`files/${folderName}/${fileName}`)
       const fileRead = await runCli(['files', 'read', fileContext!.path!], identity, null)
@@ -766,7 +767,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
         'filefolder',
         folderId,
         workspaceId,
-        'run-reader'
+        'run-reader',
+        true
       )
       expect(folderContext).not.toBeNull()
       const reference = folderContext!.path ?? JSON.parse(folderContext!.content).folderPath
@@ -817,6 +819,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
       const tagged = await processContextsServer(
         [{ kind: 'table', tableId, viewId, label: 'Leads' }],
         'run-reader',
+        true,
         'Summarize this view',
         workspaceId
       )
@@ -841,6 +844,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           },
         ],
         'run-reader',
+        true,
         'Inspect this selected row',
         workspaceId
       )
@@ -865,6 +869,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
         tableId,
         workspaceId,
         'run-reader',
+        true,
         undefined,
         viewId
       )
@@ -875,6 +880,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
         tableId,
         workspaceId,
         'run-reader',
+        true,
         undefined,
         'stale-initial-view',
         currentView
@@ -889,6 +895,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           otherTableId,
           workspaceId,
           'run-reader',
+          true,
           undefined,
           undefined,
           currentView
@@ -901,6 +908,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           otherTableId,
           workspaceId,
           'run-reader',
+          true,
           undefined,
           viewId
         )
@@ -911,6 +919,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           tableId,
           'other-workspace',
           'run-reader',
+          true,
           undefined,
           viewId
         )
@@ -922,6 +931,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           tableId,
           workspaceId,
           'run-reader',
+          true,
           undefined,
           viewId
         )
@@ -934,6 +944,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           tableId,
           workspaceId,
           'run-reader',
+          true,
           undefined,
           viewId
         )
@@ -4164,6 +4175,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state,
         })
         await runCompanionOracle({
@@ -4234,6 +4247,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
             workflowId: id,
             workspaceId,
             attributedUserId: 'run-reader',
+            subjectUserId: 'run-reader',
+            subjectHoldsGrants: true,
             state,
           })
         }
@@ -4294,6 +4309,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state,
         })
         await runCompanionOracle({
@@ -4462,6 +4479,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state: initial,
         })
         const itemId = generateId()
@@ -4579,6 +4598,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state: initial,
         })
         const operations = [
@@ -4674,6 +4695,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state: { blocks: {}, edges: [] },
         })
         const operations = [

@@ -5,6 +5,7 @@ import {
 } from '@sim/auth/principal'
 import { getAllowedIntegrationsFromEnv } from '@/lib/core/config/env-flags'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { intersectAccessControlAllowlists } from '@/lib/permission-groups/integration-allowlist'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
@@ -57,7 +58,9 @@ export async function allowedIntegrationTypes(
 ): Promise<ReadonlySet<string> | null> {
   const userId = principalUserId(principal)
   const permissionConfig = userId
-    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined, {
+        grants: principalHoldsGrants(principal, userId),
+      })
     : null
   return intersectAccessControlAllowlists(
     permissionConfig?.allowedIntegrations ?? null,

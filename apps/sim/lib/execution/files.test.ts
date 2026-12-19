@@ -559,7 +559,13 @@ describe('workflow input files', () => {
         expiresAt: new Date(),
       },
       { kind: 'workspace_api_key', workspaceId, keyId: 'key', access: 'write' },
-      { kind: 'delegated', serviceId: 'copilot', subjectUserId: 'user', ...delegation },
+      {
+        kind: 'delegated',
+        serviceId: 'copilot',
+        userIsActing: true,
+        subjectUserId: 'user',
+        ...delegation,
+      },
     ])('lets authorized member principal $kind reference workspace files', (principal) => {
       expect(getStoredFileReferenceScope(principal)).toBe('workspace')
     })

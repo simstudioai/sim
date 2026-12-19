@@ -20,6 +20,7 @@ import {
 const delegated: SubjectDelegatedPrincipal = {
   kind: 'delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   workspaceId: 'workspace',
   delegationId: 'call',

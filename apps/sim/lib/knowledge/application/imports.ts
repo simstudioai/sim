@@ -36,6 +36,7 @@ import {
   runKnowledgeImport,
 } from '@/lib/knowledge/transfer/import-runner'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { requestOrigin } from '@/lib/uploads/upload-session/application'
 import {
   abortUploadSession,
@@ -165,7 +166,10 @@ async function assertImportedDocumentsAllowed(
   workspaceId: string
 ): Promise<void> {
   const actingUserId = capabilityGovernedPrincipalUserId(principal)
-  if (actingUserId) await assertWorkspaceCapability(actingUserId, workspaceId, 'knowledge.upload')
+  if (actingUserId)
+    await assertWorkspaceCapability(actingUserId, workspaceId, 'knowledge.upload', {
+      grants: principalHoldsGrants(principal, actingUserId),
+    })
 }
 
 async function resolveUploadContext(

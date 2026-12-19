@@ -59,6 +59,7 @@ afterAll(() => {
 const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'org',
   delegationId: 'call',

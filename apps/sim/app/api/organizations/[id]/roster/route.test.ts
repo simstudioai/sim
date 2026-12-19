@@ -75,6 +75,7 @@ describe('delegated organization roster application boundary', () => {
   const principal = {
     kind: 'organization_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'actor',
     organizationId: 'org-1',
     delegationId: 'roster',

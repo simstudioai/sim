@@ -13,6 +13,7 @@ import {
   resolveCatalogGate,
   withCatalogBlockScope,
 } from '@/lib/catalog/application/context'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import type { ActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
 import { loadStoredSource } from '@/lib/workflows/application/read-workflow-source'
 import type {
@@ -124,6 +125,7 @@ export function sourceScope(principal: Principal, target: CommitTarget): SourceS
     workspaceOrganizationId: context.workspaceOrganizationId,
     // actorless-unsupported: workflows.source.apply, .plan and .create admit only session, personal-key, OAuth or Copilot principals, never an executor or workspace key.
     subjectUserId: requirePrincipalSubjectUserId(principal),
+    subjectHoldsGrants: principalHoldsGrants(principal, requirePrincipalSubjectUserId(principal)),
     folderId: target.kind === 'existing' ? target.context.workflow.folderId : target.folderId,
   }
 }

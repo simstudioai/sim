@@ -89,7 +89,10 @@ async function executeBoundAgentCliRequest(
           workspaceId: context.workspaceId,
           userId: context.userId,
           principal: createCopilotChatPrincipal(
-            invocationIdentity,
+            {
+              ...invocationIdentity,
+              userIsActing: invocationIdentity.secretAuthority.userIsActing,
+            },
             WORKSPACE_FILES_DELEGATION_AUDIENCE
           ),
           invocation: invocationIdentity,
@@ -99,6 +102,7 @@ async function executeBoundAgentCliRequest(
                 chatPrincipal: createTrustedOrganizationCopilotPrincipal(
                   {
                     userId: context.userId,
+                    userIsActing: invocationIdentity.secretAuthority.userIsActing,
                     organizationId: context.chatOrganizationId,
                     chatId: context.chatId,
                     delegationId: `scratch:${context.chatId}`,

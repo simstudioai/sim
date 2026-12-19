@@ -6,6 +6,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { notifyWorkspaceWorkflowsChanged } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { resolveActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
@@ -96,6 +97,7 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
+    const capabilityUserId = capabilityGovernedPrincipalUserId(principal)
     const result = await importWorkflowIntoWorkspaceTransition({
       workspaceId: context.workspaceId,
       folderId: resolution.folderId ?? undefined,
@@ -103,7 +105,9 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
       description: input.description,
       workflow: input.workflow,
       userId: attribution.attributedUserId,
-      capabilityUserId: capabilityGovernedPrincipalUserId(principal),
+      capabilityUserId,
+      capabilityHoldsGrants:
+        capabilityUserId !== null && principalHoldsGrants(principal, capabilityUserId),
       requestId: generateRequestId(),
     })
     if (!result.success) {

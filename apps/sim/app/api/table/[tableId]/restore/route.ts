@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
 import { tableIdParamsSchema } from '@/lib/api/contracts/tables'
-import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { capabilityGovernedAuthUserId, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
@@ -37,7 +37,9 @@ export const POST = withRouteHandler(
       // permission-group-enforced: tables.use — raw route that queries directly and predates the operation boundary
       if (
         table.workspaceId &&
-        (await isWorkspaceCapabilityWithheld(auth.userId, table.workspaceId, 'tables.use'))
+        (await isWorkspaceCapabilityWithheld(auth.userId, table.workspaceId, 'tables.use', {
+          grants: capabilityGovernedAuthUserId(auth) === auth.userId,
+        }))
       ) {
         return capabilityRefusalResponse('tables.use')
       }

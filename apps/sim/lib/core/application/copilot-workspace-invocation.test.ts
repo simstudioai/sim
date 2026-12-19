@@ -18,7 +18,7 @@ const context = {
 }
 function principal(tableId?: string) {
   return createCopilotChatPrincipal(
-    { userId: 'actor', workspaceId: 'workspace', chatId: 'chat' },
+    { userIsActing: true, userId: 'actor', workspaceId: 'workspace', chatId: 'chat' },
     tableDelegationPolicy.audience,
     tableId ? { tableId } : undefined
   )
@@ -57,7 +57,7 @@ describe('private table workspace invocation', () => {
 describe('nested workspace operation binding', () => {
   it("keeps the run's secret authority on a nested operation", () => {
     const caller = createCopilotChatPrincipal(
-      { userId: 'actor', workspaceId: 'workspace', chatId: 'chat' },
+      { userIsActing: true, userId: 'actor', workspaceId: 'workspace', chatId: 'chat' },
       'sim:selectors'
     )
     const authority = {
@@ -74,7 +74,7 @@ describe('nested workspace operation binding', () => {
 
   it('never moves a grant already narrowed to one resource onto another', () => {
     const caller = createCopilotChatPrincipal(
-      { userId: 'actor', workspaceId: 'workspace', chatId: 'chat' },
+      { userIsActing: true, userId: 'actor', workspaceId: 'workspace', chatId: 'chat' },
       'sim:selectors',
       { credentialId: 'mcp-cg-granted' }
     )

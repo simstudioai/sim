@@ -193,10 +193,18 @@ interface DelegatedPrincipalBase {
   }
 }
 
-export interface SubjectDelegatedPrincipal extends DelegatedPrincipalBase {
-  serviceId: 'copilot' | 'realtime'
-  subjectUserId: string
+/**
+ * Whether the Chat turn a Copilot principal was minted for is its subject's own request, so the
+ * subject's access grants count. False for a stand-in turn: one a schedule, webhook, workspace API
+ * key, public chat or unattributed message started under someone's identity.
+ */
+interface CopilotTurnAuthority {
+  userIsActing: boolean
 }
+
+export type SubjectDelegatedPrincipal = DelegatedPrincipalBase & { subjectUserId: string } & (
+    ({ serviceId: 'copilot' } & CopilotTurnAuthority) | { serviceId: 'realtime' }
+  )
 
 interface WorkflowExecutionDelegationContext {
   kind: 'workflow_execution'
@@ -281,11 +289,11 @@ interface ResourceDelegatedPrincipalBase {
 /** Human authority for entity-owned resources; never a workflow execution principal. */
 export type ResourceDelegatedPrincipal = ResourceDelegatedPrincipalBase &
   (
-    | {
+    | ({
         serviceId: 'copilot'
         scope: ResourceDelegationScope
         invocation: { kind: 'chat'; chatId: string } | { kind: 'workspace'; workspaceId: string }
-      }
+      } & CopilotTurnAuthority)
     | {
         serviceId: 'realtime'
         scope: (ResourceEntityScope & { fileId: string }) | ResourceFileCollectionObservationScope
@@ -306,7 +314,7 @@ interface OrganizationDelegatedPrincipalBase {
 
 export type OrganizationDelegatedPrincipal = OrganizationDelegatedPrincipalBase &
   (
-    | { serviceId: 'copilot'; resourceScope: { chatId: string } }
+    | ({ serviceId: 'copilot'; resourceScope: { chatId: string } } & CopilotTurnAuthority)
     | {
         serviceId: 'slack-search'
         resourceScope: { installationId: string; eventId: string }
@@ -579,15 +587,22 @@ export function serializePrincipal(principal: WorkflowExecutionPrincipal): Seria
         }
       }
       return { version: 1, principal: { ...principal } }
-    case 'delegated':
+    case 'delegated': {
+      /**
+       * Only an acting Copilot principal carries `userIsActing`: every other one keeps the shape
+       * every deployed parser accepts, and parses back as a stand-in.
+       */
+      const { userIsActing, ...rest } = { userIsActing: false, ...principal }
       return {
         version: 1,
         principal: {
-          ...principal,
+          ...rest,
+          ...(userIsActing ? { userIsActing } : {}),
           issuedAt: principal.issuedAt.toISOString(),
           expiresAt: principal.expiresAt.toISOString(),
         },
       }
+    }
     default:
       throw new Error('Principal cannot be persisted for workflow execution')
   }
@@ -715,15 +730,17 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
           'issuedAt',
           'expiresAt',
         ],
-        ['resourceScope']
+        ['resourceScope', 'userIsActing']
       )
       const serviceId = requireString(principal.serviceId, 'serviceId')
-      if (!['copilot', 'realtime'].includes(serviceId)) {
+      if (serviceId !== 'copilot' && serviceId !== 'realtime') {
         throw new Error(`Unsupported delegated principal service ${serviceId}`)
       }
-      return {
+      if (principal.userIsActing !== undefined && typeof principal.userIsActing !== 'boolean') {
+        throw new Error('Serialized principal userIsActing must be a boolean')
+      }
+      const delegated = {
         kind,
-        serviceId: serviceId as SubjectDelegatedPrincipal['serviceId'],
         subjectUserId: requireString(principal.subjectUserId, 'subjectUserId'),
         workspaceId: requireString(principal.workspaceId, 'workspaceId'),
         delegationId: requireString(principal.delegationId, 'delegationId'),
@@ -734,6 +751,13 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
           ? {}
           : { resourceScope: parseResourceScope(principal.resourceScope) }),
       }
+      if (serviceId === 'realtime') {
+        if (principal.userIsActing !== undefined)
+          throw new Error('Serialized principal contains unsupported field userIsActing')
+        return { ...delegated, serviceId }
+      }
+      /** A principal serialized without the field was never recorded as its subject's own turn. */
+      return { ...delegated, serviceId, userIsActing: principal.userIsActing === true }
     }
     case 'resource_delegated':
       throw new Error('Resource delegation cannot be persisted for workflow execution')

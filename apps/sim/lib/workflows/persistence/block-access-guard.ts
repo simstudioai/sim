@@ -38,13 +38,15 @@ const CONTAINER_BLOCK_TYPES: ReadonlySet<string> = new Set([BlockType.LOOP, Bloc
  */
 export async function findWithheldBlockType(params: {
   userId: string
+  grants: boolean
   workspaceId: string
   blocks: Iterable<{ type?: string }>
 }): Promise<string | null> {
   const permissionConfig = await resolvePermissionGroupConfig(
     params.userId,
     params.workspaceId,
-    undefined
+    undefined,
+    { grants: params.grants }
   )
   const allowed = toAccessControlAllowlist(permissionConfig?.allowedIntegrations ?? null)
 
@@ -90,6 +92,8 @@ export interface WorkflowPersistGovernance {
   workspaceId: string | null
   /** The human this write is performed as, or `null` when it is performed as no human. */
   subjectUserId: string | null
+  /** Whether that human is the person acting, so their access grants count. */
+  subjectHoldsGrants: boolean
 }
 
 /**
@@ -116,6 +120,7 @@ export async function assertNoWithheldBlockType(
 
   const withheldBlockType = await findWithheldBlockType({
     userId: subjectUserId,
+    grants: governance.subjectHoldsGrants,
     workspaceId,
     blocks,
   })
@@ -136,5 +141,7 @@ export async function isCustomToolLibraryWithheld(
 ): Promise<boolean> {
   const { workspaceId, subjectUserId } = governance
   if (!workspaceId || !subjectUserId) return false
-  return isWorkspaceCapabilityWithheld(subjectUserId, workspaceId, 'custom_tools.use')
+  return isWorkspaceCapabilityWithheld(subjectUserId, workspaceId, 'custom_tools.use', {
+    grants: governance.subjectHoldsGrants,
+  })
 }

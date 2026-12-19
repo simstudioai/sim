@@ -87,7 +87,11 @@ export const POST = withRouteHandler(
       }
 
       // permission-group-enforced: api_keys.manage — raw handler with inline queries, which the authorization funnel never sees
-      if (await isWorkspaceCapabilityWithheld(userId, workspaceId, 'api_keys.manage')) {
+      if (
+        await isWorkspaceCapabilityWithheld(userId, workspaceId, 'api_keys.manage', {
+          grants: true,
+        })
+      ) {
         return NextResponse.json({ error: capabilityRefusal('api_keys.manage') }, { status: 403 })
       }
 

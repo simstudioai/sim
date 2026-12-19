@@ -207,6 +207,8 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       )
     }
     const userId = auth.userId ?? bodyUserId
+    /** A block a schedule, webhook or workspace API key started runs as a stand-in, holding no grants. */
+    const userIsActing = principalHoldsGrants(delegation.principal, userId)
 
     const workspaceAccess = await assertActiveWorkspaceAccess(workspaceId, userId)
     const billingAttribution = requireBillingAttributionHeader(req.headers, {
@@ -264,6 +266,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     const agentContexts = await processContextsServer(
       nonMcpAgentMentions,
       userId,
+      userIsActing,
       lastUserMessage,
       workspaceId,
       effectiveChatId,
@@ -379,8 +382,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
         billingAttribution,
         ...(userPermission ? { userPermission } : {}),
         secretActorUserId: userId,
-        /** A block a schedule, webhook or API key started runs as a stand-in, holding no grants. */
-        userIsActing: principalHoldsGrants(delegation.principal, userId),
+        userIsActing,
         secretMountPolicy,
         environmentContext,
         ...(!environmentContext && resolvedSecretTraceRegistry

@@ -25,6 +25,7 @@ import {
   checkAccess,
   orchestrationOutcomeErrorResponse,
   tableLockErrorResponse,
+  userTableAccessPrincipal,
 } from '@/app/api/table/utils'
 
 const logger = createLogger('TableDetailAPI')
@@ -114,7 +115,7 @@ export const DELETE = withRouteHandler(
 
       const result = await checkAccess(
         tableId,
-        { kind: 'user', userId: authResult.userId },
+        userTableAccessPrincipal(authResult, authResult.userId),
         'write'
       )
       if (!result.ok) return accessError(result, requestId, tableId)

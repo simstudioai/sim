@@ -366,6 +366,7 @@ describe('authorizeWorkspaceOperation permission-group capability', () => {
             mode: 'draft',
           }),
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: 'user-1',
         },
         copilotCapabilityOperation,
@@ -544,6 +545,7 @@ describe('capabilityGovernedPrincipalUserId', () => {
       capabilityGovernedPrincipalUserId({
         ...executorPrincipal(undefined),
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-3',
       })
     ).toBe('user-3')

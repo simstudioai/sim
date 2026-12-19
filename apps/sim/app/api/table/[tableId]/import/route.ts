@@ -24,7 +24,7 @@ import {
   checkAccess,
   csvProxyBodyCapResponse,
   multipartErrorResponse,
-  type TableAccessPrincipal,
+  userTableAccessPrincipal,
 } from '@/app/api/table/utils'
 
 const logger = createLogger('TableImportCSVExisting')
@@ -97,7 +97,7 @@ export const POST = withRouteHandler(async (request: NextRequest, { params }: Ro
       )
     }
 
-    const principal: TableAccessPrincipal = { kind: 'user', userId: authResult.userId }
+    const principal = userTableAccessPrincipal(authResult, authResult.userId)
     const accessResult = await checkAccess(tableId, principal, 'write')
     if (!accessResult.ok) return accessError(accessResult, requestId, tableId)
 

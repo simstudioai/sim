@@ -744,6 +744,7 @@ export async function prepareInvitationResend(params: {
   expectedOrganizationId?: string
   expectedUpdatedAt: Date
   actorUserId: string
+  actorHoldsGrants: boolean
 }): Promise<PreparedInvitationResend> {
   return db.transaction(async (tx) => {
     const current = await lockInvitationForMutation(tx, params.invitationId, {
@@ -764,7 +765,13 @@ export async function prepareInvitationResend(params: {
         'conflict',
         'The invitation changed before it could be resent. Refresh before resending.'
       )
-    await lockInvitationResendPolicy(tx, current, params.actorUserId, params.expectedOrganizationId)
+    await lockInvitationResendPolicy(
+      tx,
+      current,
+      params.actorUserId,
+      params.actorHoldsGrants,
+      params.expectedOrganizationId
+    )
     if (current.status !== 'pending' || current.expiresAt.getTime() <= Date.now())
       throw new InvitationNotPendingError('resend')
 
