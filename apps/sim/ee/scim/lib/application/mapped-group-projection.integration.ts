@@ -696,13 +696,7 @@ describe('a large group mapped to a workspace', () => {
     await drainDeferredProjections(directory)
     expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
     const holds = (await stopSampling()).sort((left, right) => right - left)
-    console.info(
-      `[SIM-1694] exclusive holds: ${holds.length}, longest ${holds.slice(0, 5).join('/')}ms`
-    )
-    for (const hold of longHolds.splice(0)) {
-      console.info(`[SIM-1694] long hold: ${JSON.stringify(hold)}`)
-    }
-    expect(holds[0]).toBeLessThan(2_000)
+    expect(holds[0], `long holds: ${JSON.stringify(longHolds.splice(0))}`).toBeLessThan(2_000)
   }, 300_000)
 
   it('leaves no access behind for people removed while the group is still projecting', async () => {
@@ -1218,7 +1212,6 @@ describe('a large group mapped to a permission group', () => {
     const hold = await exclusiveHold(directory.organizationId, () => pushGroup(directory, people))
 
     expect(await governedBy(policy)).toEqual(userIdsOf(people))
-    console.info(`[SIM-1694] exclusive hold for a 2,000-person policy write: ${hold}ms`)
     /** Headroom for a loaded CI host; the bound is the batch's 200ms plus one person. */
     expect(hold).toBeLessThan(2_000)
   }, 300_000)
@@ -1242,7 +1235,6 @@ describe('a large group mapped to a permission group', () => {
     const later = userIdsOf(people.slice(PROJECTION_BATCH_SIZE))
     expect(await governedBy(policy)).toEqual(later)
     expect(await grantedUsers(directory)).toEqual(later)
-    console.info(`[SIM-1694] exclusive hold for a 2,000-person policy removal: ${hold}ms`)
     /** Headroom for a loaded CI host; the bound is the batch's 200ms plus one person. */
     expect(hold).toBeLessThan(2_000)
     await drainDeferredProjections(directory)
@@ -1335,7 +1327,6 @@ describe('a large group mapped to a permission group', () => {
       .from(permissionGroup)
       .where(eq(permissionGroup.id, policy))
     expect(settled.membershipMode).toBe('explicit')
-    console.info(`[SIM-1694] exclusive hold for a 2,000-person adoption: ${hold}ms`)
     /** Headroom for a loaded CI host; the bound is the batch's 200ms plus one person. */
     expect(hold).toBeLessThan(2_000)
   }, 300_000)
