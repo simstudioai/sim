@@ -4,6 +4,7 @@ import {
   batchUpdateUrl,
   hexToOpaqueColor,
   presentationUrl,
+  resolveUpdateFieldMask,
 } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -132,27 +133,27 @@ export const updateVideoPropertiesTool: ToolConfig<
       const props: Record<string, unknown> = {}
       const fieldList: string[] = []
 
-      if (params.autoPlay !== undefined) {
+      if (params.autoPlay != null) {
         props.autoPlay = params.autoPlay
         fieldList.push('autoPlay')
       }
-      if (params.mute !== undefined) {
+      if (params.mute != null) {
         props.mute = params.mute
         fieldList.push('mute')
       }
-      if (params.start !== undefined) {
+      if (params.start != null) {
         props.start = params.start
         fieldList.push('start')
       }
-      if (params.end !== undefined) {
+      if (params.end != null) {
         props.end = params.end
         fieldList.push('end')
       }
       const outlineColor = hexToOpaqueColor(params.outlineColor)
-      if (outlineColor || params.outlineWeight !== undefined || params.outlineDashStyle) {
+      if (outlineColor || params.outlineWeight != null || params.outlineDashStyle) {
         const outline: Record<string, unknown> = { propertyState: 'RENDERED' }
         if (outlineColor) outline.outlineFill = { solidFill: { color: outlineColor } }
-        if (params.outlineWeight !== undefined)
+        if (params.outlineWeight != null)
           outline.weight = { magnitude: params.outlineWeight, unit: 'PT' }
         if (params.outlineDashStyle) outline.dashStyle = params.outlineDashStyle
         props.outline = outline
@@ -167,7 +168,9 @@ export const updateVideoPropertiesTool: ToolConfig<
         }
       }
 
-      const fields = params.fields?.trim() || (fieldList.length > 0 ? fieldList.join(',') : '*')
+      const switches = ['autoPlay', 'mute'] as const
+      const switchesLeftOff = switches.filter((name) => params[name] === null)
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, props, switchesLeftOff)
 
       return {
         requests: [{ updateVideoProperties: { objectId, videoProperties: props, fields } }],

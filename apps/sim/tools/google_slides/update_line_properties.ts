@@ -4,6 +4,7 @@ import {
   batchUpdateUrl,
   hexToOpaqueColor,
   presentationUrl,
+  resolveUpdateFieldMask,
 } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -131,7 +132,7 @@ export const updateLinePropertiesTool: ToolConfig<
         props.lineFill = { solidFill: { color } }
         fieldList.push('lineFill')
       }
-      if (params.lineWeight !== undefined) {
+      if (params.lineWeight != null) {
         props.weight = { magnitude: params.lineWeight, unit: 'PT' }
         fieldList.push('weight')
       }
@@ -160,7 +161,7 @@ export const updateLinePropertiesTool: ToolConfig<
         }
       }
 
-      const fields = params.fields?.trim() || (fieldList.length > 0 ? fieldList.join(',') : '*')
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, props)
 
       return {
         requests: [{ updateLineProperties: { objectId, lineProperties: props, fields } }],
