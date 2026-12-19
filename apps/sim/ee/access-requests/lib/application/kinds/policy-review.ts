@@ -1,6 +1,8 @@
 import { workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
+import { isOrganizationMember, readAccessGrantRecord } from '@/lib/access-grants/repository'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbOrTx } from '@/lib/db/types'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import { fingerprintOf } from '@/ee/access-requests/lib/application/kinds/shared'
@@ -17,10 +19,14 @@ import { requestableAccessRequestTargetSchema } from '@/ee/access-requests/lib/s
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import {
   type AccessRequestScope,
+  getAccessRequestTargetKey,
   isWorkspaceMembershipTarget,
   type StoredAccessRequestTarget,
 } from '@/ee/access-requests/lib/targets'
-import type { AccessRequestPreview } from '@/ee/access-requests/lib/types'
+import type {
+  AccessRequestOutcomeChoice,
+  AccessRequestPreview,
+} from '@/ee/access-requests/lib/types'
 
 /**
  * Loads the deployment catalog a group-policy or credit-cap review evaluates against, before any
@@ -48,6 +54,8 @@ function policyFingerprintInputs(state: {
   limit: Awaited<ReturnType<typeof loadMemberLimit>>
   enabled: boolean
   unavailableReason: string | null
+  /** Only a `grant` outcome adds to the inputs, so a `policy` approval keeps its fingerprint. */
+  choice: AccessRequestOutcomeChoice | null
 }) {
   return {
     requestId: state.row.id,
@@ -62,6 +70,33 @@ function policyFingerprintInputs(state: {
     limit: state.limit,
     enabled: state.enabled,
     unavailableReason: state.unavailableReason,
+    ...(state.choice ? { choice: state.choice } : {}),
+  }
+}
+
+/**
+ * The existing grant a `grant` outcome would add the requester to, and why it cannot when it
+ * cannot. Approval never adds an item to a grant, so the grant must already give exactly the
+ * requested item, and apply where the request was made: in its workspace, or for a request made
+ * outside any workspace, everywhere.
+ */
+async function readChosenGrant(
+  executor: DbOrTx,
+  row: StoredAccessRequest,
+  targetKey: string,
+  grantId: string
+): Promise<{ grant: { id: string; name: string } | null; problem: string | null }> {
+  const grant = await readAccessGrantRecord(row.organizationId, grantId, executor)
+  if (!grant) return { grant: null, problem: 'The chosen grant no longer exists.' }
+  const ref = { id: grant.id, name: grant.name }
+  if (!grant.items.some((item) => item.key === targetKey))
+    return { grant: ref, problem: 'The chosen grant does not give the requested item.' }
+  const appliesHere =
+    grant.workspaceIds.length === 0 ||
+    (row.workspaceId !== null && grant.workspaceIds.includes(row.workspaceId))
+  return {
+    grant: ref,
+    problem: appliesHere ? null : 'The chosen grant does not apply where this request was made.',
   }
 }
 
@@ -74,6 +109,7 @@ export async function loadPolicyReview({
   executor: reader,
   row,
   prepared,
+  choice,
   lockingTx,
 }: AccessRequestKindReviewArgs) {
   const executor = lockingTx ?? reader
@@ -128,13 +164,27 @@ export async function loadPolicyReview({
     currentPolicy
   )
   const enabled = await isAccessRequestEnabled(row.organizationId, executor)
-  const audience = policy.group
-    ? await loadAccessRequestGroupImpact(
-        executor,
-        row.organizationId,
-        policy.group.permissionGroupId
-      )
-    : {
+  const outcomeChoice = target.kind === 'usage_limit' ? null : (choice ?? null)
+  if (outcomeChoice?.grantId && outcomeChoice.outcome !== 'grant')
+    throw new OrchestrationError('validation', 'A grant can only be chosen for the grant outcome')
+  const grantOutcome = outcomeChoice?.outcome === 'grant'
+  const chosen = !grantOutcome
+    ? { grant: null, problem: null }
+    : !(await isOrganizationMember(executor, row.organizationId, row.requesterId))
+      ? {
+          grant: null,
+          problem: 'Grants are only for organization members. Change the group instead.',
+        }
+      : outcomeChoice.grantId
+        ? await readChosenGrant(
+            executor,
+            row,
+            getAccessRequestTargetKey(target),
+            outcomeChoice.grantId
+          )
+        : { grant: null, problem: null }
+  const audience = grantOutcome
+    ? {
         impact: {
           memberCount: 1,
           workspaceCount: row.workspaceId ? 1 : 0,
@@ -143,6 +193,21 @@ export async function loadPolicyReview({
         },
         revision: '',
       }
+    : policy.group
+      ? await loadAccessRequestGroupImpact(
+          executor,
+          row.organizationId,
+          policy.group.permissionGroupId
+        )
+      : {
+          impact: {
+            memberCount: 1,
+            workspaceCount: row.workspaceId ? 1 : 0,
+            workspaceNames: [],
+            truncated: false,
+          },
+          revision: '',
+        }
   const limit =
     target.kind === 'usage_limit'
       ? await loadMemberLimit(executor, row.organizationId, row.requesterId, forUpdate)
@@ -160,7 +225,7 @@ export async function loadPolicyReview({
               ? 'The governing permission group changed. Ask the requester to send a new request.'
               : target.kind === 'usage_limit' && !limit
                 ? 'The requester no longer has a member credit cap.'
-                : null
+                : chosen.problem
   const fingerprint = fingerprintOf(
     policyFingerprintInputs({
       row,
@@ -171,6 +236,7 @@ export async function loadPolicyReview({
       limit,
       enabled,
       unavailableReason,
+      choice: grantOutcome ? outcomeChoice : null,
     })
   )
   const common = {
@@ -197,6 +263,8 @@ export async function loadPolicyReview({
             ? { id: policy.group.permissionGroupId, name: policy.group.groupName }
             : null,
           currentLimitCredits: null,
+          outcome: outcomeChoice?.outcome ?? 'policy',
+          grant: chosen.grant,
         }
   return { preview, policy }
 }

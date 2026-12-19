@@ -1,0 +1,635 @@
+/** Access grants against real Postgres: resolution, the request outcome, and housekeeping (SIM-1719). */
+
+import type {
+  OAuthAccessTokenPrincipal,
+  SessionPrincipal,
+  WorkflowExecutionPrincipal,
+} from '@sim/auth/principal'
+import { db } from '@sim/db'
+import {
+  accessGrant,
+  accessGrantMember,
+  auditLog,
+  member,
+  organization,
+  outboxEvent,
+  permissionAccessRequest,
+  permissionGroup,
+  permissionGroupWorkspace,
+  permissions,
+  user,
+  workspace,
+} from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { generateId } from '@sim/utils/id'
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
+
+import {
+  addAccessGrantMembers,
+  createAccessGrant,
+  deleteAccessGrant,
+  listAccessGrants,
+  readMemberEffectiveAccess,
+  updateAccessGrant,
+} from '@/lib/access-grants/application/use-cases'
+import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
+import { requireUserCredentialCapabilities } from '@/lib/core/application/workspace-authorization'
+import {
+  getUserPermissionConfig,
+  getUserPermissionConfigForOrganization,
+  resolvePersonalKeyAccess,
+  resolveVerifiedUserAccessControlContext,
+} from '@/lib/permission-groups/resolve.server'
+import { assertPermissionsAllowed } from '@/ee/access-control/utils/permission-check'
+import { createAccessRequest } from '@/ee/access-requests/lib/application/requests'
+import {
+  previewAccessRequest,
+  resolveAccessRequest,
+} from '@/ee/access-requests/lib/application/review'
+import type { ExecutionContext } from '@/executor/types'
+
+const organizationId = generateId()
+const otherOrganizationId = generateId()
+const workspaceId = generateId()
+const otherWorkspaceId = generateId()
+const foreignWorkspaceId = generateId()
+const openWorkspaceId = generateId()
+const adminId = generateId()
+const granteeId = generateId()
+const bystanderId = generateId()
+const leaverId = generateId()
+const foreignerId = generateId()
+const outsiderId = generateId()
+const defaultGroupId = generateId()
+const foreignGroupId = generateId()
+const openGroupId = generateId()
+const people = [adminId, granteeId, bystanderId, leaverId, foreignerId, outsiderId]
+
+const session = (userId: string): SessionPrincipal => ({
+  kind: 'session',
+  userId,
+  sessionId: `fixture-${userId}`,
+})
+const admin = session(adminId)
+const inFuture = () => new Date(Date.now() + 86_400_000)
+const inPast = () => new Date(Date.now() - 60_000)
+
+const DEFAULT_CONFIG = {
+  hideTablesTab: true,
+  hideFilesTab: true,
+  hideKnowledgeBaseTab: true,
+  disableKnowledgeBaseCreation: true,
+  hideApiKeysTab: true,
+  disableMcpTools: true,
+  disableOAuthAppAccess: true,
+  deniedAccessRequests: ['feature:hideKnowledgeBaseTab'],
+}
+
+async function grant(input: {
+  items: string[]
+  members?: { userId: string; endsAt?: Date | null }[]
+  workspaceIds?: string[]
+  endsAt?: Date | null
+}) {
+  const { grant: created } = await createAccessGrant.execute({
+    principal: admin,
+    input: {
+      organizationId,
+      name: `Grant ${generateId()}`,
+      reason: 'Fixture',
+      items: input.items,
+      workspaceIds: input.workspaceIds,
+      endsAt: input.endsAt ?? null,
+      members: (input.members ?? [{ userId: granteeId }]).map((person) => ({
+        userId: person.userId,
+        endsAt: person.endsAt ?? null,
+      })),
+    },
+  })
+  return created
+}
+
+const workspaceConfig = (userId: string, id = workspaceId) => getUserPermissionConfig(userId, id)
+const accountConfig = (userId: string | null) =>
+  getUserPermissionConfigForOrganization(organizationId, userId)
+
+async function fileTablesRequest(userId: string) {
+  const { request } = await createAccessRequest.execute({
+    principal: session(userId),
+    input: {
+      scope: { kind: 'workspace', workspaceId },
+      target: { kind: 'feature', configKey: 'hideTablesTab' },
+      reason: 'Need tables',
+    },
+  })
+  return request
+}
+
+async function readDefaultConfig() {
+  const [group] = await db
+    .select({ config: permissionGroup.config })
+    .from(permissionGroup)
+    .where(eq(permissionGroup.id, defaultGroupId))
+  return group.config
+}
+
+function runContext(principal: WorkflowExecutionPrincipal | undefined): ExecutionContext {
+  const context: Partial<ExecutionContext> = { principal, metadata: { duration: 0 } }
+  return context as ExecutionContext
+}
+
+describe('access grants', () => {
+  beforeAll(async () => {
+    const now = new Date()
+    await db.insert(user).values(
+      people.map((id) => ({
+        id,
+        name: `Grant fixture ${id.slice(0, 4)}`,
+        email: `${id}@access-grants.test`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await db.insert(organization).values(
+      [organizationId, otherOrganizationId].map((id) => ({
+        id,
+        name: 'Access grants fixture',
+        slug: id,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await db.insert(member).values([
+      ...[adminId, granteeId, bystanderId, leaverId].map((userId) => ({
+        id: generateId(),
+        userId,
+        organizationId,
+        role: userId === adminId ? 'owner' : 'member',
+        createdAt: now,
+      })),
+      {
+        id: generateId(),
+        userId: foreignerId,
+        organizationId: otherOrganizationId,
+        role: 'member',
+        createdAt: now,
+      },
+    ])
+    await insertWorkspaceFixture(db, [
+      ...[workspaceId, otherWorkspaceId, openWorkspaceId].map((id) => ({
+        id,
+        name: 'Access grants fixture',
+        ownerId: adminId,
+        billedAccountUserId: adminId,
+        organizationId,
+        workspaceMode: 'organization' as const,
+      })),
+      {
+        id: foreignWorkspaceId,
+        name: 'Access grants foreign fixture',
+        ownerId: foreignerId,
+        billedAccountUserId: foreignerId,
+        organizationId: otherOrganizationId,
+        workspaceMode: 'organization' as const,
+      },
+    ])
+    await db.insert(permissions).values(
+      [granteeId, bystanderId, outsiderId].flatMap((userId) =>
+        [workspaceId, otherWorkspaceId, openWorkspaceId].map((entityId) => ({
+          id: generateId(),
+          userId,
+          entityType: 'workspace',
+          entityId,
+          permissionType: 'write' as const,
+        }))
+      )
+    )
+    await db.insert(permissionGroup).values([
+      {
+        id: defaultGroupId,
+        organizationId,
+        name: 'Basic',
+        createdBy: adminId,
+        isDefault: true,
+        config: DEFAULT_CONFIG,
+      },
+      {
+        id: openGroupId,
+        organizationId,
+        name: 'Open workspace',
+        createdBy: adminId,
+        config: {},
+      },
+      {
+        id: foreignGroupId,
+        organizationId: otherOrganizationId,
+        name: 'Foreign basic',
+        createdBy: foreignerId,
+        isDefault: true,
+        config: { hideTablesTab: true },
+      },
+    ])
+    await db.insert(permissionGroupWorkspace).values({
+      id: generateId(),
+      permissionGroupId: openGroupId,
+      workspaceId: openWorkspaceId,
+      organizationId,
+    })
+  })
+
+  afterEach(async () => {
+    await db.delete(accessGrant).where(eq(accessGrant.organizationId, organizationId))
+  })
+
+  afterAll(async () => {
+    await db
+      .delete(permissionAccessRequest)
+      .where(eq(permissionAccessRequest.organizationId, organizationId))
+    await db.delete(auditLog).where(inArray(auditLog.actorId, people))
+    await db
+      .delete(outboxEvent)
+      .where(sql`${outboxEvent.payload}->>'organizationId' = ${organizationId}`)
+    await deleteWorkspaceFixture(
+      db,
+      inArray(workspace.id, [workspaceId, otherWorkspaceId, foreignWorkspaceId, openWorkspaceId])
+    )
+    await db
+      .delete(organization)
+      .where(inArray(organization.id, [organizationId, otherOrganizationId]))
+    await db.delete(user).where(inArray(user.id, people))
+  })
+
+  it('lifts a requestable item for its member in a workspace and outside one', async () => {
+    await grant({ items: ['feature:hideTablesTab'] })
+
+    expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(false)
+    expect((await accountConfig(granteeId))?.hideTablesTab).toBe(false)
+    expect((await workspaceConfig(bystanderId))?.hideTablesTab).toBe(true)
+    expect((await accountConfig(null))?.hideTablesTab).toBe(true)
+    expect((await accountConfig(granteeId))?.hideFilesTab).toBe(true)
+  })
+
+  it('never lifts an item withheld from requests, nor one whose prerequisite is', async () => {
+    const created = await grant({ items: ['feature:disableKnowledgeBaseCreation'] })
+
+    expect(created.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: 'feature:disableKnowledgeBaseCreation',
+          includedForKey: null,
+        }),
+        expect.objectContaining({
+          key: 'feature:hideKnowledgeBaseTab',
+          includedForKey: 'feature:disableKnowledgeBaseCreation',
+        }),
+      ])
+    )
+    const config = await workspaceConfig(granteeId)
+    expect(config?.hideKnowledgeBaseTab).toBe(true)
+    expect(config?.disableKnowledgeBaseCreation).toBe(true)
+  })
+
+  it('applies a workspace-scoped grant only in its workspaces', async () => {
+    await grant({ items: ['feature:hideTablesTab'], workspaceIds: [workspaceId] })
+
+    expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(false)
+    expect((await workspaceConfig(granteeId, otherWorkspaceId))?.hideTablesTab).toBe(true)
+    expect((await accountConfig(granteeId))?.hideTablesTab).toBe(true)
+    await expect(
+      grant({ items: ['api:search'], workspaceIds: [workspaceId] })
+    ).rejects.toMatchObject({ code: 'validation' })
+  })
+
+  it('stops applying when a member’s access or the whole grant ends', async () => {
+    const created = await grant({
+      items: ['feature:hideTablesTab'],
+      members: [{ userId: granteeId, endsAt: inFuture() }],
+    })
+    expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(false)
+
+    await db
+      .update(accessGrantMember)
+      .set({ endsAt: inPast() })
+      .where(eq(accessGrantMember.grantId, created.id))
+    expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(true)
+
+    await db
+      .update(accessGrantMember)
+      .set({ endsAt: null })
+      .where(eq(accessGrantMember.grantId, created.id))
+    await db.update(accessGrant).set({ endsAt: inPast() }).where(eq(accessGrant.id, created.id))
+    expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(true)
+  })
+
+  it('applies to a run only when its principal is the person, and never in another organization', async () => {
+    await grant({ items: ['feature:disableMcpTools', 'feature:hideTablesTab'] })
+    const gate = (ctx: ExecutionContext) =>
+      assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp', ctx })
+
+    await expect(gate(runContext(session(granteeId)))).resolves.toBeUndefined()
+    await expect(
+      gate(
+        runContext({
+          kind: 'system',
+          serviceId: 'schedule',
+          workspaceId,
+        } as WorkflowExecutionPrincipal)
+      )
+    ).rejects.toThrow('MCP tools are not allowed')
+    await expect(
+      gate(
+        runContext({
+          kind: 'workspace_api_key',
+          workspaceId,
+          keyId: 'key',
+          access: 'write',
+        })
+      )
+    ).rejects.toThrow('MCP tools are not allowed')
+    await expect(gate(runContext(undefined))).rejects.toThrow('MCP tools are not allowed')
+
+    const foreign = await resolveVerifiedUserAccessControlContext(
+      granteeId,
+      foreignWorkspaceId,
+      otherOrganizationId
+    )
+    expect(foreign.config?.hideTablesTab).toBe(true)
+  })
+
+  it('gives personal key creation and Search API through a grant', async () => {
+    expect(await resolvePersonalKeyAccess(granteeId, organizationId)).toMatchObject({
+      generalScopesGranted: false,
+      searchApiGranted: false,
+    })
+
+    await grant({ items: ['feature:hideApiKeysTab', 'api:search'] })
+
+    expect(await resolvePersonalKeyAccess(granteeId, organizationId)).toMatchObject({
+      generalScopesGranted: true,
+      searchApiGranted: true,
+    })
+    expect(await resolvePersonalKeyAccess(bystanderId, organizationId)).toMatchObject({
+      generalScopesGranted: false,
+      searchApiGranted: false,
+    })
+  })
+
+  it('reports each setting with the group or grant that decided it', async () => {
+    const created = await grant({ items: ['feature:hideTablesTab'] })
+
+    const access = await readMemberEffectiveAccess.execute({
+      principal: admin,
+      input: { organizationId, userId: granteeId, workspaceId },
+    })
+
+    expect(access.group).toMatchObject({ permissionGroupId: defaultGroupId, groupName: 'Basic' })
+    expect(access.settings.find((setting) => setting.key === 'hideTablesTab')).toMatchObject({
+      value: false,
+      source: 'grant',
+      grants: [{ grantId: created.id, reason: 'Fixture', itemKeys: ['feature:hideTablesTab'] }],
+    })
+    expect(access.settings.find((setting) => setting.key === 'hideFilesTab')).toMatchObject({
+      value: true,
+      source: 'group',
+      grants: [],
+    })
+  })
+
+  it('approving with the grant outcome changes no group and gives only the requester the item', async () => {
+    const request = await fileTablesRequest(granteeId)
+    const existing = await grant({
+      items: ['feature:hideTablesTab'],
+      members: [{ userId: adminId }],
+    })
+    const policyPreview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: request.id },
+    })
+    const preview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: request.id, outcome: 'grant' },
+    })
+    expect(preview).toMatchObject({ outcome: 'grant', canApply: true, impact: { memberCount: 1 } })
+    for (const decision of [
+      { expectedFingerprint: policyPreview.fingerprint, outcome: 'grant' as const },
+      { expectedFingerprint: preview.fingerprint, outcome: 'grant' as const, grantId: existing.id },
+    ])
+      await expect(
+        resolveAccessRequest.execute({
+          principal: admin,
+          input: {
+            organizationId,
+            requestId: request.id,
+            decision: { action: 'apply', ...decision },
+          },
+        })
+      ).rejects.toMatchObject({ code: 'conflict' })
+
+    const { decision } = await resolveAccessRequest.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        requestId: request.id,
+        decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
+      },
+    })
+
+    expect(decision).toMatchObject({ outcome: 'grant', grant: { created: true } })
+    expect(await readDefaultConfig()).toMatchObject({ hideTablesTab: true })
+    expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(false)
+    expect((await workspaceConfig(granteeId, otherWorkspaceId))?.hideTablesTab).toBe(true)
+    expect((await workspaceConfig(bystanderId))?.hideTablesTab).toBe(true)
+    const grants = await listAccessGrants.execute({ principal: admin, input: { organizationId } })
+    expect(grants.find((entry) => entry.id === decision?.grant?.id)).toMatchObject({
+      workspaceIds: [workspaceId],
+      memberCount: 1,
+      items: [expect.objectContaining({ key: 'feature:hideTablesTab' })],
+    })
+  })
+
+  it('approving into an existing grant only adds the requester to it', async () => {
+    const request = await fileTablesRequest(bystanderId)
+    const existing = await grant({
+      items: ['feature:hideTablesTab'],
+      members: [{ userId: adminId }],
+    })
+    const preview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: request.id, outcome: 'grant', grantId: existing.id },
+    })
+    expect(preview).toMatchObject({ canApply: true, grant: { id: existing.id } })
+
+    await resolveAccessRequest.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        requestId: request.id,
+        decision: {
+          action: 'apply',
+          expectedFingerprint: preview.fingerprint,
+          outcome: 'grant',
+          grantId: existing.id,
+          endsAt: inFuture().toISOString(),
+        },
+      },
+    })
+
+    expect(await readDefaultConfig()).toMatchObject({ hideTablesTab: true })
+    expect((await workspaceConfig(bystanderId))?.hideTablesTab).toBe(false)
+    const grants = await listAccessGrants.execute({ principal: admin, input: { organizationId } })
+    expect(grants).toEqual([
+      expect.objectContaining({ id: existing.id, memberCount: 2, items: existing.items }),
+    ])
+  })
+
+  it('approving with the policy outcome changes the group as before', async () => {
+    const { request } = await createAccessRequest.execute({
+      principal: session(bystanderId),
+      input: {
+        scope: { kind: 'workspace', workspaceId },
+        target: { kind: 'feature', configKey: 'hideFilesTab' },
+        reason: 'Need files',
+      },
+    })
+    const preview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: request.id },
+    })
+    expect(preview).toMatchObject({ outcome: 'policy', grant: null })
+
+    await resolveAccessRequest.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        requestId: request.id,
+        decision: { action: 'apply', expectedFingerprint: preview.fingerprint },
+      },
+    })
+
+    expect(await readDefaultConfig()).toMatchObject({ hideFilesTab: false })
+    expect(await listAccessGrants.execute({ principal: admin, input: { organizationId } })).toEqual(
+      []
+    )
+    await db
+      .update(permissionGroup)
+      .set({ config: DEFAULT_CONFIG })
+      .where(eq(permissionGroup.id, defaultGroupId))
+  })
+
+  it('takes a departing member off every grant', async () => {
+    const created = await grant({
+      items: ['feature:hideTablesTab'],
+      members: [{ userId: leaverId }],
+    })
+    await addAccessGrantMembers.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        grantId: created.id,
+        members: [{ userId: bystanderId, endsAt: null }],
+      },
+    })
+    const [leaver] = await db
+      .select({ id: member.id })
+      .from(member)
+      .where(and(eq(member.userId, leaverId), eq(member.organizationId, organizationId)))
+
+    const removal = await removeUserFromOrganization({
+      organizationId,
+      userId: leaverId,
+      memberId: leaver.id,
+      skipBillingLogic: true,
+      onError: 'throw',
+    })
+
+    expect(removal.success).toBe(true)
+    const remaining = await db
+      .select({ userId: accessGrantMember.userId })
+      .from(accessGrantMember)
+      .where(eq(accessGrantMember.grantId, created.id))
+    expect(remaining).toEqual([{ userId: bystanderId }])
+  })
+
+  it('updates and deletes a grant, which then stops applying', async () => {
+    const created = await grant({ items: ['feature:hideTablesTab'] })
+    const { grant: updated } = await updateAccessGrant.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        grantId: created.id,
+        changes: { items: ['feature:hideFilesTab'] },
+      },
+    })
+    expect(updated.items.map((item) => item.key)).toEqual(['feature:hideFilesTab'])
+    expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(true)
+    expect((await workspaceConfig(granteeId))?.hideFilesTab).toBe(false)
+
+    await deleteAccessGrant.execute({
+      principal: admin,
+      input: { organizationId, grantId: created.id },
+    })
+    expect((await workspaceConfig(granteeId))?.hideFilesTab).toBe(true)
+  })
+
+  describe('an OAuth token in a workspace', () => {
+    const token = (userId: string): OAuthAccessTokenPrincipal => ({
+      kind: 'oauth_access_token',
+      userId,
+      clientId: 'fixture-client',
+      tokenId: `token-${userId}`,
+      scopes: ['api:read'],
+      expiresAt: inFuture(),
+    })
+    const call = (userId: string, id = openWorkspaceId) =>
+      requireUserCredentialCapabilities(token(userId), {
+        workspaceId: id,
+        workspaceOrganizationId: organizationId,
+        allowPersonalApiKeys: true,
+      })
+
+    it('is held to what the owning organization lets its members sign in with', async () => {
+      await expect(call(granteeId)).rejects.toMatchObject({
+        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      })
+
+      await grant({ items: ['feature:disableOAuthAppAccess'] })
+
+      await expect(call(granteeId)).resolves.toBeUndefined()
+      await expect(call(bystanderId)).rejects.toMatchObject({
+        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      })
+    })
+
+    it('gives an outsider no access a member is refused, and keeps the workspace group', async () => {
+      await grant({ items: ['feature:disableOAuthAppAccess'], members: [{ userId: granteeId }] })
+
+      await expect(call(outsiderId)).rejects.toMatchObject({
+        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      })
+      await db
+        .update(permissionGroup)
+        .set({
+          config: {
+            disableOAuthAppAccess: true,
+            deniedAccessRequests: ['feature:disableOAuthAppAccess'],
+          },
+        })
+        .where(eq(permissionGroup.id, openGroupId))
+      try {
+        await expect(call(granteeId)).rejects.toMatchObject({
+          detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+        })
+      } finally {
+        await db
+          .update(permissionGroup)
+          .set({ config: {} })
+          .where(eq(permissionGroup.id, openGroupId))
+      }
+    })
+  })
+})

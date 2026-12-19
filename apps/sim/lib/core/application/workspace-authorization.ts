@@ -24,12 +24,14 @@ import type {
 } from '@/lib/core/application/workspace-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import {
   assertWorkspaceCapability,
   capabilityDeniedBy,
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
+import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 /**
@@ -316,6 +318,39 @@ export async function requireUserCredentialCapabilities(
   }
   await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
   await requireOAuthClientAllowed(principal, context, executor)
+  await requireOwningOrganizationAllowsApp(principal, context, executor)
+}
+
+/**
+ * Holds an OAuth token to the account-level config of the organization that owns the workspace,
+ * on top of the workspace's own group above: the organization's default group, plus the caller's
+ * grants that apply everywhere when they belong to it. For that organization's members this is
+ * what sign-in and refresh already decide, so an app that may not sign in may not call either.
+ * Anyone else, an external member or a person in no organization, is held to the default group
+ * alone, since grants name only members. Both checks must pass, so nobody gains access here.
+ *
+ * permission-group-enforced: oauth_apps.use, cli.use, oauth_apps.client — the owning organization's account-level config, rechecked on every request.
+ */
+async function requireOwningOrganizationAllowsApp(
+  principal: OAuthAccessTokenPrincipal,
+  context: WorkspaceAuthorizationContext,
+  executor?: DbOrTx
+): Promise<void> {
+  if (context.workspaceOrganizationId === null) return
+  const config = executor
+    ? await getUserPermissionConfigForOrganization(
+        context.workspaceOrganizationId,
+        principal.userId,
+        executor
+      )
+    : await getUserPermissionConfigForOrganization(
+        context.workspaceOrganizationId,
+        principal.userId
+      )
+  if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
+  if (principal.clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
+    refuseCapability('cli.use')
+  await assertOAuthClientAllowed(config, principal.clientId, executor)
 }
 
 /** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */

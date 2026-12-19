@@ -345,6 +345,30 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/organizations/[organizationId]/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/access-grants/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants/{grantId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants/{grantId}/members',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants/{grantId}/members/{userId}',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]/route'
+      ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants/holders',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/access-grants/holders/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/access-requests',
     load: () => import('@/app/api/v2/organizations/[organizationId]/access-requests/route'),
   },
@@ -441,6 +465,11 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/organizations/{organizationId}/members/{userId}',
     load: () => import('@/app/api/v2/organizations/[organizationId]/members/[userId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/members/{userId}/effective-access',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/members/[userId]/effective-access/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/members/{userId}/usage-limit',

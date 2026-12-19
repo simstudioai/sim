@@ -12,6 +12,7 @@ import {
   ACCESS_REQUEST_MAX_SEARCH_LENGTH,
 } from '@/ee/access-requests/lib/constants'
 import {
+  ACCESS_REQUEST_OUTCOMES,
   requestableAccessRequestTargetSchema,
   storedAccessRequestContextSchema,
   storedAccessRequestDecisionSchema,
@@ -142,6 +143,27 @@ export const listOrganizationAccessRequestsQuerySchema = z
   })
   .strict()
 
+const accessRequestOutcomeSchema = z
+  .enum(ACCESS_REQUEST_OUTCOMES)
+  .describe(
+    'For a permission request: `grant` gives only the requester the item through an access grant and changes no group; `policy` changes their governing group for everyone it governs. Defaults to `policy`.'
+  )
+const accessGrantIdSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .describe(
+    'For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester.'
+  )
+
+/** What a reviewer chooses before previewing a permission request; the fingerprint covers it. */
+export const previewAccessRequestQuerySchema = z
+  .object({
+    outcome: accessRequestOutcomeSchema.optional(),
+    grantId: accessGrantIdSchema.optional(),
+  })
+  .strict()
+
 export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
   z
     .object({
@@ -160,6 +182,18 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         .optional()
         .describe(
           'For a workspace credit budget request: the new monthly budget in whole credits, above the current one.'
+        ),
+      outcome: accessRequestOutcomeSchema
+        .optional()
+        .describe(
+          'For a permission request: the outcome the preview was taken with. `grant` gives only the requester the item; `policy` changes their governing group. Defaults to `policy`.'
+        ),
+      grantId: accessGrantIdSchema.optional(),
+      endsAt: z.iso
+        .datetime({ offset: true })
+        .optional()
+        .describe(
+          'For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end.'
         ),
     })
     .strict(),
@@ -317,9 +351,17 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
     ...previewShape,
     resolutionKind: z
       .literal('permission')
-      .describe('Approval changes the governing permission group.'),
+      .describe(
+        'Approval gives the requester the item through an access grant, or changes the governing permission group, as `outcome` says.'
+      ),
     group: storedAccessRequestDecisionSchema.shape.group,
     currentLimitCredits: z.null().describe('Not applicable to permission changes.'),
+    outcome: z
+      .enum(ACCESS_REQUEST_OUTCOMES)
+      .describe(
+        'The outcome this preview and its fingerprint are for: `grant` (impact is the requester alone) or `policy` (impact is everyone the group governs).'
+      ),
+    grant: storedAccessRequestDecisionSchema.shape.grant,
   }),
   z.object({
     ...previewShape,
@@ -403,6 +445,7 @@ export const previewAccessRequestContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/access-requests/[requestId]/preview',
   params: organizationAccessRequestDetailParamsSchema,
+  query: previewAccessRequestQuerySchema,
   response: { mode: 'json', schema: accessRequestPreviewResponseSchema },
 })
 

@@ -95,7 +95,9 @@ async function assertCurrentUserCapability(
   if (operation.capability === 'none') return
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return
-  if (await isOrganizationCapabilityWithheld(membership.organizationId, operation.capability)) {
+  if (
+    await isOrganizationCapabilityWithheld(membership.organizationId, userId, operation.capability)
+  ) {
     refuseCapability(operation.capability)
   }
 }

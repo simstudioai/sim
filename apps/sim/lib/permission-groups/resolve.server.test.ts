@@ -71,7 +71,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
   it('rejects rather than resolving a null config for the organization-addressed path', async () => {
     entitlementReadFails()
 
-    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID)).rejects.toThrow(
+    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).rejects.toThrow(
       'billing database unavailable'
     )
     expect(mockIsOrganizationGovernanceActive).toHaveBeenCalledWith(ORGANIZATION_ID)
@@ -93,7 +93,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
       permissionGroup: null,
       config: null,
     })
-    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID)).resolves.toBeNull()
+    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).resolves.toBeNull()
   })
 
   it('rechecks entitlement on the caller transaction after an unentitled preflight', async () => {

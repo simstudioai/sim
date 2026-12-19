@@ -340,6 +340,7 @@ export async function lockWorkspaceCreationContext(
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
+        userId,
         'workspace.create',
         tx
       )
@@ -611,6 +612,7 @@ export async function getWorkspaceCreationPolicy({
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
+        userId,
         'workspace.create',
         db
       )

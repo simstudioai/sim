@@ -136,8 +136,8 @@ export async function requireOrganizationSubjectMembership(
     : capability === 'none' && !userCredential
       ? null
       : options.executor
-        ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
-        : await getUserPermissionConfigForOrganization(organizationId)
+        ? await getUserPermissionConfigForOrganization(organizationId, userId, options.executor)
+        : await getUserPermissionConfigForOrganization(organizationId, userId)
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
       if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()

@@ -1,3 +1,4 @@
+import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import type { ExecutionContext } from '@/executor/types'
 
 /**
@@ -21,4 +22,23 @@ export function governedSubjectUserId(
   const declared = ctx?.metadata?.capabilityGovernedUserId
   if (declared === undefined) return actorUserId
   return declared ?? undefined
+}
+
+/**
+ * Whether the gate subject's access grants count: only when the subject is the person acting.
+ *
+ * Without a run, the gate is about the person making the request. A run counts them when a
+ * trigger declared its acting person, or when its principal's person is the subject. Any other
+ * run's subject stands in for nobody's choice: preprocessing falls back to the workspace's billed
+ * account when a schedule, webhook or workspace API key starts a run, and a public chat runs as
+ * its deployer under the chat's system principal. Those resolve the group alone, as they did
+ * before grants existed, so a grant to the billed account or the deployer never reaches them.
+ */
+export function governedSubjectHoldsGrants(
+  subjectUserId: string,
+  ctx: ExecutionContext | undefined
+): boolean {
+  if (!ctx) return true
+  if (typeof ctx.metadata?.capabilityGovernedUserId === 'string') return true
+  return Boolean(ctx.principal && resolvePrincipalSubjectUserId(ctx.principal) === subjectUserId)
 }

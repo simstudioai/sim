@@ -113,7 +113,7 @@ describe('getOrganizationSurfaceContext', () => {
       await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
         viewer: { canInviteMembers: allowed },
       })
-      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
+      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', 'viewer')
     }
   )
 
@@ -135,7 +135,7 @@ describe('getOrganizationSurfaceContext', () => {
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
       viewer: { canUseSearchMcp: allowed },
     })
-    expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
+    expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', 'viewer')
   })
 
   it('permits Search MCP when only managing API keys is disabled', async () => {

@@ -101,7 +101,7 @@ function fingerprintInputs(state: {
  */
 export const workspaceUsageLimitKind: AccessRequestKindResolver = {
   label: 'workspace credit budget',
-  applyField: 'newWorkspaceLimitCredits',
+  applyFields: ['newWorkspaceLimitCredits'],
   /** Usage is a billing read, so it is read before any lock is taken; it is not fingerprinted. */
   async prepare(row) {
     const { used } = await getWorkspaceBudgetMonthUsage(row.organizationId, budgetWorkspaceId(row))

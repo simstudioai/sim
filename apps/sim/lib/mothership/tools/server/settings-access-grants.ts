@@ -1,0 +1,134 @@
+import { z } from 'zod'
+import {
+  addAccessGrantMembers,
+  createAccessGrant,
+  deleteAccessGrant,
+  getAccessGrant,
+  listAccessGrants,
+  listAccessItemHolders,
+  readMemberEffectiveAccess,
+  removeAccessGrantMember,
+  updateAccessGrant,
+} from '@/lib/access-grants/application/use-cases'
+import {
+  accessItemHoldersQuerySchema,
+  addAccessGrantMembersBodySchema,
+  createAccessGrantBodySchema,
+  effectiveAccessQuerySchema,
+  updateAccessGrantBodySchema,
+} from '@/lib/api/contracts/access-grants'
+import {
+  presentAccessGrant,
+  presentAccessGrantWithImpact,
+  presentAccessItemHolders,
+  presentEffectiveAccess,
+  readAccessGrantChanges,
+  readAccessGrantPeople,
+} from '@/lib/api/server/access-grant-presenters'
+import {
+  settingsOperation,
+  settingsOrganizationId,
+} from '@/lib/mothership/tools/server/settings-operation'
+
+const grantTarget = { grantId: z.string().min(1).max(200) }
+
+/** Admin role, item validation, the lock, audit and webhooks stay in the use cases. */
+export const accessGrantSettingsActions = {
+  list_grants: settingsOperation('read', z.strictObject({}), async (context) => {
+    const grants = await listAccessGrants.execute({
+      principal: context.principal,
+      input: { organizationId: settingsOrganizationId(context) },
+    })
+    return { grants: grants.map(presentAccessGrant) }
+  }),
+  get_grant: settingsOperation('read', z.strictObject(grantTarget), async (context, input) =>
+    presentAccessGrantWithImpact(
+      await getAccessGrant.execute({
+        principal: context.principal,
+        input: { ...input, organizationId: settingsOrganizationId(context) },
+      })
+    )
+  ),
+  create_grant: settingsOperation('write', createAccessGrantBodySchema, async (context, body) =>
+    presentAccessGrantWithImpact(
+      await createAccessGrant.execute({
+        principal: context.principal,
+        input: {
+          organizationId: settingsOrganizationId(context),
+          ...readAccessGrantChanges(body),
+          members: body.members ? readAccessGrantPeople(body.members) : undefined,
+        },
+      })
+    )
+  ),
+  update_grant: settingsOperation(
+    'write',
+    z.strictObject({ ...grantTarget, changes: updateAccessGrantBodySchema }),
+    async (context, input) =>
+      presentAccessGrantWithImpact(
+        await updateAccessGrant.execute({
+          principal: context.principal,
+          input: {
+            organizationId: settingsOrganizationId(context),
+            grantId: input.grantId,
+            changes: readAccessGrantChanges(input.changes),
+          },
+        })
+      )
+  ),
+  delete_grant: settingsOperation('write', z.strictObject(grantTarget), async (context, input) => {
+    await deleteAccessGrant.execute({
+      principal: context.principal,
+      input: { ...input, organizationId: settingsOrganizationId(context) },
+    })
+    return { success: true }
+  }),
+  add_grant_members: settingsOperation(
+    'write',
+    addAccessGrantMembersBodySchema.extend(grantTarget).strict(),
+    async (context, input) =>
+      presentAccessGrantWithImpact(
+        await addAccessGrantMembers.execute({
+          principal: context.principal,
+          input: {
+            organizationId: settingsOrganizationId(context),
+            grantId: input.grantId,
+            members: readAccessGrantPeople(input.members),
+          },
+        })
+      )
+  ),
+  remove_grant_member: settingsOperation(
+    'write',
+    z.strictObject({ ...grantTarget, userId: z.string().min(1).max(200) }),
+    async (context, input) =>
+      presentAccessGrantWithImpact(
+        await removeAccessGrantMember.execute({
+          principal: context.principal,
+          input: { ...input, organizationId: settingsOrganizationId(context) },
+        })
+      )
+  ),
+  read_effective_access: settingsOperation(
+    'read',
+    effectiveAccessQuerySchema,
+    async (context, input) =>
+      presentEffectiveAccess(
+        await readMemberEffectiveAccess.execute({
+          principal: context.principal,
+          input: { ...input, organizationId: settingsOrganizationId(context) },
+        })
+      )
+  ),
+  list_item_holders: settingsOperation(
+    'read',
+    accessItemHoldersQuerySchema,
+    async (context, input) =>
+      presentAccessItemHolders(
+        await listAccessItemHolders.execute({
+          principal: context.principal,
+          input: { ...input, organizationId: settingsOrganizationId(context) },
+        })
+      )
+  ),
+}

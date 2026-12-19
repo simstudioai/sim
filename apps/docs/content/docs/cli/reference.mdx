@@ -1921,6 +1921,234 @@ sim files mkdir <path>
 
 API request and response schemas: [createFileFolder](/api-reference/files/createFilesFolder).
 
+## sim grants
+
+### sim grants members add
+
+Add access grant members (OAuth login or personal API key required)
+
+```bash
+sim grants members add [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--grant <value>` | Yes | Access grant identifier. |
+| `--members <json\|@file>` | Yes | Organization members to name; someone already on the grant gets the new end date. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [addAccessGrantMembers](/api-reference/access-grants/addAccessGrantMembers).
+
+### sim grants members remove
+
+Remove access grant member (OAuth login or personal API key required)
+
+This takes the person off the grant; they lose what it gave at their next request.
+
+```bash
+sim grants members remove <userId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `userId` | Yes | User identifier of the person to remove. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--grant <value>` | Yes | Access grant identifier. |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [removeAccessGrantMember](/api-reference/access-grants/removeAccessGrantMember).
+
+### sim grants create
+
+Create access grant (OAuth login or personal API key required)
+
+```bash
+sim grants create [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--name <value>` | Yes | Grant name, unique in the organization. |
+| `--reason <value>` | Yes | Why these people have these items, shown wherever the grant decides a setting. |
+| `--items <json\|@file>` | Yes | Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own. (JSON, or @path / @- to read a file or stdin). |
+| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
+| `--ends-at <value>` | No | When the whole grant ends. Omit or null for no end. (--ends-at null sends the word, not JSON null). |
+| `--members <json\|@file>` | No | Organization members to name on the grant. (JSON, or @path / @- to read a file or stdin). |
+| `--directory-group-id <value>` | No | A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them. |
+
+</CommandTable>
+
+API request and response schemas: [createAccessGrant](/api-reference/access-grants/createAccessGrant).
+
+### sim grants delete
+
+Delete access grant (OAuth login or personal API key required)
+
+This permanently deletes the grant; its people lose what it gave at their next request.
+
+```bash
+sim grants delete [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--grant <value>` | Yes | Access grant identifier. |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [deleteAccessGrant](/api-reference/access-grants/deleteAccessGrant).
+
+### sim grants get
+
+Get access grant (OAuth login or personal API key required)
+
+```bash
+sim grants get [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--grant <value>` | Yes | Access grant identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getAccessGrant](/api-reference/access-grants/getAccessGrant).
+
+### sim grants effective-access
+
+Get member effective access (OAuth login or personal API key required)
+
+```bash
+sim grants effective-access <userId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `userId` | Yes | User identifier of the organization member. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getMemberEffectiveAccess](/api-reference/access-grants/getMemberEffectiveAccess).
+
+### sim grants list
+
+List access grants (OAuth login or personal API key required)
+
+```bash
+sim grants list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [listAccessGrants](/api-reference/access-grants/listAccessGrants).
+
+### sim grants holders
+
+List access item holders (OAuth login or personal API key required)
+
+```bash
+sim grants holders [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--item <value>` | Yes | An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin. |
+
+</CommandTable>
+
+API request and response schemas: [listAccessItemHolders](/api-reference/access-grants/listAccessItemHolders).
+
+### sim grants update
+
+Update access grant (OAuth login or personal API key required)
+
+```bash
+sim grants update [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--grant <value>` | Yes | Access grant identifier. |
+| `--name <value>` | No | Grant name, unique in the organization. |
+| `--reason <value>` | No | Why these people have these items, shown wherever the grant decides a setting. |
+| `--items <json\|@file>` | No | Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own. (JSON, or @path / @- to read a file or stdin). |
+| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
+| `--ends-at <value>` | No | When the whole grant ends; null removes the end date. (--ends-at null sends the word, not JSON null). |
+| `--directory-group-id <value>` | No | The directory group the grant also applies to; null removes it. (--directory-group-id null sends the word, not JSON null). |
+
+</CommandTable>
+
+API request and response schemas: [updateAccessGrant](/api-reference/access-grants/updateAccessGrant).
+
 ## sim knowledge
 
 Manage knowledge bases, indexed documents, search, tags, and connector syncs.
@@ -3982,6 +4210,8 @@ sim organizations access-requests preview <requestId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
+| `--outcome <value>` | No | Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy` for now; the default becomes `grant` in a later release. Accepted values: `grant`, `policy`. |
+| `--grant-id <value>` | No | For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester. |
 
 </CommandTable>
 
@@ -4017,6 +4247,9 @@ sim organizations access-requests resolve <requestId> [options]
 | `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests. Available when action is apply. |
 | `--permission <value>` | No | Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply. Accepted values: `admin`, `write`, `read`. |
 | `--new-workspace-limit-credits <value>` | Conditional | Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply. |
+| `--outcome <value>` | No | Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly. Available when action is apply. Accepted values: `grant`, `policy`. |
+| `--grant-id <value>` | No | For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester. Available when action is apply. |
+| `--ends-at <value>` | No | For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end. Available when action is apply. |
 | `--reason <value>` | Conditional | Required explanation for declining this request. Available when action is decline. Required when action is decline. |
 
 </CommandTable>

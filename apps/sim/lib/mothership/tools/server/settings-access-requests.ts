@@ -3,6 +3,7 @@ import {
   ACCESS_REQUEST_STATUSES,
   accessRequestParamsSchema,
   listOrganizationAccessRequestsQuerySchema,
+  previewAccessRequestQuerySchema,
 } from '@/lib/api/contracts/access-requests'
 import { v2ResolveAccessRequestBodySchema } from '@/lib/api/contracts/v2/access-requests'
 import type { SettingsContext } from '@/lib/mothership/application/settings-context'
@@ -52,11 +53,14 @@ async function resolve(
 /** Admin role, fingerprint freshness, grants, audit and the requester's notice stay in the use cases. */
 export const accessRequestSettingsActions = {
   list: settingsOperation('read', listQuerySchema, readSettingsAccessRequests),
-  preview: settingsOperation('read', z.strictObject(requestTarget), (context, input) =>
-    previewAccessRequest.execute({
-      principal: context.principal,
-      input: { ...input, organizationId: settingsOrganizationId(context) },
-    })
+  preview: settingsOperation(
+    'read',
+    previewAccessRequestQuerySchema.extend(requestTarget).strict(),
+    (context, input) =>
+      previewAccessRequest.execute({
+        principal: context.principal,
+        input: { ...input, organizationId: settingsOrganizationId(context) },
+      })
   ),
   approve: settingsOperation(
     'write',

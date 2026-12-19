@@ -13,6 +13,7 @@ import {
   oauthClientDeniedBy,
 } from '@/lib/permission-groups/oauth-client-access'
 import {
+  getUserPermissionConfigForOrganization,
   mergeEnvAllowlist,
   resolveUserPermissionConfigsForWorkspaces,
 } from '@/lib/permission-groups/resolve.server'
@@ -91,6 +92,27 @@ async function resolveCandidateConfigs(
   return configs
 }
 
+/**
+ * The account-level config of each organization that owns a candidate, for the caller: as the
+ * workspace funnel holds an OAuth token to it on every request, the listing omits what it refuses.
+ */
+async function resolveOwningOrganizationConfigs(
+  userId: string,
+  candidates: readonly WorkspaceRow[]
+): Promise<Map<string, PermissionGroupConfig | null>> {
+  const organizationIds = [
+    ...new Set(
+      candidates.flatMap(({ organizationId }) => (organizationId ? [organizationId] : []))
+    ),
+  ]
+  const configs = await Promise.all(
+    organizationIds.map((organizationId) =>
+      getUserPermissionConfigForOrganization(organizationId, userId)
+    )
+  )
+  return new Map(organizationIds.map((organizationId, index) => [organizationId, configs[index]]))
+}
+
 export const listPublicWorkspaces: OperationUseCase<
   typeof workspaceOperations.listPublic,
   ListPublicWorkspacesInput,
@@ -115,25 +137,36 @@ export const listPublicWorkspaces: OperationUseCase<
 
     const candidates = await listPersonalKeyWorkspaceCandidates(principal.userId)
     const configs = await resolveCandidateConfigs(principal.userId, candidates)
-    /** Read once, and only when some workspace's group restricts OAuth apps. */
+    const accountConfigs =
+      principal.kind === 'oauth_access_token'
+        ? await resolveOwningOrganizationConfigs(principal.userId, candidates)
+        : new Map<string, PermissionGroupConfig | null>()
+    /** Read once, and only when some workspace's group or owning organization restricts OAuth apps. */
     const client =
       principal.kind === 'oauth_access_token' &&
-      [...configs.values()].some((config) => config && config.allowedOAuthApps !== null)
+      [...configs.values(), ...accountConfigs.values()].some(
+        (config) => config && config.allowedOAuthApps !== null
+      )
         ? await loadOAuthClientRegistration(principal.clientId)
         : null
-    const governed = candidates.filter(({ id }) => {
+    const allowsApp = (config: PermissionGroupConfig | null, clientId: string) =>
+      /** permission-group-enforced: oauth_apps.use — omit restricted workspaces before pagination. */
+      !capabilityDeniedBy('oauth_apps.use', config) &&
+      /** permission-group-enforced: oauth_apps.client — omit workspaces whose group doesn't allow this app. */
+      !oauthClientDeniedBy(config, client) &&
+      (clientId !== SIM_CLI_CLIENT_ID || !capabilityDeniedBy('cli.use', config))
+    const governed = candidates.filter(({ id, organizationId }) => {
       const config = configs.get(id) ?? null
       if (principal.kind === 'personal_api_key')
         return !capabilityDeniedBy('personal_api_key.use', config)
       if (principal.kind !== 'oauth_access_token') return true
-
-      /** permission-group-enforced: oauth_apps.use — omit restricted workspaces before pagination. */
-      if (capabilityDeniedBy('oauth_apps.use', config)) return false
-
-      /** permission-group-enforced: oauth_apps.client — omit workspaces whose group doesn't allow this app. */
-      if (oauthClientDeniedBy(config, client)) return false
-
-      return principal.clientId !== SIM_CLI_CLIENT_ID || !capabilityDeniedBy('cli.use', config)
+      return (
+        allowsApp(config, principal.clientId) &&
+        allowsApp(
+          organizationId ? (accountConfigs.get(organizationId) ?? null) : null,
+          principal.clientId
+        )
+      )
     })
     const sorted = governed.sort((left, right) =>
       compareWorkspaceRows(left, right, input.sortBy, input.sortOrder)

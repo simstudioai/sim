@@ -19,7 +19,10 @@ import {
 } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
-import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
+import {
+  governedSubjectHoldsGrants,
+  governedSubjectUserId,
+} from '@/lib/permission-groups/governed-subject'
 import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
@@ -205,12 +208,13 @@ const PERMISSION_CONFIG_LOAD_RETRY_BACKOFF = { baseMs: 25, maxMs: 100 } as const
 async function loadPermissionConfig(
   userId: string,
   workspaceId: string,
+  grants: boolean,
   signal: AbortSignal | undefined
 ): Promise<PermissionGroupConfig | null> {
   for (let attempt = 1; ; attempt += 1) {
     signal?.throwIfAborted()
     try {
-      return await getUserPermissionConfig(userId, workspaceId)
+      return await getUserPermissionConfig(userId, workspaceId, undefined, { grants })
     } catch (error) {
       signal?.throwIfAborted()
       if (
@@ -236,8 +240,10 @@ async function loadPermissionConfig(
 
 /**
  * Loads the governed subject's permission config. The subject is resolved here, not by callers,
- * so every gate reads the same person's group. On a run context the in-flight load is memoized per
- * subject and workspace in the run's `permissionConfigCache`, and a failed load is evicted. A shared
+ * so every gate reads the same person's group, with their grants only when they are the person
+ * acting ({@link governedSubjectHoldsGrants}). On a run context the in-flight load is memoized per
+ * subject, workspace and that choice in the run's `permissionConfigCache`, and a failed load is
+ * evicted. A shared
  * load observes only the run's abort signal, so one caller's cancellation cannot fail it for others;
  * an unshared load observes the caller's `signal`.
  */
@@ -252,16 +258,17 @@ async function getPermissionConfig(
     return mergeEnvAllowlist(null)
   }
 
+  const grants = governedSubjectHoldsGrants(userId, ctx)
   const cache = ctx?.permissionConfigCache
   if (!cache) {
-    return loadPermissionConfig(userId, workspaceId, signal ?? ctx?.abortSignal)
+    return loadPermissionConfig(userId, workspaceId, grants, signal ?? ctx?.abortSignal)
   }
 
-  const key = `${userId}:${workspaceId}`
+  const key = `${userId}:${workspaceId}:${grants ? 'grants' : 'group'}`
   const cached = cache.get(key)
   if (cached) return cached
 
-  const pending = loadPermissionConfig(userId, workspaceId, ctx?.abortSignal)
+  const pending = loadPermissionConfig(userId, workspaceId, grants, ctx?.abortSignal)
   cache.set(key, pending)
   pending.catch(() => {
     if (cache.get(key) === pending) cache.delete(key)
@@ -499,8 +506,8 @@ export async function validateInvitationsAllowed(
 
   if (organizationId) {
     const config = executor
-      ? await getUserPermissionConfigForOrganization(organizationId, executor)
-      : await getUserPermissionConfigForOrganization(organizationId)
+      ? await getUserPermissionConfigForOrganization(organizationId, userId, executor)
+      : await getUserPermissionConfigForOrganization(organizationId, userId)
     if (config && INVITATIONS_RULE.deniedBy(config)) {
       logger.warn('Invitations blocked by permission group (organization-wide)', {
         userId,

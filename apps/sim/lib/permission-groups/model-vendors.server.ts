@@ -18,7 +18,7 @@ export async function isModelVendorAllowed(
   const config = workspaceId
     ? await resolvePermissionGroupConfig(userId, workspaceId, undefined)
     : organizationId
-      ? await getUserPermissionConfigForOrganization(organizationId)
+      ? await getUserPermissionConfigForOrganization(organizationId, userId)
       : null
   return !config?.deniedModelVendors.includes(vendor)
 }

@@ -44,9 +44,19 @@ export const workspaceComputerUseAvailability = defineAuthorizedWorkspaceUseCase
 /** Whether this organization's default permission group lets its chats use computer use. */
 export const organizationComputerUseAvailability = defineAuthorizedOrganizationUseCase({
   operation: organizationAvailabilityOperation,
-  execute: async ({ input }: { input: { organizationId: string } }) =>
+  execute: async ({
+    input,
+    context,
+  }: {
+    input: { organizationId: string }
+    context: { userId: string }
+  }) =>
     // permission-group-enforced: computer_use.use — an availability read answers false rather than 403
-    !(await isOrganizationCapabilityWithheld(input.organizationId, 'computer_use.use')),
+    !(await isOrganizationCapabilityWithheld(
+      input.organizationId,
+      context.userId,
+      'computer_use.use'
+    )),
 })
 
 /** The chat whose permission group applies: exactly one of a workspace or an organization. */

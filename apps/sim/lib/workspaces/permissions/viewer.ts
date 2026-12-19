@@ -22,7 +22,11 @@ export async function canViewInheritedAdmins(
 ): Promise<boolean> {
   if (!organizationId) return true
   if (viewerUserId && (await isOrganizationAdminOrOwner(viewerUserId, organizationId))) return true
-  return !(await isOrganizationCapabilityWithheld(organizationId, 'organization.member_directory'))
+  return !(await isOrganizationCapabilityWithheld(
+    organizationId,
+    viewerUserId ?? null,
+    'organization.member_directory'
+  ))
 }
 
 interface WorkspacePermissionsForViewer {
