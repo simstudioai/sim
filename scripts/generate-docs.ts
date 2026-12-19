@@ -757,21 +757,6 @@ export async function generateIconMappings(): Promise<{
 }
 
 /**
- * Case-insensitive character-by-character order, uppercase before lowercase as tiebreaker.
- * The icon-mapping writers pass their output through `bun fmt`, which sorts imports itself.
- */
-function compareImportNames(a: string, b: string): number {
-  const minLen = Math.min(a.length, b.length)
-  for (let i = 0; i < minLen; i++) {
-    const al = a[i].toLowerCase()
-    const bl = b[i].toLowerCase()
-    if (al !== bl) return al < bl ? -1 : 1
-    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1
-  }
-  return a.length - b.length
-}
-
-/**
  * Adds a bare-name alias for each versioned block type (`github_v2` → `github`)
  * so lookups by base type resolve: trigger provider names on the docs side, and
  * template icon clusters (`otherBlockTypes` are base types) in the app.
@@ -2764,9 +2749,6 @@ function resolveIconSource(fileContent: string, iconName: string): string {
   return DEFAULT_ICON_SOURCE
 }
 
-/** bunfig.toml `[fmt] printWidth`. */
-const LINE_WIDTH = 100
-
 /**
  * Quote an icon-map key that is not a bare JS identifier. Trigger providers use
  * hyphenated ids (`google-drive`, `microsoft-teams`) that would otherwise emit
@@ -2777,11 +2759,9 @@ function formatIconMapKey(key: string): string {
 }
 
 /**
- * Render grouped `import { ... } from '...'` statements for every icon
- * referenced by a mapping, so icons sourced outside `@/components/icons`
- * (e.g. `@sim/emcn/icons`) resolve in the generated file. Output is emitted
- * pre-formatted — package specifiers before `@/` aliases, specifiers sorted,
- * and collapsed to one line when it fits; `bun fmt` then settles the final order.
+ * Render one `import { ... } from '...'` per source for every icon referenced by a mapping, so
+ * icons sourced outside `@/components/icons` (e.g. `@sim/emcn/icons`) resolve in the generated
+ * file. The caller runs the file through `bun fmt`, which orders and wraps them.
  */
 function renderIconImports(iconRefs: IconRef[]): string {
   const bySource = new Map<string, Set<string>>()
@@ -2793,16 +2773,8 @@ function renderIconImports(iconRefs: IconRef[]): string {
     }
     names.add(ref.name)
   }
-  const isAlias = (source: string) => source.startsWith('@/') || source.startsWith('.')
   return [...bySource.entries()]
-    .sort(([a], [b]) => Number(isAlias(a)) - Number(isAlias(b)) || compareImportNames(a, b))
-    .map(([source, names]) => {
-      const sorted = [...names].sort(compareImportNames)
-      const singleLine = `import { ${sorted.join(', ')} } from '${source}'`
-      if (singleLine.length <= LINE_WIDTH) return singleLine
-      const specifiers = sorted.map((name) => `  ${name},`).join('\n')
-      return `import {\n${specifiers}\n} from '${source}'`
-    })
+    .map(([source, names]) => `import { ${[...names].join(', ')} } from '${source}'`)
     .join('\n')
 }
 
