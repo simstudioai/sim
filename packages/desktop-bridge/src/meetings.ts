@@ -43,6 +43,13 @@ export interface MeetingMessage {
   remedy?: MeetingRemedy
 }
 
+/** Whether a recording is under way, paused or not. */
+export function isLivePhase(
+  phase: DesktopMeetingRecording['phase']
+): phase is 'recording' | 'paused' {
+  return phase === 'recording' || phase === 'paused'
+}
+
 function describeNotice(notice: DesktopMeetingNotice): MeetingMessage | null {
   // The page may be older than the app, and not know what its notice means.
   const text: string | undefined = NOTICES[notice]
@@ -75,7 +82,7 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
       }
     }
   }
-  if (connection === 'reconnecting' && (phase === 'recording' || phase === 'paused')) {
+  if (connection === 'reconnecting' && isLivePhase(phase)) {
     const unheard =
       phase === 'recording' &&
       me !== 'live' &&

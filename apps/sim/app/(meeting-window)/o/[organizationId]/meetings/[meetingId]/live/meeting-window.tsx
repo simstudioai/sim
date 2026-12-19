@@ -1,14 +1,18 @@
 'use client'
 
 import { memo, type ReactNode, useEffect, useState } from 'react'
-import type { DesktopMeetingRecording, SimMeetingWindowApi } from '@sim/desktop-bridge'
+import {
+  type DesktopMeetingRecording,
+  isLivePhase,
+  type SimMeetingWindowApi,
+} from '@sim/desktop-bridge'
 import { Badge, Button, Chip, ChipLink, cn, OverflowText } from '@sim/emcn'
 import { FileText, MessageSquareText, Minus, PanelLeft } from '@sim/emcn/icons'
+import { formatElapsed } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingWindow } from '@/lib/desktop/meetings'
-import { formatOffset } from '@/lib/meetings/offset'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import MeetingWindowLoading from '@/app/(meeting-window)/o/[organizationId]/meetings/[meetingId]/live/loading'
 import { Ask } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
@@ -53,12 +57,12 @@ function RecordingControls({ recording, bridge, pageHref, children }: RecordingC
     explainRefusal(await meetings.resume())
   }
 
-  if (phase === 'recording' || phase === 'paused') {
+  if (isLivePhase(phase)) {
     const { variant, label } = PHASE[phase]
     return (
       <div className='flex items-center gap-1'>
         <Badge variant={variant} dot className='mr-auto whitespace-nowrap tabular-nums'>
-          {label} {formatOffset(elapsed)}
+          {label} {formatElapsed(elapsed)}
         </Badge>
         {children}
         {phase === 'recording' ? (
@@ -75,7 +79,7 @@ function RecordingControls({ recording, bridge, pageHref, children }: RecordingC
   return (
     <div className='flex items-center gap-1'>
       <Badge variant='gray' className='mr-auto whitespace-nowrap tabular-nums'>
-        {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatOffset(elapsed)}`}
+        {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatElapsed(elapsed)}`}
       </Badge>
       {children}
       {recording.resumableUntil && <Chip onClick={() => void resume()}>Resume</Chip>}

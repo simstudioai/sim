@@ -1,5 +1,5 @@
+import { formatElapsed } from '@sim/utils/formatting'
 import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
-import { formatOffset } from '@/lib/meetings/offset'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
@@ -71,7 +71,7 @@ function renderNextSteps(steps: SummaryAnswer['nextSteps'], input: SummaryInput)
   const source = (line: number | null) => {
     if (line === null) return input.notes ? ' (from notes)' : ''
     const startMs = spoken.get(line)
-    return startMs === undefined ? '' : ` [${formatOffset(startMs)}](${input.url}?line=${line})`
+    return startMs === undefined ? '' : ` [${formatElapsed(startMs)}](${input.url}?line=${line})`
   }
   const bullets = steps.slice(0, MAX_NEXT_STEPS).flatMap(({ owner, task, line }) => {
     const text = plain(task)

@@ -1,6 +1,6 @@
+import { formatElapsed } from '@sim/utils/formatting'
 import { generateShortId } from '@sim/utils/id'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import { formatOffset } from '@/lib/meetings/offset'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 
 /** Sim's interface has no language setting, so the language of the app is English for everyone. */
@@ -81,8 +81,8 @@ function speaker(line: SummaryLine, ownerName: string): string {
 }
 
 export function formatLine(line: SummaryLine, ownerName: string): string {
-  const start = formatOffset(line.startMs)
-  if (line.kind === 'gap') return `(audio lost from ${start} to ${formatOffset(line.endMs)})`
+  const start = formatElapsed(line.startMs)
+  if (line.kind === 'gap') return `(audio lost from ${start} to ${formatElapsed(line.endMs)})`
   return `[${line.seq}] ${start} ${singleLine(speaker(line, ownerName))}: ${singleLine(line.text)}`
 }
 
@@ -124,7 +124,7 @@ function about(input: SummaryInput): string {
   ]
   if (input.transcriptFullAtMs !== null)
     sections.push(
-      `The transcript is incomplete: it reached its size limit ${formatOffset(input.transcriptFullAtMs)} into the meeting, and nothing said after that is known. Say so in the gist, and do not present the last thing in it as how the meeting ended.`
+      `The transcript is incomplete: it reached its size limit ${formatElapsed(input.transcriptFullAtMs)} into the meeting, and nothing said after that is known. Say so in the gist, and do not present the last thing in it as how the meeting ended.`
     )
   if (input.description) sections.push(block('calendar-invite', input.description))
   if (input.attendees.length > 0)

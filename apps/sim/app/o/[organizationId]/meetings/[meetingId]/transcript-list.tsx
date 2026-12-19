@@ -3,8 +3,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Button, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
+import { formatElapsed } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { formatOffset } from '@/lib/meetings/offset'
 import {
   lineKey,
   type TranscriptRow,
@@ -21,9 +21,9 @@ function dividerText(row: Exclude<TranscriptRow, { kind: 'speech' }>): string {
     case 'resumed':
       return 'Resumed'
     case 'gap':
-      return `Not transcribed, ${formatOffset(row.line.startMs)} to ${formatOffset(row.line.endMs)}`
+      return `Not transcribed, ${formatElapsed(row.line.startMs)} to ${formatElapsed(row.line.endMs)}`
     case 'full':
-      return `Transcript full, not kept after ${formatOffset(row.atMs)}`
+      return `Transcript full, not kept after ${formatElapsed(row.atMs)}`
   }
 }
 
@@ -44,7 +44,7 @@ function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRow
       </div>
     )
   const { line, speaker } = row
-  const time = formatOffset(line.startMs)
+  const time = formatElapsed(line.startMs)
   return (
     <div
       className={cn(

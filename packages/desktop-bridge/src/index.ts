@@ -1442,7 +1442,10 @@ export type DesktopMeetingActionResult =
         id: string
         title: string
         startedAt: string
-        /** Sent by the server; acted on only by apps before 0.9.84, which then ask to take over. */
+        /**
+         * Sent by the server. Apps from 0.9.84 take over a recording on their own Mac without
+         * asking; older ones pass it to the page, which asks.
+         */
         onThisDevice?: boolean
       }
     }
@@ -1620,6 +1623,7 @@ export {
 } from './local-files'
 export {
   describeRecording,
+  isLivePhase,
   MEETING_REFUSALS,
   type MeetingMessage,
   type MeetingRemedy,
