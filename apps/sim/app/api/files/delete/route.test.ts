@@ -106,7 +106,7 @@ describe('File Delete API Route', () => {
       mockDeleteByKey.mockReset()
     })
 
-    it('moves a Files module file to Recently Deleted with its bytes kept', async () => {
+    it('hands a Files module file to the file delete use case instead of deleting its bytes', async () => {
       uploadsMetadataMockFns.mockResolveStoredFileOwner.mockResolvedValueOnce({
         context: 'workspace',
         workspaceId: 'ws-1',

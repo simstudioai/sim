@@ -75,7 +75,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         throw new InvalidRequestError(`Provided context "${context}" does not match the file key`)
       }
 
-      // A Files module file is deleted as the Files page deletes it: soft, audited, bytes kept.
+      // A `workspace/` key that is not a chat upload is deleted as the Files page deletes it: soft,
+      // audited, bytes kept. Owned files, orphaned keys and already-deleted rows answer not found.
       if (
         storageContext === 'workspace' &&
         (await resolveStoredFileOwner(key)).context === 'workspace'
