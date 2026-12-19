@@ -141,6 +141,8 @@ export interface AgentTab {
   restoreHistory?: { entries: NavigationEntry[]; index: number }
   /** The title an unloaded tab keeps listing until it loads again. */
   restoreTitle?: string
+  /** The user muted the tab; kept here so a replacement view stays muted. */
+  muted?: boolean
   /** Last time the tab was on screen; idle unloading counts from here or the agent's last action. */
   lastShownAt: number
   /**
@@ -2614,6 +2616,19 @@ function runTabShortcut(
   }
 }
 
+/** App renderers that attach whole pages to their chat, until their next full page load. */
+const pageToChatSubscribers = new WeakSet<WebContents>()
+const pageToChatWatched = new WeakSet<WebContents>()
+
+/** The app renderer in `contents` attaches whole pages; an older one never says so. */
+export function notePageToChatSubscriber(contents: WebContents): void {
+  pageToChatSubscribers.add(contents)
+  if (pageToChatWatched.has(contents)) return
+  pageToChatWatched.add(contents)
+  // A reload can bring up an app version that no longer listens.
+  contents.on('did-navigate', () => pageToChatSubscribers.delete(contents))
+}
+
 /**
  * Hands the page itself to its chat, as a selection when text is selected on it.
  * The selection is read from the top-level document only.
@@ -2634,9 +2649,10 @@ export async function addPageToChat(contents: WebContents): Promise<void> {
     return
   }
   const target = chatTargetFor(contents)
-  if (!target) return
   // Its own channel: renderers older than whole-page asks never subscribe to it, so
-  // they cannot turn the page into an empty selection their chat would reject.
+  // they cannot turn the page into an empty selection their chat would reject, and
+  // their window is left where it was.
+  if (!target || !pageToChatSubscribers.has(target.win.webContents)) return
   target.win.webContents.focus()
   target.win.webContents.send('browser-agent:add-page-to-chat', target.page)
 }
@@ -3904,6 +3920,7 @@ function unloadTab(tab: AgentTab): void {
 function replaceTabView(tab: AgentTab, url: string): WebContentsView {
   const previous = tab.view
   const view = createTabView(url)
+  if (tab.muted) view.webContents.setAudioMuted(true)
   detachIfAttached(previous)
   tab.view = view
   previous.webContents.close()
@@ -4661,6 +4678,7 @@ export function listTabs(): BrowserTabState[] {
 export function setTabAudioMuted(tabId: string, muted: boolean): void {
   const tab = tabs.find((entry) => entry.id === tabId)
   if (!tab || tab.view.webContents.isDestroyed()) return
+  tab.muted = muted
   tab.view.webContents.setAudioMuted(muted)
   events?.onTabsChanged()
 }

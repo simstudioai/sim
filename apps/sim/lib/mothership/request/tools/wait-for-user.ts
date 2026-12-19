@@ -1,11 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import {
   ASYNC_TOOL_CONFIRMATION_STATUS,
   type AsyncTerminalCompletionSnapshot,
 } from '@/lib/mothership/async-runs/lifecycle'
 import { getAsyncToolCall } from '@/lib/mothership/async-runs/repository'
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/mothership/chat/context-limits'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { STORED_RESULT_READ_MS } from '@/lib/mothership/constants'
 import { WAIT_FOR_USER_SECONDS } from '@/lib/mothership/generated/protocol'
@@ -27,11 +29,17 @@ function waitDuration(seconds: number): string {
   return `${minutes} minute${minutes === 1 ? '' : 's'}`
 }
 
-/** Reads what settled the call; anything else counts as Done. Only typed fields are kept. */
+/**
+ * Reads what settled the call; anything else counts as Done. Only typed fields are kept, and a
+ * message no longer than a chat message may be, since it reaches the agent as one.
+ */
 function parseSettlement(data: unknown): WaitSettlement {
   if (!isRecordLike(data)) return { answer: 'done' }
   if (data.answer === 'message' && typeof data.message === 'string') {
-    return { answer: 'message', message: data.message }
+    return {
+      answer: 'message',
+      message: truncateAtCodePoint(data.message, MAX_CHAT_MESSAGE_LENGTH, ''),
+    }
   }
   // A timeout a pre-release Sim stored as its finished outcome, read back after a takeover.
   if (data.outcome === 'timeout') return { answer: 'timeout', seconds: WAIT_FOR_USER_SECONDS }

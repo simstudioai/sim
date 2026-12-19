@@ -433,6 +433,8 @@ const api: SimDesktopApi = {
     onAddPageToChat: (callback: (page: BrowserPageReference) => void): (() => void) => {
       const listener = (_event: unknown, page: BrowserPageReference) => callback(page)
       ipcRenderer.on('browser-agent:add-page-to-chat', listener)
+      // Main attaches a page with nothing selected only for a renderer that listens for it.
+      ipcRenderer.send('browser-agent:add-page-to-chat-subscribed')
       return () => {
         ipcRenderer.removeListener('browser-agent:add-page-to-chat', listener)
       }

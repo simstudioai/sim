@@ -82,17 +82,36 @@ describe('passwords the agent filled', () => {
     expect(secrets.redact(`value="${long.slice(0, 4_000)}"`)).toBe('value="[redacted]"')
   })
 
-  it('match a short password only as a whole value, never inside ordinary words', () => {
+  it('refuse a request with a short password only where it is a whole URL value', () => {
     const secrets = new AgentSecrets()
     secrets.remember('test', page().contents, 'https://example.com')
     expect(secrets.contains('https://test.example/x')).toBe(false)
-    expect(secrets.redact('Latest test results')).toBe('Latest test results')
     expect(secrets.contains('https://example.com/?p=test&next=1')).toBe(true)
-    expect(secrets.redact('value="test"')).toBe('value="[redacted]"')
 
     secrets.remember('password', page().contents, 'https://example.com')
-    expect(secrets.redact('Forgot password?')).toBe('Forgot password?')
+    expect(secrets.contains('https://example.com/forgot-password')).toBe(false)
     expect(secrets.contains('https://example.com/?p=pass%77ord')).toBe(true)
+  })
+
+  it('strike a short password from a read wherever it stands as a word of its own', () => {
+    const secrets = new AgentSecrets()
+    secrets.remember('hunter22', page().contents, 'https://example.com')
+    expect(secrets.redact('Your password: hunter22')).toBe('Your password: [redacted]')
+    expect(secrets.redact('mot de passe «hunter22».')).toBe('mot de passe «[redacted]».')
+    expect(secrets.redact('value="hunter22"')).toBe('value="[redacted]"')
+    // Never inside a longer word, in any script.
+    expect(secrets.redact('xhunter22 hunter22é hunter223')).toBe('xhunter22 hunter22é hunter223')
+
+    secrets.remember('test', page().contents, 'https://example.com')
+    expect(secrets.redact('Latest test results')).toBe('Latest [redacted] results')
+  })
+
+  it('rewrite only the URL a password was decoded from, leaving the text around it', () => {
+    const secrets = new AgentSecrets()
+    secrets.remember(SECRET, page().contents, 'https://example.com')
+    expect(secrets.redact(`C++ https://example.com/?p=${SECRET.replace(' ', '+')} a+b`)).toBe(
+      'C++ https://example.com/?p=[redacted] a+b'
+    )
   })
 
   it('stay listed for a page while another page with the same password leaves', () => {
@@ -104,6 +123,20 @@ describe('passwords the agent filled', () => {
     secrets.remember(SECRET, second.contents, 'https://example.com')
     second.fire('destroyed')
     expect(secrets.contains(SECRET)).toBe(true)
+  })
+
+  it('stay struck for as long as the page stays on the site, however long that is', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    secrets.remember(SECRET, contents, 'https://example.com')
+    const day = 24 * 60 * 60_000
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + day)
+    vi.advanceTimersByTime(day)
+    expect(secrets.redact(SECRET)).toBe('[redacted]')
+    fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.redact(SECRET)).toBe(SECRET)
+    vi.useRealTimers()
   })
 
   it('are forgotten when the page leaves for another site or closes', () => {

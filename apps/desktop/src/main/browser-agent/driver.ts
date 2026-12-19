@@ -333,6 +333,11 @@ interface DriverScopeState {
   activeToolCallId: string | null
   /** Rejects the active queue entry while its underlying Chromium work winds down. */
   activeToolCancel: (() => void) | null
+  /**
+   * Whether the active tool is an action now driving this scope's automation tab: past its wait
+   * for the user, and never a read or a takeover, which leave the page to the user.
+   */
+  agentActing: boolean
   /** Invalidates every invocation already queued when a scope-level cancel establishes a boundary. */
   toolQueueCancellationEpoch: number
   lastTabsStateFingerprint: string | null
@@ -385,6 +390,7 @@ function createDriverScopeState(): DriverScopeState {
     toolInvocationEpoch: 0,
     activeToolCallId: null,
     activeToolCancel: null,
+    agentActing: false,
     toolQueueCancellationEpoch: 0,
     lastTabsStateFingerprint: null,
     toolQueue: Promise.resolve(),
@@ -502,6 +508,7 @@ function retireDriverScopeState(state: DriverScopeState): void {
   state.toolInvocationEpoch++
   state.toolExecutionEpoch++
   state.activeToolCancel?.()
+  state.agentActing = false
   state.takeoverActive = false
   state.takeoverDone = false
   state.takeoverResponse = null
@@ -821,11 +828,17 @@ export function initDriver(
       }
     },
     // A key the agent pressed is not the user choosing a login, even though Chromium trusts it.
+    // Only the tab an action drives counts: the user keeps their list in every other tab, and in
+    // this one while the agent reads, waits for them, or has handed them the page.
     agentActing: (contents) => {
       if (cdp.isDispatchingAgentInput(contents)) return true
       const scopeId = session.browserScopeIdForContents(contents)
-      return Boolean(
-        scopeId && driverScopeStates.get(resolveDriverScopeId(scopeId))?.activeToolCallId
+      if (!scopeId || !driverScopeStates.get(resolveDriverScopeId(scopeId))?.agentActing) {
+        return false
+      }
+      return (
+        session.withBrowserScope(scopeId, () => session.automationTab())?.view.webContents ===
+        contents
       )
     },
     openPasswordSettings: () => {
@@ -2471,11 +2484,13 @@ async function readWholePageText(
   }
   const frames = await visibleFrameTargets(contents, notAfter)
   const maxCombinedChars = 30_000
-  const sections: string[] = [top.text.slice(0, 20_000)]
+  // Each read is redacted before it is cut, so a cut never leaves part of a password behind.
+  const topText = agentSecrets.redact(top.text)
+  const sections: string[] = [topText.slice(0, 20_000)]
   let used = sections[0].length
   let framesRead = 0
   let unreadableFrames = frames.unreadable
-  let truncated = top.truncated === true || top.text.length > sections[0].length || frames.truncated
+  let truncated = top.truncated === true || topText.length > sections[0].length || frames.truncated
   for (const frame of frames.targets) {
     if (used >= maxCombinedChars) {
       truncated = true
@@ -2487,7 +2502,8 @@ async function readWholePageText(
         unreadableFrames++
         continue
       }
-      const label = String(result.title || frame.name || frame.url)
+      const label = agentSecrets
+        .redact(String(result.title || frame.name || frame.url))
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 120)
@@ -2497,11 +2513,12 @@ async function readWholePageText(
         truncated = true
         break
       }
-      const frameText = result.text.slice(0, Math.min(5_000, remaining))
+      const fullFrameText = agentSecrets.redact(result.text)
+      const frameText = fullFrameText.slice(0, Math.min(5_000, remaining))
       sections.push(`${header}${frameText}`)
       used += header.length + frameText.length
       framesRead++
-      if (result.truncated === true || frameText.length < result.text.length) truncated = true
+      if (result.truncated === true || frameText.length < fullFrameText.length) truncated = true
     } catch {
       unreadableFrames++
     }
@@ -2732,7 +2749,8 @@ async function captureSnapshot(
       // Hidden tracking/auth frames commonly have no rendered structure but
       // used to consume the eight-frame budget ahead of Gmail's visible OGS UI.
       if (!outline) continue
-      const label = String(frameSnapshot.title || frame.origin || frame.url)
+      const label = agentSecrets
+        .redact(String(frameSnapshot.title || frame.origin || frame.url))
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 120)
@@ -2983,6 +3001,15 @@ async function executeToolInner(
       invalidateSnapshot()
       const tabId = requireStr(params, 'tabId')
       session.closeAutomationTab(tabId)
+      // The tab the agent falls back to may be one that was never loaded or was unloaded while
+      // idle; the next action must find its page, not a placeholder that is still loading.
+      const adopted = session.automationTab()
+      if (adopted && !(await session.waitForPendingTabRestore(adopted))) {
+        return {
+          closed: tabId,
+          note: 'The tab now in use did not finish loading. Retry with browser_switch_tab, or navigate it to its saved URL from browser_list_tabs.',
+        }
+      }
       return { closed: tabId }
     }
 
@@ -5532,6 +5559,7 @@ export async function executeTool(
         }
       })
       state.activeToolCallId = toolCallId ?? null
+      state.agentActing = false
       const executionController = new AbortController()
       let cancelActiveExecution: () => void = () => {}
       const cancellation = new Promise<never>((_resolve, reject) => {
@@ -5586,6 +5614,12 @@ export async function executeTool(
             if (executionController.signal.aborted) {
               throw new ToolError('This browser action was cancelled.')
             }
+          }
+          if (yieldsToUser) {
+            state.agentActing = true
+            // A list the user left open would take the agent's Enter for a login choice.
+            const automation = session.automationTab()
+            if (automation) fillCoordinator()?.dismissPickerIn(automation.view.webContents)
           }
           const response = dialogResponse(tool, params)
           state.dialogResponse = response
@@ -5708,6 +5742,7 @@ export async function executeTool(
           if (state.activeToolCancel === cancelActiveExecution) {
             state.activeToolCallId = null
             state.activeToolCancel = null
+            state.agentActing = false
           }
         }
       })

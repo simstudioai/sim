@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildOmniboxSuggestions,
   hostFirstUrl,
+  initialOmniboxHighlight,
   mergeSuggestionSources,
   rankSuggestions,
   SUGGESTION_TIER,
@@ -172,6 +173,44 @@ describe('buildOmniboxSuggestions', () => {
 
     expect(results.map((row) => row.kind)).toEqual(['search', 'tab', 'site'])
     expect(results[1]).toMatchObject({ tabId: '3', hostname: 'docs.github.com' })
+  })
+})
+
+describe('initialOmniboxHighlight', () => {
+  /** The rows shown for `typed`, and the one Enter opens before any arrow key (null: the text). */
+  function enter(typed: string, sites: UrlSuggestion[], inlineAutocomplete = true) {
+    const rows = buildOmniboxSuggestions(typed, { sites, inlineAutocomplete })
+    const index = initialOmniboxHighlight(rows, typed, 'https://current.example/')
+    return { rows, opens: index === null ? null : rows[index] }
+  }
+
+  it('opens the typed address, never a known site that only matches it', () => {
+    const typedX = enter('x.com', [suggestion('netflix.com', 100)])
+    expect(typedX.rows[0]).toMatchObject({ hostname: 'netflix.com' })
+    expect(typedX.opens).toBeNull()
+
+    // Backspace took the inline completion away, so Enter means exactly the shorter text.
+    const shortened = enter('github.co', [suggestion('github.com', 100)], false)
+    expect(shortened.rows[0]).toMatchObject({ hostname: 'github.com' })
+    expect(shortened.opens).toBeNull()
+  })
+
+  it('opens the site completing the typed text inline, or the search for exactly that text', () => {
+    expect(enter('git', [suggestion('github.com', 100)]).opens).toMatchObject({
+      hostname: 'github.com',
+      inlineCompletion: 'hub.com',
+    })
+    expect(enter('git', [suggestion('github.com', 100)], false).opens).toMatchObject({
+      kind: 'search',
+      query: 'git',
+    })
+  })
+
+  it('starts a new tab on its first row and leaves an untouched page address literal', () => {
+    const rows = buildOmniboxSuggestions('', { sites: [suggestion('github.com', 100)] })
+    expect(initialOmniboxHighlight(rows, '', 'about:blank')).toBe(0)
+    expect(initialOmniboxHighlight(rows, '', 'https://current.example/')).toBeNull()
+    expect(initialOmniboxHighlight([], 'git')).toBeNull()
   })
 })
 

@@ -249,7 +249,7 @@ export class FillCoordinator {
     this.states.delete(contents)
     this.selectionAuthorizations.delete(contents)
     this.pendingFills.get(contents)?.complete('stale-target')
-    if (this.picker?.contents === contents) this.dismissPicker()
+    this.dismissPickerIn(contents)
     // A sign-in request is for the page it was asked about; a new page withdraws it.
     if (this.consentContents === contents) this.consentPrompt?.close()
     // A save offer stays through a single-page app's route changes, not a new document.
@@ -760,6 +760,11 @@ export class FillCoordinator {
       picker.view.close()
       this.sendPickerState(picker.contents)
     }
+  }
+
+  /** Closes the account list if it is open over `contents`. */
+  dismissPickerIn(contents: WebContents): void {
+    if (this.picker?.contents === contents) this.dismissPicker()
   }
 
   /**
