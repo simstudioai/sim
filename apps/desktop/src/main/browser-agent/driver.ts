@@ -2142,6 +2142,8 @@ const SETTLE_PROBE_INTERVAL_MS = 250
 /** Structural quiet that counts as settled, and the most an observation waits for it. */
 const DOM_QUIET_MS = 150
 const DOM_SETTLE_MAX_MS = 2_000
+/** How often browser_wait_for rechecks its conditions. */
+const WAIT_FOR_POLL_MS = 100
 
 /**
  * First-touch page probe with a short settle grace. A live view re-rendering
@@ -2190,12 +2192,14 @@ async function waitForDomQuiet(
     executionDeadline ?? Number.POSITIVE_INFINITY
   )
   while (!signal.aborted && Date.now() + 25 < until) {
+    if (target.isDestroyed()) return
     const probe = await execInPage(target, readDomQuiet, [], false, executionDeadline).catch(
       () => null
     )
     // A failed probe while the tab loads is a document swapping mid-navigation, so keep waiting;
     // one that fails on a loaded tab (a page that cannot be scripted) has nothing to settle.
-    if (probe === null && !('isLoading' in target && target.isLoading())) return
+    if (probe === null && (target.isDestroyed() || !('isLoading' in target && target.isLoading())))
+      return
     const state = toRecord(probe)
     const quietMs = typeof state.quietMs === 'number' ? state.quietMs : 0
     if (quietMs >= DOM_QUIET_MS && state.loading === false) return
@@ -2760,6 +2764,7 @@ async function captureSnapshot(
   const outlineLines = sections.join('\n').split('\n')
   if (outlineLines.length > COMBINED_SNAPSHOT_LINE_CAP) truncated = true
   const visibleOutlineLines = outlineLines.slice(0, COMBINED_SNAPSHOT_LINE_CAP)
+  const omittedFromY = num(mainSnapshot, 'omittedFromY')
   state.snapshotTargets = new Map(
     Array.from(targets).filter(
       ([elementId]) =>
@@ -2773,9 +2778,14 @@ async function captureSnapshot(
   }
   for (const [ref, target] of targets) rememberIssuedRef(state, ref, target)
   state.snapshotTabId = capturedTabId
+  const truncationNote = truncated
+    ? [
+        `- (outline incomplete: ${visibleOutlineLines.length} lines shown${omittedFromY === undefined ? '' : `; the first omitted content is near page y=${omittedFromY}`}. Use browser_find for a specific control, or browser_snapshot with elementId for one section.)`,
+      ]
+    : []
   return {
-    ...omit(mainSnapshot, ['refIds', 'refLineIndexes', 'nextElementId']),
-    outline: visibleOutlineLines.join('\n'),
+    ...omit(mainSnapshot, ['refIds', 'refLineIndexes', 'nextElementId', 'omittedFromY']),
+    outline: [...visibleOutlineLines, ...truncationNote].join('\n'),
     truncated,
     capturedCrossOriginFrames,
     unreadableCrossOriginFrames,
@@ -3161,7 +3171,7 @@ async function executeToolInner(
             ...(foundInFrame ? { foundInFrame: true } : {}),
           }
         }
-        await sleep(300)
+        await interruptibleSleep(WAIT_FOR_POLL_MS, signal)
       }
       return {
         found: false,

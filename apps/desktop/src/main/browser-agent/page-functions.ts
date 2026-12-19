@@ -440,6 +440,31 @@ export function collectSnapshot(
     return visible
   }
 
+  /**
+   * The element's top edge in the top window's viewport, offset through same-origin frames. A
+   * cross-origin frame's own snapshot measures against that frame's viewport instead.
+   */
+  const viewportTop = (el: Element): number => {
+    let top = el.getBoundingClientRect().top
+    let view: Window | null = el.ownerDocument.defaultView
+    let frame = view?.frameElement ?? null
+    while (view && frame) {
+      top += frame.getBoundingClientRect().top
+      view = view.parent
+      frame = view.frameElement
+    }
+    return top
+  }
+
+  let omittedFromY: number | undefined
+  /** Notes that a cap left content out, and where on the page the first visible omission sits. */
+  const markTruncated = (el?: Element | null): void => {
+    truncated = true
+    if (omittedFromY === undefined && el && isVisible(el)) {
+      omittedFromY = Math.max(0, Math.round(viewportTop(el) + window.scrollY))
+    }
+  }
+
   const pageUrlFor = (el: Element): string => {
     try {
       return el.ownerDocument.defaultView?.location.href || ''
@@ -516,6 +541,8 @@ export function collectSnapshot(
   }
 
   const nameFor = (el: Element): string => {
+    // A dropdown's own text joins every option label, which its line lists separately.
+    const ownText = String(el.tagName || '').toUpperCase() !== 'SELECT'
     let name = el.getAttribute('aria-label') || ''
     if (!name) {
       const labelledBy = (el.getAttribute('aria-labelledby') || '').trim().split(/\s+/)
@@ -525,11 +552,24 @@ export function collectSnapshot(
         .join(' ')
     }
     if (!name) {
-      const labels = (el as HTMLInputElement).labels
-      if (labels && labels.length > 0) name = labels[0].innerText || ''
+      const label = (el as HTMLInputElement).labels?.[0]
+      if (label && !ownText && label.contains(el)) {
+        // The label's rendered text around the dropdown, without the dropdown's own option text.
+        const renderedTextBesideDropdown = (node: Node): string => {
+          if (node === el) return ''
+          if (node.nodeType === Node.TEXT_NODE) return node.textContent || ''
+          if (node.nodeType !== Node.ELEMENT_NODE) return ''
+          const element = node as HTMLElement
+          if (!element.contains(el)) return element.innerText || ''
+          return Array.from(element.childNodes, renderedTextBesideDropdown).join(' ')
+        }
+        name = renderedTextBesideDropdown(label)
+      } else if (label) {
+        name = label.innerText || ''
+      }
     }
-    if (!name) name = (el as HTMLElement).innerText || ''
-    if (!name) name = el.textContent || ''
+    if (!name && ownText) name = (el as HTMLElement).innerText || ''
+    if (!name && ownText) name = el.textContent || ''
     if (!name) {
       name =
         el.getAttribute('placeholder') ||
@@ -538,7 +578,7 @@ export function collectSnapshot(
         el.getAttribute('name') ||
         ''
     }
-    if (!name) {
+    if (!name && ownText) {
       const labelledDescendant = el.querySelector(
         '[aria-label], img[alt], [title], svg title, [data-title], [data-emoji-name], [data-short-name], [data-name]'
       )
@@ -700,18 +740,29 @@ export function collectSnapshot(
     return id
   }
 
-  const push = (line: string): boolean => {
+  const push = (line: string, el?: Element | null): boolean => {
     if (lines.length >= lineCap) {
-      truncated = true
+      markTruncated(el)
       return false
     }
     lines.push(line)
     return true
   }
 
+  /** A native dropdown's chosen options, by label: its value alone can be an opaque code. */
+  const dropdownChoice = (select: HTMLSelectElement): string[] => {
+    const chosen = Array.from(select.selectedOptions, (option) =>
+      quote(cut(option.label.replace(/\s+/g, ' ').trim(), 80))
+    )
+    if (chosen.length === 0) return []
+    if (!select.multiple) return [`selected=${chosen[0]}`]
+    const more = chosen.length > 15 ? ` (+${chosen.length - 15} more)` : ''
+    return [`selected=[${chosen.slice(0, 15).join(',')}]${more}`]
+  }
+
   const emitInteractive = (el: Element, indent: string): void => {
     if (refCount >= refCap || lines.length >= lineCap) {
-      truncated = true
+      markTruncated(el)
       return
     }
     let role = roleFor(el)
@@ -721,7 +772,7 @@ export function collectSnapshot(
     const parts: string[] = []
     if (isSecretField(el)) {
       role = 'password-field'
-    } else if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    } else if (tag === 'INPUT' || tag === 'TEXTAREA') {
       // Tag comparison so fields inside same-origin iframes report their value
       // like any other. Redaction above is realm-safe and runs first, so
       // widening this cannot expose a credential field.
@@ -756,8 +807,10 @@ export function collectSnapshot(
       if (textarea.readOnly) parts.push('readonly')
       if (textarea.required) parts.push('required')
     } else if (tag === 'SELECT') {
-      if ((el as HTMLSelectElement).required) parts.push('required')
-      if ((el as HTMLSelectElement).multiple) parts.push('multiple')
+      const select = el as HTMLSelectElement
+      if (select.required) parts.push('required')
+      if (select.multiple) parts.push('multiple')
+      parts.push(...dropdownChoice(select))
     }
     for (const attribute of ['aria-checked', 'aria-expanded', 'aria-pressed', 'aria-selected']) {
       const value = el.getAttribute(attribute)
@@ -768,7 +821,7 @@ export function collectSnapshot(
     if (isNew(el)) parts.push('new')
     const suffix = parts.length > 0 ? ` ${parts.join(' ')}` : ''
     const lineIndex = lines.length
-    if (push(`${indent}- ${role} ${quote(name)} [ref=${id}]${suffix}`)) {
+    if (push(`${indent}- ${role} ${quote(name)} [ref=${id}]${suffix}`, el)) {
       refLineIndexes[id] = lineIndex
       recordShown(el)
     }
@@ -776,7 +829,7 @@ export function collectSnapshot(
 
   const emitTextLeaf = (el: Element, indent: string, renderedLabel?: string): void => {
     if (refCount >= refCap || textLineCount >= textLineCap || lines.length >= lineCap) {
-      truncated = true
+      markTruncated(el)
       return
     }
     const text = cut(
@@ -791,7 +844,7 @@ export function collectSnapshot(
     textLineCount++
     const marker = isNew(el) ? ' new' : ''
     const lineIndex = lines.length
-    if (push(`${indent}- text ${quote(text)} [ref=${id}]${marker}`)) {
+    if (push(`${indent}- text ${quote(text)} [ref=${id}]${marker}`, el)) {
       refLineIndexes[id] = lineIndex
       recordShown(el)
     }
@@ -836,15 +889,23 @@ export function collectSnapshot(
     )
   }
 
+  const elementOf = (node: Node): Element | null =>
+    node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
+
   const walk = (nodes: Iterable<Node>, depth: number, suppressTextCoveredBy = ''): void => {
     if (refCount >= refCap || depth > depthCap) {
-      truncated = true
+      let first: Element | null = null
+      for (const node of nodes) {
+        first = elementOf(node)
+        break
+      }
+      markTruncated(first)
       return
     }
     for (const node of nodes) {
       visitedNodes++
       if (refCount >= refCap || visitedNodes > nodeCap) {
-        truncated = true
+        markTruncated(elementOf(node))
         return
       }
       const indent = '  '.repeat(depth)
@@ -860,10 +921,10 @@ export function collectSnapshot(
           (!suppressTextCoveredBy || !suppressTextCoveredBy.includes(text))
         ) {
           if (textLineCount >= textLineCap) {
-            truncated = true
+            markTruncated(parent)
             continue
           }
-          if (!push(`${indent}- text ${quote(text)}`)) return
+          if (!push(`${indent}- text ${quote(text)}`, parent)) return
           textLineCount++
         }
         continue
@@ -880,7 +941,7 @@ export function collectSnapshot(
       const visible = isVisible(el)
 
       if (el.matches(landmarkSelector) && visible) {
-        if (!push(`${indent}- ${landmarkLabel(el)}:`)) return
+        if (!push(`${indent}- ${landmarkLabel(el)}:`, el)) return
         childDepth = depth + 1
       } else {
         const level = headingLevel(el)
@@ -892,7 +953,7 @@ export function collectSnapshot(
           // recurse so e.g. a clickable card exposes its inner links.
         } else if (level !== null && visible) {
           emittedText = cut(((el as HTMLElement).innerText || '').replace(/\s+/g, ' ').trim(), 160)
-          if (emittedText) push(`${indent}- heading ${quote(emittedText)} (h${level})`)
+          if (emittedText) push(`${indent}- heading ${quote(emittedText)} (h${level})`, el)
         } else if (visible) {
           const visibleElementChild = Array.from(el.children).some(isVisible)
           const leafLabel = visibleElementChild
@@ -911,6 +972,8 @@ export function collectSnapshot(
         }
       }
 
+      // The dropdown's line already lists its options.
+      if (tag === 'SELECT') continue
       const coveredText = emittedInteractive
         ? interactiveName
         : emittedText || suppressTextCoveredBy
@@ -920,13 +983,13 @@ export function collectSnapshot(
           const innerDoc = (el as HTMLIFrameElement).contentDocument
           if (innerDoc?.body && isVisible(el)) {
             window.__simAgentWatchDom(innerDoc.documentElement)
-            if (!push(`${indent}- iframe:`)) return
+            if (!push(`${indent}- iframe:`, el)) return
             walk(innerDoc.body.childNodes, childDepth + 1, coveredText)
           } else if (scopedRoot && !innerDoc && visible) {
-            truncated = true
+            markTruncated(el)
           }
         } catch {
-          if (scopedRoot && visible) truncated = true
+          if (scopedRoot && visible) markTruncated(el)
         }
         continue
       }
@@ -1038,7 +1101,9 @@ export function collectSnapshot(
         Boolean(locator.ancestor) ||
         Boolean(locator.context) ||
         stableAttributePresent
-      if (!hasIdentitySignal) return false
+      // A dropdown's name leaves out its option text, so a bare unlabeled one carries no signal;
+      // the still-mounted node its ref was issued for is that dropdown all the same.
+      if (!hasIdentitySignal) return connected && locator.tag === 'SELECT'
       if (locator.ancestor && ancestorSignature(candidate) !== locator.ancestor) return false
       // Full row text is useful to disambiguate a detached replacement and a
       // generic recycled action button. It is intentionally not a hard check
@@ -1253,6 +1318,7 @@ export function collectSnapshot(
     outline: lines.join('\n'),
     ...(scopedRoot ? { scoped: true } : {}),
     truncated,
+    ...(truncated && omittedFromY !== undefined ? { omittedFromY } : {}),
     scrollY: Math.round(window.scrollY),
     pageHeight: Math.round(document.documentElement.scrollHeight),
     viewportWidth: window.innerWidth,

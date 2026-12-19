@@ -188,6 +188,15 @@ export interface AgentTab {
   allowNextUnload?: boolean
 }
 
+/**
+ * Whether a tab view's page is gone. Electron drops a view's contents while tearing it down,
+ * before the 'destroyed' handler unlists the tab, so a missing contents counts as closed.
+ */
+function isViewClosed(view: WebContentsView): boolean {
+  const contents: WebContents | undefined = view.webContents
+  return !contents || contents.isDestroyed()
+}
+
 interface PendingMediaPermission {
   request: BrowserMediaPermissionRequest
   documentUrl: string
@@ -1600,7 +1609,7 @@ function tabUrl(tab: AgentTab): string {
 }
 
 function browserSessionSnapshot(): BrowserSessionSnapshot {
-  const liveTabs = tabs.filter((tab) => !tab.view.webContents.isDestroyed())
+  const liveTabs = tabs.filter((tab) => !isViewClosed(tab.view))
   const activeIndex = liveTabs.findIndex((tab) => tab.id === currentScope.activeTabId)
   const downloads = (browserDownloadsByScope.get(getBrowserScopeId()) ?? [])
     .filter(isFinishedBrowserDownload)
@@ -1860,7 +1869,7 @@ export async function respondToMediaPermission(requestId: string, allowed: boole
   const osAllowed = await ensureOsMediaAccess(pending.request.devices)
   if (
     tab.pendingMediaPermission !== pending ||
-    tab.view.webContents.isDestroyed() ||
+    isViewClosed(tab.view) ||
     mediaOrigin(contents.getURL()) !== pending.request.origin ||
     contents.getURL() !== pending.documentUrl ||
     tab.id !== currentScope.activeTabId ||
@@ -2245,7 +2254,7 @@ function noteViewShown(view: WebContentsView): void {
 
 function applyPendingUserFocus(view: WebContentsView): void {
   const tab = activeTab()
-  if (!tab?.pendingUserFocus || tab.view !== view || view.webContents.isDestroyed()) return
+  if (!tab?.pendingUserFocus || tab.view !== view || isViewClosed(view)) return
   // A renderer modal can hide the view while the panel keeps its bounds.
   if (!view.getVisible() || !isPanelVisible()) return
   if (getBrowserScopeId() !== getActiveBrowserScopeId()) return
@@ -2294,7 +2303,7 @@ function answerPageDialog(tab: AgentTab, accept: boolean): void {
   const dialog = tab.pageDialog
   if (!dialog) return
   tab.pageDialog = undefined
-  if (!tab.view.webContents.isDestroyed()) events?.onPageStateChanged(tab.view.webContents)
+  if (!isViewClosed(tab.view)) events?.onPageStateChanged(tab.view.webContents)
   dialog.respond(accept)
 }
 
@@ -2311,7 +2320,7 @@ function invalidatePageDialog(tab: AgentTab): void {
   tab.pendingLeave = undefined
   tab.allowNextUnload = false
   tab.pageDialog = undefined
-  if (hadPageDialog && !tab.view.webContents.isDestroyed()) {
+  if (hadPageDialog && !isViewClosed(tab.view)) {
     events?.onPageStateChanged(tab.view.webContents)
   }
 }
@@ -2407,7 +2416,7 @@ function publishPageIssue(tab: AgentTab, focusRecovery = false): void {
   const pageHadFocus =
     !currentScope.browserChromeFocused &&
     (currentScope.focusedBrowserTabId === tab.id ||
-      (!tab.view.webContents.isDestroyed() && tab.view.webContents.isFocused()))
+      (!isViewClosed(tab.view) && tab.view.webContents.isFocused()))
   if (
     focusRecovery &&
     pageHadFocus &&
@@ -2687,7 +2696,7 @@ function openFindForTab(tab: AgentTab): void {
 function stopFindOnTab(tabId: string | null): void {
   if (tabId === null) return
   const tab = tabs.find((entry) => entry.id === tabId)
-  if (tab && !tab.view.webContents.isDestroyed()) {
+  if (tab && !isViewClosed(tab.view)) {
     tab.view.webContents.stopFindInPage('clearSelection')
   }
   if (currentScope.findingTabId === tabId) {
@@ -2881,7 +2890,7 @@ function createTabView(url?: string, popup?: AdoptedPopup): WebContentsView {
     view.setBounds({ x: 0, y: 0, width: Math.max(1, width), height: Math.max(1, height) })
     return initializeTabView(view, scopeId, appSession?.origin)
   } catch (error) {
-    if (!view.webContents.isDestroyed()) view.webContents.close()
+    if (!isViewClosed(view)) view.webContents.close()
     throw error
   }
 }
@@ -3033,10 +3042,7 @@ function initializeTabView(
             const win = panelWindow()
             if (current?.id === currentScope.activeTabId || !win || win.isDestroyed()) return
             if (contents.isDestroyed() || !contents.isFocused()) return
-            if (
-              returnTo?.id === currentScope.activeTabId &&
-              !returnTo.view.webContents.isDestroyed()
-            ) {
+            if (returnTo?.id === currentScope.activeTabId && !isViewClosed(returnTo.view)) {
               returnTo.view.webContents.focus()
             } else {
               win.webContents.focus()
@@ -3388,7 +3394,7 @@ function initializeTabView(
 
 /** True while any tab exists. */
 export function hasSession(): boolean {
-  return tabs.some((tab) => !tab.view.webContents.isDestroyed())
+  return tabs.some((tab) => !isViewClosed(tab.view))
 }
 
 /**
@@ -3435,7 +3441,7 @@ function applyAutomationTabPolicy(): void {
   }
   currentScope.agentDrivenTabId = driven?.id ?? null
   for (const tab of tabs) {
-    if (tab.view.webContents.isDestroyed()) continue
+    if (isViewClosed(tab.view)) continue
     const exempt = currentScope.automationActive && tab.id === currentScope.automationTabId
     tab.view.webContents.setBackgroundThrottling(!exempt)
   }
@@ -3458,7 +3464,7 @@ function browserBackgroundColor(): string {
 function updateTabBackgrounds(): void {
   const color = browserBackgroundColor()
   for (const tab of tabs) {
-    if (!tab.view.webContents.isDestroyed()) {
+    if (!isViewClosed(tab.view)) {
       tab.view.setBackgroundColor(color)
     }
   }
@@ -3476,7 +3482,7 @@ function setBrowserTheme(theme: BrowserTheme): void {
     withBrowserScope(scopeId, () => {
       updateTabBackgrounds()
       for (const tab of tabs) {
-        if (!tab.view.webContents.isDestroyed()) {
+        if (!isViewClosed(tab.view)) {
           events?.onTabThemeChanged(tab.view.webContents, theme)
         }
       }
@@ -3614,7 +3620,7 @@ function closeTabAfterFailedRestore(tab: AgentTab): void {
     })
   }
   try {
-    if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close()
+    if (!isViewClosed(tab.view)) tab.view.webContents.close()
   } catch (error) {
     logger.warn('Could not close browser tab after browser restore failed', {
       error: getErrorMessage(error),
@@ -3627,7 +3633,7 @@ function isPendingTabRestoreLive(pending: PendingTabRestore): boolean {
   const state = browserScopeStates.get(resolveBrowserScopeId(pending.tab.scopeId))
   return Boolean(
     state?.tabs.includes(pending.tab) &&
-      !pending.tab.view.webContents.isDestroyed() &&
+      !isViewClosed(pending.tab.view) &&
       pending.tab.pendingRestoreUrl === pending.url
   )
 }
@@ -3926,7 +3932,7 @@ export function navigationTarget(contents: WebContents): WebContents {
   let current = contents
   for (let count = 0; count < 20; count++) {
     const target = routedNavigations.get(current)
-    if (!target || target.view.webContents.isDestroyed()) return current
+    if (!target || isViewClosed(target.view)) return current
     current = target.view.webContents
   }
   throw new SessionError('Too many browser session redirects.')
@@ -4305,7 +4311,7 @@ function focusedTabForShortcut(ownerWindow?: BrowserWindow | null): AgentTab | n
   return (
     tabs.find(
       (tab) =>
-        !tab.view.webContents.isDestroyed() &&
+        !isViewClosed(tab.view) &&
         (tab.id === currentScope.focusedBrowserTabId || tab.view.webContents.isFocused())
     ) ?? null
   )
@@ -4394,11 +4400,7 @@ export function setPanelFocused(
       // The renderer reports losing focus when the user clicks into the native
       // page too; that page's own focus claim must survive the report.
       const claimed = tabs.find((tab) => tab.id === currentScope.focusedBrowserTabId)
-      if (
-        claimed &&
-        !claimed.view.webContents.isDestroyed() &&
-        claimed.view.webContents.isFocused()
-      ) {
+      if (claimed && !isViewClosed(claimed.view) && claimed.view.webContents.isFocused()) {
         return
       }
       clearFocusedBrowserTab()
@@ -4445,7 +4447,7 @@ function closeLiveTabs(): void {
     discardPendingTabRestore(tab)
     revokeTabMediaPermissions(tab, false)
     detachIfAttached(tab.view)
-    if (!tab.view.webContents.isDestroyed()) {
+    if (!isViewClosed(tab.view)) {
       tab.view.webContents.close()
     }
   }
@@ -4595,7 +4597,7 @@ export async function clearAgentData(kinds: readonly BrowserDataKind[]): Promise
 
 export function listTabs(): BrowserTabState[] {
   return tabs
-    .filter((tab) => !tab.view.webContents.isDestroyed())
+    .filter((tab) => !isViewClosed(tab.view))
     .map((tab) => {
       const issue = tab.pageIssue
       const contents = tab.view.webContents
@@ -4651,13 +4653,13 @@ export function peekTabsState(): BrowserTabsState {
 
 export function activeTab(): AgentTab | null {
   const tab = tabs.find((entry) => entry.id === currentScope.activeTabId) ?? null
-  if (!tab || tab.view.webContents.isDestroyed()) return null
+  if (!tab || isViewClosed(tab.view)) return null
   return tab
 }
 
 export function automationTab(): AgentTab | null {
   const tab = tabs.find((entry) => entry.id === currentScope.automationTabId) ?? null
-  if (!tab || tab.view.webContents.isDestroyed()) return null
+  if (!tab || isViewClosed(tab.view)) return null
   return tab
 }
 
