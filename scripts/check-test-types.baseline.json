@@ -109,9 +109,6 @@
   "apps/sim/app/api/files/delete/route.test.ts": {
     "TS2554": 1
   },
-  "apps/sim/app/api/files/export/[id]/route.test.ts": {
-    "TS2345": 3
-  },
   "apps/sim/app/api/files/serve/[...path]/route.test.ts": {
     "TS2345": 2
   },
