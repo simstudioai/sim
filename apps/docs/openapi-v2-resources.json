@@ -30624,6 +30624,15 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "reason": {
+                    "description": "Why no connected source was searched: the caller has none here that the organization approved for Search. Connect one at `connectUrl`, then search again.",
+                    "type": "string",
+                    "const": "no_connected_sources"
+                  },
+                  "connectUrl": {
+                    "description": "With `reason`, the page where the caller connects their sources.",
+                    "type": "string"
                   }
                 },
                 "required": ["status"],

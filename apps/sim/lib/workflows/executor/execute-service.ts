@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId, isValidUuid } from '@sim/utils/id'
 import type { BlockState } from '@sim/workflow-types/workflow'
+import type { V2WorkflowRunNotice } from '@/lib/api/contracts/v2/workflows'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { logFailureOnce } from '@/lib/core/errors/failure-log'
@@ -33,6 +34,7 @@ import {
   releaseExecutionIdClaim,
 } from '@/lib/workflows/executor/execution-id-claim'
 import { handlePostExecutionPauseState } from '@/lib/workflows/executor/pause-persistence'
+import { collectRunNotices } from '@/lib/workflows/executor/run-notices'
 import { type RunPause, runPauseOf } from '@/lib/workflows/executor/run-pause'
 import {
   loadDeployedWorkflowState,
@@ -205,6 +207,8 @@ export interface ExecuteWorkflowServiceRun {
   sideEffects?: SideEffectsSummary
   /** A dry run's overrides, which a rerun of it passes again; absent otherwise. */
   overrides?: RunOverrides
+  /** What the run met that its status and output do not show, once each; see {@link collectRunNotices}. */
+  notices?: V2WorkflowRunNotice[]
 }
 
 /** A run's result before the applied timeout is stamped onto it. */
@@ -865,6 +869,7 @@ export async function executeWorkflowService(
               compactionContext
             ),
             error: { message: timeoutErrorMessage, code: 'TIMEOUT' },
+            notices: collectRunNotices(result.logs),
             resolvedSecretTraceProvenance: result.executionState?.resolvedSecretTraceProvenance,
             hasResponseBlock: false,
             startedAt: result.metadata?.startTime,
@@ -919,6 +924,7 @@ export async function executeWorkflowService(
           ),
           error: runError,
           rerunFromBlockId: rerunStartOf(runError, workflowBlocks),
+          notices: collectRunNotices(result.logs),
           resolvedSecretTraceProvenance: result.executionState?.resolvedSecretTraceProvenance,
           hasResponseBlock: workflowHasResponseBlock(result),
           startedAt: result.metadata?.startTime,
@@ -987,6 +993,7 @@ export async function executeWorkflowService(
           blockOutputs: compactErrorBlockOutputs,
           error: thrownError,
           rerunFromBlockId: rerunStartOf(thrownError, workflowBlocks),
+          notices: collectRunNotices(executionResult?.logs),
           resolvedSecretTraceProvenance:
             executionResult?.executionState?.resolvedSecretTraceProvenance,
           hasResponseBlock: false,

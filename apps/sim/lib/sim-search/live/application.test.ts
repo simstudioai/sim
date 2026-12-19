@@ -31,7 +31,17 @@ const mocks = vi.hoisted(() => ({
   requiresEveryTerm: vi.fn(),
   preview: vi.fn(),
   recordSearchActivity: vi.fn(async () => {}),
+  /** Replaces the search of Sim's own sources when set; the real one runs otherwise. */
+  firstPartySearch: { value: null as null | (() => Promise<unknown>) },
 }))
+vi.mock('@/lib/sim-search/live/first-party', async (original) => {
+  const actual = await original<typeof import('@/lib/sim-search/live/first-party')>()
+  return {
+    ...actual,
+    searchFirstParty: (...args: Parameters<typeof actual.searchFirstParty>) =>
+      mocks.firstPartySearch.value?.() ?? actual.searchFirstParty(...args),
+  }
+})
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 vi.mock('@/lib/organizations/member-activity/record', () => ({
   recordSearchActivity: mocks.recordSearchActivity,
@@ -947,6 +957,121 @@ describe('authorized live retrieval', () => {
     expect(result.live?.guidance).toMatch(
       /^Nothing was searched: you have no connected sources here\. Connect your accounts at \S*\/workspace\/workspace\/integrations,/
     )
+  })
+  describe('a caller with no connected source', () => {
+    const summaries = () =>
+      diagnosticsLogger.info.mock.calls
+        .filter(([message]) => message === 'Knowledge search completed')
+        .map(([, fields]) => fields)
+
+    it('says why nothing was searched and where to connect, and logs it as nothing searched', async () => {
+      mocks.accounts.mockResolvedValue([])
+      diagnosticsLogger.info.mockClear()
+      const result = await searchLiveKnowledge.execute({ principal, input })
+      expect(result.retrieval).toEqual({
+        status: 'partial',
+        timedOutLegs: [],
+        reason: 'no_connected_sources',
+        connectUrl: expect.stringMatching(/\/workspace\/workspace\/integrations$/),
+      })
+      expect(summaries()).toEqual([
+        expect.objectContaining({ outcome: 'nothing_searched', searchedAccountCount: 0 }),
+      ])
+    })
+
+    it('says so for native queries too, which name sources it has none of', async () => {
+      mocks.accounts.mockResolvedValue([])
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          query: '',
+          nativeQueries: [{ provider: 'slack' as const, query: 'launch' }],
+        },
+      })
+      expect(result.retrieval.reason).toBe('no_connected_sources')
+    })
+
+    it('gives the reason but does not log nothing searched when Sim’s own sources were searched', async () => {
+      mocks.accounts.mockResolvedValue([])
+      mocks.firstPartySearch.value = async () => ({
+        searched: ['sim_meetings'],
+        documents: [],
+        guidance: [],
+        failed: [],
+      })
+      diagnosticsLogger.info.mockClear()
+      try {
+        const result = await searchLiveKnowledge.execute({ principal, input })
+        expect(result.retrieval).toMatchObject({
+          reason: 'no_connected_sources',
+          connectUrl: expect.stringMatching(/\/integrations$/),
+        })
+        expect(summaries()).toEqual([expect.objectContaining({ outcome: 'partial' })])
+      } finally {
+        mocks.firstPartySearch.value = null
+      }
+    })
+
+    it('gives no reason when Sim’s own sources answered, since connecting would not change the answer', async () => {
+      mocks.accounts.mockResolvedValue([])
+      mocks.firstPartySearch.value = async () => ({
+        searched: ['sim_meetings'],
+        documents: [
+          { source: 'sim_meetings' as const, document: { ...document, id: 'meeting-1' } },
+        ],
+        guidance: [],
+        failed: [],
+      })
+      try {
+        const result = await searchLiveKnowledge.execute({ principal, input })
+        expect(result.retrieval.reason).toBeUndefined()
+        expect(result.retrieval.connectUrl).toBeUndefined()
+      } finally {
+        mocks.firstPartySearch.value = null
+      }
+    })
+
+    it('still gives the reason when Sim’s own matches were all filtered out', async () => {
+      mocks.accounts.mockResolvedValue([])
+      mocks.firstPartySearch.value = async () => ({
+        searched: ['sim_meetings'],
+        documents: [
+          { source: 'sim_meetings' as const, document: { ...document, id: 'meeting-1' } },
+        ],
+        guidance: [],
+        failed: [],
+      })
+      try {
+        const result = await searchLiveKnowledge.execute({
+          principal,
+          input: { ...input, filters: { documentIds: ['some-other-document'] } },
+        })
+        expect(result.retrieval.reason).toBe('no_connected_sources')
+      } finally {
+        mocks.firstPartySearch.value = null
+      }
+    })
+
+    it('gives no reason for a search of one of Sim’s own sources, which no account serves', async () => {
+      mocks.accounts.mockResolvedValue([])
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, filters: { source: 'sim_meetings' } },
+      })
+      expect(result.retrieval.reason).toBeUndefined()
+    })
+
+    it('gives no reason when the caller has another source, only not the one filtered to', async () => {
+      mocks.accounts.mockResolvedValue([account])
+      diagnosticsLogger.info.mockClear()
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, filters: { source: 'slack' } },
+      })
+      expect(result.retrieval).toEqual({ status: 'partial', timedOutLegs: [] })
+      expect(summaries()).toEqual([expect.objectContaining({ outcome: 'partial' })])
+    })
   })
   describe('result previews', () => {
     const excerpts = ['a', 'b', 'c', 'd'].map((id) => ({

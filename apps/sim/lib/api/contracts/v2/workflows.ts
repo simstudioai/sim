@@ -2172,6 +2172,27 @@ export const v2RunOverridesSchema = z
       "A dry run's overrides as a rerun passes them again, never a mock output: each entry `<blockId>` for a block of this workflow, or `<workflowId>.<blockId>` for a block of a workflow it called.",
   })
 
+const v2WorkflowRunNoticeSchema = z
+  .object({
+    code: z
+      .enum(['organization_search_not_connected'])
+      .describe(
+        '`organization_search_not_connected`: an Organization Search had no connected source to search, because the person running the workflow has none the organization approved for Search.'
+      ),
+    message: z.string().describe('What happened and what to do about it.'),
+    connectUrl: z
+      .string()
+      .optional()
+      .describe('The page where the person running the workflow connects their sources.'),
+  })
+  .meta({
+    id: 'WorkflowRunNotice',
+    title: 'Workflow run notice',
+    description:
+      'Something a run met that its status and output do not show, reported once per run however often it happened.',
+  })
+export type V2WorkflowRunNotice = z.output<typeof v2WorkflowRunNoticeSchema>
+
 /**
  * The run result resource. In-band run failures are `status: 'failed'`
  * with a structured `error` — never an HTTP error: **a `runId` means 200/202 +
@@ -2226,6 +2247,12 @@ export const v2ExecuteWorkflowDataSchema = z
     overrides: v2RunOverridesSchema
       .optional()
       .describe("A dry run's overrides (`run.dry`); absent for any other run."),
+    notices: z
+      .array(v2WorkflowRunNoticeSchema)
+      .optional()
+      .describe(
+        'Things the run met that its status and output do not show, such as a search with no connected source to search, from this workflow’s own blocks (not workflows it calls); absent when none. A completed run with a notice may have an empty or incomplete output: act on the notice before running again.'
+      ),
   })
   .meta({
     id: 'WorkflowRunResult',
@@ -2317,7 +2344,7 @@ const v2ResumeWorkflowQueuedSchema = v2ExecuteWorkflowQueuedSchema
   })
 
 export const v2ResumeWorkflowDataSchema = v2ExecuteWorkflowDataSchema
-  .omit({ executionTimeoutSeconds: true, sideEffects: true, overrides: true })
+  .omit({ executionTimeoutSeconds: true, sideEffects: true, overrides: true, notices: true })
   .extend({
     error: v2ExecutionErrorSchema
       .omit({ rerunFromBlockId: true })
@@ -2590,6 +2617,12 @@ export const v2WorkflowRunStatusSchema = z
       .nullable()
       .describe(
         'Structured execution failure, or null when none occurred. The failing block is read from the run trace, so `blockId`/`blockName`/`blockType` are absent, and a block-level failure reports `EXECUTION_FAILED`, when the trace is unavailable or hidden by organization permission groups.'
+      ),
+    notices: z
+      .array(v2WorkflowRunNoticeSchema)
+      .optional()
+      .describe(
+        'As on the run result: things the run met that its status and output do not show. Read only when the run’s output is loaded (`includeOutput=true` or `selectedOutputs` on a finished run, or a failed run); absent otherwise, when none, or when execution data is hidden by organization permission groups.'
       ),
     /** Populated only with `includeOutput=true` on completed runs. */
     output: z

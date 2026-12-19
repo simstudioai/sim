@@ -7642,6 +7642,12 @@ type ExecuteWorkflowResponseRef2 = {
 }
 
 type ExecuteWorkflowResponseRef3 = {
+  code: 'organization_search_not_connected'
+  message: string
+  connectUrl?: string
+}
+
+type ExecuteWorkflowResponseRef4 = {
   runId: string
   workflowId: string
   status: 'completed' | 'failed' | 'paused' | 'cancelled'
@@ -7662,9 +7668,10 @@ type ExecuteWorkflowResponseRef3 = {
   } | null
   sideEffects?: ExecuteWorkflowResponseRef1
   overrides?: ExecuteWorkflowResponseRef2
+  notices?: Array<ExecuteWorkflowResponseRef3>
 }
 
-type ExecuteWorkflowResponseRef4 = {
+type ExecuteWorkflowResponseRef5 = {
   runId: string
   statusUrl: string
   executionTimeoutSeconds: number | null
@@ -7672,10 +7679,10 @@ type ExecuteWorkflowResponseRef4 = {
 
 export type ExecuteWorkflowResponse =
   | {
-      data: ExecuteWorkflowResponseRef3
+      data: ExecuteWorkflowResponseRef4
     }
   | {
-      data: ExecuteWorkflowResponseRef4
+      data: ExecuteWorkflowResponseRef5
     }
 
 /** `GET /api/v2/knowledge/[knowledgeBaseId]/export` */
@@ -11070,6 +11077,12 @@ type GetWorkflowRunResponseRef2 = {
 }
 
 type GetWorkflowRunResponseRef3 = {
+  code: 'organization_search_not_connected'
+  message: string
+  connectUrl?: string
+}
+
+type GetWorkflowRunResponseRef4 = {
   id: string
   name: string
   size: number
@@ -11078,7 +11091,7 @@ type GetWorkflowRunResponseRef3 = {
   base64: string | null
 }
 
-type GetWorkflowRunResponseRef4 = {
+type GetWorkflowRunResponseRef5 = {
   allow: Array<string>
   mocks: Array<string>
   mocksFrom?: {
@@ -11087,7 +11100,7 @@ type GetWorkflowRunResponseRef4 = {
   }
 }
 
-type GetWorkflowRunResponseRef5 = {
+type GetWorkflowRunResponseRef6 = {
   runId: string
   workflowId: string
   status:
@@ -11120,14 +11133,15 @@ type GetWorkflowRunResponseRef5 = {
     total: number
   } | null
   error: GetWorkflowRunResponseRef2 | null
+  notices?: Array<GetWorkflowRunResponseRef3>
   output: unknown | null
   blockOutputs: Record<string, unknown> | null
-  files: Array<GetWorkflowRunResponseRef3> | null
-  overrides: GetWorkflowRunResponseRef4 | null
+  files: Array<GetWorkflowRunResponseRef4> | null
+  overrides: GetWorkflowRunResponseRef5 | null
 }
 
 export type GetWorkflowRunResponse = {
-  data: GetWorkflowRunResponseRef5
+  data: GetWorkflowRunResponseRef6
 }
 
 /** `GET /api/v2/workflows/[workflowId]/source` */
@@ -20239,6 +20253,8 @@ export type SearchOrganizationResponse = {
     retrieval: {
       status: 'complete' | 'partial'
       timedOutLegs?: Array<string>
+      reason?: 'no_connected_sources'
+      connectUrl?: string
     }
     live?: {
       notes?: Record<string, string>
