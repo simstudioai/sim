@@ -3,9 +3,6 @@ import { generateShortId } from '@sim/utils/id'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 
-/** Sim's interface has no language setting, so the language of the app is English for everyone. */
-const APP_LANGUAGE = 'English'
-
 /** Far longer than any page of notes someone types. */
 const CONTEXT_MAX_CHARS = 40_000
 
@@ -40,7 +37,7 @@ export interface SummaryInput {
 }
 
 const CONTENT = `What to write:
-- Write in ${APP_LANGUAGE}, whatever language was spoken. Keep names, product names and quoted words as they are.
+- Write in the language most of the meeting was spoken in. Keep names, product names and quoted words as they are.
 - title: what the meeting was about, as its owner would name it to find it again: 3 to 8 words, in sentence case, with the names that tell it apart from other meetings. No date, no quotes, and not "Meeting about". Keep the given title when it already says this.
 - gist: one sentence of at most 200 characters with what the meeting was about and its main outcome.
 - topics: what was discussed, in order, each with a short heading and the points that matter: decisions, reasons, numbers, disagreements and open questions. Use details under a point only when they add something. Leave out greetings, small talk and anything said only to test the call. A short meeting may have one topic.
