@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
+import { z } from 'zod'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
-import { serializeZodIssues } from '@/lib/api/server/validation'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
 import {
   ORGANIZATION_TOOL_CATALOG,
@@ -39,6 +39,17 @@ function failureResponse(toolId: string, error: unknown): Response {
 }
 
 /**
+ * Names every invalid field of a refused call by its path, such as `nativeQueries[0].provider`, so
+ * the model that wrote the call can correct all of them at once.
+ */
+function validationMessage(error: z.ZodError): string {
+  const problems = error.issues.map(({ path, message }) =>
+    path.length ? `${z.core.toDotPath(path)}: ${message}` : message
+  )
+  return `Validation error: ${problems.join('; ')}`
+}
+
+/**
  * Runs an Organization Search block tool as the workflow run's person, through the same
  * `ORGANIZATION_TOOLS` execution as the Search MCP tool of the same name. A run without a person,
  * or in an organization without Search, fails before any read.
@@ -62,11 +73,7 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     const raw = isPlainRecord(request.input) ? request.input : {}
     const { [RESOLVED_SECRET_PROVENANCE_FIELD]: _provenance, ...fields } = raw
     const call = ORGANIZATION_TOOLS[name].prepare(fields)
-    if (call.error)
-      return Response.json(
-        { error: 'Validation error', details: serializeZodIssues(call.error) },
-        { status: 400 }
-      )
+    if (call.error) return Response.json({ error: validationMessage(call.error) }, { status: 400 })
     const { input } = call
     // Every argument a run's secret could fill is projected out of what the tool returns.
     const modelInput = isPlainRecord(input)
