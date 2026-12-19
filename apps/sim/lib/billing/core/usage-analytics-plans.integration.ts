@@ -63,9 +63,10 @@ async function seedLedger() {
     RETURNING 1)
     SELECT pg_current_xact_id()::text AS seeded FROM inserted LIMIT 1`)
   await awaitSnapshotsAfter(seeded)
-  // A plain VACUUM skips marking a page another process has pinned at that moment (the background
-  // writer flushing the seed, say); FREEZE must freeze every row, so it waits for each page instead.
-  await db.execute(sql`VACUUM (FREEZE, ANALYZE) ${usageLog}`)
+  // A plain VACUUM leaves two kinds of page unmarked: one another process has pinned at that moment
+  // (FREEZE waits for it instead), and one still holding rows earlier files deleted, because with
+  // under 2% of pages affected it skips index cleanup (INDEX_CLEANUP ON forces it).
+  await db.execute(sql`VACUUM (FREEZE, INDEX_CLEANUP ON, ANALYZE) ${usageLog}`)
   const [pages] = await db.execute<{ relpages: number; relallvisible: number }>(sql`
     SELECT relpages, relallvisible FROM pg_class WHERE oid = ${getTableName(usageLog)}::regclass`)
   expect(pages.relallvisible, 'VACUUM left usage_log pages not all-visible').toBe(pages.relpages)
