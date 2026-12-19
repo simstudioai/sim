@@ -4,8 +4,13 @@ import {
   knowledgeAccessScopeMock,
   knowledgeAccessScopeMockFns,
 } from '@sim/testing/mocks/knowledge-access-scope.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { groupToken } from '@/lib/knowledge/access/tokens'
+import {
+  withSearchDiagnostics,
+  withSearchProviderDiagnostics,
+} from '@/lib/knowledge/search/diagnostics'
 import {
   createAdminGitLabSession,
   listAdminGitLabAccounts,
@@ -68,7 +73,8 @@ const client = { json: vi.fn(), text: vi.fn(), bytes: vi.fn() }
 const session = (
   config: Record<string, unknown> = source.config,
   emptyRetryUntil?: number,
-  signal = AbortSignal.timeout(5000)
+  signal = AbortSignal.timeout(5000),
+  emptyRetryWhile?: AbortSignal
 ) =>
   createAdminGitLabSession({
     owner: { organizationId: 'org' },
@@ -78,7 +84,20 @@ const session = (
     client,
     signal,
     emptyRetryUntil,
+    emptyRetryWhile,
   })
+/** The fixed event counts a GitLab search reports on its provider summary. */
+const signalsOf = async <T>(run: () => Promise<T>) => {
+  const diagnostics = getMockLogger('KnowledgeSearchDiagnostics')
+  diagnostics.info.mockClear()
+  const result = await withSearchDiagnostics({ surface: 'copilot' }, () =>
+    withSearchProviderDiagnostics({ provider: 'gitlab' }, run)
+  )
+  const summary = diagnostics.info.mock.calls.find(
+    ([message]) => message === 'Live search provider completed'
+  )?.[1] as { signals?: Record<string, number> } | undefined
+  return { result, signals: summary?.signals ?? {} }
+}
 const file = { id: 'src/a.ts', container: '42', kind: 'code', revision: 'main' }
 
 beforeEach(() => {
@@ -158,10 +177,40 @@ describe('administrator-managed live GitLab authorization', () => {
         scopes: [],
         native: { provider: 'gitlab', query: 'secret', project: 'other/private', kind: 'code' },
       })
-    ).toEqual({ documents: [] })
+    ).toEqual({
+      documents: [],
+      message: expect.stringContaining('No GitLab group or project searched here'),
+    })
     expect(await current.verify({ ...file, container: '99' })).toBe(false)
     expect(mocks.search).not.toHaveBeenCalled()
     expect(mocks.acl).not.toHaveBeenCalled()
+  })
+  it.each(['TEAM/Repo', 'https://gitlab.example.com:8443/team/repo/-/issues', '42'])(
+    'searches the configured project when a native query names it as %s',
+    async (named) => {
+      mocks.search.mockResolvedValue({ documents: [{ ...file }] })
+      const page = await (await session()).search({
+        query: 'secret',
+        limit: 10,
+        scopes: [],
+        native: { provider: 'gitlab', query: 'secret', project: named, kind: 'code' },
+      })
+      expect(page.documents).toHaveLength(1)
+      expect(mocks.search.mock.calls[0]?.[1].native.project).toBe('42')
+    }
+  )
+  it('says it does not search a collection the source does not serve', async () => {
+    const page = await (await session({ ...source.config, contentTypes: 'wiki' })).search({
+      query: 'secret',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'secret', kind: 'merge_requests' },
+    })
+    expect(page).toEqual({
+      documents: [],
+      message: expect.stringContaining('does not search merge requests'),
+    })
+    expect(mocks.search).not.toHaveBeenCalled()
   })
   it('gets current confidential issue and author metadata before invoking the canonical ACL evaluator', async () => {
     const current = await session()
@@ -455,6 +504,64 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     (await session(groupConfig)).search({ query: 'atlas', limit: 10, scopes: [] })
   const kindOf = (input: unknown) => (input as { native: { kind: string } }).native.kind
   const hit = (kind: string) => ({ documents: [{ id: `${kind}-1`, container: '42', kind }] })
+  describe('a search naming a project', () => {
+    const named = async (project: string, config: Record<string, unknown> = groupConfig) =>
+      signalsOf(async () =>
+        (await session(config)).search({
+          query: 'atlas',
+          limit: 10,
+          scopes: [],
+          native: { provider: 'gitlab', query: 'atlas', project, kind: 'issues' },
+        })
+      )
+    it.each([
+      'team/repo',
+      'Team/REPO',
+      'https://gitlab.example.com:8443/team/repo',
+      'https://GITLAB.example.com:8443/Team/Repo/-/issues/3',
+    ])('searches the group’s project it names as %s', async (project) => {
+      mocks.search.mockResolvedValue(hit('issues'))
+      const { result, signals } = await named(project)
+      expect(result.documents).toHaveLength(1)
+      expect(mocks.search.mock.calls[0]?.[1].native.project).toBe('42')
+      expect(signals).toMatchObject({ 'gitlab.project_scoped': 1, 'gitlab.kind.issues': 1 })
+    })
+    it.each([
+      ['a project the group does not hold', 'team/other'],
+      ['a URL on another host', 'https://gitlab.other.example/team/repo'],
+    ])('says why it found nothing for %s, searching nothing', async (_case, project) => {
+      const { result, signals } = await named(project)
+      expect(result).toEqual({
+        documents: [],
+        message: expect.stringContaining('No GitLab group or project searched here'),
+      })
+      expect(mocks.search).not.toHaveBeenCalled()
+      expect(signals).toMatchObject({ 'gitlab.skipped_project_not_covered': 1 })
+    })
+    it('answers a project the viewer is not granted as one the group does not hold', async () => {
+      mocks.grants.mockResolvedValue(new Set())
+      const denied = await named('team/repo')
+      const absent = await named('team/other')
+      expect(denied.result).toEqual(absent.result)
+      expect(mocks.search).not.toHaveBeenCalled()
+    })
+  })
+  it('says it does not search a collection the group source does not serve', async () => {
+    const { result, signals } = await signalsOf(async () =>
+      (await session({ ...groupConfig, contentTypes: 'both' })).search({
+        query: 'atlas',
+        limit: 10,
+        scopes: [],
+        native: { provider: 'gitlab', query: 'atlas', kind: 'code' },
+      })
+    )
+    expect(result).toEqual({
+      documents: [],
+      message: expect.stringContaining('does not search code'),
+    })
+    expect(mocks.search).not.toHaveBeenCalled()
+    expect(signals).toMatchObject({ 'gitlab.skipped_kind_not_served': 1, 'gitlab.kind.code': 1 })
+  })
   it('searches every collection on the first page, even when the first one has results', async () => {
     mocks.search.mockImplementation(async (_client, input) => hit(kindOf(input)))
     const page = await groupSearch()
@@ -863,6 +970,119 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       const { relaxed } = await gitlab()
       await ask(question, groupConfig, Date.now() + left)
       expect(relaxed()).toHaveLength(searches)
+    })
+    describe('while other providers are searched', () => {
+      /** Asks with a second look allowed only while `others` is not aborted. */
+      const askWhile = async (others: AbortSignal) =>
+        (await session(groupConfig, Date.now() + 20_000, AbortSignal.timeout(5000), others)).search(
+          { query: question, limit: 10, scopes: [] }
+        )
+      /** The page a search makes without a second look: no time is left for one. */
+      const unretried = async () => {
+        await gitlab()
+        return ask(question, groupConfig, 0)
+      }
+      it('adds results holding most words while another provider is still searching, counting each step', async () => {
+        const { relaxed } = await gitlab()
+        const { result, signals } = await signalsOf(() => askWhile(new AbortController().signal))
+        expect(found(result)).toEqual(['issues:1', 'wiki:ops.md'])
+        expect(relaxed().sort()).toEqual(['issues', 'merge_requests', 'wiki_blobs'])
+        expect(signals).toMatchObject({
+          'gitlab.kind.default': 1,
+          'gitlab.rows_returned': 0,
+          'gitlab.rows_granted': 0,
+          'gitlab.rows_visible': 0,
+          'gitlab.any_term_ran': 1,
+          'gitlab.any_term_rows_returned': 4,
+          'gitlab.any_term_matches': 2,
+          'gitlab.rows_page': 2,
+        })
+      })
+      it('never looks again once every other provider has settled', async () => {
+        const nothing = await unretried()
+        const { relaxed } = await gitlab()
+        const others = new AbortController()
+        others.abort()
+        const { result, signals } = await signalsOf(() => askWhile(others.signal))
+        expect(result).toEqual(nothing)
+        expect(relaxed()).toEqual([])
+        expect(signals).toMatchObject({ 'gitlab.any_term_skipped_others_settled': 1 })
+      })
+      /** The request on which the other providers settle; it is never answered. */
+      const relaxedWiki = (_path: string, search?: string, scope?: string) =>
+        scope === 'wiki_blobs' && Boolean(search?.includes(' | '))
+      const stages: [string, typeof relaxedWiki][] = [
+        ['searching', relaxedWiki],
+        ['opening a project to check', (path) => path === '/api/v4/projects/42'],
+      ]
+      it.each(stages)(
+        'stops %s once every other provider has settled, returning the page as it was without waiting or asking more',
+        async (_stage, settles) => {
+          const nothing = await unretried()
+          await gitlab()
+          const answer = client.json.getMockImplementation()
+          const others = new AbortController()
+          let afterSettled = 0
+          client.json.mockImplementation(
+            async (path: string, options?: { query?: Record<string, string> }) => {
+              if (others.signal.aborted) afterSettled += 1
+              if (!settles(path, options?.query?.search, options?.query?.scope))
+                return answer?.(path, options)
+              others.abort()
+              // Never answered: only the other providers settling can end the wait.
+              return new Promise(() => {})
+            }
+          )
+          // No budget or deadline runs out during the test, so only `others` can stop the look.
+          const timeout = vi
+            .spyOn(AbortSignal, 'timeout')
+            .mockImplementation(() => new AbortController().signal)
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+          const warnings = getMockLogger('SimSearchGitLabSources').warn
+          warnings.mockClear()
+          try {
+            const { result, signals } = await signalsOf(() => askWhile(others.signal))
+            expect(others.signal.aborted).toBe(true)
+            expect(result).toEqual(nothing)
+            expect(afterSettled).toBe(0)
+            expect(warnings).not.toHaveBeenCalled()
+            expect(signals).toMatchObject({
+              'gitlab.any_term_ran': 1,
+              'gitlab.any_term_aborted': 1,
+            })
+          } finally {
+            vi.useRealTimers()
+            timeout.mockRestore()
+          }
+        }
+      )
+      it('opens no project to check once every other provider settled before the check began', async () => {
+        const nothing = await unretried()
+        await gitlab()
+        const answer = client.json.getMockImplementation()
+        const others = new AbortController()
+        let afterSettled = 0
+        client.json.mockImplementation(async (path: string, options?: unknown) => {
+          if (others.signal.aborted) afterSettled += 1
+          return answer?.(path, options)
+        })
+        // The others settle while the second collection to find matches checks grants, after the
+        // first has finished, so the first's matches reach the check with the look already stopped.
+        let lookups = 0
+        mocks.grants.mockImplementation(async () => {
+          lookups += 1
+          if (lookups === 2) {
+            await flushMacrotask()
+            others.abort()
+          }
+          return new Set(['project:42'])
+        })
+        const { result, signals } = await signalsOf(() => askWhile(others.signal))
+        expect(lookups).toBe(2)
+        expect(result).toEqual(nothing)
+        expect(afterSettled).toBe(0)
+        expect(signals).toMatchObject({ 'gitlab.any_term_aborted': 1 })
+      })
     })
     it('looks again only when the caller allows it', async () => {
       const { relaxed } = await gitlab()

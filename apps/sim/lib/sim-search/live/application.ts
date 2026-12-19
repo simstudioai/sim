@@ -545,6 +545,41 @@ function nothingSearchedGuidance(
     : `${searchedFirstParty ? 'Only Sim itself' : 'Nothing'} was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
 }
 
+/**
+ * For a search of several providers' accounts, listed once per account: a signal per provider that
+ * aborts once every account of the other providers has settled, and `settle`, called as each
+ * account does. An account's extra work waits on nothing while that signal is live, since the
+ * search waits on another provider's account anyway; two accounts of one provider never keep each
+ * other's signal live.
+ */
+function otherProvidersSearching(providers: readonly string[]) {
+  const pending = new Map<string, number>()
+  for (const provider of providers) pending.set(provider, (pending.get(provider) ?? 0) + 1)
+  let total = providers.length
+  const signals = new Map<string, AbortController>()
+  const abortSettled = () => {
+    for (const [provider, controller] of signals)
+      if (total === (pending.get(provider) ?? 0))
+        controller.abort(new DOMException('Every other provider has settled', 'AbortError'))
+  }
+  return {
+    signal(provider: string): AbortSignal {
+      let controller = signals.get(provider)
+      if (!controller) {
+        controller = new AbortController()
+        signals.set(provider, controller)
+        abortSettled()
+      }
+      return controller.signal
+    },
+    settle(provider: string) {
+      pending.set(provider, (pending.get(provider) ?? 0) - 1)
+      total -= 1
+      abortSettled()
+    },
+  }
+}
+
 const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.search,
   resolveContext: ({ input }: { input: LiveSearchInput }) => resolveKnowledgeOwnerContext(input),
@@ -918,8 +953,15 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       })
       return searched
     }
-    /** With one provider searched, a second look at an empty search keeps no other results waiting. */
+    /**
+     * With one provider searched, a second look at an empty search keeps no other results waiting.
+     * With several, it looks only while another provider is still searching, so it never lengthens
+     * the search.
+     */
     const soleProvider = new Set(selected.map(({ provider }) => provider)).size === 1
+    const othersSearching = soleProvider
+      ? undefined
+      : otherProvidersSearching(selected.map(({ provider }) => provider))
     /** One session per account serves each of its native queries, each reported on its own. */
     const searchAccount = async (account: LiveAccount): Promise<SearchedQuery[]> => {
       const natives = nativesFor(account)
@@ -992,7 +1034,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             policies,
             signal,
             pool,
-            emptyRetryUntil: soleProvider ? now + remaining : undefined,
+            emptyRetryUntil: now + remaining,
+            emptyRetryWhile: othersSearching?.signal(account.provider),
             searches: natives.length,
           })
           /** Opening reads the database, which takes no signal; a session that opens late is closed. */
@@ -1038,7 +1081,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         await Promise.all(
           selected.map((account, accountIndex) =>
             withSearchProviderDiagnostics({ provider: account.provider, accountIndex }, () =>
-              searchAccount(account)
+              searchAccount(account).finally(() => othersSearching?.settle(account.provider))
             )
           )
         )

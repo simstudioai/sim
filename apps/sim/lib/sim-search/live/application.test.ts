@@ -166,24 +166,63 @@ describe('authorized live retrieval', () => {
     mocks.requiresEveryTerm.mockReset().mockReturnValue(false)
     mocks.preview.mockReset().mockResolvedValue(undefined)
   })
-  it.each([
-    [['gitlab', 'gitlab'], true],
-    [['gitlab', 'google_drive'], false],
-  ])('lets an empty search of %j look again: %s', async (providers, allowed) => {
-    const accounts = providers.map((provider, index) => ({ ...account, id: `a${index}`, provider }))
-    mocks.accounts.mockResolvedValue(accounts)
-    mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
-      account: accounts.find((listed) => listed.id === id),
-      accessToken: 'token',
-      origin: 'https://gitlab.example.com',
-      ...(accounts.find((listed) => listed.id === id)?.provider === 'gitlab'
-        ? { adminSource: { id: 's1', config: {} } }
-        : {}),
-    }))
-    mocks.admin.mockClear()
-    await searchLiveKnowledge.execute({ principal, input })
-    expect(mocks.admin.mock.calls.map(([opened]) => opened.emptyRetryUntil !== undefined)).toEqual(
-      providers.filter((provider) => provider === 'gitlab').map(() => allowed)
+  describe('a second look at an empty GitLab search', () => {
+    const searchAccounts = (providers: string[]) => {
+      const accounts = providers.map((provider, index) => ({
+        ...account,
+        id: `a${index}`,
+        provider,
+      }))
+      mocks.accounts.mockResolvedValue(accounts)
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: accounts.find((listed) => listed.id === id),
+        accessToken: 'token',
+        origin: 'https://gitlab.example.com',
+        ...(accounts.find((listed) => listed.id === id)?.provider === 'gitlab'
+          ? { adminSource: { id: 's1', config: {} } }
+          : {}),
+      }))
+      mocks.admin.mockClear()
+    }
+    /** Whether each GitLab session's second look was bounded only by the deadline. */
+    const unbounded = () =>
+      mocks.admin.mock.calls.map(
+        ([opened]) => opened.emptyRetryUntil !== undefined && opened.emptyRetryWhile === undefined
+      )
+    it('is bounded only by the deadline when GitLab is the only provider searched', async () => {
+      searchAccounts(['gitlab', 'gitlab'])
+      await searchLiveKnowledge.execute({ principal, input })
+      expect(unbounded()).toEqual([true, true])
+    })
+    it.each([[['gitlab', 'google_drive']], [['gitlab', 'gitlab', 'google_drive']]])(
+      'in a search of %j, may run while another provider searches and stops once all have settled',
+      async (providers) => {
+        searchAccounts(providers)
+        const drive = createDeferred<{ documents: (typeof document)[] }>()
+        mocks.search.mockReturnValue(drive.promise)
+        const looks: boolean[] = []
+        mocks.admin.mockImplementation(
+          async ({ emptyRetryWhile }: { emptyRetryWhile: AbortSignal }) => ({
+            search: async () => {
+              looks.push(emptyRetryWhile.aborted)
+              drive.resolve({ documents: [document] })
+              // Settles only once the signal aborts: a GitLab account the other keeps waiting never does.
+              await new Promise((resolve) =>
+                emptyRetryWhile.addEventListener('abort', resolve, { once: true })
+              )
+              looks.push(emptyRetryWhile.aborted)
+              return { documents: [] }
+            },
+            read: mocks.adminRead,
+            verify: mocks.adminVerify,
+          })
+        )
+        const result = await searchLiveKnowledge.execute({ principal, input })
+        const gitlab = providers.filter((provider) => provider === 'gitlab')
+        expect(unbounded()).toEqual(gitlab.map(() => false))
+        expect(looks.sort()).toEqual([...gitlab.map(() => false), ...gitlab.map(() => true)])
+        expect(result.results.map(({ documentName }) => documentName)).toEqual(['Launch'])
+      }
     )
   })
   describe('Zoom continuation integrity', () => {

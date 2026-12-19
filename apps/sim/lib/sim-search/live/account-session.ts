@@ -125,6 +125,8 @@ interface OpenLiveAccountSessionInput {
   pool?: PinnedConnectionPool
   /** Until when, in epoch milliseconds, an empty search may look again; absent, it never does. */
   emptyRetryUntil?: number
+  /** Once aborted, an empty search no longer looks again, and one under way stops. */
+  emptyRetryWhile?: AbortSignal
   /** Native searches this session serves; each gets the budget a separate call would have. */
   searches?: number
 }
@@ -175,6 +177,7 @@ export async function openLiveAccountSession(
           client,
           signal,
           emptyRetryUntil: input.emptyRetryUntil,
+          emptyRetryWhile: input.emptyRetryWhile,
         })
       : undefined
   const openMcp = async () => {

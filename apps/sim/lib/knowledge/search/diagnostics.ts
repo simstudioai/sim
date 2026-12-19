@@ -4,6 +4,7 @@ import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
+  GitLabSearchKind,
   LiveSearchProvider,
   NativeSearchQuery,
 } from '@/lib/api/contracts/mothership-assistant-tools'
@@ -260,6 +261,38 @@ type SearchProviderSignal =
   | 'slack.channel_lookup_failed'
   /** A Slack file read returned the preview instead of the file's text. */
   | 'slack.file_preview'
+  /** The collection a GitLab search named, or `default` for the source's usual collections. */
+  | `gitlab.kind.${GitLabSearchKind | 'default'}`
+  /** A GitLab search named one project. */
+  | 'gitlab.project_scoped'
+  /** A GitLab project named by URL or in another case was matched to the one project it names. */
+  | 'gitlab.project_normalized'
+  /** Rows GitLab returned for the query as written, before Sim's permission checks. */
+  | 'gitlab.rows_returned'
+  /** Of those, rows in projects the viewer is granted, through a group that still matches. */
+  | 'gitlab.rows_granted'
+  /** Of those, rows the viewer may see: no confidential or source-filtered issues. */
+  | 'gitlab.rows_visible'
+  /** Rows a GitLab session's page returned, before the search verifies them. */
+  | 'gitlab.rows_page'
+  /** A GitLab search named a project no searched group holds or the viewer is not granted. */
+  | 'gitlab.skipped_project_not_covered'
+  /** A GitLab search named a collection the source does not serve. */
+  | 'gitlab.skipped_kind_not_served'
+  /** Groups a GitLab page left out: moved, not imported, or not checkable. */
+  | 'gitlab.groups_left_out'
+  /** GitLab searched an empty page again for any of the query's words. */
+  | 'gitlab.any_term_ran'
+  /** Rows GitLab returned for any of the words, before Sim's permission checks. */
+  | 'gitlab.any_term_rows_returned'
+  /** Results holding some of the words that the page gained. */
+  | 'gitlab.any_term_matches'
+  /** The any-word search stopped once every other provider had finished, its findings dropped. */
+  | 'gitlab.any_term_aborted'
+  /** Every other provider had finished before the any-word search could start. */
+  | 'gitlab.any_term_skipped_others_settled'
+  /** Too little of the account's deadline was left to search for any of the words. */
+  | 'gitlab.any_term_skipped_no_time'
 
 const FAILURE_REASONS = [
   'outbound_admission',
