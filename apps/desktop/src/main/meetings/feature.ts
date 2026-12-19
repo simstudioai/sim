@@ -368,9 +368,10 @@ export function createMeetings(deps: MeetingsDeps) {
 
   /** Hears the person through this microphone from now on; null is this Mac's default. */
   function chooseMicrophone(microphone: Microphone | null): void {
+    // Picked again, it is tried again, as one that would not open may now.
+    service.switchMicrophone(microphone?.deviceId ?? null)
     if (microphone?.deviceId === config.get('meetingMicrophone')?.deviceId) return
     config.set('meetingMicrophone', microphone ?? undefined)
-    service.switchMicrophone(microphone?.deviceId ?? null)
     deps.onMenuChanged()
   }
 

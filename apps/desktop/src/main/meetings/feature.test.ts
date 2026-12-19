@@ -271,8 +271,10 @@ describe('choosing a microphone', () => {
 
     const submenu = meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[]
     submenu[2].click?.({} as never, undefined, {} as never)
+    expect(menuChanges).toBe(3)
     submenu[2].click?.({} as never, undefined, {} as never)
-    expect(fake.calls).toEqual(['use usb'])
+    expect(fake.calls).toEqual(['use usb', 'use usb'])
+    expect(menuChanges).toBe(3)
     expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
   })
 

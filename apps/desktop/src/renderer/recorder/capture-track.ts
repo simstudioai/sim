@@ -11,32 +11,32 @@ const GIVE_UP_MS = 15_000
 const RETRY_MS = 500
 const MAX_RETRY_MS = 3_000
 
+/** A swap of microphones that leaves less silence than this is no gap. */
+const QUICK_SWAP_MS = 1_000
+
 /** An input as `enumerateDevices` lists it: its `default` entry shares the real device's group. */
 type AudioInput = Pick<MediaDeviceInfo, 'deviceId' | 'groupId'>
 
-/** Whether a microphone is the one to hear: the chosen one while it is there, else the Mac's default. */
-function isWanted(
-  heard: AudioSource['device'],
-  inputs: AudioInput[],
-  chosen: string | null
-): boolean {
-  if (chosen && inputs.some(({ deviceId }) => deviceId === chosen)) return heard.deviceId === chosen
-  return heard.groupId === inputs.find(({ deviceId }) => deviceId === 'default')?.groupId
-}
-
-/** One side of the meeting: its sound, and the lines made of it. */
+/**
+ * One side of the meeting: its sound, and the lines made of it. What it should hear through is
+ * kept as facts (the choice, the inputs there are, the choices that would not open); every change
+ * of them only asks {@link settle} to bring the sound in line, one step at a time.
+ */
 export class CaptureTrack {
   private source: AudioSource | null = null
-  private opening = false
-  /** The source last let go of for another microphone, whose ending is no loss of sound. */
-  private leaving: AudioSource | null = null
-  /** Until that source has handed on the last of its sound. */
+  /** The microphone the source was opened on; null is the Mac's default. */
+  private openedOn: string | null = null
+  /** The inputs as last listed; null until they are. */
+  private inputs: AudioInput[] | null = null
+  /** Chosen microphones that would not open, until they are unplugged and back, or chosen again. */
+  private readonly failed = new Set<string>()
+  /** Whether a run of {@link settle} is under way, and that run. */
+  private settling = false
+  private settled: Promise<void> = Promise.resolve()
+  /** Something changed while settling, which must look again. */
+  private dirty = false
+  /** Until a source let go of has handed on the last of its sound. */
   private closing: Promise<void> | null = null
-  /**
-   * A chosen microphone that would not open. It is tried again once it is unplugged and back, or
-   * chosen again, not on every change of devices.
-   */
-  private refused: string | null = null
   private over = false
   private placer = new ChunkPlacer()
   /** The meeting time since which nothing has been heard. */
@@ -55,54 +55,24 @@ export class CaptureTrack {
   ) {}
 
   /** Opens its sound, unless it is open or being opened already. */
-  async open(): Promise<void> {
-    if (this.source || this.opening || this.over) return
-    this.opening = true
-    const events = {
-      onSound: (samples: Int16Array) => {
-        const durationMs = (samples.length / MEETING_SAMPLE_RATE) * 1_000
-        this.speech?.push(samples, this.placer.place(durationMs, this.clock.now()))
-      },
-      onEnded: () => {
-        if (this.over || source === this.leaving) return
-        this.source = null
-        this.retries = { since: performance.now(), count: 0 }
-        this.lose()
-      },
-    }
-    const chosen = this.microphone
-    let source: AudioSource | null = null
-    try {
-      // A chosen microphone that is unplugged, or will not open, gives way to the Mac's default.
-      source = await openAudioSource(this.track, events, this.wanted()).catch((error: unknown) => {
-        if (this.wanted() === null) throw error
-        this.refused = chosen
-        return openAudioSource(this.track, events, null)
-      })
-    } catch {
-      // Told apart from success below: there is no source.
-    }
-    this.opening = false
-    if (this.over) void source?.close()
-    else if (source) {
-      this.hear(source)
-      // Chosen while it was being opened.
-      if (chosen !== this.microphone) void this.reopen()
-    } else this.lose()
+  open(): Promise<void> {
+    return this.settle()
   }
 
-  /** Hears it through another microphone from now on, at once if it is being heard. */
+  /** Hears it through this microphone from now on; picking one that would not open tries it again. */
   switchMicrophone(microphone: string | null): void {
     this.microphone = microphone
-    this.refused = null
-    if (this.source) void this.reopen()
-    else if (!this.retries) void this.open()
+    if (microphone) this.failed.delete(microphone)
+    void this.settle()
   }
 
-  /** Moves to the microphone it should now be heard through, if the devices there are changed it. */
+  /** Follows the inputs there are now. */
   devicesChanged(inputs: AudioInput[]): void {
-    if (!inputs.some(({ deviceId }) => deviceId === this.refused)) this.refused = null
-    if (this.source && !isWanted(this.source.device, inputs, this.wanted())) void this.reopen()
+    for (const deviceId of this.failed) {
+      if (!inputs.some((input) => input.deviceId === deviceId)) this.failed.delete(deviceId)
+    }
+    this.inputs = inputs
+    void this.settle()
   }
 
   /** Settles what is being said right now. */
@@ -110,39 +80,100 @@ export class CaptureTrack {
     await this.speech?.flush()
   }
 
-  /** Stops hearing for good, and hands over what was transcribing it, with all it heard. */
+  /**
+   * Stops hearing for good, and hands over what was transcribing it, with all it heard. A source
+   * still being opened is closed once it is.
+   */
   async release(): Promise<SpeechTrack | null> {
     this.over = true
+    await this.closing
     const { source } = this
     this.source = null
     await source?.close()
-    await this.closing
     this.reportGap()
     return this.speech
   }
 
-  /** Hears it afresh, as the device to hear it through says now. A swap this quick is no gap. */
-  private async reopen(): Promise<void> {
-    const { source } = this
-    if (!source) return
-    this.source = null
-    // Tried again for a while if it does not open, as sound that stopped by itself is.
-    this.retries = { since: performance.now(), count: 0 }
-    this.leaving = source
-    this.closing = source.close()
-    await this.closing
-    this.closing = null
-    await this.open()
+  /** Brings the sound in line with the facts, one run at a time. */
+  private settle(): Promise<void> {
+    this.dirty = true
+    if (!this.settling) this.settled = this.run()
+    return this.settled
   }
 
-  /** The microphone to open: the one chosen, unless it would not open. */
-  private wanted(): string | null {
-    return this.microphone === this.refused ? null : this.microphone
+  /** The steps that bring it in line, the last of them once nothing more changed meanwhile. */
+  private async run(): Promise<void> {
+    this.settling = true
+    try {
+      while (this.dirty && !this.over) {
+        this.dirty = false
+        const target = this.target()
+        const { source } = this
+        if (source && this.isOn(source, target)) continue
+        if (source) {
+          this.source = null
+          this.silentFromMs ??= this.clock.now()
+          // A switch that does not open is tried again for a while, as lost sound is.
+          this.retries ??= { since: performance.now(), count: 0 }
+          this.closing = source.close()
+          await this.closing
+          this.closing = null
+          if (this.over) return
+        }
+        let opened: AudioSource | null = null
+        const events = {
+          onSound: (samples: Int16Array) => {
+            const durationMs = (samples.length / MEETING_SAMPLE_RATE) * 1_000
+            this.speech?.push(samples, this.placer.place(durationMs, this.clock.now()))
+          },
+          onEnded: () => {
+            if (this.over || !opened || opened !== this.source) return
+            this.source = null
+            this.retries = { since: performance.now(), count: 0 }
+            this.lose()
+          },
+        }
+        opened = await openAudioSource(this.track, events, target).catch(() => null)
+        if (this.over) {
+          await opened?.close()
+          return
+        }
+        if (opened) {
+          this.openedOn = target
+          this.hear(opened)
+        } else if (target !== null) {
+          this.failed.add(target)
+          this.dirty = true
+        } else {
+          this.lose()
+        }
+      }
+    } finally {
+      this.settling = false
+    }
+  }
+
+  /** The microphone to hear through: the one chosen while it is there and opens, else the default. */
+  private target(): string | null {
+    const chosen = this.microphone
+    if (!chosen || this.failed.has(chosen)) return null
+    const listed = !this.inputs || this.inputs.some(({ deviceId }) => deviceId === chosen)
+    return listed ? chosen : null
+  }
+
+  private isOn(source: AudioSource, target: string | null): boolean {
+    if (target !== null || this.openedOn !== null) return this.openedOn === target
+    const fallback = this.inputs?.find(({ deviceId }) => deviceId === 'default')
+    return !fallback || fallback.groupId === source.device.groupId
   }
 
   private hear(source: AudioSource): void {
     this.source = source
     this.retries = null
+    const silentFromMs = this.silentFromMs
+    if (silentFromMs !== null && this.clock.now() - silentFromMs < QUICK_SWAP_MS) {
+      this.silentFromMs = null
+    }
     this.reportGap()
     this.placer = new ChunkPlacer()
     this.speech ??= new SpeechTrack({
