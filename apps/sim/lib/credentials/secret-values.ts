@@ -259,6 +259,116 @@ export async function deleteWorkspaceSecret(params: {
   return true
 }
 
+/**
+ * Stores several workspace secrets at once: the values merge into the workspace's map and each
+ * new key gets its credential row in the same transaction, under the map lock, so the batch lands
+ * whole or not at all.
+ *
+ * The caller has already checked the keys against what it read; the lock-held recheck returns the
+ * keys `userId` may not write when a concurrent change made any unwritable, and writes nothing.
+ */
+export async function setWorkspaceSecrets(params: {
+  workspaceId: string
+  variables: Record<string, string>
+  userId: string
+}): Promise<{ unwritable: string[] } | { totalKeys: number }> {
+  const { workspaceId, variables, userId } = params
+  const encryptedIncoming = Object.fromEntries(
+    await Promise.all(
+      Object.entries(variables).map(async ([key, value]) => {
+        const { encrypted } = await encryptSecret(value)
+        return [key, encrypted] as const
+      })
+    )
+  )
+
+  const saved = await db.transaction(async (tx) => {
+    await lockWorkspaceEnvMap(tx, workspaceId)
+    const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+      workspaceId,
+      envKeys: Object.keys(variables),
+      userId,
+    })
+    if (unwritable.length > 0) return { unwritable }
+
+    const [existingRow] = await tx
+      .select({ variables: workspaceEnvironment.variables })
+      .from(workspaceEnvironment)
+      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
+      .limit(1)
+    const existing = (existingRow?.variables as Record<string, string> | null) ?? {}
+    const merged = { ...existing, ...encryptedIncoming }
+
+    await tx
+      .insert(workspaceEnvironment)
+      .values({
+        id: generateId(),
+        workspaceId,
+        variables: merged,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [workspaceEnvironment.workspaceId],
+        set: { variables: merged, updatedAt: new Date() },
+      })
+
+    /**
+     * Inside the transaction because a value committed without its credential row cannot be
+     * repaired by retrying: the key is in the map by then, so the next attempt reads it as
+     * pre-existing, computes an empty `newKeys`, and never creates the row.
+     */
+    await createWorkspaceEnvCredentials({
+      workspaceId,
+      newKeys: Object.keys(variables).filter((key) => !Object.hasOwn(existing, key)),
+      actingUserId: userId,
+      executor: tx,
+    })
+
+    return { totalKeys: Object.keys(merged).length }
+  })
+
+  if ('totalKeys' in saved) invalidateEffectiveDecryptedEnvCache({ workspaceId })
+  return saved
+}
+
+/**
+ * Removes several workspace secrets at once, with their credential rows, under the map lock.
+ * Returns how many keys remain, or `null` when none of `names` was stored and nothing changed.
+ */
+export async function deleteWorkspaceSecrets(params: {
+  workspaceId: string
+  names: string[]
+}): Promise<{ remainingKeysCount: number } | null> {
+  const { workspaceId, names } = params
+
+  const result = await db.transaction(async (tx) => {
+    await lockWorkspaceEnvMap(tx, workspaceId)
+    const [row] = await tx
+      .select({ variables: workspaceEnvironment.variables })
+      .from(workspaceEnvironment)
+      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
+      .limit(1)
+    if (!row) return null
+
+    const variables = { ...((row.variables as Record<string, string> | null) ?? {}) }
+    const removed = names.filter((name) => Object.hasOwn(variables, name))
+    if (removed.length === 0) return null
+    for (const name of removed) delete variables[name]
+
+    await tx
+      .update(workspaceEnvironment)
+      .set({ variables, updatedAt: new Date() })
+      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
+    await deleteWorkspaceEnvCredentials({ workspaceId, removedKeys: names, executor: tx })
+
+    return { remainingKeysCount: Object.keys(variables).length }
+  })
+
+  if (result) invalidateEffectiveDecryptedEnvCache({ workspaceId })
+  return result
+}
+
 /** Removes one caller-owned personal secret without reading or decrypting its value. */
 export async function deletePersonalSecret(params: {
   userId: string

@@ -5,9 +5,16 @@ import {
   credentialsEnvironmentMockFns,
 } from '@sim/testing/mocks/credentials-environment.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
+import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
+import {
+  workspaceUploadsMock,
+  workspaceUploadsMockFns,
+} from '@sim/testing/mocks/workspace-uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
+vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
+vi.mock('@/lib/uploads/contexts/workspace', () => workspaceUploadsMock)
 
 const mockGetPersonalAndWorkspaceEnv = environmentUtilsMockFns.mockGetPersonalAndWorkspaceEnv
 
@@ -19,7 +26,18 @@ const { mockGetWorkspaceEnvKeyAdminAccess, mockGetPersonalEnvKeyRawAccess } =
   credentialsEnvironmentMockFns
 
 const mockGetSession = authMockFns.mockGetSession
-const { mockGetWorkspaceById, mockGetUserEntityPermissions } = permissionsMockFns
+/** Makes the caller a member of the workspace with `permission`. */
+function asMember(permission: 'read' | 'write' | 'admin') {
+  workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue(permission)
+  permissionsMockFns.mockCheckWorkspaceAccess.mockResolvedValue({
+    exists: true,
+    hasAccess: true,
+    canWrite: permission !== 'read',
+    canAdmin: permission === 'admin',
+    workspace: { id: WORKSPACE_ID, organizationId: null },
+    permission,
+  })
+}
 
 const WORKSPACE_ID = 'ws-1'
 
@@ -35,8 +53,13 @@ async function callGet() {
 
 describe('GET /api/workspaces/[id]/environment', () => {
   beforeEach(() => {
-    mockGetSession.mockResolvedValue({ user: { id: 'u-1' } })
-    mockGetWorkspaceById.mockResolvedValue({ id: WORKSPACE_ID })
+    mockGetSession.mockResolvedValue({ user: { id: 'u-1' }, session: { id: 'session-1' } })
+    workspaceUploadsMockFns.mockLoadActiveWorkspaceContext.mockResolvedValue({
+      workspaceId: WORKSPACE_ID,
+      workspaceOrganizationId: null,
+      allowPersonalApiKeys: true,
+      billedAccountUserId: 'owner-1',
+    })
     mockGetPersonalAndWorkspaceEnv.mockResolvedValue({
       workspaceDecrypted: { OPENAI_API_KEY: 'sk-secret', DATABASE_URL: 'postgres://secret' },
       personalDecrypted: { PERSONAL: 'personal-secret', SHARED_PERSONAL: 'shared-secret' },
@@ -51,7 +74,7 @@ describe('GET /api/workspaces/[id]/environment', () => {
   })
 
   it('masks workspace secret values for a read-only member', async () => {
-    mockGetUserEntityPermissions.mockResolvedValue('read')
+    asMember('read')
     mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
       adminKeys: new Set<string>(),
       knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
@@ -66,7 +89,7 @@ describe('GET /api/workspaces/[id]/environment', () => {
   })
 
   it('reveals only the workspace values the caller is a credential admin of', async () => {
-    mockGetUserEntityPermissions.mockResolvedValue('write')
+    asMember('write')
     mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
       adminKeys: new Set(['OPENAI_API_KEY']),
       knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
@@ -79,7 +102,7 @@ describe('GET /api/workspaces/[id]/environment', () => {
   })
 
   it('reveals an unredacted workspace value to a read-only credential member', async () => {
-    mockGetUserEntityPermissions.mockResolvedValue('read')
+    asMember('read')
     mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
       adminKeys: new Set<string>(),
       knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
@@ -99,7 +122,7 @@ describe('GET /api/workspaces/[id]/environment', () => {
   })
 
   it('reveals legacy keys (no per-secret ACL) only to workspace admins', async () => {
-    mockGetUserEntityPermissions.mockResolvedValue('admin')
+    asMember('admin')
     mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
       adminKeys: new Set<string>(),
       knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
@@ -112,7 +135,7 @@ describe('GET /api/workspaces/[id]/environment', () => {
   })
 
   it('does not reveal legacy keys to a non-admin member', async () => {
-    mockGetUserEntityPermissions.mockResolvedValue('write')
+    asMember('write')
     mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
       adminKeys: new Set<string>(),
       knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
@@ -125,7 +148,7 @@ describe('GET /api/workspaces/[id]/environment', () => {
   })
 
   it('reveals own personal values and masks shared personal values without an admin grant', async () => {
-    mockGetUserEntityPermissions.mockResolvedValue('read')
+    asMember('read')
     mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
       adminKeys: new Set<string>(),
       knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
