@@ -65,8 +65,8 @@ export const organizationId = generateId()
  */
 export const chatIds: string[] = []
 /** The Sim tool the abandoned run was executing. */
-export const TOOL_NAME = 'get_credentials'
-const TOOL_ARGS = {}
+export const TOOL_NAME = 'changelog'
+const TOOL_ARGS = { action: 'list' }
 
 /** Builds worker SSE frames for one stream: `(seq, type, payload) => frame`. */
 export function frameFor(streamId: string, chatId: string) {
