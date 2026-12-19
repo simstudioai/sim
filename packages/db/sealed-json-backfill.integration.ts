@@ -344,6 +344,41 @@ describe('backfilling sealed JSON columns', () => {
     expect(await storedBlock(id)).not.toContain(OPENAI_KEY)
   })
 
+  it('stops at a read that outlasts the statement timeout, and resumes from it', async () => {
+    const id = await insertLegacyBlock('agent', agentDraft())
+    const holder = postgres(databaseUrl, {
+      max: 1,
+      connection: { search_path: schemaName },
+      onnotice: () => undefined,
+    })
+    const locked = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holding = holder.begin(async (tx) => {
+      await tx`LOCK TABLE workflow_blocks IN ACCESS EXCLUSIVE MODE`
+      locked.resolve()
+      await released.promise
+    })
+    let stopped: Awaited<ReturnType<typeof sealBlocks>>
+    try {
+      await locked.promise
+      stopped = await sealBlocks({ statementTimeout: '200ms', stopOnTimeout: true })
+    } finally {
+      released.resolve()
+      await holding
+      await holder.end()
+    }
+
+    expect(stopped).toMatchObject({
+      done: false,
+      stoppedBy: 'statement_timeout',
+      scanned: 0,
+      lastId: '',
+    })
+    const resumed = await sealBlocks({ afterId: stopped.lastId })
+    expect(resumed).toMatchObject({ updated: 1, done: true })
+    expect(await storedBlock(id)).not.toContain(OPENAI_KEY)
+  })
+
   it('seals an execution snapshot state by each block type', async () => {
     const id = generateId()
     const state = { blocks: { r: { id: 'r', type: 'redis', subBlocks: redisDraft() } } }
