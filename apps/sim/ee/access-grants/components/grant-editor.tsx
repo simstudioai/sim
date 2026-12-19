@@ -21,7 +21,11 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { ACCESS_GRANT_NAME_MAX_LENGTH, MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
+import {
+  ACCESS_GRANT_NAME_MAX_LENGTH,
+  MAX_ACCESS_GRANT_ITEMS,
+  MAX_ACCESS_GRANT_MEMBERS_PER_CALL,
+} from '@/lib/access-grants/constants'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
@@ -356,6 +360,15 @@ function GrantForm({
   const handleAddPeople = async (members: OrganizationMemberOption[]) => {
     if (addPeopleEndsAt && hasEnded(addPeopleEndsAt)) {
       setAddPeopleError('Pick today or a later date.')
+      return
+    }
+    const total = grant
+      ? members.length
+      : new Set([...staged.map((person) => person.userId), ...members.map((m) => m.userId)]).size
+    if (total > MAX_ACCESS_GRANT_MEMBERS_PER_CALL) {
+      setAddPeopleError(
+        `Add at most ${MAX_ACCESS_GRANT_MEMBERS_PER_CALL.toLocaleString()} people at a time.`
+      )
       return
     }
     setAddPeopleError(null)

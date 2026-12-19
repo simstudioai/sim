@@ -12,7 +12,11 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  cn,
   OverflowText,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  useScrollEdges,
 } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -64,6 +68,8 @@ export function AddMembersModal({
   children,
 }: AddMembersModalProps) {
   const [searchTerm, setSearchTerm] = useState('')
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+  const scrollEdges = useScrollEdges(scrollElement)
   const [selected, setSelected] = useState<ReadonlyMap<string, OrganizationMemberOption>>(
     () => new Map()
   )
@@ -152,7 +158,13 @@ export function AddMembersModal({
                 </Chip>
               </div>
 
-              <div className='max-h-[280px] overflow-y-auto'>
+              <div
+                ref={setScrollElement}
+                role='region'
+                aria-label='Members'
+                className={cn('scrollbar-none max-h-[280px] overflow-y-auto', scrollFadeClass)}
+                {...scrollFadeAttributes(scrollEdges)}
+              >
                 {rosterFailed ? (
                   <SettingsQueryErrorState
                     error={roster.error}
