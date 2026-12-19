@@ -14,7 +14,6 @@ vi.mock('dns/promises', () => ({ default: { lookup: mockDnsLookup } }))
  * the mock above.
  */
 declare module '@/lib/core/security/input-validation.server?ssrf-guarded-lookup-test' {
-  // eslint-disable-next-line jest/no-export -- ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/security/input-validation.server'
 }
 

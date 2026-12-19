@@ -27,7 +27,6 @@ await vi.hoisted(async () => {
  * it always evaluates fresh with the mocks above.
  */
 declare module '@/lib/core/execution-limits/types?execution-limits-test' {
-  // eslint-disable-next-line jest/no-export -- ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/execution-limits/types'
 }
 
