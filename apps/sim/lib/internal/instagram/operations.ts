@@ -281,7 +281,7 @@ async function rollbackStoredFiles(files: UserFile[], context: StorageContext): 
 
 export interface InstagramOperationContext {
   userId: string
-  workspaceId?: string
+  workspaceId: string | undefined
   workflowId?: string
   executionId?: string
   requestId: string
@@ -424,6 +424,7 @@ export async function executeInstagramPublishImage(
     const resolved = await resolveInstagramMedia({
       input: body.image,
       userId: context.userId,
+      workspaceId: context.workspaceId,
       requestId: context.requestId,
       logger,
       role: 'image',
@@ -456,6 +457,7 @@ async function resolveOptionalCover(
   const resolved = await resolveInstagramMedia({
     input: cover,
     userId: context.userId,
+    workspaceId: context.workspaceId,
     requestId: context.requestId,
     logger,
     role: 'cover',
@@ -477,6 +479,7 @@ async function executeInstagramPublishVideoLike(
     const resolvedVideo = await resolveInstagramMedia({
       input: body.video,
       userId: context.userId,
+      workspaceId: context.workspaceId,
       requestId: context.requestId,
       logger,
       role: 'video',
@@ -537,6 +540,7 @@ export async function executeInstagramPublishStory(
     const resolved = await resolveInstagramMedia({
       input: body.media,
       userId: context.userId,
+      workspaceId: context.workspaceId,
       requestId: context.requestId,
       logger,
       role: 'story',
@@ -568,6 +572,7 @@ export async function executeInstagramPublishCarousel(
     const resolved = await resolveInstagramCarouselMedia(
       body.media,
       context.userId,
+      context.workspaceId,
       context.requestId,
       logger
     )

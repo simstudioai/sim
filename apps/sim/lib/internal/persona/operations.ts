@@ -26,6 +26,7 @@ export interface PersonaImportAccountsInput {
 
 export interface PersonaOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -39,7 +40,7 @@ export async function importPersonaAccounts(
   if (!userFile) {
     throw new PersonaOperationError('Invalid file input: a stored CSV file is required', 400)
   }
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   if (denied) throw new PersonaOperationError('File not found', denied.status)
 
   const resolved = await downloadServableFileFromStorage(userFile, context.requestId, logger, {

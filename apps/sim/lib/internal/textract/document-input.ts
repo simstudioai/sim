@@ -90,6 +90,7 @@ async function fetchDocumentBytes(
 export async function resolveDocumentInput(
   input: { file?: RawFileInput; filePath?: string },
   userId: string,
+  workspaceId: string | undefined,
   requestId: string,
   logger: TextractLogger,
   signal?: AbortSignal
@@ -109,7 +110,12 @@ export async function resolveDocumentInput(
       }
     }
 
-    const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      userFile.key,
+      { userId, workspaceId },
+      requestId,
+      logger
+    )
     if (denied) return { ok: false, response: denied }
     if (!(await isModelSafeWorkspaceFileKey(userFile.key))) {
       return {
@@ -151,7 +157,12 @@ export async function resolveDocumentInput(
     const isInternalFilePath = isInternalFileUrl(fileUrl)
 
     if (isInternalFilePath) {
-      const resolution = await resolveInternalFileUrl(fileUrl, userId, requestId, logger)
+      const resolution = await resolveInternalFileUrl(
+        fileUrl,
+        { userId, workspaceId },
+        requestId,
+        logger
+      )
       if (resolution.error) {
         return {
           ok: false,

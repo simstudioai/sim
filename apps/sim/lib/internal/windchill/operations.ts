@@ -379,6 +379,7 @@ async function executeMutation(
 async function loadUploadFiles(
   inputs: RawFileInput[],
   userId: string,
+  workspaceId: string,
   requestId: string,
   signal?: AbortSignal
 ): Promise<WindchillUploadFile[]> {
@@ -405,7 +406,12 @@ async function loadUploadFiles(
   let actualTotal = 0
   for (const userFile of userFiles) {
     signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      userFile.key,
+      { userId, workspaceId },
+      requestId,
+      logger
+    )
     if (denied) throw new WindchillOperationError('File not found', denied.status)
     try {
       const servable = await downloadServableFileFromStorage(userFile, requestId, logger, {
@@ -587,6 +593,7 @@ export async function executeWindchillOperation(
     const files = await loadUploadFiles(
       inputs,
       requireWindchillExecutionUserId(principal),
+      principal.workspaceId,
       requestId,
       signal
     )

@@ -50,6 +50,7 @@ const context = {
   headers: new Headers(),
   requestId: 'request-1',
   userId: 'user-1',
+  workspaceId: 'workspace-1',
 }
 
 function storedSvg(name: string) {

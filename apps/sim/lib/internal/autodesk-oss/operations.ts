@@ -37,6 +37,7 @@ const DOWNLOADABLE_STATUSES = new Set(['complete', 'fallback'])
 
 interface AutodeskOssOperationContext {
   userId?: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -64,7 +65,12 @@ async function resolveUploadFile(
   } catch (error) {
     throw new AutodeskOperationError(getErrorMessage(error, 'Invalid file input'), 400)
   }
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId: context.userId, workspaceId: context.workspaceId },
+    context.requestId,
+    logger
+  )
   context.signal?.throwIfAborted()
   if (denied) throw new AutodeskOperationError('File not found', denied.status)
   return userFile

@@ -38,6 +38,7 @@ const client = {
 
 const context = {
   userId: 'user-1',
+  workspaceId: 'workspace-1',
   requestId: 'request-1',
   signal: new AbortController().signal,
 }

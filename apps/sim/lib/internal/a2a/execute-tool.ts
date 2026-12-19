@@ -49,6 +49,7 @@ export const executeA2ATool: InternalToolOperationHandler = async (request) => {
     requestId: request.requestId,
     signal: request.signal,
     userId,
+    workspaceId: request.context.workspaceId,
   }
 
   try {

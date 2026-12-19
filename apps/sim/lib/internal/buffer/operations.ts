@@ -50,6 +50,7 @@ const EDIT_POST_MUTATION = `
 
 export interface BufferOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -119,6 +120,7 @@ async function resolveMediaAsset(
     file: isFileInput ? media : undefined,
     filePath: isFileInput ? undefined : media,
     userId: context.userId,
+    workspaceId: context.workspaceId,
     requestId: context.requestId,
     logger,
     presignExpirySeconds: MEDIA_PRESIGN_EXPIRY_SECONDS,

@@ -133,7 +133,7 @@ describe('SharePoint operations', () => {
     )
     const response = await executeSharePointUploadFile(
       { accessToken: 'token', siteId: 'root', files: [userFile] },
-      { userId: 'user-1', requestId: 'request-1' }
+      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
     )
 
     expect(response.status).toBe(404)
@@ -149,7 +149,7 @@ describe('SharePoint operations', () => {
         folderPath: '/Reports/../../../../me/drive/root',
         files: [userFile],
       },
-      { userId: 'user-1', requestId: 'request-1' }
+      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
     )
 
     expect(response.status).toBe(400)
@@ -177,7 +177,7 @@ describe('SharePoint operations', () => {
 
       const response = await executeSharePointUploadFile(
         { accessToken: 'token', siteId: 'root', folderPath: '/Reports', files: [userFile] },
-        { userId: 'user-1', requestId: 'request-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
       )
 
       const body = await response.json()
@@ -212,7 +212,7 @@ describe('SharePoint operations', () => {
 
         const response = await executeSharePointUploadFile(
           { accessToken: 'token', siteId: 'root', files: [userFile] },
-          { userId: 'user-1', requestId: 'request-1' }
+          { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
         )
 
         const body = await response.json()
@@ -235,7 +235,7 @@ describe('SharePoint operations', () => {
 
       const response = await executeSharePointUploadFile(
         { accessToken: 'token', siteId: 'root', files: [userFile] },
-        { userId: 'user-1', requestId: 'request-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
       )
 
       const body = await response.json()
@@ -255,7 +255,7 @@ describe('SharePoint operations', () => {
 
       const response = await executeSharePointUploadFile(
         { accessToken: 'token', siteId: 'root', files: [userFile] },
-        { userId: 'user-1', requestId: 'request-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
       )
 
       const body = await response.json()
@@ -279,7 +279,7 @@ describe('SharePoint operations', () => {
 
       const response = await executeSharePointUploadFile(
         { accessToken: 'token', siteId: 'root', files: [page] },
-        { userId: 'user-1', requestId: 'request-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
       )
 
       const body = await response.json()
@@ -297,7 +297,7 @@ describe('SharePoint operations', () => {
 
     const result = await executeSharePointDownloadFile(
       { accessToken: 'token', driveId: 'drive-1', itemId: 'item-1' },
-      { userId: 'user-1', requestId: 'request-1' }
+      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
     )
 
     expect(result).toBeInstanceOf(Response)

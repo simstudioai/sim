@@ -13,6 +13,7 @@ const logger = createLogger('BoxOperations')
 
 export interface BoxOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -33,12 +34,7 @@ export async function executeBoxUploadFile(
     if (typeof input.file === 'string') return failureResponse('Invalid file input', 400)
     const userFile = processFilesToUserFiles([input.file], context.requestId, logger)[0]
     if (!userFile) return failureResponse('Invalid file input', 400)
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) return denied
     try {

@@ -33,6 +33,7 @@ type FreshserviceWriteInput = z.output<typeof freshserviceWriteInputSchema>
 
 interface FreshserviceOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -81,7 +82,7 @@ export async function executeFreshserviceWrite(
   let form: FormData | undefined
   if (files.length > 0) {
     const denials = await Promise.all(
-      files.map((file) => assertToolFileAccess(file.key, context.userId, context.requestId, logger))
+      files.map((file) => assertToolFileAccess(file.key, context, context.requestId, logger))
     )
     if (denials.some((denied) => denied !== null)) {
       return Response.json({ message: 'File not found' }, { status: 404 })

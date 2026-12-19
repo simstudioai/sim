@@ -73,6 +73,7 @@ describe('sendA2AMessage', () => {
           headers: new Headers(),
           requestId: 'request-1',
           userId: 'user-1',
+          workspaceId: 'ws',
         }
       )
     ).rejects.toMatchObject({ status: 400 })
@@ -101,6 +102,7 @@ describe('sendA2AMessage', () => {
           headers: new Headers(),
           requestId: 'request-1',
           userId: 'user-1',
+          workspaceId: 'ws',
         }
       )
     ).rejects.toMatchObject({ name: 'PayloadSizeLimitError' })

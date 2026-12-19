@@ -11,6 +11,7 @@ const logger = createLogger('UptimeRobotOperations')
 
 export interface UptimeRobotOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -51,6 +52,7 @@ async function executePspOperation(args: {
       field: 'logo',
       file: input.logo,
       userId: context.userId,
+      workspaceId: context.workspaceId,
       requestId: context.requestId,
       logger,
       signal: context.signal,
@@ -62,6 +64,7 @@ async function executePspOperation(args: {
       field: 'icon',
       file: input.icon,
       userId: context.userId,
+      workspaceId: context.workspaceId,
       requestId: context.requestId,
       logger,
       signal: context.signal,

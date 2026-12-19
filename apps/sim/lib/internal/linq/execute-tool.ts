@@ -53,6 +53,7 @@ export const executeLinqTool: InternalToolOperationHandler = async (request) => 
       requestId: request.requestId,
       signal: request.signal,
       userId,
+      workspaceId: request.context.workspaceId,
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

@@ -52,6 +52,7 @@ export const executeMicrosoftDataverseTool: InternalToolOperationHandler = async
       requestId: request.requestId,
       signal: request.signal,
       userId,
+      workspaceId: request.context.workspaceId,
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

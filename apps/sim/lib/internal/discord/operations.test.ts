@@ -34,6 +34,7 @@ describe('executeDiscordSendMessage', () => {
           requestId: 'request-1',
           signal: controller.signal,
           userId: 'user-1',
+          workspaceId: 'workspace-1',
         }
       )
     ).resolves.toEqual({

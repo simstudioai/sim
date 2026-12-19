@@ -21,7 +21,12 @@ async function bodyFromResponse(response: Response): Promise<unknown> {
 
 export async function resolveAgiloftAttachmentFile(
   file: RawFileInput | string | undefined,
-  context: { userId?: string; requestId: string; signal?: AbortSignal }
+  context: {
+    userId?: string
+    workspaceId: string | undefined
+    requestId: string
+    signal?: AbortSignal
+  }
 ) {
   context.signal?.throwIfAborted()
   if (!context.userId) {
@@ -45,7 +50,12 @@ export async function resolveAgiloftAttachmentFile(
   }
 
   const userFile = userFiles[0]!
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId: context.userId, workspaceId: context.workspaceId },
+    context.requestId,
+    logger
+  )
   if (denied) {
     throw new AgiloftOperationError(denied.status, await bodyFromResponse(denied))
   }

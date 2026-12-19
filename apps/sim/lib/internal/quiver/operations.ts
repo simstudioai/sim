@@ -29,6 +29,7 @@ export interface QuiverOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 type ApiImage = { url: string } | { base64: string }
@@ -86,7 +87,7 @@ async function storedFileToBase64(
   if (!file) return null
 
   context.signal?.throwIfAborted()
-  const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) fail('File not found', denied.status, await deniedBody(denied))
   if (!(await isModelSafeWorkspaceFileKey(file.key))) {

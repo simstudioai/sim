@@ -36,6 +36,7 @@ export function createConfluenceHttpRoute<T>({
           requestId: request.headers.get('x-request-id') || 'confluence-http',
           signal: request.signal,
           userId: auth.userId,
+          workspaceId: undefined,
         })
       )
     } catch (error) {

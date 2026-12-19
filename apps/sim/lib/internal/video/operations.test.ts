@@ -88,7 +88,12 @@ describe('executeVideoOperation', () => {
             prompt: 'A cinematic sunrise',
             visualReference: file,
           },
-          { headers: new Headers(), requestId: 'request-1', userId: 'user-1' }
+          {
+            headers: new Headers(),
+            requestId: 'request-1',
+            userId: 'user-1',
+            workspaceId: 'workspace-1',
+          }
         )
       ).rejects.toMatchObject({ status: 400, message: 'Model input provenance is unavailable' })
       expect(mockAssertToolFileAccess).not.toHaveBeenCalled()
@@ -107,7 +112,12 @@ describe('executeVideoOperation', () => {
           prompt: 'A cinematic sunrise',
           visualReference: file,
         },
-        { headers: new Headers(), requestId: 'request-1', userId: 'user-1' }
+        {
+          headers: new Headers(),
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+        }
       )
     ).rejects.toMatchObject({
       status: 400,
@@ -136,7 +146,12 @@ describe('executeVideoOperation', () => {
         prompt: 'A cinematic sunrise',
         useHostedCostTracking: true,
       },
-      { headers: new Headers(), requestId: 'request-1', userId: 'user-1' }
+      {
+        headers: new Headers(),
+        requestId: 'request-1',
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+      }
     )
 
     expect(result.__falaiCostDollars).toBe(0.4)

@@ -31,7 +31,7 @@ export interface VideoOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
-  workspaceId?: string
+  workspaceId: string | undefined
   workflowId?: string
   executionId?: string
   /** Set by a caller that bills an undelivered fal job itself, instead of Chat's service meter. */
@@ -58,7 +58,7 @@ async function authorizeVisualReference(
   const file = input.visualReference
   if (!file) return
   context.signal?.throwIfAborted()
-  const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) {
     const body = (await denied.json()) as Record<string, unknown>

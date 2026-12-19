@@ -51,6 +51,7 @@ export interface MicrosoftTeamsOperationContext {
   requestId?: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 interface TeamsAttachmentRef {
@@ -201,7 +202,12 @@ async function uploadFilesForMessage(
     context.signal?.throwIfAborted()
     if (file.size > MAX_BUFFERED_TRANSFER_BYTES) throw fileSizeError(file)
     if (totalBytes + file.size > MAX_BUFFERED_TRANSFER_BYTES) throw totalSizeError()
-    const denied = await assertToolFileAccess(file.key, context.userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      file.key,
+      { userId: context.userId, workspaceId: context.workspaceId },
+      requestId,
+      logger
+    )
     context.signal?.throwIfAborted()
     if (denied) throw new MicrosoftTeamsOperationError('File not found', denied.status)
 

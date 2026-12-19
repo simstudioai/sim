@@ -26,6 +26,7 @@ export const executeBambooHRTool: InternalToolOperationHandler = async (request)
   try {
     return await executeBambooHRUploadEmployeeFile(parsed.data.body, {
       userId,
+      workspaceId: request.context.workspaceId,
       requestId: request.requestId,
       signal: request.signal,
     })

@@ -62,6 +62,7 @@ export const executeMistralTool: InternalToolOperationHandler<InternalToolOperat
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
     })
     request.signal?.throwIfAborted()
     return isInternalToolFileResult(result) ? result : Response.json(result)

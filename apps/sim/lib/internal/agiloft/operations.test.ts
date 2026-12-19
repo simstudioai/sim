@@ -104,7 +104,7 @@ describe('Agiloft operations', () => {
 
     const result = await executeAgiloftSearchRecords(
       { ...BASE, query: 'status=Open' },
-      { requestId: 'request-1', signal: controller.signal }
+      { requestId: 'request-1', workspaceId: 'workspace-1', signal: controller.signal }
     )
 
     expect(result.output).toMatchObject({
@@ -127,7 +127,7 @@ describe('Agiloft operations', () => {
 
     const result = await executeAgiloftSelectRecords(
       { ...BASE, where: 'status=Open' },
-      { requestId: 'request-1' }
+      { requestId: 'request-1', workspaceId: 'workspace-1' }
     )
 
     expect(result.output).toMatchObject({
@@ -151,7 +151,7 @@ describe('Agiloft operations', () => {
 
     const result = await executeAgiloftRetrieveAttachment(
       { ...BASE, recordId: '1', fieldName: 'files', position: '0' },
-      { requestId: 'request-1', signal: controller.signal }
+      { requestId: 'request-1', workspaceId: 'workspace-1', signal: controller.signal }
     )
 
     expect(result.files).toEqual([

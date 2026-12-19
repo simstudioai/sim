@@ -23,6 +23,7 @@ const logger = createLogger('JiraInternalOperation')
 
 export interface JiraOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -392,12 +393,7 @@ export async function executeJiraAddAttachment(
 
   for (const file of userFiles) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(
-      file.key,
-      context.userId,
-      context.requestId,
-      routeLogger
-    )
+    const denied = await assertToolFileAccess(file.key, context, context.requestId, routeLogger)
     context.signal?.throwIfAborted()
     if (denied) await throwResponse(denied)
 

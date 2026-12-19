@@ -54,6 +54,7 @@ export const executeTextractTool: InternalToolOperationHandler = async ({
   const operationContext: TextractOperationContext = {
     headers,
     userId: context.userId,
+    workspaceId: context.workspaceId,
     requestId,
     signal,
   }

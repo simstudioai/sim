@@ -19,6 +19,7 @@ export interface DiscordOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -55,7 +56,7 @@ export async function executeDiscordSendMessage(
   if (userFiles.length === 0) return textMessage(input, context.signal)
   for (const file of userFiles) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
+    const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) {
       throw new DiscordOperationError('File not found', denied.status, await deniedBody(denied))

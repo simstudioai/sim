@@ -27,6 +27,7 @@ export interface TelegramSendDocumentInput {
 
 export interface TelegramOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -62,7 +63,7 @@ export async function sendTelegramDocument(
   }
 
   const userFile = userFiles[0]
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   if (denied) throw new TelegramOperationError('File not found', denied.status)
 
   let buffer: Buffer

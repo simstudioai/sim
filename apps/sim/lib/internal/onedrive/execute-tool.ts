@@ -75,6 +75,7 @@ export const executeOneDriveTool: InternalToolOperationHandler<
             requestId: request.requestId,
             signal: request.signal,
             userId: request.context.userId,
+            workspaceId: request.context.workspaceId,
           })
         )
       }

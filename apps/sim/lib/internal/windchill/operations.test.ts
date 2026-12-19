@@ -145,7 +145,7 @@ describe('Windchill operations', () => {
 
     expect(mockAssertToolFileAccess).toHaveBeenCalledWith(
       rawFile.key,
-      'execution-actor',
+      { userId: 'execution-actor', workspaceId: PRINCIPAL.workspaceId },
       'request-1',
       expect.anything()
     )
