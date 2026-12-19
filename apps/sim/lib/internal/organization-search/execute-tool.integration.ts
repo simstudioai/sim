@@ -42,6 +42,7 @@ import {
   searchLiveKnowledge,
 } from '@/lib/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { extractErrorMessage } from '@/tools/error-extractors'
 
 vi.hoisted(() => {
   vi.stubEnv('PEOPLE', 'true')
@@ -276,6 +277,21 @@ describe('Organization Search tools in a workflow run', () => {
     )
     expect(response.status).toBe(200)
     expect((await response.json()).person).toMatchObject({ name: colleagueName })
+  })
+
+  it('names every invalid field of a refused search by its path, in the message the model reads', async () => {
+    const response = await call(
+      runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+      { nativeQueries: [{ source: 'jira', query: 'billing' }], sortBy: 'date', topK: 100 },
+      'organization_search'
+    )
+    expect(response.status).toBe(400)
+    const message = extractErrorMessage({ status: 400, data: await response.json() })
+    expect(message).toMatch(/^Validation error: /)
+    expect(message).toContain('nativeQueries[0].provider: ')
+    expect(message).toContain('nativeQueries[0]: Unrecognized key: "source"')
+    expect(message).toContain('sortBy: ')
+    expect(message).toContain('topK: ')
   })
 
   it('searches experts in a workflow run, pointing to integrations when no source is connected', async () => {
