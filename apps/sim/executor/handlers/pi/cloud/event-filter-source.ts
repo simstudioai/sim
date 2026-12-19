@@ -63,6 +63,9 @@ function compactUsage(value) {
   return {
     input: usage.input,
     output: usage.output,
+    cacheRead: usage.cacheRead,
+    cacheWrite: usage.cacheWrite,
+    cacheWrite1h: usage.cacheWrite1h,
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
     prompt_tokens: usage.prompt_tokens,
