@@ -791,6 +791,7 @@ export const env = createEnv({
     // Analytics & Tracking
     NEXT_PUBLIC_POSTHOG_ENABLED:           z.boolean().optional(),                 // Enable PostHog analytics (client-side)
     NEXT_PUBLIC_POSTHOG_KEY:               z.string().optional(),                  // PostHog project API key
+    NEXT_PUBLIC_POSTHOG_HOST:              z.string().url().optional(),            // Origin of an edge reverse proxy for PostHog; unset sends through the app's /ingest route
 
     NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: z.string().optional(),              // Deprecated alias for BEDROCK_USE_DEPLOYMENT_CREDENTIALS, read on the server only; still honored, with a warning
     NEXT_PUBLIC_AZURE_CONFIGURED:          z.string().optional(),              // Deprecated: the server now derives this from AZURE_OPENAI_* / AZURE_ANTHROPIC_* endpoint and key; still honored, with a warning
@@ -819,6 +820,7 @@ export const env = createEnv({
     NEXT_PUBLIC_COHERE_CONFIGURED: process.env.NEXT_PUBLIC_COHERE_CONFIGURED,
     NEXT_PUBLIC_POSTHOG_ENABLED: process.env.NEXT_PUBLIC_POSTHOG_ENABLED,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+    NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NODE_ENV: process.env.NODE_ENV,
     NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED,
   },

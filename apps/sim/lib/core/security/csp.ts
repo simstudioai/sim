@@ -2,6 +2,7 @@ import { resolveTranscribeRegion } from '@sim/deployment-config/aws-region'
 import { chosenSpeechProvider } from '@sim/deployment-config/speech-provider'
 import { TRANSCRIBE_STREAMING_PORT, transcribeStreamingHost } from '@sim/speech-protocol/hosts'
 import { CONSENT_BACKEND_URL } from '../../consent/constants'
+import { getPostHogEdgeOrigin } from '../../posthog/host'
 import { env, envBoolean, getEnv } from '../config/env'
 import { isDev, isHosted, isReactGrabEnabled } from '../config/env-flags'
 
@@ -11,7 +12,8 @@ import { isDev, isHosted, isReactGrabEnabled } from '../config/env-flags'
  * NOTE: This file is loaded by next.config.ts at build time, before @/ path
  * aliases are resolved. Do NOT import from ../utils/urls (which uses @/ imports).
  * Keep URL constants local to this file, or in a leaf module reachable by a
- * relative import that itself pulls in no `@/` paths (../../consent/constants).
+ * relative import that itself pulls in no `@/` paths (../../consent/constants,
+ * ../../posthog/host).
  */
 
 /** File responses select CSP at runtime; JSON and error responses retain the main policy. */
@@ -260,6 +262,10 @@ export function buildCSPString(directives: CSPDirectives): string {
  * deployments where build-time values may be stale placeholders.
  */
 export function generateRuntimeCSP(frameAncestors?: string[]): string {
+  return buildCSPString(runtimeCSPDirectives(frameAncestors))
+}
+
+function runtimeCSPDirectives(frameAncestors?: string[]): CSPDirectives {
   const appUrl = getEnv('NEXT_PUBLIC_APP_URL') || ''
 
   // Must permit whatever getSocketUrl() actually connects to, or the browser
@@ -278,14 +284,19 @@ export function generateRuntimeCSP(frameAncestors?: string[]): string {
     getEnv('S3_ENDPOINT'),
     getEnv('S3_FORCE_PATH_STYLE')
   )
+  // posthog-js sends to the PostHog edge and loads its lazy scripts (session recorder, remote
+  // config) from it. Runtime only: the image is built once for every deployment.
+  const postHogEdgeOrigin = getPostHogEdgeOrigin(getEnv('NEXT_PUBLIC_POSTHOG_HOST'))
+  const postHogEdgeSources = postHogEdgeOrigin ? [postHogEdgeOrigin] : []
 
-  const runtimeDirectives: CSPDirectives = {
+  return {
     ...buildTimeCSPDirectives,
 
     ...(frameAncestors
       ? { 'frame-ancestors': frameAncestors.length > 0 ? frameAncestors : ["'none'"] }
       : {}),
 
+    'script-src': [...STATIC_SCRIPT_SRC, ...postHogEdgeSources],
     'img-src': [...STATIC_IMG_SRC],
 
     'connect-src': [
@@ -301,10 +312,9 @@ export function generateRuntimeCSP(frameAncestors?: string[]): string {
         AWS_BEDROCK_REGION: getEnv('AWS_BEDROCK_REGION'),
         AWS_REGION: getEnv('AWS_REGION'),
       }),
+      ...postHogEdgeSources,
     ],
   }
-
-  return buildCSPString(runtimeDirectives)
 }
 
 /**
@@ -315,19 +325,16 @@ export function getMainCSPPolicy(): string {
 }
 
 /**
- * CSP for embeddable chat pages.
- * Extends the shared embed policy with Microsoft Office.js sources so the
- * chat page can serve as an Office (Excel/Word/Outlook) add-in surface
- * when loaded with `?embed=office`.
+ * CSP for embeddable chat pages, set by the proxy: open to framing from anywhere, with Microsoft
+ * Office.js sources so the page can serve as an Office (Excel/Word/Outlook) add-in surface when
+ * loaded with `?embed=office`.
  */
-export function getChatEmbedCSPPolicy(): string {
+export function generateRuntimeChatEmbedCSP(): string {
+  const directives = runtimeCSPDirectives()
   return buildCSPString({
-    ...buildTimeCSPDirectives,
-    'script-src': [...STATIC_SCRIPT_SRC, 'https://appsforoffice.microsoft.com'],
-    'connect-src': [
-      ...(buildTimeCSPDirectives['connect-src'] ?? []),
-      'https://appsforoffice.microsoft.com',
-    ],
+    ...directives,
+    'script-src': [...(directives['script-src'] ?? []), 'https://appsforoffice.microsoft.com'],
+    'connect-src': [...(directives['connect-src'] ?? []), 'https://appsforoffice.microsoft.com'],
     'frame-ancestors': ['*'],
   })
 }

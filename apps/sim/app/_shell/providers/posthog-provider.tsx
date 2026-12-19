@@ -4,11 +4,12 @@ import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { isTruthyEnv } from '@sim/utils/coerce'
 import { stripTrailingSlashes } from '@sim/utils/string'
-import type { PostHog } from 'posthog-js'
+import type { PostHog, PostHogConfig } from 'posthog-js'
 import { useTrackingConsent } from '@/lib/consent/tracking-consent'
 import { getEnv, publicEnvMissingAtModuleInit } from '@/lib/core/config/env'
 import { setPostHogClient } from '@/lib/posthog/client'
 import { preparePostHogEvent } from '@/lib/posthog/exception-filter'
+import { getPostHogEdgeOrigin } from '@/lib/posthog/host'
 import { surfaceSuperProperties } from '@/lib/posthog/surface'
 
 const logger = createLogger('PostHogProvider')
@@ -56,20 +57,34 @@ function optOutLoadedPostHog(): void {
   if (loadedPostHog?.__loaded) loadedPostHog.opt_out_capturing()
 }
 
+/**
+ * Where posthog-js sends: the edge reverse proxy the deployment names in
+ * `NEXT_PUBLIC_POSTHOG_HOST`, else the app's own `/ingest` route (self-hosted, and the rollback).
+ */
+function postHogTransport(): Pick<PostHogConfig, 'api_host' | 'rewriteRequestPath'> {
+  const edgeHost = getEnv('NEXT_PUBLIC_POSTHOG_HOST')
+  const edgeOrigin = getPostHogEdgeOrigin(edgeHost)
+  if (edgeOrigin) return { api_host: edgeOrigin }
+  if (edgeHost) logger.warn('NEXT_PUBLIC_POSTHOG_HOST is not an http(s) origin; using /ingest')
+  return {
+    api_host: '/ingest',
+    /**
+     * PostHog's paths end in `/` (`/e/`, `/flags/`), which Next 308s to the path without it,
+     * re-uploading every batch. Request the redirect's target directly.
+     */
+    rewriteRequestPath: (url) => {
+      url.pathname = stripTrailingSlashes(url.pathname)
+      return url
+    },
+  }
+}
+
 /** Initializes (once), opts in, and publishes the client for a settled grant. */
 function startPostHog(posthog: PostHog, posthogKey: string): void {
   try {
     if (!posthog.__loaded) {
       posthog.init(posthogKey, {
-        api_host: '/ingest',
-        /**
-         * PostHog's paths end in `/` (`/e/`, `/flags/`), which Next 308s to the path without
-         * it, re-uploading every batch. Request the redirect's target directly.
-         */
-        rewriteRequestPath: (url) => {
-          url.pathname = stripTrailingSlashes(url.pathname)
-          return url
-        },
+        ...postHogTransport(),
         ui_host: 'https://us.posthog.com',
         defaults: '2025-05-24',
         person_profiles: 'identified_only',
