@@ -1,6 +1,7 @@
 /**
  * A lapsed invitation against real PostgreSQL: still marked `pending` because nothing flips it on
- * read, it must not block a fresh invitation of the same person to the same workspace.
+ * read, it must not block a fresh invitation of the same person to the same workspace, nor be
+ * listed as pending to the workspace's admins.
  */
 import { db } from '@sim/db'
 import { invitation, invitationWorkspaceGrant, organization, user, workspace } from '@sim/db/schema'
@@ -12,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isHosted: true }))
 
+import { listInvitationsForWorkspaces } from '@/lib/invitations/core'
 import { createPendingInvitation, findPendingGrantWorkspaceIds } from '@/lib/invitations/send'
 
 describe('re-inviting after an invitation lapses in PostgreSQL', () => {
@@ -116,5 +118,28 @@ describe('re-inviting after an invitation lapses in PostgreSQL', () => {
     expect(await findPendingGrantWorkspaceIds({ workspaceIds: [workspaceId], email })).toEqual(
       new Set([workspaceId])
     )
+  })
+
+  it.each([
+    ['an organization workspace', () => orgWorkspaceId],
+    ['a personal workspace', () => personalWorkspaceId],
+  ])('lists only live invitations to %s as pending', async (_label, workspaceIdOf) => {
+    const workspaceId = workspaceIdOf()
+    const lapsedId = await seedLapsedInvitation(
+      workspaceId,
+      `${generateId()}@lapsed-invitation.test`
+    )
+    const live = await createPendingInvitation({
+      kind: 'workspace',
+      email: `${generateId()}@lapsed-invitation.test`,
+      inviterId,
+      organizationId: workspaceId === orgWorkspaceId ? organizationId : null,
+      role: 'member',
+      grants: [{ workspaceId, permission: 'read' }],
+    })
+
+    const listed = (await listInvitationsForWorkspaces([workspaceId])).map((row) => row.id)
+    expect(listed).toContain(live.invitationId)
+    expect(listed).not.toContain(lapsedId)
   })
 })
