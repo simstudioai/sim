@@ -1,4 +1,4 @@
-import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import type { ExecutionContext } from '@/executor/types'
 
 /**
@@ -25,20 +25,37 @@ export function governedSubjectUserId(
 }
 
 /**
- * Whether the gate subject's access grants count: only when the subject is the person acting.
- *
- * Without a run, the gate is about the person making the request. A run counts them when a
- * trigger declared its acting person, or when its principal's person is the subject. Any other
+ * Whether `principal` is the person `subjectUserId`, so that person's access grants count. A
+ * principal with no person behind it (a schedule, webhook, workspace API key, public chat or
+ * organization API key) never holds grants, whoever it is billed to or runs as.
+ */
+export function principalHoldsGrants(
+  principal: Principal | undefined,
+  subjectUserId: string
+): boolean {
+  return Boolean(principal && resolvePrincipalSubjectUserId(principal) === subjectUserId)
+}
+
+/**
+ * Whether a run's gate subject's access grants count: only when the subject is the person acting,
+ * because a trigger declared its acting person or the run's principal is that person. Any other
  * run's subject stands in for nobody's choice: preprocessing falls back to the workspace's billed
  * account when a schedule, webhook or workspace API key starts a run, and a public chat runs as
  * its deployer under the chat's system principal. Those resolve the group alone, as they did
  * before grants existed, so a grant to the billed account or the deployer never reaches them.
+ *
+ * Without a run there is no default: the caller says whether its subject holds grants, from its
+ * own principal ({@link principalHoldsGrants}), and leaving it unsaid counts none.
+ *
+ * Grants are read when a run first resolves its config and kept for the run, so a grant that ends
+ * mid-run keeps applying until the run ends, as a group change does.
  */
 export function governedSubjectHoldsGrants(
   subjectUserId: string,
-  ctx: ExecutionContext | undefined
+  ctx: ExecutionContext | undefined,
+  grantsWithoutRun = false
 ): boolean {
-  if (!ctx) return true
+  if (!ctx) return grantsWithoutRun
   if (typeof ctx.metadata?.capabilityGovernedUserId === 'string') return true
-  return Boolean(ctx.principal && resolvePrincipalSubjectUserId(ctx.principal) === subjectUserId)
+  return principalHoldsGrants(ctx.principal, subjectUserId)
 }

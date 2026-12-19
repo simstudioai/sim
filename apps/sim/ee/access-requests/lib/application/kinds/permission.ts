@@ -1,10 +1,11 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { permissionGroup } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
-import { ACCESS_GRANT_NAME_MAX_LENGTH } from '@/lib/access-grants/constants'
-import { expandAccessGrantItems } from '@/lib/access-grants/items'
+import { ACCESS_GRANT_NAME_MAX_LENGTH, MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
 import {
   type AccessGrantActor,
+  addPersonalAccessGrantItems,
+  findPersonalAccessGrant,
   insertAccessGrantRecord,
   upsertAccessGrantMembers,
 } from '@/lib/access-grants/repository'
@@ -20,7 +21,6 @@ import {
 } from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/ee/access-requests/lib/application/kinds/types'
 import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
-import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
 
 function grantActor(actor: AccessRequestActor): AccessGrantActor {
   return actor.kind === 'user'
@@ -34,10 +34,11 @@ function grantActor(actor: AccessRequestActor): AccessGrantActor {
  *
  * - `policy` lifts the restriction in the requester's governing permission group, for everyone
  *   that group governs.
- * - `grant` changes no group. It gives the requester the item and its prerequisites through an
- *   access grant: a new one for them alone, applying in the request's workspace (everywhere for a
- *   request made outside any workspace), or an existing one that already gives exactly this item,
- *   which approval only adds them to. `endsAt` ends their access through it.
+ * - `grant` changes no group. It gives the requester the item and its prerequisites through their
+ *   personal grant at the request's place (everywhere for a request made outside any workspace):
+ *   one per requester, place and end date, created on their first approval there and reused after,
+ *   so it names only them and never counts toward the organization's grant cap. Or it adds them to
+ *   a chosen grant that already gives exactly this item there. `endsAt` ends their access.
  */
 export const permissionKind: AccessRequestKindResolver = {
   label: 'permission',
@@ -45,7 +46,7 @@ export const permissionKind: AccessRequestKindResolver = {
   prepare: preparePolicyReview,
   lock: lockApproverAndRequester,
   async review(args) {
-    const { preview, policy } = await loadPolicyReview(args)
+    const { preview, policy, grantPlan } = await loadPolicyReview(args)
     return {
       preview,
       async apply({ executor, row, decision, source, now }) {
@@ -87,11 +88,34 @@ export const permissionKind: AccessRequestKindResolver = {
             decision: decisionFromPreview(preview, { grant: { ...preview.grant, created: false } }),
           }
         }
-        if (!args.prepared?.policy)
-          throw new OrchestrationError('internal', 'Request preview preparation is missing')
+        if (!grantPlan)
+          throw new OrchestrationError('internal', 'The grant outcome was not reviewed')
+        const personal = await findPersonalAccessGrant(
+          executor,
+          row.organizationId,
+          row.requesterId,
+          row.workspaceId,
+          endsAt
+        )
+        const added = grantPlan.items.filter((item) => !personal?.itemKeys.includes(item.key))
+        if (personal && personal.itemKeys.length + added.length <= MAX_ACCESS_GRANT_ITEMS) {
+          await addPersonalAccessGrantItems(
+            executor,
+            row.organizationId,
+            personal.id,
+            actor,
+            added,
+            now
+          )
+          return {
+            decision: decisionFromPreview(preview, {
+              grant: { id: personal.id, name: personal.name, created: false },
+            }),
+          }
+        }
         const requester = preview.request.requester
         const suffix = ` (${row.id.slice(0, 8)})`
-        const name = `${preview.request.targetLabel} for ${requester.name || requester.email}`
+        const name = `Personal access for ${requester.name || requester.email}`
           .slice(0, ACCESS_GRANT_NAME_MAX_LENGTH - suffix.length)
           .concat(suffix)
         const grantId = await insertAccessGrantRecord(
@@ -99,15 +123,12 @@ export const permissionKind: AccessRequestKindResolver = {
           row.organizationId,
           actor,
           {
+            personalUserId: row.requesterId,
             name,
             reason: preview.request.reason || 'Approved access request',
             endsAt: null,
-            items: expandAccessGrantItems(
-              [getAccessRequestTargetKey(policy.delta.target)],
-              args.prepared.policy.catalog,
-              { limitedToWorkspaces: row.workspaceId !== null }
-            ),
-            workspaceIds: row.workspaceId ? [row.workspaceId] : [],
+            items: grantPlan.items,
+            workspaceIds: grantPlan.places.workspaceIds,
             directoryGroupId: null,
           },
           now
@@ -126,6 +147,7 @@ export const permissionKind: AccessRequestKindResolver = {
     currentLimitCredits: null,
     outcome: decision.outcome ?? 'policy',
     grant: decision.grant,
+    grantPlaces: null,
   }),
   projectAudit: (decision, request): WorkspaceUseCaseAuditEntry[] => {
     if (decision.outcome === 'grant' && decision.grant) {

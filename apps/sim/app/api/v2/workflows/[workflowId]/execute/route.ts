@@ -408,7 +408,7 @@ export const POST = withRouteHandler(
         return v2Error('UNAUTHORIZED', 'Unauthorized')
       }
       try {
-        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId)
+        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId, { grants: false })
       } catch (err) {
         if (err instanceof PublicApiNotAllowedError) {
           return v2Error('UNAUTHORIZED', 'Unauthorized')

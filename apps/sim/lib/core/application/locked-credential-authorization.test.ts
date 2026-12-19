@@ -95,6 +95,8 @@ function queueScope(scope: AccessRequestScope) {
       { id: 'workspace', organizationId: 'org', allowPersonalApiKeys: true },
     ])
     queueTableRows(permissions, [{ id: 'grant' }])
+    /** An OAuth caller's membership in the organization that owns the workspace. */
+    queueTableRows(member, [{ role: 'admin' }])
   } else {
     queueTableRows(member, [{ role: 'admin' }])
   }

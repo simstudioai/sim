@@ -5,6 +5,7 @@ import {
   type OperationUseCase,
   requireAllowedWorkspacePrincipal,
 } from '@/lib/core/application'
+import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -93,8 +94,9 @@ async function resolveCandidateConfigs(
 }
 
 /**
- * The account-level config of each organization that owns a candidate, for the caller: as the
- * workspace funnel holds an OAuth token to it on every request, the listing omits what it refuses.
+ * The account-level config of the organization that owns a candidate, for a caller who is its
+ * member: as the workspace funnel holds their OAuth token to it on every request, the listing
+ * omits what it refuses. Organizations the caller is not a member of are left out.
  */
 async function resolveOwningOrganizationConfigs(
   userId: string,
@@ -106,11 +108,15 @@ async function resolveOwningOrganizationConfigs(
     ),
   ]
   const configs = await Promise.all(
-    organizationIds.map((organizationId) =>
-      getUserPermissionConfigForOrganization(organizationId, userId)
+    organizationIds.map(async (organizationId) =>
+      (await readOrganizationRole(userId, organizationId))
+        ? ([
+            [organizationId, await getUserPermissionConfigForOrganization(organizationId, userId)],
+          ] as const)
+        : []
     )
   )
-  return new Map(organizationIds.map((organizationId, index) => [organizationId, configs[index]]))
+  return new Map(configs.flat())
 }
 
 export const listPublicWorkspaces: OperationUseCase<

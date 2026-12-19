@@ -511,6 +511,7 @@ export const accessRequestOpenApiRoutes = [
               newLimitCredits: null,
               outcome: 'policy',
               grant: null,
+              grantPlaces: null,
             },
           },
         ]

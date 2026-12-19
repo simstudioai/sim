@@ -83,3 +83,11 @@ export type InternalToolOperationResult = Response | InternalToolFileResult
 export type InternalToolOperationHandler<Result = Response> = (
   request: InternalToolOperationCall
 ) => Promise<Result>
+
+/** Whether `userId`'s access grants count for this call: they are the run's acting person. */
+export function internalToolHoldsGrants(
+  context: Pick<InternalToolOperationContext, 'governedUserId' | 'governedSubjectHoldsGrants'>,
+  userId: string
+): boolean {
+  return context.governedSubjectHoldsGrants === true && context.governedUserId === userId
+}

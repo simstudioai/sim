@@ -21,7 +21,10 @@ import {
 } from '@/lib/access-grants/constants'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
+import {
+  emitOrganizationWebhookEventsTx,
+  emitOrganizationWebhookEventTx,
+} from '@/lib/organization-webhooks/emit'
 
 /** Who changed a grant, as its audit and webhook events name them; null when Sim did. */
 export type AccessGrantActor =
@@ -45,6 +48,7 @@ const GRANT_COLUMNS = {
   reason: accessGrant.reason,
   endsAt: accessGrant.endsAt,
   appliesEverywhere: accessGrant.appliesEverywhere,
+  personalUserId: accessGrant.personalUserId,
   createdBy: accessGrant.createdBy,
   createdAt: accessGrant.createdAt,
   updatedAt: accessGrant.updatedAt,
@@ -68,6 +72,8 @@ export interface AccessGrantSummary {
   items: AccessGrantItemWrite[]
   /** Whether the grant applies everywhere in the organization, rather than in `workspaceIds`. */
   appliesEverywhere: boolean
+  /** The one requester a personal grant was created for by approving their requests. */
+  personalUserId: string | null
   /** The workspaces a grant that does not apply everywhere applies in. */
   workspaceIds: string[]
   memberCount: number
@@ -255,16 +261,23 @@ export async function isOrganizationMember(
   return Boolean(row)
 }
 
-/** Whether `userId` is named on the grant by hand, whether or not their access has ended. */
+/** Whether `userId` is named on the grant by hand and their access through it has not ended. */
 export async function isAccessGrantMember(
   executor: DbOrTx,
   grantId: string,
-  userId: string
+  userId: string,
+  now: Date
 ): Promise<boolean> {
   const [row] = await executor
     .select({ id: accessGrantMember.id })
     .from(accessGrantMember)
-    .where(and(eq(accessGrantMember.grantId, grantId), eq(accessGrantMember.userId, userId)))
+    .where(
+      and(
+        eq(accessGrantMember.grantId, grantId),
+        eq(accessGrantMember.userId, userId),
+        or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
+      )
+    )
     .limit(1)
   return Boolean(row)
 }
@@ -317,6 +330,8 @@ async function countDirectoryGroupMembers(executor: DbOrTx, scimGroupId: string)
 }
 
 export interface AccessGrantWrite {
+  /** Set only by access-request approval, for a personal grant; see `access_grant`. */
+  personalUserId?: string
   name: string
   reason: string
   endsAt: Date | null
@@ -333,15 +348,19 @@ export async function insertAccessGrantRecord(
   write: AccessGrantWrite,
   now: Date = new Date()
 ): Promise<string> {
-  const [{ total }] = await tx
-    .select({ total: count() })
-    .from(accessGrant)
-    .where(eq(accessGrant.organizationId, organizationId))
-  if (total >= MAX_ACCESS_GRANTS_PER_ORGANIZATION)
-    throw new OrchestrationError(
-      'validation',
-      `An organization can hold at most ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants; add people to an existing grant instead`
-    )
+  if (!write.personalUserId) {
+    const [{ total }] = await tx
+      .select({ total: count() })
+      .from(accessGrant)
+      .where(
+        and(eq(accessGrant.organizationId, organizationId), isNull(accessGrant.personalUserId))
+      )
+    if (total >= MAX_ACCESS_GRANTS_PER_ORGANIZATION)
+      throw new OrchestrationError(
+        'validation',
+        `An organization can hold at most ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants; add people to an existing grant instead`
+      )
+  }
   await requireOrganizationWorkspaces(tx, organizationId, write.workspaceIds)
   if (write.directoryGroupId)
     await requireOrganizationDirectoryGroup(tx, organizationId, write.directoryGroupId)
@@ -353,6 +372,7 @@ export async function insertAccessGrantRecord(
     reason: write.reason,
     endsAt: write.endsAt,
     appliesEverywhere: write.workspaceIds.length === 0,
+    personalUserId: write.personalUserId ?? null,
     createdBy: actorUserId(actor),
     createdAt: now,
     updatedAt: now,
@@ -469,17 +489,19 @@ export async function upsertAccessGrantMembers(
       target: [accessGrantMember.grantId, accessGrantMember.userId],
       set: { endsAt: sql`excluded.ends_at` },
     })
-  for (const person of unique)
-    await emitOrganizationWebhookEventTx(tx, {
-      organizationId,
-      type: 'access_grant.member.added',
+  await emitOrganizationWebhookEventsTx(
+    tx,
+    organizationId,
+    unique.map((person) => ({
+      type: 'access_grant.member.added' as const,
       data: {
         accessGrantId: grantId,
         userId: person.userId,
         endsAt: person.endsAt?.toISOString() ?? null,
         changedBy: webhookActor(actor),
       },
-    })
+    }))
+  )
 }
 
 /** Takes a person off a grant. False when they were not on it. */
@@ -529,12 +551,14 @@ export async function removeOrganizationMemberFromAccessGrants(
       )
     )
     .returning({ grantId: accessGrantMember.grantId })
-  for (const { grantId } of removed)
-    await emitOrganizationWebhookEventTx(tx, {
-      organizationId,
-      type: 'access_grant.member.removed',
+  await emitOrganizationWebhookEventsTx(
+    tx,
+    organizationId,
+    removed.map(({ grantId }) => ({
+      type: 'access_grant.member.removed' as const,
       data: { accessGrantId: grantId, userId, changedBy: null },
-    })
+    }))
+  )
 }
 
 /**
@@ -611,6 +635,88 @@ async function replaceGrantScope(
     .values(
       unique.map((workspaceId) => ({ id: generateId(), grantId, workspaceId, createdAt: now }))
     )
+}
+
+/**
+ * The personal grant approval reuses for `userId` at a place: created for them alone, applying
+ * exactly there (everywhere for `workspaceId` null), with their access through it ending at
+ * `endsAt`, so items approved later end when theirs do. Null when there is none yet.
+ */
+export async function findPersonalAccessGrant(
+  executor: DbOrTx,
+  organizationId: string,
+  userId: string,
+  workspaceId: string | null,
+  endsAt: Date | null
+): Promise<{ id: string; name: string; itemKeys: string[] } | null> {
+  const candidates = await executor
+    .select({ id: accessGrant.id, name: accessGrant.name, memberEndsAt: accessGrantMember.endsAt })
+    .from(accessGrant)
+    .innerJoin(
+      accessGrantMember,
+      and(eq(accessGrantMember.grantId, accessGrant.id), eq(accessGrantMember.userId, userId))
+    )
+    .where(
+      and(
+        eq(accessGrant.organizationId, organizationId),
+        eq(accessGrant.personalUserId, userId),
+        isNull(accessGrant.endsAt),
+        eq(accessGrant.appliesEverywhere, workspaceId === null)
+      )
+    )
+    .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
+  for (const candidate of candidates) {
+    if ((candidate.memberEndsAt?.getTime() ?? null) !== (endsAt?.getTime() ?? null)) continue
+    const [scopes, items] = await Promise.all([
+      executor
+        .select({ workspaceId: accessGrantScope.workspaceId })
+        .from(accessGrantScope)
+        .where(eq(accessGrantScope.grantId, candidate.id)),
+      executor
+        .select({ key: accessGrantItem.targetKey })
+        .from(accessGrantItem)
+        .where(eq(accessGrantItem.grantId, candidate.id)),
+    ])
+    const matchesPlace =
+      workspaceId === null
+        ? scopes.length === 0
+        : scopes.length === 1 && scopes[0].workspaceId === workspaceId
+    if (matchesPlace)
+      return { id: candidate.id, name: candidate.name, itemKeys: items.map((item) => item.key) }
+  }
+  return null
+}
+
+/** Adds items to a personal grant; ones it already holds are left as they are. */
+export async function addPersonalAccessGrantItems(
+  tx: DbOrTx,
+  organizationId: string,
+  grantId: string,
+  actor: AccessGrantActor,
+  items: readonly AccessGrantItemWrite[],
+  now: Date = new Date()
+): Promise<void> {
+  await requireGrantForUpdate(tx, organizationId, grantId)
+  if (items.length === 0) return
+  await tx
+    .insert(accessGrantItem)
+    .values(
+      items.map((item) => ({
+        id: generateId(),
+        grantId,
+        targetKey: item.key,
+        includedForKey: item.includedForKey,
+        parentKeys: item.parentKeys,
+        createdAt: now,
+      }))
+    )
+    .onConflictDoNothing({ target: [accessGrantItem.grantId, accessGrantItem.targetKey] })
+  await tx.update(accessGrant).set({ updatedAt: now }).where(eq(accessGrant.id, grantId))
+  await emitOrganizationWebhookEventTx(tx, {
+    organizationId,
+    type: 'access_grant.updated',
+    data: { accessGrantId: grantId, changedBy: webhookActor(actor) },
+  })
 }
 
 /** How many people a grant reaches: hand-added people still on it, and its directory group. */

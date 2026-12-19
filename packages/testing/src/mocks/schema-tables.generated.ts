@@ -2187,6 +2187,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'name',
     'reason',
     'appliesEverywhere',
+    'personalUserId',
     'endsAt',
     'createdBy',
     'createdAt',

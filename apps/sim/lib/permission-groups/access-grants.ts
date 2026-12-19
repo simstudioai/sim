@@ -1,6 +1,7 @@
 import {
   type AccessItem,
   isAccessItemRestricted,
+  isWithheldFromRequests,
   liftAccessItem,
   parseAccessItemKey,
 } from '@/lib/permission-groups/access-items'
@@ -15,6 +16,8 @@ export interface ApplicableAccessGrantItem {
   endsAt: Date | null
   targetKey: string
   parentKeys: readonly string[]
+  /** Whether it comes from the person's personal grant, which approving their requests made. */
+  personal: boolean
 }
 
 /** What one grant item did to a config: lifted it, or why it left it alone. */
@@ -34,7 +37,7 @@ export interface AppliedAccessGrants {
 function isUnavailable(key: string, config: PermissionGroupConfig): boolean {
   const item = parseAccessItemKey(key)
   return Boolean(
-    item && isAccessItemRestricted(item, config) && config.deniedAccessRequests.includes(key)
+    item && isAccessItemRestricted(item, config) && isWithheldFromRequests(item, config)
   )
 }
 
@@ -45,7 +48,7 @@ function outcomeOf(
 ): AccessGrantItemOutcome {
   if (!item) return 'unknown_item'
   if (!isAccessItemRestricted(item, config)) return 'already_allowed'
-  if (config.deniedAccessRequests.includes(grantItem.targetKey)) return 'unavailable'
+  if (isWithheldFromRequests(item, config)) return 'unavailable'
   if (grantItem.parentKeys.some((key) => isUnavailable(key, config))) return 'parent_unavailable'
   return 'lifted'
 }

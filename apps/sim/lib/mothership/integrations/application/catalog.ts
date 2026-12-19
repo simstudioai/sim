@@ -37,6 +37,7 @@ import type {
   IntegrationCatalogResponse,
 } from '@/lib/mothership/generated/integration-catalog'
 import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import {
   assertPermissionsAllowed,
@@ -324,7 +325,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
   authorizationOptions: {
     delegation: { audience: INTEGRATION_CATALOG_AUDIENCE, isWithinScope: () => true },
   },
-  async execute({ input, context }) {
+  async execute({ principal, input, context }) {
     if (input.mcpExecution && context.organizationId)
       throw new OrchestrationError('forbidden', 'Executor catalogs require workspace agent scope')
     let workspaceId = context.workspaceId
@@ -367,7 +368,12 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })
     }
     try {
-      await assertPermissionsAllowed({ userId: context.userId, workspaceId, toolKind: 'mcp' })
+      await assertPermissionsAllowed({
+        userId: context.userId,
+        workspaceId,
+        toolKind: 'mcp',
+        grants: principalHoldsGrants(principal, context.userId),
+      })
     } catch (error) {
       if (selectionScoped || targeted || !(error instanceof McpToolsNotAllowedError)) throw error
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })

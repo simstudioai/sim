@@ -362,6 +362,21 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
         'The outcome this preview and its fingerprint are for: `grant` (impact is the requester alone) or `policy` (impact is everyone the group governs).'
       ),
     grant: storedAccessRequestDecisionSchema.shape.grant,
+    grantPlaces: z
+      .object({
+        everywhere: z
+          .boolean()
+          .describe(
+            'Whether the grant applies everywhere: in every workspace whose permission group marks the item requestable, and outside workspaces. True for a request made outside any workspace.'
+          ),
+        workspaceIds: z
+          .array(z.string())
+          .describe('The workspaces it applies in, when it does not apply everywhere.'),
+      })
+      .nullable()
+      .describe(
+        'Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request.'
+      ),
   }),
   z.object({
     ...previewShape,

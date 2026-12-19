@@ -1,5 +1,6 @@
 import { workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
+import { type ExpandedAccessGrantItem, expandAccessGrantItems } from '@/lib/access-grants/items'
 import {
   isAccessGrantMember,
   isOrganizationMember,
@@ -7,7 +8,6 @@ import {
 } from '@/lib/access-grants/repository'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { accessGrantAppliesAt } from '@/lib/permission-groups/access-grants.server'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import { fingerprintOf } from '@/ee/access-requests/lib/application/kinds/shared'
@@ -23,9 +23,11 @@ import { presentAccessRequest, type StoredAccessRequest } from '@/ee/access-requ
 import { requestableAccessRequestTargetSchema } from '@/ee/access-requests/lib/schemas'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import {
+  type AccessRequestCatalog,
   type AccessRequestScope,
   getAccessRequestTargetKey,
   isWorkspaceMembershipTarget,
+  type PolicyAccessRequestTarget,
   type StoredAccessRequestTarget,
 } from '@/ee/access-requests/lib/targets'
 import type {
@@ -61,6 +63,7 @@ function policyFingerprintInputs(state: {
   unavailableReason: string | null
   /** Only a `grant` outcome adds to the inputs, so a `policy` approval keeps its fingerprint. */
   choice: AccessRequestOutcomeChoice | null
+  grantFingerprint: unknown
 }) {
   return {
     requestId: state.row.id,
@@ -75,36 +78,98 @@ function policyFingerprintInputs(state: {
     limit: state.limit,
     enabled: state.enabled,
     unavailableReason: state.unavailableReason,
-    ...(state.choice ? { choice: state.choice } : {}),
+    ...(state.choice ? { choice: state.choice, grant: state.grantFingerprint } : {}),
   }
 }
 
+/** What a `grant` outcome would give, as the preview shows it and the apply writes it. */
+export interface GrantOutcomePlan {
+  /** The existing grant chosen to add the requester to; null for their personal grant. */
+  grant: { id: string; name: string } | null
+  /** The item and its prerequisites, as the requester's personal grant stores them. */
+  items: ExpandedAccessGrantItem[]
+  /** Where it applies: the request's workspace, or everywhere for a request outside one. */
+  places: { everywhere: boolean; workspaceIds: string[] }
+  problem: string | null
+  /** What the fingerprint binds, so a chosen grant edited after the preview is refused. */
+  fingerprint: unknown
+}
+
 /**
- * The existing grant a `grant` outcome would add the requester to, and why it cannot when it
- * cannot. Approval never adds an item to a grant, so the grant must already give exactly the
- * requested item, still apply, and apply where the request was made: in its workspace, or for a
- * request made outside any workspace, everywhere. Approval never changes an existing person's end
- * date on it either, so a requester already on the grant is refused.
+ * What approving with the `grant` outcome would do. Without a chosen grant, the requester's
+ * personal grant gives them the item and its prerequisites, in the request's workspace, or for a
+ * request outside any workspace everywhere: in every workspace whose group marks the item
+ * requestable, and outside workspaces. A chosen grant must already give exactly the requested
+ * item, with only its prerequisites beside it, apply at exactly the request's place, still apply,
+ * and not already name the requester: approval only adds them, so it never gives more than asked.
  */
-async function readChosenGrant(
+async function planGrantOutcome(
   executor: DbOrTx,
   row: StoredAccessRequest,
-  targetKey: string,
-  grantId: string
-): Promise<{ grant: { id: string; name: string } | null; problem: string | null }> {
+  target: PolicyAccessRequestTarget,
+  catalog: AccessRequestCatalog,
+  grantId: string | null,
+  now: Date
+): Promise<GrantOutcomePlan> {
+  const places = {
+    everywhere: row.workspaceId === null,
+    workspaceIds: row.workspaceId ? [row.workspaceId] : [],
+  }
+  const plan = (
+    problem: string | null,
+    extra: Partial<GrantOutcomePlan> = {}
+  ): GrantOutcomePlan => ({
+    grant: null,
+    items: [],
+    places,
+    problem,
+    fingerprint: null,
+    ...extra,
+  })
+  if (!(await isOrganizationMember(executor, row.organizationId, row.requesterId)))
+    return plan('Grants are only for organization members. Change the group instead.')
+  let items: ExpandedAccessGrantItem[]
+  try {
+    items = expandAccessGrantItems([getAccessRequestTargetKey(target)], catalog, {
+      limitedToWorkspaces: row.workspaceId !== null,
+    })
+  } catch (error) {
+    if (error instanceof OrchestrationError && error.code === 'validation')
+      return plan(error.message)
+    throw error
+  }
+  if (!grantId) return plan(null, { items })
   const grant = await readAccessGrantRecord(row.organizationId, grantId, executor)
-  if (!grant) return { grant: null, problem: 'The chosen grant no longer exists.' }
+  if (!grant) return plan('The chosen grant no longer exists.', { items })
   const ref = { id: grant.id, name: grant.name }
-  const problem = !grant.items.some((item) => item.key === targetKey)
-    ? 'The chosen grant does not give the requested item.'
-    : grant.endsAt && grant.endsAt <= new Date()
-      ? 'The chosen grant has ended.'
-      : !accessGrantAppliesAt(grant.appliesEverywhere ? null : grant.workspaceIds, row.workspaceId)
-        ? 'The chosen grant does not apply where this request was made.'
-        : (await isAccessGrantMember(executor, grant.id, row.requesterId))
-          ? 'The requester is already on the chosen grant.'
-          : null
-  return { grant: ref, problem }
+  const given = grant.items.filter((item) => item.includedForKey === null).map((item) => item.key)
+  const workspaceIds = [...grant.workspaceIds].sort()
+  const exactPlace =
+    row.workspaceId === null
+      ? grant.appliesEverywhere
+      : !grant.appliesEverywhere && workspaceIds.length === 1 && workspaceIds[0] === row.workspaceId
+  const problem =
+    given.length !== 1 || given[0] !== items[0].key
+      ? 'The chosen grant must give exactly the requested item.'
+      : grant.endsAt && grant.endsAt <= now
+        ? 'The chosen grant has ended.'
+        : !exactPlace
+          ? 'The chosen grant must apply exactly where this request was made.'
+          : (await isAccessGrantMember(executor, grant.id, row.requesterId, now))
+            ? 'The requester is already on the chosen grant.'
+            : null
+  return plan(problem, {
+    grant: ref,
+    items,
+    places: { everywhere: grant.appliesEverywhere, workspaceIds },
+    fingerprint: {
+      grantId: grant.id,
+      itemKeys: grant.items.map((item) => item.key).sort(),
+      appliesEverywhere: grant.appliesEverywhere,
+      workspaceIds,
+      endsAt: grant.endsAt?.toISOString() ?? null,
+    },
+  })
 }
 
 /**
@@ -118,6 +183,7 @@ export async function loadPolicyReview({
   prepared,
   choice,
   lockingTx,
+  now = new Date(),
 }: AccessRequestKindReviewArgs) {
   const executor = lockingTx ?? reader
   const forUpdate = Boolean(lockingTx)
@@ -175,21 +241,10 @@ export async function loadPolicyReview({
   if (outcomeChoice?.grantId && outcomeChoice.outcome !== 'grant')
     throw new OrchestrationError('validation', 'A grant can only be chosen for the grant outcome')
   const grantOutcome = outcomeChoice?.outcome === 'grant'
-  const chosen = !grantOutcome
-    ? { grant: null, problem: null }
-    : !(await isOrganizationMember(executor, row.organizationId, row.requesterId))
-      ? {
-          grant: null,
-          problem: 'Grants are only for organization members. Change the group instead.',
-        }
-      : outcomeChoice.grantId
-        ? await readChosenGrant(
-            executor,
-            row,
-            getAccessRequestTargetKey(target),
-            outcomeChoice.grantId
-          )
-        : { grant: null, problem: null }
+  const grantPlan =
+    grantOutcome && target.kind !== 'usage_limit' && target.kind !== 'workspace_usage_limit'
+      ? await planGrantOutcome(executor, row, target, catalog, outcomeChoice.grantId, now)
+      : null
   const audience =
     policy.group && !grantOutcome
       ? await loadAccessRequestGroupImpact(
@@ -223,7 +278,7 @@ export async function loadPolicyReview({
               ? 'The governing permission group changed. Ask the requester to send a new request.'
               : target.kind === 'usage_limit' && !limit
                 ? 'The requester no longer has a member credit cap.'
-                : chosen.problem
+                : (grantPlan?.problem ?? null)
   const fingerprint = fingerprintOf(
     policyFingerprintInputs({
       row,
@@ -235,6 +290,7 @@ export async function loadPolicyReview({
       enabled,
       unavailableReason,
       choice: grantOutcome ? outcomeChoice : null,
+      grantFingerprint: grantPlan?.fingerprint ?? null,
     })
   )
   const common = {
@@ -262,7 +318,8 @@ export async function loadPolicyReview({
             : null,
           currentLimitCredits: null,
           outcome: outcomeChoice?.outcome ?? 'policy',
-          grant: chosen.grant,
+          grant: grantPlan?.grant ?? null,
+          grantPlaces: grantPlan?.places ?? null,
         }
-  return { preview, policy }
+  return { preview, policy, grantPlan }
 }

@@ -17,6 +17,7 @@ import {
   refuseOrganizationApiKey,
   requireOrganizationApiKeyScope,
 } from '@/lib/core/application/organization-api-key-authorization'
+import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { assertWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import type {
   PrincipalForOperation,
@@ -308,7 +309,10 @@ export async function requireUserCredentialCapabilities(
     return
   }
   /** Started now, so it reads while the workspace checks below run; awaited after them. */
-  const accountConfig = loadOwningOrganizationConfig(principal, context, executor)
+  const accountConfig =
+    context.workspaceOrganizationId === null
+      ? null
+      : loadOwningOrganizationConfig(principal, context.workspaceOrganizationId, executor)
   accountConfig?.catch(() => {})
   /** permission-group-enforced: oauth_apps.use — applies to every OAuth principal after the role check. */
   if (context.workspaceOrganizationId !== null) {
@@ -322,33 +326,34 @@ export async function requireUserCredentialCapabilities(
   }
   await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
   await requireOAuthClientAllowed(principal, context, executor)
-  if (accountConfig)
-    await requireOwningOrganizationAllowsApp(principal, await accountConfig, executor)
-}
-
-/** The owning organization's account-level config for the caller; null outside an organization. */
-function loadOwningOrganizationConfig(
-  principal: OAuthAccessTokenPrincipal,
-  context: WorkspaceAuthorizationContext,
-  executor?: DbOrTx
-) {
-  if (context.workspaceOrganizationId === null) return null
-  return executor
-    ? getUserPermissionConfigForOrganization(
-        context.workspaceOrganizationId,
-        principal.userId,
-        executor
-      )
-    : getUserPermissionConfigForOrganization(context.workspaceOrganizationId, principal.userId)
+  const owningConfig = await accountConfig
+  if (owningConfig !== undefined && owningConfig !== null)
+    await requireOwningOrganizationAllowsApp(principal, owningConfig, executor)
 }
 
 /**
- * Holds an OAuth token to the account-level config of the organization that owns the workspace,
- * on top of the workspace's own group above: the organization's default group, plus the caller's
- * grants that apply everywhere when they belong to it. For that organization's members this is
- * what sign-in and refresh already decide, so an app that may not sign in may not call either.
- * Anyone else, an external member or a person in no organization, is held to the default group
- * alone, since grants name only members. Both checks must pass, so nobody gains access here.
+ * The account-level config of the organization that owns the workspace, for a caller who is its
+ * member; `undefined` for anyone else, who keeps only the workspace group's check.
+ */
+async function loadOwningOrganizationConfig(
+  principal: OAuthAccessTokenPrincipal,
+  organizationId: string,
+  executor?: DbOrTx
+): Promise<PermissionGroupConfig | null | undefined> {
+  if (!(await readOrganizationRole(principal.userId, organizationId, { executor })))
+    return undefined
+  return executor
+    ? getUserPermissionConfigForOrganization(organizationId, principal.userId, executor)
+    : getUserPermissionConfigForOrganization(organizationId, principal.userId)
+}
+
+/**
+ * Holds a member's OAuth token to the account-level config of the organization that owns the
+ * workspace, on top of the workspace's own group above: the organization's default group plus the
+ * member's grants that apply everywhere. That is what their sign-in and refresh already decide,
+ * so an app that may not sign in may not call either. An external member or a person in another
+ * organization signed in under their own organization's config and keeps only the workspace
+ * group's check, as before. Both checks must pass, so nobody gains access here.
  *
  * permission-group-enforced: oauth_apps.use, cli.use, oauth_apps.client — the owning organization's account-level config, rechecked on every request.
  */

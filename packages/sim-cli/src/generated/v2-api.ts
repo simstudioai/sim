@@ -247,6 +247,7 @@ type AddAccessGrantMembersResponseRef0 = {
     name: string
     reason: string
     endsAt: string | null
+    personalUserId: string | null
     createdBy: string | null
     createdAt: string
     updatedAt: string
@@ -3279,6 +3280,7 @@ type CreateAccessGrantResponseRef0 = {
     name: string
     reason: string
     endsAt: string | null
+    personalUserId: string | null
     createdBy: string | null
     createdAt: string
     updatedAt: string
@@ -8015,6 +8017,7 @@ type GetAccessGrantResponseRef0 = {
     name: string
     reason: string
     endsAt: string | null
+    personalUserId: string | null
     createdBy: string | null
     createdAt: string
     updatedAt: string
@@ -9067,6 +9070,7 @@ type GetMemberEffectiveAccessResponseRef0 = {
     grantName: string
     reason: string
     endsAt: string | null
+    personal: boolean
     items: Array<{
       key: string
       outcome: 'lifted' | 'already_allowed' | 'unavailable' | 'parent_unavailable' | 'unknown_item'
@@ -12590,6 +12594,7 @@ type ListAccessGrantsResponseRef0 = {
   name: string
   reason: string
   endsAt: string | null
+  personalUserId: string | null
   createdBy: string | null
   createdAt: string
   updatedAt: string
@@ -17274,6 +17279,10 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
     name: string
     created?: boolean
   } | null
+  grantPlaces: {
+    everywhere: boolean
+    workspaceIds: Array<string>
+  } | null
 }
 
 type PreviewOrganizationAccessRequestResponseRef1 = {
@@ -19101,6 +19110,7 @@ type RemoveAccessGrantMemberResponseRef0 = {
     name: string
     reason: string
     endsAt: string | null
+    personalUserId: string | null
     createdBy: string | null
     createdAt: string
     updatedAt: string
@@ -21262,6 +21272,7 @@ type UpdateAccessGrantResponseRef0 = {
     name: string
     reason: string
     endsAt: string | null
+    personalUserId: string | null
     createdBy: string | null
     createdAt: string
     updatedAt: string

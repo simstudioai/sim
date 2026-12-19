@@ -74,6 +74,7 @@ export async function loadHeldAccessGrantItems(
       grantName: accessGrant.name,
       reason: accessGrant.reason,
       grantEndsAt: accessGrant.endsAt,
+      personalUserId: accessGrant.personalUserId,
       memberEndsAt: accessGrantMember.endsAt,
       viaDirectoryGroup: sql<boolean>`${inDirectoryGroup}`,
       everywhere: accessGrant.appliesEverywhere,
@@ -98,6 +99,7 @@ export async function loadHeldAccessGrantItems(
     .where(
       and(
         eq(accessGrant.organizationId, organizationId),
+        or(isNull(accessGrant.personalUserId), eq(accessGrant.personalUserId, userId)),
         or(isNull(accessGrant.endsAt), gt(accessGrant.endsAt, now)),
         exists(
           executor
@@ -118,6 +120,7 @@ export async function loadHeldAccessGrantItems(
     endsAt: row.viaDirectoryGroup ? row.grantEndsAt : earliest(row.memberEndsAt, row.grantEndsAt),
     targetKey: row.targetKey,
     parentKeys: row.parentKeys,
+    personal: row.personalUserId !== null,
     workspaceIds: row.everywhere ? null : (row.placeWorkspaceIds ?? []),
   }))
 }

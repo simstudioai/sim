@@ -170,6 +170,12 @@ export const accessGrantSchema = z.object({
   name: grantNameSchema,
   reason: grantReasonSchema,
   endsAt: timestampSchema.nullable().describe('When the whole grant ends; null when it does not.'),
+  personalUserId: z
+    .string()
+    .nullable()
+    .describe(
+      'For a personal grant, which approving one person’s requests made and which names only them: that person. Null for other grants.'
+    ),
   createdBy: z
     .string()
     .nullable()
@@ -278,6 +284,11 @@ export const effectiveAccessSchema = z.object({
         grantName: grantNameSchema,
         reason: grantReasonSchema,
         endsAt: grantEndsAtSchema,
+        personal: z
+          .boolean()
+          .describe(
+            'Whether this is the member’s personal grant, made by approving their requests.'
+          ),
         items: z
           .array(
             z.object({

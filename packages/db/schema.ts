@@ -8880,6 +8880,12 @@ export const accessGrant = pgTable(
      * they are gone, so losing its last workspace never widens it.
      */
     appliesEverywhere: boolean('applies_everywhere').notNull(),
+    /**
+     * Set on a personal grant, which access-request approval creates for one requester at one
+     * place and reuses for their later approvals there. It names only that person, and does not
+     * count toward the organization's grant cap.
+     */
+    personalUserId: text('personal_user_id').references(() => user.id, { onDelete: 'cascade' }),
     /** When the whole grant stops applying; each person may also end earlier. Null never ends. */
     endsAt: timestamp('ends_at'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
@@ -8891,6 +8897,9 @@ export const accessGrant = pgTable(
       table.organizationId,
       table.name
     ),
+    personalUserIdx: index('access_grant_personal_user_idx')
+      .on(table.organizationId, table.personalUserId)
+      .where(sql`personal_user_id is not null`),
   })
 )
 

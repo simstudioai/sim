@@ -251,14 +251,15 @@ async function getPermissionConfig(
   actorUserId: string | undefined,
   workspaceId: string | undefined,
   ctx?: ExecutionContext,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  grantsWithoutRun = false
 ): Promise<PermissionGroupConfig | null> {
   const userId = governedSubjectUserId(actorUserId, ctx)
   if (!userId || !workspaceId) {
     return mergeEnvAllowlist(null)
   }
 
-  const grants = governedSubjectHoldsGrants(userId, ctx)
+  const grants = governedSubjectHoldsGrants(userId, ctx, grantsWithoutRun)
   const cache = ctx?.permissionConfigCache
   if (!cache) {
     return loadPermissionConfig(userId, workspaceId, grants, signal ?? ctx?.abortSignal)
@@ -444,7 +445,8 @@ export async function validateBlockType(
   userId: string | undefined,
   workspaceId: string | undefined,
   blockType: string,
-  ctx?: ExecutionContext
+  ctx?: ExecutionContext,
+  grantsWithoutRun = false
 ): Promise<void> {
   if (isBlockTypeAccessControlExempt(blockType)) {
     return
@@ -452,7 +454,7 @@ export async function validateBlockType(
 
   const config =
     userId && workspaceId
-      ? await getPermissionConfig(userId, workspaceId, ctx)
+      ? await getPermissionConfig(userId, workspaceId, ctx, undefined, grantsWithoutRun)
       : mergeEnvAllowlist(null)
 
   if (!config) {
@@ -522,11 +524,15 @@ export async function validateInvitationsAllowed(
  * Validates if the user is allowed to enable public API access on the given
  * workspace. Also checks the global feature flag. When `workspaceId` is
  * omitted only the feature-flag check runs (no permission-group gate).
+ *
+ * `grants` is true only when `userId` is the person enabling it. An anonymous public call is
+ * gated on the workspace's billed account, which stands in for nobody, so its grants never count.
  */
 /** permission-group-enforced: public_api.use — gates the public execution surface, which has no workspace operation */
 export async function validatePublicApiAllowed(
   userId: string | undefined,
-  workspaceId?: string
+  workspaceId: string | undefined,
+  options: { grants: boolean }
 ): Promise<void> {
   if (isPublicApiDisabled) {
     logger.warn('Public API blocked by feature flag')
@@ -537,7 +543,9 @@ export async function validatePublicApiAllowed(
     return
   }
 
-  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+  const config = options.grants
+    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+    : await getUserPermissionConfig(userId, workspaceId, undefined, { grants: false })
 
   if (!config) {
     return
@@ -609,6 +617,11 @@ interface PermissionAssertion {
   ctx?: ExecutionContext
   /** Caller cancellation, observed while loading a config that is not shared through a run cache. */
   signal?: AbortSignal
+  /**
+   * Without `ctx`, whether the subject's access grants count: true only when the caller's own
+   * principal is that person ({@link principalHoldsGrants}). A run decides from its context.
+   */
+  grants?: boolean
 }
 
 /**
@@ -617,9 +630,10 @@ interface PermissionAssertion {
  */
 async function loadOrganizationPermissionConfig(
   organizationId: string,
+  userId: string | null,
   signal: AbortSignal | undefined
 ) {
-  const config = await getUserPermissionConfigForOrganization(organizationId)
+  const config = await getUserPermissionConfigForOrganization(organizationId, userId)
   signal?.throwIfAborted()
   return config
 }
@@ -650,6 +664,7 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
     modelVendor,
     ctx,
     signal,
+    grants = false,
   } = req
   const userId = governedSubjectUserId(req.userId, ctx)
 
@@ -661,9 +676,13 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
 
   const config =
     userId && workspaceId
-      ? await getPermissionConfig(userId, workspaceId, ctx, signal)
+      ? await getPermissionConfig(userId, workspaceId, ctx, signal, grants)
       : !workspaceId && organizationId
-        ? await loadOrganizationPermissionConfig(organizationId, signal)
+        ? await loadOrganizationPermissionConfig(
+            organizationId,
+            userId && governedSubjectHoldsGrants(userId, ctx, grants) ? userId : null,
+            signal
+          )
         : mergeEnvAllowlist(null)
 
   const subject = { userId, workspaceId }

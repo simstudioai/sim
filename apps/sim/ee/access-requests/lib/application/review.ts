@@ -226,6 +226,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       actor,
       prepared,
       choice: outcomeChoice(input.decision),
+      now,
       lockingTx: executor,
       locked,
     })

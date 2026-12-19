@@ -45,7 +45,10 @@ import {
   resolvePersonalKeyAccess,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
-import { assertPermissionsAllowed } from '@/ee/access-control/utils/permission-check'
+import {
+  assertPermissionsAllowed,
+  validatePublicApiAllowed,
+} from '@/ee/access-control/utils/permission-check'
 import { createAccessRequest } from '@/ee/access-requests/lib/application/requests'
 import {
   previewAccessRequest,
@@ -87,6 +90,7 @@ const DEFAULT_CONFIG = {
   hideApiKeysTab: true,
   disableMcpTools: true,
   disableOAuthAppAccess: true,
+  disablePublicApi: true,
   deniedAccessRequests: ['feature:hideKnowledgeBaseTab'],
 }
 
@@ -469,6 +473,7 @@ describe('access grants', () => {
     const existing = await grant({
       items: ['feature:hideTablesTab'],
       members: [{ userId: adminId }],
+      workspaceIds: [workspaceId],
     })
     const preview = await previewAccessRequest.execute({
       principal: admin,
@@ -497,6 +502,108 @@ describe('access grants', () => {
     expect(grants).toEqual([
       expect.objectContaining({ id: existing.id, memberCount: 2, items: existing.items }),
     ])
+  })
+
+  it('refuses approval into a grant that gives more than was asked, or applies elsewhere', async () => {
+    const request = await fileTablesRequest(bystanderId)
+    const broader = await grant({
+      items: ['feature:hideTablesTab', 'feature:hideFilesTab'],
+      members: [{ userId: adminId }],
+      workspaceIds: [workspaceId],
+    })
+    const everywhere = await grant({
+      items: ['feature:hideTablesTab'],
+      members: [{ userId: adminId }],
+    })
+
+    for (const grantId of [broader.id, everywhere.id]) {
+      const preview = await previewAccessRequest.execute({
+        principal: admin,
+        input: { organizationId, requestId: request.id, outcome: 'grant', grantId },
+      })
+      expect(preview).toMatchObject({ canApply: false })
+      await expect(
+        resolveAccessRequest.execute({
+          principal: admin,
+          input: {
+            organizationId,
+            requestId: request.id,
+            decision: {
+              action: 'apply',
+              expectedFingerprint: preview.fingerprint,
+              outcome: 'grant',
+              grantId,
+            },
+          },
+        })
+      ).rejects.toMatchObject({ code: 'conflict' })
+    }
+    expect((await workspaceConfig(bystanderId))?.hideFilesTab).toBe(true)
+  })
+
+  it('reuses the requester’s personal grant for their later approvals at the same place', async () => {
+    const approve = async (configKey: 'hideTablesTab' | 'hideFilesTab') => {
+      const { request } = await createAccessRequest.execute({
+        principal: session(granteeId),
+        input: {
+          scope: { kind: 'workspace', workspaceId },
+          target: { kind: 'feature', configKey },
+          reason: 'Need it',
+        },
+      })
+      const preview = await previewAccessRequest.execute({
+        principal: admin,
+        input: { organizationId, requestId: request.id, outcome: 'grant' },
+      })
+      return resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          requestId: request.id,
+          decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
+        },
+      })
+    }
+
+    const first = await approve('hideTablesTab')
+    const second = await approve('hideFilesTab')
+
+    expect(second.decision?.grant).toMatchObject({ id: first.decision?.grant?.id, created: false })
+    const grants = await listAccessGrants.execute({ principal: admin, input: { organizationId } })
+    expect(grants).toEqual([
+      expect.objectContaining({
+        personalUserId: granteeId,
+        workspaceIds: [workspaceId],
+        memberCount: 1,
+      }),
+    ])
+    expect(grants[0].items.map((item) => item.key).sort()).toEqual([
+      'feature:hideFilesTab',
+      'feature:hideTablesTab',
+    ])
+    expect((await workspaceConfig(bystanderId))?.hideFilesTab).toBe(true)
+  })
+
+  it('never counts the billed account’s grants for an anonymous public call', async () => {
+    await grant({ items: ['feature:disablePublicApi'], members: [{ userId: adminId }] })
+
+    await expect(validatePublicApiAllowed(adminId, workspaceId, { grants: false })).rejects.toThrow(
+      'Public API access is not allowed'
+    )
+    await expect(
+      validatePublicApiAllowed(adminId, workspaceId, { grants: true })
+    ).resolves.toBeUndefined()
+  })
+
+  it('counts grants outside a run only when the caller says the subject is acting', async () => {
+    await grant({ items: ['feature:disableMcpTools'] })
+
+    await expect(
+      assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp' })
+    ).rejects.toThrow('MCP tools are not allowed')
+    await expect(
+      assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp', grants: true })
+    ).resolves.toBeUndefined()
   })
 
   it('approving with the policy outcome changes the group as before', async () => {
@@ -617,12 +724,10 @@ describe('access grants', () => {
       })
     })
 
-    it('gives an outsider no access a member is refused, and keeps the workspace group', async () => {
+    it('keeps an outsider on the workspace group alone, and keeps the workspace group for members', async () => {
       await grant({ items: ['feature:disableOAuthAppAccess'], members: [{ userId: granteeId }] })
 
-      await expect(call(outsiderId)).rejects.toMatchObject({
-        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
-      })
+      await expect(call(outsiderId)).resolves.toBeUndefined()
       await db
         .update(permissionGroup)
         .set({

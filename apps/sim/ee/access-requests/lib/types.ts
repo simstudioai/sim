@@ -148,6 +148,8 @@ export type AccessRequestPreview = Omit<
         currentLimitCredits: null
         outcome: AccessRequestApplyOutcome
         grant: AccessRequestDecision['grant']
+        /** Where a `grant` outcome applies; null for `policy` and for a fulfilled request. */
+        grantPlaces: { everywhere: boolean; workspaceIds: string[] } | null
       }
     | {
         resolutionKind: 'usage_limit'

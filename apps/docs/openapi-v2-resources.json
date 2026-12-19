@@ -18556,7 +18556,8 @@
                         "currentLimitCredits": null,
                         "newLimitCredits": null,
                         "outcome": "policy",
-                        "grant": null
+                        "grant": null,
+                        "grantPlaces": null
                       }
                     }
                   }
@@ -19049,6 +19050,7 @@
                             }
                           ],
                           "appliesEverywhere": true,
+                          "personalUserId": null,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null
@@ -19184,6 +19186,7 @@
                             }
                           ],
                           "appliesEverywhere": true,
+                          "personalUserId": null,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -19331,6 +19334,7 @@
                             }
                           ],
                           "appliesEverywhere": true,
+                          "personalUserId": null,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -19486,6 +19490,7 @@
                             }
                           ],
                           "appliesEverywhere": true,
+                          "personalUserId": null,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -19753,6 +19758,7 @@
                             }
                           ],
                           "appliesEverywhere": true,
+                          "personalUserId": null,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -19912,6 +19918,7 @@
                             }
                           ],
                           "appliesEverywhere": true,
+                          "personalUserId": null,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -20206,6 +20213,7 @@
                             "grantName": "API key creators",
                             "reason": "Build integrations against the Sim API",
                             "endsAt": null,
+                            "personal": false,
                             "items": [
                               {
                                 "key": "api:search",
@@ -40232,6 +40240,32 @@
                 "type": "null"
               }
             ]
+          },
+          "grantPlaces": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "everywhere": {
+                    "type": "boolean",
+                    "description": "Whether the grant applies everywhere: in every workspace whose permission group marks the item requestable, and outside workspaces. True for a request made outside any workspace."
+                  },
+                  "workspaceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The workspaces it applies in, when it does not apply everywhere."
+                  }
+                },
+                "required": ["everywhere", "workspaceIds"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request."
           }
         },
         "required": [
@@ -40246,7 +40280,8 @@
           "group",
           "currentLimitCredits",
           "outcome",
-          "grant"
+          "grant",
+          "grantPlaces"
         ],
         "additionalProperties": false
       },
@@ -42532,7 +42567,8 @@
               "currentLimitCredits": null,
               "newLimitCredits": null,
               "outcome": "policy",
-              "grant": null
+              "grant": null,
+              "grantPlaces": null
             }
           }
         ]
@@ -42795,6 +42831,17 @@
             ],
             "description": "When the whole grant ends; null when it does not."
           },
+          "personalUserId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a personal grant, which approving one person’s requests made and which names only them: that person. Null for other grants."
+          },
           "createdBy": {
             "anyOf": [
               {
@@ -42904,6 +42951,7 @@
           "name",
           "reason",
           "endsAt",
+          "personalUserId",
           "createdBy",
           "createdAt",
           "updatedAt",
@@ -42968,6 +43016,7 @@
                   }
                 ],
                 "appliesEverywhere": true,
+                "personalUserId": null,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null
@@ -43011,6 +43060,17 @@
                   }
                 ],
                 "description": "When the whole grant ends; null when it does not."
+              },
+              "personalUserId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For a personal grant, which approving one person’s requests made and which names only them: that person. Null for other grants."
               },
               "createdBy": {
                 "anyOf": [
@@ -43181,6 +43241,7 @@
               "name",
               "reason",
               "endsAt",
+              "personalUserId",
               "createdBy",
               "createdAt",
               "updatedAt",
@@ -43269,6 +43330,7 @@
                   }
                 ],
                 "appliesEverywhere": true,
+                "personalUserId": null,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43435,6 +43497,7 @@
                   }
                 ],
                 "appliesEverywhere": true,
+                "personalUserId": null,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43496,6 +43559,7 @@
                   }
                 ],
                 "appliesEverywhere": true,
+                "personalUserId": null,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43670,6 +43734,7 @@
                   }
                 ],
                 "appliesEverywhere": true,
+                "personalUserId": null,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43782,6 +43847,7 @@
                   }
                 ],
                 "appliesEverywhere": true,
+                "personalUserId": null,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -44249,6 +44315,10 @@
                   ],
                   "description": "When the access ends; null when it does not."
                 },
+                "personal": {
+                  "type": "boolean",
+                  "description": "Whether this is the member’s personal grant, made by approving their requests."
+                },
                 "items": {
                   "type": "array",
                   "items": {
@@ -44276,7 +44346,7 @@
                   "description": "What each of the grant’s items did."
                 }
               },
-              "required": ["grantId", "grantName", "reason", "endsAt", "items"],
+              "required": ["grantId", "grantName", "reason", "endsAt", "personal", "items"],
               "additionalProperties": false
             },
             "description": "The member’s grants that apply there, with what each item did."
@@ -44331,6 +44401,7 @@
                   "grantName": "API key creators",
                   "reason": "Build integrations against the Sim API",
                   "endsAt": null,
+                  "personal": false,
                   "items": [
                     {
                       "key": "api:search",

@@ -33,10 +33,12 @@ import {
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { accessItemKey, parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import { rethrowPermissionGroupWriteError } from '@/lib/permission-groups/errors'
 import { withPermissionGroupMutation } from '@/lib/permission-groups/mutation'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import { loadAccessRequestCatalog } from '@/ee/access-requests/lib/catalog'
+import { validateAccessGrantTarget } from '@/ee/access-requests/lib/targets'
 
 const ACCESS_GRANT_NAME_CONSTRAINT = 'access_grant_organization_name_unique'
 
@@ -368,12 +370,17 @@ export const listAccessItemHolders = defineAuthorizedOrganizationUseCase({
       loadCatalog(input.organizationId, actor),
       listAccessGrantRecords(input.organizationId),
     ])
+    const parsed = parseAccessItemKey(input.item)
+    const canonical = parsed && validateAccessGrantTarget(parsed, catalog)
+    if (!canonical)
+      throw new OrchestrationError('validation', `${input.item}: not an item a grant can give`)
+    const itemKey = accessItemKey(canonical)
     return readAccessItemHolders(
       input.organizationId,
-      input.item,
+      itemKey,
       input.workspaceId ?? null,
       catalog,
-      grants.filter((grant) => grant.items.some((item) => item.key === input.item))
+      grants.filter((grant) => grant.items.some((item) => item.key === itemKey))
     )
   },
 })

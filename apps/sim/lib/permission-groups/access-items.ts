@@ -66,6 +66,28 @@ function toAccessItem(kind: string, id: string): AccessItem | null {
   return null
 }
 
+/**
+ * Whether two items are the same setting: the same kind, and the same id in the vocabulary the
+ * gates compare (integrations by canonical block type, models without regard to case).
+ */
+function isSameAccessItem(left: AccessItem, right: AccessItem): boolean {
+  if (left.kind !== right.kind) return false
+  if (left.kind === 'feature' || right.kind === 'feature')
+    return left.kind === 'feature' && right.kind === 'feature' && left.configKey === right.configKey
+  if (left.kind === 'integration')
+    return normalizeAccessIntegrationId(left.id) === normalizeAccessIntegrationId(right.id)
+  if (left.kind === 'model') return left.id.toLowerCase() === right.id.toLowerCase()
+  return left.id === right.id
+}
+
+/** Whether `config` withholds `item` from requests, however its `deniedAccessRequests` key is written. */
+export function isWithheldFromRequests(item: AccessItem, config: PermissionGroupConfig): boolean {
+  return config.deniedAccessRequests.some((key) => {
+    const denied = parseAccessItemKey(key)
+    return denied !== null && isSameAccessItem(denied, item)
+  })
+}
+
 /** The vocabulary integration allowlists compare: lower case, retired block types as successors. */
 export function normalizeAccessIntegrationId(id: string): string {
   return resolveAccessControlBlockType(id.toLowerCase()).toLowerCase()

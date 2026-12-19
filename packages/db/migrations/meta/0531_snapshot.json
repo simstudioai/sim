@@ -1,5 +1,5 @@
 {
-  "id": "3fdfb64d-bff2-4a85-a7fc-0e5436313fd0",
+  "id": "055d5fd9-059b-440f-9a5e-25f53d0f2e55",
   "prevId": "c27aec81-3cc8-4f58-a27e-9778d5ab2fc8",
   "version": "7",
   "dialect": "postgresql",
@@ -37,6 +37,12 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "personal_user_id": {
+          "name": "personal_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "ends_at": {
           "name": "ends_at",
@@ -86,6 +92,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "access_grant_personal_user_idx": {
+          "name": "access_grant_personal_user_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "personal_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "personal_user_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -95,6 +123,19 @@
           "tableTo": "organization",
           "columnsFrom": [
             "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "access_grant_personal_user_id_user_id_fk": {
+          "name": "access_grant_personal_user_id_user_id_fk",
+          "tableFrom": "access_grant",
+          "tableTo": "user",
+          "columnsFrom": [
+            "personal_user_id"
           ],
           "columnsTo": [
             "id"

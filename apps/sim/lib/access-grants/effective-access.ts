@@ -55,6 +55,8 @@ export interface EffectiveAccess {
     grantName: string
     reason: string
     endsAt: Date | null
+    /** The member's personal grant, which approving their own requests made. */
+    personal: boolean
     items: { key: string; outcome: AccessGrantItemOutcome }[]
   }[]
 }
@@ -80,6 +82,7 @@ export async function readEffectiveAccess(
       grantName: item.grantName,
       reason: item.reason,
       endsAt: item.endsAt,
+      personal: item.personal,
       items: [],
     }
     entry.items.push({ key: item.targetKey, outcome })
