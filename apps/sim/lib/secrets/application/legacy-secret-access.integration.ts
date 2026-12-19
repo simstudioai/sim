@@ -70,7 +70,10 @@ function callEnvironmentRoute(
   userId: string,
   body: Record<string, unknown>
 ) {
-  authMockFns.mockGetSession.mockResolvedValue({ user: { id: userId } })
+  authMockFns.mockGetSession.mockResolvedValue({
+    user: { id: userId },
+    session: { id: generateId() },
+  })
   return environmentHandlers[method](
     createMockRequest(method, body),
     createRouteContext({ id: workspaceId })
@@ -226,5 +229,30 @@ describe('workspace secrets that predate the credential ACL', () => {
     expect(await credentialAdmins('constructor')).toEqual([writerId])
     expect((await save('second')).status).toBe(200)
     expect(await storedValue('constructor')).toBe('second')
+  })
+
+  it('gives a legacy secret its credential when an admin rotates it in settings', async () => {
+    const response = await callEnvironmentRoute('PUT', adminId, {
+      variables: { [LEGACY]: 'rotated' },
+    })
+
+    expect(response.status).toBe(200)
+    expect(await storedValue(LEGACY)).toBe('rotated')
+    expect(await credentialAdmins(LEGACY)).toEqual([adminId])
+  })
+
+  it('keeps the credential of a named key that holds no value when settings removes a batch', async () => {
+    await createWorkspaceCredential.execute({
+      principal: admin,
+      input: { workspaceId, type: 'env_workspace', envKey: 'UNSET_KEY' },
+    })
+
+    const response = await callEnvironmentRoute('DELETE', adminId, {
+      keys: [LEGACY, 'UNSET_KEY'],
+    })
+
+    expect(response.status).toBe(200)
+    expect(await storedValue(LEGACY)).toBeUndefined()
+    expect(await credentialAdmins('UNSET_KEY')).toEqual([adminId])
   })
 })

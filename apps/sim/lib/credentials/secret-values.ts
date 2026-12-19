@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { credential, environment, workspaceEnvironment } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { lockCredentialForAdminWrite } from '@/lib/credentials/access'
@@ -260,9 +260,10 @@ export async function deleteWorkspaceSecret(params: {
 }
 
 /**
- * Stores several workspace secrets at once: the values merge into the workspace's map and each
- * new key gets its credential row in the same transaction, under the map lock, so the batch lands
- * whole or not at all.
+ * Stores several workspace secrets at once: the values merge into the workspace's map, each new
+ * key gets its credential row and each overwritten one its rotation (a legacy key with no record
+ * gets one, an existing record its new `updatedAt`), all in one transaction under the map lock,
+ * as {@link setWorkspaceSecret} does for one key.
  *
  * The caller has already checked the keys against what it read; the lock-held recheck returns the
  * keys `userId` may not write when a concurrent change made any unwritable, and writes nothing.
@@ -298,6 +299,9 @@ export async function setWorkspaceSecrets(params: {
       .limit(1)
     const existing = (existingRow?.variables as Record<string, string> | null) ?? {}
     const merged = { ...existing, ...encryptedIncoming }
+    const names = Object.keys(variables)
+    const rotatedKeys = names.filter((key) => Object.hasOwn(existing, key))
+    const updatedAt = new Date()
 
     await tx
       .insert(workspaceEnvironment)
@@ -320,10 +324,24 @@ export async function setWorkspaceSecrets(params: {
      */
     await createWorkspaceEnvCredentials({
       workspaceId,
-      newKeys: Object.keys(variables).filter((key) => !Object.hasOwn(existing, key)),
+      newKeys: names.filter((key) => !Object.hasOwn(existing, key)),
+      rotatedKeys,
       actingUserId: userId,
+      updatedAt,
       executor: tx,
     })
+    if (rotatedKeys.length > 0) {
+      await tx
+        .update(credential)
+        .set({ updatedAt })
+        .where(
+          and(
+            eq(credential.workspaceId, workspaceId),
+            eq(credential.type, 'env_workspace'),
+            inArray(credential.envKey, rotatedKeys)
+          )
+        )
+    }
 
     return { totalKeys: Object.keys(merged).length }
   })
@@ -360,7 +378,7 @@ export async function deleteWorkspaceSecrets(params: {
       .update(workspaceEnvironment)
       .set({ variables, updatedAt: new Date() })
       .where(eq(workspaceEnvironment.workspaceId, workspaceId))
-    await deleteWorkspaceEnvCredentials({ workspaceId, removedKeys: names, executor: tx })
+    await deleteWorkspaceEnvCredentials({ workspaceId, removedKeys: removed, executor: tx })
 
     return { remainingKeysCount: Object.keys(variables).length }
   })

@@ -159,12 +159,6 @@
   "apps/sim/app/api/knowledge/slack/oauth/callback/route.test.ts": {
     "TS2554": 8
   },
-  "apps/sim/app/api/logs/export/route.test.ts": {
-    "TS2554": 9
-  },
-  "apps/sim/app/api/logs/stats/route.test.ts": {
-    "TS2554": 1
-  },
   "apps/sim/app/api/mcp/discover/route.test.ts": {
     "TS2345": 1,
     "TS2554": 2
@@ -232,9 +226,6 @@
   "apps/sim/app/api/skills/route.test.ts": {
     "TS2554": 6
   },
-  "apps/sim/app/api/table/[tableId]/columns/route.test.ts": {
-    "TS2345": 1
-  },
   "apps/sim/app/api/table/[tableId]/delete-async/route.test.ts": {
     "TS2345": 2
   },
@@ -246,9 +237,6 @@
     "TS2345": 1
   },
   "apps/sim/app/api/table/[tableId]/restore/route.test.ts": {
-    "TS2345": 1
-  },
-  "apps/sim/app/api/table/[tableId]/route.test.ts": {
     "TS2345": 1
   },
   "apps/sim/app/api/table/[tableId]/rows/find/route.test.ts": {

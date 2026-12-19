@@ -713,24 +713,6 @@ export const getWorkflowStateContract = defineRouteContract({
   },
 })
 
-const workflowStateResponseSchema = z.object({
-  blocks: z.record(z.string(), workflowBlockStateSchema),
-  edges: z.array(workflowEdgeSchema),
-  loops: z.record(z.string(), workflowLoopSchema),
-  parallels: z.record(z.string(), workflowParallelSchema),
-  variables: z.record(z.string(), workflowVariableReadSchema),
-})
-
-export const getWorkflowNormalizedStateContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workflows/[id]/state',
-  params: workflowIdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: workflowStateResponseSchema,
-  },
-})
-
 export const putWorkflowNormalizedStateContract = defineRouteContract({
   method: 'PUT',
   path: '/api/workflows/[id]/state',

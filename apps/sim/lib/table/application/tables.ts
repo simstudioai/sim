@@ -419,7 +419,7 @@ export interface UpdateTableSettingsInput {
 }
 
 export interface UpdateTableSettingsResult {
-  /** The table as it reads after the commit. */
+  /** The table as this write left it, read inside its transaction. */
   table: TableDefinition
   previousName: string
   renamed: boolean
@@ -467,7 +467,7 @@ export const updateTableSettingsUseCase = defineAuthorizedTableUseCase({
       throw new OrchestrationError('not_found', 'Folder not found in this workspace')
     }
 
-    const written = await withTableWriteTx(
+    return withTableWriteTx(
       context.table.id,
       async (table, tx) => {
         const lockChange =
@@ -487,7 +487,11 @@ export const updateTableSettingsUseCase = defineAuthorizedTableUseCase({
             tx,
           })
         }
+        // Read under the lock, so the response and audit name what this write left.
+        const written = await getTableById(table.id, { tx: tx.trx })
+        if (!written) throw new OrchestrationError('not_found', TABLE_NOT_FOUND_MESSAGE)
         return {
+          table: written,
           previousName: table.name,
           renamed,
           moved,
@@ -496,12 +500,6 @@ export const updateTableSettingsUseCase = defineAuthorizedTableUseCase({
       },
       { expectedWorkspaceId: context.workspaceId }
     )
-
-    const table = await getTableById(context.table.id)
-    if (!table || table.workspaceId !== context.workspaceId) {
-      throw new OrchestrationError('not_found', TABLE_NOT_FOUND_MESSAGE)
-    }
-    return { ...written, table }
   },
   projectAudit({ result }) {
     const { table } = result
