@@ -289,6 +289,7 @@
         "@linear/sdk": "97.1.0",
         "@marsidev/react-turnstile": "1.6.3",
         "@modelcontextprotocol/sdk": "1.32.2",
+        "@modelcontextprotocol/server": "2.4.0",
         "@napi-rs/canvas": "0.1.100",
         "@opentelemetry/api": "^1.9.0",
         "@opentelemetry/core": "2.12.0",
@@ -476,6 +477,7 @@
         "zustand": "^5.0.16",
       },
       "devDependencies": {
+        "@modelcontextprotocol/client": "2.4.0",
         "@next/env": "16.5.3",
         "@opentelemetry/context-async-hooks": "2.12.0",
         "@playwright/test": "1.64.1",
