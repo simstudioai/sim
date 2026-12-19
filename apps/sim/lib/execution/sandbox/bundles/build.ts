@@ -36,6 +36,7 @@ interface BunBuildOptions {
   minify: boolean
   sourcemap: string
   root: string
+  development: boolean
 }
 declare const Bun: { build: (opts: BunBuildOptions) => Promise<BunBuildResult> }
 
