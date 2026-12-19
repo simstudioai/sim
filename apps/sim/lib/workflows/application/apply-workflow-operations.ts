@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { type Principal, resolvePrincipalAttribution } from '@sim/auth/principal'
+import { resolvePrincipalAttribution } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import {
@@ -16,7 +16,6 @@ import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-sco
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
-import type { ActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
 import {
   asGraph,
   assertStoredGraphUnchanged,
@@ -76,15 +75,6 @@ export interface ApplyWorkflowOperationsInput {
   /** `none` keeps every supplied position exactly as given. */
   layout?: 'targeted' | 'none'
   blockEnabledChanges?: WorkflowBlockEnabledChange[]
-  /**
-   * A caller-supplied base graph to edit against instead of the stored one.
-   *
-   * Only ever honoured for a `delegated` principal: it is how Copilot edits the
-   * unsaved canvas a user is looking at. On any credential-authenticated surface
-   * it would be an authoritative-state substitute supplied by the caller, which
-   * is exactly what an application use case must never infer from its arguments.
-   */
-  baseGraph?: Record<string, unknown>
   /** Cancellation checkpoint, invoked before each step that commits work. */
   checkAborted?: () => void
   /**
@@ -200,22 +190,6 @@ function describeRemovedEdges(
   ]
 }
 
-interface BaseGraph {
-  graph: Record<string, unknown>
-  /** Set when the base was read from storage, so the write can prove it is still current. */
-  storedFingerprint?: string
-}
-
-async function resolveBaseGraph(
-  principal: Principal,
-  input: ApplyWorkflowOperationsInput,
-  context: ActiveWorkflowApplicationContext
-): Promise<BaseGraph> {
-  if (input.baseGraph && principal.kind === 'delegated') return { graph: input.baseGraph }
-  const graph = await loadStoredGraph(context.workflowId)
-  return { graph, storedFingerprint: storedGraphFingerprint(graph) }
-}
-
 /**
  * The one semantic edit operation on a workflow graph.
  *
@@ -224,12 +198,11 @@ async function resolveBaseGraph(
  * skipped items, and exactly one write of the fully-resolved graph happens at the
  * end, through the shared persistence primitive. A caller that needs all-or-nothing
  * sets `atomic`, which decides between the in-memory apply and that single write.
- * When the batch was applied to the stored graph, that write is refused as a
- * `conflict` if another edit committed in between, rather than overwriting it.
+ * That write is refused as a `conflict` if another edit committed after the
+ * stored graph was read, rather than overwriting it.
  *
- * Copilot's `edit_workflow` tool and `POST /api/v2/workflows/{workflowId}/operations` are
- * both adapters over this; the tool is the only caller allowed to supply
- * `baseGraph`.
+ * `POST /api/v2/workflows/{workflowId}/operations` is the adapter over this, for the
+ * public API and the Assistant's `sim_cli` alike.
  */
 export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
   operation: workflowOperations.applyOperations,
@@ -254,11 +227,9 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
       const subjectUserId = attribution.attributedUserId
 
       input.checkAborted?.()
-      const { graph: baseGraph, storedFingerprint } = await resolveBaseGraph(
-        principal,
-        input,
-        context
-      )
+      const baseGraph = await loadStoredGraph(context.workflowId)
+      /** The write proves the graph it was applied to is still the stored one. */
+      const storedFingerprint = storedGraphFingerprint(baseGraph)
 
       const [permissionConfig, blockVisibility] = await Promise.all([
         resolvePermissionGroupConfig(
@@ -457,13 +428,10 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
          * and lint queries, so it ran outside the lock; only the staleness check
          * runs under it.
          */
-        state:
-          storedFingerprint === undefined
-            ? nextState
-            : async (tx) => {
-                await assertStoredGraphUnchanged(context.workflowId, storedFingerprint, tx)
-                return nextState
-              },
+        state: async (tx) => {
+          await assertStoredGraphUnchanged(context.workflowId, storedFingerprint, tx)
+          return nextState
+        },
       })
 
       logger.info('Applied workflow operations', {

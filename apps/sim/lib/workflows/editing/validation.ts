@@ -2009,7 +2009,7 @@ export async function preValidateCredentialInputs(
     for (const toolId of candidateToolIds) {
       const tool = getTool(toolId)
       if (!tool?.hosting) continue
-      // The enabled predicate is tool-defined; guard it so a throw can't break edit_workflow. On
+      // The enabled predicate is tool-defined; guard it so a throw can't break the edit. On
       // a throw the hosting state is unknown, so fail toward treating the key as managed (strip)
       // rather than preserving a key that may actually be platform-managed.
       if (tool.hosting.enabled) {

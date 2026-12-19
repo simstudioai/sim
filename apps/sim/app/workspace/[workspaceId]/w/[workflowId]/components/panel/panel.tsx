@@ -102,6 +102,12 @@ import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('Panel')
+
+/** The `sim_cli` commands that rewrite a workflow's graph, as their tool rows are named. */
+const WORKFLOW_EDIT_TOOL_NAMES = new Set([
+  'cli_workflows_operations_apply',
+  'cli_workflows_state_replace',
+])
 const EMPTY_COPILOT_CHATS: readonly CopilotChatListItem[] = []
 
 /**
@@ -449,7 +455,7 @@ export const Panel = memo(function Panel() {
 
   const handleCopilotToolResult = useCallback(
     (toolName: string, success: boolean, _output: unknown) => {
-      if (toolName !== 'edit_workflow' || !success) return
+      if (!WORKFLOW_EDIT_TOOL_NAMES.has(toolName) || !success) return
       const workflowId = activeWorkflowId || useWorkflowRegistry.getState().activeWorkflowId
       if (!workflowId) return
 
@@ -464,7 +470,7 @@ export const Panel = memo(function Panel() {
           })
         })
         .catch((err) => {
-          logger.error('Failed to fetch/apply edit_workflow state', {
+          logger.error('Failed to fetch/apply the edited workflow state', {
             error: toError(err).message,
             workflowId,
           })
