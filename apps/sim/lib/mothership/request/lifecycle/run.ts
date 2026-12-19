@@ -325,6 +325,8 @@ export interface CopilotLifecycleOptions extends OrchestratorOptions {
   userPermission?: PermissionType
   secretMountPolicy?: SecretMountPolicy
   secretActorUserId?: string | null
+  /** See `ToolExecutionContext.userIsActing`. */
+  userIsActing?: boolean
 }
 
 /**
@@ -509,6 +511,8 @@ export async function runCopilotLifecycle(
     execContext.messageId = payloadMsgId
     execContext.secretMountPolicy = secretAuthority.secretMountPolicy
     execContext.secretActorUserId = secretAuthority.secretActorUserId
+    if (lifecycleOptions.userIsActing !== undefined)
+      execContext.userIsActing = lifecycleOptions.userIsActing
     execContext.benchmark = options.benchmark
     execContext.chatPolicy = chatPolicy
     if (lifecycleOptions.copilotResourceAdmission)

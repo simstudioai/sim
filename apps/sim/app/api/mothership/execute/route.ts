@@ -37,6 +37,7 @@ import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/exp
 import type { StreamEvent } from '@/lib/mothership/request/types'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
 import { getSimConnection } from '@/lib/mothership/transport/connection'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   assertActiveWorkspaceAccess,
   isWorkspaceAccessDeniedError,
@@ -378,6 +379,8 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
         billingAttribution,
         ...(userPermission ? { userPermission } : {}),
         secretActorUserId: userId,
+        /** A block a schedule, webhook or API key started runs as a stand-in, holding no grants. */
+        userIsActing: principalHoldsGrants(delegation.principal, userId),
         secretMountPolicy,
         environmentContext,
         ...(!environmentContext && resolvedSecretTraceRegistry

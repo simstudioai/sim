@@ -445,12 +445,22 @@ describe('copilot tool executor fallback', () => {
       workflowId: '',
       workspaceId: 'ws-1',
     })
+    await executeTool('a2a_send_message', params, {
+      userId: 'billed-1',
+      workflowId: 'workflow-1',
+      workspaceId: 'ws-1',
+      userIsActing: false,
+    })
 
-    const [standIn, asker] = executeAppTool.mock.calls.map(
+    const [standIn, asker, scheduledBlock] = executeAppTool.mock.calls.map(
       ([, , options]) => options?.operationContext
     )
     expect(standIn).toMatchObject({ governedUserId: 'owner-1', governedSubjectHoldsGrants: false })
     expect(asker).toMatchObject({ governedUserId: 'user-1', governedSubjectHoldsGrants: true })
+    expect(scheduledBlock).toMatchObject({
+      governedUserId: 'billed-1',
+      governedSubjectHoldsGrants: false,
+    })
   })
 
   it('builds app tool _context from the trusted context only, never from model arguments', async () => {

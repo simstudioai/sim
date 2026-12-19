@@ -68,6 +68,11 @@ export interface ToolExecutionContext {
   secretMountPolicy?: SecretMountPolicy
   /** Undefined uses the execution actor; null explicitly disables raw secret mounting. */
   secretActorUserId?: string | null
+  /**
+   * False when `userId` stands in for nobody's choice, so their access grants never count: a
+   * workflow block started by a schedule, webhook or API key. Read through `runHoldsGrants`.
+   */
+  userIsActing?: boolean
   resolvedSecretTraceRegistry?: ResolvedSecretTraceRegistry
 }
 

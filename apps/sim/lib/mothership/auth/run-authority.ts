@@ -23,6 +23,22 @@ export function runSecretAuthority(context: {
 }
 
 /**
+ * Whether the run's user is the person acting, so their access grants count. A run with a stand-in
+ * user (an unattributed inbox message, a workflow block started by a schedule, webhook or API key)
+ * never counts them, whoever the run is billed to.
+ */
+export function runHoldsGrants(context: {
+  userId: string
+  secretActorUserId?: string | null
+  userIsActing?: boolean
+}): boolean {
+  return (
+    context.userIsActing !== false &&
+    runSecretAuthority(context).secretActorUserId === context.userId
+  )
+}
+
+/**
  * Runs `execute` with the reach of a run's caller. A run with no caller of its own, such as an
  * unattributed inbox message, reads but never writes: its subject is a stand-in, not the person
  * asking. The agent's CLI and code in its sandbox both enter Sim through here.

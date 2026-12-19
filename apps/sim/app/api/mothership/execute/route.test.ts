@@ -1,3 +1,7 @@
+import {
+  createSessionPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { authInternalMock, authInternalMockFns } from '@sim/testing/mocks/auth-internal.mock'
 import {
   billingAttributionMock,
@@ -349,6 +353,46 @@ describe('mothership private trace provenance transport', () => {
     expect(payload).not.toHaveProperty('secretMountPolicy')
     expect(payload).not.toHaveProperty('workspaceContext')
   })
+
+  it.each([
+    { started: 'by the user', principal: createSessionPrincipal(), userIsActing: true },
+    {
+      started: 'by a workspace API key, billed to the user',
+      principal: createWorkspaceApiKeyPrincipal(),
+      userIsActing: false,
+    },
+    { started: 'with no principal', principal: undefined, userIsActing: false },
+  ])(
+    "counts the user's access grants only for a block run started $started",
+    async ({ principal, userIsActing }) => {
+      authInternalMockFns.mockVerifyInternalDelegationToken.mockResolvedValueOnce({
+        workflowId: 'workflow-1',
+        executionId: 'execution-1',
+        mcpBlockId: 'block-1',
+        subjectUserId: 'user-1',
+        ...(principal ? { principal } : {}),
+      })
+      mockRunHeadlessCopilotLifecycle.mockResolvedValue(successResult())
+
+      const response = await POST(
+        createMockRequest(
+          'POST',
+          requestBody,
+          {
+            'X-Sim-Mcp-Delegation': 'signed-block',
+            Authorization: 'Bearer internal',
+            'x-sim-billing-attribution': 'billing',
+          },
+          'http://localhost:3000/api/mothership/execute'
+        ),
+        undefined
+      )
+
+      expect(response.status).toBe(200)
+      const [, options] = mockRunHeadlessCopilotLifecycle.mock.calls.at(-1)!
+      expect(options.userIsActing).toBe(userIsActing)
+    }
+  )
 
   it('fails model egress closed when catalog setup fails', async () => {
     mockGetPersonalAndWorkspaceEnv.mockRejectedValueOnce(new Error('catalog unavailable'))
