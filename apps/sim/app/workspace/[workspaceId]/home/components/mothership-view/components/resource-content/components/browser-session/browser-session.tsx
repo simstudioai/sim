@@ -42,7 +42,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Globe,
-  Link,
   MessageSquareText,
   RefreshCw,
   Search,
@@ -138,7 +137,7 @@ const suggestionRowId = (index: number) => `${SUGGESTIONS_LIST_ID}-${index}`
 /** A browser-imported icon stays local; otherwise the site's favicon. */
 function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   const [failedIcon, setFailedIcon] = useState<string | null>(null)
-  const fallback = <Link className='size-4 shrink-0 text-[var(--text-icon)]' />
+  const fallback = <Globe className='size-4 shrink-0 text-[var(--text-icon)]' />
   if (suggestion.icon) {
     if (failedIcon === suggestion.icon) return fallback
     const icon = suggestion.icon
@@ -1380,6 +1379,9 @@ export function BrowserSession({
               // Focus has to stay in the omnibox: the user is still typing, and
               // the list is driven by arrow keys rather than by tabbing into it.
               onOpenAutoFocus={(event) => event.preventDefault()}
+              // The omnibox backs out of Escape one step at a time itself; closing
+              // here first would blur it and skip those steps.
+              onEscapeKeyDown={(event) => event.preventDefault()}
               onInteractOutside={(event) => {
                 if (event.target === urlInputRef.current) event.preventDefault()
               }}
@@ -1406,7 +1408,8 @@ export function BrowserSession({
                     {suggestion.kind === 'search' ? (
                       <>
                         <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
-                        <span className='truncate'>{suggestion.query}</span>
+                        <OverflowText label={suggestion.query} className='min-w-0 flex-1' />
+                        <span className='shrink-0 text-[var(--text-muted)]'>Search Google</span>
                       </>
                     ) : suggestion.kind === 'tab' ? (
                       <>

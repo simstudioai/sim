@@ -1,3 +1,5 @@
+import { once } from 'node:events'
+import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import type { BrowserPanelAction, BrowserTabsState } from '@sim/browser-protocol'
@@ -80,33 +82,6 @@ const DOWNLOAD_SLOW_BYTES = 48 * 1024 * 1024
 
 type FixtureGlobals = DesktopBridge & { setFixtureTheme?: (theme: 'light' | 'dark') => void }
 
-interface NativeFrame {
-  bounds: { x: number; y: number; width: number; height: number }
-  dataUrl: string
-}
-
-/**
- * The visible native page views of the window showing `origin`, as captured frames. The shell's
- * own screenshot shows only its web contents, so a capture lays these over it where they sit.
- */
-function nativeFrames(app: ElectronApplication, origin: string): Promise<NativeFrame[]> {
-  return app.evaluate(async ({ BrowserWindow, WebContentsView }, origin) => {
-    const shell = BrowserWindow.getAllWindows().find((win) =>
-      win.webContents.getURL().startsWith(origin)
-    )
-    if (!shell) return []
-    const frames: NativeFrame[] = []
-    for (const view of shell.contentView.children) {
-      if (!(view instanceof WebContentsView) || view.webContents === shell.webContents) continue
-      const bounds = view.getBounds()
-      if (!view.getVisible() || bounds.width <= 0 || bounds.height <= 0) continue
-      const image = await view.webContents.capturePage()
-      if (!image.isEmpty()) frames.push({ bounds, dataUrl: image.toDataURL() })
-    }
-    return frames
-  }, origin)
-}
-
 interface VisualBrowser {
   app: ElectronApplication
   shell: Page
@@ -116,8 +91,15 @@ interface VisualBrowser {
   act(action: BrowserPanelAction): Promise<void>
   openTab(url: string): Promise<void>
   /** Saves the window, with the native page where it shows, as `visual-<name>.png`. */
-  /** `crop` limits the capture to an element, or to its top `height` pixels. */
-  capture(name: string, crop?: { locator: Locator; height?: number }): Promise<void>
+  /**
+   * Saves the window as `visual-<name>.png`. The shell's screenshot leaves out the native page, so
+   * the page's frame is laid where it shows unless Sim draws that area itself (`page: false`).
+   * `crop` limits the capture to an element, or to its top `height` pixels.
+   */
+  capture(
+    name: string,
+    options?: { crop?: { locator: Locator; height?: number }; page?: boolean }
+  ): Promise<void>
 }
 
 test('browser chrome visual review captures', async ({ desktop }) => {
@@ -191,7 +173,7 @@ test('browser chrome visual review captures', async ({ desktop }) => {
       timeout: 30_000,
     })
 
-    const browser = visualBrowser(app, shell, server.origin, server.site)
+    const browser = visualBrowser(app, shell, server.site)
     await setUpTabs(browser, authorizer)
 
     for (const theme of ['light', 'dark'] as const) {
@@ -203,12 +185,7 @@ test('browser chrome visual review captures', async ({ desktop }) => {
   }
 })
 
-function visualBrowser(
-  app: ElectronApplication,
-  shell: Page,
-  origin: string,
-  site: string
-): VisualBrowser {
+function visualBrowser(app: ElectronApplication, shell: Page, site: string): VisualBrowser {
   // Browser chrome commands need a recent trusted input event in Sim, as a real click gives.
   const gesture = () => shell.mouse.click(24, 24)
   const tabs = () =>
@@ -251,17 +228,19 @@ function visualBrowser(
         { url, scope: SCOPE }
       )
     },
-    async capture(name, crop) {
-      await shell.evaluate(async () => {
-        await document.fonts.ready
-        await new Promise(requestAnimationFrame)
-      })
-      const frames = await nativeFrames(app, origin)
-      await shell.evaluate((frames) => {
-        for (const { bounds, dataUrl } of frames) {
+    async capture(name, { crop, page = true } = {}) {
+      await shell.evaluate(
+        async ({ scope, page }) => {
+          await document.fonts.ready
+          if (!page) return
+          const frame = await (
+            globalThis as DesktopBridge
+          ).simDesktop.browserAgent.capturePanelSnapshot(scope)
+          const bounds = frame?.viewportBounds
+          if (!frame?.dataUrl || !bounds) return
           const image = document.createElement('img')
           image.dataset.visualReviewFrame = ''
-          image.src = dataUrl
+          image.src = frame.dataUrl
           Object.assign(image.style, {
             position: 'fixed',
             left: `${bounds.x}px`,
@@ -269,15 +248,14 @@ function visualBrowser(
             width: `${bounds.width}px`,
             height: `${bounds.height}px`,
             pointerEvents: 'none',
+            // Over the panel, under Sim's own popovers and their captured page frames.
+            zIndex: 'calc(var(--z-dropdown) - 2)',
           })
           document.body.append(image)
-        }
-        return Promise.all(
-          Array.from(document.querySelectorAll('img[data-visual-review-frame]'), (image) =>
-            (image as HTMLImageElement).decode()
-          )
-        )
-      }, frames)
+          await image.decode()
+        },
+        { scope: SCOPE, page }
+      )
       try {
         const path = test.info().outputPath(`visual-${name}.png`)
         const box = crop ? await crop.locator.boundingBox() : null
@@ -298,14 +276,26 @@ function visualBrowser(
 }
 
 /**
- * The tab set every capture shares: the page in front, a background tab left idle until it
- * unloaded, a tab still loading, one playing sound, one that failed to load, and one the agent is
- * working in. Two downloads, one finished and one still running, belong to the same browser.
+ * The tab set every capture shares: the page in front, one the agent is working in, one playing
+ * sound, two left idle until they unloaded, one still loading, and one that failed to load. Two downloads, one finished and one still running, belong to the same browser.
  */
+/** A loopback port nothing listens on, so a page there is refused the way a down site is. */
+async function closedPort(): Promise<number> {
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  await new Promise((resolve) => server.close(resolve))
+  if (typeof address !== 'object' || !address) throw new Error('No port was assigned')
+  return address.port
+}
+
 async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Promise<void> {
   const { app, shell, site } = browser
   const notes = `${site}/notes`
   await browser.openTab(notes)
+  await authorizer.execute(shell, SCOPE, 'browser_open_tab', { url: `${site}/agent` })
+  await browser.openTab(`${site}/audio`)
   await browser.openTab(`${site}/git`)
   await browser.openTab(`${site}/archive`)
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
@@ -347,11 +337,8 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
     })
   }
 
-  await browser.openTab(`${site}/audio`)
   await browser.openTab(`${site}/slow`)
-  await browser.openTab('http://localhost:1/')
-  const agentUrl = `${site}/agent`
-  await authorizer.execute(shell, SCOPE, 'browser_open_tab', { url: agentUrl })
+  await browser.openTab(`http://localhost:${await closedPort()}/`)
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   await reviewStep('a finished and a running download', async () => {
     await browser.act({ action: 'navigate', url: `${site}/files/report.pdf` })
@@ -422,19 +409,31 @@ async function captureTheme(
   const address = shell.getByRole('combobox', { name: /Search Google or enter a URL/ })
 
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
-  await expect(shell.getByRole('button', { name: 'Reload page' })).toBeVisible()
+  await expect(shell.getByLabel('Reload page', { exact: true })).toBeVisible()
+  if (theme === 'dark') {
+    await reviewStep('theme notice', async () => {
+      await expect(shell.getByRole('status').filter({ hasText: 'theme' })).toBeVisible()
+      await browser.capture(`${theme}-theme-notice`, { crop: { locator: panel, height: 140 } })
+      await shell.getByRole('button', { name: 'Dismiss theme notice' }).click()
+    })
+  }
   await reviewStep('agent working in its tab', () => keepAgentWorking(browser, authorizer))
   await browser.capture(`${theme}-chrome-idle`)
-  await browser.capture(`${theme}-tab-strip`, { locator: panel, height: 96 })
+  await browser.capture(`${theme}-tab-strip`, { crop: { locator: panel, height: 96 } })
 
   await reviewStep('address field with inline completion, an open tab and a search', async () => {
     await address.click()
     await shell.keyboard.type('git')
     await expect(shell.getByRole('option', { name: /Switch to tab/ })).toBeVisible()
     await browser.capture(`${theme}-omnibox-suggestions`)
-    await shell.keyboard.press('Escape')
-    await shell.keyboard.press('Escape')
-    await shell.keyboard.press('Escape')
+    // Escape backs out one step at a time: the highlight, the edited text, then the field.
+    for (const step of [1, 2, 3]) {
+      await shell.keyboard.press('Escape')
+      await browser.capture(`${theme}-omnibox-escape-${step}`, {
+        crop: { locator: panel, height: 260 },
+      })
+    }
+    await expect(address).not.toBeFocused()
   })
 
   await reviewStep('find bar', async () => {
@@ -469,14 +468,14 @@ async function captureTheme(
     const composer = shell.locator('#composer')
     await expect(composer).toContainText('Quarterly planning notes')
     await browser.capture(`${theme}-ask-about-page`)
-    await browser.capture(`${theme}-composer-chip`, { locator: composer })
+    await browser.capture(`${theme}-composer-chip`, { crop: { locator: composer } })
     await composer.locator('textarea').focus()
     await shell.keyboard.press(`${PRIMARY}+A`)
     await shell.keyboard.press('Backspace')
   })
 
   await browser.capture(`${theme}-wait-card`, {
-    locator: shell.getByRole('region', { name: 'Chat' }),
+    crop: { locator: shell.getByRole('region', { name: 'Chat' }) },
   })
 
   await reviewStep('loading with Stop', async () => {
@@ -491,6 +490,6 @@ async function captureTheme(
     if (!failed) throw new Error('The unreachable page reported no issue')
     await browser.act({ action: 'switch-tab', tabId: failed.tabId })
     await expect(shell.getByRole('button', { name: 'Reload', exact: true })).toBeVisible()
-    await browser.capture(`${theme}-page-issue`)
+    await browser.capture(`${theme}-page-issue`, { page: false })
   })
 }
