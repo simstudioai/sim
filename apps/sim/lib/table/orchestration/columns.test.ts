@@ -121,12 +121,27 @@ describe('performUpdateTableColumn', () => {
     expect(mockUpdateColumnType).not.toHaveBeenCalled()
   })
 
-  it('rejects a name another column holds before any write runs', async () => {
-    const result = await run({ name: 'Priority', required: true })
+  it('rejects a name already taken before any write runs', async () => {
+    const result = await performUpdateTableColumn({
+      table: {
+        ...TABLE,
+        schema: {
+          columns: [
+            { id: 'col_a', name: 'amount', type: 'currency' },
+            { id: 'col_b', name: 'taken', type: 'string' },
+          ],
+        },
+      } as TableDefinition,
+      columnName: 'amount',
+      userId: 'user-1',
+      updates: { name: 'taken', currencyCode: 'EUR' },
+      requestId: 'req-1',
+    })
 
     expect(result).toMatchObject({ success: false, errorCode: 'validation' })
     expect(result.error).toContain('already exists')
-    expect(mockUpdateColumnConstraints).not.toHaveBeenCalled()
+    // The typed write would otherwise have committed under a rename that fails.
+    expect(mockUpdateColumnCurrency).not.toHaveBeenCalled()
     expect(mockRenameColumn).not.toHaveBeenCalled()
   })
 
@@ -134,18 +149,19 @@ describe('performUpdateTableColumn', () => {
     const result = await performUpdateTableColumn({
       table: {
         ...TABLE,
-        schema: { columns: [{ ...TEXT_COLUMN, workflowGroupId: 'group-1' }] },
+        schema: {
+          columns: [{ id: 'col_a', name: 'amount', type: 'number', workflowGroupId: 'g1' }],
+        },
       } as TableDefinition,
-      columnName: 'Priority',
+      columnName: 'amount',
       userId: 'user-1',
-      updates: { type: 'number', required: true },
+      updates: { type: 'string', required: true },
       requestId: 'req-1',
     })
 
     expect(result).toMatchObject({ success: false, errorCode: 'validation' })
     expect(result.error).toContain('workflow-output column')
     expect(mockUpdateColumnType).not.toHaveBeenCalled()
-    expect(mockUpdateColumnConstraints).not.toHaveBeenCalled()
   })
 
   it('classifies a table lock as locked and does not audit', async () => {

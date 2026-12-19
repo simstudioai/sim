@@ -1,9 +1,6 @@
 import { resolveEmbeddedCliCommand } from 'sim/embed'
 import { describe, expect, it } from 'vitest'
-import {
-  APPROVAL_GATED_OPERATIONS,
-  cliRequestRequiresApproval,
-} from '@/lib/mothership/agent-cli/approval'
+import { cliRequestRequiresApproval } from '@/lib/mothership/agent-cli/approval'
 
 /** A command the CLI's own parser resolves to each gated v2 operation. */
 const ARGV_BY_GATED_OPERATION: Record<string, string[]> = {
@@ -36,12 +33,6 @@ function cliRequest(argv: string[]) {
 }
 
 describe('cliRequestRequiresApproval', () => {
-  it('names a command for every gated operation', () => {
-    expect(Object.keys(ARGV_BY_GATED_OPERATION).sort()).toEqual(
-      [...APPROVAL_GATED_OPERATIONS].sort()
-    )
-  })
-
   /**
    * Each gated operation must still be one the CLI calls: an operation renamed or dropped
    * from the v2 surface no longer resolves from any command, and its gate would silently

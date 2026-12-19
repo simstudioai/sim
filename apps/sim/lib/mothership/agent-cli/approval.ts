@@ -9,7 +9,7 @@ import { TOOL_CATALOG } from '@/lib/mothership/generated/tool-catalog-v1'
  * run, and executing an integration tool. Undeploy is gated with deploy, and rollback with
  * activating a version, because each pair runs the same use case.
  */
-export const APPROVAL_GATED_OPERATIONS: ReadonlySet<V2OperationName> = new Set<V2OperationName>([
+const APPROVAL_GATED_OPERATIONS: ReadonlySet<V2OperationName> = new Set<V2OperationName>([
   'activateWorkflowVersion',
   'rollbackWorkflow',
   'deployWorkflow',

@@ -4,6 +4,10 @@ import {
   credentialsEnvironmentMock,
   credentialsEnvironmentMockFns,
 } from '@sim/testing/mocks/credentials-environment.mock'
+import {
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+} from '@sim/testing/mocks/permission-group-scope.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
@@ -14,12 +18,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
+vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 vi.mock('@/lib/uploads/contexts/workspace', () => workspaceUploadsMock)
 
 const mockGetPersonalAndWorkspaceEnv = environmentUtilsMockFns.mockGetPersonalAndWorkspaceEnv
 
 vi.mock('@/lib/credentials/environment', () => credentialsEnvironmentMock)
 
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { GET } from '@/app/api/workspaces/[id]/environment/route'
 
 const { mockGetWorkspaceEnvKeyAdminAccess, mockGetPersonalEnvKeyRawAccess } =
@@ -157,5 +163,27 @@ describe('GET /api/workspaces/[id]/environment', () => {
     const { body } = await callGet()
 
     expect(body.data.personal).toEqual({ PERSONAL: 'personal-secret', SHARED_PERSONAL: '' })
+  })
+
+  it('refuses a member whose permission group withholds secrets, and never decrypts a value', async () => {
+    asMember('admin')
+    workspaceUploadsMockFns.mockLoadActiveWorkspaceContext.mockResolvedValue({
+      workspaceId: WORKSPACE_ID,
+      workspaceOrganizationId: 'org-1',
+      allowPersonalApiKeys: true,
+      billedAccountUserId: 'owner-1',
+    })
+    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      hideSecretsTab: true,
+    })
+
+    const { status, body } = await callGet()
+
+    expect(status).toBe(403)
+    expect(body).toEqual({
+      error: "Managing secrets is not available under your organization's permission group",
+    })
+    expect(mockGetPersonalAndWorkspaceEnv).not.toHaveBeenCalled()
   })
 })

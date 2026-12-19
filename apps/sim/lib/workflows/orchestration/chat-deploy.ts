@@ -79,8 +79,9 @@ export async function performChatDeploy(
   /**
    * Validate the password here rather than only at the HTTP boundary. A caller
    * that reaches this function without a route contract would otherwise have a
-   * whitespace-only or over-long password encrypted and stored — and neither can ever be submitted through the
-   * chat login form, permanently locking visitors out of the deployment.
+   * whitespace-only or over-long password encrypted and stored — and neither can
+   * ever be submitted through the chat login form, permanently locking visitors
+   * out of the deployment.
    *
    * `null` is not a password to validate, it is the absence of one, which the
    * declared `password?: string | null` has always allowed. A replace-shaped

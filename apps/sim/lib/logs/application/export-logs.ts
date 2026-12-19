@@ -6,7 +6,11 @@ import { logOperations } from '@/lib/logs/application/operations'
 import { readLogExportRecords } from '@/lib/logs/export-rows'
 import { buildFilterConditions, type LogFilterParams } from '@/lib/logs/filters'
 import { expandFolderIdsWithDescendants } from '@/lib/logs/folder-expansion'
-import { assertLogCostQueryAllowed, resolveLogFieldProjection } from '@/lib/logs/projection'
+import {
+  assertLogCostQueryAllowed,
+  logProjectionSubjectUserId,
+  resolveLogFieldProjection,
+} from '@/lib/logs/projection'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 /**
@@ -25,7 +29,7 @@ export const exportLogsUseCase = defineAuthorizedWorkspaceUseCase({
   authorizationOptions: logDelegationAuthorization(),
   async execute({ principal, input, context }) {
     const projection = await resolveLogFieldProjection(
-      principal.userId,
+      logProjectionSubjectUserId(principal),
       context.workspaceId,
       context.workspaceOrganizationId
     )

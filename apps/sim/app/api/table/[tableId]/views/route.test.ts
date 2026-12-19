@@ -14,16 +14,23 @@ import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/wo
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TableDefinition } from '@/lib/table/types'
 
-const { mockCreateTableView } = vi.hoisted(() => ({ mockCreateTableView: vi.fn() }))
+const { mockCreateTableView, mockGetTableView, mockUpdateTableView } = vi.hoisted(() => ({
+  mockCreateTableView: vi.fn(),
+  mockGetTableView: vi.fn(),
+  mockUpdateTableView: vi.fn(),
+}))
 
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/table/application/context', () => tableApplicationContextMock)
 vi.mock('@/lib/table/views/service', () => ({
   createTableView: mockCreateTableView,
+  getTableView: mockGetTableView,
+  updateTableView: mockUpdateTableView,
   TableViewValidationError: class extends Error {},
 }))
 
+import { PATCH } from '@/app/api/table/[tableId]/views/[viewId]/route'
 import { POST } from '@/app/api/table/[tableId]/views/route'
 
 const WORKSPACE_ID = '11111111-1111-4111-8111-111111111111'
@@ -34,6 +41,17 @@ const table = {
   workspaceId: WORKSPACE_ID,
   schema: { columns: [{ id: 'col-name', name: 'name', type: 'string' }] },
 } as unknown as TableDefinition
+
+const VIEW = {
+  id: 'view-1',
+  tableId: table.id,
+  name: 'Open leads',
+  config: {},
+  isDefault: true,
+  createdBy: 'user-1',
+  createdAt: '2026-12-18T00:00:00.000Z',
+  updatedAt: '2026-12-18T00:00:00.000Z',
+}
 
 describe('POST /api/table/[tableId]/views', () => {
   beforeEach(() => {
@@ -50,16 +68,9 @@ describe('POST /api/table/[tableId]/views', () => {
       allowPersonalApiKeys: true,
       billedAccountUserId: 'owner-1',
     })
-    mockCreateTableView.mockResolvedValue({
-      id: 'view-1',
-      tableId: table.id,
-      name: 'Open leads',
-      config: {},
-      isDefault: true,
-      createdBy: 'user-1',
-      createdAt: '2026-12-18T00:00:00.000Z',
-      updatedAt: '2026-12-18T00:00:00.000Z',
-    })
+    mockCreateTableView.mockResolvedValue(VIEW)
+    mockGetTableView.mockResolvedValue(VIEW)
+    mockUpdateTableView.mockResolvedValue({ ...VIEW, name: 'Hot leads' })
   })
 
   it('records the view saved from the grid as a table update by the member', async () => {
@@ -80,5 +91,32 @@ describe('POST /api/table/[tableId]/views', () => {
       resourceId: 'table-1',
       description: 'Created view "Open leads" on table "People"',
     })
+  })
+
+  /**
+   * The grid carries column references forward through autosave rather than authoring them, so a
+   * view filtered on a since-deleted column must stay writable here; only `/api/v2` is strict.
+   */
+  it('saves and updates views from the grid without refusing carried-forward column refs', async () => {
+    await POST(
+      createMockRequest({
+        method: 'POST',
+        url: 'http://localhost:3000/api/table/table-1/views',
+        body: { workspaceId: WORKSPACE_ID, name: 'Open leads', config: {} },
+      }),
+      { params: Promise.resolve({ tableId: 'table-1' }) }
+    )
+    const response = await PATCH(
+      createMockRequest({
+        method: 'PATCH',
+        url: 'http://localhost:3000/api/table/table-1/views/view-1',
+        body: { workspaceId: WORKSPACE_ID, name: 'Hot leads' },
+      }),
+      { params: Promise.resolve({ tableId: 'table-1', viewId: 'view-1' }) }
+    )
+
+    expect(response.status).toBe(200)
+    expect(mockCreateTableView.mock.calls[0][0]).toMatchObject({ strictRefs: false })
+    expect(mockUpdateTableView.mock.calls[0][0]).toMatchObject({ strictRefs: false })
   })
 })
