@@ -50,6 +50,7 @@ const router: AppRouterInstance = {
   push: () => undefined,
   replace: () => undefined,
   prefetch: () => undefined,
+  bfcacheId: 'visual-review',
 }
 
 const session: SessionHookResult = {
