@@ -1845,7 +1845,7 @@ describe('browser-agent session', () => {
       expect(event.preventDefault).not.toHaveBeenCalled()
       expect(openFindCalls()).toHaveLength(0)
 
-      session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+      session.notePageKeyFromPage(contents as unknown as WebContents, false)
       expect(openFindCalls()).toHaveLength(1)
     })
 
@@ -1853,7 +1853,7 @@ describe('browser-agent session', () => {
       const contents = (session.ensureTab().view as unknown as MockView).webContents
       pressFind(contents)
 
-      session.noteFindKeyFromPage(contents as unknown as WebContents, true)
+      session.notePageKeyFromPage(contents as unknown as WebContents, true)
 
       expect(openFindCalls()).toHaveLength(0)
     })
@@ -1868,7 +1868,7 @@ describe('browser-agent session', () => {
           handler({ isMainFrame: true, isSameDocument: false, url: 'https://example.com/next' })
         }
         await vi.advanceTimersByTimeAsync(1_000)
-        session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+        session.notePageKeyFromPage(contents as unknown as WebContents, false)
 
         expect(openFindCalls()).toHaveLength(0)
       } finally {
@@ -1879,7 +1879,7 @@ describe('browser-agent session', () => {
     it('ignores a page report no user keypress asked for', () => {
       const contents = (session.ensureTab().view as unknown as MockView).webContents
 
-      session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+      session.notePageKeyFromPage(contents as unknown as WebContents, false)
 
       expect(openFindCalls()).toHaveLength(0)
     })

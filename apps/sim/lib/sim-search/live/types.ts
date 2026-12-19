@@ -145,6 +145,12 @@ export interface NativePage {
   partial?: boolean
   message?: string
   /**
+   * The account holds nothing the query names, such as its project or collection, so it searched
+   * nothing; `message` says why. A query without an account reaches every account of its
+   * provider, so the reason is shown once, and only when none of them searched.
+   */
+  outOfScope?: true
+  /**
    * The provider user the member's own connection signs in as, given only to a search that asks
    * for contributors, so a contribution under that user is known to be the member's.
    */

@@ -15,6 +15,7 @@ import type {
   BrowserTabState,
   BrowserTheme,
 } from '@sim/browser-protocol'
+import { googleSearchUrl } from '@sim/browser-protocol'
 import type {
   BrowserAddToChatPayload,
   BrowserDownloadInfo,
@@ -27,6 +28,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import type {
   BrowserWindow,
   BrowserWindowConstructorOptions,
@@ -48,7 +50,7 @@ import {
   systemPreferences,
   WebContentsView,
 } from 'electron'
-import { isDispatchingAgentInput } from '@/main/browser-agent/cdp'
+import { isDispatchingAgentInput, resetPageScale } from '@/main/browser-agent/cdp'
 import {
   attachAgentContextMenu,
   BASE_ZOOM_FACTOR,
@@ -128,8 +130,11 @@ export interface AgentTab {
   preserveSyntheticForwardOnNextNavigation?: boolean
   recoveringUnresponsive?: boolean
   pendingMediaPermission?: PendingMediaPermission
-  /** Runs out when the page never says whether it kept the user's find key. */
-  pendingFindKey?: ReturnType<typeof setTimeout>
+  /**
+   * A find or ask-about-page key waiting on the page's word: `run` acts on it
+   * unless the page kept the key, and the timer runs it when the page never says.
+   */
+  pendingPageKey?: { timer: ReturnType<typeof setTimeout>; run: () => void }
   mediaPermissionGrant?: MediaPermissionGrant
   lastRealUserGestureAt?: number
   /**
@@ -257,16 +262,22 @@ const MAX_BACKGROUND_TAB_RESTORE_CONCURRENCY = 3
 const BACKGROUND_TAB_RESTORE_TIMEOUT_MS = 15_000
 const FOREGROUND_TAB_RESTORE_TIMEOUT_MS = 20_000
 const MEDIA_PERMISSION_GESTURE_WINDOW_MS = 10_000
-/** How long the page has to say whether it kept the find key; its own handlers run well inside it. */
-const PAGE_FIND_KEY_TIMEOUT_MS = 500
+/** How long the page has to say whether it kept a key; its own handlers run well inside it. */
+const PAGE_KEY_TIMEOUT_MS = 500
 const MEDIA_PERMISSION_PROMPT_TIMEOUT_MS = 30_000
+/** A hung page still gets attached to chat, just without its selection. */
+const PAGE_SELECTION_READ_TIMEOUT_MS = 500
+/** Matches the chat's selection limit, so a select-all on a long page still attaches. */
+const MAX_CHAT_SELECTION_LENGTH = 100_000
+/** A world of Sim's own, so a page that overrides `getSelection` cannot change what is read. */
+const PAGE_SELECTION_WORLD_ID = 1_001
 /** Chromium's transient user activation lifetime. */
 const USER_ACTIVATION_WINDOW_MS = 5_000
 
 type BrowserShortcut =
   'focus-omnibox' | 'new-tab' | 'close-tab' | 'find' | 'reload' | 'hard-reload' | UserOnlyShortcut
 
-type UserOnlyShortcut = 'back' | 'forward' | 'previous-tab' | 'next-tab' | 'stop'
+type UserOnlyShortcut = 'back' | 'forward' | 'previous-tab' | 'next-tab' | 'stop' | 'ask-about-page'
 /** Shortcuts that move the user's history, tabs, or load; keystrokes the agent sends never trigger them. */
 const USER_ONLY_SHORTCUTS: ReadonlySet<BrowserShortcut> = new Set<UserOnlyShortcut>([
   'back',
@@ -274,6 +285,7 @@ const USER_ONLY_SHORTCUTS: ReadonlySet<BrowserShortcut> = new Set<UserOnlyShortc
   'previous-tab',
   'next-tab',
   'stop',
+  'ask-about-page',
 ])
 
 function isUserOnlyShortcut(shortcut: BrowserShortcut): shortcut is UserOnlyShortcut {
@@ -350,6 +362,8 @@ function browserShortcutForInput(
       return 'close-tab'
     case 'f':
       return 'find'
+    case 'e':
+      return 'ask-about-page'
     default:
       return null
   }
@@ -666,7 +680,7 @@ export function countProgressingBrowserDownloads(): number {
   return count
 }
 
-function withBrowserDownloadTimeout<T>(
+function withTimeout<T>(
   operation: Promise<T>,
   timeoutMs: number,
   timeoutMessage: string,
@@ -691,7 +705,7 @@ async function browserDownloadFreeDiskBytes(directory: string): Promise<number |
       configured === undefined
         ? statfs(directory).then((stats) => stats.bavail * stats.bsize)
         : Promise.resolve(configured)
-    const available = await withBrowserDownloadTimeout(
+    const available = await withTimeout(
       lookup,
       BROWSER_DOWNLOAD_DISK_CHECK_TIMEOUT_MS,
       'Browser download disk-space check timed out'
@@ -2127,7 +2141,7 @@ function configureBrowserDownloads(ses: Session): void {
       }
       return savePath
     })
-    active.destination = withBrowserDownloadTimeout(
+    active.destination = withTimeout(
       allocation,
       BROWSER_DOWNLOAD_PATH_ALLOCATION_TIMEOUT_MS,
       'Browser download path allocation timed out',
@@ -2521,9 +2535,27 @@ function runTabShortcut(
   }
 }
 
-/** Hands one page selection to the exact app window and chat hosting its tab. */
-function addPageSelectionToChat(contents: WebContents, text: string): void {
-  if (!text.trim() || getBrowserScopeId() !== getActiveBrowserScopeId()) return
+/**
+ * Hands the page itself to its chat, with whatever text is selected on it.
+ * The selection is read from the top-level document only.
+ */
+export async function addPageToChat(contents: WebContents): Promise<void> {
+  const selection = await withTimeout(
+    contents.executeJavaScriptInIsolatedWorld(PAGE_SELECTION_WORLD_ID, [
+      { code: 'String(getSelection() ?? "")' },
+    ]),
+    PAGE_SELECTION_READ_TIMEOUT_MS,
+    'Reading the page selection timed out'
+  )
+    .then((value: unknown) => (typeof value === 'string' && value.trim() ? value : ''))
+    .catch(() => '')
+  if (!contents.isDestroyed()) sendPageToChat(contents, selection)
+}
+
+/** Hands a page, with any selected text, to the exact app window and chat hosting its tab. */
+function sendPageToChat(contents: WebContents, selection: string): void {
+  if (getBrowserScopeId() !== getActiveBrowserScopeId()) return
+  const text = truncateAtCodePoint(selection, MAX_CHAT_SELECTION_LENGTH, '')
   const tab = tabs.find((entry) => entry.view.webContents === contents)
   const win = panelWindow()
   if (!tab || !win || win.isDestroyed()) return
@@ -2555,35 +2587,37 @@ function openRendererFind(): void {
 }
 
 /**
- * Gives the page the user's find key first, as Chrome does: a document editor's own find (Docs,
- * Sheets, github.dev) keeps it, and Sim's bar opens only when the page leaves it alone. The
- * browser preload reports that from the top-level document. With focus inside a web frame the
- * preload never sees the key, so the frame (Docs types into one) is left to handle it; a
- * built-in viewer's frame, such as the PDF viewer's, has no find of its own and gets Sim's.
+ * Gives the page the user's find or ask-about-page key first, as Chrome does with find: a
+ * document editor's own binding (Docs find, Notion's inline code on Mod+E) keeps it, and Sim acts
+ * only when the page leaves it alone. The browser preload reports that from the top-level
+ * document. With focus inside a web frame the preload never sees the key, so the frame (Docs
+ * types into one) is left to handle it; a built-in viewer's frame, such as the PDF viewer's, has
+ * no bindings of its own and gets Sim's.
  */
-function awaitPageFindKey(tab: AgentTab): void {
-  clearTimeout(tab.pendingFindKey)
-  tab.pendingFindKey = setTimeout(
+function awaitPageKey(tab: AgentTab, run: () => void): void {
+  clearTimeout(tab.pendingPageKey?.timer)
+  const timer = setTimeout(
     bindToBrowserScope(tab.scopeId, () => {
-      tab.pendingFindKey = undefined
+      tab.pendingPageKey = undefined
       const contents = tab.view.webContents
       if (contents.isDestroyed()) return
       const frame = contents.focusedFrame
       if (frame?.parent && /^https?:/.test(frame.origin)) return
-      openFindForTab(tab)
+      run()
     }),
-    PAGE_FIND_KEY_TIMEOUT_MS
+    PAGE_KEY_TIMEOUT_MS
   )
+  tab.pendingPageKey = { timer, run }
 }
 
-/** The page's answer to the user's find key: `handled` when one of its listeners kept it. */
-export function noteFindKeyFromPage(contents: WebContents, handled: boolean): void {
+/** The page's answer to the user's pending key: `handled` when one of its listeners kept it. */
+export function notePageKeyFromPage(contents: WebContents, handled: boolean): void {
   const scoped = scopedTabForContents(contents)
-  if (!scoped?.tab.pendingFindKey) return
-  const { scopeId, tab } = scoped
-  clearTimeout(tab.pendingFindKey)
-  tab.pendingFindKey = undefined
-  if (!handled) withBrowserScope(scopeId, () => openFindForTab(tab))
+  const pending = scoped?.tab.pendingPageKey
+  if (!scoped || !pending) return
+  clearTimeout(pending.timer)
+  scoped.tab.pendingPageKey = undefined
+  if (!handled) withBrowserScope(scoped.scopeId, pending.run)
 }
 
 function openFindForTab(tab: AgentTab): void {
@@ -2877,10 +2911,17 @@ function initializeTabView(
   }
   registerAgentNavigation(contents, routeNavigation)
   attachAgentContextMenu(contents, {
-    addToChat: (text) => withBrowserScope(scopeId, () => addPageSelectionToChat(contents, text)),
+    addToChat: (text) =>
+      withBrowserScope(scopeId, () => {
+        if (text.trim()) sendPageToChat(contents, text)
+      }),
     openTab: (url, referrer) =>
       withBrowserScope(scopeId, () =>
         openTabWithUrl(url, { agentOwned: false, background: true, referrer })
+      ),
+    searchWeb: (query) =>
+      withBrowserScope(scopeId, () =>
+        openTabWithUrl(googleSearchUrl(query), { agentOwned: false })
       ),
     defaultZoomFactor: getBrowserDefaultZoomFactor,
     history: () =>
@@ -2890,6 +2931,8 @@ function initializeTabView(
       })),
     navigate: (kind) => withBrowserScope(scopeId, () => userNavigate(contents, kind)),
   })
+  // Electron turns pinch-to-zoom off; Chrome allows magnifying up to 3x and never below the layout.
+  void contents.setVisualZoomLevelLimits(1, 3).catch(() => {})
   // Chromium leaves Control-wheel zoom to the embedder; step the page menu's ladder.
   contents.on(
     'zoom-changed',
@@ -3112,12 +3155,16 @@ function initializeTabView(
           if (contents.isLoadingMainFrame()) contents.stop()
           return
         }
+        if (shortcut === 'ask-about-page') {
+          awaitPageKey(tab, () => void addPageToChat(contents))
+          return
+        }
         event.preventDefault()
         runTabShortcut(tab, shortcut)
         return
       }
       if (shortcut === 'find' && !agentInput && tab) {
-        awaitPageFindKey(tab)
+        awaitPageKey(tab, () => openFindForTab(tab))
         return
       }
 
@@ -3181,9 +3228,9 @@ function initializeTabView(
       const tab = tabs.find((entry) => entry.view === view)
       if (!tab) return
       dismissFind(tab.id)
-      // The find key belonged to the page being left; it cannot open the bar on the next one.
-      clearTimeout(tab.pendingFindKey)
-      tab.pendingFindKey = undefined
+      // The key belonged to the page being left; it cannot act on the next one.
+      clearTimeout(tab.pendingPageKey?.timer)
+      tab.pendingPageKey = undefined
     })
   )
   // A tab persists its latest top-level location, including user-driven
@@ -3313,7 +3360,12 @@ function applyAutomationTabPolicy(): void {
   const now = Date.now()
   const previouslyDriven = tabs.find((tab) => tab.id === currentScope.agentDrivenTabId)
   if (previouslyDriven) previouslyDriven.lastAgentActionAt = now
-  if (driven) driven.lastAgentActionAt = now
+  if (driven) {
+    driven.lastAgentActionAt = now
+    if (!driven.view.webContents.isDestroyed()) {
+      void resetPageScale(driven.view.webContents).catch(() => {})
+    }
+  }
   currentScope.agentDrivenTabId = driven?.id ?? null
   for (const tab of tabs) {
     if (tab.view.webContents.isDestroyed()) continue
@@ -4430,15 +4482,26 @@ export function listTabs(): BrowserTabState[] {
     .filter((tab) => !tab.view.webContents.isDestroyed())
     .map((tab) => {
       const issue = tab.pageIssue
+      const contents = tab.view.webContents
       return {
         tabId: tab.id,
-        title: issue?.kind === 'load-error' ? '' : tab.view.webContents.getTitle(),
-        url: issue?.url || tab.pendingRestoreUrl || tab.view.webContents.getURL(),
-        loading: issue ? false : tab.view.webContents.isLoadingMainFrame(),
+        title: issue?.kind === 'load-error' ? '' : contents.getTitle(),
+        url: issue?.url || tab.pendingRestoreUrl || contents.getURL(),
+        loading: issue ? false : contents.isLoadingMainFrame(),
         active: tab.id === currentScope.activeTabId,
         ...(issue ? { issue } : {}),
+        ...(contents.isCurrentlyAudible() ? { audible: true } : {}),
+        ...(contents.isAudioMuted() ? { muted: true } : {}),
       }
     })
+}
+
+/** Mutes or unmutes one tab from its speaker icon in the tab strip. */
+export function setTabAudioMuted(tabId: string, muted: boolean): void {
+  const tab = tabs.find((entry) => entry.id === tabId)
+  if (!tab || tab.view.webContents.isDestroyed()) return
+  tab.view.webContents.setAudioMuted(muted)
+  events?.onTabsChanged()
 }
 
 export function getTabsState(): BrowserTabsState {

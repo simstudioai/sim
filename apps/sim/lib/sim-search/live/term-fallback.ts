@@ -53,6 +53,22 @@ export async function searchWithAnyTermFallback(
   return addPartialMatches(await search(input), search, input, signal)
 }
 
+/**
+ * Whether {@link addPartialMatches} would search `input` again for any of its terms after the
+ * all-terms page `strict`: a plain relevance-ordered query of two or more significant terms whose
+ * page has room left and nothing more to continue.
+ */
+export function allowsPartialMatches(strict: NativePage, input: NativeSearchInput): boolean {
+  return !(
+    input.native ||
+    dateSortDirection(input.filters) ||
+    significantTerms(input.query).length < 2 ||
+    strict.nextCursor ||
+    strict.hasMore ||
+    strict.documents.length >= input.limit
+  )
+}
+
 /** The second half of {@link searchWithAnyTermFallback}, for a page whose all-terms search is done. */
 export async function addPartialMatches(
   strict: NativePage,
@@ -60,16 +76,8 @@ export async function addPartialMatches(
   input: NativeSearchInput,
   signal: AbortSignal
 ): Promise<NativePage> {
+  if (!allowsPartialMatches(strict, input)) return strict
   const terms = significantTerms(input.query)
-  if (
-    input.native ||
-    dateSortDirection(input.filters) ||
-    terms.length < 2 ||
-    strict.nextCursor ||
-    strict.hasMore ||
-    strict.documents.length >= input.limit
-  )
-    return strict
   const budget = new AbortController()
   const timer = setTimeout(
     () => budget.abort(new DOMException('Any-term search budget exhausted', 'TimeoutError')),

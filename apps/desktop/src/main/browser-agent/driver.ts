@@ -734,6 +734,7 @@ function instrumentTab(contents: WebContents): void {
       })
     )
   }
+  contents.on('audio-state-changed', inScope(pushTabsState))
   contents.on(
     'did-start-loading',
     inScope(() => {
@@ -5784,6 +5785,17 @@ export async function handlePanelAction(
       }
       return
     }
+    if (action.action === 'set-audio-muted') {
+      if (typeof action.tabId === 'string' && typeof action.muted === 'boolean') {
+        session.setTabAudioMuted(action.tabId, action.muted)
+      }
+      return
+    }
+    if (action.action === 'ask-about-page') {
+      const tab = session.activeTab()
+      if (tab) await session.addPageToChat(tab.view.webContents)
+      return
+    }
     session.claimActiveTabForUser()
     const tab = session.activeTab()
     if (!tab) return
@@ -5791,6 +5803,9 @@ export async function handlePanelAction(
     switch (action.action) {
       case 'reload':
         session.navigateForUser(contents, () => session.reloadPage(contents))
+        return
+      case 'stop':
+        contents.stop()
         return
       case 'back':
         session.navigateForUser(contents, () => session.goBack(contents))

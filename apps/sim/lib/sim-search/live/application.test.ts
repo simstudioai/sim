@@ -498,6 +498,53 @@ describe('authorized live retrieval', () => {
     expect(mocks.read).not.toHaveBeenCalled()
     expect(mocks.adminRead).not.toHaveBeenCalled()
   })
+  describe('a GitLab query naming a project several accounts are asked about', () => {
+    const notHeld = 'No GitLab group or project holds the project named.'
+    const ask = async (holders: string[], found: boolean) => {
+      const accounts = ['a', 'b'].map((id) => ({
+        ...account,
+        id: `gitlab-source:${id}`,
+        provider: 'gitlab',
+        type: 'admin_source',
+      }))
+      mocks.accounts.mockResolvedValue(accounts)
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: accounts.find((listed) => listed.id === id),
+        accessToken: 'admin-secret',
+        origin: 'https://gitlab.company.com',
+        adminSource: { id: id.slice('gitlab-source:'.length), config: {} },
+      }))
+      mocks.admin.mockImplementation(async ({ source }: { source: { id: string } }) => ({
+        search: async () =>
+          holders.includes(source.id)
+            ? {
+                documents: found
+                  ? [{ ...document, id: 'src/a.ts', container: '42', kind: 'code' }]
+                  : [],
+              }
+            : { documents: [], outOfScope: true, message: notHeld },
+        read: mocks.adminRead,
+        verify: mocks.adminVerify,
+      }))
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          nativeQueries: [{ provider: 'gitlab', query: 'launch', project: 'team/repo' }],
+        },
+      })
+      return (result.live?.accounts ?? []).filter(({ message }) => message?.includes(notHeld))
+    }
+    it.each([true, false])(
+      'says nothing about it when another account searched it (results found: %s)',
+      async (found) => {
+        expect(await ask(['b'], found)).toEqual([])
+      }
+    )
+    it('says once that no account holds it', async () => {
+      expect(await ask([], false)).toHaveLength(1)
+    })
+  })
   it('searches a GitLab source named by its own account through the account now searching it', async () => {
     const gitlab = {
       ...account,

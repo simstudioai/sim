@@ -64,29 +64,33 @@ export async function serveStatelessMcp(
   parsedBody: unknown
 ): Promise<Response> {
   const legacy = await isLegacyRequest(request, parsedBody)
-  const response = await dispatchMcpMessage(server, request, parsedBody, legacy)
+  const { response, served } = await dispatchMcpMessage(server, request, parsedBody, legacy)
   response.headers.set('Cache-Control', NO_STORE)
-  if (response.status >= 400) await describeTransportRefusal(response, request, legacy)
+  if (response.status >= 400) await describeTransportRefusal(response, request, served === 'legacy')
   return response
 }
 
 /**
  * The SDK's per-request handler closes its transport once the answer is
  * delivered, so a streamed answer is never cut short; the 2025-era transport
- * answers as JSON, so its server closes as soon as the answer is built.
+ * answers as JSON, so its server closes as soon as the answer is built. A
+ * 2026-07-28 message the handler refuses for anything but version negotiation
+ * is answered by the 2025-era transport instead (see {@link isRefusedEnvelope}).
  */
 async function dispatchMcpMessage(
   server: McpServer,
   request: Request,
   parsedBody: unknown,
   legacy: boolean
-): Promise<Response> {
+): Promise<{ response: Response; served: 'modern' | 'legacy' }> {
   if (!legacy) {
     // Stateless and never pushes, so a subscription stream is refused in-band, after the SDK's checks.
-    return createMcpHandler(() => server, { legacy: 'reject', maxSubscriptions: 0 }).fetch(
-      request,
-      { parsedBody }
-    )
+    const response = await createMcpHandler(() => server, {
+      legacy: 'reject',
+      maxSubscriptions: 0,
+    }).fetch(request, { parsedBody })
+    if (!(await isRefusedEnvelope(response))) return { response, served: 'modern' }
+    await server.close()
   }
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -95,12 +99,35 @@ async function dispatchMcpMessage(
   try {
     await server.connect(transport)
     const response = await transport.handleRequest(request, { parsedBody })
-    if (!isRecordLike(parsedBody)) return response
-    if (parsedBody.method === 'tools/list') return await withLegacyToolSchemas(response)
-    return isUnknownToolCall(server, parsedBody) ? await asLegacyToolError(response) : response
+    if (!isRecordLike(parsedBody)) return { response, served: 'legacy' }
+    if (parsedBody.method === 'tools/list') {
+      return { response: await withLegacyToolSchemas(response), served: 'legacy' }
+    }
+    return {
+      response: isUnknownToolCall(server, parsedBody)
+        ? await asLegacyToolError(response)
+        : response,
+      served: 'legacy',
+    }
   } finally {
     await server.close()
   }
+}
+
+/**
+ * Whether the 2026-07-28 handler refused a message before serving it for anything but version
+ * negotiation, such as an envelope it could not read. Such a message is answered as a 2025-era
+ * server answers it, so the client falls back to the handshake it used before this server spoke
+ * 2026-07-28 rather than losing the connection.
+ */
+async function isRefusedEnvelope(response: Response): Promise<boolean> {
+  if (response.status !== 400) return false
+  const body: unknown = await response
+    .clone()
+    .json()
+    .catch(() => undefined)
+  const code = isRecordLike(body) && isRecordLike(body.error) ? body.error.code : undefined
+  return code !== ProtocolErrorCode.UnsupportedProtocolVersion
 }
 
 function isUnknownToolCall(server: McpServer, message: Record<string, unknown>): boolean {

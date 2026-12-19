@@ -219,12 +219,13 @@ describe('organization activity rollup', () => {
       await lockHolder`SELECT pg_advisory_unlock(${PARKED_PASS_LOCK})`
       expect((await first).status).toBe('ran')
     } finally {
-      if (lockHolder) {
-        await lockHolder`SELECT pg_advisory_unlock_all()`
-        lockHolder.release()
+      try {
+        if (lockHolder) await lockHolder`SELECT pg_advisory_unlock_all()`
+      } finally {
+        lockHolder?.release()
+        await first?.catch(() => {})
+        await ungateHour()
       }
-      await first?.catch(() => {})
-      await ungateHour()
     }
     const before = await connection.unsafe(
       `SELECT * FROM workflow_activity_hourly ORDER BY 1, 2, 3, 4`

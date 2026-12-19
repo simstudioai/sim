@@ -301,7 +301,7 @@ describe('Sim MCP protocol eras', () => {
     })
   })
 
-  it('names a malformed per-request envelope as a client error', async () => {
+  it('answers a message whose envelope it cannot read as a 2025-era server does, so the client falls back', async () => {
     const request = new NextRequest(URL_, {
       method: 'POST',
       headers: {
@@ -314,9 +314,16 @@ describe('Sim MCP protocol eras', () => {
     })
     const response = await handlers.POST(request, undefined)
     expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({
+      error: { code: -32000, message: expect.stringContaining('Unsupported protocol version') },
+    })
     expect(routeHandlerLogger.warn).toHaveBeenCalledWith(
       'Client error response',
-      expect.objectContaining({ status: 400, errorCode: '-32602', errorReason: 'Invalid params' })
+      expect.objectContaining({
+        status: 400,
+        errorReason: 'Bad Request: Unsupported protocol version',
+        errorDetail: MODERN,
+      })
     )
   })
 

@@ -104,6 +104,14 @@ async function sendInput(
   }
 }
 
+/**
+ * Undoes a user's pinch zoom. The agent measures in layout-viewport coordinates, which a
+ * magnified visual viewport would offset from where its clicks land.
+ */
+export async function resetPageScale(contents: WebContents): Promise<void> {
+  if (contents.debugger.isAttached()) await send(contents, 'Emulation.resetPageScaleFactor')
+}
+
 /** Distinguishes user input from CDP input when Electron mirrors it as an event. */
 export function isDispatchingAgentInput(contents: WebContents): boolean {
   return (agentInputDepthByContents.get(contents) ?? 0) > 0
