@@ -133,6 +133,8 @@ vi.mock('@/blocks/registry', () => ({
   getBlockMeta: vi.fn(() => undefined),
   /** Mirrors the real module's accessor; without it consumers get "not a function". */
   getBlockRegistry: vi.fn(() => ({})),
+  /** No block owns a tool unless a test says so, so the integration allowlist governs none. */
+  getBlockTypesByToolName: vi.fn(() => []),
   getBlockByToolName: vi.fn((toolName: string) =>
     toolName.startsWith('gmail_')
       ? {
