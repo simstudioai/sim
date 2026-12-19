@@ -50,7 +50,7 @@
     "generate:disposable-email-domains": "bun run scripts/generate-disposable-email-domains.ts",
     "org:consolidate-users": "bun run scripts/consolidate-users-into-organization.ts",
     "verify:oracledb": "node scripts/oracledb-patch-self-test.cjs --worker lib/internal/oracledb/oracle-worker.cjs",
-    "build:cli-runtime": "bun build ../../packages/sim-cli/src/runtime.ts --target=node --format=esm --packages=bundle --outfile=../../packages/sim-cli/dist/runtime.js",
+    "build:cli-runtime": "bun build --development ../../packages/sim-cli/src/runtime.ts --target=node --format=esm --packages=bundle --outfile=../../packages/sim-cli/dist/runtime.js",
     "ci:e2e-scim": "bash ../../.github/scripts/http-e2e.sh scim",
     "ci:e2e-cli": "bash ../../.github/scripts/http-e2e.sh cli",
     "ci:e2e-workflow-stop-after": "bash ../../.github/scripts/http-e2e.sh workflow-stop-after",

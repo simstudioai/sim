@@ -1028,8 +1028,8 @@ jobs:
     name: test-types
     needs: changes
     if: needs.changes.outputs.test_app == 'true'
-    # `bun check` peaks near 4 GB on the app with its tests.
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    # For its memory: compiling every test file at once outgrew the 4 vCPU runner's.
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 8
 
     steps:

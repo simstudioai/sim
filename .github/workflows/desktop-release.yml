@@ -328,7 +328,8 @@ jobs:
 
       - name: Verify desktop source
         run: |
-          bun run lint:check
+          bun lint --no-script apps/desktop
+          bun fmt --check apps/desktop
           bun run --cwd apps/desktop type-check
           bun run --cwd apps/desktop test
 

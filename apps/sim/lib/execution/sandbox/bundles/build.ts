@@ -173,6 +173,7 @@ async function main(): Promise<void> {
       minify: true,
       sourcemap: 'none',
       root: APP_SIM_ROOT,
+      development: true,
     })
 
     if (!result.success) {
