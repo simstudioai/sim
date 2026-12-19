@@ -121,6 +121,9 @@ describe('passwords the agent filled', () => {
     secrets.remember('ab', page().contents, 'https://example.com')
     expect(secrets.redact('ab cd ab')).toBe('ab cd ab')
     expect(secrets.contains('https://example.com/?p=ab')).toBe(true)
+
+    secrets.remember(' ab ', page().contents, 'https://example.com')
+    expect(secrets.redact('ab cd')).toBe('ab cd')
   })
 
   it('rewrite only the line a password was decoded from, leaving the rest of the text', () => {

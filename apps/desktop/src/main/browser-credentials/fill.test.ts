@@ -339,7 +339,7 @@ describe('renderer credential chooser', () => {
     expect(context.contents.send).toHaveBeenCalledTimes(1)
   })
 
-  it('hides a password the user fills into the tab the agent drives from the agent', async () => {
+  it('strikes a password the user fills into the tab the agent drives from its reads', async () => {
     const context = setup()
     context.agent.drives = true
     context.coordinator.noteFormState(context.contents as unknown as WebContents, loginFormState())
@@ -353,7 +353,8 @@ describe('renderer credential chooser', () => {
       status: 'filled',
     })
     await expect(result).resolves.toBe(true)
-    expect(request).toMatchObject({ password: 'hunter2', guard: true })
+    // The page is not guarded for the user's own fill, so their reveal toggle keeps working.
+    expect(request).toMatchObject({ password: 'hunter2' })
     expect(request.agent).toBeUndefined()
     expect(agentSecrets.redact('Your password: hunter2')).toBe('Your password: [redacted]')
   })

@@ -437,7 +437,7 @@ async function fill(payload: CredentialFillRequest): Promise<CredentialFillStatu
   const password = intended.password && payload.password ? intended.password : null
   // Guarded before the page sees any event, so no page reaction can reveal it to the agent first.
   const guard =
-    (payload.agent || payload.guard) && password && payload.password
+    payload.agent && password && payload.password
       ? guardAgentFill(password, payload.password)
       : null
   let filled = false

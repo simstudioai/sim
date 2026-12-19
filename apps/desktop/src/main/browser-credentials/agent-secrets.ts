@@ -111,7 +111,7 @@ export class AgentSecrets {
         .filter((form) => form.length >= MIN_FORM_LENGTH || values.includes(form))
         .sort((left, right) => right.length - left.length)
         .map((form) => {
-          const read = secret.length >= MIN_READ_LENGTH
+          const read = secret.trim().length >= MIN_READ_LENGTH
           if (secret.length >= MIN_FREE_MATCH_LENGTH) return { form, whole: null, word: null, read }
           const pattern = escapeRegExp(form)
           return {
@@ -227,9 +227,9 @@ export class AgentSecrets {
   }
 
   /**
-   * `text` with every password the agent filled struck out: in any form it
-   * takes, in a URL a script built by any encoding, and wholly where a page
-   * read cut a value off partway through a password.
+   * `text` with every remembered password of four or more characters struck
+   * out: in any form it takes, in a URL a script built by any encoding, and
+   * wholly where a page read cut a value off partway through a password.
    */
   redact(text: string): string {
     if (!this.entries.size) return text
