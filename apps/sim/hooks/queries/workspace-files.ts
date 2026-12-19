@@ -36,6 +36,7 @@ import {
   updateWorkspaceFileDimensionsContract,
   workspaceFileFolderStatsContract,
 } from '@/lib/api/contracts/workspace-files'
+import { FileDisplayError } from '@/lib/file-parsers/display-error'
 import { uploadWorkspaceFileSession } from '@/lib/uploads/client/session-upload'
 import {
   type FileSampleKind,
@@ -767,9 +768,9 @@ export function useWorkspaceImageDimensionsAdapter(
  * much and logs it at `info`. Distinguished from a transport failure so {@link useStaleKeyRecovery}
  * can re-resolve the record instead of surfacing a dead end.
  */
-class StaleStorageKeyError extends Error {
+class StaleStorageKeyError extends FileDisplayError {
   constructor() {
-    super('File content is no longer at the requested storage key')
+    super('This file is no longer available.')
     this.name = 'StaleStorageKeyError'
   }
 }
@@ -1071,9 +1072,9 @@ function useStaleKeyRecoveryState(
  * failure so the binary query can keep retrying (and the preview keeps showing
  * its loading state) until the compiled artifact is ready.
  */
-class DocNotReadyError extends Error {
+class DocNotReadyError extends FileDisplayError {
   constructor() {
-    super('Document is still being generated')
+    super("This preview couldn't be generated. Generate the file again.")
     this.name = 'DocNotReadyError'
   }
 }

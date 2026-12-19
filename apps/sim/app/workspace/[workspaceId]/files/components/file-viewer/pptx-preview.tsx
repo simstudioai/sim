@@ -1,9 +1,11 @@
 'use client'
 
 import { memo, useEffect, useState } from 'react'
-import { createLogger } from '@sim/logger'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { PptxSandboxHost } from '@/app/workspace/[workspaceId]/files/components/file-viewer/pptx-sandbox-host'
+import {
+  loadPptxRenderer,
+  PptxSandboxHost,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/pptx-sandbox-host'
 import {
   PREVIEW_LOADING_OVERLAY,
   PreviewError,
@@ -11,8 +13,6 @@ import {
   resolvePreviewError,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { useDocPreviewBinary } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-doc-preview-binary'
-
-const logger = createLogger('PptxPreview')
 
 export const PptxPreview = memo(function PptxPreview({
   file,
@@ -25,7 +25,12 @@ export const PptxPreview = memo(function PptxPreview({
   const fileData = preview.data
 
   const [hasRendered, setHasRendered] = useState(false)
-  const [renderError, setRenderError] = useState<string | null>(null)
+  const [renderError, setRenderError] = useState<unknown>(null)
+
+  useEffect(() => {
+    // Fetched alongside the deck; a failed load is reported by the render that awaits it.
+    loadPptxRenderer().catch(() => {})
+  }, [])
 
   useEffect(() => {
     setRenderError(null)
@@ -38,11 +43,6 @@ export const PptxPreview = memo(function PptxPreview({
 
   function handleRenderComplete() {
     setHasRendered(true)
-  }
-
-  function handleRenderError(message: string) {
-    logger.error('PPTX render failed', { error: message })
-    setRenderError(message || 'Failed to render presentation')
   }
 
   const error = resolvePreviewError(preview.error, renderError)
@@ -59,7 +59,7 @@ export const PptxPreview = memo(function PptxPreview({
         buffer={fileData}
         onRenderStart={handleRenderStart}
         onRenderComplete={handleRenderComplete}
-        onRenderError={handleRenderError}
+        onRenderError={setRenderError}
       />
       {!hasRendered && PREVIEW_LOADING_OVERLAY}
     </div>

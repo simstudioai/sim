@@ -11,6 +11,7 @@ import {
 } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { GENERATED_DOCUMENT_SOURCE_TYPES } from '@/lib/uploads/utils/file'
+import { fetchFailureReason } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import {
   INITIAL_TEXT_EDITOR_CONTENT_STATE,
   type SyncTextEditorContentStateOptions,
@@ -500,7 +501,7 @@ export function useEditableFileContent({
     // hand-off, scroll, and parsed doc) until the fetch lands.
     isContentLoading: streamingContent === undefined && isLoading && !isInitialized,
     hasContentError: streamingContent === undefined && Boolean(error) && !isInitialized,
-    contentError: error?.message,
+    contentError: error ? fetchFailureReason(error) : undefined,
     saveStatus,
     saveImmediately,
     isDirty: isDirtyForCaller,

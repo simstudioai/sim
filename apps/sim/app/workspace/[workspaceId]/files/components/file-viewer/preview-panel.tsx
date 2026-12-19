@@ -2,7 +2,6 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@sim/emcn'
-import { toError } from '@sim/utils/errors'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
 import {
@@ -29,6 +28,7 @@ import {
   PreviewError,
   PreviewLoadingFrame,
   PreviewNotice,
+  previewFailureReason,
   TRANSPARENCY_GRID,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { ReadOnlySource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/read-only-source'
@@ -475,7 +475,7 @@ const CsvPreview = memo(function CsvPreview({
     try {
       return { records: readCsvPreviewRecords(parse, content), error: null }
     } catch (err) {
-      return { records: [], error: toError(err).message }
+      return { records: [], error: previewFailureReason(err) }
     }
   }, [parse, content])
 

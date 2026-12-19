@@ -237,9 +237,7 @@ describe('useReloadWorkspaceFileContent', () => {
         await expect(
           mutation.mutateAsync({ workspaceId: 'ws-1', fileId: file.id, raw: false })
         ).rejects.toThrow(
-          status === 404
-            ? 'File content is no longer at the requested storage key'
-            : 'Failed to fetch file content'
+          status === 404 ? 'This file is no longer available.' : 'Failed to fetch file content'
         )
       })
       expect(fetch).toHaveBeenCalledTimes(status === 404 ? 2 : 1)
