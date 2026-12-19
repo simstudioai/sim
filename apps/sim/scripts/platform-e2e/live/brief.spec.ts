@@ -734,14 +734,24 @@ test.describe('Chat (L493–560)', () => {
     near(heading.y + heading.height / 2, toggle.y + toggle.height / 2, 'centers')
   })
 
-  test('L495: messages sit --padding-page-inline from the sidebar', async ({ page }) => {
+  test('L495, decision of 2026-12-18: messages and the composer share one column at the reading measure', async ({
+    page,
+  }) => {
     await open(page, CHAT)
     const message = await box(main(page).getByRole('article').first())
-    near(
-      message.x - (await box(sidebar(page))).width,
-      await token(page, '--padding-page-inline'),
-      'inline'
-    )
+    const composer = await main(page)
+      .getByRole('textbox', { name: 'Ask a follow-up…' })
+      .evaluate((field) => {
+        let frame: HTMLElement | null = field
+        while (frame && getComputedStyle(frame).borderTopWidth === '0px')
+          frame = frame.parentElement
+        if (!frame) throw new Error('The composer draws its border')
+        const { x, width } = frame.getBoundingClientRect()
+        return { x, width }
+      })
+    near(composer.x, message.x, 'start edge')
+    near(composer.x + composer.width, message.x + message.width, 'end edge')
+    expect(message.width).toBeLessThanOrEqual((await token(page, '--size-reading')) + 1)
   })
 
   test('L497: the chat composer reserves the same two lines as Home’s', async ({ page }) => {

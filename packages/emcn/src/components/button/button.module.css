@@ -230,10 +230,15 @@
 .removeEnd:hover {
   background: var(--color-subtle);
 }
-.removeIcon > svg,
-.removeEnd > svg {
+/* The x in the icon's place keeps the icon's size; the x at the end is a nested control, as the
+ * options button is, so it draws the options button's small glyph. */
+.removeIcon > svg {
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
+}
+.removeEnd > svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
 }
 /* The x takes the icon's place: the options button's target, inset from the row's start edge as the
  * options button is from its end (L311). */

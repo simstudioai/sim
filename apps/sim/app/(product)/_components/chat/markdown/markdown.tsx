@@ -24,22 +24,20 @@ function Code({ children }: ContentProps) {
 }
 
 /**
- * A fenced block: its surface reaches past the text edge so its code starts on it, as a tool
- * payload's does; long lines scroll, and the whole block copies from its top-right corner.
+ * A fenced block: its surface sits on the answer's edges, the composer's, with its code inset in it,
+ * as a tool payload's is; long lines scroll, and the whole block copies from its top-right corner.
  */
 function CodeBlock({ children }: ContentProps) {
   const scroller = useScrollEdges<HTMLPreElement>('horizontal')
   return (
-    <PageOverflow>
-      <div className={styles.codeBlock}>
-        <pre ref={scroller}>
-          <InCodeBlock.Provider value>{children}</InCodeBlock.Provider>
-        </pre>
-        <span className={styles.copy}>
-          <CopyButton label='Copy code' text={extractTextContent(children)} />
-        </span>
-      </div>
-    </PageOverflow>
+    <div className={styles.codeBlock}>
+      <pre ref={scroller}>
+        <InCodeBlock.Provider value>{children}</InCodeBlock.Provider>
+      </pre>
+      <span className={styles.copy}>
+        <CopyButton label='Copy code' text={extractTextContent(children)} />
+      </span>
+    </div>
   )
 }
 

@@ -1,8 +1,7 @@
 'use client'
 
 import { type ReactNode, useEffect, useState } from 'react'
-import { Section } from '@sim/emcn/section'
-import { PageOverflow } from '@sim/emcn-platform/page-column'
+import { Collapsible } from '@sim/emcn/collapsible'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import { formatElapsed } from '@/app/(product)/_lib/shared/time'
 
@@ -34,8 +33,9 @@ interface RunSummaryProps {
 
 /**
  * The line every assistant message opens with (L511–517): "Working for …" while it runs, then
- * "Worked for 2m 42s", above the run's rule. With activity it is a collapsible section header that
- * expands the calls and thinking, each a heading gap apart.
+ * "Worked for 2m 42s", above the run's rule. With activity it is a collapsible activity header, the
+ * one its tool calls use, so its chevron and spacing match theirs; it expands the calls and
+ * thinking, each a heading gap apart.
  */
 export function RunSummary({
   running,
@@ -62,16 +62,16 @@ export function RunSummary({
   return (
     <>
       {children ? (
-        <PageOverflow>
-          <Section
+        <section aria-label={label}>
+          <Collapsible
             label={label}
-            size='default'
-            collapse={{ open: open ?? (running || initiallyOpen), onOpenChange: setOpen }}
-            empty={label}
+            variant='activity'
+            open={open ?? (running || initiallyOpen)}
+            onOpenChange={setOpen}
           >
             <div className={styles.runActivity}>{children}</div>
-          </Section>
-        </PageOverflow>
+          </Collapsible>
+        </section>
       ) : (
         <p className={styles.status}>{label}</p>
       )}

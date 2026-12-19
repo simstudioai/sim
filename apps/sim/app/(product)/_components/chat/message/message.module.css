@@ -1,11 +1,12 @@
 /* Registry tokens (packages/emcn/src/styles/system.css): chat messages (docs/platform-brief.md L505–533). */
 
-/* A message is its lines, then its footer `--gap-item` beneath them. */
+/* A message is its lines, then its footer a heading gap beneath them, as a chat app sets its
+ * buttons clear of the text (decision of 2026-12-18). */
 .answer,
 .user {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-item);
+  gap: var(--gap-icon);
 }
 /* Every line of an answer, and of the activity its run header expands, sits a heading gap from the
  * next (L515). */
@@ -17,10 +18,6 @@
   display: grid;
   min-inline-size: 0;
   gap: var(--gap-icon);
-}
-/* The run header's section reaches past the text edge; its activity pads back onto it. */
-.runActivity {
-  padding-inline: var(--padding-control);
 }
 /* A settled review hands focus back to the turn when the button it was decided from is gone. */
 .answer:focus-visible {
@@ -94,9 +91,11 @@
 .toolMeta time {
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
-/* A call's input or response: a box that stops at a set height and never fades. Its text scrolls
- * inside it, so the scroll edges' fade lands on the text alone. */
+/* A call's input or response: a box on the answer's edges that stops at a set height and never
+ * fades, as a code block is set. Its text scrolls inside it, clear of the copy in its top-right
+ * corner, so the scroll edges' fade lands on the text alone. */
 .payload {
+  position: relative;
   display: flex;
   flex-direction: column;
   max-block-size: var(--size-menu);
@@ -104,11 +103,18 @@
   border-radius: var(--radius-control);
   background: var(--color-subtle);
 }
+.payloadCopy {
+  position: absolute;
+  inset-block-start: var(--gap-item);
+  inset-inline-end: var(--gap-item);
+  display: flex;
+}
 .payloadText {
   min-block-size: 0;
   margin: 0;
   overflow: auto;
   padding: var(--padding-control);
+  padding-inline-end: var(--size-control-sm);
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-mono);
   white-space: pre-wrap;
@@ -142,7 +148,8 @@
 }
 
 /* Footers (L507, L525): `sm` time and buttons `--gap-item` apart in muted ink, each glyph on the
- * message's edge; the time is padded as a glyph is, so every mark in the row sits evenly apart. */
+ * message's edge, so a button's surface reaches past it as a row's does; the time is padded as a
+ * glyph is, so every mark in the row sits evenly apart. */
 .responseActions,
 .userActions,
 .userFooter {

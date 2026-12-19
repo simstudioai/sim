@@ -8,7 +8,6 @@ import { Icon } from '@sim/emcn/icon'
 import { providerMarkIds } from '@sim/emcn/icon/provider-mark-ids.generated'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { StatusTag } from '@sim/emcn/status'
-import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { Favicon } from '@/components/favicon/favicon'
 import { ToolApproval } from '@/app/(product)/_components/chat/cards/tool-approval'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
@@ -94,19 +93,26 @@ interface PayloadProps {
 }
 
 /**
- * One side of a call, under a collapsible header with its copy action at the header's size. The box
- * holds its height; the text scrolls and fades inside it, so the scroll edges never fade the box.
+ * One side of a call, under the same collapsible activity header as the call itself, so the run,
+ * its calls and their payloads read in one type. The box sits on the answer's edges, as a code block
+ * does, and copies from its top-right corner; it holds its height while its text scrolls and fades
+ * inside it, so the scroll edges never fade the box.
  */
 function Payload({ label, copyLabel, text }: PayloadProps) {
   const scroller = useScrollEdges<HTMLPreElement>()
   return (
-    <Collapsible label={label} initiallyOpen actions={<CopyButton label={copyLabel} text={text} />}>
-      <div className={styles.payload}>
-        <pre ref={scroller} className={styles.payloadText}>
-          <code>{text}</code>
-        </pre>
-      </div>
-    </Collapsible>
+    <section aria-label={label}>
+      <Collapsible label={label} variant='activity' initiallyOpen>
+        <div className={styles.payload}>
+          <pre ref={scroller} className={styles.payloadText}>
+            <code>{text}</code>
+          </pre>
+          <span className={styles.payloadCopy}>
+            <CopyButton label={copyLabel} text={text} />
+          </span>
+        </div>
+      </Collapsible>
+    </section>
   )
 }
 
@@ -124,17 +130,15 @@ export function ToolCall({ step }: { step: PlatformTool }) {
       <div className={styles.toolBody}>
         {expandable ? (
           <Collapsible label={step.title} variant='activity'>
-            <PageOverflow>
-              <div className={styles.payloads}>
-                {step.input !== undefined && (
-                  <Payload label='Input' copyLabel='Copy tool input' text={step.input} />
-                )}
-                {step.output !== undefined && (
-                  <Payload label='Response' copyLabel='Copy tool response' text={step.output} />
-                )}
-                {step.error && <Payload label='Error' copyLabel='Copy error' text={step.error} />}
-              </div>
-            </PageOverflow>
+            <div className={styles.payloads}>
+              {step.input !== undefined && (
+                <Payload label='Input' copyLabel='Copy tool input' text={step.input} />
+              )}
+              {step.output !== undefined && (
+                <Payload label='Response' copyLabel='Copy tool response' text={step.output} />
+              )}
+              {step.error && <Payload label='Error' copyLabel='Copy error' text={step.error} />}
+            </div>
           </Collapsible>
         ) : (
           <p className={styles.toolTitle}>{step.title}</p>

@@ -314,7 +314,7 @@ test('chat activity, recovery, and feedback controls work at intermediate and na
   const [thinkingX, , thinkingFont] = await linePlacement(thinking)
   expect([thinkingX, thinkingFont]).toEqual([regular[0], regular[2]])
   const gaps = await thinking.evaluate((first) => {
-    const header = first.closest('section')?.firstElementChild
+    const header = first.closest('section')?.querySelector('button')
     if (!header || !first.parentElement) throw new Error('Missing run header')
     const lines = [header, ...Array.from(first.parentElement.children)].filter(
       (line) => line.getClientRects().length > 0

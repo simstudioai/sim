@@ -170,9 +170,11 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
     onCollapse()
     requestAnimationFrame(() => trigger.current?.focus())
   }
+  /** A new tab opens beside the open ones; the first launcher, shown only while nothing else is
+   * open, becomes a tab of its own, so the + never replaces it. */
   function addLauncher() {
     const id = `launcher:${generateShortId()}`
-    setLaunchers((list) => [...list, id])
+    setLaunchers((list) => [...(list.length || resources.length ? list : [FIRST_LAUNCHER]), id])
     setShownLauncher(id)
   }
   /**
@@ -188,7 +190,7 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
   }
   /** Closing the only tab closes the panel, as closing a browser's last tab does. */
   function closeLauncher(id: string) {
-    if (id === FIRST_LAUNCHER && !resources.length && openLaunchers.length === 1) hide()
+    if (!resources.length && openLaunchers.length === 1) hide()
     else dropLauncher(id)
   }
   const tabs = [
@@ -208,6 +210,7 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
     ...openLaunchers.map((id) => ({
       id,
       label: 'New tab',
+      icon: 'I074' as const,
       content: (
         <LiveLauncher
           options={options}

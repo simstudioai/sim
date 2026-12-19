@@ -13,7 +13,9 @@
 }
 /* The header row is the sidebar's top row (L495–501): `--padding-control` around a control's height,
  * so the title centers on the sidebar toggles' line; the panel toggle sits as far from the right as
- * the sidebar's toggle does from its edge. */
+ * the sidebar's toggle does from its edge. The title is set as a button's label, a control's padding
+ * in from the row's, so it starts where the sidebar's and the panel's labels do; it clears the
+ * shell's floating controls when the sidebar is collapsed, and the panel toggle at its end. */
 .header {
   position: relative;
   display: flex;
@@ -22,11 +24,14 @@
   box-sizing: border-box;
   block-size: calc(var(--size-control) + 2 * var(--padding-control));
   padding-block: var(--padding-control);
+  padding-inline: max(var(--ui-navigation-inset), var(--padding-control))
+    calc(var(--padding-control) + var(--size-control) + var(--gap-item));
 }
 .title {
   display: flex;
   min-inline-size: 0;
   margin: 0;
+  padding-inline: var(--padding-control);
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
@@ -42,6 +47,20 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+/* The thread and the composer share one centered column at the reading measure, as a chat app's do
+ * (decision of 2026-12-18). The pane is padded as the panel is, and the column's edge sits a control's
+ * padding further in, where a row's label sits, so a narrow chat's text lines up with the panel's and
+ * the sidebar's. Messages and the composer share both of its edges. */
+.reading,
+.dock {
+  padding-inline: var(--padding-control);
+}
+.column {
+  box-sizing: border-box;
+  inline-size: min(var(--size-reading), calc(100% - 2 * var(--padding-control)));
+  min-inline-size: 0;
+  margin-inline: auto;
+}
 /* Turns are a chat's blocks, `--gap-block` apart; a turn's message and reply are a section apart. */
 .thread,
 .turn {
@@ -51,6 +70,7 @@
 }
 .thread {
   gap: var(--gap-block);
+  padding-block-start: var(--gap-block);
 }
 .turn {
   gap: var(--gap-section);
@@ -58,12 +78,12 @@
 .turn:last-child {
   margin-block-end: var(--gap-block);
 }
-/* The composer ends on the sidebar's bottom padding line (L495). */
+/* The composer ends a section gap above the window, as a chat app's does (decision of 2026-12-18). */
 .dock {
   flex: none;
   position: relative;
   min-inline-size: 0;
-  padding-block-end: var(--padding-control);
+  padding-block-end: var(--gap-section);
 }
 /* Quick asks sit `--gap-item` above the composer, on its edge. */
 .prompts {

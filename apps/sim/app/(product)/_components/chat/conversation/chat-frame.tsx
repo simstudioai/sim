@@ -1,6 +1,5 @@
 import type { KeyboardEventHandler, ReactNode, Ref, UIEventHandler } from 'react'
 import { OverflowText } from '@sim/emcn/overflow-text'
-import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
 import styles from '@/app/(product)/_components/chat/conversation/conversation.module.css'
 import { ChatPanelTrigger } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
 
@@ -26,9 +25,10 @@ interface ChatFrameProps {
 
 /**
  * Every chat's frame, Build, Research and Search alike (docs/platform-brief.md L495–501): the title
- * in button type on the page's text edge, centered on the sidebar toggles' line, the panel toggle
- * mirrored at the right, the scrolling thread, and the composer docked on the sidebar's bottom
- * padding line. A search uses it with its query as the title and its result rows as the thread.
+ * top left in button type, centered on the sidebar toggles' line, the panel toggle mirrored at the
+ * right, then one centered column that the thread and the docked composer share, so messages and
+ * the composer keep the same two edges (decision of 2026-12-18). A search uses it with its query as
+ * the title and its result rows as the thread.
  */
 export function ChatFrame({
   title,
@@ -47,11 +47,9 @@ export function ChatFrame({
     <div className={styles.chat} ref={containerRef} onKeyDown={onKeyDown}>
       {title !== undefined && (
         <header className={styles.header} data-desktop-drag=''>
-          <PageColumn>
-            <h1 className={styles.title}>
-              <OverflowText text={title}>{title}</OverflowText>
-            </h1>
-          </PageColumn>
+          <h1 className={styles.title}>
+            <OverflowText text={title}>{title}</OverflowText>
+          </h1>
           <span className={styles.panelToggle}>
             <ChatPanelTrigger />
           </span>
@@ -65,20 +63,18 @@ export function ChatFrame({
         ref={readingRef}
         onScroll={onReadingScroll}
       >
-        <PageColumn>
+        <div className={styles.column}>
           <div className={styles.thread} ref={threadRef}>
             {children}
           </div>
-        </PageColumn>
+        </div>
       </div>
       <div className={styles.dock}>
         {dockOverlay}
-        <PageColumn>
-          <PageOverflow>
-            {prompts && <div className={styles.prompts}>{prompts}</div>}
-            {composer}
-          </PageOverflow>
-        </PageColumn>
+        <div className={styles.column}>
+          {prompts && <div className={styles.prompts}>{prompts}</div>}
+          {composer}
+        </div>
       </div>
     </div>
   )

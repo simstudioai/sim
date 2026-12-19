@@ -59,7 +59,7 @@
   --size-page: 81rem; /* a reading page's widest text column */
   --size-menu: 15rem; /* every menu's one width (L203), and every page search's */
   --size-popover: 20rem; /* a popover's widest and a scrolling list's tallest, as a menu caps its height (L531) */
-  --size-reading: 42.5rem; /* a document's reading measure: a file, a chunk editor, a page notice */
+  --size-reading: 42.5rem; /* a document's reading measure: a file, a chunk editor, a page notice, a chat's column */
 
   /* Widths — content measures a column or a control keeps, so rows line up across a page. */
   --width-xs: 3.5rem; /* a duration or count column */

@@ -60,15 +60,20 @@
   grid-template-rows: minmax(0, 1fr);
   min-block-size: 0;
   min-inline-size: 0;
+  container: panel-start / size;
 }
-/* Under the tabs the launcher reads as the sidebar's sections do (L503, L557): one padding on every
- * side, so its hover surfaces share the tab buttons' edge and its text their labels', and Recents
- * and what the tab opens stacked from the top, a section gap apart. */
+/* A new tab is a start page, as a browser's or a chat app's is (L535, decision of 2026-12-18):
+ * Recents and what the tab opens, a section gap apart, in one column at a field's measure centered
+ * in the tab, padded as the sidebar's sections are so a narrow tab keeps the tab buttons' edge. */
 .startBody {
   display: grid;
+  box-sizing: border-box;
   grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  align-content: center;
   gap: var(--gap-section);
+  inline-size: min(var(--width-xl), 100%);
+  min-block-size: 100cqb;
+  margin-inline: auto;
   padding: var(--padding-control);
 }
 /* Back sits a header's gap above the section it steps out of. */
