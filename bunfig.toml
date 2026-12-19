@@ -75,7 +75,7 @@ ignorePatterns = [
 
 [fmt.sortImports]
 newlinesBetween = false
-groups = [["builtin", "react"], "external", "components", "lib", "app", "internal", ["parent", "sibling", "index"]]
+groups = [ ["builtin", "react"], "external", "components", "lib", "app", "internal", ["parent", "sibling", "index"] ]
 customGroups = [
   { groupName = "react", elementNamePattern = ["react", "react/**"] },
   { groupName = "components", elementNamePattern = ["@/components/**"] },
