@@ -756,7 +756,7 @@ struct ElementIndex {
 }
 let NODE_ATTRIBUTES = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
                        kAXHelpAttribute, kAXValueAttribute, kAXFocusedAttribute, kAXEnabledAttribute, kAXPositionAttribute, kAXSizeAttribute,
-                       kAXSelectedAttribute, kAXExpandedAttribute, kAXDisclosingAttribute, kAXMenuItemMarkCharAttribute]
+                       kAXSelectedAttribute, kAXExpandedAttribute, kAXDisclosingAttribute, kAXMenuItemMarkCharAttribute, kAXTitleUIElementAttribute]
 func secure(_ element: AXUIElement) -> Bool {
     attribute(element, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole
 }
@@ -1062,6 +1062,12 @@ final class Snapshot {
             if let parent = entry.parent, let parentID = seen.id(of: parent) { node["parentId"] = parentID }
             let isSecure = values[kAXSubroleAttribute] as? String == kAXSecureTextFieldSubrole
             var labels = [kAXTitleAttribute, kAXDescriptionAttribute].compactMap { values[$0] as? String }.filter { !$0.isEmpty }
+            // A field captioned by separate text, such as a save sheet's "Save As:", is named by that caption.
+            if labels.isEmpty, let raw = values[kAXTitleUIElementAttribute], CFGetTypeID(raw) == AXUIElementGetTypeID() {
+                let caption = unsafeBitCast(raw, to: AXUIElement.self)
+                AXUIElementSetMessagingTimeout(caption, 0.25)
+                if let text = attribute(caption, kAXValueAttribute) as? String ?? attribute(caption, kAXTitleAttribute) as? String, !text.isEmpty { labels = [text] }
+            }
             if labels.isEmpty { labels = [kAXPlaceholderValueAttribute, kAXHelpAttribute].compactMap { values[$0] as? String }.filter { !$0.isEmpty } }
             if role == kAXMenuItemRole, let shortcut = menuShortcut(element) { labels.append(shortcut) }
             if !isSecure, !labels.isEmpty { node["label"] = bounded(labels.joined(separator: " "), 1024) }
@@ -1126,10 +1132,13 @@ final class Snapshot {
         }
         var matches = named.filter { node in let text = node["label"] as! String; return text == label || title(text) == label }
         if matches.isEmpty {
-            matches = named.filter { node in
-                let text = node["label"] as! String
-                return [text, title(text)].contains { $0.compare(label, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            // Case, accents and a caption's trailing colon aside.
+            func folded(_ text: String) -> String {
+                text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ":$", with: "", options: .regularExpression)
+                    .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             }
+            let wanted = folded(label)
+            matches = named.filter { node in let text = node["label"] as! String; return folded(text) == wanted || folded(title(text)) == wanted }
         }
         let onScreen = matches.filter { ($0["width"] as? Double ?? 0) > 0 && ($0["height"] as? Double ?? 0) > 0 }
         let candidates = onScreen.isEmpty ? matches : onScreen
