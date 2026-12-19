@@ -443,20 +443,8 @@ export async function insertAccessGrantRecord(
   now: Date = new Date()
 ): Promise<string> {
   if (write.personalUserId) {
-    const [{ total }] = await tx
-      .select({ total: count() })
-      .from(accessGrant)
-      .where(
-        and(
-          eq(accessGrant.organizationId, organizationId),
-          eq(accessGrant.personalUserId, write.personalUserId)
-        )
-      )
-    if (total >= MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER)
-      throw new OrchestrationError(
-        'conflict',
-        `A member can hold at most ${MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER} personal grants; approve into an existing grant, or delete one of theirs`
-      )
+    if (await isAtPersonalAccessGrantCap(tx, organizationId, write.personalUserId))
+      throw new OrchestrationError('conflict', PERSONAL_ACCESS_GRANT_CAP_MESSAGE)
   } else {
     const [{ total }] = await tx
       .select({ total: count() })
@@ -605,6 +593,7 @@ export async function upsertAccessGrantMembers(
       target: [accessGrantMember.grantId, accessGrantMember.userId],
       set: { endsAt: sql`excluded.ends_at` },
     })
+  await touchAccessGrants(tx, [grantId], now)
   await emitOrganizationWebhookEventsTx(
     tx,
     organizationId,
@@ -626,7 +615,8 @@ export async function deleteAccessGrantMember(
   organizationId: string,
   grantId: string,
   userId: string,
-  actor: AccessGrantActor
+  actor: AccessGrantActor,
+  now: Date = new Date()
 ): Promise<boolean> {
   await requireGrantForUpdate(tx, organizationId, grantId)
   const removed = await tx
@@ -634,6 +624,7 @@ export async function deleteAccessGrantMember(
     .where(and(eq(accessGrantMember.grantId, grantId), eq(accessGrantMember.userId, userId)))
     .returning({ id: accessGrantMember.id })
   if (removed.length === 0) return false
+  await touchAccessGrants(tx, [grantId], now)
   await emitOrganizationWebhookEventTx(tx, {
     organizationId,
     type: 'access_grant.member.removed',
@@ -650,7 +641,8 @@ export async function deleteAccessGrantMember(
 export async function removeOrganizationMemberFromAccessGrants(
   tx: DbOrTx,
   organizationId: string,
-  userId: string
+  userId: string,
+  now: Date = new Date()
 ): Promise<void> {
   const removed = await tx
     .delete(accessGrantMember)
@@ -667,6 +659,11 @@ export async function removeOrganizationMemberFromAccessGrants(
       )
     )
     .returning({ grantId: accessGrantMember.grantId })
+  await touchAccessGrants(
+    tx,
+    removed.map(({ grantId }) => grantId),
+    now
+  )
   await emitOrganizationWebhookEventsTx(
     tx,
     organizationId,
@@ -684,9 +681,10 @@ export async function removeOrganizationMemberFromAccessGrants(
 export async function removeWorkspaceFromAccessGrants(
   tx: DbOrTx,
   organizationId: string,
-  workspaceId: string
+  workspaceId: string,
+  now: Date = new Date()
 ): Promise<void> {
-  await tx
+  const removed = await tx
     .delete(accessGrantScope)
     .where(
       and(
@@ -700,9 +698,34 @@ export async function removeWorkspaceFromAccessGrants(
         )
       )
     )
+    .returning({ grantId: accessGrantScope.grantId })
+  if (removed.length === 0) return
+  const grantIds = removed.map(({ grantId }) => grantId)
+  /** `applies_everywhere` stays false, so a grant that loses its last workspace applies nowhere. */
+  await touchAccessGrants(tx, grantIds, now)
+  await emitOrganizationWebhookEventsTx(
+    tx,
+    organizationId,
+    grantIds.map((grantId) => ({
+      type: 'access_grant.updated' as const,
+      data: { accessGrantId: grantId, changedBy: null },
+    }))
+  )
 }
 
-/** Locks the grant row so concurrent writes to one grant apply one after the other. */
+/** Marks grants changed: one statement for every grant a mutation touched. */
+async function touchAccessGrants(
+  tx: DbOrTx,
+  grantIds: readonly string[],
+  now: Date
+): Promise<void> {
+  if (grantIds.length === 0) return
+  await tx
+    .update(accessGrant)
+    .set({ updatedAt: now })
+    .where(inArray(accessGrant.id, [...new Set(grantIds)]))
+}
+
 function personalDirectoryGroupError(): OrchestrationError {
   return new OrchestrationError(
     'validation',
@@ -710,6 +733,7 @@ function personalDirectoryGroupError(): OrchestrationError {
   )
 }
 
+/** Locks the grant row so concurrent writes to one grant apply one after the other. */
 async function requireGrantForUpdate(
   tx: DbOrTx,
   organizationId: string,
@@ -761,18 +785,36 @@ async function replaceGrantScope(
     )
 }
 
+/** Why approval can't make another personal grant for a member at the cap. */
+export const PERSONAL_ACCESS_GRANT_CAP_MESSAGE = `The requester already holds ${MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER} personal grants, the most a member may hold. Choose a shared grant, or delete one of their personal grants.`
+
+/** Whether `userId` holds as many personal grants as a member may. */
+export async function isAtPersonalAccessGrantCap(
+  executor: DbOrTx,
+  organizationId: string,
+  userId: string
+): Promise<boolean> {
+  const [{ total }] = await executor
+    .select({ total: count() })
+    .from(accessGrant)
+    .where(
+      and(eq(accessGrant.organizationId, organizationId), eq(accessGrant.personalUserId, userId))
+    )
+  return total >= MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER
+}
+
 /**
  * The personal grant approval reuses for `userId` at a place: created for them alone, applying
  * exactly there (everywhere for `workspaceId` null), with their access through it ending at
- * `endsAt`, so items approved later end when theirs do, and with room for what `fits` asks.
- * Null when there is none yet, or every one is full.
+ * `endsAt` (any end, when `endsAt` is undefined), so items approved later end when theirs do,
+ * and with room for what `fits` asks. Null when there is none yet, or every one is full.
  */
 export async function findPersonalAccessGrant(
   executor: DbOrTx,
   organizationId: string,
   userId: string,
   workspaceId: string | null,
-  endsAt: Date | null,
+  endsAt: Date | null | undefined,
   fits: (itemKeys: readonly string[]) => boolean
 ): Promise<{ id: string; name: string; itemKeys: string[] } | null> {
   const candidates = await executor
@@ -792,7 +834,11 @@ export async function findPersonalAccessGrant(
     )
     .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
   for (const candidate of candidates) {
-    if ((candidate.memberEndsAt?.getTime() ?? null) !== (endsAt?.getTime() ?? null)) continue
+    if (
+      endsAt !== undefined &&
+      (candidate.memberEndsAt?.getTime() ?? null) !== (endsAt?.getTime() ?? null)
+    )
+      continue
     const [scopes, items] = await Promise.all([
       executor
         .select({ workspaceId: accessGrantScope.workspaceId })
@@ -837,7 +883,7 @@ export async function addPersonalAccessGrantItems(
       }))
     )
     .onConflictDoNothing({ target: [accessGrantItem.grantId, accessGrantItem.targetKey] })
-  await tx.update(accessGrant).set({ updatedAt: now }).where(eq(accessGrant.id, grantId))
+  await touchAccessGrants(tx, [grantId], now)
   await emitOrganizationWebhookEventTx(tx, {
     organizationId,
     type: 'access_grant.updated',

@@ -24278,7 +24278,7 @@ export const V2_OPERATIONS = {
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
+          'Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), omit workspaceIds. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
       },
       endsAt: { kind: 'string', describe: 'When the whole grant ends. Omit or null for no end.' },
       members: { kind: 'array', describe: 'Organization members to name on the grant.' },
@@ -33272,7 +33272,7 @@ export const V2_OPERATIONS = {
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
+          'Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), send appliesEverywhere: true instead. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
       },
       appliesEverywhere: {
         kind: 'boolean',

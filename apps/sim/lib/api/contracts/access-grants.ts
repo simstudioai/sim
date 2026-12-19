@@ -58,13 +58,15 @@ const accessGrantReasonSchema = z
   .min(1)
   .max(1000)
   .describe('Why these people have these items, shown wherever the grant decides a setting.')
-const accessGrantWorkspaceIdsSchema = z
-  .array(idSchema)
-  .min(1, 'workspaceIds cannot be empty; omit it, or send appliesEverywhere, to apply everywhere')
-  .max(MAX_ACCESS_GRANT_WORKSPACES)
-  .describe(
-    'Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.'
-  )
+/** `toApplyEverywhere` names how this route applies a grant everywhere instead. */
+const accessGrantWorkspaceIdsSchema = (toApplyEverywhere: string) =>
+  z
+    .array(idSchema)
+    .min(1, `workspaceIds cannot be empty; to apply the grant everywhere, ${toApplyEverywhere}`)
+    .max(MAX_ACCESS_GRANT_WORKSPACES)
+    .describe(
+      `Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), ${toApplyEverywhere}. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.`
+    )
 const accessGrantItemsSchema = z
   .array(accessGrantItemKeySchema)
   .min(1, 'items cannot be empty')
@@ -81,7 +83,7 @@ export const createAccessGrantBodySchema = z
     name: accessGrantNameSchema,
     reason: accessGrantReasonSchema,
     items: accessGrantItemsSchema,
-    workspaceIds: accessGrantWorkspaceIdsSchema.optional(),
+    workspaceIds: accessGrantWorkspaceIdsSchema('omit workspaceIds').optional(),
     endsAt: endsAtInputSchema
       .nullable()
       .optional()
@@ -100,7 +102,7 @@ export const updateAccessGrantBodySchema = z
     name: accessGrantNameSchema.optional(),
     reason: accessGrantReasonSchema.optional(),
     items: accessGrantItemsSchema.optional(),
-    workspaceIds: accessGrantWorkspaceIdsSchema.optional(),
+    workspaceIds: accessGrantWorkspaceIdsSchema('send appliesEverywhere: true instead').optional(),
     appliesEverywhere: z
       .literal(true)
       .optional()

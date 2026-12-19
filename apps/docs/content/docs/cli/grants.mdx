@@ -69,7 +69,7 @@ sim grants create [options]
 | `--name <value>` | Yes | Grant name, unique in the organization. |
 | `--reason <value>` | Yes | Why these people have these items, shown wherever the grant decides a setting. |
 | `--items <json\|@file>` | Yes | Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own. (JSON, or @path / @- to read a file or stdin). |
-| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
+| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), omit workspaceIds. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
 | `--ends-at <value>` | No | When the whole grant ends. Omit or null for no end. (--ends-at null sends the word, not JSON null). |
 | `--members <json\|@file>` | No | Organization members to name on the grant. (JSON, or @path / @- to read a file or stdin). |
 | `--directory-group-id <value>` | No | A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them. |
@@ -119,9 +119,8 @@ sim grants update [options]
 | `--name <value>` | No | Grant name, unique in the organization. |
 | `--reason <value>` | No | Why these people have these items, shown wherever the grant decides a setting. |
 | `--items <json\|@file>` | No | Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own. (JSON, or @path / @- to read a file or stdin). |
-| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
+| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), send appliesEverywhere: true instead. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
 | `--applies-everywhere` | No | Make the grant apply everywhere, in place of its workspaces. |
-| `--no-applies-everywhere` | No | Send --applies-everywhere as false. |
 | `--ends-at <value>` | No | When the whole grant ends; null removes the end date. (--ends-at null sends the word, not JSON null). |
 | `--directory-group-id <value>` | No | The directory group the grant also applies to; null removes it. (--directory-group-id null sends the word, not JSON null). |
 

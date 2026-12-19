@@ -1781,6 +1781,9 @@ blocks you add from it.`,
   updateAccessGrant: {
     command: 'grants update',
     pathFlags: ACCESS_GRANT_FLAGS,
+    // `appliesEverywhere` is `z.literal(true)`, so a generated `--no-applies-everywhere`
+    // would send a false the route rejects. `boolean` suppresses the negation.
+    flags: { appliesEverywhere: { boolean: true } },
   },
   deleteAccessGrant: {
     command: 'grants delete',

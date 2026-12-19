@@ -1,9 +1,13 @@
 import { workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
+import { MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
 import { type ExpandedAccessGrantItem, expandAccessGrantItems } from '@/lib/access-grants/items'
 import {
+  findPersonalAccessGrant,
   isAccessGrantMember,
+  isAtPersonalAccessGrantCap,
   isOrganizationMember,
+  PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
   readAccessGrantRecord,
 } from '@/lib/access-grants/repository'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -120,6 +124,31 @@ async function isAvailableToRequester(
     const item = parseAccessItemKey(entry.key)
     return item !== null && !isAccessItemRestricted(item, config)
   })
+}
+
+/**
+ * Whether approval can give the requester the items on a personal grant: they are under the
+ * personal-grant cap, or one of theirs at this place has room. Whichever end date the approver
+ * picks is not known yet, so any of theirs here counts; approval itself rechecks with it.
+ */
+async function hasPersonalGrantRoom(
+  executor: DbOrTx,
+  row: StoredAccessRequest,
+  items: readonly ExpandedAccessGrantItem[]
+): Promise<boolean> {
+  if (!(await isAtPersonalAccessGrantCap(executor, row.organizationId, row.requesterId)))
+    return true
+  const reusable = await findPersonalAccessGrant(
+    executor,
+    row.organizationId,
+    row.requesterId,
+    row.workspaceId,
+    undefined,
+    (itemKeys) =>
+      itemKeys.length + items.filter((item) => !itemKeys.includes(item.key)).length <=
+      MAX_ACCESS_GRANT_ITEMS
+  )
+  return reusable !== null
 }
 
 /**
@@ -277,6 +306,12 @@ export async function loadPolicyReview({
     grantPlan !== null &&
     !grantPlan.problem &&
     (await isAvailableToRequester(executor, row, grantPlan.items))
+  const personalGrantFull =
+    grantPlan !== null &&
+    !grantPlan.problem &&
+    !grantPlan.grant &&
+    !alreadyAvailable &&
+    !(await hasPersonalGrantRoom(executor, row, grantPlan.items))
   const audience =
     policy.group && !grantOutcome
       ? await loadAccessRequestGroupImpact(
@@ -310,7 +345,8 @@ export async function loadPolicyReview({
               ? 'The governing permission group changed. Ask the requester to send a new request.'
               : target.kind === 'usage_limit' && !limit
                 ? 'The requester no longer has a member credit cap.'
-                : (grantPlan?.problem ?? null)
+                : (grantPlan?.problem ??
+                  (personalGrantFull ? PERSONAL_ACCESS_GRANT_CAP_MESSAGE : null))
   const fingerprint = fingerprintOf(
     policyFingerprintInputs({
       row,

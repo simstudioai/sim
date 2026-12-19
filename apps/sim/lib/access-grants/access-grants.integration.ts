@@ -37,6 +37,7 @@ import {
   readMemberEffectiveAccess,
   updateAccessGrant,
 } from '@/lib/access-grants/application/use-cases'
+import { MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER } from '@/lib/access-grants/constants'
 import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { requireUserCredentialCapabilities } from '@/lib/core/application/workspace-authorization'
@@ -668,6 +669,27 @@ describe('access grants', () => {
         input: { organizationId, personalUserId: granteeId },
       })
     ).toEqual([])
+  })
+
+  it('says in preview when the requester has no room for another personal grant', async () => {
+    const request = await fileTablesRequest(granteeId)
+    await db.insert(accessGrant).values(
+      Array.from({ length: MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER }, (_, index) => ({
+        id: generateId(),
+        organizationId,
+        name: `Personal ${index}`,
+        reason: 'Fixture',
+        appliesEverywhere: false,
+        personalUserId: granteeId,
+      }))
+    )
+
+    const preview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: request.id, outcome: 'grant' },
+    })
+    expect(preview).toMatchObject({ canApply: false })
+    expect(preview.unavailableReason).toContain('Choose a shared grant')
   })
 
   it('lists who holds an item through a personal grant only where it applies', async () => {
