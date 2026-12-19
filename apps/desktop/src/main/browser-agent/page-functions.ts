@@ -554,13 +554,16 @@ export function collectSnapshot(
     if (!name) {
       const label = (el as HTMLInputElement).labels?.[0]
       if (label && !ownText && label.contains(el)) {
-        const copy = label.cloneNode(true) as Element
-        for (const hidden of copy.querySelectorAll(
-          'select, script, style, [hidden], [aria-hidden="true"]'
-        )) {
-          hidden.remove()
+        // The label's rendered text around the dropdown, without the dropdown's own option text.
+        const renderedTextBesideDropdown = (node: Node): string => {
+          if (node === el) return ''
+          if (node.nodeType === Node.TEXT_NODE) return node.textContent || ''
+          if (node.nodeType !== Node.ELEMENT_NODE) return ''
+          const element = node as HTMLElement
+          if (!element.contains(el)) return element.innerText || ''
+          return Array.from(element.childNodes, renderedTextBesideDropdown).join(' ')
         }
-        name = copy.textContent || ''
+        name = renderedTextBesideDropdown(label)
       } else if (label) {
         name = label.innerText || ''
       }
@@ -886,15 +889,23 @@ export function collectSnapshot(
     )
   }
 
+  const elementOf = (node: Node): Element | null =>
+    node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
+
   const walk = (nodes: Iterable<Node>, depth: number, suppressTextCoveredBy = ''): void => {
     if (refCount >= refCap || depth > depthCap) {
-      markTruncated()
+      let first: Element | null = null
+      for (const node of nodes) {
+        first = elementOf(node)
+        break
+      }
+      markTruncated(first)
       return
     }
     for (const node of nodes) {
       visitedNodes++
       if (refCount >= refCap || visitedNodes > nodeCap) {
-        markTruncated(node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement)
+        markTruncated(elementOf(node))
         return
       }
       const indent = '  '.repeat(depth)
