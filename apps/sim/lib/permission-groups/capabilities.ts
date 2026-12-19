@@ -454,7 +454,7 @@ export const CAPABILITY_RULES = {
     kind: 'static',
     configKeys: ['disableWebhookTriggers'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
-    describe: 'Creating a webhook trigger',
+    describe: 'Creating a generic webhook trigger',
     deniedBy: (config) => config.disableWebhookTriggers,
   },
   'copilot.tool_auto_approval': {

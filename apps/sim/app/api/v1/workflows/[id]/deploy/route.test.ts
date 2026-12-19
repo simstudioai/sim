@@ -180,7 +180,7 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
       expect(response.status).toBe(status)
       if (status === 403) {
         expect((await response.json()).error).toBe(
-          "Creating a webhook trigger is not available under your organization's permission group"
+          "Creating a generic webhook trigger is not available under your organization's permission group"
         )
       }
     }

@@ -436,7 +436,7 @@ describe('workflow deployment application use cases', () => {
   describe('webhook triggers withheld by the permission group', () => {
     const WEBHOOK_TRIGGER = 'generic_webhook'
     const REFUSAL =
-      "Creating a webhook trigger is not available under your organization's permission group"
+      "Creating a generic webhook trigger is not available under your organization's permission group"
 
     function triggerBlock(overrides: Partial<BlockState> = {}): BlockState {
       return {
@@ -477,6 +477,7 @@ describe('workflow deployment application use cases', () => {
 
     beforeEach(() => {
       triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === WEBHOOK_TRIGGER)
+      triggersMockFns.mockGetTrigger.mockImplementation(() => ({ subBlocks: [] }))
       publishedBlocks = { hook: triggerBlock() }
       resetDbChainMock()
       liveRows = []
@@ -659,6 +660,41 @@ describe('workflow deployment application use cases', () => {
         })
       ).rejects.toMatchObject({ capability: 'triggers.webhook', message: REFUSAL })
     })
+
+    it.each([
+      ['provider', 'slack_webhook', 'slack'],
+      ['polling', 'gmail_poller', 'gmail'],
+      ['internal', 'table_new_row', 'table'],
+    ])(
+      'deploys and activates a new %s trigger, which the setting does not govern',
+      async (_kind, triggerId, provider) => {
+        withholdWebhookTriggers()
+        triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === triggerId)
+        triggersMockFns.mockGetTrigger.mockImplementation(() => ({ provider, subBlocks: [] }))
+        publishedBlocks = {
+          trigger: triggerBlock({
+            id: 'trigger',
+            subBlocks: {
+              selectedTriggerId: { id: 'selectedTriggerId', type: 'dropdown', value: triggerId },
+            },
+          }),
+        }
+        const principal = createSessionPrincipal({ userId: 'session-user' })
+
+        await expect(
+          deployWorkflow.execute({
+            principal,
+            input: { workflowId: 'workflow-1', requestId: 'request-28' },
+          })
+        ).resolves.toMatchObject({ success: true })
+        await expect(
+          activateWorkflowVersion.execute({
+            principal,
+            input: { workflowId: 'workflow-1', version: 2, transition: 'activate', requestId: 'r' },
+          })
+        ).resolves.toMatchObject({ success: true })
+      }
+    )
 
     it('does not judge a workflow-execution run by the group of whoever triggered it', async () => {
       withholdWebhookTriggers()

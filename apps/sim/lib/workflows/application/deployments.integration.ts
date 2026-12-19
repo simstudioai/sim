@@ -42,6 +42,7 @@ const liveWebhookId = generateId()
 const liveHookId = generateId()
 const addedHookId = generateId()
 const otherHookId = generateId()
+const pollingBlockId = generateId()
 
 const deployer = createSessionPrincipal({ userId: deployerId })
 
@@ -268,8 +269,20 @@ check('republishing a paused webhook trigger is refused, as resuming it is', asy
 })
 
 check(
-  'republishing a webhook trigger the live deployment already runs passes the gate',
+  'republishing the live generic webhook beside a new polling trigger passes the gate',
   async () => {
+    await db.insert(workflowBlocks).values({
+      id: pollingBlockId,
+      workflowId,
+      type: 'rss',
+      name: 'RSS feed',
+      positionX: '0',
+      positionY: '0',
+      triggerMode: true,
+      subBlocks: {
+        selectedTriggerId: { id: 'selectedTriggerId', type: 'dropdown', value: 'rss_poller' },
+      },
+    })
     const error = await deploy().then(
       () => null,
       (caught: unknown) => caught

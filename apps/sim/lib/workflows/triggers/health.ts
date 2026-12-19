@@ -169,6 +169,12 @@ function liveWebhookPredicate(workflowId: string, liveness: TriggerLiveness): SQ
   return predicate
 }
 
+/** The trigger a webhook row was registered for, as deploy stores it on its provider config. */
+export function webhookRowTriggerId(row: { providerConfig: unknown }): string | undefined {
+  const triggerId = isPlainRecord(row.providerConfig) ? row.providerConfig.triggerId : undefined
+  return typeof triggerId === 'string' ? triggerId : undefined
+}
+
 /**
  * Which of `triggers` would go live as a new webhook trigger rather than keep one that is running.
  *
@@ -190,8 +196,8 @@ export async function findNewWebhookTriggers(
     .where(and(liveWebhookPredicate(workflowId, 'running'), eq(webhook.isActive, true)))
   const kept = new Set(
     live.flatMap((row) => {
-      const triggerId = isPlainRecord(row.providerConfig) ? row.providerConfig.triggerId : undefined
-      return typeof triggerId === 'string' ? [`${row.blockId}:${triggerId}`] : []
+      const triggerId = webhookRowTriggerId(row)
+      return triggerId ? [`${row.blockId}:${triggerId}`] : []
     })
   )
   return triggers.filter((trigger) => !kept.has(`${trigger.blockId}:${trigger.triggerId}`))

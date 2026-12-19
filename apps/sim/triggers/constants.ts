@@ -81,3 +81,25 @@ export const INTERNAL_TRIGGER_PROVIDERS = new Set(['credential-group', 'sim', 't
 export function isInternalTriggerProvider(provider: string | null): boolean {
   return provider !== null && INTERNAL_TRIGGER_PROVIDERS.has(provider)
 }
+
+/**
+ * The Generic Webhook trigger: a URL anyone holding it can call to start a run. It is the one
+ * trigger a permission group's `disableWebhookTriggers` withholds, on deploy and on resume alike;
+ * provider triggers (Slack, GitHub), polling triggers and internal triggers are not governed by it.
+ */
+export const GENERIC_WEBHOOK_TRIGGER_ID = 'generic_webhook'
+const GENERIC_WEBHOOK_PROVIDER = 'generic'
+
+/**
+ * Whether a trigger is the Generic Webhook trigger, from whichever identity the caller holds: the
+ * trigger id a block deploys as, or the provider and stored trigger id of its webhook row.
+ */
+export function isGenericWebhookTrigger(trigger: {
+  triggerId?: unknown
+  provider?: string | null
+}): boolean {
+  return (
+    trigger.triggerId === GENERIC_WEBHOOK_TRIGGER_ID ||
+    trigger.provider === GENERIC_WEBHOOK_PROVIDER
+  )
+}

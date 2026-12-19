@@ -28,8 +28,10 @@ import {
   toWorkflowTriggerHealth,
   type WorkflowTriggerHealth,
   type WorkflowTriggerStatus,
+  webhookRowTriggerId,
 } from '@/lib/workflows/triggers/health'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
+import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 const TRIGGER_NOT_FOUND = 'Trigger not found'
 
@@ -149,8 +151,9 @@ function nextScheduledRun(
  * Whether the acting principal's group withholds webhook triggers in the
  * workspace. Keyed to the governed subject, so a workspace key, which no group
  * governs, is not judged against its creator's group. The one statement of the
- * rule for every path that makes a webhook trigger live: resuming one here,
- * publishing one through a deploy or a version activation.
+ * rule for every path that makes a Generic Webhook trigger live
+ * ({@link isGenericWebhookTrigger}): resuming one here, publishing one through a
+ * deploy or a version activation.
  */
 export async function isWebhookTriggerWithheld(
   principal: Principal,
@@ -167,11 +170,12 @@ export async function isWebhookTriggerWithheld(
 }
 
 /**
- * permission-group-enforced: triggers.webhook — enabling a dormant webhook row
- * makes the workflow reachable again exactly as creating it would, so it is
- * gated here, where the row's table is known. Only this direction: disabling
- * must stay open, or a policy change would strand a member with a live webhook
- * they cannot switch off.
+ * permission-group-enforced: triggers.webhook — enabling a dormant Generic
+ * Webhook row makes the workflow reachable again exactly as creating it would,
+ * so it is gated here, where the row is known. Provider, polling and internal
+ * triggers are not governed by it. Only this direction: disabling must stay
+ * open, or a policy change would strand a member with a live webhook they
+ * cannot switch off.
  */
 async function assertWebhookEnableAllowed(
   principal: Principal,
@@ -218,7 +222,15 @@ export const setWorkflowTriggerEnabled = defineAuthorizedWorkflowUseCase({
         webhookIds.push(record.row.id)
       }
     }
-    if (input.enabled && webhookIds.length > 0) await assertWebhookEnableAllowed(principal, context)
+    const enablesGenericWebhook = pending.some(
+      (record) =>
+        record.table === 'webhook' &&
+        isGenericWebhookTrigger({
+          provider: record.row.provider,
+          triggerId: webhookRowTriggerId(record.row),
+        })
+    )
+    if (input.enabled && enablesGenericWebhook) await assertWebhookEnableAllowed(principal, context)
 
     const updated = await setLiveTriggersEnabled({
       workflowId: context.workflowId,

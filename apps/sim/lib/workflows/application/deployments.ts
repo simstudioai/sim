@@ -46,7 +46,7 @@ import {
 } from '@/lib/workflows/persistence/utils'
 import { findNewWebhookTriggers } from '@/lib/workflows/triggers/health'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
-import { webhookTriggerBlocks } from '@/triggers/webhook-url'
+import { genericWebhookTriggerBlocks } from '@/triggers/webhook-url'
 
 const logger = createLogger('WorkflowDeployments')
 
@@ -193,19 +193,20 @@ interface PublishTarget {
 
 /**
  * permission-group-enforced: triggers.webhook — a deploy or version activation
- * registers every trigger in the graph it publishes, so a trigger that is not
- * already running makes the workflow reachable exactly as enabling a paused
- * webhook would, and is refused on the same terms ({@link isWebhookTriggerWithheld}).
- * A trigger the live deployment already runs, enabled, as the same trigger on
- * the same block is kept rather than created ({@link findNewWebhookTriggers}),
- * so a member the group restricts can still republish a workflow that has one.
+ * registers every trigger in the graph it publishes, so a Generic Webhook
+ * trigger that is not already running makes the workflow reachable exactly as
+ * enabling a paused one would, and is refused on the same terms
+ * ({@link isWebhookTriggerWithheld}). Other triggers are not governed by it. A
+ * trigger the live deployment already runs, enabled, as the same trigger on the
+ * same block is kept rather than created ({@link findNewWebhookTriggers}), so a
+ * member the group restricts can still republish a workflow that has one.
  */
 async function webhookTriggerRefusal(
   principal: Principal,
   target: PublishTarget,
   graph: WorkflowState
 ): Promise<OrchestrationError | null> {
-  const triggers = webhookTriggerBlocks(graph.blocks)
+  const triggers = genericWebhookTriggerBlocks(graph.blocks)
   if (triggers.length === 0 || !(await isWebhookTriggerWithheld(principal, target))) return null
   const created = await findNewWebhookTriggers(target.workflowId, triggers)
   return created.length > 0 ? capabilityRefusalError('triggers.webhook') : null
@@ -226,7 +227,7 @@ export function webhookTriggerAdmissionForUser(
 ): (workflowId: string) => GraphAdmission {
   let withheld: Promise<boolean> | undefined
   return (workflowId) => async (graph) => {
-    const triggers = webhookTriggerBlocks(graph.blocks)
+    const triggers = genericWebhookTriggerBlocks(graph.blocks)
     if (triggers.length === 0) return null
     withheld ??= resolvePermissionGroupConfig(userId, workspaceId, undefined, executor).then(
       (config) => capabilityDeniedBy('triggers.webhook', config)
