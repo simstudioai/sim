@@ -798,8 +798,8 @@ async function verifyRegularFileAccess(
     const fileUserId = metadata.userId
     const workspaceId = metadata.workspaceId
 
-    // If file has userId, verify ownership
-    if (fileUserId) {
+    // A workspace-owned object answers to its workspace when the caller is bound to one.
+    if (fileUserId && !(workspaceId && actingWorkspaceId !== undefined)) {
       if (fileUserId === userId) {
         logger.debug('Regular file access granted (userId match)', { userId, cloudKey })
         return true
