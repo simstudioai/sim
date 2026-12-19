@@ -21,10 +21,11 @@ const MAX_BATCH_BYTES = 256 * 1024 * 1024
 /** A run stops this long before its `maxDuration` and returns where to resume. */
 const RUN_BUDGET_MS = 2.5 * 60 * 60 * 1000
 /**
- * A single stored row can run to the low hundreds of MB (a paused run's snapshot), and the write
- * sends it back for its compare-and-set, so a batch gets more time than `migrate` gives one.
+ * A single stored row can run to the low hundreds of MB (a paused run's snapshot): reading it as
+ * text alone can outlast the worker role's own timeout, and the write sends it back for its
+ * compare-and-set, so a batch gets far more time than `migrate` gives one.
  */
-const STATEMENT_TIMEOUT = '120s'
+const STATEMENT_TIMEOUT = '5min'
 
 export interface SealWorkflowSecretsPayload {
   /** One pass, or `all` of them in order, stopping at the first that does not finish. */

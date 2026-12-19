@@ -152,11 +152,16 @@ describe('backfilling sealed JSON columns', () => {
   it('does not overwrite a row a concurrent writer changed after the pass read it', async () => {
     const id = await insertLegacyBlock('agent', agentDraft())
     const edited = { ...agentDraft(), systemPrompt: { id: 'systemPrompt', value: 'Edited.' } }
+    // A batch opens one transaction to read and a second to write; the edit lands between them.
+    let transactions = 0
     const racing = new Proxy(sql, {
       get(target, property, receiver) {
         if (property !== 'begin') return Reflect.get(target, property, receiver)
         return async (...args: Parameters<Sql['begin']>) => {
-          await target`UPDATE workflow_blocks SET sub_blocks = ${JSON.stringify(edited)}::jsonb WHERE id = ${id}`
+          transactions += 1
+          if (transactions === 2) {
+            await target`UPDATE workflow_blocks SET sub_blocks = ${JSON.stringify(edited)}::jsonb WHERE id = ${id}`
+          }
           return Reflect.apply(target.begin, target, args)
         }
       },
@@ -337,6 +342,41 @@ describe('backfilling sealed JSON columns', () => {
       done: false,
       stoppedBy: 'lock_timeout',
       updated: 0,
+      lastId: '',
+    })
+    const resumed = await sealBlocks({ afterId: stopped.lastId })
+    expect(resumed).toMatchObject({ updated: 1, done: true })
+    expect(await storedBlock(id)).not.toContain(OPENAI_KEY)
+  })
+
+  it('stops at a read that outlasts the statement timeout, and resumes from it', async () => {
+    const id = await insertLegacyBlock('agent', agentDraft())
+    const holder = postgres(databaseUrl, {
+      max: 1,
+      connection: { search_path: schemaName },
+      onnotice: () => undefined,
+    })
+    const locked = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holding = holder.begin(async (tx) => {
+      await tx`LOCK TABLE workflow_blocks IN ACCESS EXCLUSIVE MODE`
+      locked.resolve()
+      await released.promise
+    })
+    let stopped: Awaited<ReturnType<typeof sealBlocks>>
+    try {
+      await locked.promise
+      stopped = await sealBlocks({ statementTimeout: '200ms', stopOnTimeout: true })
+    } finally {
+      released.resolve()
+      await holding
+      await holder.end()
+    }
+
+    expect(stopped).toMatchObject({
+      done: false,
+      stoppedBy: 'statement_timeout',
+      scanned: 0,
       lastId: '',
     })
     const resumed = await sealBlocks({ afterId: stopped.lastId })

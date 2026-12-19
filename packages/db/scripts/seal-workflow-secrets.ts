@@ -68,7 +68,7 @@ try {
     afterId: values['after-id'],
     batchSize,
     maxBatchBytes: maxBatchMb === undefined ? undefined : maxBatchMb * 1024 * 1024,
-    statementTimeout: '120s',
+    statementTimeout: '5min',
     stopOnTimeout: true,
   })
   logger.info('Secret sealing finished', result)
