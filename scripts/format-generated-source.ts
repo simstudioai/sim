@@ -8,10 +8,8 @@ const MAX_FORMATTED_SOURCE_BYTES = 16 * 1024 * 1024
  * generated file is a fixed point of `bun run format:check` and of the pre-commit hook.
  */
 export function formatGeneratedSource(source: string, stdinFilePath: string, cwd: string): string {
-  // bunfig.toml ignores the generated output dirs, and `bun fmt` returns an ignored
-  // stdin unchanged — so declare a neutral path instead; formatting rules do not vary
-  // by location, only ignores do. The caller's extension survives, because it is what
-  // `bun fmt` parses the stdin as.
+  // `bun fmt` returns stdin unchanged for an ignored path, and the generated output dirs are
+  // ignored, so format under a neutral path that keeps the caller's extension.
   const neutralPath = join(
     cwd,
     'scripts',

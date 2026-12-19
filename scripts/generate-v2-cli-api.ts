@@ -661,14 +661,8 @@ export function render(operations: Operation[], docs: Map<string, OperationDoc>)
 }
 
 /**
- * Runs the emitted source through `bun fmt` so the generated file is a fixed point
- * of the repo's formatter.
- *
- * Without this the file is rewritten on the way into a commit: the pre-commit hook
- * formats staged files, so a generated file that differs from the formatter's output
- * no longer matches its generator and `--check` fails in CI complaining about
- * contract drift that had not happened. Formatting here means the hook has nothing
- * left to change.
+ * Runs the emitted source through `bun fmt`, so the pre-commit hook has nothing to rewrite
+ * and `--check` never reports drift that did not happen.
  */
 function format(source: string): string {
   const result = spawnSync(process.execPath, ['fmt', `--stdin-filepath=${OUTPUT}`], {

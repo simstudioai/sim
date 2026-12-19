@@ -1028,7 +1028,7 @@ jobs:
     name: test-types
     needs: changes
     if: needs.changes.outputs.test_app == 'true'
-    # `bun check` peaks near 4 GB on the app with its tests (tsc needed 13+ GB and an 8 vCPU runner).
+    # `bun check` peaks near 4 GB on the app with its tests.
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 8
 

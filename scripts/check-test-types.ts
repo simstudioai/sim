@@ -79,7 +79,7 @@ const SUMMARY = /^Found ([\d,]+) errors?\b/
 const CODE = /^TS\d+$/
 
 /**
- * Parses `bun check --no-pretty` (`tsc --pretty false`) output. Paths are resolved against `cwd` (where the compiler ran)
+ * Parses `bun check --no-pretty` output. Paths are resolved against `cwd` (where the compiler ran)
  * and made relative to `root`, so counts match however the compiler printed them. Continuation
  * lines of a multi-line message are indented and belong to the error above them.
  */
@@ -255,9 +255,8 @@ function checkExitCode(exitCode: number, found: number): void {
 
 /**
  * Runs `bun check` on the tests config and returns its parsed output. `GITHUB_ACTIONS` is dropped
- * because under it every error is printed a second time as an `::error` workflow command, which
- * the parser cannot place. Errors go to stdout and the `Found N errors` summary to stderr, so only
- * stdout is saved as `diagnostics.txt` and the summary is checked against it here.
+ * because under it every error is printed again as an `::error` line the parser cannot place.
+ * Errors go to stdout and the `Found N errors` summary to stderr.
  */
 function compile(reportDir: string | null): { counts: Counts; errors: ParsedOutput['errors'] } {
   const { GITHUB_ACTIONS, ...env } = process.env
@@ -269,21 +268,17 @@ function compile(reportDir: string | null): { counts: Counts; errors: ParsedOutp
   const stderr = result.stderr.toString()
   if (reportDir) writeFileSync(path.join(reportDir, 'diagnostics.txt'), stdout)
 
-  // 0: no errors; 1 (2 for tsc): errors reported. Anything else, or a signal, is a crash.
+  // 0: no errors; 1 and 2: errors reported. Anything else, or a signal, is a crash.
   if (result.signalCode || ![0, 1, 2].includes(result.exitCode)) {
     fail([
       `✗ bun check exited with ${result.signalCode ? `signal ${result.signalCode}` : result.exitCode}:`,
       stderr.trim() || stdout.trim().split('\n').slice(-40).join('\n'),
     ])
   }
-  const parsed = parseCompilerOutput(stdout, APP_DIR, ROOT)
+  const summary = stderr.split(/\r?\n/).find((line) => SUMMARY.test(line))
+  const parsed = parseCompilerOutput(summary ? `${stdout}\n${summary}` : stdout, APP_DIR, ROOT)
   const counts = checkedCounts(parsed)
   checkExitCode(result.exitCode, total(counts))
-  const summary = stderr.split(/\r?\n/).find((line) => SUMMARY.test(line))
-  const summaryMatch = summary ? SUMMARY.exec(summary) : null
-  if (summaryMatch && Number(summaryMatch[1].replaceAll(',', '')) !== total(counts)) {
-    fail([`✗ bun check reported ${summaryMatch[1]} errors but ${total(counts)} were parsed`])
-  }
   if (reportDir) {
     const status: CompileStatus = { exitCode: result.exitCode, errorCount: total(counts) }
     writeFileSync(path.join(reportDir, 'status.json'), `${JSON.stringify(status, null, 2)}\n`)
