@@ -36,6 +36,7 @@ import type {
   DownloadItem,
   Input,
   MenuItemConstructorOptions,
+  NavigationEntry,
   Referrer,
   Session,
   WebContents,
@@ -50,7 +51,11 @@ import {
   systemPreferences,
   WebContentsView,
 } from 'electron'
-import { isDispatchingAgentInput, resetPageScale } from '@/main/browser-agent/cdp'
+import {
+  hasBeforeUnloadListener,
+  isDispatchingAgentInput,
+  resetPageScale,
+} from '@/main/browser-agent/cdp'
 import {
   attachAgentContextMenu,
   BASE_ZOOM_FACTOR,
@@ -62,6 +67,7 @@ import {
   cancelPagePrompts,
   handleSelectPasskeyAccount,
   noteMainFrameNavigation,
+  pagePromptForContents,
   resetPagePromptDecisions,
   setPagePromptHost,
 } from '@/main/browser-agent/page-prompts'
@@ -123,8 +129,22 @@ export interface AgentTab {
   id: string
   scopeId: string
   view: WebContentsView
+  /**
+   * The page a saved or unloaded tab shows once it loads. Until then its view has never
+   * navigated, so it has no renderer process: only the shown tab and the agent's target load.
+   */
   pendingRestoreUrl?: string
   pendingRestore?: PendingTabRestore
+  /** Back/forward history, with scroll and form state, that an unloaded tab loads back into. */
+  restoreHistory?: { entries: NavigationEntry[]; index: number }
+  /** The title an unloaded tab keeps listing until it loads again. */
+  restoreTitle?: string
+  /** Last time the tab was on screen; idle unloading counts from here or the agent's last action. */
+  lastShownAt: number
+  /** Last key the page received; a page typed into since it loaded stays loaded. */
+  lastKeyInputAt?: number
+  /** The document (by commit time) that answered the unload probe with possible unsaved work. */
+  keptLoadedDocumentAt?: number
   pageIssue?: BrowserPageIssue
   syntheticForward?: { url: string; baseHistoryIndex: number }
   preserveSyntheticForwardOnNextNavigation?: boolean
@@ -256,11 +276,17 @@ const MIN_BROWSER_DOWNLOAD_FREE_DISK_BYTES = 1024 ** 3
 const BROWSER_DOWNLOAD_DISK_CHECK_INTERVAL_MS = 1_000
 const BROWSER_DOWNLOAD_DISK_CHECK_TIMEOUT_MS = 5_000
 const BROWSER_DOWNLOAD_PATH_ALLOCATION_TIMEOUT_MS = 5_000
-/** One foreground reservation keeps a selected tab responsive under background restore load. */
 const MAX_TAB_RESTORE_CONCURRENCY = 4
-const MAX_BACKGROUND_TAB_RESTORE_CONCURRENCY = 3
-const BACKGROUND_TAB_RESTORE_TIMEOUT_MS = 15_000
-const FOREGROUND_TAB_RESTORE_TIMEOUT_MS = 20_000
+const TAB_RESTORE_TIMEOUT_MS = 20_000
+/**
+ * A tab nobody has seen or driven for this long gives its renderer back, as Chrome's Memory
+ * Saver does; it stays listed and reloads when shown. Checked every sweep interval and whenever
+ * the user moves to another chat.
+ */
+const IDLE_TAB_UNLOAD_MS = 30 * 60_000
+const IDLE_TAB_SWEEP_INTERVAL_MS = 60_000
+/** How long a page has to answer whether it listens for beforeunload before it is kept loaded. */
+const BEFORE_UNLOAD_PROBE_TIMEOUT_MS = 2_000
 const MEDIA_PERMISSION_GESTURE_WINDOW_MS = 10_000
 /** How long the page has to say whether it kept a key; its own handlers run well inside it. */
 const PAGE_KEY_TIMEOUT_MS = 500
@@ -613,23 +639,21 @@ interface PendingTabRestore {
   generation: number
   tab: AgentTab
   url: string
-  priority: 'foreground' | 'background'
   ready: Promise<boolean>
   resolveReady: (loaded: boolean) => void
   started: boolean
   settled: boolean
-  requeueAfterPreemption: boolean
   cancelLoad?: () => void
-  promoteToForeground?: () => void
 }
 
 const browserDownloadsByScope = new Map<string, TrackedBrowserDownload[]>()
 const activeBrowserDownloads = new Set<ActiveBrowserDownload>()
-const pendingForegroundTabRestores: PendingTabRestore[] = []
-const pendingBackgroundTabRestores: PendingTabRestore[] = []
+/** Tabs waiting for a restore slot, the most recently requested first. */
+const queuedTabRestores: PendingTabRestore[] = []
 const activeTabRestores = new Set<PendingTabRestore>()
-const activeBackgroundTabRestores = new Set<PendingTabRestore>()
-let backgroundTabRestoreGeneration = 0
+let tabRestoreGeneration = 0
+let idleTabSweepTimer: ReturnType<typeof setInterval> | null = null
+let idleTabSweepRunning = false
 
 /** Mirrors the compact recent-downloads panel used by mainstream browsers. */
 const MAX_RECENT_FINISHED_DOWNLOADS = 5
@@ -1242,11 +1266,13 @@ function resetSessionState(): void {
   browserDefaultZoom = 100
   browserDownloadsByScope.clear()
   cancelActiveBrowserDownloads()
-  backgroundTabRestoreGeneration += 1
-  pendingForegroundTabRestores.length = 0
-  pendingBackgroundTabRestores.length = 0
+  tabRestoreGeneration += 1
+  queuedTabRestores.length = 0
   activeTabRestores.clear()
-  activeBackgroundTabRestores.clear()
+  if (idleTabSweepTimer !== null) {
+    clearInterval(idleTabSweepTimer)
+    idleTabSweepTimer = null
+  }
   activatePanelScope(null)
 }
 
@@ -1326,7 +1352,7 @@ export function initSession(
     },
     onViewShown: (view) => {
       const scopeId = browserScopeIdForView(view)
-      if (scopeId) withBrowserScope(scopeId, () => applyPendingUserFocus(view))
+      if (scopeId) withBrowserScope(scopeId, () => noteViewShown(view))
     },
     restoreTabThrottling: (view) => {
       const scopeId = browserScopeIdForView(view)
@@ -1342,6 +1368,7 @@ export function initSession(
       }
     },
   })
+  idleTabSweepTimer = setInterval(() => void unloadIdleTabs(), IDLE_TAB_SWEEP_INTERVAL_MS)
 }
 
 export function browserScopeIdForContents(contents: WebContents): string | null {
@@ -1366,8 +1393,17 @@ export function activateBrowserScope(scopeId: string): string {
   const resolved = resolveBrowserScopeId(scopeId)
   suspendedBrowserScopes.delete(resolved)
   browserScopeState(resolved)
+  const changed = getActiveBrowserScopeId() !== resolved
   activeBrowserScopeId = resolved
   activatePanelScope(resolved)
+  if (changed) {
+    // Its selected page may have been unloaded while the chat was in the background.
+    withBrowserScope(resolved, () => {
+      const active = activeTab()
+      if (active) noteTabSelected(active)
+    })
+    void unloadIdleTabs()
+  }
   return resolved
 }
 
@@ -2200,6 +2236,13 @@ export function focusPageForUser(contents: WebContents): void {
   applyPendingUserFocus(tab.view)
 }
 
+/** The panel shows this view, so its tab is not idle. */
+function noteViewShown(view: WebContentsView): void {
+  const tab = tabs.find((entry) => entry.view === view)
+  if (tab) tab.lastShownAt = Date.now()
+  applyPendingUserFocus(view)
+}
+
 function applyPendingUserFocus(view: WebContentsView): void {
   const tab = activeTab()
   if (!tab?.pendingUserFocus || tab.view !== view || view.webContents.isDestroyed()) return
@@ -2479,6 +2522,11 @@ export function goForward(contents: WebContents): boolean {
 /** Retries the appropriate recovery path for a failed, crashed, or hung page. */
 export function reloadPage(contents: WebContents): void {
   const tab = tabForContents(contents)
+  // A saved or unloaded tab has nothing to reload yet: load what it holds instead.
+  if (tab?.pendingRestoreUrl && !tab.pageIssue) {
+    promotePendingTabRestore(tab)
+    return
+  }
   prepareExplicitNavigation(contents)
   const issue = tab?.pageIssue
   if (issue?.kind === 'load-error') {
@@ -2500,8 +2548,9 @@ export function reloadPage(contents: WebContents): void {
  * must be restarted, since reloading it in place waits on the hung page.
  */
 function hardReloadPage(contents: WebContents): void {
-  const issue = tabForContents(contents)?.pageIssue
-  if (issue?.kind === 'load-error' || issue?.kind === 'unresponsive') {
+  const tab = tabForContents(contents)
+  const issue = tab?.pageIssue
+  if (issue?.kind === 'load-error' || issue?.kind === 'unresponsive' || tab?.pendingRestoreUrl) {
     reloadPage(contents)
     return
   }
@@ -2939,6 +2988,14 @@ function initializeTabView(
   })
   // Electron turns pinch-to-zoom off; Chrome allows magnifying up to 3x and never below the layout.
   void contents.setVisualZoomLevelLimits(1, 3).catch(() => {})
+  // Pasting from the page menu edits the page without a keystroke.
+  contents.on(
+    'context-menu',
+    bindToBrowserScope(scopeId, (_event, params) => {
+      const tab = tabs.find((entry) => entry.view === view)
+      if (tab && params.isEditable) tab.lastKeyInputAt = Date.now()
+    })
+  )
   // Chromium leaves Control-wheel zoom to the embedder; step the page menu's ladder.
   contents.on(
     'zoom-changed',
@@ -3154,7 +3211,11 @@ function initializeTabView(
         }
       }
       const shortcut = browserShortcutForInput(input)
-      if (!shortcut) return
+      if (!shortcut) {
+        // A key the page receives (paste included), not a shortcut, may be editing what it holds.
+        if (input.type === 'keyDown' && tab) tab.lastKeyInputAt = Date.now()
+        return
+      }
       if (isUserOnlyShortcut(shortcut)) {
         if (agentInput || !tab) return
         if (shortcut === 'stop') {
@@ -3246,7 +3307,7 @@ function initializeTabView(
     bindToBrowserScope(scopeId, () => {
       const tab = tabs.find((entry) => entry.view.webContents === contents)
       if (tab) {
-        tab.pendingRestoreUrl = undefined
+        clearPendingRestore(tab)
         tab.documentCommittedAt = Date.now()
       }
       noteMainFrameNavigation(contents, null)
@@ -3516,6 +3577,7 @@ function addTabInternal({
     id: String(currentScope.nextTabId++),
     scopeId: getBrowserScopeId(),
     view: createTabView(url, popup),
+    lastShownAt: Date.now(),
   }
   tabs.push(tab)
   if (currentScope.automationTabId === null) currentScope.automationTabId = tab.id
@@ -3561,7 +3623,7 @@ function closeTabAfterFailedRestore(tab: AgentTab): void {
 }
 
 function isPendingTabRestoreLive(pending: PendingTabRestore): boolean {
-  if (pending.generation !== backgroundTabRestoreGeneration) return false
+  if (pending.generation !== tabRestoreGeneration) return false
   const state = browserScopeStates.get(resolveBrowserScopeId(pending.tab.scopeId))
   return Boolean(
     state?.tabs.includes(pending.tab) &&
@@ -3570,28 +3632,29 @@ function isPendingTabRestoreLive(pending: PendingTabRestore): boolean {
   )
 }
 
-function loadPendingTabRestore(pending: PendingTabRestore, timeoutMs: number): Promise<boolean> {
-  if (!isPendingTabRestoreLive(pending) || pending.url === 'about:blank') {
-    return Promise.resolve(false)
-  }
-  const contents = pending.tab.view.webContents
+/** The tab now shows a page of its own; nothing saved or unloaded is waiting to load into it. */
+function clearPendingRestore(tab: AgentTab): void {
+  tab.pendingRestoreUrl = undefined
+  tab.restoreHistory = undefined
+  tab.restoreTitle = undefined
+}
+
+function loadPendingTabRestore(pending: PendingTabRestore): Promise<boolean> {
+  if (!isPendingTabRestoreLive(pending)) return Promise.resolve(false)
+  const { tab } = pending
+  const contents = tab.view.webContents
+  const history = tab.restoreHistory
   return new Promise((resolve) => {
     let settled = false
-    let timeout: ReturnType<typeof setTimeout> | undefined
-    let deadlineAt = Date.now() + timeoutMs
-    let foregroundDeadlineGranted = pending.priority === 'foreground'
     const finish = (loaded: boolean) => {
       if (settled) return
       settled = true
-      if (timeout) clearTimeout(timeout)
+      clearTimeout(timeout)
       pending.cancelLoad = undefined
-      pending.promoteToForeground = undefined
-      if (
-        loaded &&
-        isPendingTabRestoreLive(pending) &&
-        pending.tab.pendingRestoreUrl === pending.url
-      ) {
-        pending.tab.pendingRestoreUrl = undefined
+      if (isPendingTabRestoreLive(pending)) {
+        // A failed history restore may have left an error entry; the retry loads the URL afresh.
+        if (loaded) clearPendingRestore(tab)
+        else tab.restoreHistory = undefined
       }
       resolve(loaded)
     }
@@ -3604,7 +3667,7 @@ function loadPendingTabRestore(pending: PendingTabRestore, timeoutMs: number): P
         })
       } finally {
         if (timedOut && isPendingTabRestoreLive(pending)) {
-          withBrowserScope(pending.tab.scopeId, () => {
+          withBrowserScope(tab.scopeId, () => {
             recordPageLoadFailure(contents, {
               kind: 'load-error',
               code: -7,
@@ -3617,20 +3680,13 @@ function loadPendingTabRestore(pending: PendingTabRestore, timeoutMs: number): P
       }
     }
     pending.cancelLoad = () => stopLoad(false)
-    const scheduleDeadline = () => {
-      if (settled) return
-      if (timeout) clearTimeout(timeout)
-      timeout = setTimeout(() => stopLoad(true), Math.max(0, deadlineAt - Date.now()))
-    }
-    pending.promoteToForeground = () => {
-      if (settled || foregroundDeadlineGranted) return
-      foregroundDeadlineGranted = true
-      deadlineAt = Date.now() + FOREGROUND_TAB_RESTORE_TIMEOUT_MS
-      scheduleDeadline()
-    }
-    scheduleDeadline()
+    const timeout = setTimeout(() => stopLoad(true), TAB_RESTORE_TIMEOUT_MS)
     try {
-      void Promise.resolve(contents.loadURL(pending.url)).then(
+      // An unloaded tab gets its whole history back, as Chrome restores a discarded tab.
+      const load = history
+        ? contents.navigationHistory.restore(history)
+        : contents.loadURL(pending.url)
+      void Promise.resolve(load).then(
         () => finish(true),
         () => finish(false)
       )
@@ -3640,25 +3696,19 @@ function loadPendingTabRestore(pending: PendingTabRestore, timeoutMs: number): P
   })
 }
 
-function createPendingTabRestore(
-  tab: AgentTab,
-  url: string,
-  priority: PendingTabRestore['priority']
-): PendingTabRestore {
+function createPendingTabRestore(tab: AgentTab, url: string): PendingTabRestore {
   let resolveReady = (_loaded: boolean) => {}
   const ready = new Promise<boolean>((resolve) => {
     resolveReady = resolve
   })
   const pending: PendingTabRestore = {
-    generation: backgroundTabRestoreGeneration,
+    generation: tabRestoreGeneration,
     tab,
     url,
-    priority,
     ready,
     resolveReady,
     started: false,
     settled: false,
-    requeueAfterPreemption: false,
   }
   tab.pendingRestore = pending
   return pending
@@ -3671,114 +3721,173 @@ function settlePendingTabRestore(pending: PendingTabRestore, loaded = false): vo
   pending.resolveReady(loaded)
 }
 
-function startCountedTabRestore(pending: PendingTabRestore): void {
+function startTabRestore(pending: PendingTabRestore): void {
   pending.started = true
   activeTabRestores.add(pending)
-  if (pending.priority === 'background') activeBackgroundTabRestores.add(pending)
-  const timeoutMs =
-    pending.priority === 'foreground'
-      ? FOREGROUND_TAB_RESTORE_TIMEOUT_MS
-      : BACKGROUND_TAB_RESTORE_TIMEOUT_MS
-  void loadPendingTabRestore(pending, timeoutMs)
-    .then((loaded) => {
-      if (pending.requeueAfterPreemption && !loaded && isPendingTabRestoreLive(pending)) {
-        pending.requeueAfterPreemption = false
-        pending.started = false
-        const queue =
-          pending.priority === 'foreground'
-            ? pendingForegroundTabRestores
-            : pendingBackgroundTabRestores
-        queue.push(pending)
-        return
-      }
-      settlePendingTabRestore(pending, loaded)
-    })
+  void loadPendingTabRestore(pending)
+    .then((loaded) => settlePendingTabRestore(pending, loaded))
     .finally(() => {
-      if (pending.generation !== backgroundTabRestoreGeneration) return
+      if (pending.generation !== tabRestoreGeneration) return
       activeTabRestores.delete(pending)
-      activeBackgroundTabRestores.delete(pending)
       drainTabRestores()
     })
 }
 
 /**
- * Globally bounds restore work. Foreground entries have priority while one
- * process-wide slot remains unavailable to background loads. The queues are
- * bounded by the 96-live-tab process invariant.
+ * Bounds concurrent restores process-wide, so flicking through many saved
+ * tabs cannot start them all at once. A hung load frees its slot at its
+ * timeout.
  */
 function drainTabRestores(): void {
   while (activeTabRestores.size < MAX_TAB_RESTORE_CONCURRENCY) {
-    const pending =
-      pendingForegroundTabRestores.shift() ??
-      (activeBackgroundTabRestores.size < MAX_BACKGROUND_TAB_RESTORE_CONCURRENCY
-        ? pendingBackgroundTabRestores.shift()
-        : undefined)
-    if (!pending) break
+    const pending = queuedTabRestores.shift()
+    if (!pending) return
     if (!isPendingTabRestoreLive(pending)) {
       settlePendingTabRestore(pending)
       continue
     }
-    startCountedTabRestore(pending)
-  }
-  if (
-    pendingForegroundTabRestores.length > 0 &&
-    activeTabRestores.size >= MAX_TAB_RESTORE_CONCURRENCY
-  ) {
-    const preempted = activeBackgroundTabRestores.values().next().value
-    if (preempted) {
-      activeBackgroundTabRestores.delete(preempted)
-      activeTabRestores.delete(preempted)
-      preempted.requeueAfterPreemption = true
-      preempted.cancelLoad?.()
-      drainTabRestores()
-    }
+    startTabRestore(pending)
   }
 }
 
-function queueBackgroundTabRestore(tab: AgentTab, url: string): void {
-  if (url === 'about:blank') return
-  if (tab.pendingRestore) return
-  pendingBackgroundTabRestores.push(createPendingTabRestore(tab, url, 'background'))
-  drainTabRestores()
+/**
+ * A tab just became the shown page or the agent's target: load it if it is
+ * saved or unloaded, and, as in Chrome, reload a page whose renderer died
+ * while it was out of sight.
+ */
+function noteTabSelected(tab: AgentTab): void {
+  promotePendingTabRestore(tab)
+  if (tab.pageIssue?.kind === 'crashed') reloadPage(tab.view.webContents)
 }
 
+/**
+ * Loads a saved or unloaded tab because it is on screen or the agent targets
+ * it. The latest request goes first: it is the page someone is waiting on.
+ */
 function promotePendingTabRestore(tab: AgentTab): PendingTabRestore | undefined {
   const url = tab.pendingRestoreUrl
   if (!url || url === 'about:blank') return undefined
-  let pending = tab.pendingRestore
-  if (pending && activeBackgroundTabRestores.has(pending)) {
-    activeBackgroundTabRestores.delete(pending)
-    pending.priority = 'foreground'
-    pending.promoteToForeground?.()
-    drainTabRestores()
-    return pending
-  }
-  if (!pending) pending = createPendingTabRestore(tab, url, 'foreground')
-  if (!pending.started) {
-    const queueIndex = pendingBackgroundTabRestores.indexOf(pending)
-    if (queueIndex >= 0) pendingBackgroundTabRestores.splice(queueIndex, 1)
-    pending.priority = 'foreground'
-    if (!pendingForegroundTabRestores.includes(pending)) pendingForegroundTabRestores.push(pending)
-    drainTabRestores()
-  }
+  const pending = tab.pendingRestore ?? createPendingTabRestore(tab, url)
+  if (pending.started) return pending
+  const queueIndex = queuedTabRestores.indexOf(pending)
+  if (queueIndex >= 0) queuedTabRestores.splice(queueIndex, 1)
+  queuedTabRestores.unshift(pending)
+  drainTabRestores()
   return pending
 }
 
 function discardPendingTabRestore(tab: AgentTab): void {
-  for (let index = pendingForegroundTabRestores.length - 1; index >= 0; index -= 1) {
-    if (pendingForegroundTabRestores[index]?.tab === tab) {
-      pendingForegroundTabRestores.splice(index, 1)
-    }
-  }
-  for (let index = pendingBackgroundTabRestores.length - 1; index >= 0; index -= 1) {
-    if (pendingBackgroundTabRestores[index]?.tab === tab) {
-      pendingBackgroundTabRestores.splice(index, 1)
-    }
+  for (let index = queuedTabRestores.length - 1; index >= 0; index -= 1) {
+    if (queuedTabRestores[index]?.tab === tab) queuedTabRestores.splice(index, 1)
   }
   const pending = tab.pendingRestore
   if (!pending) return
   pending.cancelLoad?.()
   settlePendingTabRestore(pending)
+}
+
+/**
+ * Whether a tab may give its renderer back. Never the agent's target, the
+ * page on screen, a page playing sound or holding a camera or microphone, a
+ * page waiting on the user (a dialog or prompt), a page someone typed into
+ * since it loaded, a popup or the page that opened it (they talk through
+ * `window.opener`), or any page of a chat with a download in progress.
+ */
+function canUnloadTab(tab: AgentTab, now: number): boolean {
+  const scopeId = resolveBrowserScopeId(tab.scopeId)
+  const state = browserScopeStates.get(scopeId)
+  if (!state?.tabs.includes(tab) || state.restoring) return false
+  if (tab.id === state.automationTabId) return false
+  if (tab.id === state.activeTabId && scopeId === getActiveBrowserScopeId()) return false
+  if (now - Math.max(tab.lastShownAt, tab.lastAgentActionAt ?? 0) < IDLE_TAB_UNLOAD_MS) return false
+  if (tab.pendingRestoreUrl !== undefined || tab.pendingRestore || tab.pageIssue) return false
+  if (tab.nativePageDialogOpen || tab.pageDialog) return false
+  if (tab.pendingMediaPermission || tab.mediaPermissionGrant) return false
+  // The agent fills fields without key events, so any page it clicked or typed in counts too.
+  const lastEditAt = Math.max(tab.lastKeyInputAt ?? 0, tab.lastAgentInputAt ?? 0)
+  if (lastEditAt > (tab.documentCommittedAt ?? 0)) return false
+  if (tab.keptLoadedDocumentAt === (tab.documentCommittedAt ?? 0)) return false
+  if (state.tabs.some((entry) => entry.id === tab.openerTabId || entry.openerTabId === tab.id)) {
+    return false
+  }
+  if (activeBrowserDownloadCount(scopeId) > 0) return false
+  const contents = tab.view.webContents
+  if (contents.isDestroyed() || contents.isLoading() || contents.isCurrentlyAudible()) return false
+  if (pagePromptForContents(contents)) return false
+  const url = sanitizeRestorableUrl(contents.getURL())
+  return url !== null && url !== 'about:blank'
+}
+
+/** A page that listens for beforeunload may hold unsaved work; an unanswered probe counts as yes. */
+function mayHoldUnsavedWork(contents: WebContents): Promise<boolean> {
+  return withTimeout(
+    hasBeforeUnloadListener(contents),
+    BEFORE_UNLOAD_PROBE_TIMEOUT_MS,
+    'The page did not answer the beforeunload probe'
+  ).catch(() => true)
+}
+
+/**
+ * Swaps an idle tab's view for one that has never navigated, which has no
+ * renderer process, and closes the old page. The tab stays listed with its
+ * URL and title and loads its history back when it is shown or the agent
+ * targets it, as Chrome restores a discarded tab.
+ */
+function unloadTab(tab: AgentTab): void {
+  const contents = tab.view.webContents
+  const url = contents.getURL()
+  const restoreHistory = {
+    entries: contents.navigationHistory.getAllEntries(),
+    index: contents.navigationHistory.getActiveIndex(),
+  }
+  const restoreTitle = contents.getTitle()
+  dismissFind(tab.id)
+  // A tab's URL always belongs to the session its view was created in.
+  replaceTabView(tab, url)
+  tab.pendingRestoreUrl = url
+  tab.restoreHistory = restoreHistory
+  tab.restoreTitle = restoreTitle
+  tab.syntheticForward = undefined
+  events?.onTabsChanged()
+}
+
+/** Gives a tab a fresh view in the session `url` belongs to and closes its old page. */
+function replaceTabView(tab: AgentTab, url: string): WebContentsView {
+  const previous = tab.view
+  const view = createTabView(url)
+  detachIfAttached(previous)
+  tab.view = view
+  previous.webContents.close()
+  return view
+}
+
+/** Unloads every tab idle past {@link IDLE_TAB_UNLOAD_MS}, one at a time. */
+async function unloadIdleTabs(): Promise<void> {
+  if (idleTabSweepRunning) return
+  idleTabSweepRunning = true
+  try {
+    const now = Date.now()
+    const candidates = [...browserScopeStates.values()].flatMap((state) =>
+      state.tabs.filter((tab) => canUnloadTab(tab, now))
+    )
+    for (const tab of candidates) {
+      const contents = tab.view.webContents
+      if (await mayHoldUnsavedWork(contents)) {
+        // Asked once per page: probing again would wake the renderer every sweep.
+        tab.keptLoadedDocumentAt = tab.documentCommittedAt ?? 0
+        continue
+      }
+      // The tab may have been shown, typed into, or closed while the page answered.
+      if (tab.view.webContents !== contents || !canUnloadTab(tab, Date.now())) {
+        continue
+      }
+      withBrowserScope(tab.scopeId, () => unloadTab(tab))
+    }
+  } catch (error) {
+    logger.warn('Could not unload idle browser tabs', { error: getErrorMessage(error) })
+  } finally {
+    idleTabSweepRunning = false
+  }
 }
 
 export async function waitForPendingTabRestore(tab: AgentTab): Promise<boolean> {
@@ -3800,10 +3909,7 @@ export function tabForNavigation(
   const wantsAppSession = isAppOrigin(url, browserAppSession.origin)
   if (wantsAppSession === Boolean(agentAppOrigin(contents))) return contents
   if (options.reuseBlank !== false && (!contents.getURL() || contents.getURL() === 'about:blank')) {
-    const view = createTabView(url)
-    detachIfAttached(tab.view)
-    tab.view = view
-    contents.close()
+    const view = replaceTabView(tab, url)
     applyAutomationTabPolicy()
     layout()
     events?.onActiveTabChanged(view.webContents)
@@ -3831,7 +3937,7 @@ export function prepareExplicitNavigation(contents: WebContents): void {
   routedNavigations.delete(contents)
   const tab = tabForContents(contents)
   if (!tab) return
-  tab.pendingRestoreUrl = undefined
+  clearPendingRestore(tab)
   discardPendingTabRestore(tab)
 }
 
@@ -3919,7 +4025,6 @@ export function restoreBrowserSession(): void {
   }
   const previousDownloads = browserDownloadsByScope.get(scopeId)
   const restoredTabs: AgentTab[] = []
-  const restoredLoads: Array<{ tab: AgentTab; url: string }> = []
   state.restoring = true
   try {
     if (snapshot) {
@@ -3931,7 +4036,6 @@ export function restoreBrowserSession(): void {
         const tab = addTabInternal({ activate: false, notify: false, url: entry.url })
         tab.pendingRestoreUrl = entry.url
         restoredTabs.push(tab)
-        restoredLoads.push({ tab, url: entry.url })
       }
       const restoredActiveIndex = selectedEntries.findIndex(
         ({ sourceIndex }) => sourceIndex === snapshot.activeIndex
@@ -3959,19 +4063,12 @@ export function restoreBrowserSession(): void {
   }
 
   applyAutomationTabPolicy()
-  const restoredActive = restoredLoads.find(({ tab }) => tab.id === state.activeTabId)
-  if (restoredActive) {
-    pendingForegroundTabRestores.push(
-      createPendingTabRestore(restoredActive.tab, restoredActive.url, 'foreground')
-    )
-    drainTabRestores()
-  }
-  for (const restore of restoredLoads) {
-    if (restore !== restoredActive) queueBackgroundTabRestore(restore.tab, restore.url)
-  }
   if (snapshot) publishBrowserDownloads(scopeId)
+  // Only the selected page, which is also the agent's target, loads now; every
+  // other saved tab loads when it is shown or the agent switches to it.
   const active = activeTab()
   if (active) {
+    promotePendingTabRestore(active)
     layout()
     events?.onActiveTabChanged(active.view.webContents)
     events?.onTabsChanged()
@@ -4007,6 +4104,7 @@ export function ensureAutomationTab(): AgentTab {
   tab = activeTab()
   if (tab) {
     currentScope.automationTabId = tab.id
+    noteTabSelected(tab)
     applyAutomationTabPolicy()
     events?.onTabsChanged()
     return tab
@@ -4070,7 +4168,9 @@ export function switchTab(tabId: string, { claim = true }: { claim?: boolean } =
   if (claim) currentScope.visibleTabUserSelected = true
   else if (currentScope.activeTabId !== tab.id) currentScope.visibleTabUserSelected = false
   currentScope.activeTabId = tab.id
-  promotePendingTabRestore(tab)
+  // Selecting the shown tab again retries a restore that failed; a crashed page reloads only on a change.
+  if (previousActiveTab?.id !== tab.id) noteTabSelected(tab)
+  else promotePendingTabRestore(tab)
   // Visible selection does not move the automation exemption; the user may
   // inspect another page while a tool continues in its background tab.
   applyAutomationTabPolicy()
@@ -4087,6 +4187,7 @@ export function switchAutomationTab(tabId: string): AgentTab {
   restoreBrowserSession()
   const tab = tabs.find((entry) => entry.id === tabId)
   if (!tab) throw new SessionError(`No tab with id ${tabId} — call browser_list_tabs.`)
+  if (currentScope.automationTabId !== tab.id) noteTabSelected(tab)
   currentScope.automationTabId = tab.id
   applyAutomationTabPolicy()
   events?.onTabsChanged()
@@ -4159,11 +4260,14 @@ function removeTab(
   detachIfAttached(tab.view)
   if (contents && !contents.isDestroyed()) contents.close()
   const opener = tabs.find((entry) => entry.id === tab.openerTabId)
+  let selected: AgentTab | null = null
   if (currentScope.activeTabId === tab.id) {
     const returnTo = tab.returnToOpenerOnClose ? opener : undefined
     currentScope.activeTabId = (returnTo ?? tabs[index] ?? tabs[index - 1])?.id ?? null
-    layout()
     const active = activeTab()
+    selected = active
+    if (active) noteTabSelected(active)
+    layout()
     if (active) {
       events?.onActiveTabChanged(active.view.webContents)
     }
@@ -4171,6 +4275,8 @@ function removeTab(
   if (currentScope.automationTabId === tab.id) {
     currentScope.automationTabId =
       opener?.id ?? (adoptNeighborForAgent ? ((tabs[index] ?? tabs[index - 1])?.id ?? null) : null)
+    const adopted = automationTab()
+    if (adopted && adopted !== selected) noteTabSelected(adopted)
     applyAutomationTabPolicy()
   }
   if (transferBrowserFocus) currentScope.focusedBrowserTabId = currentScope.activeTabId
@@ -4321,7 +4427,11 @@ function closeTabFromUser(tabId: string): void {
   const closingLastTab = listTabs().length === 1
   closeTab(tabId)
   const active = activeTab()
-  if (closingLastTab || !active || !active.view.webContents.getURL()) {
+  if (
+    closingLastTab ||
+    !active ||
+    !(active.pendingRestoreUrl || active.view.webContents.getURL())
+  ) {
     focusRendererOmnibox('clear')
     return
   }
@@ -4491,7 +4601,7 @@ export function listTabs(): BrowserTabState[] {
       const contents = tab.view.webContents
       return {
         tabId: tab.id,
-        title: issue?.kind === 'load-error' ? '' : contents.getTitle(),
+        title: issue?.kind === 'load-error' ? '' : (tab.restoreTitle ?? contents.getTitle()),
         url: issue?.url || tab.pendingRestoreUrl || contents.getURL(),
         loading: issue ? false : contents.isLoadingMainFrame(),
         active: tab.id === currentScope.activeTabId,

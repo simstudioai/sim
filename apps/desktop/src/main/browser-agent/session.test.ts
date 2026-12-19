@@ -505,79 +505,49 @@ describe('browser-agent session', () => {
     )
   })
 
-  it('selects and starts the active restore before three bounded background loads', async () => {
+  it('loads only the selected saved tab and each other tab once it is selected', () => {
     const tabs = Array.from({ length: 7 }, (_, index) => ({
       url: `https://restore-${index}.example/`,
     }))
     const { persistence } = memoryBrowserPersistence({
-      'chat-restore-order': {
-        v: 1,
-        tabs,
-        activeIndex: 5,
-        downloads: [],
-      },
+      'chat-restore-lazy': { v: 1, tabs, activeIndex: 5, downloads: [] },
     })
     const createdContents: MockView['webContents'][] = []
-    const resolveLoads: Array<(() => void) | undefined> = []
     session = freshSession(
       win,
       {
         onTabCreated: (webContents) => {
           const contents = webContents as unknown as MockView['webContents']
-          const index = createdContents.push(contents) - 1
-          contents.loadURL.mockImplementation(
-            () =>
-              new Promise<void>((resolve) => {
-                resolveLoads[index] = resolve
-              })
-          )
+          createdContents.push(contents)
+          contents.loadURL.mockImplementation(() => new Promise<void>(() => {}))
         },
       },
       persistence
     )
 
-    session.withBrowserScope('chat-restore-order', () => session.restoreBrowserSession())
+    session.withBrowserScope('chat-restore-lazy', () => session.restoreBrowserSession())
 
     expect(
-      session.withBrowserScope('chat-restore-order', () => session.getTabsState())
+      session.withBrowserScope('chat-restore-lazy', () => session.getTabsState())
     ).toMatchObject({
       activeTabId: '6',
-      tabs: [
-        { tabId: '1' },
-        { tabId: '2' },
-        { tabId: '3' },
-        { tabId: '4' },
-        { tabId: '5' },
-        { tabId: '6', active: true },
-        { tabId: '7' },
-      ],
+      tabs: tabs.map(({ url }, index) => ({ tabId: String(index + 1), url })),
     })
-    expect(createdContents[5].loadURL).toHaveBeenCalledWith(tabs[5].url)
-    expect(createdContents[5].loadURL.mock.invocationCallOrder[0]).toBeLessThan(
-      createdContents[0].loadURL.mock.invocationCallOrder[0]
+    expect(createdContents.map((contents) => contents.loadURL.mock.calls)).toEqual(
+      tabs.map(({ url }, index) => (index === 5 ? [[url]] : []))
     )
-    expect(
-      createdContents.filter((contents) => contents.loadURL.mock.calls.length > 0)
-    ).toHaveLength(4)
-    expect(createdContents[3].loadURL).not.toHaveBeenCalled()
 
-    resolveLoads[0]?.()
-    await vi.waitFor(() => {
-      expect(createdContents[3].loadURL).toHaveBeenCalledWith(tabs[3].url)
-    })
+    session.withBrowserScope('chat-restore-lazy', () => session.switchTab('2'))
+    expect(createdContents[1].loadURL).toHaveBeenCalledWith(tabs[1].url)
+    expect(createdContents[2].loadURL).not.toHaveBeenCalled()
   })
 
-  it('preempts a background restore for a user-selected queued tab', async () => {
+  it('bounds concurrent restores and loads the latest selection first', async () => {
     const tabs = Array.from({ length: 7 }, (_, index) => ({
       url: `https://priority-${index}.example/`,
     }))
     const { persistence } = memoryBrowserPersistence({
-      'chat-restore-priority': {
-        v: 1,
-        tabs,
-        activeIndex: 0,
-        downloads: [],
-      },
+      'chat-restore-priority': { v: 1, tabs, activeIndex: 0, downloads: [] },
     })
     const createdContents: MockView['webContents'][] = []
     const resolveLoads: Array<(() => void) | undefined> = []
@@ -600,37 +570,27 @@ describe('browser-agent session', () => {
 
     session.withBrowserScope('chat-restore-priority', () => {
       session.restoreBrowserSession()
-      session.switchTab('7')
-      session.closeTab('5')
+      for (const tabId of ['2', '3', '4', '5', '6', '7']) session.switchTab(tabId)
     })
-    expect(createdContents[6].loadURL).toHaveBeenCalledWith(tabs[6].url)
     expect(
-      createdContents.slice(1, 4).some((contents) => contents.stop.mock.calls.length > 0)
-    ).toBe(true)
-    resolveLoads[1]?.()
+      createdContents.filter((contents) => contents.loadURL.mock.calls.length > 0)
+    ).toHaveLength(4)
     expect(createdContents[4].loadURL).not.toHaveBeenCalled()
 
-    resolveLoads[2]?.()
+    resolveLoads[0]?.()
     await vi.waitFor(() => {
-      expect(createdContents[5].loadURL).toHaveBeenCalledWith(tabs[5].url)
+      expect(createdContents[6].loadURL).toHaveBeenCalledWith(tabs[6].url)
     })
     expect(createdContents[4].loadURL).not.toHaveBeenCalled()
-
-    resolveLoads[3]?.()
-    await vi.waitFor(() => {
-      expect(createdContents[1].loadURL).toHaveBeenCalledTimes(2)
-    })
   })
 
   it('releases hung global restore slots so another task can make progress', async () => {
     vi.useFakeTimers()
     try {
-      const firstTabs = Array.from({ length: 6 }, (_, index) => ({
+      const firstTabs = Array.from({ length: 4 }, (_, index) => ({
         url: `https://hung-a-${index}.example/`,
       }))
-      const secondTabs = Array.from({ length: 2 }, (_, index) => ({
-        url: `https://waiting-b-${index}.example/`,
-      }))
+      const secondTabs = [{ url: 'https://waiting-b.example/' }]
       const { persistence } = memoryBrowserPersistence({
         'chat-hung-a': { v: 1, tabs: firstTabs, activeIndex: 0, downloads: [] },
         'chat-waiting-b': { v: 1, tabs: secondTabs, activeIndex: 0, downloads: [] },
@@ -648,21 +608,20 @@ describe('browser-agent session', () => {
         persistence
       )
 
-      session.withBrowserScope('chat-hung-a', () => session.restoreBrowserSession())
+      session.withBrowserScope('chat-hung-a', () => {
+        session.restoreBrowserSession()
+        for (const tabId of ['2', '3', '4']) session.switchTab(tabId)
+      })
       session.withBrowserScope('chat-waiting-b', () => session.restoreBrowserSession())
-      const waitingBackground = createdContents[7]
-      expect(waitingBackground.loadURL).not.toHaveBeenCalled()
+      const waiting = createdContents[4]
+      expect(waiting.loadURL).not.toHaveBeenCalled()
 
-      await vi.advanceTimersByTimeAsync(15_000)
+      await vi.advanceTimersByTimeAsync(20_000)
 
       expect(
-        createdContents.slice(1, 4).every((contents) => contents.stop.mock.calls.length > 0)
+        createdContents.slice(0, 4).every((contents) => contents.stop.mock.calls.length > 0)
       ).toBe(true)
-      expect(waitingBackground.loadURL).not.toHaveBeenCalled()
-
-      await vi.advanceTimersByTimeAsync(15_000)
-
-      expect(waitingBackground.loadURL).toHaveBeenCalledWith(secondTabs[1].url)
+      expect(waiting.loadURL).toHaveBeenCalledWith(secondTabs[0].url)
     } finally {
       vi.useRealTimers()
     }
@@ -694,8 +653,12 @@ describe('browser-agent session', () => {
       persistence
     )
 
-    session.withBrowserScope('chat-replace-restore', () => session.restoreBrowserSession())
+    session.withBrowserScope('chat-replace-restore', () => {
+      session.restoreBrowserSession()
+      for (const tabId of ['2', '3', '4', '6']) session.switchTab(tabId)
+    })
     const queued = createdContents[5]
+    expect(queued.loadURL).not.toHaveBeenCalled()
     const replacement = 'https://fresh.example/'
     session.withBrowserScope('chat-replace-restore', () => {
       session.prepareExplicitNavigation(queued as unknown as WebContents)
@@ -715,12 +678,7 @@ describe('browser-agent session', () => {
       url: `https://suspended-${index}.example/`,
     }))
     const { persistence } = memoryBrowserPersistence({
-      'chat-restore-suspended': {
-        v: 1,
-        tabs,
-        activeIndex: 0,
-        downloads: [],
-      },
+      'chat-restore-suspended': { v: 1, tabs, activeIndex: 0, downloads: [] },
     })
     const createdContents: MockView['webContents'][] = []
     const resolveLoads: Array<(() => void) | undefined> = []
@@ -741,7 +699,10 @@ describe('browser-agent session', () => {
       persistence
     )
 
-    session.withBrowserScope('chat-restore-suspended', () => session.restoreBrowserSession())
+    session.withBrowserScope('chat-restore-suspended', () => {
+      session.restoreBrowserSession()
+      for (const tabId of ['2', '3', '4', '5', '6']) session.switchTab(tabId)
+    })
     expect(
       createdContents.filter((contents) => contents.loadURL.mock.calls.length > 0)
     ).toHaveLength(4)
@@ -997,6 +958,26 @@ describe('browser-agent session', () => {
     expect(mockContents.forcefullyCrashRenderer).toHaveBeenCalled()
     gone?.({}, { reason: 'killed' })
     expect(mockContents.reload).toHaveBeenCalled()
+  })
+
+  it('reloads a crashed tab once it is selected, but not when the shown tab is selected again', () => {
+    const crashed = session.ensureTab()
+    session.addTab()
+    const crashedContents = (crashed.view as unknown as MockView).webContents
+    crashedContents.getURL.mockReturnValue('https://example.com/report')
+    const gone = crashedContents.on.mock.calls.find(
+      ([eventName]) => eventName === 'render-process-gone'
+    )?.[1] as ((event: unknown, details: { reason: string }) => void) | undefined
+
+    gone?.({}, { reason: 'oom' })
+    session.switchTab(crashed.id)
+    expect(crashedContents.reload).toHaveBeenCalledOnce()
+
+    session.switchTab(crashed.id)
+    expect(crashedContents.reload).toHaveBeenCalledOnce()
+    expect(session.pageIssueForContents(crashedContents as unknown as WebContents)).toMatchObject({
+      kind: 'crashed',
+    })
   })
 
   it('closes only the native browser tab targeted by the application menu accelerator', () => {

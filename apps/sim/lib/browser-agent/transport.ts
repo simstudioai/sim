@@ -630,11 +630,14 @@ export function reportBrowserPanelBounds(
   bridge()?.setPanelBounds(bounds, anchor, scopeId)
 }
 
-/** Captures the live page without hiding or resizing it. */
+/**
+ * Captures the live page without hiding or resizing it, as PNG bytes. A shell
+ * that predates byte snapshots returns a data URL instead.
+ */
 export function captureBrowserPanelSnapshot(
   scopeId = currentBrowserScopeId()
 ): Promise<BrowserPanelSnapshot | null> {
-  return bridge()?.capturePanelSnapshot(scopeId) ?? Promise.resolve(null)
+  return bridge()?.capturePanelSnapshot(scopeId, 'png') ?? Promise.resolve(null)
 }
 
 /** Whether the installed shell supports the strict pre-paint force-hide fallback. */

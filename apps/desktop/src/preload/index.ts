@@ -9,6 +9,7 @@ import type {
   BrowserPanelAnchor,
   BrowserPanelBounds,
   BrowserPanelSnapshot,
+  BrowserPanelSnapshotEncoding,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -326,8 +327,11 @@ const api: SimDesktopApi = {
     ): void => {
       ipcRenderer.send('browser-agent:set-panel-bounds', bounds, anchor ?? null, scopeId)
     },
-    capturePanelSnapshot: (scopeId: string): Promise<BrowserPanelSnapshot | null> =>
-      ipcRenderer.invoke('browser-agent:capture-panel-snapshot', scopeId),
+    capturePanelSnapshot: (
+      scopeId: string,
+      encoding?: BrowserPanelSnapshotEncoding
+    ): Promise<BrowserPanelSnapshot | null> =>
+      ipcRenderer.invoke('browser-agent:capture-panel-snapshot', scopeId, encoding),
     setPanelOccluded: (occluded: boolean, scopeId: string, force?: boolean): Promise<boolean> =>
       ipcRenderer.invoke('browser-agent:set-panel-occluded', occluded, scopeId, force ?? false),
     setPanelFocused: (focused: boolean, scopeId: string): void => {
