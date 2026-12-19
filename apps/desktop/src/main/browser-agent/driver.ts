@@ -755,6 +755,13 @@ function instrumentTab(contents: WebContents): void {
   driverCallbacks?.onSessionStatus(true, scopeId)
 }
 
+/** Whether `contents` is the tab the agent drives in `scopeId`'s browser. */
+function isAgentTab(scopeId: string, contents: WebContents): boolean {
+  return (
+    session.withBrowserScope(scopeId, () => session.automationTab())?.view.webContents === contents
+  )
+}
+
 export function initDriver(
   callbacks: DriverCallbacks,
   getMainWindow: () => BrowserWindow | null,
@@ -836,10 +843,11 @@ export function initDriver(
       if (!scopeId || !driverScopeStates.get(resolveDriverScopeId(scopeId))?.agentActing) {
         return false
       }
-      return (
-        session.withBrowserScope(scopeId, () => session.automationTab())?.view.webContents ===
-        contents
-      )
+      return isAgentTab(scopeId, contents)
+    },
+    agentDrives: (contents) => {
+      const scopeId = session.browserScopeIdForContents(contents)
+      return scopeId !== null && isAgentTab(scopeId, contents)
     },
     openPasswordSettings: () => {
       const scopeId = session.getActiveBrowserScopeId()

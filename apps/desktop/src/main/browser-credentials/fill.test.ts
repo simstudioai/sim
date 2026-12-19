@@ -133,7 +133,7 @@ function setup(
   promptHost?: FillCoordinatorDeps['promptHost']
 ) {
   const onAvailabilityChanged = vi.fn()
-  const agent = { acting: false }
+  const agent = { acting: false, drives: false }
   let active: Contents | null = contents
   let activeScope = SCOPE
   const contentsScopes = new WeakMap<object, string>()
@@ -147,6 +147,7 @@ function setup(
     pickerHost,
     promptHost,
     agentActing: () => agent.acting,
+    agentDrives: () => agent.drives,
   })
   return {
     agent,
@@ -336,6 +337,25 @@ describe('renderer credential chooser', () => {
     })
     await expect(context.coordinator.fillCredential('c1', SCOPE)).resolves.toBe(false)
     expect(context.contents.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides a password the user fills into the tab the agent drives from the agent', async () => {
+    const context = setup()
+    context.agent.drives = true
+    context.coordinator.noteFormState(context.contents as unknown as WebContents, loginFormState())
+    await context.coordinator.listFillOptions(SCOPE)
+
+    const result = context.coordinator.fillCredential('c1', SCOPE)
+    await settle()
+    const request = context.contents.send.mock.calls.at(-1)?.[1]
+    context.coordinator.noteFillResult(context.contents as unknown as WebContents, {
+      requestId: request.requestId,
+      status: 'filled',
+    })
+    await expect(result).resolves.toBe(true)
+    expect(request).toMatchObject({ password: 'hunter2', guard: true })
+    expect(request.agent).toBeUndefined()
+    expect(agentSecrets.redact('Your password: hunter2')).toBe('Your password: [redacted]')
   })
 
   it('refuses an id that was not in the matching option list', async () => {

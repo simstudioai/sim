@@ -37,6 +37,8 @@ export interface CredentialFillRequest {
   password?: string
   /** The agent asked; the page must post to its own origin and the password stays hidden. */
   agent?: true
+  /** The user filled a page the agent drives; the password stays hidden from the agent. */
+  guard?: true
 }
 
 export interface CredentialFillResult {

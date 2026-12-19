@@ -14,6 +14,8 @@ const MIN_FORM_LENGTH = 4
  * delimiters; in what the agent reads, as a word of its own.
  */
 const MIN_FREE_MATCH_LENGTH = 9
+/** Shorter passwords are refused in requests but not struck from reads, where they match ordinary words. */
+const MIN_READ_LENGTH = 4
 /** URLs decode at most this many times, which unwraps a double-encoded value. */
 const MAX_DECODES = 2
 /** How many popups deep a chain opened from a filled page is still watched. */
@@ -27,6 +29,8 @@ interface Matcher {
   whole: RegExp | null
   /** For a short password, the form only as a word of its own; null when matched anywhere. */
   word: RegExp | null
+  /** Whether reads are struck of it; requests are refused either way. */
+  read: boolean
 }
 
 interface Entry {
@@ -107,12 +111,14 @@ export class AgentSecrets {
         .filter((form) => form.length >= MIN_FORM_LENGTH || values.includes(form))
         .sort((left, right) => right.length - left.length)
         .map((form) => {
-          if (secret.length >= MIN_FREE_MATCH_LENGTH) return { form, whole: null, word: null }
+          const read = secret.length >= MIN_READ_LENGTH
+          if (secret.length >= MIN_FREE_MATCH_LENGTH) return { form, whole: null, word: null, read }
           const pattern = escapeRegExp(form)
           return {
             form,
             whole: new RegExp(`(^|["'=?&#])${pattern}(?=$|["'&#;])`, 'g'),
             word: new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'gu'),
+            read,
           }
         }),
       cuts: [...cuts],
@@ -183,6 +189,14 @@ export class AgentSecrets {
     return false
   }
 
+  /** Whether a read of `text` would strike a password: as its own word when the password is short. */
+  private readMatches(text: string): boolean {
+    for (const { form, word, read } of this.lists().matchers) {
+      if (read && text.includes(form) && (!word || text.search(word) !== -1)) return true
+    }
+    return false
+  }
+
   /** Whether `text`, or a URL it decodes to, holds a password the agent filled. */
   contains(text: string): boolean {
     if (!this.entries.size) return false
@@ -236,7 +250,9 @@ export class AgentSecrets {
       .split(/(\s+)/)
       .map((token) => (/[%+]/.test(token) ? this.strikeDecoded(token) : token))
       .join('')
-    return this.contains(struck) ? this.strikeDecoded(struck) : struck
+    const spans =
+      this.readMatches(struck) || decodings(struck).some((decoded) => this.readMatches(decoded))
+    return spans ? this.strikeDecoded(struck) : struck
   }
 
   /**
@@ -246,7 +262,7 @@ export class AgentSecrets {
   private strikeDecoded(token: string): string {
     let redacted = token
     for (let round = 0; round <= MAX_DECODES && /[%+]/.test(redacted); round++) {
-      const decoded = decodings(redacted).find((candidate) => this.matches(candidate))
+      const decoded = decodings(redacted).find((candidate) => this.readMatches(candidate))
       if (decoded === undefined) break
       redacted = this.strike(decoded)
     }
@@ -255,8 +271,8 @@ export class AgentSecrets {
 
   private strike(text: string): string {
     let redacted = text
-    for (const { form, word } of this.lists().matchers) {
-      if (!redacted.includes(form)) continue
+    for (const { form, word, read } of this.lists().matchers) {
+      if (!read || !redacted.includes(form)) continue
       redacted = word
         ? redacted.replace(word, '[redacted]')
         : redacted.split(form).join('[redacted]')
