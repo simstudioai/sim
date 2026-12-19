@@ -28,7 +28,6 @@
     "@types/react-dom": "^19",
     "esbuild": "0.28.2",
     "postcss": "^8.5.30",
-    "postcss-load-config": "6.0.1",
-    "typescript": "^7.1.2"
+    "postcss-load-config": "6.0.1"
   }
 }

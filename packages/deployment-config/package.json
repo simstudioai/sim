@@ -67,7 +67,6 @@
     "@sim/utils": "workspace:*"
   },
   "devDependencies": {
-    "@sim/tsconfig": "workspace:*",
-    "typescript": "^7.1.2"
+    "@sim/tsconfig": "workspace:*"
   }
 }

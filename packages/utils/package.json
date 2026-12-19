@@ -99,7 +99,6 @@
   "dependencies": {},
   "devDependencies": {
     "@sim/tsconfig": "workspace:*",
-    "typescript": "^7.1.2",
     "vitest": "^5.1.0"
   }
 }

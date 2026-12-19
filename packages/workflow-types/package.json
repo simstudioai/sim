@@ -31,7 +31,6 @@
   },
   "devDependencies": {
     "@sim/tsconfig": "workspace:*",
-    "@xyflow/react": "12.12.1",
-    "typescript": "^7.1.2"
+    "@xyflow/react": "12.12.1"
   }
 }
