@@ -42,7 +42,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Globe,
-  Link,
   MessageSquareText,
   RefreshCw,
   Search,
@@ -86,6 +85,7 @@ import {
   resolveDesktopAppearanceTheme,
 } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
+import { truncateSelectionTitle } from '@/lib/mothership/chat/selection-context'
 import { addMothershipContext } from '@/lib/mothership/events'
 import {
   BrowserContinueSignInMenuItems,
@@ -138,7 +138,7 @@ const suggestionRowId = (index: number) => `${SUGGESTIONS_LIST_ID}-${index}`
 /** A browser-imported icon stays local; otherwise the site's favicon. */
 function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   const [failedIcon, setFailedIcon] = useState<string | null>(null)
-  const fallback = <Link className='size-4 shrink-0 text-[var(--text-icon)]' />
+  const fallback = <Globe className='size-4 shrink-0 text-[var(--text-icon)]' />
   if (suggestion.icon) {
     if (failedIcon === suggestion.icon) return fallback
     const icon = suggestion.icon
@@ -160,13 +160,17 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   )
 }
 
-/** Converts a native page selection into the browser-tab mention shown in chat. */
-function browserSelectionContext({
+/**
+ * Converts a native page selection into the browser-tab mention shown in chat. A blank selection
+ * has nothing to quote, so it becomes nothing.
+ */
+export function browserSelectionContext({
   text,
   tabId,
   url,
   title,
-}: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> {
+}: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> | null {
+  if (!text.trim()) return null
   return {
     kind: 'browser_tab',
     tabId,
@@ -174,7 +178,8 @@ function browserSelectionContext({
     selection: {
       text,
       ...(url ? { url } : {}),
-      ...(title ? { title } : {}),
+      // Installed shells send the title uncapped; the chat's contract allows 512 characters.
+      ...(title ? { title: truncateSelectionTitle(title) } : {}),
     },
   }
 }
@@ -624,13 +629,10 @@ export function BrowserSession({
 
   useEffect(
     () =>
-      onBrowserAddToChat(
-        // A selection is never empty; a stray empty one would fail the chat's contract.
-        (payload) => {
-          if (payload.text.trim()) addMothershipContext(browserSelectionContext(payload))
-        },
-        scopeId
-      ),
+      onBrowserAddToChat((payload) => {
+        const context = browserSelectionContext(payload)
+        if (context) addMothershipContext(context)
+      }, scopeId),
     [scopeId]
   )
 
@@ -641,7 +643,7 @@ export function BrowserSession({
           addMothershipContext({
             kind: 'browser_tab',
             tabId,
-            label: title || 'Browser',
+            label: title ? truncateSelectionTitle(title) : 'Browser',
             ...(url ? { url } : {}),
           }),
         scopeId
@@ -1380,6 +1382,9 @@ export function BrowserSession({
               // Focus has to stay in the omnibox: the user is still typing, and
               // the list is driven by arrow keys rather than by tabbing into it.
               onOpenAutoFocus={(event) => event.preventDefault()}
+              // The omnibox backs out of Escape one step at a time itself; closing
+              // here first would blur it and skip those steps.
+              onEscapeKeyDown={(event) => event.preventDefault()}
               onInteractOutside={(event) => {
                 if (event.target === urlInputRef.current) event.preventDefault()
               }}
@@ -1406,7 +1411,8 @@ export function BrowserSession({
                     {suggestion.kind === 'search' ? (
                       <>
                         <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
-                        <span className='truncate'>{suggestion.query}</span>
+                        <OverflowText label={suggestion.query} className='min-w-0 flex-1' />
+                        <span className='shrink-0 text-[var(--text-muted)]'>Search Google</span>
                       </>
                     ) : suggestion.kind === 'tab' ? (
                       <>
@@ -1439,9 +1445,6 @@ export function BrowserSession({
               ))}
             </PopoverContent>
           </Popover>
-          {findOpen && (
-            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
-          )}
           {canAskAboutPage && (
             <Button
               type='button'
@@ -1547,6 +1550,12 @@ export function BrowserSession({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {/* Docked under the toolbar, like the notices, so the address keeps its width. */}
+        {findOpen && (
+          <div className='flex justify-end border-[var(--border)] border-t px-2.5 py-1.5'>
+            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
+          </div>
+        )}
         {themeNoticeVersion > 0 && (
           <BrowserThemeNotice key={themeNoticeVersion} scopeId={scopeId} />
         )}

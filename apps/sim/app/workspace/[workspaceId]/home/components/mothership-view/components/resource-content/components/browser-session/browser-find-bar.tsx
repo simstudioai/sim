@@ -85,7 +85,7 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
   )
 
   return (
-    <div className='w-[clamp(170px,33%,280px)] min-w-0 shrink'>
+    <div className='w-[min(100%,320px)]'>
       <ChipInput
         ref={inputRef}
         type='text'
