@@ -3,11 +3,17 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { fileDeleteContract } from '@/lib/api/contracts/storage-transfer'
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
+import {
+  authenticateOptionalInternalSession,
+  concealCrossTenantResourceError,
+} from '@/lib/api/server/routes'
 import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { deleteFile } from '@/lib/uploads/core/storage-service'
-import { deleteFileMetadata } from '@/lib/uploads/server/metadata'
+import { deleteFileMetadata, resolveStoredFileOwner } from '@/lib/uploads/server/metadata'
 import { extractStorageKey, tryInferContextFromKey } from '@/lib/uploads/utils/file'
+import { deleteWorkspaceFileByKeyOperation } from '@/lib/workspace-files/application/delete-workspace-file'
 import { verifyFileAccess, verifyKBFileWriteAccess } from '@/app/api/files/authorization'
 import {
   createFileErrorResponse,
@@ -69,6 +75,14 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         throw new InvalidRequestError(`Provided context "${context}" does not match the file key`)
       }
 
+      // A Files module file is deleted as the Files page deletes it: soft, audited, bytes kept.
+      if (
+        storageContext === 'workspace' &&
+        (await resolveStoredFileOwner(key)).context === 'workspace'
+      ) {
+        return await deleteWorkspaceFileByKey(request, key)
+      }
+
       // Deletes require write/admin on the owning workspace; KB deletes are binding-only with no read fallback.
       const hasAccess =
         storageContext === 'knowledge-base'
@@ -112,6 +126,28 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     return createFileErrorResponse(error instanceof Error ? error : new Error('Invalid request'))
   }
 })
+
+async function deleteWorkspaceFileByKey(request: NextRequest, key: string): Promise<NextResponse> {
+  const principal = await authenticateOptionalInternalSession()
+  if (!principal) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  try {
+    await deleteWorkspaceFileByKeyOperation.execute({ principal, input: { key }, request })
+  } catch (error) {
+    const orchestrationError = asOrchestrationError(
+      concealCrossTenantResourceError(error, 'File not found')
+    )
+    if (!orchestrationError) throw error
+    if (orchestrationError.code === 'not_found') {
+      throw new FileNotFoundError(`File not found: ${key}`)
+    }
+    return createFileErrorResponse(
+      orchestrationError,
+      statusForOrchestrationError(orchestrationError.code)
+    )
+  }
+  logger.info('Workspace file deleted by storage key', { key })
+  return createSuccessResponse({ success: true, message: 'File deleted successfully' })
+}
 
 /**
  * Extract storage key from file path

@@ -16,7 +16,13 @@ import {
 } from '@sim/testing/mocks/uploads-metadata.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const { mockDeleteByKey } = vi.hoisted(() => ({ mockDeleteByKey: vi.fn() }))
+
 vi.mock('@sim/utils/id', () => idMock)
+
+vi.mock('@/lib/workspace-files/application/delete-workspace-file', () => ({
+  deleteWorkspaceFileByKeyOperation: { execute: mockDeleteByKey },
+}))
 
 vi.mock('@/app/api/files/authorization', () => filesAuthorizationMock)
 
@@ -33,6 +39,7 @@ vi.mock('fs/promises', () => ({
 }))
 
 import { createMockRequest, createRouteContext } from '@sim/testing'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { POST } from '@/app/api/files/delete/route'
 
 idMockFns.mockGenerateId.mockReturnValue('test-uuid')
@@ -81,5 +88,72 @@ describe('File Delete API Route', () => {
     expect(response.status).toBe(404)
     expect(filesAuthorizationMockFns.mockVerifyFileAccess).not.toHaveBeenCalled()
     expect(storageServiceMockFns.mockDeleteFile).not.toHaveBeenCalled()
+  })
+
+  describe('a workspace file named by its storage key', () => {
+    const key = 'workspace/ws-1/1234-report.pdf'
+    const remove = () =>
+      POST(
+        createMockRequest('POST', { filePath: `/api/files/serve/s3/${key}` }),
+        createRouteContext({})
+      )
+
+    beforeEach(() => {
+      authMockFns.mockGetSession.mockResolvedValue({
+        user: { id: 'test-user-id' },
+        session: { id: 'session-1' },
+      })
+      mockDeleteByKey.mockReset()
+    })
+
+    it('moves a Files module file to Recently Deleted with its bytes kept', async () => {
+      uploadsMetadataMockFns.mockResolveStoredFileOwner.mockResolvedValueOnce({
+        context: 'workspace',
+        workspaceId: 'ws-1',
+      })
+      mockDeleteByKey.mockResolvedValueOnce({ id: 'file-1', workspaceId: 'ws-1', deleted: true })
+
+      const response = await remove()
+
+      expect(response.status).toBe(200)
+      expect(mockDeleteByKey.mock.calls[0][0]).toMatchObject({
+        principal: { kind: 'session', userId: 'test-user-id' },
+        input: { key },
+      })
+      expect(storageServiceMockFns.mockDeleteFile).not.toHaveBeenCalled()
+      expect(uploadsMetadataMockFns.mockDeleteFileMetadata).not.toHaveBeenCalled()
+    })
+
+    it('deletes nothing when the file delete use case refuses the caller', async () => {
+      uploadsMetadataMockFns.mockResolveStoredFileOwner.mockResolvedValueOnce({
+        context: 'workspace',
+        workspaceId: 'ws-1',
+      })
+      mockDeleteByKey.mockRejectedValueOnce(
+        new OrchestrationError('forbidden', 'Files are turned off for this workspace')
+      )
+
+      const response = await remove()
+
+      expect(response.status).toBe(403)
+      expect(storageServiceMockFns.mockDeleteFile).not.toHaveBeenCalled()
+      expect(uploadsMetadataMockFns.mockDeleteFileMetadata).not.toHaveBeenCalled()
+    })
+
+    it('still deletes a chat attachment stored under a workspace key', async () => {
+      uploadsMetadataMockFns.mockResolveStoredFileOwner.mockResolvedValueOnce({
+        context: 'mothership',
+        workspaceId: 'ws-1',
+      })
+
+      const response = await remove()
+
+      expect(response.status).toBe(200)
+      expect(mockDeleteByKey).not.toHaveBeenCalled()
+      expect(storageServiceMockFns.mockDeleteFile).toHaveBeenCalledWith({
+        key,
+        context: 'workspace',
+      })
+    })
   })
 })

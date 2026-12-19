@@ -372,9 +372,6 @@
   "apps/sim/app/api/webhooks/quickbooks/[appKey]/route.test.ts": {
     "TS2322": 1
   },
-  "apps/sim/app/api/webhooks/route.test.ts": {
-    "TS2554": 15
-  },
   "apps/sim/app/api/webhooks/slack/route.test.ts": {
     "TS2554": 1
   },
