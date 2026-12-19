@@ -63,7 +63,9 @@ async function seedLedger() {
     RETURNING 1)
     SELECT pg_current_xact_id()::text AS seeded FROM inserted LIMIT 1`)
   await awaitSnapshotsAfter(seeded)
-  await db.execute(sql`VACUUM ANALYZE ${usageLog}`)
+  // A plain VACUUM skips marking a page another process has pinned at that moment (the background
+  // writer flushing the seed, say); FREEZE must freeze every row, so it waits for each page instead.
+  await db.execute(sql`VACUUM (FREEZE, ANALYZE) ${usageLog}`)
   const [pages] = await db.execute<{ relpages: number; relallvisible: number }>(sql`
     SELECT relpages, relallvisible FROM pg_class WHERE oid = ${getTableName(usageLog)}::regclass`)
   expect(pages.relallvisible, 'VACUUM left usage_log pages not all-visible').toBe(pages.relpages)
