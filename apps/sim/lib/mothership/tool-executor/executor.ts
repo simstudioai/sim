@@ -5,6 +5,7 @@ import { openResourceInputSchema } from '@/lib/api/contracts/mothership-resource
 import { observeContentDelivery } from '@/lib/core/application'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { isNonIntegrationTool } from '@/lib/integrations/tool-catalog'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASSISTANT_TOOLS, isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
@@ -251,6 +252,12 @@ async function executeGatedTool(
       hasHandler(toolId) &&
       (!isKnownTool(toolId) || isSimExecuted(toolId) || usesHeadlessClientFallback)
     if (!canUseRegisteredHandler) {
+      if (isNonIntegrationTool(toolId)) {
+        return {
+          success: false,
+          error: `${toolId} is not an integration tool. Use the dedicated Chat tool for this instead.`,
+        }
+      }
       const appParams = buildAppToolParams(params, context)
       const options = {
         ...(context.resolvedSecretTraceRegistry
