@@ -809,6 +809,11 @@ func containingWindow(_ element: AXUIElement) -> AXUIElement? {
     }
     return nil
 }
+/// A custom action's raw name ("Name:Move Up\nTarget:0x0\nSelector:(null)") is listed and requested by its title.
+func actionName(_ raw: String) -> String {
+    guard raw.hasPrefix("Name:") else { return raw }
+    return String(raw.dropFirst(5).prefix { $0 != "\n" })
+}
 func axActions(_ element: AXUIElement) -> [String] {
     var names: CFArray?
     return AXUIElementCopyActionNames(element, &names) == .success ? names as? [String] ?? [] : []
@@ -1080,7 +1085,10 @@ final class Snapshot {
             if role == kAXMenuItemRole, let mark = values[kAXMenuItemMarkCharAttribute] as? String, !mark.isEmpty, !["-", "\u{2013}", "\u{2212}"].contains(mark) { node["checked"] = true }
             if let rect = axRect(position: values[kAXPositionAttribute], size: values[kAXSizeAttribute]) { node.merge(rectJSON(rect)) { _, new in new } }
             var actions: CFArray?
-            if AXUIElementCopyActionNames(element, &actions) == .success { node["actions"] = Array((actions as? [String] ?? []).prefix(128)).map { bounded($0, 128) } }
+            if AXUIElementCopyActionNames(element, &actions) == .success {
+                var seen = Set<String>()
+                node["actions"] = (actions as? [String] ?? []).map(actionName).filter { seen.insert($0).inserted }.prefix(128).map { bounded($0, 128) }
+            }
             nodes.append(node)
             if role == kAXWindowRole, let preferredWindow, !CFEqual(element, preferredWindow) { continue }
             if !isSecure, entry.depth < 64 {
@@ -1634,10 +1642,10 @@ final class Driver {
         case "perform_action":
             let element = try snapshot.element(p.elementId); let action = try required(p.accessibilityAction, "accessibilityAction")
             var names: CFArray?; try axCheck(AXUIElementCopyActionNames(element, &names))
-            guard (names as? [String] ?? []).contains(action) else { throw ComputerError("unsupported_action", "Action was not advertised by the selected element.") }
+            guard let advertised = (names as? [String] ?? []).first(where: { $0 == action || actionName($0) == action }) else { throw ComputerError("unsupported_action", "Action was not advertised by the selected element.") }
             // Actions that open UI (a sheet, a menu) hold the reply like a press; others fail as uncertain on timeout.
             let opensUI = [kAXPressAction, kAXPickAction, kAXShowMenuAction].contains(action)
-            try performAXAction(element, action, press: opensUI)
+            try performAXAction(element, advertised, press: opensUI)
             if action == kAXPressAction || action == kAXPickAction { try await completeMenuPress(element, pid: pid) }
         case "set_value":
             let element = try snapshot.element(p.elementId); let value = try required(p.value, "value")
@@ -1826,9 +1834,21 @@ final class Driver {
             }
         default: throw ComputerError("unknown_method", "Unknown method.")
         }
-        // Give the app a moment to render the result so the follow-up observation shows it.
-        try await Task.sleep(for: .milliseconds(200))
+        try await settle(pid: pid)
         return ["kind": "action", "action": request.method, "bundleId": bundle, "dispatched": true, "verified": verified]
+    }
+}
+/// Gives the app a moment to render input, then waits while its window structure is still changing
+/// (a sheet or menu animating in), so the follow-up observation shows the result: 100 ms to 400 ms.
+func settle(pid: pid_t) async throws {
+    try await Task.sleep(for: .milliseconds(60))
+    var last = uiStructure(pid: pid)
+    for _ in 0..<8 {
+        try await Task.sleep(for: .milliseconds(40))
+        try checkCancellation()
+        let current = uiStructure(pid: pid)
+        if current == last { return }
+        last = current
     }
 }
 /// The app's window structure by identity: its on-screen windows (sheets, menus and popovers are
