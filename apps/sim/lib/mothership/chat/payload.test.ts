@@ -956,6 +956,7 @@ describe('desktop request capabilities', () => {
       computerUseAppCommands: false,
       localFiles: true,
       browser: false,
+      waitForUser: false,
       terminal: false,
       terminals: [],
       browserSessions: [],

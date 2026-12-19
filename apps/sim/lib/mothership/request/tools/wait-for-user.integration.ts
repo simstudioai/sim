@@ -80,8 +80,13 @@ describe('waiting for the user', () => {
       session: { id: generateId(), userId },
     })
     // The chat reports through the production confirm route.
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
-      confirmPOST(new NextRequest(new URL(String(input), APP_ORIGIN), init), {})
+    vi.stubGlobal(
+      'fetch',
+      (input: RequestInfo | URL, { method, headers, body }: RequestInit = {}) =>
+        confirmPOST(
+          new NextRequest(new URL(String(input), APP_ORIGIN), { method, headers, body }),
+          {}
+        )
     )
   })
 
