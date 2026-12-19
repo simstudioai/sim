@@ -13,14 +13,16 @@ const webhooksByBlockQuerySchema = z.object({
 
 const webhookProviderConfigSchema = z.record(z.string(), z.unknown())
 
-const webhookDataSchema = z
-  .object({
-    id: z.string(),
-    path: z.string().optional(),
-    providerConfig: webhookProviderConfigSchema.optional(),
-    isActive: z.boolean().optional(),
-  })
-  .passthrough()
+const webhookDataSchema = z.object({
+  id: z.string(),
+  blockId: z.string().nullable().optional(),
+  provider: z.string().nullable().optional(),
+  /** Absent for shared-app providers (native Slack, TikTok), which route by `routingKey`. */
+  path: z.string().optional(),
+  /** The trigger's settings. Its keys, tokens and signing secrets are never returned. */
+  providerConfig: webhookProviderConfigSchema.optional(),
+  isActive: z.boolean().optional(),
+})
 
 export type WebhookData = z.output<typeof webhookDataSchema>
 

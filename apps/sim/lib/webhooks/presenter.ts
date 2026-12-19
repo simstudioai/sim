@@ -1,0 +1,61 @@
+import type { webhook } from '@sim/db/schema'
+import { toRecord } from '@sim/utils/object'
+import { SYSTEM_SUBBLOCK_IDS } from '@sim/workflow-types/blocks'
+import type { WebhookData } from '@/lib/api/contracts/webhooks'
+import { getAllTriggers, getTrigger, isTriggerValid } from '@/triggers'
+import type { TriggerConfig } from '@/triggers/types'
+
+type WebhookRow = typeof webhook.$inferSelect
+
+/** Names every field the contract declares, so one added there and not presented fails to compile. */
+type PresentedWebhook = { [Field in keyof Required<WebhookData>]: WebhookData[Field] }
+
+/**
+ * Config keys a response carries although no trigger field declares them: the trigger and account
+ * the webhook runs as, and settings older editors saved that deliveries still apply (a generic
+ * webhook's IP allowlist, a Google Forms trigger's form id). The editor copies the answer into the
+ * draft the next deploy builds on, so a setting left out here would be dropped.
+ */
+const UNDECLARED_CONFIG_KEYS = ['triggerId', 'credentialId', 'allowedIps', 'formId']
+
+/** The webhook's trigger, or all of its provider's when it names none that Sim has. */
+function webhookTriggers(triggerId: unknown, provider: string | null): TriggerConfig[] {
+  return typeof triggerId === 'string' && isTriggerValid(triggerId)
+    ? [getTrigger(triggerId)]
+    : getAllTriggers().filter((trigger) => trigger.provider === provider)
+}
+
+/**
+ * The part of a stored config a response may carry: the trigger's own fields, except its `password`
+ * fields and its UI fields (a setup script can hold a secret), but with the key a provider-wide
+ * webhook URL is built from. A key no field declares, such as a secret or a cursor a provider
+ * handler writes, stays on the server.
+ */
+function presentProviderConfig({ provider, providerConfig }: WebhookRow): Record<string, unknown> {
+  const config = toRecord(providerConfig)
+  const keys = new Set(UNDECLARED_CONFIG_KEYS)
+  for (const { subBlocks } of webhookTriggers(config.triggerId, provider)) {
+    for (const { id, password, providerWebhookUrl } of subBlocks) {
+      if (!password && !SYSTEM_SUBBLOCK_IDS.includes(id)) keys.add(id)
+      if (providerWebhookUrl) keys.add(providerWebhookUrl.routingKeySubBlockId)
+    }
+  }
+  return Object.fromEntries(Object.entries(config).filter(([key]) => keys.has(key)))
+}
+
+/** The webhook every response carries, whatever the caller's role. */
+export function presentWebhook(row: WebhookRow): PresentedWebhook {
+  return {
+    id: row.id,
+    blockId: row.blockId,
+    provider: row.provider,
+    path: row.path ?? undefined,
+    providerConfig: presentProviderConfig(row),
+    isActive: row.isActive,
+  }
+}
+
+/** One entry of a webhook read: the webhook and the workflow it belongs to. */
+export function presentWebhookWithWorkflow<W>(item: { webhook: WebhookRow; workflow: W }) {
+  return { webhook: presentWebhook(item.webhook), workflow: item.workflow }
+}
