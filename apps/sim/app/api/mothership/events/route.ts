@@ -19,12 +19,26 @@ import { isChatEnabled } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { createSSEStream, createWorkspaceSSE } from '@/lib/events/sse-endpoint'
-import { chatPubSub } from '@/lib/mothership/chat-status'
+import { chatPubSub, type ChatStatusEvent } from '@/lib/mothership/chat-status'
 import { authorizeOrganizationChatEvents } from '@/lib/mothership/chat/organization-chats'
 
 export const dynamic = 'force-dynamic'
 
 const logger = createLogger('MothershipEvents')
+
+/** One status change as `viewerUserId` may see it, the same on every stream. */
+function taskStatusPayload(event: ChatStatusEvent, viewerUserId: string) {
+  return {
+    chatId: event.chatId,
+    type: event.type,
+    ...(event.streamId ? { streamId: event.streamId } : {}),
+    // Only the chat's owner can answer its wait, so only they learn which call waits.
+    ...(event.toolCallId && event.userId === viewerUserId ? { toolCallId: event.toolCallId } : {}),
+    // Whether the chat is the viewer's own, never whose it is; absent when unknown.
+    ...(event.userId ? { ownChat: event.userId === viewerUserId } : {}),
+    timestamp: Date.now(),
+  }
+}
 
 const mothershipEventsHandler = createWorkspaceSSE({
   label: 'mothership-events',
@@ -33,18 +47,7 @@ const mothershipEventsHandler = createWorkspaceSSE({
       subscribe: (workspaceId, send, viewerUserId) => {
         return chatPubSub.onStatusChanged((event) => {
           if (event.workspaceId !== workspaceId) return
-          send('task_status', {
-            chatId: event.chatId,
-            type: event.type,
-            ...(event.streamId ? { streamId: event.streamId } : {}),
-            // Only the chat's owner can answer its wait, so only they learn which call waits.
-            ...(event.toolCallId && event.userId === viewerUserId
-              ? { toolCallId: event.toolCallId }
-              : {}),
-            // Whether the chat is the viewer's own, never whose it is; absent when unknown.
-            ...(event.userId ? { ownChat: event.userId === viewerUserId } : {}),
-            timestamp: Date.now(),
-          })
+          send('task_status', taskStatusPayload(event, viewerUserId))
         })
       },
       ready: () => chatPubSub.ready(),
@@ -79,13 +82,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
             chatPubSub.onStatusChanged((event) => {
               if (event.organizationId !== organizationId || event.userId !== principal.userId)
                 return
-              send('task_status', {
-                chatId: event.chatId,
-                type: event.type,
-                ...(event.streamId ? { streamId: event.streamId } : {}),
-                ...(event.toolCallId ? { toolCallId: event.toolCallId } : {}),
-                timestamp: Date.now(),
-              })
+              send('task_status', taskStatusPayload(event, principal.userId))
             }),
           ready: () => chatPubSub.ready(),
         },

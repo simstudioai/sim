@@ -73,6 +73,7 @@ import {
   focusPageForUser,
   getBrowserDownloadsState,
   notePageKeyFromPage,
+  notePageToChatSubscriber,
   peekTabsState,
   reorderTab,
   setBrowserAppTheme,
@@ -1628,6 +1629,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           deps.browserPanel.setFocused(sender as WebContents, focused, scope)
         }
       },
+    },
+    'browser-agent:add-page-to-chat-subscribed': {
+      kind: 'send',
+      gate: 'app-origin',
+      deviationReason:
+        'the renderer announces itself once, possibly before the browser is turned on; recording it does nothing until a browser page asks',
+      passSender: true,
+      handler: (sender) => notePageToChatSubscriber(sender as WebContents),
     },
     'browser-agent:set-theme': {
       kind: 'send',

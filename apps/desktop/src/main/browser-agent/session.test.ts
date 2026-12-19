@@ -1936,6 +1936,23 @@ describe('browser-agent session', () => {
     beforeEach(() => {
       panel.setPanelBounds({ x: 100, y: 50, width: 800, height: 600 })
       vi.mocked(win.webContents.send).mockClear()
+      session.notePageToChatSubscriber(win.webContents)
+    })
+
+    it('leaves an app that does not listen for whole pages alone, window and all', async () => {
+      const contents = pageWithSelection(Promise.resolve(''))
+      // The app reloaded into a version that never says it listens.
+      const listeners: ReadonlyArray<readonly unknown[]> = vi.mocked(win.webContents.on).mock.calls
+      const navigated = listeners.find(
+        ([eventName]) => eventName === 'did-navigate'
+      )?.[1] as () => void
+      navigated()
+      vi.mocked(win.webContents.focus).mockClear()
+
+      await session.addPageToChat(contents as unknown as WebContents)
+
+      expect(chatSends()).toHaveLength(0)
+      expect(win.webContents.focus).not.toHaveBeenCalled()
     })
 
     it('sends a page with nothing selected on its own channel, never as an empty selection', async () => {
@@ -3027,6 +3044,19 @@ describe('first-party browser sessions', () => {
     expect(session.pageIssueForContents(original)).toBeUndefined()
     expect(routeAgentNavigation(original, `${origin}/home`)).toBe(false)
     expect(session.navigationTarget(original)).toBe(original)
+  })
+
+  it('keeps a muted blank tab muted when it moves into the app session', () => {
+    const session = initialize()
+    const tab = session.addAutomationTab()
+    const original = tab.view.webContents
+    vi.mocked(original.getURL).mockReturnValue('about:blank')
+    session.setTabAudioMuted(tab.id, true)
+
+    const destination = session.tabForNavigation(original, `${origin}/home`)
+
+    expect(destination).not.toBe(original)
+    expect(destination.setAudioMuted).toHaveBeenCalledWith(true)
   })
 
   it('does not replay cross-session form submissions as GET requests', () => {

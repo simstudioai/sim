@@ -224,8 +224,23 @@ function guardAgentFill(field: HTMLInputElement, secret: string): AgentFill {
   return fill
 }
 
+/** The attributes that can show a password, unmask its field, or reveal a field holding a copy. */
+const GUARDED_ATTRIBUTES = [
+  'type',
+  'style',
+  'class',
+  'hidden',
+  'placeholder',
+  'value',
+  'autocomplete',
+]
+
 function observeForCopies(root: Node): void {
-  agentGuard?.observe(root, { childList: true, subtree: true, attributes: true })
+  agentGuard?.observe(root, {
+    childList: true,
+    subtree: true,
+    attributeFilter: GUARDED_ATTRIBUTES,
+  })
 }
 
 /**
@@ -294,18 +309,18 @@ function textFieldsOf(node: ParentNode): TextField[] {
 function sweepChanges(records: MutationRecord[]): void {
   if (!guarding()) return
   const touched = new Set<TextField>()
+  // One walk over what was added finds its fields and its open shadow roots, whose fields are
+  // out of reach of the walk and of `querySelectorAll` on the host's ancestors.
   const visit = (node: Node) => {
-    if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) touched.add(node)
     if (!(node instanceof Element || node instanceof ShadowRoot)) return
-    for (const field of textFieldsOf(node)) touched.add(field)
-    // Open shadow roots anywhere in what was added: a field inside one is out of reach of
-    // `querySelectorAll` on its host's ancestors.
-    const hosts = node instanceof Element && node.shadowRoot ? [node] : []
-    for (const element of node.querySelectorAll('*')) if (element.shadowRoot) hosts.push(element)
-    for (const host of hosts) {
-      if (!host.shadowRoot) continue
-      observeForCopies(host.shadowRoot)
-      visit(host.shadowRoot)
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT)
+    for (let current: Node | null = node; current; current = walker.nextNode()) {
+      if (current instanceof HTMLInputElement || current instanceof HTMLTextAreaElement)
+        touched.add(current)
+      if (current instanceof Element && current.shadowRoot) {
+        observeForCopies(current.shadowRoot)
+        visit(current.shadowRoot)
+      }
     }
   }
   for (const record of records) {
@@ -544,11 +559,10 @@ document.addEventListener(
   true
 )
 // A page can copy a password into a field without changing its structure; look after every
-// click, keystroke and change, once the page's own handlers have run.
-// The deferred look runs once per task, however many of these events the task saw.
+// click, keystroke and change, once the page's own handlers and the work they queued have run.
+// Armed where no page can stop the event, and run once per task however many events it saw.
 let sweepQueued = false
 for (const type of ['click', 'input', 'change', 'keyup', 'focusout', 'submit']) {
-  window.addEventListener(type, () => sweepAgentFill(), false)
   document.addEventListener(
     type,
     () => {

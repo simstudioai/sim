@@ -15,10 +15,27 @@ vi.mock('@/main/browser-agent/file-transfer', () => ({
   discardStagedUploads: vi.fn(async () => {}),
 }))
 
+/** What the driver hands the saved-password coordinator, so a test can ask it what it answers. */
+const { fillDeps } = vi.hoisted(() => ({
+  fillDeps: { current: null as { agentActing?: (contents: WebContents) => boolean } | null },
+}))
+vi.mock('@/main/browser-credentials', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/main/browser-credentials')>()
+  return {
+    ...actual,
+    initFillCoordinator: (deps: Parameters<typeof actual.initFillCoordinator>[0]) => {
+      fillDeps.current = deps
+      return actual.initFillCoordinator(deps)
+    },
+  }
+})
+
 import { BrowserWindow, type nativeImage } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
 import * as driverModule from '@/main/browser-agent/driver'
 import * as session from '@/main/browser-agent/session'
+import { fillCoordinator } from '@/main/browser-credentials'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 
 type DriverModule = typeof import('@/main/browser-agent/driver')
@@ -808,6 +825,7 @@ describe('executeTool', () => {
     )
 
     vi.mocked(win.webContents.send).mockClear()
+    session.notePageToChatSubscriber(win.webContents as unknown as WebContents)
     await driver.handlePanelAction('chat-test', { action: 'ask-about-page' })
     expect(win.webContents.send).toHaveBeenCalledWith(
       'browser-agent:add-page-to-chat',
@@ -867,6 +885,34 @@ describe('executeTool', () => {
       ok: false,
       error: expect.stringContaining('did not finish loading'),
     })
+
+    wait.mockRestore()
+  })
+
+  it('has the next action find the tab it falls back to loaded once it closes its own', async () => {
+    await driver.executeTool('chat-test', 'browser_open_tab', {})
+    const neighbour = session.requireAutomationTab()
+    await driver.executeTool('chat-test', 'browser_open_tab', {})
+    const closing = session.requireAutomationTab()
+    let finishRestore: (loaded: boolean) => void = () => {}
+    const wait = vi.spyOn(session, 'waitForPendingTabRestore').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishRestore = resolve
+        })
+    )
+    let settled = false
+    const closed = driver
+      .executeTool('chat-test', 'browser_close_tab', { tabId: closing.id })
+      .then((result) => {
+        settled = true
+        return result
+      })
+
+    await vi.waitFor(() => expect(wait).toHaveBeenCalledWith(neighbour))
+    expect(settled).toBe(false)
+    finishRestore(true)
+    await expect(closed).resolves.toEqual({ ok: true, result: { closed: closing.id } })
 
     wait.mockRestore()
   })
@@ -1755,6 +1801,67 @@ describe('credential protection', () => {
 
   /** What the page reports for an ordinary click target before native dispatch. */
   const CLICK_TARGET = { dispatched: false, x: 24, y: 48, element: 'Test' }
+
+  /** A top document with no frames in it, as a page read walks it. */
+  function withoutFrames(contents: Awaited<ReturnType<typeof openPage>>): void {
+    Object.defineProperty(contents, 'mainFrame', {
+      configurable: true,
+      value: { frames: [], framesInSubtree: [] },
+    })
+  }
+
+  it('keeps the saved-password list for the user except in the tab an action is driving', async () => {
+    const driven = await openPage()
+    withoutFrames(driven)
+    const other = session.withBrowserScope('chat-test', () =>
+      session.addTab('https://other.example/')
+    ).view.webContents
+    const agentActing = fillDeps.current?.agentActing
+    const coordinator = fillCoordinator()
+    if (!agentActing || !coordinator) throw new Error('The driver set up no saved-password list')
+    const dismissPickerIn = vi.spyOn(coordinator, 'dismissPickerIn')
+    const seen: Array<{ tool: string; driven: boolean; other: boolean }> = []
+    let tool = 'browser_click'
+    const page = vi.mocked(driven.executeJavaScript).getMockImplementation()
+    // The user's new tab moved the agent's ids out of date; it looks again first.
+    await driver.executeTool('chat-test', 'browser_snapshot', {})
+    vi.mocked(driven.executeJavaScript).mockImplementation((expression: string) => {
+      seen.push({ tool, driven: agentActing(driven), other: agentActing(other) })
+      if (isPageCall(expression, 'clickElement')) return Promise.resolve(CLICK_TARGET)
+      if (isPageCall(expression, 'readPageText')) return Promise.resolve({ text: 'Welcome' })
+      return page ? page(expression) : Promise.resolve(undefined)
+    })
+
+    await driver.executeTool('chat-test', 'browser_click', { elementId: 0 }, 'call-click')
+    tool = 'browser_read_text'
+    await driver.executeTool('chat-test', 'browser_read_text', {}, 'call-read')
+
+    // Its keys never drive the list in the page it acts on; the user's other tabs keep theirs.
+    expect(seen).toContainEqual({ tool: 'browser_click', driven: true, other: false })
+    expect(seen).not.toContainEqual(expect.objectContaining({ other: true }))
+    // Reading the page leaves it to the user.
+    expect(seen).toContainEqual({ tool: 'browser_read_text', driven: false, other: false })
+    expect(seen).not.toContainEqual({ tool: 'browser_read_text', driven: true, other: false })
+    // A list the user left open is closed before the action can press Enter into it.
+    expect(dismissPickerIn).toHaveBeenCalledWith(driven)
+    expect(agentActing(driven)).toBe(false)
+  })
+
+  it('never shows the agent part of a password a page read cut through', async () => {
+    const contents = await openPage()
+    withoutFrames(contents)
+    agentSecrets.remember('hunter22', contents, 'https://example.com')
+    try {
+      respondWith(contents, { readPageText: { text: `${'a'.repeat(19_993)} hunter22 and more` } })
+
+      const read = await driver.executeTool('chat-test', 'browser_read_text', {})
+
+      expect(read).toMatchObject({ ok: true, result: { truncated: true } })
+      expect(JSON.stringify(read)).not.toContain('hunte')
+    } finally {
+      agentSecrets.clear()
+    }
+  })
 
   function cdpCalls(contents: Awaited<ReturnType<typeof openPage>>, method: string): unknown[][] {
     return vi

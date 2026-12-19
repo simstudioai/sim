@@ -5,7 +5,6 @@ import { cn } from '@sim/emcn'
 import { CircleAlert, Globe, Loader, Volume2, VolumeX } from '@sim/emcn/icons'
 import { ThinkingLoader } from '@/components/ui'
 import { browserTabHostname, shouldShowBrowserTabSpinner } from '@/lib/browser-agent/tab-label'
-import { sendBrowserPanelAction } from '@/lib/browser-agent/transport'
 import { faviconSrc } from '@/lib/favicon/url'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
 
@@ -23,7 +22,7 @@ interface BrowserTabIconProps {
  * While the agent is working in this tab the favicon gives way to the
  * thinking loader, so the strip shows where the agent is without pulling the
  * user's selection there. A page playing sound, or one the user muted, shows a
- * speaker instead; clicking it toggles mute without selecting the tab.
+ * speaker instead, as a marker only: the toolbar menu's Mute Tab is the control.
  */
 export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProps) {
   const tab = useBrowserSessionStore((state) =>
@@ -58,16 +57,11 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
         <ThinkingLoader size={14} startVariant='corners' />
       ) : tab?.issue ? (
         <CircleAlert className='size-[12px] text-[var(--text-icon)]' />
-      ) : scopeId && (tab?.audible || tab?.muted) ? (
+      ) : tab?.audible || tab?.muted ? (
         <span
-          role='img'
-          aria-label={tab.muted ? 'Unmute tab' : 'Mute tab'}
-          title={tab.muted ? 'Unmute tab' : 'Mute tab'}
-          className='flex size-full items-center justify-center text-[var(--text-icon)] transition-colors hover:text-[var(--text-primary)]'
-          onClick={(event) => {
-            event.stopPropagation()
-            sendBrowserPanelAction('set-audio-muted', { tabId, muted: !tab.muted }, scopeId)
-          }}
+          aria-hidden
+          title={tab.muted ? 'Muted' : 'Playing audio'}
+          className='flex size-full items-center justify-center text-[var(--text-icon)]'
         >
           {tab.muted ? <VolumeX className='size-[14px]' /> : <Volume2 className='size-[14px]' />}
         </span>
