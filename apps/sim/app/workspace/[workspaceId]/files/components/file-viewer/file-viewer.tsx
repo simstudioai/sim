@@ -180,7 +180,7 @@ function FileViewerContent({
   if (category === 'text-editable') {
     if (isCsvStreamOnly(file)) {
       return readOnly ? (
-        <UnsupportedPreview name={file.name} />
+        <UnsupportedPreview name={file.name} reason={TEXT_PREVIEW_SIZE_MESSAGE} />
       ) : (
         <CsvTablePreview key={file.id} file={file} workspaceId={workspaceId} />
       )
