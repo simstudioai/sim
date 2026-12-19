@@ -212,7 +212,6 @@
     "glob": "14.0.6",
     "husky": "9.1.7",
     "knip": "6.44.1",
-    "lint-staged": "16.4.0",
     "pdf-lib": "1.17.1",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
@@ -221,15 +220,6 @@
     "unist-util-visit": "5.2.0",
     "vitest": "^5.1.0",
     "zod": "4.3.6"
-  },
-  "lint-staged": {
-    "*.{js,jsx,mjs,cjs,mts,ts,tsx}": [
-      "bun lint --no-script --fix --no-error-on-unmatched-pattern",
-      "bun fmt --no-error-on-unmatched-pattern"
-    ],
-    "*.{json,jsonc,css}": [
-      "bun fmt --no-error-on-unmatched-pattern"
-    ]
   },
   "trustedDependencies": [
     "isolated-vm"
