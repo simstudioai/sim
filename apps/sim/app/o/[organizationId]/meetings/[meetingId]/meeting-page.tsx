@@ -220,7 +220,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
             ? [
                 {
                   id: 'open-recording',
-                  text: 'Open meeting',
+                  text: 'Open recording',
                   icon: Mic,
                   onSelect: () => void recorder.openWindow(),
                 },

@@ -2,7 +2,6 @@
 
 import { ChipConfirmModal, ChipModalError } from '@sim/emcn'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
-import { DELETED_MEETING_RETENTION_HOURS } from '@/lib/meetings/constants'
 import { useDeleteMeeting } from '@/hooks/queries/meetings'
 
 interface DeleteMeetingModalProps {
@@ -28,7 +27,7 @@ export function DeleteMeetingModal({
       title='Delete meeting'
       text={[
         { text: meeting.title, bold: true },
-        ` will stay in Recently deleted for ${DELETED_MEETING_RETENTION_HOURS / 24} days, and people you shared it with will lose access.`,
+        ' will stay in Recently deleted, where you can restore it. People you shared it with will lose access.',
       ]}
       confirm={{
         label: 'Delete',

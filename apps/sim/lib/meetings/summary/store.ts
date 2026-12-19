@@ -138,7 +138,10 @@ export async function loadSummarySource(request: SummaryRequest) {
     attendees,
     request,
     transcript,
-    lines: transcript.expired || row.editedByOwnerAt ? [] : await loadLines(row.id),
+    lines:
+      transcript.expired || (row.editedByOwnerAt && !request.replacesEdits)
+        ? []
+        : await loadLines(row.id),
   }
 }
 
@@ -212,8 +215,11 @@ export async function saveSummary(
               ...page,
               version: sql`${meetingSummary.version} + 1`,
               generatedAt: now,
+              ...(source.request.replacesEdits ? { editedByOwnerAt: null } : {}),
             },
-            setWhere: isNull(meetingSummary.editedByOwnerAt),
+            setWhere: source.request.replacesEdits
+              ? undefined
+              : isNull(meetingSummary.editedByOwnerAt),
           })
           .returning({ version: meetingSummary.version })
         if (written) liveDocEvent = await reconcileMeetingDoc(tx, source.id, 'summary')

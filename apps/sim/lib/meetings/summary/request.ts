@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { meeting, meetingSummary, outboxEvent } from '@sim/db/schema'
+import { meeting, outboxEvent } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
@@ -27,6 +27,8 @@ interface RequestOptions {
   delayMs?: number
   /** See {@link SummaryRequest}. */
   isNotesRerun?: boolean
+  /** See {@link SummaryRequest}. */
+  replacesEdits?: boolean
 }
 
 /**
@@ -37,7 +39,7 @@ interface RequestOptions {
 export async function requestSummary(
   tx: DbTransaction,
   { id: meetingId, capture, endedAt }: EndedMeeting,
-  { delayMs = 0, isNotesRerun }: RequestOptions = {}
+  { delayMs = 0, isNotesRerun, replacesEdits }: RequestOptions = {}
 ): Promise<void> {
   if (!endedAt) throw new Error('Only a meeting that has ended can be summarized')
   await tx
@@ -57,6 +59,7 @@ export async function requestSummary(
     capture,
     endedAt: endedAt.toISOString(),
     ...(isNotesRerun ? { isNotesRerun } : {}),
+    ...(replacesEdits ? { replacesEdits } : {}),
   }
   await enqueueOutboxEvent(tx, MEETING_SUMMARY_EVENT, request, {
     id,
@@ -87,26 +90,6 @@ export function summarizeAgain(where: SQL | undefined, options?: RequestOptions)
 }
 
 /**
- * Summarizes the matching meeting again at its owner's asking. With `replaceEdits` the new summary
- * writes over the one they edited, which otherwise stays as they left it.
- */
-export function summarizeAgainForOwner(
-  meetingId: string,
-  where: SQL | undefined,
-  replaceEdits: boolean
-): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    if (!(await summarizeAgainTx(tx, where))) return false
-    if (replaceEdits)
-      await tx
-        .update(meetingSummary)
-        .set({ editedByOwnerAt: null })
-        .where(eq(meetingSummary.meetingId, meetingId))
-    return true
-  })
-}
-
-/**
  * Summarizes a meeting again for lines that came after its summary was written, in the transaction
  * that stores them: sent again, they would no longer be new.
  */
@@ -130,5 +113,6 @@ export async function summarizeNewMaterial(
   await summarizeAgain(awaitingSummary(request), {
     delayMs: SETTLE_MS,
     isNotesRerun: request.isNotesRerun || reason === 'notes_changed',
+    replacesEdits: request.replacesEdits,
   })
 }

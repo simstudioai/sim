@@ -64,7 +64,7 @@ export function useRecordMeeting(organizationId: string) {
     recorder && active
       ? {
           id: 'record',
-          text: 'Open meeting',
+          text: 'Open recording',
           icon: Mic,
           onSelect: () => void recorder.openWindow(),
         }

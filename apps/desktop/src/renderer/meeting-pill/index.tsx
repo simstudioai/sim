@@ -94,13 +94,13 @@ function Pill({ api, initialView }: PillProps) {
           <Chip onClick={() => api.send('resume')}>Resume</Chip>
         )}
         <Chip
-          aria-label={hasAnswer ? 'Open meeting, new answer' : 'Open meeting'}
+          aria-label={hasAnswer ? 'Open recording, new answer' : 'Open recording'}
           rightAdornment={
             hasAnswer ? <span className='size-2 rounded-full bg-[var(--brand-blue)]' /> : undefined
           }
           onClick={() => api.send('open')}
         >
-          Open meeting
+          Open recording
         </Chip>
         {isLivePhase(phase) && (
           <Chip variant='primary' onClick={() => api.send('stop')}>

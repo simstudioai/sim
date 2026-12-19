@@ -8,7 +8,11 @@ import { splitSummaryDoc, summaryMarkdown } from '@/lib/meetings/summary/page'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { linkedLine } from '@/app/o/[organizationId]/meetings/[meetingId]/line-link'
 import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
-import { useKeepMeetingEdit, useRefreshMeeting } from '@/hooks/queries/meetings'
+import {
+  useKeepMeetingEdit,
+  useMarkSummaryEdited,
+  useRefreshMeeting,
+} from '@/hooks/queries/meetings'
 
 /** The editor is for the meeting's owner, so nobody who only reads one loads it. */
 const LiveMarkdownDocument = lazy(() =>
@@ -42,6 +46,7 @@ export function MeetingDocument({
   onLineSelect,
 }: MeetingDocumentProps) {
   const keepEdit = useKeepMeetingEdit(organizationId, meeting.id)
+  const markSummaryEdited = useMarkSummaryEdited(organizationId, meeting.id)
   const refreshMeeting = useRefreshMeeting(organizationId, meeting.id)
   const meetingPath = organizationRoutes(organizationId).meeting(meeting.id)
   const saved =
@@ -68,6 +73,7 @@ export function MeetingDocument({
           return line !== null
         }}
         onWriteAccessLost={refreshMeeting}
+        onEdit={part === 'summary' ? markSummaryEdited : undefined}
         onLeave={(doc, toMarkdown) => {
           if (part === 'notes') return keepEdit({ notes: toMarkdown(doc) })
           const { gist, rest } = splitSummaryDoc(doc)

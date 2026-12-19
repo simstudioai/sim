@@ -1239,18 +1239,18 @@ describe('a summary its owner asks for again', () => {
     expect(await requests(id)).toEqual([])
   })
 
-  it('replaces what its owner edited only when they said to', async () => {
+  it('replaces what its owner edited only when they said to, and never quietly keeps it', async () => {
     const id = await stopped()
     answers(draft())
     await run(id)
     await ownerEdits(id)
 
-    await retry(id)
-    await run(id)
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    expect((await state(id)).status).toBe('ready')
     expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page' })
 
     await retry(id, owner, true)
-    answers(draft({ gist: 'Written again.' }))
+    answersAfter(() => ownerEdits(id), draft({ gist: 'Written again.' }))
     await run(id)
     expect(await summary(id)).toMatchObject({ gist: 'Written again.', editedByOwnerAt: null })
   })
