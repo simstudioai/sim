@@ -110,6 +110,7 @@ function PreviewField({ field, compact = false, prominent = false }: PreviewFiel
       <dd className='min-w-0'>
         <div
           ref={scroll}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take keyboard focus so it can be scrolled without a mouse
           tabIndex={edges.top || edges.bottom ? 0 : undefined}
           role='region'
           aria-label={`${display.label} preview`}

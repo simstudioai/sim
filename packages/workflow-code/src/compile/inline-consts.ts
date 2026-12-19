@@ -383,7 +383,7 @@ function isSpliceable(value: Node): boolean {
 }
 
 /** A copy of `value` for one use: inside a template's `${}`, a backtick string becomes a string. */
-function useOf(value: Node, inTemplate: boolean): Node {
+function expressionFor(value: Node, inTemplate: boolean): Node {
   const copy = copyOf(value)
   if (!inTemplate || copy.type !== 'TemplateLiteral') return copy
   return stringAt(literalText(copy) ?? '', copy)
@@ -586,7 +586,7 @@ export function inlineLiteralConsts(
         return
       }
       if (node.type === 'ObjectProperty') node.shorthand = false
-      const use = useOf(field.node, inTemplate)
+      const use = expressionFor(field.node, inTemplate)
       replace(use)
       // A value may read another inlined const; never its own name, which would not end.
       expanding.add(root.name)

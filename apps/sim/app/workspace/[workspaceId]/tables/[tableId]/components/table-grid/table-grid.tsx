@@ -4978,6 +4978,7 @@ export function TableGrid({
                   <tr>
                     <td
                       colSpan={displayColumns.length + 1}
+                      // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- the load error replaces every row, so its one cell is the live region that announces it
                       role='alert'
                       className='px-4 py-3 text-caption text-[var(--text-error)]'
                     >

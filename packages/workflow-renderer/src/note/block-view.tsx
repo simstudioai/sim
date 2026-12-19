@@ -1089,6 +1089,7 @@ export function NoteBlockView({
             data-note-scroll-region=''
             role='region'
             aria-label={`${name || 'Note'} content`}
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take keyboard focus so it can be scrolled without a mouse
             tabIndex={hasVisualFocus && !canEdit && !isEmpty ? 0 : -1}
             onScroll={updateScrollFades}
             className={cn(

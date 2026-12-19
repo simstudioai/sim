@@ -198,6 +198,7 @@ export function Lightbox({
                     style={{ zoom }}
                   />
                 ) : (
+                  // eslint-disable-next-line jsx-a11y/media-has-caption -- previews arbitrary user-uploaded video, which has no caption track to offer
                   <video
                     ref={videoRef}
                     src={src}

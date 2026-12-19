@@ -39,7 +39,7 @@ vi.mock('@/lib/billing/core/usage-gate-cache', () => billingUsageGateCacheMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/core/execution-limits', () => executionLimitsMock)
 vi.mock('@/lib/core/rate-limiter/rate-limiter', () => ({
-  RateLimiter: vi.fn(function (this: unknown) {
+  RateLimiter: vi.fn(function RateLimiter(this: unknown) {
     return { checkRateLimitWithSubscription: mockCheckRateLimit }
   }),
 }))

@@ -29,11 +29,19 @@ export function ProseTable({ className, ...props }: ProseTableProps) {
   )
 }
 
-function ProseLink({ href = '', className, ...props }: ProseLinkProps) {
+function ProseLink({ href = '', className, children, ...props }: ProseLinkProps) {
   const classes = cn(docsInlineLinkClass, className)
   if (href.startsWith('/') && !href.startsWith('//'))
-    return <Link {...props} href={href} className={classes} />
-  return <a {...props} href={href} className={classes} />
+    return (
+      <Link {...props} href={href} className={classes}>
+        {children}
+      </Link>
+    )
+  return (
+    <a {...props} href={href} className={classes}>
+      {children}
+    </a>
+  )
 }
 
 function CodeFrame({
