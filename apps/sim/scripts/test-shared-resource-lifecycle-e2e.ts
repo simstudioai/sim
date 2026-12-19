@@ -509,16 +509,22 @@ try {
         })
         assert.equal(response.status, 200, await response.text())
       }
-      const [file] = await sql`SELECT key FROM workspace_files WHERE id = ${cleanupFileId}`
-      if (file)
-        await request(ownerId, '/api/files/delete', 'POST', {
-          filePath: `/api/files/serve/${file.key}`,
-          context: 'workspace',
-        })
+      /**
+       * Deleted the way the Files page deletes: soft and audited, bytes kept for restore. No
+       * supported path purges a workspace file's bytes, so the guarantee checked is the row's.
+       */
+      const [live] =
+        await sql`SELECT id FROM workspace_files WHERE id = ${cleanupFileId} AND deleted_at IS NULL`
+      if (live) {
+        await request(ownerId, `/api/workspaces/${workspaceId}/files/${cleanupFileId}`, 'DELETE')
+        const [deleted] =
+          await sql`SELECT deleted_at FROM workspace_files WHERE id = ${cleanupFileId}`
+        assert.notEqual(deleted?.deleted_at ?? null, null)
+      }
     }
   } catch (error) {
     checks.push({
-      name: 'Stored-object cleanup',
+      name: 'Workspace file cleanup',
       status: 'failed',
       durationMs: 0,
       error: getErrorMessage(error),

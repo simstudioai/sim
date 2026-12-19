@@ -1,9 +1,4 @@
-import {
-  authMockFns,
-  hybridAuthMockFns,
-  storageServiceMock,
-  storageServiceMockFns,
-} from '@sim/testing'
+import { authMockFns, storageServiceMock, storageServiceMockFns } from '@sim/testing'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -52,11 +47,9 @@ describe('File Delete API Route', () => {
       randomUUID: vi.fn().mockReturnValue('mock-uuid-1234-5678'),
     })
 
-    authMockFns.mockGetSession.mockResolvedValue({ user: { id: 'test-user-id' } })
-    hybridAuthMockFns.mockCheckSessionOrInternalAuth.mockResolvedValue({
-      success: true,
-      userId: 'test-user-id',
-      error: undefined,
+    authMockFns.mockGetSession.mockResolvedValue({
+      user: { id: 'test-user-id' },
+      session: { id: 'session-1' },
     })
     filesAuthorizationMockFns.mockVerifyFileAccess.mockResolvedValue(true)
     storageServiceMockFns.mockDeleteFile.mockResolvedValue(undefined)
@@ -99,10 +92,6 @@ describe('File Delete API Route', () => {
       )
 
     beforeEach(() => {
-      authMockFns.mockGetSession.mockResolvedValue({
-        user: { id: 'test-user-id' },
-        session: { id: 'session-1' },
-      })
       mockDeleteByKey.mockReset()
     })
 

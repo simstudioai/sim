@@ -1,3 +1,4 @@
+import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
@@ -7,7 +8,6 @@ import {
   authenticateOptionalInternalSession,
   concealCrossTenantResourceError,
 } from '@/lib/api/server/routes'
-import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { deleteFile } from '@/lib/uploads/core/storage-service'
@@ -28,20 +28,18 @@ export const dynamic = 'force-dynamic'
 const logger = createLogger('FilesDeleteAPI')
 
 /**
- * Main API route handler for file deletion
+ * Deletes a file by its storage key for the signed-in user. The workflow editor's
+ * file-upload field is the only caller, so only an interactive session is accepted.
  */
 export const POST = withRouteHandler(async (request: NextRequest) => {
   try {
-    const authResult = await checkSessionOrInternalAuth(request, { requireWorkflowId: false })
-
-    if (!authResult.success || !authResult.userId) {
-      logger.warn('Unauthorized file delete request', {
-        error: authResult.error || 'Missing userId',
-      })
+    const principal = await authenticateOptionalInternalSession()
+    if (!principal) {
+      logger.warn('Unauthorized file delete request')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const userId = authResult.userId
+    const userId = principal.userId
 
     const parsed = await parseRequest(
       fileDeleteContract,
@@ -81,7 +79,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         storageContext === 'workspace' &&
         (await resolveStoredFileOwner(key)).context === 'workspace'
       ) {
-        return await deleteWorkspaceFileByKey(request, key)
+        return await deleteWorkspaceFileByKey(request, principal, key)
       }
 
       // Deletes require write/admin on the owning workspace; KB deletes are binding-only with no read fallback.
@@ -128,9 +126,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
   }
 })
 
-async function deleteWorkspaceFileByKey(request: NextRequest, key: string): Promise<NextResponse> {
-  const principal = await authenticateOptionalInternalSession()
-  if (!principal) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+async function deleteWorkspaceFileByKey(
+  request: NextRequest,
+  principal: SessionPrincipal,
+  key: string
+): Promise<NextResponse> {
   try {
     await deleteWorkspaceFileByKeyOperation.execute({ principal, input: { key }, request })
   } catch (error) {

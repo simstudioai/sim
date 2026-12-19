@@ -334,9 +334,9 @@ export interface UpsertAvailableCustomToolsInput {
 
 /**
  * The editor's batch save, applied as one transaction. Returns the workspace's
- * tools after the write and, per item, the tool it saved: an id among them was
- * updated in place, otherwise the item was created (found by title, unique per
- * workspace), and an id outside them was the caller's own legacy personal tool.
+ * tools after the write and, per item, the tool it saved: a workspace tool or
+ * the caller's own legacy personal tool its id names was updated in place;
+ * otherwise the item was created, found by its title (unique per workspace).
  */
 export const upsertAvailableCustomToolsUseCase = defineAuthorizedWorkspaceUseCase({
   operation: customToolOperations.upsert,
@@ -344,12 +344,26 @@ export const upsertAvailableCustomToolsUseCase = defineAuthorizedWorkspaceUseCas
     resolveWorkspaceContext(input.workspaceId),
   authorizationOptions,
   async execute({ principal, input, context }) {
+    const userId = requireCustomToolUserId(principal)
+    const requestedIds = input.tools.flatMap((item) => (item.id ? [item.id] : []))
+    /** Read before the write: an updated personal tool keeps no workspace, so the result cannot name it. */
+    const requestedTools =
+      requestedIds.length > 0
+        ? await getAvailableCustomToolsByIds({
+            ids: requestedIds,
+            userId,
+            workspaceId: context.workspaceId,
+          })
+        : []
+    const personalIds = new Set(
+      requestedTools.filter((tool) => tool.workspaceId === null).map((tool) => tool.id)
+    )
     let tools: CustomToolRow[]
     try {
       tools = await upsertCustomTools({
         tools: input.tools,
         workspaceId: context.workspaceId,
-        userId: requireCustomToolUserId(principal),
+        userId,
       })
     } catch (error) {
       return customToolConflict(error)
@@ -360,9 +374,11 @@ export const upsertAvailableCustomToolsUseCase = defineAuthorizedWorkspaceUseCas
       if (item.id && workspaceIds.has(item.id)) {
         return [{ id: item.id, title: item.title, created: false, personal: false }]
       }
+      if (item.id && personalIds.has(item.id)) {
+        return [{ id: item.id, title: item.title, created: false, personal: true }]
+      }
       const createdId = idByTitle.get(item.title)
-      if (createdId) return [{ id: createdId, title: item.title, created: true, personal: false }]
-      return item.id ? [{ id: item.id, title: item.title, created: false, personal: true }] : []
+      return createdId ? [{ id: createdId, title: item.title, created: true, personal: false }] : []
     })
     return { tools, saved }
   },

@@ -3,7 +3,7 @@
  * so the seams mocked here are the workspace context, the workspace role
  * resolver, the governing permission-group config, and the tool manager.
  */
-import { auditMock } from '@sim/testing/mocks/audit.mock'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import {
   permissionGroupScopeMock,
@@ -24,6 +24,7 @@ const manager = vi.hoisted(() => ({
   upsertCustomTools: vi.fn(),
   getAvailableCustomTool: vi.fn(),
   deleteAvailableCustomTool: vi.fn(),
+  getAvailableCustomToolsByIds: vi.fn(),
 }))
 
 vi.mock('@sim/audit', () => auditMock)
@@ -34,7 +35,6 @@ vi.mock('@/lib/posthog/server', () => posthogServerMock)
 vi.mock('@/lib/workflows/custom-tools/operations', () => ({
   ...manager,
   deleteWorkspaceCustomTool: vi.fn(),
-  getAvailableCustomToolsByIds: vi.fn(),
   getWorkspaceCustomTool: vi.fn(),
   getWorkspaceCustomToolByTitle: vi.fn(),
   listWorkspaceCustomTools: vi.fn(),
@@ -101,6 +101,7 @@ describe('/api/tools/custom', () => {
     manager.upsertCustomTools.mockResolvedValue([tool])
     manager.getAvailableCustomTool.mockResolvedValue(tool)
     manager.deleteAvailableCustomTool.mockResolvedValue(true)
+    manager.getAvailableCustomToolsByIds.mockResolvedValue([])
   })
 
   it.each([
@@ -148,5 +149,35 @@ describe('/api/tools/custom', () => {
     const response = await requests.POST()
 
     expect(response.status).toBe(409)
+  })
+
+  /**
+   * A personal tool keeps no workspace, so the write's result does not name it; a
+   * workspace tool sharing its title must not be audited as created in its place.
+   */
+  it('audits an edit to a personal tool as an update of that tool', async () => {
+    const personal = { ...tool, id: 'personal-1', workspaceId: null }
+    manager.getAvailableCustomToolsByIds.mockResolvedValue([personal])
+
+    const response = await POST(
+      createMockRequest({
+        method: 'POST',
+        url: URL_BASE,
+        body: {
+          workspaceId: WORKSPACE_ID,
+          tools: [{ id: personal.id, title: tool.title, schema: tool.schema, code: tool.code }],
+        },
+      })
+    )
+
+    expect(response.status).toBe(200)
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledOnce()
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'custom_tool.updated',
+        resourceId: personal.id,
+        workspaceId: null,
+      })
+    )
   })
 })
