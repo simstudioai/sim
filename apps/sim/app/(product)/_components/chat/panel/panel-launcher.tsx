@@ -73,7 +73,7 @@ function Back({ onBack }: { onBack: () => void }) {
 /**
  * A new tab (docs/platform-brief.md L541–559), a start page as Codex's is: one column in the
  * chat's measure, a search over the workspaces first, then Recents, Terminal on desktop and the
- * workspaces as rows. Typing narrows the page to the matching workspaces. A workspace lists its
+ * workspaces as rows, named as the sidebar names them. Typing narrows the page to the matching workspaces. A workspace lists its
  * pages under a Back, and a chosen page fills the tab beneath Back as it fills its workspace.
  */
 export function PanelLauncher({
@@ -171,7 +171,6 @@ export function PanelLauncher({
               <Button
                 key={item.id}
                 width='full'
-                iconLeft='I025'
                 onClick={() => setLevel({ kind: 'workspace', id: item.id })}
               >
                 {item.name}

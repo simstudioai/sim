@@ -210,7 +210,6 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
     ...openLaunchers.map((id) => ({
       id,
       label: 'New tab',
-      icon: 'I074' as const,
       content: (
         <LiveLauncher
           options={options}

@@ -21,7 +21,7 @@ interface PanelTabState {
 }
 
 const tabs: Record<PanelDestination, Pick<PanelTab, 'label' | 'icon'>> = {
-  start: { label: 'New tab', icon: 'I074' },
+  start: { label: 'New tab' },
   workspaces: { label: 'Workspaces' },
   terminal: { label: 'Terminal', icon: 'I107' },
   file: { label: 'File', icon: 'I015' },
