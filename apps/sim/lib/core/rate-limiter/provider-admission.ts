@@ -63,8 +63,9 @@ const UNPUBLISHED_EMBEDDING_LIMITS: EmbeddingAdmissionDefaults = {
  *   (https://docs.aws.amazon.com/general/latest/gr/bedrock.html).
  * - `ollama`: the operator's own server, so only cooldowns and quota pauses gate it.
  * - `gemini` and `mistral` publish their limits only in the account console,
- *   `openrouter` sets no request cap on paid models, and `cohere` counts inputs
- *   (2,000 a minute), not requests or tokens; all four keep the shared default.
+ *   `openrouter` sets no request cap on paid models, `cohere` counts inputs
+ *   (2,000 a minute), not requests or tokens, and `voyage` sets limits per model
+ *   and account tier; all five keep the shared default.
  */
 const EMBEDDING_ADMISSION_DEFAULTS: Readonly<
   Record<EmbeddingProviderKind, EmbeddingAdmissionDefaults>
@@ -80,6 +81,7 @@ const EMBEDDING_ADMISSION_DEFAULTS: Readonly<
   mistral: UNPUBLISHED_EMBEDDING_LIMITS,
   openrouter: UNPUBLISHED_EMBEDDING_LIMITS,
   cohere: UNPUBLISHED_EMBEDDING_LIMITS,
+  voyage: UNPUBLISHED_EMBEDDING_LIMITS,
 }
 
 const EMBEDDING_DEFAULTS_BY_PROVIDER = new Map<string, EmbeddingAdmissionDefaults>(

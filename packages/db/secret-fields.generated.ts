@@ -580,6 +580,7 @@ export const BLOCK_SECRET_FIELDS: Readonly<Record<string, BlockSecretFields>> = 
   video_generator_v3: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   vision: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   vision_v2: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
+  voyageai: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   webhook_request: { secretIds: ['secret'], toolInputIds: [], fallbackListIds: [] },
   whatsapp: {
     secretIds: ['accessToken', 'appSecret', 'verificationToken'],

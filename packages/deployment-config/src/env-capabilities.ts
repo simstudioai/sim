@@ -1545,8 +1545,8 @@ export function parseAllowedModelProviders(raw: EnvCapabilityValue): string[] | 
 
 /**
  * The model provider id `ALLOWED_MODEL_PROVIDERS` names each embedding provider by. Gemini
- * embeddings use the `google` provider's key; Cohere serves only embeddings, so `cohere` is an
- * id the allowlist takes for them alone.
+ * embeddings use the `google` provider's key; Cohere and Voyage serve only embeddings (and
+ * reranking), so `cohere` and `voyage` are ids the allowlist takes for them alone.
  */
 export const EMBEDDING_PROVIDER_ALLOWLIST_IDS = {
   openai: 'openai',
@@ -1555,6 +1555,7 @@ export const EMBEDDING_PROVIDER_ALLOWLIST_IDS = {
   gemini: 'google',
   cohere: 'cohere',
   mistral: 'mistral',
+  voyage: 'voyage',
   ollama: 'ollama',
   bedrock: 'bedrock',
 } as const

@@ -385,6 +385,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/vanta.mdx',
   'integrations/vercel.mdx',
   'integrations/video_generator.mdx',
+  'integrations/voyageai.mdx',
   'integrations/wealthbox-service-account.mdx',
   'integrations/wealthbox.mdx',
   'integrations/webflow-service-account.mdx',

@@ -767,6 +767,7 @@ export const blockTypeToIconMap: Record<string, IconComponent> = {
   vercel_v2: VercelIcon,
   video_generator: VideoIcon,
   video_generator_v3: VideoIcon,
+  voyageai: EmbeddingsIcon,
   wealthbox: WealthboxIcon,
   webflow: WebflowIcon,
   whatsapp: WhatsAppIcon,
