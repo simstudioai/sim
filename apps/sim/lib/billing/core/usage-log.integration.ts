@@ -140,6 +140,7 @@ describe('Cumulative billing with PostgreSQL', () => {
       );
       CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key)
       WHERE event_key IS NOT NULL;
+      CREATE TABLE usage_log_cost_rollup_state (id text PRIMARY KEY, backfill_completed_at timestamptz, reads_enabled boolean NOT NULL DEFAULT false);
       CREATE TABLE driver_probe (id text PRIMARY KEY);
       CREATE TABLE workspace (id text PRIMARY KEY, organization_id text);
       CREATE TABLE workspace_usage_budget (

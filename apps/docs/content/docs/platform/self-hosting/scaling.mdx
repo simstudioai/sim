@@ -288,10 +288,19 @@ Generated from `docker/crontab`, the schedule both Helm and Compose run.
 | `knowledge-projection` | `/api/cron/knowledge-projection` | `*/1 * * * *` | Brings knowledge base search up to date with document, permission, and chunk changes |
 | `activity-rollup` | `/api/cron/activity-rollup` | `*/2 * * * *` | Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on |
 | `fold-table-row-changes` | `/api/cron/fold-table-row-changes` | `*/1 * * * *` | Updates each table's row count and version from recent row changes |
+| `usage-rollup` | `/api/cron/usage-rollup` | `*/1 * * * *` | Folds recent usage into daily totals and backfills the usage from before the upgrade; usage reads switch to the totals only once you enable them (see Usage cost rollup below) |
 | `cleanup-stale-executions` | `/api/cron/cleanup-stale-executions` | `*/30 * * * *` | Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records |
 | `idempotency-cleanup` | `/api/webhooks/cleanup/idempotency` | `0 5 * * *` | Deletes deduplication records older than seven days |
 
 {/* self-hosting-cron-jobs:end */}
+
+#### Usage cost rollup
+
+Usage limits and billing pages sum a payer's usage from daily totals instead of from every charge once the rollup is turned on. A new install with no usage yet starts with it on. An install upgraded with existing usage keeps summing every charge until you turn it on:
+
+1. Keep the `usage-rollup` job running. It folds new usage into the daily totals and, after the upgrade, backfills the usage recorded before it. Its log reports `backfillComplete: true` when the backfill is done.
+2. Compare the totals with the ledger: from `apps/sim` in a checkout of the release you run, with `DATABASE_URL` pointing at its database, run `bun scripts/verify-usage-rollup.ts --limit=20`. It reads only, and exits `1` if the backfill is not complete, nothing was compared, or any total differs. If it reports "Nothing was compared", no payer had usage in the last 30 days: run it again once new usage arrives.
+3. Only after a clean run, turn reads on: `UPDATE usage_log_cost_rollup_state SET reads_enabled = true WHERE id = 'usage_log';`. Setting it back to `false` returns every read to summing each charge at once.
 
 #### Data drains
 
