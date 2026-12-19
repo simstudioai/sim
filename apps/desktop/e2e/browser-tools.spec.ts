@@ -901,12 +901,13 @@ test.describe('browser tools', () => {
     })
   })
 
-  test('unloads a tab left idle, keeps one the user clicked, and restores history when shown', async ({
+  test('unloads a tab left idle, keeps one the user clicked or with sessionStorage, and restores history when shown', async ({
     tools,
     toolsSite,
   }) => {
     const { site } = toolsSite
     const guardedUrl = `${site}/guarded`
+    const storedUrl = `${site}/stored`
     const idleUrl = `${site}/idle?step=2`
     const shownUrl = `${site}/shown`
     const clickedUrl = `${site}/clicked`
@@ -915,11 +916,14 @@ test.describe('browser tools', () => {
       guardedUrl,
       "addEventListener('beforeunload', (event) => event.preventDefault()); true"
     )
+    // An SPA's sign-in kept in sessionStorage belongs to the page's view and dies with it.
+    await tools.run('browser_open_tab', { url: storedUrl })
+    await tools.inPage(storedUrl, "sessionStorage.setItem('signed-in', '1'); true")
     await tools.run('browser_open_tab', { url: `${site}/idle?step=1` })
     await tools.run('browser_navigate', { url: idleUrl })
     await tools.run('browser_open_tab', { url: clickedUrl })
     await tools.run('browser_open_tab', { url: shownUrl })
-    const [, idle, clicked, shown] = (await tools.tabs()).tabs
+    const [, , idle, clicked, shown] = (await tools.tabs()).tabs
     // A user's click (a file picked, a box ticked) can hold state history cannot restore.
     await selectTabInPanel(tools, clicked.tabId)
     await expect.poll(async () => (await tools.tabs()).activeTabId).toBe(clicked.tabId)
@@ -954,10 +958,12 @@ test.describe('browser tools', () => {
       })
     }
     expect(await pageUrls(tools)).toEqual(
-      expect.arrayContaining([guardedUrl, clickedUrl, shownUrl])
+      expect.arrayContaining([guardedUrl, storedUrl, clickedUrl, shownUrl])
     )
+    expect(await tools.inPage(storedUrl, "sessionStorage.getItem('signed-in')")).toBe('1')
     expect((await tools.tabs()).tabs.map(({ url }) => url)).toEqual([
       guardedUrl,
+      storedUrl,
       idleUrl,
       clickedUrl,
       shownUrl,
