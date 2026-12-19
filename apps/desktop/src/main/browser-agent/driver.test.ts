@@ -87,36 +87,14 @@ describe('executeTool', () => {
     listener({}, { type: 'keyDown', isAutoRepeat: false })
   }
 
-  it('lets a call from the chat view act at once while the user works in the page', async () => {
-    await driver.executeTool('chat-test', 'browser_open_tab', {})
-    typeInAgentPage(session.requireTab().view.webContents)
-    expect(session.msSinceUserIntervention()).not.toBeNull()
-    vi.useFakeTimers()
-    try {
-      let settled = false
-      const opening = driver.executeTool('chat-test', 'browser_open_tab', {}).then((result) => {
-        settled = true
-        return result
-      })
-      await vi.advanceTimersByTimeAsync(100)
-
-      expect(settled).toBe(true)
-      expect((await opening).ok).toBe(true)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('makes a background call wait until the user leaves the page alone', async () => {
+  it('makes an action wait until the user leaves the page alone', async () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     typeInAgentPage(session.requireTab().view.webContents)
     vi.useFakeTimers()
     try {
       let settled = false
       const opening = driver
-        .executeTool('chat-test', 'browser_open_tab', {}, 'background-1', undefined, {
-          background: true,
-        })
+        .executeTool('chat-test', 'browser_open_tab', {}, 'action-1')
         .then((result) => {
           settled = true
           return result
@@ -131,7 +109,7 @@ describe('executeTool', () => {
     }
   })
 
-  it('stops a background action before its next input once the user starts working mid-action', async () => {
+  it('stops an action before its next input once the user starts working mid-action', async () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
     // The user presses a key while the action reads the page before acting on it.
@@ -145,9 +123,7 @@ describe('executeTool', () => {
       'chat-test',
       'browser_press_key',
       { key: 'Enter' },
-      'background-key',
-      undefined,
-      { background: true }
+      'action-key'
     )
 
     expect(result.ok).toBe(false)
@@ -183,19 +159,15 @@ describe('executeTool', () => {
     }
   })
 
-  it('never makes a background read wait for the user', async () => {
+  it('never makes a read wait for the user', async () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     typeInAgentPage(session.requireTab().view.webContents)
     vi.useFakeTimers()
     try {
       let settled = false
-      void driver
-        .executeTool('chat-test', 'browser_list_tabs', {}, 'background-read', undefined, {
-          background: true,
-        })
-        .then(() => {
-          settled = true
-        })
+      void driver.executeTool('chat-test', 'browser_list_tabs', {}, 'read-1').then(() => {
+        settled = true
+      })
       await vi.advanceTimersByTimeAsync(100)
 
       expect(settled).toBe(true)

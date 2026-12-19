@@ -866,10 +866,7 @@ function main(): void {
       preferences: () => desktopSettings.getPreferences(),
       accountDataAvailable,
       browser: {
-        executeTool: (scopeId, tool, params, toolCallId) =>
-          executeAgentBrowserTool(scopeId, tool, params, toolCallId, undefined, {
-            background: true,
-          }),
+        executeTool: executeAgentBrowserTool,
         cancelTool: cancelAgentBrowserTool,
         hasSession: hasBrowserScopeSession,
         restoreScope: restoreAgentBrowserScope,

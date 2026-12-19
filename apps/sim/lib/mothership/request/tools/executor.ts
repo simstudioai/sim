@@ -42,6 +42,7 @@ import {
   MothershipStreamV1ToolOutcome,
   MothershipStreamV1ToolPhase,
 } from '@/lib/mothership/generated/mothership-stream-v1'
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import {
   ApplyFileEdit,
   Ffmpeg,
@@ -120,6 +121,7 @@ import {
   isLocalReadToolCall,
 } from '@/lib/mothership/tools/desktop-tools'
 import { withSandboxResourceScope } from '@/lib/mothership/tools/sandbox-resources'
+import { waitForUserSeconds } from '@/lib/mothership/tools/wait-for-user'
 import { isMcpTool } from '@/executor/constants'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -239,6 +241,10 @@ function ownPendingToolWaitBudgetMs(
   )
     return CLIENT_TOOL_RESULT_TIMEOUT_MS
   if (executableName === 'computer') return COMPUTER_USE_TOOL_TIMEOUT_MS
+  // The user has the whole wait to answer; its waiter settles a timeout itself just after.
+  if (executableName === WAIT_FOR_USER_TOOL) {
+    return waitForUserSeconds(toolCall?.params) * 1000 + WAIT_FOR_USER_SETTLE_HEADROOM_MS
+  }
   if (executableName && isCurrentBrowserToolName(executableName)) {
     return browserToolRendererTimeoutMs(executableName, toolCall?.params)
   }
@@ -252,6 +258,9 @@ function ownPendingToolWaitBudgetMs(
   }
   return toolWatchdogTimeoutMs(executableName)
 }
+
+/** Room past a wait for the user for its waiter to settle the timeout and read a late answer. */
+const WAIT_FOR_USER_SETTLE_HEADROOM_MS = 15_000
 
 /**
  * Past a `terminal_run`'s wait window the desktop still captures the output and reports it. The
@@ -484,6 +493,22 @@ export async function failUnstartedToolCall(
     message,
     data: { error: message, notStarted: true },
     unclaimedOnly: true,
+  })
+}
+
+/** Fails a call Sim refuses to run, whatever its row says: it never started. */
+export async function refuseToolCall(
+  toolCallId: string,
+  context: StreamingContext,
+  execContext: ExecutionContext,
+  message: string
+): Promise<void> {
+  const toolCall = context.toolCalls.get(toolCallId)
+  if (!toolCall || toolCall.endTime || isTerminalToolCallStatus(toolCall.status)) return
+  await settleAbandonedToolCall(toolCall, context, execContext, {
+    message,
+    data: { error: message, notStarted: true },
+    unclaimedOnly: false,
   })
 }
 

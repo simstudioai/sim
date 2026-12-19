@@ -28,6 +28,7 @@ import {
   MothershipStreamV1ToolOutcome,
   type MothershipStreamV1ToolResultPayload,
 } from '@/lib/mothership/generated/mothership-stream-v1'
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import { withCopilotSpan } from '@/lib/mothership/request/otel'
@@ -58,12 +59,14 @@ import {
   executeToolAndReport,
   failPendingToolCall,
   failUnstartedToolCall,
+  refuseToolCall,
 } from '@/lib/mothership/request/tools/executor'
 import {
   runGatedToolExecution,
   TOOL_AWAITING_APPROVAL_STATUS,
   toolCallNeedsApproval,
 } from '@/lib/mothership/request/tools/permission'
+import { waitForUserAnswer } from '@/lib/mothership/request/tools/wait-for-user'
 import { raceWorkflowToolClientPickup } from '@/lib/mothership/request/tools/workflow-client-fallback'
 import type {
   ExecutionContext,
@@ -622,6 +625,21 @@ function stampToolCallBlockEnd(
       return
     }
   }
+}
+
+const ALREADY_WAITING_FOR_USER_MESSAGE =
+  'Already waiting for the user. Wait for that answer instead of asking again.'
+
+/**
+ * Whether an earlier call of this run still waits on the user: one Done button at a time. Only an
+ * earlier one counts, so two waits dispatched together never refuse each other.
+ */
+function isWaitingForUserElsewhere(context: StreamingContext, toolCallId: string): boolean {
+  for (const call of context.toolCalls.values()) {
+    if (call.id === toolCallId) return false
+    if (call.name === WAIT_FOR_USER_TOOL && call.status === 'executing') return true
+  }
+  return false
 }
 
 /** How long a client wait lasts at least: enough to read a result the client already saved. */
@@ -1189,6 +1207,33 @@ async function dispatchToolExecution(
             timeoutMs,
             pickupGraceMs: DESKTOP_TOOL_PICKUP_GRACE_MS,
             desktopDeviceId,
+            abortSignal: options.abortSignal,
+            registry: execContext.resolvedSecretTraceRegistry,
+          })
+        } else if (
+          toolName === WAIT_FOR_USER_TOOL &&
+          isWaitingForUserElsewhere(context, toolCallId)
+        ) {
+          // The worker refuses a second wait in the same step after its frame already reached Sim.
+          await refuseToolCall(toolCallId, context, execContext, ALREADY_WAITING_FOR_USER_MESSAGE)
+          completion = settledClientCompletion(toolCall)
+        } else if (toolName === WAIT_FOR_USER_TOOL) {
+          completion = await waitForUserAnswer({
+            ...(execContext.chatId
+              ? {
+                  chat: {
+                    chatId: execContext.chatId,
+                    userId: execContext.userId,
+                    workspaceId: execContext.workspaceId,
+                    organizationId: execContext.organizationId,
+                  },
+                }
+              : {}),
+            toolCallId,
+            runId: context.runId,
+            userId: execContext.userId,
+            args,
+            timeoutMs,
             abortSignal: options.abortSignal,
             registry: execContext.resolvedSecretTraceRegistry,
           })
