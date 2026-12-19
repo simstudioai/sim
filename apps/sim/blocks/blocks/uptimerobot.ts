@@ -839,12 +839,12 @@ export const UptimeRobotBlock: BlockConfig = {
         // for monitors but an enum string for maintenance windows, so coercion is
         // NaN-aware and leaves enum values untouched.
         const intervalAlias = params.monitorInterval ?? params.maintenanceInterval
-        if (intervalAlias !== undefined && intervalAlias !== '') {
+        if (intervalAlias != null && intervalAlias !== '') {
           result.interval = coerceNumeric(intervalAlias)
         }
         const statusAlias =
           params.monitorStatusFilter ?? params.maintenanceStatus ?? params.pspStatus
-        if (statusAlias !== undefined && statusAlias !== '') result.status = statusAlias
+        if (statusAlias != null && statusAlias !== '') result.status = statusAlias
         const cursorAlias =
           params.monitorsCursor ??
           params.incidentsCursor ??

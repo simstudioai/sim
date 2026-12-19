@@ -102,10 +102,10 @@ export const updateMilestoneTool: ToolConfig<UpdateMilestoneParams, UpdateMilest
     }),
     body: (params) => {
       const body: Record<string, any> = {}
-      if (params.title !== undefined) body.title = params.title
-      if (params.state !== undefined) body.state = params.state
-      if (params.description !== undefined) body.description = params.description
-      if (params.due_on !== undefined) body.due_on = params.due_on
+      if (params.title != null) body.title = params.title
+      if (params.state != null) body.state = params.state
+      if (params.description != null) body.description = params.description
+      if (params.due_on != null) body.due_on = params.due_on
       return body
     },
   },

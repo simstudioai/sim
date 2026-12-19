@@ -98,16 +98,16 @@ export const updateReleaseTool: ToolConfig<UpdateReleaseParams, ReleaseResponse>
       if (params.target_commitish) {
         body.target_commitish = params.target_commitish
       }
-      if (params.name !== undefined) {
+      if (params.name != null) {
         body.name = params.name
       }
-      if (params.body !== undefined) {
+      if (params.body != null) {
         body.body = params.body
       }
-      if (params.draft !== undefined) {
+      if (params.draft != null) {
         body.draft = params.draft
       }
-      if (params.prerelease !== undefined) {
+      if (params.prerelease != null) {
         body.prerelease = params.prerelease
       }
 

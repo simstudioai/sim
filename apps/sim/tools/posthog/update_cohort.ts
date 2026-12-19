@@ -135,8 +135,8 @@ export const updateCohortTool: ToolConfig<PostHogUpdateCohortParams, PostHogUpda
       body: (params) => {
         const body: Record<string, any> = {}
 
-        if (params.name !== undefined) body.name = params.name
-        if (params.description !== undefined) body.description = params.description
+        if (params.name != null) body.name = params.name
+        if (params.description != null) body.description = params.description
 
         if (params.filters) {
           try {
@@ -154,7 +154,7 @@ export const updateCohortTool: ToolConfig<PostHogUpdateCohortParams, PostHogUpda
           }
         }
 
-        if (params.isStatic !== undefined) body.is_static = params.isStatic
+        if (params.isStatic != null) body.is_static = params.isStatic
 
         if (params.groups) {
           try {
@@ -164,7 +164,7 @@ export const updateCohortTool: ToolConfig<PostHogUpdateCohortParams, PostHogUpda
           }
         }
 
-        if (params.deleted !== undefined) body.deleted = params.deleted
+        if (params.deleted != null) body.deleted = params.deleted
 
         return body
       },

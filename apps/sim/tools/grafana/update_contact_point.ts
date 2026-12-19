@@ -114,7 +114,7 @@ export const updateContactPointTool: ToolConfig<
         type: params.type,
         settings,
       }
-      if (params.disableResolveMessage !== undefined) {
+      if (params.disableResolveMessage != null) {
         body.disableResolveMessage = params.disableResolveMessage
       }
       return body

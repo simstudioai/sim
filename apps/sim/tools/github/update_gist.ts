@@ -75,7 +75,7 @@ export const updateGistTool: ToolConfig<UpdateGistParams, UpdateGistResponse> = 
     }),
     body: (params) => {
       const body: Record<string, any> = {}
-      if (params.description !== undefined) body.description = params.description
+      if (params.description != null) body.description = params.description
       if (params.files) {
         body.files = typeof params.files === 'string' ? JSON.parse(params.files) : params.files
       }

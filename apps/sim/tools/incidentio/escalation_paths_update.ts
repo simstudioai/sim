@@ -67,7 +67,7 @@ export const escalationPathsUpdateTool: ToolConfig<
         path: params.path,
       }
 
-      if (params.working_hours !== undefined) {
+      if (params.working_hours != null) {
         body.working_hours = params.working_hours
       }
 

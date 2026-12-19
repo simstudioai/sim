@@ -119,7 +119,7 @@ export const updatePropertyDefinitionTool: ToolConfig<
     body: (params) => {
       const body: Record<string, any> = {}
 
-      if (params.description !== undefined) {
+      if (params.description != null) {
         body.description = params.description
       }
 
@@ -130,11 +130,11 @@ export const updatePropertyDefinitionTool: ToolConfig<
           .filter((tag: string) => tag.length > 0)
       }
 
-      if (params.verified !== undefined) {
+      if (params.verified != null) {
         body.verified = params.verified
       }
 
-      if (params.property_type !== undefined) {
+      if (params.property_type != null) {
         body.property_type = params.property_type
       }
 

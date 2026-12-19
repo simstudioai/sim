@@ -109,7 +109,7 @@ export const updateEventDefinitionTool: ToolConfig<
     body: (params) => {
       const body: Record<string, any> = {}
 
-      if (params.description !== undefined) {
+      if (params.description != null) {
         body.description = params.description
       }
 
@@ -120,7 +120,7 @@ export const updateEventDefinitionTool: ToolConfig<
           .filter((tag: string) => tag.length > 0)
       }
 
-      if (params.verified !== undefined) {
+      if (params.verified != null) {
         body.verified = params.verified
       }
 
