@@ -121,8 +121,12 @@ function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner |
   return { email: person.email, name: person.name }
 }
 
-/** Whether `read_document` says it no longer has the item, rather than that it failed. */
-export const isGoneProblem = (problemType: string) => /NOT_FOUND|DELETED/i.test(problemType)
+/**
+ * Whether `read_document` says it no longer has the item, rather than that it failed. Glean cannot
+ * fetch a chat or transcript that its retention settings deleted, though search still lists it.
+ */
+export const isGoneProblem = (problemType: string) =>
+  /NOT_FOUND|DELETED|DOC_FETCH_BY_ID_FAILED/i.test(problemType)
 
 /** Whether `read_document` would say the same of the item if asked again. */
 export const isLastingProblem = (problemType: string) =>

@@ -248,4 +248,11 @@ describe('reading', () => {
     )
     await expect(read(exchange)).rejects.toThrow('read_document')
   })
+
+  it('takes a chat that Glean can no longer fetch for gone, as its history keeps only so long', async () => {
+    glean.overrides.set('read_document', () =>
+      toolText('documents[1]:\n  - problemType: DOC_FETCH_BY_ID_FAILED')
+    )
+    expect(await read(exchange)).toEqual({ status: 'gone' })
+  })
 })

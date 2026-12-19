@@ -385,7 +385,7 @@ describe('meetings', () => {
 
   it('calls a part the notes, whatever headings it has, when its transcript is gone for good', async () => {
     glean.artifacts = [summaryPart()]
-    for (const problem of ['DOC_ID_NOT_FOUND', 'PERMISSION_DENIED']) {
+    for (const problem of ['DOC_ID_NOT_FOUND', 'DOC_FETCH_BY_ID_FAILED', 'PERMISSION_DENIED']) {
       glean.transcripts = [transcript([SUMMARY])]
       glean.overrides.set('read_document', ({ urls }) =>
         toolText(
@@ -1228,6 +1228,7 @@ describe('meetings', () => {
       ['c', '13', 'PERMISSION_DENIED', 1],
       ['d', '15', 'DOC_ID_NOT_FOUND', 1],
       ['e', '17', 'UNKNOWN_ERROR_LINK', 2],
+      ['f', '19', 'DOC_FETCH_BY_ID_FAILED', 2],
     ] as const) {
       glean.transcripts = [...glean.transcripts, recording(digit, hour, [])]
       problems[id(digit)] = problem
