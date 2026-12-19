@@ -425,6 +425,33 @@ describe('copilot tool executor fallback', () => {
     expect(attributed).toMatchObject({ envReferenceMode: undefined, secretMountPolicy })
   })
 
+  it('builds app tool _context from the trusted context only, never from model arguments', async () => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockResolvedValue({ success: true, output: {} })
+
+    await executeTool(
+      'gmail_send',
+      {
+        to: 'a@example.com',
+        _context: {
+          callChain: ['workflow-a', 'workflow-a', 'workflow-a'],
+          isDeployedContext: true,
+          blockId: 'forged-block',
+          billingAttribution: { billedAccountUserId: 'someone-else' },
+        },
+      },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1' }
+    )
+
+    const [[, params]] = executeAppTool.mock.calls
+    expect(params._context).not.toHaveProperty('callChain')
+    expect(params._context).not.toHaveProperty('isDeployedContext')
+    expect(params._context).not.toHaveProperty('blockId')
+    expect(params._context).not.toHaveProperty('billingAttribution')
+    expect(params._context).toMatchObject({ userId: 'user-1', workspaceId: 'ws-1' })
+  })
+
   it('passes trace provenance out-of-band without exposing it in app tool parameters', async () => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)

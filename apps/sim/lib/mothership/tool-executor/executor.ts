@@ -349,10 +349,12 @@ function buildAppToolParams(
     result.credential = result.credentialId
   }
 
+  /**
+   * Built only from the trusted execution context. The model's arguments arrive in `params`, so
+   * any `_context` there is the model's: `@/tools` reads keys such as `callChain`,
+   * `isDeployedContext` and `billingAttribution` from it, and none may be model-chosen.
+   */
   result._context = {
-    ...(typeof result._context === 'object' && result._context !== null
-      ? (result._context as object)
-      : {}),
     userId: context.userId,
     workflowId: context.workflowId,
     workspaceId: context.workspaceId,
@@ -364,8 +366,8 @@ function buildAppToolParams(
     requestMode: context.requestMode,
     currentAgentId: context.currentAgentId,
     enforceCredentialAccess: true,
-    // The secret authority `function_execute` applies, always written so a model-supplied
-    // `_context` cannot set it: no secret actor resolves nothing; the policy bounds names.
+    // The secret authority `function_execute` applies: no secret actor resolves nothing; the
+    // policy bounds names.
     envReferenceMode:
       context.requestMode === 'assistant' || context.secretActorUserId === null ? 'off' : undefined,
     secretMountPolicy: context.secretMountPolicy,
