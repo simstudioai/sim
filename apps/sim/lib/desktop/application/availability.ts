@@ -11,6 +11,16 @@ import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/appli
 /** The chat whose permission group applies: exactly one of a workspace or an organization. */
 type DesktopChatOwner = { workspaceId: string } | { organizationId: string }
 
+/** The owner whose permission group governs a chat: its organization first, else its workspace. */
+export function desktopChatOwner(chat: {
+  organizationId?: string | null
+  workspaceId?: string | null
+}): DesktopChatOwner | null {
+  if (chat.organizationId) return { organizationId: chat.organizationId }
+  if (chat.workspaceId) return { workspaceId: chat.workspaceId }
+  return null
+}
+
 /** Which desktop tools the chat owner's permission group leaves available. */
 interface DesktopChatAvailability {
   computerUse: boolean
@@ -103,11 +113,8 @@ export async function isSavedLoginSignInAllowedForChat(
   principal: Principal | undefined,
   chat: { organizationId?: string | null; workspaceId?: string | null }
 ): Promise<boolean> {
-  if (!principal) return false
-  const owner = chat.organizationId
-    ? { organizationId: chat.organizationId }
-    : chat.workspaceId
-      ? { workspaceId: chat.workspaceId }
-      : null
-  return owner !== null && (await desktopAvailabilityFor(principal, owner)).savedLoginSignIn
+  const owner = desktopChatOwner(chat)
+  return Boolean(
+    principal && owner && (await desktopAvailabilityFor(principal, owner)).savedLoginSignIn
+  )
 }

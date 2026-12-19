@@ -925,10 +925,10 @@ export class FillCoordinator {
       if (this.agentDeclines.has(declineKey)) return { status: 'not_allowed', reason: 'declined' }
       const host = this.deps.promptHost?.(scopeId)
       if (!host) return { status: 'not_allowed', reason: 'cannot-ask' }
-      if (!candidates.length && !hint) return { status: 'no_saved_login' }
-      // A username with no saved login is refused exactly as the user's refusal is, and held as
-      // one, so hints cannot probe which usernames are saved here.
       if (!candidates.length) {
+        if (!hint) return { status: 'no_saved_login' }
+        // A username with no saved login is refused exactly as the user's refusal is, and held as
+        // one, so hints cannot probe which usernames are saved here.
         this.agentDeclines.set(declineKey, true)
         return { status: 'not_allowed', reason: 'declined' }
       }
