@@ -28391,7 +28391,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from exposing workflows through inbound webhooks."
+                "description": "Prevent members from exposing workflows through generic webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -29032,7 +29032,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from exposing workflows through inbound webhooks."
+                "description": "Prevent members from exposing workflows through generic webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -29580,7 +29580,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from exposing workflows through inbound webhooks."
+                "description": "Prevent members from exposing workflows through generic webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -36518,7 +36518,7 @@
                   },
                   "disableWebhookTriggers": {
                     "type": "boolean",
-                    "description": "Prevent members from exposing workflows through inbound webhooks."
+                    "description": "Prevent members from exposing workflows through generic webhook triggers."
                   },
                   "disableToolAutoApproval": {
                     "type": "boolean",

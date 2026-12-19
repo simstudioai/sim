@@ -2,7 +2,8 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import {
   type ActiveWorkflowApplicationContext,
@@ -27,8 +28,10 @@ import {
   toWorkflowTriggerHealth,
   type WorkflowTriggerHealth,
   type WorkflowTriggerStatus,
+  webhookRowTriggerId,
 } from '@/lib/workflows/triggers/health'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
+import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 const TRIGGER_NOT_FOUND = 'Trigger not found'
 
@@ -145,25 +148,40 @@ function nextScheduledRun(
 }
 
 /**
- * permission-group-enforced: triggers.webhook — enabling a dormant webhook row
- * makes the workflow reachable again exactly as creating it would, so it is
- * gated here, where the row's table is known. Only this direction: disabling
- * must stay open, or a policy change would strand a member with a live webhook
- * they cannot switch off. Keyed to the governed subject, so a workspace key —
- * which no group governs — is not judged against its creator's group.
+ * Whether the acting principal's group withholds webhook triggers in the
+ * workspace. Keyed to the governed subject, so a workspace key, which no group
+ * governs, is not judged against its creator's group. The one statement of the
+ * rule for every path that makes a Generic Webhook trigger live
+ * ({@link isGenericWebhookTrigger}): resuming one here, publishing one through a
+ * deploy or a version activation.
+ */
+export async function isWebhookTriggerWithheld(
+  principal: Principal,
+  workspace: { workspaceId: string; workspaceOrganizationId?: string | null }
+): Promise<boolean> {
+  const governedUserId = capabilityGovernedPrincipalUserId(principal)
+  if (!governedUserId) return false
+  return isWorkspaceCapabilityWithheld(
+    governedUserId,
+    workspace.workspaceId,
+    'triggers.webhook',
+    workspace.workspaceOrganizationId
+  )
+}
+
+/**
+ * permission-group-enforced: triggers.webhook — enabling a dormant Generic
+ * Webhook row makes the workflow reachable again exactly as creating it would,
+ * so it is gated here, where the row is known. Provider, polling and internal
+ * triggers are not governed by it. Only this direction: disabling must stay
+ * open, or a policy change would strand a member with a live webhook they
+ * cannot switch off.
  */
 async function assertWebhookEnableAllowed(
   principal: Principal,
   context: TriggerTargetContext
 ): Promise<void> {
-  const governedUserId = capabilityGovernedPrincipalUserId(principal)
-  if (!governedUserId) return
-  await assertWorkspaceCapability(
-    governedUserId,
-    context.workspaceId,
-    'triggers.webhook',
-    context.workspaceOrganizationId
-  )
+  if (await isWebhookTriggerWithheld(principal, context)) refuseCapability('triggers.webhook')
 }
 
 /**
@@ -204,7 +222,15 @@ export const setWorkflowTriggerEnabled = defineAuthorizedWorkflowUseCase({
         webhookIds.push(record.row.id)
       }
     }
-    if (input.enabled && webhookIds.length > 0) await assertWebhookEnableAllowed(principal, context)
+    const enablesGenericWebhook = pending.some(
+      (record) =>
+        record.table === 'webhook' &&
+        isGenericWebhookTrigger({
+          provider: record.row.provider,
+          triggerId: webhookRowTriggerId(record.row),
+        })
+    )
+    if (input.enabled && enablesGenericWebhook) await assertWebhookEnableAllowed(principal, context)
 
     const updated = await setLiveTriggersEnabled({
       workflowId: context.workflowId,

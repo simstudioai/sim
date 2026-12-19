@@ -517,9 +517,9 @@ export const PERMISSION_GROUP_FIELDS = {
   disableWebhookTriggers: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-webhook-triggers',
-    label: 'Webhook Triggers',
+    label: 'Generic Webhook Triggers',
     category: 'Deployment',
-    hint: 'Prevent members from exposing workflows through inbound webhooks.',
+    hint: 'Prevent members from exposing workflows through generic webhook triggers.',
   }),
   disableToolAutoApproval: booleanRestriction('capability', {
     scope: 'workspace',

@@ -119,6 +119,20 @@ export function capabilityRefusal(capability: PermissionGroupCapability): string
 }
 
 /**
+ * {@link capabilityRefusal} as the error the surfaces project, for a caller
+ * that must hold the refusal before raising it.
+ */
+export function capabilityRefusalError(
+  capability: PermissionGroupCapability
+): PermissionGroupCapabilityError {
+  return new PermissionGroupCapabilityError(
+    capability,
+    CAPABILITY_RULES[capability].detailCode,
+    capabilityRefusal(capability)
+  )
+}
+
+/**
  * Throws {@link capabilityRefusal} as the error the surfaces project.
  *
  * Accepts any capability, static or parameterized, because a parameterized one
@@ -126,11 +140,7 @@ export function capabilityRefusal(capability: PermissionGroupCapability): string
  * identically.
  */
 export function refuseCapability(capability: PermissionGroupCapability): never {
-  throw new PermissionGroupCapabilityError(
-    capability,
-    CAPABILITY_RULES[capability].detailCode,
-    capabilityRefusal(capability)
-  )
+  throw capabilityRefusalError(capability)
 }
 
 /** An allowlist denies a member when it is set and does not name it; `null` names everything. */
@@ -444,7 +454,7 @@ export const CAPABILITY_RULES = {
     kind: 'static',
     configKeys: ['disableWebhookTriggers'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
-    describe: 'Creating a webhook trigger',
+    describe: 'Creating a generic webhook trigger',
     deniedBy: (config) => config.disableWebhookTriggers,
   },
   'copilot.tool_auto_approval': {

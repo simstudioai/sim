@@ -743,7 +743,9 @@ check('the webhook capability gates enabling only, and only governed callers', a
 })
 
 check('enabling a poller clears its failures and backoff but keeps its config', async () => {
-  const result = await setBlock('poll', true)
+  // The group's webhook setting governs generic webhooks only, so it never holds a poller back.
+  await setWebhookTriggersWithheld(true)
+  const result = await setBlock('poll', true).finally(() => setWebhookTriggersWithheld(false))
   expect(result.trigger).toMatchObject({ kind: 'polling', enabled: true, failedCount: 0 })
   const row = await webhookRow(pollingWebhookId)
   expect(row).toMatchObject({ isActive: true, failedCount: 0 })

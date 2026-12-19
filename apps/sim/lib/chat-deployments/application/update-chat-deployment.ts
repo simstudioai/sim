@@ -3,6 +3,7 @@ import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/princip
 import { createLogger } from '@sim/logger'
 import { chatDeploymentDelegationPolicy } from '@/lib/chat-deployments/application/authorization'
 import {
+  type ActiveChatDeploymentApplicationContext,
   assertedChatDeploymentWorkspaceId,
   resolveActiveChatDeploymentApplicationContext,
 } from '@/lib/chat-deployments/application/context'
@@ -24,6 +25,7 @@ import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
+import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import { getWorkflowDeploymentSummary, performFullDeploy } from '@/lib/workflows/orchestration'
 import { validateChatDeployAuth } from '@/ee/access-control/utils/permission-check'
@@ -120,7 +122,12 @@ function clearedGateColumnsFor(authType: ChatAuthType): Partial<ChatDeploymentRo
  * invariant `performChatDeploy` enforces on the create path; keeping both in
  * application code is what stops them drifting apart.
  */
-async function redeployWorkflowIfDrifted(workflowId: string, userId: string): Promise<void> {
+async function redeployWorkflowIfDrifted(
+  principal: Principal,
+  context: ActiveChatDeploymentApplicationContext,
+  userId: string
+): Promise<void> {
+  const { workflowId } = context.chatDeployment
   const deploymentSummary = await getWorkflowDeploymentSummary(workflowId)
   const attemptStatus = deploymentSummary.latestDeploymentAttempt?.status
   if (attemptStatus === 'preparing' || attemptStatus === 'activating') {
@@ -134,7 +141,11 @@ async function redeployWorkflowIfDrifted(workflowId: string, userId: string): Pr
     !deploymentSummary.activeDeployment || (await checkNeedsRedeployment(workflowId))
   if (!needsRedeploy) return
 
-  const deployResult = await performFullDeploy({ workflowId, userId })
+  const deployResult = await withWebhookTriggerAdmission(
+    principal,
+    { ...context, workflowId },
+    (admit) => performFullDeploy({ workflowId, userId, admitDraft: admit })
+  )
   if (!deployResult.success) {
     logger.warn(`Failed to redeploy workflow for chat update: ${deployResult.error}`)
     const message = deployResult.error || 'Failed to redeploy workflow'
@@ -211,7 +222,7 @@ export const updateChatDeployment = defineAuthorizedWorkspaceUseCase({
 
     const encryptedPassword = await resolvePasswordUpdate(existing, input)
 
-    await redeployWorkflowIfDrifted(existing.workflowId, actingUserId)
+    await redeployWorkflowIfDrifted(principal, context, actingUserId)
 
     // The workflow is live by now; this is the explicit re-enable for a chat restored with
     // its archive's `isActive: false`.

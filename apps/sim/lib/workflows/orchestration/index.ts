@@ -3,6 +3,8 @@ export {
   performChatUndeploy,
 } from './chat-deploy'
 export {
+  admitAnyGraph,
+  type GraphAdmission,
   getWorkflowDeploymentSummary,
   performActivateVersion,
   performFullDeploy,
