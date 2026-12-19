@@ -1445,9 +1445,6 @@ export function BrowserSession({
               ))}
             </PopoverContent>
           </Popover>
-          {findOpen && (
-            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
-          )}
           {canAskAboutPage && (
             <Button
               type='button'
@@ -1553,6 +1550,12 @@ export function BrowserSession({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {/* Docked under the toolbar, like the notices, so the address keeps its width. */}
+        {findOpen && (
+          <div className='flex justify-end border-[var(--border)] border-t px-2.5 py-1.5'>
+            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
+          </div>
+        )}
         {themeNoticeVersion > 0 && (
           <BrowserThemeNotice key={themeNoticeVersion} scopeId={scopeId} />
         )}
