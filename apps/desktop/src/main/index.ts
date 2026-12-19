@@ -640,6 +640,12 @@ function main(): void {
       if (command === 'browser-backward') handleFocusedBrowserShortcut('back', win)
       else if (command === 'browser-forward') handleFocusedBrowserShortcut('forward', win)
     })
+    // macOS reports a trackpad page swipe here only when "Swipe between pages"
+    // allows three fingers. Electron's `left` is the swipe Safari treats as Back.
+    win.on('swipe', (_event, direction) => {
+      if (direction === 'left') handleFocusedBrowserShortcut('back', win)
+      else if (direction === 'right') handleFocusedBrowserShortcut('forward', win)
+    })
     // A fresh document (reload, origin change, crash recovery) has no browser
     // panel mounted yet — hide the embedded agent-browser view immediately
     // rather than letting it linger over the loading page.

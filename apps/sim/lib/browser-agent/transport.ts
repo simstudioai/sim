@@ -325,6 +325,11 @@ export async function cancelActiveBrowserTools(scopeIds: Iterable<string>): Prom
   await Promise.all([...exactCancellations, ...scopeCancellations])
 }
 
+/** Whether the installed shell handles a panel action that older shells ignore. */
+export function supportsBrowserPanelAction(action: BrowserPanelAction['action']): boolean {
+  return bridge()?.optionalPanelActions?.includes(action) === true
+}
+
 /** Browser-chrome commands from the panel header; fire-and-forget. */
 export function sendBrowserPanelAction(
   action: BrowserPanelAction['action'],

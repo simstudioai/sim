@@ -281,6 +281,8 @@ export interface BrowserPanelAction {
   action:
     | 'navigate'
     | 'reload'
+    /** Stops the active tab's load. Renderers send it only to shells that list it in `optionalPanelActions`. */
+    | 'stop'
     | 'back'
     | 'forward'
     /** Fallback for installed shells that predate the acknowledged `openTab` bridge call. */
@@ -311,9 +313,16 @@ export interface BrowserPanelAction {
      * with `response`. Installed shells without page prompts never emit one to answer.
      */
     | 'respond-prompt'
+    /** Mutes or unmutes the tab named by `tabId`; `muted` is the new state. */
+    | 'set-audio-muted'
+    /**
+     * Attaches the active page, and its current text selection if any, to the
+     * owning chat through the add-to-chat event.
+     */
+    | 'ask-about-page'
   /** Absolute URL for `navigate` (typed into the panel's URL bar). */
   url?: string
-  /** Stable tab id for `switch-tab` and `close-tab`. */
+  /** Stable tab id for `switch-tab`, `close-tab`, and `set-audio-muted`. */
   tabId?: string
   /**
    * `switch-tab` only: false when the switch mirrors a selection made outside
@@ -331,6 +340,8 @@ export interface BrowserPanelAction {
   pagePrompts?: boolean
   /** `respond-prompt` only: the user's answer. */
   response?: BrowserPagePromptResponse
+  /** `set-audio-muted` only: whether the tab should be muted. */
+  muted?: boolean
 }
 
 /**
@@ -541,6 +552,10 @@ export interface BrowserTabState {
   active: boolean
   /** Recoverable problem currently replacing this tab's native page surface. */
   issue?: BrowserPageIssue
+  /** The page is playing sound. Optional for older shells. */
+  audible?: boolean
+  /** The user muted this tab. Optional for older shells. */
+  muted?: boolean
 }
 
 /** Complete live tab list pushed by the desktop shell. */
@@ -576,6 +591,14 @@ export interface BrowserKnownSession {
 
 export interface BrowserKnownSessionsState {
   sessions: BrowserKnownSession[]
+}
+
+/** Longest query sent to search; Google ignores anything past its own limit anyway. */
+const MAX_SEARCH_QUERY_LENGTH = 2_048
+
+/** The Google results page the omnibox and the page menu both search. */
+export function googleSearchUrl(query: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(query.trim().slice(0, MAX_SEARCH_QUERY_LENGTH))}`
 }
 
 export const BROWSER_DATA_KINDS = ['cookies', 'site-data', 'cache'] as const

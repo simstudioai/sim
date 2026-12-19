@@ -39,6 +39,13 @@ export interface ChipInputProps extends Omit<React.InputHTMLAttributes<HTMLInput
   startAdornment?: React.ReactNode
   /** Trailing content rendered after the input (e.g. reveal / copy buttons). */
   endAdornment?: React.ReactNode
+  /**
+   * Styled text painted in place of the value, such as an address with its host
+   * emphasized. The input keeps the real value for selection and assistive tech.
+   * Pass `null` while the field is being edited: switching between `undefined`
+   * and a value would remount the input and drop its focus.
+   */
+  displayValue?: React.ReactNode
   /** Marks the field invalid; swaps the border to the error token. */
   error?: boolean
   /** Class applied to the outer container (the chrome), not the inner input. */
@@ -59,25 +66,15 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
       icon: Icon,
       startAdornment,
       endAdornment,
+      displayValue,
       error,
       disabled,
       type = 'text',
       ...props
     },
     ref
-  ) => (
-    <div
-      className={cn(
-        'flex w-full max-md:pointer-coarse:min-h-11',
-        chipGeometryClass,
-        chipFieldSurfaceClass,
-        error && 'border-[var(--text-error)]',
-        disabled && 'opacity-50',
-        className
-      )}
-    >
-      {startAdornment ??
-        (Icon ? <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' /> : null)}
+  ) => {
+    const input = (
       <input
         ref={ref}
         type={type}
@@ -85,13 +82,47 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
         className={cn(
           '-ml-1 size-full min-w-0 bg-transparent indent-1 disabled:cursor-not-allowed',
           chipFieldTextClass,
+          displayValue && 'text-transparent',
           inputClassName
         )}
         {...props}
       />
-      {endAdornment}
-    </div>
-  )
+    )
+    return (
+      <div
+        className={cn(
+          'flex w-full max-md:pointer-coarse:min-h-11',
+          chipGeometryClass,
+          chipFieldSurfaceClass,
+          error && 'border-[var(--text-error)]',
+          disabled && 'opacity-50',
+          className
+        )}
+      >
+        {startAdornment ??
+          (Icon ? <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' /> : null)}
+        {displayValue === undefined ? (
+          input
+        ) : (
+          <span className='relative flex size-full min-w-0 items-center'>
+            {input}
+            {displayValue && (
+              <span
+                aria-hidden='true'
+                className={cn(
+                  '-translate-y-1/2 pointer-events-none absolute inset-x-0 top-1/2 truncate',
+                  chipFieldTextClass
+                )}
+              >
+                {displayValue}
+              </span>
+            )}
+          </span>
+        )}
+        {endAdornment}
+      </div>
+    )
+  }
 )
 
 ChipInput.displayName = 'ChipInput'

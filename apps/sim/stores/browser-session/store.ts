@@ -140,6 +140,8 @@ function tabFieldsEqual(a: BrowserTabState, b: BrowserTabState): boolean {
     a.title === b.title &&
     a.loading === b.loading &&
     a.active === b.active &&
+    a.audible === b.audible &&
+    a.muted === b.muted &&
     pageIssueEqual(a.issue, b.issue)
   )
 }
