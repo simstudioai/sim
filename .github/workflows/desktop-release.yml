@@ -97,10 +97,18 @@ jobs:
       release_repository: ${{ steps.channel.outputs.release_repository }}
       token_kind: ${{ steps.channel.outputs.token_kind }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy checkout 45 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-source-only
           persist-credentials: false
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-source-only
 
       # Prerelease versions carry their environment in the tag: -dev.N is a
       # dev build, -staging.N a staging build. Legacy -alpha/-beta tags remain

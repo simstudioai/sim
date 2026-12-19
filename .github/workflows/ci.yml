@@ -122,10 +122,18 @@ jobs:
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run 14 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-desktop-history
           fetch-depth: 50
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-desktop-history
 
       - name: Diff desktop paths
         id: diff
@@ -555,7 +563,14 @@ jobs:
       app_image_changed: ${{ steps.promote.outputs.app_image_changed }}
       app_image_digest: ${{ steps.promote.outputs.app_image_digest }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy checkout 45 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
       - name: Configure AWS credentials
@@ -1167,9 +1182,18 @@ jobs:
     outputs:
       docs_changed: ${{ steps.filter.outputs.docs }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+      # Time limit and second attempt: see the changes job in checks.yml.
+      - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy checkout 45 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: &checkout-docs-diff
           fetch-depth: 2 # Need at least 2 commits to detect changes
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-docs-diff
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
         with:
@@ -1236,10 +1260,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy checkout 45 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-release-history
           fetch-depth: 0
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-release-history
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1393,7 +1425,14 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy checkout 45 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
       - name: Compute prerelease version and create draft release
