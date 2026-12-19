@@ -78,7 +78,7 @@ import {
   supportsAtomicBrowserPanelOcclusion,
   supportsBrowserPanelAction,
 } from '@/lib/browser-agent/transport'
-import { formatShortcut } from '@/lib/core/utils/platform'
+import { formatShortcut, hasPrimaryModifier } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import {
   loadDesktopBrowserAppearanceTheme,
@@ -114,6 +114,7 @@ import { BrowserThemeNotice } from '@/app/workspace/[workspaceId]/home/component
 import {
   buildOmniboxSuggestions,
   hostFirstUrl,
+  initialOmniboxHighlight,
   isSearchQueryInput,
   mergeSuggestionSources,
   moveActiveIndex,
@@ -431,16 +432,6 @@ function shouldOpenUrlSuggestions(
   suggestionCount: number
 ): boolean {
   return activeOverlay === 'suggestions' && suggestionCount > 0
-}
-
-/** Typed searches and new tabs select the first row; an untouched page URL remains literal. */
-function initialUrlSuggestionIndex(
-  pageUrl: string | undefined,
-  hasSuggestions: boolean,
-  query = ''
-): number | null {
-  if (!hasSuggestions) return null
-  return query.trim() || !pageUrl || pageUrl === 'about:blank' ? 0 : null
 }
 
 interface OmniboxPointerSelection {
@@ -804,7 +795,7 @@ export function BrowserSession({
     const panel = panelRef.current
     if (!panel) return
     const handleShortcut = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (!hasPrimaryModifier(event) || event.altKey || event.shiftKey) return
       // Caps Lock makes `key` 'F'. The shell-side handler already lowercases,
       // so without this Mod+F worked with the page focused and silently did
       // nothing with Sim's own chrome focused.
@@ -1060,15 +1051,19 @@ export function BrowserSession({
     tabs,
   ])
 
-  // A new query re-picks the highlight; a background tab or a late completion
-  // reshaping the rows must not move it. Before paint, so a typed character
-  // never flashes without its inline completion.
+  // A new query, or a change in which row means what was typed, re-picks the
+  // highlight; rows a background tab or a late completion add below it never
+  // move it. Before paint, so a typed character never flashes without its
+  // inline completion.
+  const initialHighlight = initialOmniboxHighlight(
+    suggestions,
+    suggestionQuery ?? '',
+    suggestionOriginUrl
+  )
   const hasSuggestions = suggestions.length > 0
   useLayoutEffect(() => {
-    setActiveSuggestion(
-      initialUrlSuggestionIndex(suggestionOriginUrl, hasSuggestions, suggestionQuery ?? '')
-    )
-  }, [suggestionOriginUrl, suggestionQuery, hasSuggestions, inlineAutocomplete])
+    setActiveSuggestion(initialHighlight)
+  }, [suggestionOriginUrl, suggestionQuery, initialHighlight, inlineAutocomplete, hasSuggestions])
 
   // The suggestion list is renderer UI that extends over the native page.
   // Keep the page's exact captured frame underneath it while it is open so
@@ -1330,7 +1325,7 @@ export function BrowserSession({
                     event.stopPropagation()
                     if (
                       canAskAboutPage &&
-                      (event.metaKey || event.ctrlKey) &&
+                      hasPrimaryModifier(event) &&
                       !event.altKey &&
                       !event.shiftKey &&
                       event.key.toLowerCase() === 'e'

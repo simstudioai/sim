@@ -358,6 +358,25 @@ export function buildOmniboxSuggestions(
 }
 
 /**
+ * The row Enter takes before the user moves the highlight. With text typed, only a row that
+ * means what they typed: the site that completes it inline, or the search for it exactly.
+ * Otherwise none, so Enter opens what was typed rather than a site that merely matched it.
+ * With nothing typed, a new tab's first row; an untouched page URL stays literal.
+ */
+export function initialOmniboxHighlight(
+  suggestions: readonly OmniboxSuggestion[],
+  query: string,
+  pageUrl?: string
+): number | null {
+  const first = suggestions[0]
+  if (!first) return null
+  const typed = query.trim()
+  if (!typed) return !pageUrl || pageUrl === 'about:blank' ? 0 : null
+  if (first.kind === 'site') return first.inlineCompletion === undefined ? null : 0
+  return first.kind === 'search' && first.query === typed ? 0 : null
+}
+
+/**
  * How well the browser knows a host, then how much it is used, then how
  * recently, then alphabetically so the same corpus always comes back in the
  * same order.

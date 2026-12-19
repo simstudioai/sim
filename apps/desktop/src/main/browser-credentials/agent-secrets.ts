@@ -4,15 +4,14 @@ import { LRUCache } from 'lru-cache'
 import { normalizeOrigin } from '@/main/browser-credentials/origin'
 
 const MAX_SECRETS = 100
-/** How long a password the agent filled is struck from its reads. */
-const SECRET_TTL_MS = 30 * 60_000
 /** Shortest head of a password worth matching where a page read cut a value short. */
 const MIN_CUT_HEAD = 6
 /** Shortest form worth matching: a shorter one would strike ordinary text everywhere. */
 const MIN_FORM_LENGTH = 4
 /**
  * Passwords shorter than this are often ordinary words ("password", "test"),
- * so they are matched only as a whole value: quoted, or between URL delimiters.
+ * so they are matched only whole: in a request, as a value between URL
+ * delimiters; in what the agent reads, as a word of its own.
  */
 const MIN_FREE_MATCH_LENGTH = 9
 /** URLs decode at most this many times, which unwraps a double-encoded value. */
@@ -24,8 +23,10 @@ const ADDRESS_CLEANUP_WORLD_ID = 1_002
 
 interface Matcher {
   form: string
-  /** For a short password, the form only as a whole value; otherwise matched anywhere. */
+  /** For a short password, the form only as a whole URL value; null when matched anywhere. */
   whole: RegExp | null
+  /** For a short password, the form only as a word of its own; null when matched anywhere. */
+  word: RegExp | null
 }
 
 interface Entry {
@@ -63,11 +64,18 @@ function decodings(text: string): string[] {
 /**
  * Passwords sent into pages the agent drives, so they can be struck from
  * everything the agent reads and kept out of every request its pages make.
- * Each one lives as long as the page it was filled into stays on that site,
- * and never longer than its time to live.
+ * Each one lives exactly as long as the page it was filled into stays on that
+ * site: the field can hold it for as long as that lasts.
  */
 export class AgentSecrets {
-  private readonly entries = new LRUCache<string, Entry>({ max: MAX_SECRETS, ttl: SECRET_TTL_MS })
+  /** What every check reads, rebuilt only when the list changes. */
+  private derived: { pages: Set<WebContents>; matchers: Matcher[] } | null = null
+  private readonly entries = new LRUCache<string, Entry>({
+    max: MAX_SECRETS,
+    dispose: () => {
+      this.derived = null
+    },
+  })
   private readonly watched = new WeakSet<WebContents>()
 
   remember(secret: string, contents: WebContents, origin: string): void {
@@ -98,17 +106,20 @@ export class AgentSecrets {
       matchers: [...forms]
         .filter((form) => form.length >= MIN_FORM_LENGTH || values.includes(form))
         .sort((left, right) => right.length - left.length)
-        .map((form) => ({
-          form,
-          whole:
-            secret.length < MIN_FREE_MATCH_LENGTH
-              ? new RegExp(`(^|["'=?&#])${escapeRegExp(form)}(?=$|["'&#;])`, 'g')
-              : null,
-        })),
+        .map((form) => {
+          if (secret.length >= MIN_FREE_MATCH_LENGTH) return { form, whole: null, word: null }
+          const pattern = escapeRegExp(form)
+          return {
+            form,
+            whole: new RegExp(`(^|["'=?&#])${pattern}(?=$|["'&#;])`, 'g'),
+            word: new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'gu'),
+          }
+        }),
       cuts: [...cuts],
       origin,
       contents,
     })
+    this.derived = null
     this.watch(contents)
   }
 
@@ -154,11 +165,20 @@ export class AgentSecrets {
     this.entries.clear()
   }
 
+  private lists(): { pages: Set<WebContents>; matchers: Matcher[] } {
+    this.derived ??= {
+      pages: new Set([...this.entries.values()].map((entry) => entry.contents)),
+      // Longest first across every password, so striking one never leaves part of another.
+      matchers: [...this.entries.values()]
+        .flatMap((entry) => entry.matchers)
+        .sort((left, right) => right.form.length - left.form.length),
+    }
+    return this.derived
+  }
+
   private matches(text: string): boolean {
-    for (const entry of this.entries.values()) {
-      for (const { form, whole } of entry.matchers) {
-        if (text.includes(form) && (!whole || text.search(whole) !== -1)) return true
-      }
+    for (const { form, whole } of this.lists().matchers) {
+      if (text.includes(form) && (!whole || text.search(whole) !== -1)) return true
     }
     return false
   }
@@ -182,7 +202,7 @@ export class AgentSecrets {
     if (!contents) return true
     // A popup the page opened, or one opened from that popup, is watched with it: it can read
     // the page through `window.opener` and be sent to the password's address.
-    const pages = new Set([...this.entries.values()].map((entry) => entry.contents))
+    const { pages } = this.lists()
     let current: WebContents | undefined = contents
     for (let depth = 0; current && depth <= MAX_OPENER_DEPTH; depth++) {
       if (pages.has(current)) return true
@@ -199,9 +219,32 @@ export class AgentSecrets {
    */
   redact(text: string): string {
     if (!this.entries.size) return text
-    let redacted = this.strike(text)
-    // A URL a script assembled can encode the password in ways no fixed form covers; such a
-    // match comes back decoded, with the password struck, until no decoding holds another copy.
+    // Line by line, so decoding rewrites only a line that holds a copy; a password, even one
+    // with spaces in it, stays on one line.
+    return this.strike(text)
+      .split('\n')
+      .map((line) => (/[%+]/.test(line) ? this.strikeDecodedLine(line) : line))
+      .join('\n')
+  }
+
+  /**
+   * Decodes only the whitespace-separated tokens that hold an encoded copy, so `+` and `%xx`
+   * elsewhere on the line survive; the whole line is decoded only when a copy spans tokens.
+   */
+  private strikeDecodedLine(line: string): string {
+    const struck = line
+      .split(/(\s+)/)
+      .map((token) => (/[%+]/.test(token) ? this.strikeDecoded(token) : token))
+      .join('')
+    return this.contains(struck) ? this.strikeDecoded(struck) : struck
+  }
+
+  /**
+   * A URL a script assembled can encode the password in ways no fixed form covers; such a match
+   * comes back decoded, with the password struck, until no decoding holds another copy.
+   */
+  private strikeDecoded(token: string): string {
+    let redacted = token
     for (let round = 0; round <= MAX_DECODES && /[%+]/.test(redacted); round++) {
       const decoded = decodings(redacted).find((candidate) => this.matches(candidate))
       if (decoded === undefined) break
@@ -211,15 +254,11 @@ export class AgentSecrets {
   }
 
   private strike(text: string): string {
-    // Longest first across every password, so striking one never leaves part of another.
-    const matchers = [...this.entries.values()]
-      .flatMap((entry) => entry.matchers)
-      .sort((left, right) => right.form.length - left.form.length)
     let redacted = text
-    for (const { form, whole } of matchers) {
+    for (const { form, word } of this.lists().matchers) {
       if (!redacted.includes(form)) continue
-      redacted = whole
-        ? redacted.replace(whole, '$1[redacted]')
+      redacted = word
+        ? redacted.replace(word, '[redacted]')
         : redacted.split(form).join('[redacted]')
     }
     for (const entry of this.entries.values()) {
