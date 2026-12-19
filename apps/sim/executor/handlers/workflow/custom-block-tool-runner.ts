@@ -84,6 +84,8 @@ export function buildCustomBlockExecutionContext(
     unrecordedModelCost?: UnrecordedModelCost
     /** The invoking run's side-effect policy, which the child's writes follow. */
     sideEffects?: SideEffectPolicy
+    /** The invoking run's gate subject (tri-state), which a regular child gates on too. */
+    capabilityGovernedUserId?: string | null
   }
 ): ExecutionContext {
   // Prefer the invoking agent run's ids so correlation and cancellation both
@@ -125,6 +127,7 @@ export function buildCustomBlockExecutionContext(
       userId: context.userId,
       principal: options.principal,
       billingAttribution: context.billingAttribution,
+      capabilityGovernedUserId: options.capabilityGovernedUserId,
       executionMode: 'sync',
     },
   }

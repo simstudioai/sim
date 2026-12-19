@@ -918,6 +918,12 @@ export class WorkflowBlockHandler implements BlockHandler {
           // internal tool calls (knowledge, guardrails, MCP, Mothership) can
           // attach the required billing attribution header.
           billingAttribution: childBillingAttribution,
+          // A called workflow gates on its caller's person, a declared `null` included. A custom
+          // block's child runs wholly as its publisher (above), so it gates on the publisher: the
+          // consumer's group already decided whether the block may run at all.
+          capabilityGovernedUserId: isCustomBlock
+            ? undefined
+            : ctx.metadata.capabilityGovernedUserId,
           // A custom block's child writes its own log and ledger rows; any other child's cost
           // lands on this run's log, so it spends against this run's unrecorded total.
           unrecordedModelCost: childExecutionId ? undefined : ctx.unrecordedModelCost,
