@@ -389,10 +389,10 @@ export async function executeAsanaSearchTasks(input: AsanaSearchTasksBody, signa
 export async function executeAsanaUpdateTask(input: AsanaUpdateTaskBody, signal?: AbortSignal) {
   validateId(input.taskGid, 'taskGid')
   const data: Record<string, unknown> = {}
-  if (input.name !== undefined) data.name = input.name
-  if (input.notes !== undefined) data.notes = input.notes
+  if (input.name != null) data.name = input.name
+  if (input.notes != null) data.notes = input.notes
   if (input.assignee !== undefined) data.assignee = input.assignee
-  if (input.completed !== undefined) data.completed = input.completed
+  if (input.completed != null) data.completed = input.completed
   if (input.due_on !== undefined) data.due_on = input.due_on
   const result = await new AsanaClient(input.accessToken).json(
     `/tasks/${input.taskGid}`,

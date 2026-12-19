@@ -45,7 +45,7 @@ export const asanaUpdateTaskTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Updated assignee user GID',
+      description: 'Updated assignee user GID. Pass null to unassign the task.',
     },
     completed: {
       type: 'boolean',
@@ -57,7 +57,7 @@ export const asanaUpdateTaskTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Updated due date in YYYY-MM-DD format',
+      description: 'Updated due date in YYYY-MM-DD format. Pass null to remove the due date.',
     },
   },
 

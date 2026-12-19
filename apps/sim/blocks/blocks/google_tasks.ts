@@ -214,6 +214,7 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       id: 'due',
       title: 'New Due Date',
       type: 'short-input',
+      nullClears: true,
       placeholder: '2025-06-03T00:00:00.000Z',
       condition: { field: 'operation', value: 'update' },
       wandConfig: {

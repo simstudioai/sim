@@ -470,6 +470,11 @@ export interface SubBlockConfig {
    */
   fillWhenShown?: string | ((values: Record<string, unknown>) => string | undefined)
   /**
+   * The tool clears the stored value when this field is `null`. A field nobody set is stored as
+   * `null` too, so the serializer leaves it out; a tool call that passes `null` still clears.
+   */
+  nullClears?: boolean
+  /**
    * Where `value()` may run. `'viewer'` marks a default read from the viewer's own environment
    * (the schedule timezone is the person's browser zone): only the editor evaluates it. Server-side
    * creation, the serializer's null fallback and the source catalog leave the field unset rather

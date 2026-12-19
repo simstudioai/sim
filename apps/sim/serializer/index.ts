@@ -597,8 +597,12 @@ export function extractBlockParams(block: BlockState): Record<string, any> {
     // fn in the pass below recompute them from the current field params.
     const isCustomBlockWiring = isCustomBlock && (id === 'workflowId' || id === 'inputMapping')
 
+    const isUnsetNullClears =
+      subBlock.value === null && matchingConfigs.some((config) => config.nullClears)
+
     if (
       !isCustomBlockWiring &&
+      !isUnsetNullClears &&
       ((matchingConfigs.length > 0 && shouldInclude) ||
         hasStarterInputFormatValues ||
         isLegacyAgentField ||

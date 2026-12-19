@@ -227,6 +227,7 @@ export const CirclebackBlock: BlockConfig = {
       id: 'assigneeProfileId',
       title: 'Assignee Profile ID',
       type: 'short-input',
+      nullClears: true,
       placeholder: 'e.g., 42',
       description:
         'The profile to assign the action item to, or the literal text null to remove the assignee.',

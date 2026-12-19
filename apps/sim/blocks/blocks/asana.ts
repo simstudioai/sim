@@ -258,6 +258,7 @@ export const AsanaBlock: BlockConfig = {
       id: 'assignee',
       title: 'Assignee GID',
       type: 'short-input',
+      nullClears: true,
 
       placeholder: 'Enter assignee user GID',
       condition: {
@@ -269,6 +270,7 @@ export const AsanaBlock: BlockConfig = {
       id: 'due_on',
       title: 'Due Date',
       type: 'short-input',
+      nullClears: true,
 
       placeholder: 'YYYY-MM-DD',
       condition: {
