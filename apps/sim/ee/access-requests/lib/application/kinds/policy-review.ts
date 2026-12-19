@@ -4,11 +4,9 @@ import { MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
 import { expandAccessGrantItems, type ExpandedAccessGrantItem } from '@/lib/access-grants/items'
 import {
   findPersonalAccessGrant,
-  isAccessGrantMember,
   isAtPersonalAccessGrantCap,
   isOrganizationMember,
   PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
-  readAccessGrantRecord,
 } from '@/lib/access-grants/repository'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
@@ -91,15 +89,11 @@ function policyFingerprintInputs(state: {
 
 /** What a `grant` outcome would give, as the preview shows it and the apply writes it. */
 export interface GrantOutcomePlan {
-  /** The existing grant chosen to add the requester to; null for their personal grant. */
-  grant: { id: string; name: string } | null
   /** The item and its prerequisites, as the requester's personal grant stores them. */
   items: ExpandedAccessGrantItem[]
   /** Where it applies: the request's workspace, or everywhere for a request outside one. */
-  places: { everywhere: boolean; workspaceIds: string[] }
+  places: { appliesEverywhere: boolean; workspaceIds: string[] }
   problem: string | null
-  /** What the fingerprint binds, so a chosen grant edited after the preview is refused. */
-  fingerprint: unknown
 }
 
 /**
@@ -152,81 +146,36 @@ async function hasPersonalGrantRoom(
 }
 
 /**
- * What approving with the `grant` outcome would do. Without a chosen grant, the requester's
- * personal grant gives them the item and its prerequisites, in the request's workspace, or for a
- * request outside any workspace everywhere: in every workspace whose group marks the item
- * requestable, and outside workspaces. A chosen grant must already give exactly the requested
- * item, with only its prerequisites beside it, apply at exactly the request's place, still apply,
- * and not already name the requester: approval only adds them, so it never gives more than asked.
+ * What approving with the `grant` outcome would do: the requester's personal grant gives them the
+ * item and its prerequisites, in the request's workspace, or for a request outside any workspace
+ * everywhere: in every workspace whose group marks the item requestable, and outside workspaces.
  */
 async function planGrantOutcome(
   executor: DbOrTx,
   row: StoredAccessRequest,
   target: PolicyAccessRequestTarget,
-  catalog: AccessRequestCatalog,
-  grantId: string | null,
-  now: Date
+  catalog: AccessRequestCatalog
 ): Promise<GrantOutcomePlan> {
   const places = {
-    everywhere: row.workspaceId === null,
+    appliesEverywhere: row.workspaceId === null,
     workspaceIds: row.workspaceId ? [row.workspaceId] : [],
   }
-  const plan = (
-    problem: string | null,
-    extra: Partial<GrantOutcomePlan> = {}
-  ): GrantOutcomePlan => ({
-    grant: null,
-    items: [],
-    places,
-    problem,
-    fingerprint: null,
-    ...extra,
-  })
   if (!(await isOrganizationMember(executor, row.organizationId, row.requesterId)))
-    return plan('Grants are only for organization members. Change the group instead.')
-  let items: ExpandedAccessGrantItem[]
+    return {
+      items: [],
+      places,
+      problem: 'Grants are only for organization members. Change the group instead.',
+    }
   try {
-    items = expandAccessGrantItems([getAccessRequestTargetKey(target)], catalog, {
+    const items = expandAccessGrantItems([getAccessRequestTargetKey(target)], catalog, {
       limitedToWorkspaces: row.workspaceId !== null,
     })
+    return { items, places, problem: null }
   } catch (error) {
     if (error instanceof OrchestrationError && error.code === 'validation')
-      return plan(error.message)
+      return { items: [], places, problem: error.message }
     throw error
   }
-  if (!grantId) return plan(null, { items })
-  const grant = await readAccessGrantRecord(row.organizationId, grantId, executor)
-  if (!grant) return plan('The chosen grant no longer exists.', { items })
-  const ref = { id: grant.id, name: grant.name }
-  const given = grant.items.filter((item) => item.includedForKey === null).map((item) => item.key)
-  const workspaceIds = [...grant.workspaceIds].sort()
-  const exactPlace =
-    row.workspaceId === null
-      ? grant.appliesEverywhere
-      : !grant.appliesEverywhere && workspaceIds.length === 1 && workspaceIds[0] === row.workspaceId
-  const problem = grant.personalUserId
-    ? 'The chosen grant is personal to someone; choose a shared grant.'
-    : given.length !== 1 || given[0] !== items[0].key
-      ? 'The chosen grant must give exactly the requested item.'
-      : grant.endsAt && grant.endsAt <= now
-        ? 'The chosen grant has ended.'
-        : !exactPlace
-          ? 'The chosen grant must apply exactly where this request was made.'
-          : (await isAccessGrantMember(executor, grant.id, row.requesterId, now))
-            ? 'The requester is already on the chosen grant.'
-            : null
-  return plan(problem, {
-    grant: ref,
-    items,
-    places: { everywhere: grant.appliesEverywhere, workspaceIds },
-    fingerprint: {
-      grantId: grant.id,
-      itemKeys: grant.items.map((item) => item.key).sort(),
-      appliesEverywhere: grant.appliesEverywhere,
-      workspaceIds,
-      endsAt: grant.endsAt?.toISOString() ?? null,
-    },
-  })
 }
 
 /**
@@ -240,7 +189,6 @@ export async function loadPolicyReview({
   prepared,
   choice,
   lockingTx,
-  now = new Date(),
 }: AccessRequestKindReviewArgs) {
   const executor = lockingTx ?? reader
   const forUpdate = Boolean(lockingTx)
@@ -295,12 +243,10 @@ export async function loadPolicyReview({
   )
   const enabled = await isAccessRequestEnabled(row.organizationId, executor)
   const outcomeChoice = target.kind === 'usage_limit' ? null : (choice ?? null)
-  if (outcomeChoice?.grantId && outcomeChoice.outcome !== 'grant')
-    throw new OrchestrationError('validation', 'A grant can only be chosen for the grant outcome')
   const grantOutcome = outcomeChoice?.outcome === 'grant'
   const grantPlan =
     grantOutcome && target.kind !== 'usage_limit' && target.kind !== 'workspace_usage_limit'
-      ? await planGrantOutcome(executor, row, target, catalog, outcomeChoice.grantId, now)
+      ? await planGrantOutcome(executor, row, target, catalog)
       : null
   const alreadyAvailable =
     grantPlan !== null &&
@@ -309,7 +255,6 @@ export async function loadPolicyReview({
   const personalGrantFull =
     grantPlan !== null &&
     !grantPlan.problem &&
-    !grantPlan.grant &&
     !alreadyAvailable &&
     !(await hasPersonalGrantRoom(executor, row, grantPlan.items))
   const audience =
@@ -358,7 +303,7 @@ export async function loadPolicyReview({
       enabled,
       unavailableReason,
       choice: grantOutcome ? outcomeChoice : null,
-      grantFingerprint: grantPlan ? { plan: grantPlan.fingerprint, alreadyAvailable } : null,
+      grantFingerprint: grantPlan ? { alreadyAvailable } : null,
     })
   )
   const common = {
@@ -387,7 +332,7 @@ export async function loadPolicyReview({
             : null,
           currentLimitCredits: null,
           outcome: outcomeChoice?.outcome ?? 'policy',
-          grant: grantPlan?.grant ?? null,
+          grant: null,
           grantPlaces: grantPlan?.places ?? null,
           alreadyAvailable,
         }

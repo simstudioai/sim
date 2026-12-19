@@ -44,7 +44,7 @@ export type LlmProviderOperationResult = ProviderResponse | ReadableStream | Str
 export interface LlmProviderOperationContext {
   actorUserId: string
   /** Whether `actorUserId`'s access grants count: they are the run's acting person. */
-  grants?: boolean
+  grants: boolean
   headers: Headers
   requestId: string
   /** The trusted workflow run this call belongs to, when it comes from one. */

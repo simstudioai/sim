@@ -7,11 +7,10 @@ interface EndDateFieldProps {
   /** When access ends, as the API stores it; null for no end. */
   value: string | null
   onChange: (endsAt: string | null) => void
-  disabled?: boolean
 }
 
-/** Picks the last day of access, or none. */
-export function EndDateField({ value, onChange, disabled }: EndDateFieldProps) {
+/** Picks the last day of access, a whole day in UTC, or none. */
+export function EndDateField({ value, onChange }: EndDateFieldProps) {
   return (
     <div className='flex items-center gap-2'>
       <ChipDatePicker
@@ -19,12 +18,12 @@ export function EndDateField({ value, onChange, disabled }: EndDateFieldProps) {
         onChange={(day) => onChange(endsAtFromLastDay(day))}
         placeholder='No end date'
         align='start'
-        disabled={disabled}
       />
       {value && (
-        <Chip onClick={() => onChange(null)} disabled={disabled}>
-          Clear
-        </Chip>
+        <>
+          <span className='text-caption text-[var(--text-muted)]'>UTC</span>
+          <Chip onClick={() => onChange(null)}>Clear</Chip>
+        </>
       )}
     </div>
   )

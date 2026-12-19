@@ -57,6 +57,10 @@ export const accessGrantOperations = {
   /**
    * permission-group-exempt: Organization admins manage Access Control itself; no group capability governs its configuration.
    */
+  updateMember: defineAccessGrantOperation('access_grants.members.update', 'write'),
+  /**
+   * permission-group-exempt: Organization admins manage Access Control itself; no group capability governs its configuration.
+   */
   removeMember: defineAccessGrantOperation('access_grants.members.remove', 'write'),
   /**
    * permission-group-exempt: Organization admins read Access Control itself; no group capability governs its configuration.

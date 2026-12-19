@@ -9,7 +9,7 @@ import {
 } from '@/lib/api/contracts/access-grants'
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import {
-  presentAccessGrantWithImpact,
+  presentAccessGrantDetail,
   readAccessGrantPeople,
 } from '@/lib/api/server/access-grant-presenters'
 import { defineInternalJsonRoute, internalSessionAuth } from '@/lib/api/server/routes'
@@ -27,13 +27,9 @@ const MEMBER_SORT_ORDER = 'asc'
 /** Without a `limit`, a page holds this many people, so a large grant is never read whole. */
 const DEFAULT_MEMBER_PAGE_SIZE = 100
 
-/** A cursor resumes only the grant, search and people it was minted under. */
-function cursorScope(
-  params: { id: string; grantId: string },
-  search: string | undefined,
-  userIds: string[] | undefined
-) {
-  return cursorScopeKey(cursorRoute(listAccessGrantMembersContract, params), { search, userIds })
+/** A cursor resumes only the grant and search it was minted under. */
+function cursorScope(params: { id: string; grantId: string }, search: string | undefined) {
+  return cursorScopeKey(cursorRoute(listAccessGrantMembersContract, params), { search })
 }
 
 export const GET = defineInternalJsonRoute({
@@ -46,13 +42,12 @@ export const GET = defineInternalJsonRoute({
     organizationId: params.id,
     grantId: params.grantId,
     search: query.search || undefined,
-    userIds: query.userIds,
     limit: query.limit ?? DEFAULT_MEMBER_PAGE_SIZE,
     cursorKeys: readSortedCursor(
       query.cursor,
       MEMBER_SORT_BY,
       MEMBER_SORT_ORDER,
-      cursorScope(params, query.search || undefined, query.userIds)
+      cursorScope(params, query.search || undefined)
     ),
   }),
   useCase: listAccessGrantMembers,
@@ -66,7 +61,7 @@ export const GET = defineInternalJsonRoute({
       nextCursorKeys,
       MEMBER_SORT_BY,
       MEMBER_SORT_ORDER,
-      cursorScope({ id: input.organizationId, grantId: input.grantId }, input.search, input.userIds)
+      cursorScope({ id: input.organizationId, grantId: input.grantId }, input.search)
     ),
   }),
 })
@@ -83,5 +78,5 @@ export const POST = defineInternalJsonRoute({
     members: readAccessGrantPeople(body.members),
   }),
   useCase: addAccessGrantMembers,
-  present: presentAccessGrantWithImpact,
+  present: ({ grant }) => ({ grant: presentAccessGrantDetail(grant) }),
 })

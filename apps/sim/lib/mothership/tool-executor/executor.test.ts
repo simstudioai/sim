@@ -428,6 +428,31 @@ describe('copilot tool executor fallback', () => {
     expect(attributed).toMatchObject({ envReferenceMode: undefined, secretMountPolicy })
   })
 
+  it("counts the asking person's access grants on app tools, never a stand-in's", async () => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockResolvedValue({ success: true, output: {} })
+    const params = { agentUrl: 'https://agent.example' }
+
+    await executeTool('a2a_send_message', params, {
+      userId: 'owner-1',
+      workflowId: '',
+      workspaceId: 'ws-1',
+      secretActorUserId: null,
+    })
+    await executeTool('a2a_send_message', params, {
+      userId: 'user-1',
+      workflowId: '',
+      workspaceId: 'ws-1',
+    })
+
+    const [standIn, asker] = executeAppTool.mock.calls.map(
+      ([, , options]) => options?.operationContext
+    )
+    expect(standIn).toMatchObject({ governedUserId: 'owner-1', governedSubjectHoldsGrants: false })
+    expect(asker).toMatchObject({ governedUserId: 'user-1', governedSubjectHoldsGrants: true })
+  })
+
   it('builds app tool _context from the trusted context only, never from model arguments', async () => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)

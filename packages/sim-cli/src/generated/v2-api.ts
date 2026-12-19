@@ -241,44 +241,36 @@ export type AddAccessGrantMembersBody = {
 }
 
 type AddAccessGrantMembersResponseRef0 = {
-  grant: {
-    id: string
-    organizationId: string
-    name: string
-    reason: string
+  id: string
+  organizationId: string
+  name: string
+  reason: string
+  endsAt: string | null
+  personalUserId: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  items: Array<{
+    key: string
+    includedForKey: string | null
+    parentKeys: Array<string>
+  }>
+  appliesEverywhere: boolean
+  workspaceIds: Array<string>
+  memberCount: number
+  directoryGroup: {
+    scimGroupId: string
+    displayName: string
+    memberCount: number
+  } | null
+  members: Array<{
+    userId: string
+    name: string | null
+    email: string
     endsAt: string | null
-    personalUserId: string | null
-    createdBy: string | null
+    addedBy: string | null
     createdAt: string
-    updatedAt: string
-    items: Array<{
-      key: string
-      includedForKey: string | null
-      parentKeys: Array<string>
-    }>
-    appliesEverywhere: boolean
-    workspaceIds: Array<string>
-    memberCount: number
-    directoryGroup: {
-      scimGroupId: string
-      displayName: string
-      memberCount: number
-    } | null
-    members: Array<{
-      userId: string
-      name: string | null
-      email: string
-      endsAt: string | null
-      addedBy: string | null
-      createdAt: string
-    }>
-  }
-  impact: {
-    memberCount: number
-    directoryMemberCount: number
-    itemCount: number
-    workspaceCount: number
-  }
+  }>
 }
 
 export type AddAccessGrantMembersResponse = {
@@ -3266,6 +3258,7 @@ export type CreateAccessGrantBody = {
   name: string
   reason: string
   items: Array<string>
+  appliesEverywhere?: boolean
   workspaceIds?: Array<string>
   endsAt?: string | null
   members?: Array<{
@@ -3276,44 +3269,36 @@ export type CreateAccessGrantBody = {
 }
 
 type CreateAccessGrantResponseRef0 = {
-  grant: {
-    id: string
-    organizationId: string
-    name: string
-    reason: string
+  id: string
+  organizationId: string
+  name: string
+  reason: string
+  endsAt: string | null
+  personalUserId: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  items: Array<{
+    key: string
+    includedForKey: string | null
+    parentKeys: Array<string>
+  }>
+  appliesEverywhere: boolean
+  workspaceIds: Array<string>
+  memberCount: number
+  directoryGroup: {
+    scimGroupId: string
+    displayName: string
+    memberCount: number
+  } | null
+  members: Array<{
+    userId: string
+    name: string | null
+    email: string
     endsAt: string | null
-    personalUserId: string | null
-    createdBy: string | null
+    addedBy: string | null
     createdAt: string
-    updatedAt: string
-    items: Array<{
-      key: string
-      includedForKey: string | null
-      parentKeys: Array<string>
-    }>
-    appliesEverywhere: boolean
-    workspaceIds: Array<string>
-    memberCount: number
-    directoryGroup: {
-      scimGroupId: string
-      displayName: string
-      memberCount: number
-    } | null
-    members: Array<{
-      userId: string
-      name: string | null
-      email: string
-      endsAt: string | null
-      addedBy: string | null
-      createdAt: string
-    }>
-  }
-  impact: {
-    memberCount: number
-    directoryMemberCount: number
-    itemCount: number
-    workspaceCount: number
-  }
+  }>
 }
 
 export type CreateAccessGrantResponse = {
@@ -7979,44 +7964,36 @@ export type GetAccessGrantParams = {
 export type GetAccessGrantQuery = Record<string, never>
 
 type GetAccessGrantResponseRef0 = {
-  grant: {
-    id: string
-    organizationId: string
-    name: string
-    reason: string
+  id: string
+  organizationId: string
+  name: string
+  reason: string
+  endsAt: string | null
+  personalUserId: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  items: Array<{
+    key: string
+    includedForKey: string | null
+    parentKeys: Array<string>
+  }>
+  appliesEverywhere: boolean
+  workspaceIds: Array<string>
+  memberCount: number
+  directoryGroup: {
+    scimGroupId: string
+    displayName: string
+    memberCount: number
+  } | null
+  members: Array<{
+    userId: string
+    name: string | null
+    email: string
     endsAt: string | null
-    personalUserId: string | null
-    createdBy: string | null
+    addedBy: string | null
     createdAt: string
-    updatedAt: string
-    items: Array<{
-      key: string
-      includedForKey: string | null
-      parentKeys: Array<string>
-    }>
-    appliesEverywhere: boolean
-    workspaceIds: Array<string>
-    memberCount: number
-    directoryGroup: {
-      scimGroupId: string
-      displayName: string
-      memberCount: number
-    } | null
-    members: Array<{
-      userId: string
-      name: string | null
-      email: string
-      endsAt: string | null
-      addedBy: string | null
-      createdAt: string
-    }>
-  }
-  impact: {
-    memberCount: number
-    directoryMemberCount: number
-    itemCount: number
-    workspaceCount: number
-  }
+  }>
 }
 
 export type GetAccessGrantResponse = {
@@ -8960,7 +8937,7 @@ type GetMemberEffectiveAccessResponseRef0 = {
   group: {
     permissionGroupId: string
     groupName: string
-    resolution: 'explicit-member' | 'all-members' | 'default'
+    isDefaultGroup: boolean
   } | null
   settings: Array<{
     key:
@@ -12588,8 +12565,8 @@ type ListAccessItemHoldersResponseRef0 = {
   groups: Array<{
     permissionGroupId: string
     groupName: string
-    resolution: 'explicit-member' | 'all-members' | 'default'
     state: 'allowed' | 'requestable' | 'unavailable'
+    isDefaultGroup: boolean
   }>
   grants: Array<{
     grantId: string
@@ -17008,7 +16985,6 @@ export type PreviewOrganizationAccessRequestParams = {
 
 export type PreviewOrganizationAccessRequestQuery = {
   outcome?: 'grant' | 'policy'
-  grantId?: string
 }
 
 type PreviewOrganizationAccessRequestResponseRef0 = {
@@ -17203,10 +17179,10 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
   grant: {
     id: string
     name: string
-    change?: 'created' | 'items_added' | 'member_added'
+    change?: 'created' | 'items_added'
   } | null
   grantPlaces: {
-    everywhere: boolean
+    appliesEverywhere: boolean
     workspaceIds: Array<string>
   } | null
   alreadyAvailable: boolean
@@ -19029,44 +19005,36 @@ export type RemoveAccessGrantMemberParams = {
 export type RemoveAccessGrantMemberQuery = Record<string, never>
 
 type RemoveAccessGrantMemberResponseRef0 = {
-  grant: {
-    id: string
-    organizationId: string
-    name: string
-    reason: string
+  id: string
+  organizationId: string
+  name: string
+  reason: string
+  endsAt: string | null
+  personalUserId: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  items: Array<{
+    key: string
+    includedForKey: string | null
+    parentKeys: Array<string>
+  }>
+  appliesEverywhere: boolean
+  workspaceIds: Array<string>
+  memberCount: number
+  directoryGroup: {
+    scimGroupId: string
+    displayName: string
+    memberCount: number
+  } | null
+  members: Array<{
+    userId: string
+    name: string | null
+    email: string
     endsAt: string | null
-    personalUserId: string | null
-    createdBy: string | null
+    addedBy: string | null
     createdAt: string
-    updatedAt: string
-    items: Array<{
-      key: string
-      includedForKey: string | null
-      parentKeys: Array<string>
-    }>
-    appliesEverywhere: boolean
-    workspaceIds: Array<string>
-    memberCount: number
-    directoryGroup: {
-      scimGroupId: string
-      displayName: string
-      memberCount: number
-    } | null
-    members: Array<{
-      userId: string
-      name: string | null
-      email: string
-      endsAt: string | null
-      addedBy: string | null
-      createdAt: string
-    }>
-  }
-  impact: {
-    memberCount: number
-    directoryMemberCount: number
-    itemCount: number
-    workspaceCount: number
-  }
+  }>
 }
 
 export type RemoveAccessGrantMemberResponse = {
@@ -19573,7 +19541,6 @@ export type ResolveOrganizationAccessRequestBody =
       permission?: 'admin' | 'write' | 'read'
       newWorkspaceLimitCredits?: number
       outcome?: 'grant' | 'policy'
-      grantId?: string
       endsAt?: string
     }
   | {
@@ -21166,55 +21133,97 @@ export type UpdateAccessGrantBody = {
   name?: string
   reason?: string
   items?: Array<string>
+  appliesEverywhere?: boolean
   workspaceIds?: Array<string>
-  appliesEverywhere?: true
   endsAt?: string | null
   directoryGroupId?: string | null
 }
 
 type UpdateAccessGrantResponseRef0 = {
-  grant: {
-    id: string
-    organizationId: string
-    name: string
-    reason: string
+  id: string
+  organizationId: string
+  name: string
+  reason: string
+  endsAt: string | null
+  personalUserId: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  items: Array<{
+    key: string
+    includedForKey: string | null
+    parentKeys: Array<string>
+  }>
+  appliesEverywhere: boolean
+  workspaceIds: Array<string>
+  memberCount: number
+  directoryGroup: {
+    scimGroupId: string
+    displayName: string
+    memberCount: number
+  } | null
+  members: Array<{
+    userId: string
+    name: string | null
+    email: string
     endsAt: string | null
-    personalUserId: string | null
-    createdBy: string | null
+    addedBy: string | null
     createdAt: string
-    updatedAt: string
-    items: Array<{
-      key: string
-      includedForKey: string | null
-      parentKeys: Array<string>
-    }>
-    appliesEverywhere: boolean
-    workspaceIds: Array<string>
-    memberCount: number
-    directoryGroup: {
-      scimGroupId: string
-      displayName: string
-      memberCount: number
-    } | null
-    members: Array<{
-      userId: string
-      name: string | null
-      email: string
-      endsAt: string | null
-      addedBy: string | null
-      createdAt: string
-    }>
-  }
-  impact: {
-    memberCount: number
-    directoryMemberCount: number
-    itemCount: number
-    workspaceCount: number
-  }
+  }>
 }
 
 export type UpdateAccessGrantResponse = {
   data: UpdateAccessGrantResponseRef0
+}
+
+/** `PATCH /api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]` */
+export type UpdateAccessGrantMemberParams = {
+  organizationId: string
+  grantId: string
+  userId: string
+}
+
+export type UpdateAccessGrantMemberQuery = Record<string, never>
+
+export type UpdateAccessGrantMemberBody = {
+  endsAt: string | null
+}
+
+type UpdateAccessGrantMemberResponseRef0 = {
+  id: string
+  organizationId: string
+  name: string
+  reason: string
+  endsAt: string | null
+  personalUserId: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  items: Array<{
+    key: string
+    includedForKey: string | null
+    parentKeys: Array<string>
+  }>
+  appliesEverywhere: boolean
+  workspaceIds: Array<string>
+  memberCount: number
+  directoryGroup: {
+    scimGroupId: string
+    displayName: string
+    memberCount: number
+  } | null
+  members: Array<{
+    userId: string
+    name: string | null
+    email: string
+    endsAt: string | null
+    addedBy: string | null
+    createdAt: string
+  }>
+}
+
+export type UpdateAccessGrantMemberResponse = {
+  data: UpdateAccessGrantMemberResponseRef0
 }
 
 /** `PATCH /api/v2/credentials/[credentialId]` */
@@ -23300,7 +23309,7 @@ export const V2_OPERATIONS = {
         kind: 'array',
         required: true,
         describe:
-          'Organization members to name; someone already on the grant gets the new end date.',
+          'Organization members to name. Someone already on the grant is left as they are; change their end date on the member instead.',
       },
     },
   },
@@ -24172,10 +24181,15 @@ export const V2_OPERATIONS = {
         describe:
           'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.',
       },
+      appliesEverywhere: {
+        kind: 'boolean',
+        describe:
+          'Whether the grant applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it. Otherwise send `workspaceIds`, which a new grant needs.',
+      },
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), omit workspaceIds. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
+          'Workspaces the grant applies in, at least one; not allowed with `appliesEverywhere: true`.',
       },
       endsAt: { kind: 'string', describe: 'When the whole grant ends. Omit or null for no end.' },
       members: { kind: 'array', describe: 'Organization members to name on the grant.' },
@@ -31160,12 +31174,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['grant', 'policy'] as const,
         describe:
-          'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy`.',
-      },
-      grantId: {
-        kind: 'string',
-        describe:
-          'For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester.',
+          'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.',
       },
     },
   },
@@ -31699,7 +31708,7 @@ export const V2_OPERATIONS = {
     pathParamDocs: {
       organizationId: 'Organization that owns the grants.',
       grantId: 'Access grant identifier.',
-      userId: 'User identifier of the person to remove.',
+      userId: 'User identifier of the person on the grant.',
     },
     responseMode: 'json',
     summary: 'Remove access grant member',
@@ -31989,11 +31998,6 @@ export const V2_OPERATIONS = {
         describe:
           'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
       },
-      grantId: {
-        kind: 'string',
-        describe:
-          'For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester. Available when action is apply.',
-      },
       endsAt: {
         kind: 'string',
         describe:
@@ -32044,11 +32048,6 @@ export const V2_OPERATIONS = {
             values: ['grant', 'policy'] as const,
             describe:
               'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
-          },
-          grantId: {
-            kind: 'string',
-            describe:
-              'For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester.',
           },
           endsAt: {
             kind: 'string',
@@ -33172,19 +33171,40 @@ export const V2_OPERATIONS = {
         describe:
           'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.',
       },
+      appliesEverywhere: {
+        kind: 'boolean',
+        describe:
+          'Whether the grant applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it. Otherwise send `workspaceIds`, which a new grant needs.',
+      },
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), send appliesEverywhere: true instead. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
-      },
-      appliesEverywhere: {
-        kind: 'boolean',
-        describe: 'Make the grant apply everywhere, in place of its workspaces.',
+          'Workspaces the grant applies in, at least one; not allowed with `appliesEverywhere: true`.',
       },
       endsAt: { kind: 'string', describe: 'When the whole grant ends; null removes the end date.' },
       directoryGroupId: {
         kind: 'string',
         describe: 'The directory group the grant also applies to; null removes it.',
+      },
+    },
+  },
+  updateAccessGrantMember: {
+    method: 'PATCH',
+    path: '/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]',
+    pathParams: ['organizationId', 'grantId', 'userId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization that owns the grants.',
+      grantId: 'Access grant identifier.',
+      userId: 'User identifier of the person on the grant.',
+    },
+    responseMode: 'json',
+    summary: 'Update access grant member',
+    workspaceKeyUnsupported: true,
+    body: {
+      endsAt: {
+        kind: 'string',
+        required: true,
+        describe: 'When this person’s access through the grant ends; null for no end.',
       },
     },
   },

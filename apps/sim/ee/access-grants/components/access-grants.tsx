@@ -119,12 +119,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
       ]}
     >
       <SettingsSection label='Check access'>
-        <MemberPicker
-          organizationId={organizationId}
-          selected={null}
-          onChange={viewMember}
-          placeholder='Choose a member'
-        />
+        <MemberPicker organizationId={organizationId} selected={null} onChange={viewMember} />
       </SettingsSection>
       {grants.isError ? (
         <SettingsQueryErrorState

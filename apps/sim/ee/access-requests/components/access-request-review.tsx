@@ -194,7 +194,7 @@ export function AccessRequestReview({
                     <>
                       <ChipModalField type='custom' title='Applies in'>
                         <p className='text-sm break-words text-[var(--text-body)]'>
-                          {data.grantPlaces.everywhere
+                          {data.grantPlaces.appliesEverywhere
                             ? 'Every workspace whose permission group lets people request this, and outside workspaces.'
                             : grantPlaces.isError
                               ? 'Could not load the workspace.'

@@ -346,6 +346,10 @@ describe('executeToolForCaller', () => {
       expect(result).toMatchObject({ status: 'succeeded', output: { files: [{ id: 'file-1' }] } })
       const [, params, options] = mocks.executeRegistryTool.mock.calls[0]
       expect(options.operationContext.callerPrincipal).toBe(caller)
+      expect(options.operationContext).toMatchObject({
+        governedUserId: caller.userId,
+        governedSubjectHoldsGrants: true,
+      })
       expect(options.operationContext.workflowId).toBe('')
       expect(options.operationContext.executorDelegationOrigin).toBeUndefined()
       expect(params).not.toHaveProperty('callerPrincipal')

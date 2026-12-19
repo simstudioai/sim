@@ -45,19 +45,14 @@ interface ReviewInput {
 interface PreviewInput extends ReviewInput {
   /** For a permission request: preview giving the requester a grant, or changing the group. */
   outcome?: AccessRequestApplyOutcome
-  /** For a `grant` outcome: the existing grant to add the requester to. */
-  grantId?: string
 }
 interface ResolveInput extends ReviewInput {
   decision: ResolveAccessRequestDecision
 }
 
 /** What a preview or an apply chose for a permission request; `policy` unless it says otherwise. */
-function outcomeChoice(input: {
-  outcome?: AccessRequestApplyOutcome
-  grantId?: string
-}): AccessRequestOutcomeChoice {
-  return { outcome: input.outcome ?? 'policy', grantId: input.grantId ?? null }
+function outcomeChoice(input: { outcome?: AccessRequestApplyOutcome }): AccessRequestOutcomeChoice {
+  return { outcome: input.outcome ?? 'policy' }
 }
 const organizationScope = (input: ReviewInput): AccessRequestScope => ({
   kind: 'organization',
@@ -135,7 +130,6 @@ const APPLY_FIELD_NAMES: Record<AccessRequestApplyField, string> = {
   permission: 'A workspace permission',
   newWorkspaceLimitCredits: 'A workspace credit budget',
   outcome: 'An outcome',
-  grantId: 'A grant',
   endsAt: 'An end date',
 }
 
@@ -226,7 +220,6 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       actor,
       prepared,
       choice: outcomeChoice(input.decision),
-      now,
       lockingTx: executor,
       locked,
     })

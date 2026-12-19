@@ -19,6 +19,7 @@ import {
   readEffectiveAccessContract,
   removeAccessGrantMemberContract,
   updateAccessGrantContract,
+  updateAccessGrantMemberContract,
 } from '@/lib/api/contracts/access-grants'
 import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts/types'
 import {
@@ -31,8 +32,8 @@ import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 
 export type AccessGrant = ContractJsonResponse<typeof listAccessGrantsContract>['grants'][number]
-type AccessGrantWithImpact = ContractJsonResponse<typeof getAccessGrantContract>
-export type AccessGrantDetail = AccessGrantWithImpact['grant']
+type AccessGrantResponse = ContractJsonResponse<typeof getAccessGrantContract>
+export type AccessGrantDetail = AccessGrantResponse['grant']
 type CreateAccessGrantBody = ContractBodyInput<typeof createAccessGrantContract>
 type UpdateAccessGrantBody = ContractBodyInput<typeof updateAccessGrantContract>
 
@@ -92,37 +93,6 @@ export function useAccessGrantMembers(organizationId: string, grantId: string, s
         ? previous
         : undefined,
   })
-}
-
-/** Most people one lookup names, the route's cap. */
-const MEMBER_LOOKUP_SIZE = 100
-
-/**
- * Which of `userIds` a grant already names, whatever page or search the editor shows. Adding
- * someone already on a grant replaces their end date, so the editor checks first.
- */
-export function useFindAccessGrantMembers(organizationId: string, grantId: string) {
-  const queryClient = useQueryClient()
-  return async (userIds: readonly string[]): Promise<Set<string>> => {
-    const chunks: string[][] = []
-    for (let index = 0; index < userIds.length; index += MEMBER_LOOKUP_SIZE)
-      chunks.push([...userIds.slice(index, index + MEMBER_LOOKUP_SIZE)].sort())
-    const pages = await Promise.all(
-      chunks.map((chunk) =>
-        queryClient.fetchQuery({
-          queryKey: accessGrantKeys.memberLookup(organizationId, grantId, chunk),
-          queryFn: ({ signal }) =>
-            requestJson(listAccessGrantMembersContract, {
-              params: { id: organizationId, grantId },
-              query: { userIds: chunk, limit: MEMBER_LOOKUP_SIZE },
-              signal,
-            }),
-          staleTime: 0,
-        })
-      )
-    )
-    return new Set(pages.flatMap((page) => page.members.map((member) => member.userId)))
-  }
 }
 
 /** Every setting a member has at a place (outside workspaces when `workspaceId` is null), and why. */
@@ -193,7 +163,7 @@ function invalidateAfterGrantChange(queryClient: QueryClient, organizationId: st
  * and refresh everything the change moves.
  */
 function grantWritten(queryClient: QueryClient) {
-  return (data: AccessGrantWithImpact, { organizationId }: { organizationId: string }) => {
+  return (data: AccessGrantResponse, { organizationId }: { organizationId: string }) => {
     queryClient.setQueryData(accessGrantKeys.detail(organizationId, data.grant.id), data)
     invalidateAfterGrantChange(queryClient, organizationId)
   }
@@ -258,6 +228,23 @@ export function useAddAccessGrantMembers() {
       requestJson(addAccessGrantMembersContract, {
         params: { id: organizationId, grantId },
         body: { members },
+      }),
+    onSuccess: grantWritten(queryClient),
+  })
+}
+
+export function useUpdateAccessGrantMember() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      grantId,
+      userId,
+      endsAt,
+    }: GrantVariables & { userId: string; endsAt: string | null }) =>
+      requestJson(updateAccessGrantMemberContract, {
+        params: { id: organizationId, grantId, userId },
+        body: { endsAt },
       }),
     onSuccess: grantWritten(queryClient),
   })

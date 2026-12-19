@@ -158,11 +158,11 @@ It replaces the **API Keys** and **Personal API Keys** checks for these keys onl
 
 #### Organization-level permissions
 
-**Workspace Creation**, **Member Directory**, and **Browser Telemetry** read only the organization default, because those actions have no workspace scope. Other groups show them as inactive with an **Organization** tag, and **Set shown to…** skips them. With **Member Directory** withheld, people granted access to a workspace still see each other there, but not organization owners and **Admins** who only inherit access to it. A newly created workspace uses the organization default until you add it to a workspace group.
+**Workspace Creation**, **Member Directory**, and **Browser Telemetry** read only the organization default, because those actions have no workspace scope. Other groups don't show them; set them in the default group. With **Member Directory** withheld, people granted access to a workspace still see each other there, but not organization owners and **Admins** who only inherit access to it. A newly created workspace uses the organization default until you add it to a workspace group.
 
 **Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: sending organization invitations, approving CLI sign-in, authorizing or refreshing OAuth, and account-level billing or audit reads.
 
-Creating a personal key for the General API, in **Settings → Account → Personal API keys** or with `sim login`, is allowed when the organization default allows **API Keys**, or any other group the person is a member of allows **API Keys** and **Personal API Keys**. To let a few people create personal keys without letting everyone, withhold **API Keys** in the default group and allow it in a group with those people as members; that group needs no workspaces. A group without named members allows it for no one, even where it governs everyone in a workspace. Each request with the key is still checked against the group of the workspace it reaches, under **Personal API Keys**.
+Creating a personal key for the General API, in **Settings → Account → Personal API keys** or with `sim login`, is allowed when the organization default allows **API Keys**, or any other group the person is a member of allows **API Keys** and **Personal API Keys**. To let a few people create personal keys without letting everyone, withhold **API Keys** in the default group and give those people a [grant](#grants) for it. A group that allows it with those people as members also works. A group without named members allows it for no one, even where it governs everyone in a workspace. Each request with the key is still checked against the group of the workspace it reaches, under **Personal API Keys**.
 
 ## How enforcement applies
 
@@ -176,7 +176,9 @@ Chat filters restricted blocks from its available block catalog. Generated steps
 
 A grant gives named people items on top of the group that governs them, without changing the group. Give a few people API keys and Search API, or one person a model, while everyone else keeps the group's settings.
 
-A grant has a name, a reason, its items, and its people: organization members added by hand, and optionally one [SCIM](/platform/enterprise/scim) group, whose members follow the directory. It applies everywhere, or only in the workspaces you choose, until an optional end date for the whole grant or for each person. Through the API, omit `workspaceIds` to apply a new grant everywhere, and send `appliesEverywhere: true` to widen an existing one; an empty list is refused, since a grant whose workspaces were all removed applies nowhere. A personal grant takes no directory group.
+Manage grants in **Settings → Grants**. A grant has a name, a reason, its items, and its people: organization members added by hand, and optionally one [SCIM](/platform/enterprise/scim) group, whose members follow the directory. It applies everywhere, or only in the workspaces you choose, until an optional end date for the whole grant or for each person. An end date is the last day of access, a whole day in UTC. A personal grant takes no directory group.
+
+In the API, send `appliesEverywhere: true` or a non-empty `workspaceIds`, not both. Adding someone already on a grant leaves them as they are; change one person's end date with `PATCH …/access-grants/{grantId}/members/{userId}`.
 
 - A grant lifts only items its people's group marks **Can request**. Items marked **Unavailable**, directly or through a parent, stay unavailable.
 - Each item's parents are added to the grant as items of their own, so a grant for a model also holds its provider.
@@ -185,16 +187,18 @@ A grant has a name, a reason, its items, and its people: organization members ad
 - A grant limited to workspaces applies nowhere once its workspaces are all gone; it never widens to everywhere.
 - Scheduled, webhook, and workspace API key runs, and public chats, use the group alone: a grant applies only when the person it names is the one acting.
 
-Manage grants with the [API](/api-reference) under `/api/v2/organizations/{organizationId}/access-grants`, or with `sim grants`. To see what decided each of a member's settings, read their effective access at `/api/v2/organizations/{organizationId}/members/{userId}/effective-access`.
+To see what decided each of a member's settings, use **Check access** in **Settings → Grants**, or **View access** on a member. On an item of a grant, **Who has this** lists the groups and grants that give it.
+
+Manage grants with the [API](/api-reference) under `/api/v2/organizations/{organizationId}/access-grants`, or with `sim grants`. A member's effective access is at `/api/v2/organizations/{organizationId}/members/{userId}/effective-access`.
 
 ## Access requests
 
 Members can request items marked **Can request** from a locked feature or **Settings → Requests → Browse access**. Administrators review the request and its impact before approving. Approval applies it one of two ways:
 
 - **Policy** updates the governing permission group, so it affects everyone governed by that group.
-- **Grant** gives only the requester the item through a [grant](#grants) and changes no group. It goes on the requester's personal grant for the workspace they asked from, which later approvals for them there reuse and which names no one else, or onto an existing grant that gives exactly that item, in exactly that workspace. A request made outside any workspace is granted everywhere: in every workspace whose group lets the item be requested, and outside workspaces. It can end on a date you choose. When the requester can already use the item there, through their group or another grant, the preview says so (`alreadyAvailable`) and approving only marks the request fulfilled. The grants list shows shared grants; pass a member to it to see their personal grants.
+- **Grant** gives only the requester the item through a [grant](#grants) and changes no group. It goes on the requester's personal grant for the workspace they asked from, which later approvals for them there reuse and which names no one else. A request made outside any workspace is granted everywhere: in every workspace whose group lets the item be requested, and outside workspaces. It can end on a day you choose, in UTC. When the requester can already use the item there, through their group or another grant, the preview says so (`alreadyAvailable`) and approving only marks the request fulfilled. The grants list shows shared grants; pass a member to it to see their personal grants.
 
-In the API, pass `outcome` to the preview and resolve calls. It defaults to `policy`.
+Choose with **Approve as** in the review, which starts on **Grant to this person**. In the API, pass `outcome` to the preview and resolve calls; it defaults to `policy`.
 
 An organization **Admin** can pause requests in **Settings → Requests → Review requests**. Requestable features remain discoverable, but new requests and approvals are disabled. The group's saved choices, request history, and cancellation remain available. Changing an item to **Unavailable** also prevents approval of an older pending request for that item or a dependent child. Administrators can still decline those requests.
 

@@ -17,9 +17,9 @@ import {
   accessGrantExists,
   type AccessGrantMemberPageOptions,
   type AccessGrantSummary,
-  countAccessGrantPeople,
   deleteAccessGrantMember,
   deleteAccessGrantRecord,
+  insertAccessGrantMembers,
   insertAccessGrantRecord,
   listAccessGrantMemberRecords,
   listAccessGrantRecords,
@@ -28,8 +28,8 @@ import {
   readAccessGrantRecord,
   readOrganizationMemberIdentity,
   requireOrganizationWorkspaces,
+  updateAccessGrantMemberEndsAt,
   updateAccessGrantRecord,
-  upsertAccessGrantMembers,
 } from '@/lib/access-grants/repository'
 import {
   defineAuthorizedOrganizationUseCase,
@@ -65,33 +65,19 @@ export interface AccessGrantChanges {
   endsAt?: Date | null
   /** Item keys to give; prerequisites are added as items of their own. Replaces the list. */
   items?: string[]
-  /** Workspaces the grant applies in, replacing the list. */
+  /** Workspaces the grant applies in, replacing the list; at least one. */
   workspaceIds?: string[]
-  /** Applies the grant everywhere, in place of its workspaces. */
-  appliesEverywhere?: true
+  /** Whether the grant applies everywhere: true takes no `workspaceIds`, false needs them. */
+  appliesEverywhere?: boolean
   /** The directory group whose members it also applies to; null removes it. */
   directoryGroupId?: string | null
 }
 
 export type CreateAccessGrantInput = OrganizationInput &
   Required<Pick<AccessGrantChanges, 'name' | 'reason' | 'items'>> &
-  Pick<AccessGrantChanges, 'endsAt' | 'workspaceIds' | 'directoryGroupId'> & {
+  Pick<AccessGrantChanges, 'endsAt' | 'workspaceIds' | 'appliesEverywhere' | 'directoryGroupId'> & {
     members?: AccessGrantPersonInput[]
   }
-
-/** How far a grant reaches: people, items, and places, which multiply. */
-interface AccessGrantImpact {
-  memberCount: number
-  directoryMemberCount: number
-  itemCount: number
-  /** Workspaces it applies in; zero for a grant that applies everywhere, or nowhere any longer. */
-  workspaceCount: number
-}
-
-export interface AccessGrantWithImpact {
-  grant: AccessGrantDetail
-  impact: AccessGrantImpact
-}
 
 /** Who acts, as a grant's audit and events record them. */
 function actorOf(principal: Principal): AccessGrantActor {
@@ -140,25 +126,38 @@ async function loadCatalog(organizationId: string, actor: AccessGrantActor) {
   })
 }
 
-async function presentWithImpact(
-  organizationId: string,
-  grantId: string
-): Promise<AccessGrantWithImpact> {
+async function readGrant(organizationId: string, grantId: string): Promise<AccessGrantDetail> {
   const grant = await readAccessGrantRecord(organizationId, grantId)
   if (!grant) throw new OrchestrationError('not_found', 'Grant not found')
-  const people = await countAccessGrantPeople(db, {
-    id: grant.id,
-    endsAt: grant.endsAt,
-    directoryGroupId: grant.directoryGroup?.scimGroupId ?? null,
-  })
-  return {
-    grant,
-    impact: {
-      ...people,
-      itemCount: grant.items.length,
-      workspaceCount: grant.workspaceIds.length,
-    },
+  return grant
+}
+
+/**
+ * The workspaces to store for the requested places, where none applies a grant everywhere;
+ * undefined leaves them as they are. `required` asks for places, as a new grant needs them.
+ */
+function workspacesFor(
+  {
+    appliesEverywhere,
+    workspaceIds,
+  }: Pick<AccessGrantChanges, 'appliesEverywhere' | 'workspaceIds'>,
+  required: boolean
+): string[] | undefined {
+  if (appliesEverywhere) {
+    if (workspaceIds)
+      throw new OrchestrationError(
+        'validation',
+        'A grant that applies everywhere takes no workspaceIds'
+      )
+    return []
   }
+  if (workspaceIds?.length) return workspaceIds
+  if (required || appliesEverywhere === false || workspaceIds)
+    throw new OrchestrationError(
+      'validation',
+      'Name at least one workspace in workspaceIds, or set appliesEverywhere to true'
+    )
+  return undefined
 }
 
 export const listAccessGrants = defineAuthorizedOrganizationUseCase({
@@ -178,9 +177,8 @@ export const listAccessGrants = defineAuthorizedOrganizationUseCase({
 export const getAccessGrant = defineAuthorizedOrganizationUseCase({
   operation: accessGrantOperations.read,
   authorizeResource: requireAccessControl,
-  async execute({ input }: OrganizationUseCaseContext<GrantInput>): Promise<AccessGrantWithImpact> {
-    return presentWithImpact(input.organizationId, input.grantId)
-  },
+  execute: ({ input }: OrganizationUseCaseContext<GrantInput>): Promise<AccessGrantDetail> =>
+    readGrant(input.organizationId, input.grantId),
 })
 
 /** The people a grant names by hand, by email, a page at a time and narrowed by `search`. */
@@ -199,7 +197,7 @@ export const createAccessGrant = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireAccessControl,
   async execute({ input, principal }: OrganizationUseCaseContext<CreateAccessGrantInput>) {
     const actor = actorOf(principal)
-    const workspaceIds = input.workspaceIds ?? []
+    const workspaceIds = workspacesFor(input, true) ?? []
     const items = expandAccessGrantItems(
       input.items,
       await loadCatalog(input.organizationId, actor),
@@ -215,23 +213,23 @@ export const createAccessGrant = defineAuthorizedOrganizationUseCase({
         directoryGroupId: input.directoryGroupId ?? null,
       })
       if (input.members?.length)
-        await upsertAccessGrantMembers(tx, input.organizationId, id, actor, input.members)
+        await insertAccessGrantMembers(tx, input.organizationId, id, actor, input.members)
       return id
     })
-    return presentWithImpact(input.organizationId, grantId)
+    return readGrant(input.organizationId, grantId)
   },
   projectAudit: ({ input, result }) => ({
     action: AuditAction.ACCESS_GRANT_CREATED,
     resourceType: AuditResourceType.ACCESS_GRANT,
-    resourceId: result.grant.id,
-    resourceName: result.grant.name,
-    description: `Created access grant "${result.grant.name}"`,
+    resourceId: result.id,
+    resourceName: result.name,
+    description: `Created access grant "${result.name}"`,
     metadata: {
-      reason: result.grant.reason,
-      endsAt: result.grant.endsAt?.toISOString() ?? null,
-      items: result.grant.items.map((item) => item.key),
-      workspaceIds: result.grant.workspaceIds,
-      directoryGroupId: result.grant.directoryGroup?.scimGroupId ?? null,
+      reason: result.reason,
+      endsAt: result.endsAt?.toISOString() ?? null,
+      items: result.items.map((item) => item.key),
+      workspaceIds: result.workspaceIds,
+      directoryGroupId: result.directoryGroup?.scimGroupId ?? null,
       memberUserIds: (input.members ?? []).map((person) => person.userId),
     },
   }),
@@ -246,8 +244,7 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<GrantInput & { changes: AccessGrantChanges }>) {
     const actor = actorOf(principal)
     const { appliesEverywhere, ...requested } = input.changes
-    /** The record's own form: no workspaces applies a grant everywhere. */
-    const changes = appliesEverywhere ? { ...requested, workspaceIds: [] } : requested
+    const changes = { ...requested, workspaceIds: workspacesFor(input.changes, false) }
     /** Items are re-expanded whenever they or the places change, so both are checked together. */
     const reexpand = Boolean(changes.items || changes.workspaceIds)
     const catalog = reexpand ? await loadCatalog(input.organizationId, actor) : null
@@ -274,21 +271,21 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
         filterUndefined({ ...changes, items })
       )
     })
-    return presentWithImpact(input.organizationId, input.grantId)
+    return readGrant(input.organizationId, input.grantId)
   },
   projectAudit: ({ input, result }) => ({
     action: AuditAction.ACCESS_GRANT_UPDATED,
     resourceType: AuditResourceType.ACCESS_GRANT,
-    resourceId: result.grant.id,
-    resourceName: result.grant.name,
-    description: `Updated access grant "${result.grant.name}"`,
+    resourceId: result.id,
+    resourceName: result.name,
+    description: `Updated access grant "${result.name}"`,
     metadata: {
       updatedFields: Object.keys(input.changes).filter(
         (key) => input.changes[key as keyof AccessGrantChanges] !== undefined
       ),
-      items: result.grant.items.map((item) => item.key),
-      workspaceIds: result.grant.workspaceIds,
-      endsAt: result.grant.endsAt?.toISOString() ?? null,
+      items: result.items.map((item) => item.key),
+      workspaceIds: result.workspaceIds,
+      endsAt: result.endsAt?.toISOString() ?? null,
     },
   }),
 })
@@ -314,6 +311,7 @@ export const deleteAccessGrant = defineAuthorizedOrganizationUseCase({
   }),
 })
 
+/** Names people on a grant; anyone already on it keeps their end date. */
 export const addAccessGrantMembers = defineAuthorizedOrganizationUseCase({
   operation: accessGrantOperations.addMembers,
   authorizeResource: requireAccessControl,
@@ -322,23 +320,60 @@ export const addAccessGrantMembers = defineAuthorizedOrganizationUseCase({
     principal,
   }: OrganizationUseCaseContext<GrantInput & { members: AccessGrantPersonInput[] }>) {
     const actor = actorOf(principal)
-    await writeGrant(input.organizationId, (tx) =>
-      upsertAccessGrantMembers(tx, input.organizationId, input.grantId, actor, input.members)
+    const added = await writeGrant(input.organizationId, (tx) =>
+      insertAccessGrantMembers(tx, input.organizationId, input.grantId, actor, input.members)
     )
-    return presentWithImpact(input.organizationId, input.grantId)
+    return { grant: await readGrant(input.organizationId, input.grantId), added }
+  },
+  projectAudit: ({ input, result: { grant, added } }) =>
+    added.length === 0
+      ? []
+      : {
+          action: AuditAction.ACCESS_GRANT_MEMBER_ADDED,
+          resourceType: AuditResourceType.ACCESS_GRANT,
+          resourceId: grant.id,
+          resourceName: grant.name,
+          description: `Added ${added.length} ${added.length === 1 ? 'person' : 'people'} to access grant "${grant.name}"`,
+          metadata: {
+            members: input.members
+              .filter((person) => added.includes(person.userId))
+              .map((person) => ({
+                userId: person.userId,
+                endsAt: person.endsAt?.toISOString() ?? null,
+              })),
+          },
+        },
+})
+
+/** Changes when one person's access through a grant ends. */
+export const updateAccessGrantMember = defineAuthorizedOrganizationUseCase({
+  operation: accessGrantOperations.updateMember,
+  authorizeResource: requireAccessControl,
+  async execute({
+    input,
+    principal,
+  }: OrganizationUseCaseContext<GrantInput & AccessGrantPersonInput>) {
+    const actor = actorOf(principal)
+    const updated = await writeGrant(input.organizationId, (tx) =>
+      updateAccessGrantMemberEndsAt(
+        tx,
+        input.organizationId,
+        input.grantId,
+        input.userId,
+        input.endsAt,
+        actor
+      )
+    )
+    if (!updated) throw new OrchestrationError('not_found', 'This person is not on the grant')
+    return readGrant(input.organizationId, input.grantId)
   },
   projectAudit: ({ input, result }) => ({
-    action: AuditAction.ACCESS_GRANT_MEMBER_ADDED,
+    action: AuditAction.ACCESS_GRANT_MEMBER_UPDATED,
     resourceType: AuditResourceType.ACCESS_GRANT,
-    resourceId: result.grant.id,
-    resourceName: result.grant.name,
-    description: `Added ${input.members.length} ${input.members.length === 1 ? 'person' : 'people'} to access grant "${result.grant.name}"`,
-    metadata: {
-      members: input.members.map((person) => ({
-        userId: person.userId,
-        endsAt: person.endsAt?.toISOString() ?? null,
-      })),
-    },
+    resourceId: result.id,
+    resourceName: result.name,
+    description: `Changed when a person's access through grant "${result.name}" ends`,
+    metadata: { userId: input.userId, endsAt: input.endsAt?.toISOString() ?? null },
   }),
 })
 
@@ -351,14 +386,14 @@ export const removeAccessGrantMember = defineAuthorizedOrganizationUseCase({
       deleteAccessGrantMember(tx, input.organizationId, input.grantId, input.userId, actor)
     )
     if (!removed) throw new OrchestrationError('not_found', 'This person is not on the grant')
-    return presentWithImpact(input.organizationId, input.grantId)
+    return readGrant(input.organizationId, input.grantId)
   },
   projectAudit: ({ input, result }) => ({
     action: AuditAction.ACCESS_GRANT_MEMBER_REMOVED,
     resourceType: AuditResourceType.ACCESS_GRANT,
-    resourceId: result.grant.id,
-    resourceName: result.grant.name,
-    description: `Removed a person from access grant "${result.grant.name}"`,
+    resourceId: result.id,
+    resourceName: result.name,
+    description: `Removed a person from access grant "${result.name}"`,
     metadata: { userId: input.userId },
   }),
 })

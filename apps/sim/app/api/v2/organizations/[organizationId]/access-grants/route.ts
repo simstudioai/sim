@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/contracts/v2/access-grants'
 import {
   presentAccessGrant,
-  presentAccessGrantWithImpact,
+  presentAccessGrantDetail,
   readAccessGrantChanges,
   readAccessGrantPeople,
 } from '@/lib/api/server/access-grant-presenters'
@@ -36,5 +36,5 @@ export const POST = defineV2JsonRoute({
     members: body.members ? readAccessGrantPeople(body.members) : undefined,
   }),
   useCase: createAccessGrant,
-  present: (result) => ({ data: presentAccessGrantWithImpact(result) }),
+  present: (grant) => ({ data: presentAccessGrantDetail(grant) }),
 })

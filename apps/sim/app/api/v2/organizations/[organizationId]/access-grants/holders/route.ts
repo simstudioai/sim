@@ -1,7 +1,7 @@
 import { accessGrantOperations } from '@/lib/access-grants/application/operations'
 import { listAccessItemHolders } from '@/lib/access-grants/application/use-cases'
 import { v2ListAccessItemHoldersContract } from '@/lib/api/contracts/v2/access-grants'
-import { presentAccessItemHolders } from '@/lib/api/server/access-grant-presenters'
+import { presentV2AccessItemHolders } from '@/lib/api/server/access-grant-presenters'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2PermissionGroupErrorPolicy } from '@/lib/api/server/routes/permission-groups'
 
@@ -13,5 +13,5 @@ export const GET = defineV2JsonRoute({
   errorPolicy: v2PermissionGroupErrorPolicy,
   mapInput: ({ params, query }) => ({ ...params, ...query }),
   useCase: listAccessItemHolders,
-  present: (holders) => ({ data: presentAccessItemHolders(holders) }),
+  present: (holders) => ({ data: presentV2AccessItemHolders(holders) }),
 })

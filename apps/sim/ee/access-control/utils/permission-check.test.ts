@@ -418,7 +418,12 @@ describe('assertPermissionsAllowed (MCP tools)', () => {
     queueGroupResolution([{ config: { disableMcpTools: true } }])
 
     await expect(
-      assertPermissionsAllowed({ userId: 'user-123', workspaceId: 'workspace-1', toolKind: 'mcp' })
+      assertPermissionsAllowed({
+        grants: false,
+        userId: 'user-123',
+        workspaceId: 'workspace-1',
+        toolKind: 'mcp',
+      })
     ).rejects.toBeInstanceOf(McpToolsNotAllowedError)
   })
 })
@@ -426,6 +431,7 @@ describe('assertPermissionsAllowed (MCP tools)', () => {
 describe('assertPermissionsAllowed (model vendors)', () => {
   const callFal = () =>
     assertPermissionsAllowed({
+      grants: false,
       userId: 'user-123',
       workspaceId: 'workspace-1',
       modelVendor: 'falai',
@@ -500,6 +506,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         model: 'gpt-4',
@@ -512,6 +519,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'discord',
@@ -524,6 +532,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         toolId: 'slack_canvas',
@@ -538,6 +547,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'slack',
@@ -554,6 +564,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'slack',
@@ -567,6 +578,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         toolKind: 'custom',
@@ -584,6 +596,7 @@ describe('assertPermissionsAllowed (a tool run with no block of its own)', () =>
 
   const runTool = (toolOwnerBlockTypes: readonly string[]) =>
     assertPermissionsAllowed({
+      grants: false,
       userId: 'user-123',
       workspaceId: 'workspace-1',
       toolId: 'github_create_issue',
@@ -618,6 +631,7 @@ describe('assertPermissionsAllowed (a tool run with no block of its own)', () =>
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: undefined,
         organizationId: 'org-1',

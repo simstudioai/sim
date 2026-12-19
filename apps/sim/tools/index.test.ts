@@ -9202,6 +9202,43 @@ describe('integration allowlist for a call with no block of its own', () => {
     expect(mockExecuteChatFunction).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { actor: 'the person asking', governedSubjectHoldsGrants: true, admitted: true },
+    { actor: 'a stand-in', governedSubjectHoldsGrants: false, admitted: false },
+  ])(
+    'counts access grants on a Chat call outside a run only for $actor',
+    async ({ governedSubjectHoldsGrants, admitted }) => {
+      mockExecuteChatFunction.mockClear()
+      assertAllowed.mockImplementation(async (request) => {
+        if (request.grants !== true) throw new Error('Integration "function" is not allowed')
+      })
+      mockExecuteChatFunction.mockResolvedValueOnce(
+        Response.json({ success: true, output: { result: 1 }, __resolvedSecretNames: [] })
+      )
+
+      const result = await executeTool(
+        'function_execute',
+        { code: 'return 1', _context: { userId: 'actor' } },
+        {
+          operationContext: {
+            userId: 'actor',
+            governedUserId: 'actor',
+            governedSubjectHoldsGrants,
+            organizationId: 'org',
+            workflowId: '',
+            chatId: 'org-chat',
+            requestMode: 'agent',
+            copilotToolExecution: true,
+          },
+          internalSandboxProfile: 'mothership',
+        }
+      )
+
+      expect(result.success).toBe(admitted)
+      expect(mockExecuteChatFunction).toHaveBeenCalledTimes(admitted ? 1 : 0)
+    }
+  )
+
   it('leaves a tool a workflow block runs to the executor block check', async () => {
     await executeTool(
       'function_execute',

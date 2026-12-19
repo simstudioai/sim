@@ -590,7 +590,15 @@ const TOOL_KIND_GATES = {
   { rule: StaticCapabilityRule; error: new () => Error; blocked: string }
 >
 
-interface PermissionAssertion {
+/**
+ * Whose access grants count. A run decides from its context; a caller with no run states it, true
+ * only when its own principal is the subject ({@link principalHoldsGrants}), so no caller can leave
+ * it unsaid.
+ */
+type PermissionGrantAuthority =
+  { ctx: ExecutionContext; grants?: never } | { ctx?: never; grants: boolean }
+
+type PermissionAssertion = PermissionGrantAuthority & {
   userId: string | undefined
   workspaceId: string | undefined
   /**
@@ -614,14 +622,8 @@ interface PermissionAssertion {
   toolKind?: ToolKind
   /** The non-chat model vendor the call sends data to. */
   modelVendor?: ModelVendorId
-  ctx?: ExecutionContext
   /** Caller cancellation, observed while loading a config that is not shared through a run cache. */
   signal?: AbortSignal
-  /**
-   * Without `ctx`, whether the subject's access grants count: true only when the caller's own
-   * principal is that person ({@link principalHoldsGrants}). A run decides from its context.
-   */
-  grants?: boolean
 }
 
 /**

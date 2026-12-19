@@ -9,6 +9,7 @@ import {
   readMemberEffectiveAccess,
   removeAccessGrantMember,
   updateAccessGrant,
+  updateAccessGrantMember,
 } from '@/lib/access-grants/application/use-cases'
 import {
   accessItemHoldersQuerySchema,
@@ -17,13 +18,15 @@ import {
   effectiveAccessQuerySchema,
   listAccessGrantsQuerySchema,
   updateAccessGrantBodySchema,
+  updateAccessGrantMemberBodySchema,
 } from '@/lib/api/contracts/access-grants'
 import {
   presentAccessGrant,
-  presentAccessGrantWithImpact,
+  presentAccessGrantDetail,
   presentAccessItemHolders,
   presentEffectiveAccess,
   readAccessGrantChanges,
+  readAccessGrantEndsAt,
   readAccessGrantPeople,
 } from '@/lib/api/server/access-grant-presenters'
 import {
@@ -32,6 +35,7 @@ import {
 } from '@/lib/mothership/tools/server/settings-operation'
 
 const grantTarget = { grantId: z.string().min(1).max(200) }
+const grantMemberTarget = { ...grantTarget, userId: z.string().min(1).max(200) }
 
 /** Admin role, item validation, the lock, audit and webhooks stay in the use cases. */
 export const accessGrantSettingsActions = {
@@ -42,16 +46,16 @@ export const accessGrantSettingsActions = {
     })
     return { grants: grants.map(presentAccessGrant) }
   }),
-  get_grant: settingsOperation('read', z.strictObject(grantTarget), async (context, input) =>
-    presentAccessGrantWithImpact(
+  get_grant: settingsOperation('read', z.strictObject(grantTarget), async (context, input) => ({
+    grant: presentAccessGrantDetail(
       await getAccessGrant.execute({
         principal: context.principal,
         input: { ...input, organizationId: settingsOrganizationId(context) },
       })
-    )
-  ),
-  create_grant: settingsOperation('write', createAccessGrantBodySchema, async (context, body) =>
-    presentAccessGrantWithImpact(
+    ),
+  })),
+  create_grant: settingsOperation('write', createAccessGrantBodySchema, async (context, body) => ({
+    grant: presentAccessGrantDetail(
       await createAccessGrant.execute({
         principal: context.principal,
         input: {
@@ -60,13 +64,13 @@ export const accessGrantSettingsActions = {
           members: body.members ? readAccessGrantPeople(body.members) : undefined,
         },
       })
-    )
-  ),
+    ),
+  })),
   update_grant: settingsOperation(
     'write',
     z.strictObject({ ...grantTarget, changes: updateAccessGrantBodySchema }),
-    async (context, input) =>
-      presentAccessGrantWithImpact(
+    async (context, input) => ({
+      grant: presentAccessGrantDetail(
         await updateAccessGrant.execute({
           principal: context.principal,
           input: {
@@ -75,7 +79,8 @@ export const accessGrantSettingsActions = {
             changes: readAccessGrantChanges(input.changes),
           },
         })
-      )
+      ),
+    })
   ),
   delete_grant: settingsOperation('write', z.strictObject(grantTarget), async (context, input) => {
     await deleteAccessGrant.execute({
@@ -87,28 +92,46 @@ export const accessGrantSettingsActions = {
   add_grant_members: settingsOperation(
     'write',
     addAccessGrantMembersBodySchema.extend(grantTarget).strict(),
-    async (context, input) =>
-      presentAccessGrantWithImpact(
-        await addAccessGrantMembers.execute({
+    async (context, input) => {
+      const { grant } = await addAccessGrantMembers.execute({
+        principal: context.principal,
+        input: {
+          organizationId: settingsOrganizationId(context),
+          grantId: input.grantId,
+          members: readAccessGrantPeople(input.members),
+        },
+      })
+      return { grant: presentAccessGrantDetail(grant) }
+    }
+  ),
+  update_grant_member: settingsOperation(
+    'write',
+    updateAccessGrantMemberBodySchema.extend(grantMemberTarget).strict(),
+    async (context, input) => ({
+      grant: presentAccessGrantDetail(
+        await updateAccessGrantMember.execute({
           principal: context.principal,
           input: {
             organizationId: settingsOrganizationId(context),
             grantId: input.grantId,
-            members: readAccessGrantPeople(input.members),
+            userId: input.userId,
+            endsAt: readAccessGrantEndsAt(input.endsAt),
           },
         })
-      )
+      ),
+    })
   ),
   remove_grant_member: settingsOperation(
     'write',
-    z.strictObject({ ...grantTarget, userId: z.string().min(1).max(200) }),
-    async (context, input) =>
-      presentAccessGrantWithImpact(
+    z.strictObject(grantMemberTarget),
+    async (context, input) => ({
+      grant: presentAccessGrantDetail(
         await removeAccessGrantMember.execute({
           principal: context.principal,
           input: { ...input, organizationId: settingsOrganizationId(context) },
         })
-      )
+      ),
+    })
   ),
   read_effective_access: settingsOperation(
     'read',

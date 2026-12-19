@@ -56,7 +56,6 @@ import {
 export type AccessGrantActor =
   { kind: 'user'; id: string } | { kind: 'organization_api_key'; id: string } | null
 
-/** One item a grant holds, as stored. */
 /** One item a grant holds, as stored and as written. */
 export interface AccessGrantItemWrite {
   key: string
@@ -247,7 +246,6 @@ export async function accessGrantExists(
 
 export interface AccessGrantMemberPageOptions {
   search?: string
-  userIds?: string[]
   limit?: number
   cursorKeys?: CursorKey[]
 }
@@ -278,7 +276,6 @@ export async function listAccessGrantMemberRecords(
     .where(
       and(
         eq(accessGrantMember.grantId, grantId),
-        options.userIds ? inArray(accessGrantMember.userId, options.userIds) : undefined,
         options.search
           ? or(searchFilter(user.name, options.search), searchFilter(user.email, options.search))
           : undefined,
@@ -454,27 +451,6 @@ export async function readOrganizationMemberIdentity(
   return row ?? null
 }
 
-/** Whether `userId` is named on the grant by hand and their access through it has not ended. */
-export async function isAccessGrantMember(
-  executor: DbOrTx,
-  grantId: string,
-  userId: string,
-  now: Date
-): Promise<boolean> {
-  const [row] = await executor
-    .select({ id: accessGrantMember.id })
-    .from(accessGrantMember)
-    .where(
-      and(
-        eq(accessGrantMember.grantId, grantId),
-        eq(accessGrantMember.userId, userId),
-        or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
-      )
-    )
-    .limit(1)
-  return Boolean(row)
-}
-
 /** Refuses anyone who is not a current member of the organization. */
 async function requireOrganizationMembers(
   executor: DbOrTx,
@@ -510,16 +486,6 @@ async function requireOrganizationDirectoryGroup(
       'validation',
       'The directory group must be one your organization’s directory provisioned'
     )
-}
-
-/** How many people a directory group names right now. */
-async function countDirectoryGroupMembers(executor: DbOrTx, scimGroupId: string) {
-  const [row] = await executor
-    .select({ total: count() })
-    .from(scimGroupMember)
-    .innerJoin(scimUser, eq(scimUser.id, scimGroupMember.scimUserId))
-    .where(and(eq(scimGroupMember.groupId, scimGroupId), eq(scimUser.active, true)))
-  return row?.total ?? 0
 }
 
 export interface AccessGrantWrite {
@@ -652,17 +618,17 @@ export async function deleteAccessGrantRecord(
 }
 
 /**
- * Names people on a grant, each until their own end date; someone already on it gets the new end
- * date. Every person must belong to the organization.
+ * Names people on a grant, each until their own end date; someone already on it is left as they
+ * are. Every person must belong to the organization. Returns the people it named.
  */
-export async function upsertAccessGrantMembers(
+export async function insertAccessGrantMembers(
   tx: DbOrTx,
   organizationId: string,
   grantId: string,
   actor: AccessGrantActor,
   people: readonly { userId: string; endsAt: Date | null }[],
   now: Date = new Date()
-): Promise<void> {
+): Promise<string[]> {
   const { personalUserId } = await requireGrantForUpdate(tx, organizationId, grantId)
   if (personalUserId && people.some((person) => person.userId !== personalUserId))
     throw new OrchestrationError(
@@ -675,8 +641,8 @@ export async function upsertAccessGrantMembers(
     people.map((person) => person.userId)
   )
   const unique = [...new Map(people.map((person) => [person.userId, person])).values()]
-  if (unique.length === 0) return
-  await tx
+  if (unique.length === 0) return []
+  const inserted = await tx
     .insert(accessGrantMember)
     .values(
       unique.map((person) => ({
@@ -688,15 +654,14 @@ export async function upsertAccessGrantMembers(
         createdAt: now,
       }))
     )
-    .onConflictDoUpdate({
-      target: [accessGrantMember.grantId, accessGrantMember.userId],
-      set: { endsAt: sql`excluded.ends_at` },
-    })
+    .onConflictDoNothing({ target: [accessGrantMember.grantId, accessGrantMember.userId] })
+    .returning({ userId: accessGrantMember.userId, endsAt: accessGrantMember.endsAt })
+  if (inserted.length === 0) return []
   await touchAccessGrants(tx, [grantId], now)
   await emitOrganizationWebhookEventsTx(
     tx,
     organizationId,
-    unique.map((person) => ({
+    inserted.map((person) => ({
       type: 'access_grant.member.added' as const,
       data: {
         accessGrantId: grantId,
@@ -706,6 +671,38 @@ export async function upsertAccessGrantMembers(
       },
     }))
   )
+  return inserted.map((person) => person.userId)
+}
+
+/** Changes when a person's access through a grant ends. False when they are not on it. */
+export async function updateAccessGrantMemberEndsAt(
+  tx: DbOrTx,
+  organizationId: string,
+  grantId: string,
+  userId: string,
+  endsAt: Date | null,
+  actor: AccessGrantActor,
+  now: Date = new Date()
+): Promise<boolean> {
+  await requireGrantForUpdate(tx, organizationId, grantId)
+  const updated = await tx
+    .update(accessGrantMember)
+    .set({ endsAt })
+    .where(and(eq(accessGrantMember.grantId, grantId), eq(accessGrantMember.userId, userId)))
+    .returning({ id: accessGrantMember.id })
+  if (updated.length === 0) return false
+  await touchAccessGrants(tx, [grantId], now)
+  await emitOrganizationWebhookEventTx(tx, {
+    organizationId,
+    type: 'access_grant.member.added',
+    data: {
+      accessGrantId: grantId,
+      userId,
+      endsAt: endsAt?.toISOString() ?? null,
+      changedBy: webhookActor(actor),
+    },
+  })
+  return true
 }
 
 /** Takes a person off a grant. False when they were not on it. */
@@ -885,7 +882,7 @@ async function replaceGrantScope(
 }
 
 /** Why approval can't make another personal grant for a member at the cap. */
-export const PERSONAL_ACCESS_GRANT_CAP_MESSAGE = `The requester already holds ${MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER} personal grants, the most a member may hold. Choose a shared grant, or delete one of their personal grants.`
+export const PERSONAL_ACCESS_GRANT_CAP_MESSAGE = `The requester already holds ${MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER} personal grants, the most a member may hold. Delete one of their personal grants, or add them to a shared grant.`
 
 /** Whether `userId` holds as many personal grants as a member may. */
 export async function isAtPersonalAccessGrantCap(
@@ -1000,28 +997,4 @@ export async function addPersonalAccessGrantItems(
     type: 'access_grant.updated',
     data: { accessGrantId: grantId, changedBy: webhookActor(actor) },
   })
-}
-
-/** How many people a grant reaches: hand-added people still on it, and its directory group. */
-export async function countAccessGrantPeople(
-  executor: DbOrTx,
-  grant: { id: string; endsAt: Date | null; directoryGroupId: string | null },
-  now: Date = new Date()
-): Promise<{ memberCount: number; directoryMemberCount: number }> {
-  if (grant.endsAt && grant.endsAt <= now) return { memberCount: 0, directoryMemberCount: 0 }
-  const grantId = grant.id
-  const directoryGroupId = grant.directoryGroupId
-  const [[members], directoryMemberCount] = await Promise.all([
-    executor
-      .select({ total: count() })
-      .from(accessGrantMember)
-      .where(
-        and(
-          eq(accessGrantMember.grantId, grantId),
-          or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
-        )
-      ),
-    directoryGroupId ? countDirectoryGroupMembers(executor, directoryGroupId) : 0,
-  ])
-  return { memberCount: members?.total ?? 0, directoryMemberCount }
 }

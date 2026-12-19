@@ -36,6 +36,7 @@ import {
   listAccessItemHolders,
   readMemberEffectiveAccess,
   updateAccessGrant,
+  updateAccessGrantMember,
 } from '@/lib/access-grants/application/use-cases'
 import { MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER } from '@/lib/access-grants/constants'
 import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
@@ -102,14 +103,14 @@ async function grant(input: {
   workspaceIds?: string[]
   endsAt?: Date | null
 }) {
-  const { grant: created } = await createAccessGrant.execute({
+  return createAccessGrant.execute({
     principal: admin,
     input: {
       organizationId,
       name: `Grant ${generateId()}`,
       reason: 'Fixture',
       items: input.items,
-      workspaceIds: input.workspaceIds,
+      ...(input.workspaceIds ? { workspaceIds: input.workspaceIds } : { appliesEverywhere: true }),
       endsAt: input.endsAt ?? null,
       members: (input.members ?? [{ userId: granteeId }]).map((person) => ({
         userId: person.userId,
@@ -117,7 +118,6 @@ async function grant(input: {
       })),
     },
   })
-  return created
 }
 
 const workspaceConfig = (userId: string, id = workspaceId) => getUserPermissionConfig(userId, id)
@@ -476,79 +476,6 @@ describe('access grants', () => {
     })
   })
 
-  it('approving into an existing grant only adds the requester to it', async () => {
-    const request = await fileTablesRequest(bystanderId)
-    const existing = await grant({
-      items: ['feature:hideTablesTab'],
-      members: [{ userId: adminId }],
-      workspaceIds: [workspaceId],
-    })
-    const preview = await previewAccessRequest.execute({
-      principal: admin,
-      input: { organizationId, requestId: request.id, outcome: 'grant', grantId: existing.id },
-    })
-    expect(preview).toMatchObject({ canApply: true, grant: { id: existing.id } })
-
-    await resolveAccessRequest.execute({
-      principal: admin,
-      input: {
-        organizationId,
-        requestId: request.id,
-        decision: {
-          action: 'apply',
-          expectedFingerprint: preview.fingerprint,
-          outcome: 'grant',
-          grantId: existing.id,
-          endsAt: inFuture().toISOString(),
-        },
-      },
-    })
-
-    expect(await readDefaultConfig()).toMatchObject({ hideTablesTab: true })
-    expect((await workspaceConfig(bystanderId))?.hideTablesTab).toBe(false)
-    const grants = await listAccessGrants.execute({ principal: admin, input: { organizationId } })
-    expect(grants).toEqual([
-      expect.objectContaining({ id: existing.id, memberCount: 2, items: existing.items }),
-    ])
-  })
-
-  it('refuses approval into a grant that gives more than was asked, or applies elsewhere', async () => {
-    const request = await fileTablesRequest(bystanderId)
-    const broader = await grant({
-      items: ['feature:hideTablesTab', 'feature:hideFilesTab'],
-      members: [{ userId: adminId }],
-      workspaceIds: [workspaceId],
-    })
-    const everywhere = await grant({
-      items: ['feature:hideTablesTab'],
-      members: [{ userId: adminId }],
-    })
-
-    for (const grantId of [broader.id, everywhere.id]) {
-      const preview = await previewAccessRequest.execute({
-        principal: admin,
-        input: { organizationId, requestId: request.id, outcome: 'grant', grantId },
-      })
-      expect(preview).toMatchObject({ canApply: false })
-      await expect(
-        resolveAccessRequest.execute({
-          principal: admin,
-          input: {
-            organizationId,
-            requestId: request.id,
-            decision: {
-              action: 'apply',
-              expectedFingerprint: preview.fingerprint,
-              outcome: 'grant',
-              grantId,
-            },
-          },
-        })
-      ).rejects.toMatchObject({ code: 'conflict' })
-    }
-    expect((await workspaceConfig(bystanderId))?.hideFilesTab).toBe(true)
-  })
-
   it('reuses the requester’s personal grant for their later approvals at the same place', async () => {
     const approve = async (configKey: 'hideTablesTab' | 'hideFilesTab') => {
       const { request } = await createAccessRequest.execute({
@@ -598,7 +525,7 @@ describe('access grants', () => {
     expect((await workspaceConfig(bystanderId))?.hideFilesTab).toBe(true)
   })
 
-  it('never adds anyone else to a personal grant, by hand or by approval', async () => {
+  it('never adds anyone else to a personal grant', async () => {
     const request = await fileTablesRequest(granteeId)
     const preview = await previewAccessRequest.execute({
       principal: admin,
@@ -625,17 +552,6 @@ describe('access grants', () => {
         },
       })
     ).rejects.toThrow('A personal grant names only the person it was made for')
-
-    const other = await fileTablesRequest(bystanderId)
-    const preview2 = await previewAccessRequest.execute({
-      principal: admin,
-      input: { organizationId, requestId: other.id, outcome: 'grant', grantId: personalId },
-    })
-    expect(preview2).toMatchObject({
-      canApply: false,
-      unavailableReason: 'The chosen grant is personal to someone; choose a shared grant.',
-    })
-    expect((await workspaceConfig(bystanderId))?.hideTablesTab).toBe(true)
     await expect(
       updateAccessGrant.execute({
         principal: admin,
@@ -739,7 +655,7 @@ describe('access grants', () => {
     await grant({ items: ['feature:disableMcpTools'] })
 
     await expect(
-      assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp' })
+      assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp', grants: false })
     ).rejects.toThrow('MCP tools are not allowed')
     await expect(
       assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp', grants: true })
@@ -814,9 +730,73 @@ describe('access grants', () => {
     expect(remaining).toEqual([{ userId: bystanderId }])
   })
 
+  it('keeps the end date of someone added again, and changes it only through the member', async () => {
+    const endsAt = inFuture()
+    const created = await grant({
+      items: ['feature:hideTablesTab'],
+      members: [{ userId: granteeId, endsAt }],
+    })
+    const endOf = async () =>
+      (
+        await db
+          .select({ endsAt: accessGrantMember.endsAt })
+          .from(accessGrantMember)
+          .where(
+            and(eq(accessGrantMember.grantId, created.id), eq(accessGrantMember.userId, granteeId))
+          )
+      )[0]?.endsAt
+
+    const { added } = await addAccessGrantMembers.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        grantId: created.id,
+        members: [
+          { userId: granteeId, endsAt: null },
+          { userId: bystanderId, endsAt: null },
+        ],
+      },
+    })
+    expect(added).toEqual([bystanderId])
+    expect(await endOf()).toEqual(endsAt)
+
+    await updateAccessGrantMember.execute({
+      principal: admin,
+      input: { organizationId, grantId: created.id, userId: granteeId, endsAt: null },
+    })
+    expect(await endOf()).toBeNull()
+    await expect(
+      updateAccessGrantMember.execute({
+        principal: admin,
+        input: { organizationId, grantId: created.id, userId: adminId, endsAt: null },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('refuses a grant with no places, or with workspaces and everywhere at once', async () => {
+    const base = { organizationId, name: `Grant ${generateId()}`, reason: 'Fixture' }
+    await expect(
+      createAccessGrant.execute({
+        principal: admin,
+        input: { ...base, items: ['feature:hideTablesTab'] },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
+    await expect(
+      createAccessGrant.execute({
+        principal: admin,
+        input: {
+          ...base,
+          items: ['feature:hideTablesTab'],
+          appliesEverywhere: true,
+          workspaceIds: [workspaceId],
+        },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
+  })
+
   it('updates and deletes a grant, which then stops applying', async () => {
     const created = await grant({ items: ['feature:hideTablesTab'] })
-    const { grant: updated } = await updateAccessGrant.execute({
+    const updated = await updateAccessGrant.execute({
       principal: admin,
       input: {
         organizationId,

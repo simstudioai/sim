@@ -146,7 +146,6 @@ export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
     outcome: resolveAccessRequestBodySchema.options[0].shape.outcome.describe(
       'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.'
     ),
-    grantId: resolveAccessRequestBodySchema.options[0].shape.grantId,
     endsAt: resolveAccessRequestBodySchema.options[0].shape.endsAt,
   }),
   resolveAccessRequestBodySchema.options[1].extend({
@@ -248,7 +247,7 @@ export const v2PreviewOrganizationAccessRequestContract = defineRouteContract({
   params: v2OrganizationAccessRequestDetailParamsSchema,
   query: previewAccessRequestQuerySchema.extend({
     outcome: previewAccessRequestQuerySchema.shape.outcome.describe(
-      'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy`.'
+      'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.'
     ),
   }),
   response: { mode: 'json', schema: v2DataResponse(v2AccessRequestPreviewSchema) },

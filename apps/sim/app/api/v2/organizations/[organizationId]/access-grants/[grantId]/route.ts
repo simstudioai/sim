@@ -10,7 +10,7 @@ import {
   v2UpdateAccessGrantContract,
 } from '@/lib/api/contracts/v2/access-grants'
 import {
-  presentAccessGrantWithImpact,
+  presentAccessGrantDetail,
   readAccessGrantChanges,
 } from '@/lib/api/server/access-grant-presenters'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
@@ -24,7 +24,7 @@ export const GET = defineV2JsonRoute({
   errorPolicy: v2PermissionGroupErrorPolicy,
   mapInput: ({ params }) => params,
   useCase: getAccessGrant,
-  present: (result) => ({ data: presentAccessGrantWithImpact(result) }),
+  present: (grant) => ({ data: presentAccessGrantDetail(grant) }),
 })
 
 export const PATCH = defineV2JsonRoute({
@@ -35,7 +35,7 @@ export const PATCH = defineV2JsonRoute({
   errorPolicy: v2PermissionGroupErrorPolicy,
   mapInput: ({ params, body }) => ({ ...params, changes: readAccessGrantChanges(body) }),
   useCase: updateAccessGrant,
-  present: (result) => ({ data: presentAccessGrantWithImpact(result) }),
+  present: (grant) => ({ data: presentAccessGrantDetail(grant) }),
 })
 
 export const DELETE = defineV2JsonRoute({

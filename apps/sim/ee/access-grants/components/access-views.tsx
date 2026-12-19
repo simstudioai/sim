@@ -148,7 +148,6 @@ export function MemberAccess({
           organizationId={organizationId}
           selected={member ? { userId, label: member.name || member.email } : null}
           onChange={onMemberChange}
-          placeholder='Choose a member'
         />
         <PlacePicker
           organizationId={organizationId}
@@ -420,7 +419,8 @@ export function ItemHolders({
                         ))}
                         {grant.members.length > LISTED_PEOPLE && (
                           <span className='px-2 text-small text-[var(--text-muted)]'>
-                            More people are on this grant.
+                            {formatPeople(grant.memberCount - LISTED_PEOPLE)} more named on this
+                            grant.
                           </span>
                         )}
                       </div>

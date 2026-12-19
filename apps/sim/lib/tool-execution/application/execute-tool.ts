@@ -31,6 +31,7 @@ import {
   filterSecretNamesByMountPolicy,
   type TurnSecretAuthority,
 } from '@/lib/mothership/secret-mount-policy'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
 import { toolExecutionOperations } from '@/lib/tool-execution/application/operations'
 import { isEnvVarReference } from '@/executor/constants'
@@ -481,6 +482,8 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
         callerPrincipal: principal,
         resolvedSecretTraceRegistry: registry,
         userId,
+        governedUserId: userId,
+        governedSubjectHoldsGrants: principalHoldsGrants(principal, userId),
         workspaceId: context.workspaceId,
         billingAttribution,
       },
