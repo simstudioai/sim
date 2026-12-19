@@ -49,12 +49,10 @@ describe('two-factor authentication in PostgreSQL', () => {
     ;({ auth, enforceTwoFactorRequirement } = await import('@/lib/auth/auth'))
     ;({ createDesktopHandoffToken } = await import('@/lib/auth/desktop-handoff'))
     ;({ prepareSessionForCreation } = await import('@/lib/auth/session-hooks'))
-    ;({ invalidateTwoFactorPolicyCache, isTwoFactorRequiredForOrganization } = await import(
-      '@/lib/auth/two-factor/policy'
-    ))
-    ;({ readOrganizationTwoFactorPolicy, setOrganizationTwoFactorPolicy } = await import(
-      '@/lib/organizations/application/two-factor-policy'
-    ))
+    ;({ invalidateTwoFactorPolicyCache, isTwoFactorRequiredForOrganization } =
+      await import('@/lib/auth/two-factor/policy'))
+    ;({ readOrganizationTwoFactorPolicy, setOrganizationTwoFactorPolicy } =
+      await import('@/lib/organizations/application/two-factor-policy'))
     passwordHash = await hashPassword(password)
   }, 90_000)
 

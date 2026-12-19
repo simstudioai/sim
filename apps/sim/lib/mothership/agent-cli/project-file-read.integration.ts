@@ -10,11 +10,11 @@ import {
   workflow,
   workspace,
   workspaceFileLastUsed,
+  workspaceFiles,
   workspaceFileSearchBuild,
   workspaceFileSearchChunk,
   workspaceFileSearchRevision,
   workspaceFileSecretProvenance,
-  workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'

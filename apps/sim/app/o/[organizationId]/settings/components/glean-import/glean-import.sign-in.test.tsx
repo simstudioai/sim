@@ -45,8 +45,8 @@ vi.mock('@/app/o/[organizationId]/settings/components/glean-import/connect-view'
 }))
 
 import {
-  type GleanImport as GleanImportState,
   getGleanImportContract,
+  type GleanImport as GleanImportState,
   startGleanImportRunContract,
 } from '@/lib/api/contracts/glean-import'
 import {

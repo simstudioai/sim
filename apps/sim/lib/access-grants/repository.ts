@@ -54,9 +54,7 @@ import {
 
 /** Who changed a grant, as its audit and webhook events name them; null when Sim did. */
 export type AccessGrantActor =
-  | { kind: 'user'; id: string }
-  | { kind: 'organization_api_key'; id: string }
-  | null
+  { kind: 'user'; id: string } | { kind: 'organization_api_key'; id: string } | null
 
 /** One item a grant holds, as stored. */
 /** One item a grant holds, as stored and as written. */

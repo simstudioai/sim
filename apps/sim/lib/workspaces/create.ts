@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { permissions, type WorkspaceMode, workspace } from '@sim/db/schema'
+import { permissions, workspace, type WorkspaceMode } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'

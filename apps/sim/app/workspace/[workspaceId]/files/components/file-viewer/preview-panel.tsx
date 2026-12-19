@@ -27,9 +27,9 @@ import { resolvePreviewType } from '@/app/workspace/[workspaceId]/files/componen
 import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram'
 import {
   PreviewError,
+  previewFailureReason,
   PreviewLoadingFrame,
   PreviewNotice,
-  previewFailureReason,
   TRANSPARENCY_GRID,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { ReadOnlySource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/read-only-source'
@@ -439,7 +439,7 @@ function SvgPreview({ content }: { content: string }) {
         <img
           src={blobUrl}
           alt='SVG preview'
-          className={cn('max-h-full max-w-full select-none object-contain', TRANSPARENCY_GRID)}
+          className={cn('max-h-full max-w-full object-contain select-none', TRANSPARENCY_GRID)}
           draggable={false}
           onError={() => setFailedUrl(blobUrl)}
         />

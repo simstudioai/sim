@@ -5,8 +5,8 @@ import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import {
   decompress,
-  FIXTURE_SECRET,
   type Fixture,
+  FIXTURE_SECRET,
   provenanceSuite,
   REPORT_CSV,
   REPORT_TEXT,

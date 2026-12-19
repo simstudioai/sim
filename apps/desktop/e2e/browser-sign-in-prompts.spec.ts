@@ -18,14 +18,14 @@ import {
   userInput,
 } from './browser-page'
 import {
-  test as base,
   bundleSimFixture,
   type DesktopBridge,
   expect,
   type FixtureHandler,
+  serve,
   SIM_DIR,
   type SimFixtureBundle,
-  serve,
+  test as base,
   ToolAuthorizer,
 } from './harness'
 

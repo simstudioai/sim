@@ -21,8 +21,8 @@ import {
 import { getCredentialGroupIndexingConnector } from '@/lib/credential-groups/indexing'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
-  type CreateManagedMcpConnectorInput,
   createManagedMcpConnector,
+  type CreateManagedMcpConnectorInput,
   deleteManagedMcpConnector,
 } from '@/lib/credential-groups/managed-mcp-service'
 import { clearCredentialGroupMcpOAuthAttempts } from '@/lib/credential-groups/mcp-oauth-state'

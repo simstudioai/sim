@@ -28,7 +28,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { IMAGE_LIST_PATH, RELEASE_TAG, readReleaseImageList } from './release-image-list'
+import { IMAGE_LIST_PATH, readReleaseImageList, RELEASE_TAG } from './release-image-list'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CHART_DIR = resolve(ROOT, 'helm/sim')

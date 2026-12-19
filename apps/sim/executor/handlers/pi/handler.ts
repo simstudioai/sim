@@ -42,8 +42,8 @@ import type { PiRunTotals } from '@/executor/handlers/pi/core/events'
 import { streamTextForEvent } from '@/executor/handlers/pi/core/events'
 import {
   computePiCost,
-  PI_SEARCH_PROVIDERS,
   parsePiSearchProvider,
+  PI_SEARCH_PROVIDERS,
   resolvePiModelKey,
   resolvePiSearchKey,
 } from '@/executor/handlers/pi/core/keys'

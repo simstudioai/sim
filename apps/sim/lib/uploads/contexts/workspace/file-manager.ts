@@ -11,9 +11,9 @@ import {
   permissions,
   uploadSession,
   user,
-  type WorkspaceFileRow,
   workspace,
   workspaceFileLastUsed,
+  type WorkspaceFileRow,
   workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -39,8 +39,8 @@ import {
   not,
   or,
   type SQL,
-  type SQLWrapper,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm'
 import type { ShareRecord } from '@/lib/api/contracts/public-shares'
 import type { V2FileSortBy } from '@/lib/api/contracts/v2/files'
@@ -48,8 +48,8 @@ import {
   type CursorKey,
   encodeKeyset,
   INVALID_CURSOR_MESSAGE,
-  type KeysetKey,
   keysetAfter,
+  type KeysetKey,
   keysetOrderBy,
   type ListSortOrder,
   numberKey,
@@ -152,8 +152,8 @@ import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import {
   OWNED_FILE_CONTEXTS,
   type OwnedFileContext,
-  type OwnedFileNamespace,
   ownedFileKind,
+  type OwnedFileNamespace,
   parseOwnedFileReference,
 } from '@/lib/workspace-files/owned-files'
 import {
@@ -242,8 +242,10 @@ export interface VersionedWorkspaceFileRecord extends WorkspaceFileRecord {
 }
 
 /** Shared file metadata never substitutes an environment ID for its owning Project. */
-export interface OwnedFileRecord<O extends EditableFileOwner = EditableFileOwner>
-  extends Omit<WorkspaceFileRecord, 'workspaceId' | 'storageContext' | 'vfsNamespace'> {
+export interface OwnedFileRecord<O extends EditableFileOwner = EditableFileOwner> extends Omit<
+  WorkspaceFileRecord,
+  'workspaceId' | 'storageContext' | 'vfsNamespace'
+> {
   owner: O
   folderId: string | null
   folderPath: string | null

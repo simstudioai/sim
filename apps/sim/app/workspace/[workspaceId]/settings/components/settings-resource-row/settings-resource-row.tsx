@@ -167,22 +167,22 @@ export function SettingsResourceRow({
         {typeof title === 'string' ? (
           <OverflowText
             label={title}
-            className='text-[var(--text-body)] text-sm'
+            className='text-sm text-[var(--text-body)]'
             focusTarget={isActivatable ? 'nearest-interactive' : undefined}
           />
         ) : (
-          <span className='truncate text-[var(--text-body)] text-sm'>{title}</span>
+          <span className='truncate text-sm text-[var(--text-body)]'>{title}</span>
         )}
         {description != null &&
           (typeof description === 'string' ? (
             <span id={describedById} className='min-w-0'>
               <OverflowText
                 label={description}
-                className='block text-[var(--text-muted)] text-caption'
+                className='block text-caption text-[var(--text-muted)]'
               />
             </span>
           ) : (
-            <span id={describedById} className='truncate text-[var(--text-muted)] text-caption'>
+            <span id={describedById} className='truncate text-caption text-[var(--text-muted)]'>
               {description}
             </span>
           ))}

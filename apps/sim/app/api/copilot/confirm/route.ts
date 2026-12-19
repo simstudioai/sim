@@ -36,8 +36,8 @@ import {
 import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
 import { sealClientToolSettlement } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import {
-  type ClientToolSettlementGuard,
   clientToolCompletionMessage,
+  type ClientToolSettlementGuard,
   settleClientToolCall,
 } from '@/lib/mothership/request/tools/client-settlement.server'
 import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'

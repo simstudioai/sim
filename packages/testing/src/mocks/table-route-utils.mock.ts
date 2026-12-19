@@ -9,8 +9,7 @@ interface MockOrchestrationFailure {
 type MockAccessDenial = { ok: false; status: number; capability?: string }
 
 type MockTableAccessPrincipal =
-  | { kind: 'user'; userId: string }
-  | { kind: 'workspace_api_key'; keyCreatorUserId: string }
+  { kind: 'user'; userId: string } | { kind: 'workspace_api_key'; keyCreatorUserId: string }
 
 const ORCHESTRATION_ERROR_CODES = new Set([
   'validation',
@@ -148,17 +147,17 @@ export const tableRouteUtilsMockFns = {
     }
   ),
   mockErrorResponse: vi.fn(errorResponse),
-  mockBadRequestResponse: vi.fn(
-    (message: string, details?: unknown): Response => errorResponse(message, 400, details)
+  mockBadRequestResponse: vi.fn((message: string, details?: unknown): Response =>
+    errorResponse(message, 400, details)
   ),
-  mockUnauthorizedResponse: vi.fn(
-    (message = 'Authentication required'): Response => errorResponse(message, 401)
+  mockUnauthorizedResponse: vi.fn((message = 'Authentication required'): Response =>
+    errorResponse(message, 401)
   ),
-  mockForbiddenResponse: vi.fn(
-    (message = 'Access denied'): Response => errorResponse(message, 403)
+  mockForbiddenResponse: vi.fn((message = 'Access denied'): Response =>
+    errorResponse(message, 403)
   ),
-  mockNotFoundResponse: vi.fn(
-    (message = 'Resource not found'): Response => errorResponse(message, 404)
+  mockNotFoundResponse: vi.fn((message = 'Resource not found'): Response =>
+    errorResponse(message, 404)
   ),
 }
 

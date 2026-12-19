@@ -78,7 +78,7 @@ function ForkListRow({ name, actions }: ForkListRowProps) {
     <div className='flex items-center justify-between gap-3'>
       <FloatingOverflowText
         label={name}
-        className='block min-w-0 truncate text-[var(--text-body)] text-sm'
+        className='block min-w-0 truncate text-sm text-[var(--text-body)]'
       />
       <div className='flex shrink-0 items-center gap-1'>
         <RowActionsMenu label='Fork actions' actions={actions} />
@@ -305,7 +305,7 @@ export function Forks() {
         >
           {lineage.isError ? (
             <div className='flex h-full flex-col items-center justify-center gap-2'>
-              <p className='text-[var(--text-muted)] text-sm leading-tight'>
+              <p className='text-sm leading-tight text-[var(--text-muted)]'>
                 {getErrorMessage(lineage.error, 'Failed to load forks')}
               </p>
             </div>
@@ -417,7 +417,7 @@ export function Forks() {
           pendingLabel: 'Disconnecting...',
         }}
       >
-        <div className='flex items-start gap-1.5 px-2 text-[var(--text-secondary)] text-caption'>
+        <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-secondary)]'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
           <span>Their mappings and sync history will be deleted. This cannot be undone.</span>
         </div>
@@ -440,7 +440,7 @@ export function Forks() {
           pendingLabel: 'Rolling back...',
         }}
       >
-        <div className='flex items-start gap-1.5 px-2 text-[var(--text-secondary)] text-caption'>
+        <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-secondary)]'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
           <span>Copied resources are not removed.</span>
         </div>

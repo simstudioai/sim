@@ -33,7 +33,7 @@ export function BenchmarkReviewedResults({ run, organizationId }: BenchmarkRevie
   return (
     <>
       {!draft && mutation.error && (
-        <p role='alert' className='text-[var(--text-error)] text-small'>
+        <p role='alert' className='text-small text-[var(--text-error)]'>
           {mutation.error.message}
         </p>
       )}

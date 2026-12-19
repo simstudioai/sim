@@ -140,10 +140,10 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
           />
         )}
         {!data.enabled && (
-          <p className='text-[var(--text-body)] text-sm'>Importing is turned off.</p>
+          <p className='text-sm text-[var(--text-body)]'>Importing is turned off.</p>
         )}
         {data.enabled && !data.registered && (
-          <p className='text-[var(--text-body)] text-sm'>
+          <p className='text-sm text-[var(--text-body)]'>
             Glean isn't set up, so nobody can sign in or import yet.
           </p>
         )}
@@ -269,11 +269,11 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
                       <div className='flex min-w-0 flex-col'>
                         <OverflowText
                           label={row.name}
-                          className='text-[var(--text-body)] text-sm'
+                          className='text-sm text-[var(--text-body)]'
                         />
                         <OverflowText
                           label={row.email}
-                          className='text-[var(--text-muted)] text-caption'
+                          className='text-caption text-[var(--text-muted)]'
                         />
                       </div>
                     </div>

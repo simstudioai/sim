@@ -107,8 +107,8 @@ export function useResourceListPreferences({
   )
   const hasEffectiveUrlPreference = Boolean(
     currentPreference &&
-      defaultPreference &&
-      !resourceListPreferencesEqual(currentPreference, defaultPreference)
+    defaultPreference &&
+    !resourceListPreferencesEqual(currentPreference, defaultPreference)
   )
   const hasExplicitUrlPreference = Object.values(preferenceQuery).some((value) => value !== null)
   const hasUrlPreference = hasExplicitUrlPreference || hasEffectiveUrlPreference

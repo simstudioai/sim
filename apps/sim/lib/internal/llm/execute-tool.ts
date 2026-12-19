@@ -6,8 +6,8 @@ import { LlmOperationError } from '@/lib/internal/llm/errors'
 import { llmProviderOperationInputSchema } from '@/lib/internal/llm/input'
 import { executeLlmProviderOperation } from '@/lib/internal/llm/operations'
 import {
-  type InternalToolOperationHandler,
   internalToolHoldsGrants,
+  type InternalToolOperationHandler,
 } from '@/lib/internal/tool-operations/types'
 
 const logger = createLogger('LlmToolExecution')

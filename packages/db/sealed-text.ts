@@ -2,10 +2,10 @@ import { createLogger } from '@sim/logger'
 import {
   isHexEncryptionKey,
   isSealed,
-  SecretDecryptionError,
   seal,
   sealedKeyId,
   sealingKeyId,
+  SecretDecryptionError,
   secretDecryptionReason,
   unseal,
 } from '@sim/security/encryption'

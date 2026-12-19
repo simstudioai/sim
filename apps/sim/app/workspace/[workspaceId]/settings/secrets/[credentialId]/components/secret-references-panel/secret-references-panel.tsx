@@ -162,7 +162,7 @@ export function SecretReferencesPanel({
         </DetailSection>
       )}
 
-      {data.truncated && <p className='text-[var(--text-muted)] text-caption'>{TRUNCATED_NOTE}</p>}
+      {data.truncated && <p className='text-caption text-[var(--text-muted)]'>{TRUNCATED_NOTE}</p>}
     </div>
   )
 }

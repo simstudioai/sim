@@ -688,21 +688,19 @@ export async function executeAgiloftListTables(
         const tables = (payload?.tables ?? []).map((table) => ({
           label: table.label ?? '',
           logicalName: table.logicalName ?? '',
-          fields: (table.fields ?? []).map(
-            (field): AgiloftTableField => ({
-              columnName: field.columnName ?? '',
-              columnLabel: field.columnLabel ?? '',
-              columnType: field.columnType ?? '',
-              columnTypeDomain: field.columnTypeDomain ?? '',
-              required: field.required === true,
-              isLinked: field.isLinked === true,
-              linkedInfo: (field.linkedInfo ?? []).map((link) => ({
-                linkedTable: link.linkedTable ?? '',
-                linkedColumn: link.linkedColumn ?? '',
-              })),
-              textFieldType: field.textFieldType ?? null,
-            })
-          ),
+          fields: (table.fields ?? []).map((field): AgiloftTableField => ({
+            columnName: field.columnName ?? '',
+            columnLabel: field.columnLabel ?? '',
+            columnType: field.columnType ?? '',
+            columnTypeDomain: field.columnTypeDomain ?? '',
+            required: field.required === true,
+            isLinked: field.isLinked === true,
+            linkedInfo: (field.linkedInfo ?? []).map((link) => ({
+              linkedTable: link.linkedTable ?? '',
+              linkedColumn: link.linkedColumn ?? '',
+            })),
+            textFieldType: field.textFieldType ?? null,
+          })),
         }))
         return { success: true, output: { tables, totalCount: tables.length } }
       },

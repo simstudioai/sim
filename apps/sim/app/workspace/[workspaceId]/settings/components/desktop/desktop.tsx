@@ -133,7 +133,7 @@ export function Desktop() {
               <Label asChild>
                 <span>Version</span>
               </Label>
-              <span className='text-[var(--text-muted)] text-sm'>
+              <span className='text-sm text-[var(--text-muted)]'>
                 {updateState.status === 'ready' && updateState.version
                   ? `${shellVersion} → ${updateState.version} on restart`
                   : shellVersion}

@@ -8,6 +8,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { defineWorkspaceOperation } from '@/lib/core/application'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import {
@@ -31,7 +32,6 @@ import {
   rewriteMessageFileRefs,
   rewriteResourceFileRefs,
 } from '@/lib/mothership/chat/rewrite-file-references'
-import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { type MothershipResource, sanitizeChatResources } from '@/lib/mothership/resources/types'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { deleteFile } from '@/lib/uploads/core/storage-service'

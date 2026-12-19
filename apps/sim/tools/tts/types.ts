@@ -2,29 +2,14 @@ import type { UserFile } from '@/executor/types'
 import type { ToolOutputProperty, ToolResponse } from '@/tools/types'
 
 export type TtsProvider =
-  | 'openai'
-  | 'deepgram'
-  | 'elevenlabs'
-  | 'cartesia'
-  | 'google'
-  | 'azure'
-  | 'playht'
+  'openai' | 'deepgram' | 'elevenlabs' | 'cartesia' | 'google' | 'azure' | 'playht'
 
 // OpenAI TTS Types
 export interface OpenAiTtsParams {
   text: string
   model?: 'tts-1' | 'tts-1-hd' | 'gpt-4o-mini-tts'
   voice?:
-    | 'alloy'
-    | 'ash'
-    | 'ballad'
-    | 'cedar'
-    | 'coral'
-    | 'echo'
-    | 'marin'
-    | 'sage'
-    | 'shimmer'
-    | 'verse'
+    'alloy' | 'ash' | 'ballad' | 'cedar' | 'coral' | 'echo' | 'marin' | 'sage' | 'shimmer' | 'verse'
   responseFormat?: 'mp3' | 'opus' | 'aac' | 'flac' | 'wav' | 'pcm'
   speed?: number // 0.25 to 4.0
   apiKey: string

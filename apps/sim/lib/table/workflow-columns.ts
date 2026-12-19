@@ -10,8 +10,8 @@ import {
   pausedExecutions,
   tableRowExecutions,
   userTableRows as userTableRowsTable,
-  workflowDeploymentVersion,
   workflow as workflowTable,
+  workflowDeploymentVersion,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapEachWithConcurrency, mapWithConcurrency } from '@sim/utils/concurrency'
@@ -63,10 +63,7 @@ import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { buildFilterClause } from '@/lib/table/sql'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
 
-export {
-  getUnmetGroupDeps,
-  optimisticallyScheduleNewlyEligibleGroups,
-} from '@/lib/table/deps'
+export { getUnmetGroupDeps, optimisticallyScheduleNewlyEligibleGroups } from '@/lib/table/deps'
 
 /**
  * Per-(row, group) eligibility for both the auto-fire reactor and manual
@@ -521,9 +518,8 @@ export async function cancelWorkflowGroupRuns(
   const { getTableById } = await import('@/lib/table/service')
   const { updateRow, writeRowExecutionsPatches } = await import('@/lib/table/rows/service')
   const { getJobQueue } = await import('@/lib/core/async-jobs/config')
-  const { listActiveDispatches, markActiveDispatchesCancelled } = await import(
-    '@/lib/table/dispatcher'
-  )
+  const { listActiveDispatches, markActiveDispatchesCancelled } =
+    await import('@/lib/table/dispatcher')
 
   const table = await getTableById(tableId)
   if (!table) throw new OrchestrationError('not_found', 'Table not found')
@@ -738,9 +734,8 @@ export async function cancelWorkflowGroupRuns(
         workflowId: executionRow.workflowId,
       }))
     if (pausedCancellations.length > 0) {
-      const { PauseResumeManager } = await import(
-        '@/lib/workflows/executor/human-in-the-loop-manager'
-      )
+      const { PauseResumeManager } =
+        await import('@/lib/workflows/executor/human-in-the-loop-manager')
       await mapWithConcurrency(
         pausedCancellations,
         TABLE_CANCELLATION_CONCURRENCY,

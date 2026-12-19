@@ -240,13 +240,13 @@ export function GrantItemPicker({
         {item.icon}
         <OverflowText
           label={item.label}
-          className={cn('min-w-0 text-[var(--text-body)] text-sm', blocked && 'opacity-60')}
+          className={cn('min-w-0 text-sm text-[var(--text-body)]', blocked && 'opacity-60')}
         />
         {blocked && (
-          <span className='shrink-0 text-[var(--text-muted)] text-caption'>Needs Everywhere</span>
+          <span className='shrink-0 text-caption text-[var(--text-muted)]'>Needs Everywhere</span>
         )}
         {chosenChildren > 0 && !isExpanded && (
-          <span className='shrink-0 text-[var(--text-muted)] text-caption tabular-nums'>
+          <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
             {chosenChildren} chosen
           </span>
         )}
@@ -294,7 +294,7 @@ export function GrantItemPicker({
               role='region'
               aria-label='Items'
               className={cn(
-                'scrollbar-none flex max-h-[420px] flex-col gap-4 overflow-y-auto',
+                'flex max-h-[420px] scrollbar-none flex-col gap-4 overflow-y-auto',
                 scrollFadeClass
               )}
               {...scrollFadeAttributes(scrollEdges)}
@@ -304,7 +304,7 @@ export function GrantItemPicker({
               )}
               {sections.map((section) => (
                 <div key={section.label} className='flex flex-col gap-0.5'>
-                  <span className='px-2 pb-1 text-[var(--text-muted)] text-caption'>
+                  <span className='px-2 pb-1 text-caption text-[var(--text-muted)]'>
                     {section.label}
                   </span>
                   {section.items.map((item) => {

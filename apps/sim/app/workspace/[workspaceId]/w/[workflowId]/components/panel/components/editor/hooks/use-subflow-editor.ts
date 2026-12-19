@@ -2,8 +2,8 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { highlight, languages } from '@sim/emcn'
 import {
   isLikelyReferenceSegment,
-  SYSTEM_REFERENCE_PREFIXES,
   splitReferenceSegment,
+  SYSTEM_REFERENCE_PREFIXES,
 } from '@/lib/workflows/sanitization/references'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { checkTagTrigger } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'

@@ -4,11 +4,11 @@ import {
   filesAuthorizationMockFns,
 } from '@sim/testing/mocks/files-authorization.mock'
 import { idMock, idMockFns } from '@sim/testing/mocks/id.mock'
-import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockDeleteByKey } = vi.hoisted(() => ({ mockDeleteByKey: vi.fn() }))

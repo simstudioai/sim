@@ -23,9 +23,9 @@ const OrganizationRecentlyDeleted = dynamic(() =>
 )
 
 const OrganizationIntegrationsSettings = dynamic(() =>
-  import(
-    '@/app/o/[organizationId]/settings/components/integrations/organization-integrations-settings'
-  ).then((m) => m.OrganizationIntegrationsSettings)
+  import('@/app/o/[organizationId]/settings/components/integrations/organization-integrations-settings').then(
+    (m) => m.OrganizationIntegrationsSettings
+  )
 )
 const OrganizationSearchMcp = dynamic(() =>
   import('@/app/o/[organizationId]/settings/components/organization-search-mcp').then(
@@ -90,9 +90,9 @@ const GleanImport = dynamic(() =>
   )
 )
 const OrganizationApiKeys = dynamic(() =>
-  import(
-    '@/app/o/[organizationId]/settings/components/organization-api-keys/organization-api-keys'
-  ).then((m) => m.OrganizationApiKeys)
+  import('@/app/o/[organizationId]/settings/components/organization-api-keys/organization-api-keys').then(
+    (m) => m.OrganizationApiKeys
+  )
 )
 const OrganizationSecuritySettings = dynamic(() =>
   import('@/components/settings/organization-security').then((m) => m.OrganizationSecuritySettings)

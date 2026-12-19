@@ -1,5 +1,23 @@
 import { gunzipSync } from 'node:zlib'
 import { createLogger } from '@sim/logger'
+import {
+  createDeferred,
+  createExecutionContext,
+  createMockFetch,
+  encryptionMock,
+  encryptionMockFns,
+  environmentUtilsMockFns,
+  type ExecutionContext,
+  inputValidationMock,
+  inputValidationMockFns,
+  type MockFetchResponse,
+  resetEnvFlagsMock,
+  resetEnvironmentUtilsMock,
+  resetEnvMock,
+  resetUrlsMock,
+  setEnv,
+  setEnvFlags,
+} from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
@@ -40,32 +58,12 @@ import {
   workspaceFileSecretProvenanceMock,
   workspaceFileSecretProvenanceMockFns,
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
-import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 /**
  * Tools Registry and Executor Unit Tests
  *
  * This file contains unit tests for the tools registry and executeTool function,
  * which are the central pieces of infrastructure for executing tools.
  */
-
-import {
-  createDeferred,
-  createExecutionContext,
-  createMockFetch,
-  type ExecutionContext,
-  encryptionMock,
-  encryptionMockFns,
-  environmentUtilsMockFns,
-  inputValidationMock,
-  inputValidationMockFns,
-  type MockFetchResponse,
-  resetEnvFlagsMock,
-  resetEnvironmentUtilsMock,
-  resetEnvMock,
-  resetUrlsMock,
-  setEnv,
-  setEnvFlags,
-} from '@sim/testing'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { videoToolBodySchema } from '@/lib/api/contracts/tools/media/video'
@@ -78,6 +76,7 @@ import type { InternalToolOperationCall } from '@/lib/internal/tool-operations/t
 import { executeVantaTool } from '@/lib/internal/vanta/execute-tool'
 import { buildDirectVideoRequest } from '@/lib/internal/video/direct-request'
 import { buildFalVideoRequest } from '@/lib/internal/video/fal-request'
+import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 import { projectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { WriteStubPolicy } from '@/lib/workflows/dry-run'
 import { VideoGeneratorV2Block, VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
@@ -555,16 +554,6 @@ for (const [id, tool] of Object.entries(mockRegistryTools)) {
   ;(tools as Record<string, any>)[id] = tool
 }
 
-afterAll(() => {
-  for (const [id, original] of replacedRegistryEntries) {
-    if (original === undefined) {
-      delete (tools as Record<string, unknown>)[id]
-    } else {
-      ;(tools as Record<string, any>)[id] = original
-    }
-  }
-})
-
 const mockCustomTool = {
   id: 'custom-tool-123',
   title: 'Custom Weather Tool',
@@ -657,13 +646,6 @@ beforeEach(() => {
   resetUrlsMock()
   resetEnvironmentUtilsMock()
   setEnv({ NEXT_PUBLIC_APP_URL: 'http://localhost:3000' })
-})
-
-afterAll(() => {
-  vi.mocked(getQueryClientModule.getQueryClient).mockRestore()
-  resetEnvMock()
-  resetUrlsMock()
-  resetEnvironmentUtilsMock()
 })
 
 /**
@@ -766,7 +748,20 @@ beforeAll(() => {
   setEnvFlags({ isDev: true })
 })
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  vi.mocked(getQueryClientModule.getQueryClient).mockRestore()
+  resetEnvMock()
+  resetUrlsMock()
+  resetEnvironmentUtilsMock()
+  for (const [id, original] of replacedRegistryEntries) {
+    if (original === undefined) {
+      delete (tools as Record<string, unknown>)[id]
+    } else {
+      ;(tools as Record<string, any>)[id] = original
+    }
+  }
+})
 
 describe('Custom Tools', () => {
   it('does not resolve custom tools through the synchronous client helper', () => {
@@ -2554,8 +2549,12 @@ describe('executeTool Function', () => {
       { executionContext }
     )
 
-    const forwarded = (mockRunWorkflowTool.mock.calls[0]?.[1] as Record<string, unknown>)
-      .environmentVariables as Record<string, string>
+    const call = mockRunWorkflowTool.mock.calls[0]
+    if (!call) throw new Error('the child workflow never ran')
+    const forwarded = (call[1] as Record<string, unknown>).environmentVariables as Record<
+      string,
+      string
+    >
     expect(forwarded).toEqual({ MY_API_KEY: 'parent-secret' })
     expect(forwarded).not.toBe(executionContext.environmentVariables)
 

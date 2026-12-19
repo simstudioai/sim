@@ -34,9 +34,7 @@ const NOTICES: Record<DesktopMeetingNotice, string> = {
 
 /** What the person can do about what a recording has to say. */
 export type MeetingRemedy =
-  | { type: 'keep-recording' }
-  | { type: 'sign-in' }
-  | { type: 'retry'; track: DesktopMeetingTrack }
+  { type: 'keep-recording' } | { type: 'sign-in' } | { type: 'retry'; track: DesktopMeetingTrack }
 
 export interface MeetingMessage {
   text: string

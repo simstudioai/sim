@@ -46,11 +46,7 @@ export const SEARCH_MCP_CHAT_SURFACE = 'search_mcp'
 export const API_CHAT_SURFACE = 'api'
 
 type ChatHistorySurface =
-  | 'assistant'
-  | 'agent'
-  | 'slack'
-  | typeof SEARCH_MCP_CHAT_SURFACE
-  | typeof API_CHAT_SURFACE
+  'assistant' | 'agent' | 'slack' | typeof SEARCH_MCP_CHAT_SURFACE | typeof API_CHAT_SURFACE
 
 /** What a chat started outside the app can be started from, besides Slack. */
 const EXTERNAL_CHAT_SURFACES = [SEARCH_MCP_CHAT_SURFACE, API_CHAT_SURFACE] as const

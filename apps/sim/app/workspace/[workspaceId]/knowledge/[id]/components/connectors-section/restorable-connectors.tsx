@@ -24,7 +24,7 @@ export function RestorableConnectors({
   if (connectors.length === 0) return null
   return (
     <div className='mt-4 first:mt-0'>
-      <p className='px-2 pb-2 text-[var(--text-muted)] text-small'>Disconnected</p>
+      <p className='px-2 pb-2 text-small text-[var(--text-muted)]'>Disconnected</p>
       <div className='divide-y divide-[var(--border)] px-2'>
         {connectors.map((connector) => (
           <RestorableConnectorRow
@@ -76,12 +76,12 @@ function RestorableConnectorRow({
         }
       />
       {connector.restorableUntil && (
-        <p className='text-[var(--text-muted)] text-caption'>
+        <p className='text-caption text-[var(--text-muted)]'>
           {`Documents hidden until ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')}, then deleted. Restore brings them back and resumes syncing.`}
         </p>
       )}
       {restore.error && (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           {restore.error.message}
         </p>
       )}

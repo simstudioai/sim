@@ -1,7 +1,7 @@
 'use client'
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useTransition } from 'react'
-import { Chip, ComposerActionButton, cn } from '@sim/emcn'
+import { Chip, cn, ComposerActionButton } from '@sim/emcn'
 import { ArrowUp, Plus, Search, Sparkles, StopFilled } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'

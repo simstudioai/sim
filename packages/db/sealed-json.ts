@@ -2,7 +2,7 @@ import { readOpeningKey, unopenedValueDetails, writeSealingKey } from '@sim/db/s
 import { createLogger } from '@sim/logger'
 import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security/encryption'
 import { customType } from 'drizzle-orm/pg-core'
-import { type SecretLeafShape, sealSecretLeaves, sealSubBlocks } from './secret-leaves'
+import { sealSecretLeaves, sealSubBlocks, type SecretLeafShape } from './secret-leaves'
 
 const logger = createLogger('SealedJson')
 

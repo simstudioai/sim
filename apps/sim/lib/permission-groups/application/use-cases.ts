@@ -25,8 +25,8 @@ import {
 } from '@/lib/permission-groups/list'
 import {
   addPermissionGroupMemberRecord,
-  type BulkAddPermissionGroupMembersInput,
   bulkAddPermissionGroupMemberRecords,
+  type BulkAddPermissionGroupMembersInput,
   type PermissionGroupMemberTarget,
   removePermissionGroupMemberRecord,
 } from '@/lib/permission-groups/member-manager'

@@ -18,8 +18,8 @@ import {
   Duplicate,
   Layout,
   MoreHorizontal,
-  Trash,
   toast,
+  Trash,
 } from '@sim/emcn'
 import { BubbleChatDelay, Code as CodeIcon, Download, Lock, Plus, Unlock, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -67,8 +67,8 @@ import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workf
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
 import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
 import {
-  REQUESTED_BY_ANOTHER_ADMIN,
   RequestAccessModal,
+  REQUESTED_BY_ANOTHER_ADMIN,
 } from '@/ee/access-requests/components/request-access-action'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
@@ -839,7 +839,7 @@ export const Panel = memo(function Panel() {
       >
         <div
           className={cn(
-            'flex h-full flex-col border-[var(--border)] border-l pt-3.5 max-md:pt-1',
+            'flex h-full flex-col border-l border-[var(--border)] pt-3.5 max-md:pt-1',
             isSearchingEditor && 'max-md:pt-0'
           )}
         >
@@ -849,7 +849,7 @@ export const Panel = memo(function Panel() {
               isSearchingEditor && 'max-md:hidden'
             )}
           >
-            <span className='text-[var(--text-body)] text-sm'>Workflow</span>
+            <span className='text-sm text-[var(--text-body)]'>Workflow</span>
             <Button
               variant='ghost'
               size='icon'
@@ -1067,7 +1067,7 @@ export const Panel = memo(function Panel() {
               >
                 {/* Copilot Header */}
                 <div className='mx-[-1px] flex shrink-0 items-center justify-between gap-2 border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
-                  <h2 className='min-w-0 flex-1 truncate text-[var(--text-primary)] text-sm'>
+                  <h2 className='min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
                     {copilotChatTitle || 'New Chat'}
                   </h2>
                   <div className='flex items-center gap-2'>

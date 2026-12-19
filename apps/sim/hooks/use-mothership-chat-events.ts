@@ -11,9 +11,9 @@ import { createRotatingEventSource } from '@/lib/events/rotating-event-source'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import {
   type MothershipChatHistory,
+  mothershipChatKeys,
   type MothershipChatMetadata,
   type MothershipChatOwner,
-  mothershipChatKeys,
   refreshMothershipChatLists,
 } from '@/hooks/queries/mothership-chats'
 import { desktopActivityKeys } from '@/hooks/queries/utils/desktop-activity-keys'

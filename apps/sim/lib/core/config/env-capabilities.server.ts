@@ -16,8 +16,8 @@ import {
   requireOAuthClientCapability,
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
-  type WireFallbackOptions,
   wireFallback,
+  type WireFallbackOptions,
 } from '@sim/deployment-config/env-capabilities'
 import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'

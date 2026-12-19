@@ -1,4 +1,4 @@
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import type { ExecutionContext, ToolCallResult } from '@/lib/mothership/request/types'
 
 /**

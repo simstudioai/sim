@@ -17,7 +17,7 @@ export function BenchmarkModelPicker({
 }: BenchmarkModelPickerProps) {
   return (
     <div className='flex flex-col gap-2'>
-      <p className='text-[var(--text-body)] text-small'>{label}</p>
+      <p className='text-small text-[var(--text-body)]'>{label}</p>
       <div className='flex flex-wrap gap-2'>
         <ChipSelect
           aria-label={`${label} model`}

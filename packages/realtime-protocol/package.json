@@ -6,7 +6,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": ">=20.0.0"
   },
   "exports": {
@@ -40,13 +40,9 @@
     }
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
+    "type-check": "bun check",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format ."
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@sim/workflow-types": "workspace:*",

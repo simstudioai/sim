@@ -3,19 +3,19 @@ import { requestZoomInfo } from '@/lib/internal/zoominfo/client'
 import {
   type ZoomInfoAuth,
   type ZoomInfoEnrichCompaniesInput,
+  zoomInfoEnrichCompaniesInputSchema,
   type ZoomInfoEnrichContactsInput,
+  zoomInfoEnrichContactsInputSchema,
   type ZoomInfoProviderRequest,
   type ZoomInfoSearchCompaniesInput,
-  type ZoomInfoSearchContactsInput,
-  type ZoomInfoSearchIntentInput,
-  type ZoomInfoSearchNewsInput,
-  type ZoomInfoToolInput,
-  zoomInfoEnrichCompaniesInputSchema,
-  zoomInfoEnrichContactsInputSchema,
   zoomInfoSearchCompaniesInputSchema,
+  type ZoomInfoSearchContactsInput,
   zoomInfoSearchContactsInputSchema,
+  type ZoomInfoSearchIntentInput,
   zoomInfoSearchIntentInputSchema,
+  type ZoomInfoSearchNewsInput,
   zoomInfoSearchNewsInputSchema,
+  type ZoomInfoToolInput,
 } from '@/lib/internal/zoominfo/schema'
 
 const DEFAULT_CONTACT_OUTPUT_FIELDS = [

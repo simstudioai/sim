@@ -58,108 +58,144 @@ export async function buildWorkspaceInventory(
     credentials,
     secrets,
   ] = await Promise.all([
-    world('workflows', async () => {
-      const page = await listWorkflows.execute({
-        principal,
-        input: {
-          workspaceId,
-          scope: 'active',
-          deployedOnly: false,
-          sortBy: 'name',
-          sortOrder: 'asc',
-          limit: WORLD_LIMIT,
-        },
-      })
-      cut('workflows', page.nextCursorKeys !== null && page.nextCursorKeys !== undefined)
-      return page.workflows.map((w) => ({
-        id: w.id,
-        name: w.name,
-        ...(w.folderPath && w.folderPath !== '/' ? { folder: w.folderPath } : {}),
-        deployed: Boolean(w.isDeployed),
-      }))
-    }, []),
-    world('tables', async () => {
-      const page = await listTablesUseCase.execute({
-        principal,
-        input: { workspaceId, sortBy: 'name', sortOrder: 'asc', limit: WORLD_LIMIT },
-      })
-      cut('tables', page.nextKeys !== null && page.nextKeys !== undefined)
-      return page.tables.map(({ table }) => ({ id: table.id, name: table.name }))
-    }, []),
-    world('knowledgeBases', async () => {
-      const page = await listKnowledgeBases.execute({
-        principal,
-        input: { workspaceId, limit: WORLD_LIMIT },
-      })
-      return page.knowledgeBases.map(({ knowledgeBase }) => ({
-        id: knowledgeBase.id,
-        name: knowledgeBase.name,
-      }))
-    }, []),
-    world('files', async () => {
-      const page = await queryWorkspaceFilePage.execute({
-        principal,
-        input: {
-          workspaceId,
-          recursive: true,
-          sortBy: 'name',
-          sortOrder: 'asc',
-          limit: FILE_LIMIT,
-        },
-      })
-      cut('files', page.nextKeys !== null && page.nextKeys !== undefined)
-      return page.files.map((f) => {
-        const folder = (f.folderPath ?? '').replace(/^\/+|\/+$/g, '')
-        return { path: `files/${folder ? `${folder}/` : ''}${f.name}`, size: f.size }
-      })
-    }, []),
-    world('skills', async () => {
-      const page = await listSkillsUseCase.execute({
-        principal,
-        input: { workspaceId, sortBy: 'name', sortOrder: 'asc', limit: WORLD_LIMIT, offset: 0 },
-      })
-      cut('skills', page.hasMore)
-      return page.skills.map((s) => ({
-        id: s.id,
-        name: s.name,
-        ...(s.description ? { description: s.description } : {}),
-      }))
-    }, []),
-    world('customTools', async () => {
-      const page = await listWorkspaceCustomToolsUseCase.execute({
-        principal,
-        input: { workspaceId, limit: WORLD_LIMIT },
-      })
-      return page.tools.map((t) => ({ id: t.id, title: t.title }))
-    }, []),
-    world('mcpServers', async () => {
-      const page = await listMcpServersUseCase.execute({
-        principal,
-        input: { workspaceId, limit: WORLD_LIMIT },
-      })
-      return page.servers.map((m) => ({ id: m.id, name: m.name }))
-    }, []),
-    world('credentials', async () => {
-      const page = await listWorkspaceCredentials.execute({
-        principal,
-        input: { workspaceId, sortBy: 'displayName', sortOrder: 'asc', limit: WORLD_LIMIT },
-      })
-      cut('credentials', page.nextCursorKeys !== null && page.nextCursorKeys !== undefined)
-      return page.credentials.map((c) => ({
-        id: c.id,
-        name: c.displayName ?? c.id,
-        ...(c.providerId ? { provider: c.providerId } : {}),
-        type: c.type,
-      }))
-    }, []),
-    world('secrets', async () => {
-      const page = await listSecretsUseCase.execute({
-        principal,
-        input: { workspaceId, sortBy: 'name', sortOrder: 'asc', limit: WORLD_LIMIT },
-      })
-      cut('secrets', page.nextCursorKeys !== null && page.nextCursorKeys !== undefined)
-      return page.secrets.map((s) => s.envKey ?? s.displayName)
-    }, []),
+    world(
+      'workflows',
+      async () => {
+        const page = await listWorkflows.execute({
+          principal,
+          input: {
+            workspaceId,
+            scope: 'active',
+            deployedOnly: false,
+            sortBy: 'name',
+            sortOrder: 'asc',
+            limit: WORLD_LIMIT,
+          },
+        })
+        cut('workflows', page.nextCursorKeys !== null && page.nextCursorKeys !== undefined)
+        return page.workflows.map((w) => ({
+          id: w.id,
+          name: w.name,
+          ...(w.folderPath && w.folderPath !== '/' ? { folder: w.folderPath } : {}),
+          deployed: Boolean(w.isDeployed),
+        }))
+      },
+      []
+    ),
+    world(
+      'tables',
+      async () => {
+        const page = await listTablesUseCase.execute({
+          principal,
+          input: { workspaceId, sortBy: 'name', sortOrder: 'asc', limit: WORLD_LIMIT },
+        })
+        cut('tables', page.nextKeys !== null && page.nextKeys !== undefined)
+        return page.tables.map(({ table }) => ({ id: table.id, name: table.name }))
+      },
+      []
+    ),
+    world(
+      'knowledgeBases',
+      async () => {
+        const page = await listKnowledgeBases.execute({
+          principal,
+          input: { workspaceId, limit: WORLD_LIMIT },
+        })
+        return page.knowledgeBases.map(({ knowledgeBase }) => ({
+          id: knowledgeBase.id,
+          name: knowledgeBase.name,
+        }))
+      },
+      []
+    ),
+    world(
+      'files',
+      async () => {
+        const page = await queryWorkspaceFilePage.execute({
+          principal,
+          input: {
+            workspaceId,
+            recursive: true,
+            sortBy: 'name',
+            sortOrder: 'asc',
+            limit: FILE_LIMIT,
+          },
+        })
+        cut('files', page.nextKeys !== null && page.nextKeys !== undefined)
+        return page.files.map((f) => {
+          const folder = (f.folderPath ?? '').replace(/^\/+|\/+$/g, '')
+          return { path: `files/${folder ? `${folder}/` : ''}${f.name}`, size: f.size }
+        })
+      },
+      []
+    ),
+    world(
+      'skills',
+      async () => {
+        const page = await listSkillsUseCase.execute({
+          principal,
+          input: { workspaceId, sortBy: 'name', sortOrder: 'asc', limit: WORLD_LIMIT, offset: 0 },
+        })
+        cut('skills', page.hasMore)
+        return page.skills.map((s) => ({
+          id: s.id,
+          name: s.name,
+          ...(s.description ? { description: s.description } : {}),
+        }))
+      },
+      []
+    ),
+    world(
+      'customTools',
+      async () => {
+        const page = await listWorkspaceCustomToolsUseCase.execute({
+          principal,
+          input: { workspaceId, limit: WORLD_LIMIT },
+        })
+        return page.tools.map((t) => ({ id: t.id, title: t.title }))
+      },
+      []
+    ),
+    world(
+      'mcpServers',
+      async () => {
+        const page = await listMcpServersUseCase.execute({
+          principal,
+          input: { workspaceId, limit: WORLD_LIMIT },
+        })
+        return page.servers.map((m) => ({ id: m.id, name: m.name }))
+      },
+      []
+    ),
+    world(
+      'credentials',
+      async () => {
+        const page = await listWorkspaceCredentials.execute({
+          principal,
+          input: { workspaceId, sortBy: 'displayName', sortOrder: 'asc', limit: WORLD_LIMIT },
+        })
+        cut('credentials', page.nextCursorKeys !== null && page.nextCursorKeys !== undefined)
+        return page.credentials.map((c) => ({
+          id: c.id,
+          name: c.displayName ?? c.id,
+          ...(c.providerId ? { provider: c.providerId } : {}),
+          type: c.type,
+        }))
+      },
+      []
+    ),
+    world(
+      'secrets',
+      async () => {
+        const page = await listSecretsUseCase.execute({
+          principal,
+          input: { workspaceId, sortBy: 'name', sortOrder: 'asc', limit: WORLD_LIMIT },
+        })
+        cut('secrets', page.nextCursorKeys !== null && page.nextCursorKeys !== undefined)
+        return page.secrets.map((s) => s.envKey ?? s.displayName)
+      },
+      []
+    ),
   ])
 
   return {

@@ -12,8 +12,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import {
-  RUN_CONTROL_AUDIENCE,
   readRunControl,
+  RUN_CONTROL_AUDIENCE,
 } from '@/lib/mothership/request/application/read-control'
 
 vi.mock('@/lib/mothership/async-runs/repository', () => mothershipAsyncRunsMock)

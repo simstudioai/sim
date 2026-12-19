@@ -337,7 +337,7 @@ export function ChatDeploy({
         className='-mx-1 space-y-4 px-1'
       >
         {errors.general && (
-          <div className='flex items-center gap-2 rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-[var(--text-error)] text-small'>
+          <div className='flex items-center gap-2 rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-small text-[var(--text-error)]'>
             <TriangleAlert className='size-4 shrink-0' />
             <span>{errors.general}</span>
           </div>
@@ -366,7 +366,7 @@ export function ChatDeploy({
               disabled={chatSubmitting}
             />
             {errors.title && (
-              <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>{errors.title}</p>
+              <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{errors.title}</p>
             )}
           </div>
 
@@ -384,7 +384,7 @@ export function ChatDeploy({
               disablePortal
             />
             {errors.outputBlocks && (
-              <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>
+              <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>
                 {errors.outputBlocks}
               </p>
             )}
@@ -576,7 +576,7 @@ function IdentifierInput({
           error && 'border-[var(--text-error)]'
         )}
       >
-        <div className='flex items-center whitespace-nowrap bg-[var(--surface-5)] pr-1.5 pl-2 text-[var(--text-secondary)] text-sm'>
+        <div className='flex items-center bg-[var(--surface-5)] pr-1.5 pl-2 text-sm whitespace-nowrap text-[var(--text-secondary)]'>
           {getDomainPrefix()}
         </div>
         <div className='relative flex-1'>
@@ -593,7 +593,7 @@ function IdentifierInput({
             )}
           />
           {isChecking ? (
-            <div className='-translate-y-1/2 absolute top-1/2 right-2'>
+            <div className='absolute top-1/2 right-2 -translate-y-1/2'>
               <Loader className='size-4 text-[var(--text-tertiary)]' animate />
             </div>
           ) : (
@@ -602,7 +602,7 @@ function IdentifierInput({
             value !== originalIdentifier && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <div className='-translate-y-1/2 absolute top-1/2 right-2'>
+                  <div className='absolute top-1/2 right-2 -translate-y-1/2'>
                     <Check className='size-4 text-[var(--brand-accent)]' />
                   </div>
                 </Tooltip.Trigger>
@@ -614,9 +614,9 @@ function IdentifierInput({
           )}
         </div>
       </div>
-      {error && <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>{error}</p>}
+      {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
       {isEditingExisting && value && (
-        <p className='mt-[6.5px] truncate text-[var(--text-secondary)] text-xs'>
+        <p className='mt-[6.5px] truncate text-xs text-[var(--text-secondary)]'>
           Live at:{' '}
           <a
             href={fullUrl}
@@ -735,12 +735,12 @@ function AuthSelector({
             }
           />
           {canRevealPassword && revealPasswordMutation.isError && (
-            <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>
+            <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>
               Failed to load the current password
             </p>
           )}
           {hasExistingPassword && (
-            <p className='mt-[6.5px] text-[var(--text-secondary)] text-xs'>
+            <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
               Leave empty to keep the current password
             </p>
           )}
@@ -764,7 +764,7 @@ function AuthSelector({
         </div>
       )}
 
-      {error && <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>{error}</p>}
+      {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
     </div>
   )
 }

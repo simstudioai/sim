@@ -7,8 +7,8 @@ import {
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspaceAccess,
 } from '@sim/platform-authz/workspace'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'

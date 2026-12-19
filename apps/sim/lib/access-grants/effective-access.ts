@@ -22,8 +22,8 @@ import {
 import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import {
   mergeEnvAllowlist,
-  type ResolvedPermissionGroup,
   resolveDefaultGroup,
+  type ResolvedPermissionGroup,
   resolveWorkspaceGroups,
 } from '@/lib/permission-groups/resolve.server'
 import {

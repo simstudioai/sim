@@ -11,10 +11,10 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
-import { DAY_MS } from '@/lib/api/contracts/api-keys'
 import { createApiKey, createWorkspaceApiKey } from '@/lib/api-key/auth'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { DELEGATION_KEY_NAME_PREFIX } from '@/lib/api-key/reserved-names'
+import { DAY_MS } from '@/lib/api/contracts/api-keys'
 import { PlatformEvents } from '@/lib/core/telemetry'
 
 const logger = createLogger('ApiKeyOrchestration')
@@ -72,8 +72,7 @@ export function resolveApiKeyExpiry(expiresAt: string | null | undefined): Resol
 }
 
 type ResolvedIssueSettings =
-  | { ok: true; access: ApiKeyAccess; expiresAt: Date | null }
-  | { ok: false; error: string }
+  { ok: true; access: ApiKeyAccess; expiresAt: Date | null } | { ok: false; error: string }
 
 /** Validates what a caller asked a new key to be, before anything is written. */
 function resolveIssueSettings(

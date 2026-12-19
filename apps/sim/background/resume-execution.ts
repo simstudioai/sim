@@ -4,8 +4,8 @@ import { generateId } from '@sim/utils/id'
 import { task, timeout } from '@trigger.dev/sdk'
 import {
   assertBillingAttributionSnapshot,
-  type BillingAttributionSnapshot,
   billingAttributionsEqual,
+  type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
 import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import {

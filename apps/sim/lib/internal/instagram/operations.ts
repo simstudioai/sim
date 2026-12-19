@@ -13,13 +13,13 @@ import {
 } from '@/lib/internal/instagram/publishing'
 import {
   type InstagramDownloadMediaBody,
+  instagramDownloadMediaOutputSchema,
   type InstagramDownloadMediaRouteResponse,
   type InstagramPublishCarouselBody,
   type InstagramPublishImageBody,
   type InstagramPublishReelBody,
   type InstagramPublishStoryBody,
   type InstagramPublishVideoBody,
-  instagramDownloadMediaOutputSchema,
 } from '@/lib/internal/instagram/schema'
 import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'

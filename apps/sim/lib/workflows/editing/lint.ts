@@ -2,8 +2,8 @@ import { toRecordOrNull } from '@sim/utils/object'
 import { collectStringLeaves, findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
 import {
   didYouMean,
-  RESPONSE_OUTPUTS,
   readsIterationOutOfScope,
+  RESPONSE_OUTPUTS,
   type ScopeNode,
 } from '@sim/workflow-code'
 import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'

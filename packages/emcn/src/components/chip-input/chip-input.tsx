@@ -110,7 +110,7 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
               <span
                 aria-hidden='true'
                 className={cn(
-                  '-translate-y-1/2 pointer-events-none absolute inset-x-0 top-1/2 truncate',
+                  'pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 truncate',
                   chipFieldTextClass
                 )}
               >

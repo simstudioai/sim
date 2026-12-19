@@ -123,7 +123,7 @@ export function OAuthAppAllowlist({
             disabled={disabled}
             onChange={(allowed) => setCommandLineApps(value, allowed)}
           />
-          <label htmlFor={`${idPrefix}-origins`} className='text-[var(--text-muted)] text-small'>
+          <label htmlFor={`${idPrefix}-origins`} className='text-small text-[var(--text-muted)]'>
             Other apps by web address
           </label>
           <TagInput
@@ -139,12 +139,12 @@ export function OAuthAppAllowlist({
             onInputChange={() => setError(null)}
           />
           {error && !disabled && (
-            <p role='alert' className='text-[var(--text-error)] text-caption'>
+            <p role='alert' className='text-caption text-[var(--text-error)]'>
               {error}
             </p>
           )}
           {personalApiKeysAllowed && (
-            <p className='text-[var(--text-muted)] text-caption'>
+            <p className='text-caption text-[var(--text-muted)]'>
               Members can still connect other apps with a personal API key. To prevent this, set
               Personal API Keys to Unavailable.
             </p>
@@ -197,7 +197,7 @@ function AppCheckbox({
           {label}
         </span>
         {description && (
-          <span id={`${id}-note`} className='text-[var(--text-muted)] text-caption'>
+          <span id={`${id}-note`} className='text-caption text-[var(--text-muted)]'>
             {description}
           </span>
         )}

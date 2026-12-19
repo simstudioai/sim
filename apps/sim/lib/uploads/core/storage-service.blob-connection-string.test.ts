@@ -43,6 +43,7 @@ const originalFlagValues = STORAGE_FLAGS.map(
 )
 
 function setFlag(flag: (typeof STORAGE_FLAGS)[number], value: boolean): void {
+  // eslint-disable-next-line no-import-assign -- the test pins the storage flags on the mocked config module and restores them afterwards
   Object.defineProperty(uploadsConfig, flag, { value, configurable: true })
 }
 
@@ -54,6 +55,7 @@ let getStorageConfigSpy: MockInstance<typeof uploadsConfig.getStorageConfig>
 
 afterAll(() => {
   for (const [flag, value] of originalFlagValues) {
+    // eslint-disable-next-line no-import-assign -- the test pins the storage flags on the mocked config module and restores them afterwards
     Object.defineProperty(uploadsConfig, flag, { value, configurable: true })
   }
   getStorageConfigSpy.mockRestore()

@@ -141,7 +141,7 @@ export function AddMembersModal({
       <ChipModalHeader onClose={() => onOpenChange(false)}>Add Members</ChipModalHeader>
       <ChipModalBody>
         {everyoneAdded ? (
-          <p className='px-2 text-[var(--text-muted)] text-sm'>{everyoneAddedLabel}</p>
+          <p className='px-2 text-sm text-[var(--text-muted)]'>{everyoneAddedLabel}</p>
         ) : (
           <ChipModalField type='custom' title='Members' submitOnEnter={false}>
             <div className='flex flex-col gap-3'>
@@ -163,7 +163,7 @@ export function AddMembersModal({
                 ref={setScrollElement}
                 role='region'
                 aria-label='Members'
-                className={cn('scrollbar-none max-h-[280px] overflow-y-auto', scrollFadeClass)}
+                className={cn('max-h-[280px] scrollbar-none overflow-y-auto', scrollFadeClass)}
                 {...scrollFadeAttributes(scrollEdges)}
               >
                 {rosterFailed ? (
@@ -202,11 +202,11 @@ export function AddMembersModal({
                             <div className='min-w-0 flex-1'>
                               <OverflowText
                                 label={name}
-                                className='block text-[var(--text-body)] text-sm'
+                                className='block text-sm text-[var(--text-body)]'
                               />
                               <OverflowText
                                 label={member.user.email}
-                                className='block text-[var(--text-muted)] text-caption'
+                                className='block text-caption text-[var(--text-muted)]'
                               />
                             </div>
                           </label>

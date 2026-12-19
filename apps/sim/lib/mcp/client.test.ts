@@ -40,7 +40,7 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
 vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
   StreamableHTTPClientTransport: vi.fn().mockImplementation(
     class {
-      onclose: null = null
+      onclose = null
       sessionId = 'test-session'
     }
   ),

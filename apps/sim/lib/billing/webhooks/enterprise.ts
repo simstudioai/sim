@@ -20,11 +20,11 @@ import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
 import { deriveEnterpriseCreditLimits } from '@/lib/billing/enterprise-credit-limits'
 import {
-  type EnterpriseProvisionPayload,
   enterpriseMetadataDeliveryIsVerified,
   enterpriseMetadataIntentMatchesStripeSubscription,
   enterpriseMetadataSyncPayloadSchema,
   enterpriseOperationMatchesStripeSubscription,
+  type EnterpriseProvisionPayload,
   parseEnterpriseProvisionPayload,
 } from '@/lib/billing/enterprise-outbox'
 import {
@@ -277,18 +277,18 @@ async function reconcileManualEnterpriseSubscription(
         : []
       const validCorrelation = Boolean(
         operationRow?.eventType === ENTERPRISE_PROVISION_EVENT_TYPE &&
-          operationPayload &&
-          operationPayload.request.organizationId === referenceId &&
-          operationOwner?.stripeCustomerId === stripeCustomerId &&
-          (!operationPayload.stripeProgress.subscriptionId ||
-            operationPayload.stripeProgress.subscriptionId === stripeSubscription.id) &&
-          (!operationPayload.applicationResult ||
-            operationPayload.applicationResult.subscriptionId === stripeSubscription.id) &&
-          enterpriseOperationMatchesStripeSubscription(
-            operationPayload,
-            stripeSubscription,
-            referenceId
-          )
+        operationPayload &&
+        operationPayload.request.organizationId === referenceId &&
+        operationOwner?.stripeCustomerId === stripeCustomerId &&
+        (!operationPayload.stripeProgress.subscriptionId ||
+          operationPayload.stripeProgress.subscriptionId === stripeSubscription.id) &&
+        (!operationPayload.applicationResult ||
+          operationPayload.applicationResult.subscriptionId === stripeSubscription.id) &&
+        enterpriseOperationMatchesStripeSubscription(
+          operationPayload,
+          stripeSubscription,
+          referenceId
+        )
       )
       if (validCorrelation && operationPayload) {
         correlatedOperation = operationPayload
@@ -435,15 +435,15 @@ async function reconcileManualEnterpriseSubscription(
       )
       const validConfiguration = Boolean(
         existing &&
-          configurationRow?.eventType === ENTERPRISE_METADATA_SYNC_EVENT_TYPE &&
-          configurationPayload.success &&
-          configurationPayload.data.subscriptionId === existing.id &&
-          enterpriseMetadataDeliveryIsVerified(configurationPayload.data) &&
-          enterpriseMetadataIntentMatchesStripeSubscription(
-            configurationPayload.data,
-            configOperationId,
-            stripeSubscription
-          )
+        configurationRow?.eventType === ENTERPRISE_METADATA_SYNC_EVENT_TYPE &&
+        configurationPayload.success &&
+        configurationPayload.data.subscriptionId === existing.id &&
+        enterpriseMetadataDeliveryIsVerified(configurationPayload.data) &&
+        enterpriseMetadataIntentMatchesStripeSubscription(
+          configurationPayload.data,
+          configOperationId,
+          stripeSubscription
+        )
       )
       if (!validConfiguration) {
         throw new Error(

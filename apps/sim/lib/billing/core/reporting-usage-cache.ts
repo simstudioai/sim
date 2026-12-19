@@ -9,8 +9,8 @@ import { LRUCache } from 'lru-cache'
 import { USAGE_LEDGER_STATEMENT_TIMEOUT_MS } from '@/lib/billing/constants'
 import {
   LONGEST_PREFIX_RETAIN_MS,
-  PREFIX_CUTOFF_LAG_MS,
   payerPrefixEpochKey,
+  PREFIX_CUTOFF_LAG_MS,
   readyRedisClient,
   SHARED_KEY_VERSION,
   SHARED_PREFIX_EPOCH_KEY,

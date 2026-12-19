@@ -9,11 +9,12 @@
  * `@typescript/native` alias has. Nothing imports that alias, so deleting it looks free and
  * silently costs every `tsc` in the repo ~10x.
  *
- * Every workspace's `type-check` is a bare `tsc --noEmit`, which resolves through the nearest
- * `node_modules/.bin` walking up from that package. They all reach the root bin today, but a
- * workspace that installs anything shipping its own `tsc` would get a local one that shadows it —
- * invisible to a root-only assertion, and slow in exactly the same silent way. So each workspace
- * is resolved the way its own script would.
+ * Type-checking runs `bun check`, but a bare `tsc` still emits the sim-cli declarations and runs in
+ * `check:desktop-bridge-contract` and the sim-cli and workflow-sdk type-check tests. It resolves
+ * through the nearest `node_modules/.bin` walking up from a package, so a workspace that installs
+ * anything shipping its own `tsc` would get a local one that shadows the root bin — invisible to a
+ * root-only assertion, and slow in exactly the same silent way. So each workspace is resolved the
+ * way its own script would.
  *
  * @see https://github.com/microsoft/typescript-go/issues/4567
  */

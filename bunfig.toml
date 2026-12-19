@@ -23,3 +23,251 @@ minimumReleaseAgeExcludes = [
 
 [run]
 env = { NEXT_PUBLIC_APP_URL = "http://localhost:3000" }
+
+[fmt]
+printWidth = 100
+semi = false
+singleQuote = true
+jsxSingleQuote = true
+trailingComma = "es5"
+# Reformatting a tagged template (css``, html``) changes its string value.
+embeddedLanguageFormatting = "off"
+ignorePatterns = [
+  "apps/sim/tools/generated/**",
+  "apps/sim/blocks/generated/**",
+  "apps/sim/lib/mothership/generated/**",
+  "apps/sim/blocks/sdk-names.generated.ts",
+  "packages/desktop-bridge/src/computer-use.generated.ts",
+  "packages/workflow-sdk/src/codegen/*.generated.ts",
+  "packages/workflow-sdk/cookbook/workspace/tools/*.js",
+  "**/venv/**",
+  "**/.venv/**",
+  "apps/*/uploads/**",
+  "apps/sim/lib/execution/sandbox/bundles/*.cjs",
+  "**/test-results/**",
+  "**/playwright-report/**",
+  "apps/*/build/**",
+  "packages/*/build/**",
+  # Machine-written JSON too large to diff by hand.
+  "packages/db/migrations/meta/*_snapshot.json",
+  "apps/docs/openapi-v2-*.json",
+  "apps/docs/scripts/fixtures/content-baseline.json",
+  "packages/deployment-config/src/integrations.json",
+  "packages/workflow-sdk/test/fixtures/catalog.json",
+  # Only code, JSON and CSS are formatted.
+  "**/*.md", "**/*.mdx", "**/*.yml", "**/*.yaml", "**/*.html", "**/*.toml",
+  # Route folders named like files hold code that is formatted.
+  "!apps/sim/app/api/desktop/update/latest.yml/",
+  "!apps/sim/app/api/desktop/update/latest-mac.yml/",
+  "!apps/docs/app/llms.mdx/",
+]
+
+[fmt.sortImports]
+newlinesBetween = false
+groups = [ ["builtin", "react"], "external", "components", "lib", "app", "internal", ["parent", "sibling", "index"] ]
+customGroups = [
+  { groupName = "react", elementNamePattern = ["react", "react/**"] },
+  { groupName = "components", elementNamePattern = ["@/components/**"] },
+  { groupName = "lib", elementNamePattern = ["@/lib/**"] },
+  { groupName = "app", elementNamePattern = ["@/app/**"] },
+]
+
+[fmt.sortTailwindcss]
+stylesheet = "./apps/sim/app/_styles/globals.css"
+
+[[fmt.overrides]]
+files = ["apps/docs/**"]
+options = { sortTailwindcss = { stylesheet = "./apps/docs/app/global.css" } }
+
+[[fmt.overrides]]
+files = ["*.css"]
+options = { singleQuote = false }
+
+[[fmt.overrides]]
+files = ["*.jsonc"]
+options = { trailingComma = "none" }
+
+[lint]
+# oxlint semantics and report format; without an oxlint dependency bun lint would use ESLint's.
+flavor = "oxlint"
+plugins = ["react", "react-hooks", "jsx-a11y", "nextjs", "vitest", "jest"]
+ignorePatterns = ["**/.next/", "/out/", "packages/*/out/", "apps/*/build/", "packages/*/build/", "**/.bun/", "**/.cache/", "**/coverage/", "apps/sim/tools/generated/", "apps/sim/blocks/generated/", "apps/sim/lib/mothership/generated/", "apps/sim/blocks/sdk-names.generated.ts", "packages/desktop-bridge/src/computer-use.generated.ts", "packages/workflow-sdk/src/codegen/*.generated.ts", "packages/workflow-sdk/cookbook/workspace/tools/*.js", "**/venv/", "**/.venv/", "apps/*/uploads/", "apps/sim/lib/execution/sandbox/bundles/*.cjs", "**/test-results/", "**/playwright-report/"]
+
+# Only the rules listed in [lint.rules] run.
+[lint.categories]
+correctness = "off"
+suspicious = "off"
+pedantic = "off"
+perf = "off"
+style = "off"
+restriction = "off"
+nursery = "off"
+
+[lint.rules]
+"no-regex-spaces" = "error"
+"prefer-rest-params" = "error"
+"@typescript-eslint/no-unsafe-function-type" = "error"
+"@typescript-eslint/no-wrapper-object-types" = "error"
+"no-sequences" = "error"
+"no-extra-boolean-cast" = "error"
+"no-useless-catch" = "error"
+"@typescript-eslint/no-useless-constructor" = "error"
+"@typescript-eslint/no-useless-empty-export" = "error"
+"no-useless-escape" = "error"
+"no-extra-label" = "error"
+"no-lone-blocks" = "error"
+"no-useless-rename" = "error"
+"unicorn/no-useless-switch-case" = "error"
+"no-unneeded-ternary" = "error"
+"@typescript-eslint/no-this-alias" = "error"
+"@typescript-eslint/no-unnecessary-type-constraint" = "error"
+"no-undef-init" = "error"
+"prefer-arrow-callback" = ["error", { allowNamedFunctions = true }]
+"unicorn/prefer-date-now" = "error"
+"unicorn/prefer-array-flat-map" = "error"
+"dot-notation" = "error"
+"no-useless-computed-key" = "error"
+"prefer-numeric-literals" = "error"
+"prefer-regex-literals" = "error"
+"react/no-children-prop" = "error"
+"no-const-assign" = "error"
+"no-constant-condition" = "error"
+"oxc/bad-min-max-func" = "error"
+"no-constructor-return" = "error"
+"no-empty-character-class" = "error"
+"no-empty-pattern" = "error"
+"no-obj-calls" = "error"
+"no-inner-declarations" = ["error", "functions", { blockScopedFunctions = "allow" }]
+"no-new-native-nonconstructor" = "error"
+"constructor-super" = "error"
+"no-nonoctal-decimal-escape" = "error"
+"no-loss-of-precision" = "error"
+"no-self-assign" = "error"
+"no-setter-return" = "error"
+"no-case-declarations" = "error"
+"no-unreachable" = "error"
+"no-this-before-super" = "error"
+"no-unsafe-finally" = "error"
+"no-unsafe-optional-chaining" = "error"
+"no-unused-vars" = ["error", { vars = "all", args = "all", caughtErrors = "all", ignoreRestSiblings = true, argsIgnorePattern = "^_", varsIgnorePattern = "^_", caughtErrorsIgnorePattern = "^_", destructuredArrayIgnorePattern = "^_" }]
+"no-unused-labels" = "error"
+"no-unused-private-class-members" = "error"
+"react/void-dom-elements-no-children" = "error"
+"use-isnan" = "error"
+"for-direction" = "error"
+"valid-typeof" = "error"
+"require-yield" = "error"
+"oxc/no-accumulating-spread" = "error"
+"no-restricted-syntax" = ["error", { selector = "UnaryExpression[operator='delete'] > MemberExpression[computed=false]:not([object.property.name='dataset'])", message = "Avoid the delete operator which can impact performance." }, { selector = "UnaryExpression[operator='delete'] > MemberExpression[computed=true][property.type='Literal']", message = "Avoid the delete operator which can impact performance." }]
+"react/jsx-no-target-blank" = "error"
+"react/no-danger-with-children" = "error"
+"no-eval" = "error"
+"@typescript-eslint/no-inferrable-types" = "error"
+"no-restricted-imports" = ["error", { paths = [ { name = "nanoid", message = "Use generateId() or generateShortId() from @sim/utils/id instead" }, { name = "uuid", message = "Use generateId() from @sim/utils/id instead" } ] }]
+"no-else-return" = ["error", { allowElseIf = false }]
+"@typescript-eslint/no-array-constructor" = "error"
+"@typescript-eslint/prefer-as-const" = "error"
+"prefer-const" = ["error", { destructuring = "all" }]
+"@typescript-eslint/default-param-last" = "error"
+"@typescript-eslint/prefer-enum-initializers" = "error"
+"prefer-exponentiation-operator" = "error"
+"@typescript-eslint/consistent-type-imports" = ["error", { prefer = "type-imports", fixStyle = "separate-type-imports", disallowTypeAnnotations = false }]
+"@typescript-eslint/prefer-literal-enum-member" = "error"
+"unicorn/prefer-number-properties" = ["error", { checkInfinity = true, checkNaN = true }]
+"react/self-closing-comp" = "error"
+"@typescript-eslint/prefer-function-type" = "error"
+"one-var" = ["error", "never"]
+"prefer-template" = "error"
+"oxc/approx-constant" = "error"
+"no-async-promise-executor" = "error"
+"no-ex-assign" = "error"
+"no-class-assign" = "error"
+"react/jsx-no-comment-textnodes" = "error"
+"no-compare-neg-zero" = "error"
+"no-labels" = ["error", { allowLoop = true, allowSwitch = false }]
+"no-console" = "error"
+"oxc/no-const-enum" = "error"
+"no-debugger" = "error"
+"eqeqeq" = ["error", "always", { null = "ignore" }]
+"no-duplicate-case" = "error"
+"no-dupe-class-members" = "error"
+"no-dupe-else-if" = "error"
+"react/jsx-no-duplicate-props" = "error"
+"no-dupe-keys" = "error"
+"no-dupe-args" = "error"
+"@typescript-eslint/no-empty-interface" = ["error", { allowSingleExtends = true }]
+"@typescript-eslint/no-extra-non-null-assertion" = "error"
+"no-fallthrough" = "error"
+"no-func-assign" = "error"
+"no-global-assign" = "error"
+"no-import-assign" = "error"
+"no-irregular-whitespace" = ["error", { skipComments = true }]
+"no-label-var" = "error"
+"no-misleading-character-class" = "error"
+"@typescript-eslint/no-misused-new" = "error"
+"oxc/misrefactored-assign-op" = "error"
+"no-octal-escape" = "error"
+"no-prototype-builtins" = "error"
+"prefer-object-has-own" = "error"
+"no-self-compare" = "error"
+"no-shadow-restricted-names" = "error"
+"no-sparse-arrays" = "error"
+"no-template-curly-in-string" = "warn"
+"@typescript-eslint/no-unsafe-declaration-merging" = "error"
+"no-unsafe-negation" = "error"
+"no-with" = "error"
+"@typescript-eslint/adjacent-overload-signatures" = "error"
+"default-case-last" = "error"
+"getter-return" = "error"
+"@next/next/google-font-display" = "error"
+"unicorn/no-instanceof-array" = "error"
+"@typescript-eslint/prefer-namespace-keyword" = "error"
+"jsx-a11y/no-access-key" = "error"
+"jsx-a11y/no-aria-hidden-on-focusable" = "error"
+"jsx-a11y/aria-unsupported-elements" = "error"
+"jsx-a11y/no-autofocus" = ["error", { ignoreNonDOM = true }]
+"jsx-a11y/no-distracting-elements" = "error"
+"jsx-a11y/scope" = "error"
+"jsx-a11y/no-interactive-element-to-noninteractive-role" = "error"
+"jsx-a11y/label-has-associated-control" = "error"
+"jsx-a11y/no-noninteractive-element-to-interactive-role" = "error"
+"jsx-a11y/no-noninteractive-tabindex" = "error"
+"jsx-a11y/tabindex-no-positive" = "error"
+"jsx-a11y/no-redundant-roles" = "error"
+"jsx-a11y/anchor-has-content" = "error"
+"jsx-a11y/aria-activedescendant-has-tabindex" = "error"
+"jsx-a11y/heading-has-content" = "error"
+"jsx-a11y/html-has-lang" = "error"
+"jsx-a11y/iframe-has-title" = "error"
+"jsx-a11y/mouse-events-have-key-events" = "error"
+"jsx-a11y/media-has-caption" = "error"
+"jsx-a11y/anchor-is-valid" = "error"
+"jsx-a11y/aria-props" = "error"
+"jsx-a11y/aria-role" = "error"
+"jsx-a11y/aria-proptypes" = "error"
+"jsx-a11y/autocomplete-valid" = "error"
+"jsx-a11y/lang" = "error"
+
+"@next/next/no-document-import-in-page" = "error"
+"@next/next/no-head-element" = "error"
+"@next/next/no-head-import-in-document" = "error"
+"vitest/no-duplicate-hooks" = "error"
+"vitest/no-focused-tests" = "error"
+"jest/no-export" = "error"
+"react/no-render-return-value" = "error"
+"react/jsx-key" = "error"
+"react-hooks/rules-of-hooks" = "error"
+
+[[lint.overrides]]
+files = ["**/scripts/**", "**/*.test.ts", "**/*.test.tsx", "**/*.integration.ts", "**/*.spec.ts", "apps/desktop/e2e/**", "apps/sim/vitest.setup.ts", "packages/sim-cli/**", "packages/sim-setup/**", "packages/db/script-migrations/**", "packages/logger/src/**"]
+rules = { "no-console" = "off" }
+
+# Its empty interfaces are the merge targets generated declarations augment.
+[[lint.overrides]]
+files = ["packages/workflow-sdk/src/core.d.ts"]
+rules = { "@typescript-eslint/no-empty-interface" = "off" }
+
+# renderHook callbacks and Playwright fixtures (`use`) are not React components.
+[[lint.overrides]]
+files = ["**/*.test.ts", "**/*.test.tsx", "**/*.integration.ts", "**/*.spec.ts", "apps/desktop/e2e/**"]
+rules = { "react-hooks/rules-of-hooks" = "off" }

@@ -1,7 +1,7 @@
 import {
   type Principal,
-  type ResourceDelegatedPrincipal,
   requirePrincipalSubjectUserId,
+  type ResourceDelegatedPrincipal,
   type SessionPrincipal,
 } from '@sim/auth/principal'
 import { member, permissionGroup, permissions, project, workspace } from '@sim/db/schema'

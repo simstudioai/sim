@@ -4,7 +4,7 @@ import { openSealedJsonValue } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
-import { type AnyColumn, and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, type AnyColumn, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getTableById } from '@/lib/table/service'
 import { getDynamicHandleSubblockId } from '@/lib/workflows/dynamic-handle-topology'
 import {

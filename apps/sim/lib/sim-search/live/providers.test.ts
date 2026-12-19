@@ -496,7 +496,9 @@ describe('Slack RTS pages', () => {
   it('reads at most three pages', async () => {
     const api = client()
     api.json.mockImplementation(async (_path, options) => {
-      const cursor = (options?.body as { cursor?: string }).cursor
+      const body = options?.body as { cursor?: string } | undefined
+      if (!body) throw new Error('Slack request sent without a body')
+      const cursor = body.cursor
       const index = cursor ? Number(cursor) : 0
       return slackPage(index * 20 + 1, 1, String(index + 1))
     })

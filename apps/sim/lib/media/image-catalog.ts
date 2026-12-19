@@ -103,85 +103,81 @@ function withReferenceImages(model: ImageModel, maxImages: number): ImageModel {
  * holds the request a model makes once reference images are attached.
  */
 export const imageModels: readonly ImageModel[] = [
-  ...openaiModels.map(
-    ([id, label]): ImageModel =>
-      withReferenceImages(
-        {
-          provider: 'openai',
-          id,
-          label,
-          options: {
-            size: {
-              field: 'size',
-              values: id.startsWith('gpt-image-2') ? [...sizes, '2560x1440', '3840x2160'] : sizes,
-            },
-            quality: {
-              field: 'quality',
-              values: [
-                'auto',
-                'low',
-                'medium',
-                'high',
-                ...(/^gpt-image-2\.[56]/.test(id) ? ['xhigh', 'max'] : []),
-              ],
-            },
-            background: { field: 'background', values: ['auto', 'transparent', 'opaque'] },
-            outputFormat: { field: 'output_format', values: formats },
-            moderation: { field: 'moderation', values: ['auto', 'low'] },
+  ...openaiModels.map(([id, label]): ImageModel =>
+    withReferenceImages(
+      {
+        provider: 'openai',
+        id,
+        label,
+        options: {
+          size: {
+            field: 'size',
+            values: id.startsWith('gpt-image-2') ? [...sizes, '2560x1440', '3840x2160'] : sizes,
           },
-          requestDefaults: { n: 1, size: 'auto' },
-        },
-        MAX_REFERENCE_IMAGES
-      )
-  ),
-  ...geminiModels.map(
-    ([id, label]): ImageModel =>
-      withReferenceImages(
-        {
-          provider: 'gemini',
-          id,
-          label,
-          aliases: ['gemini-3-pro-image', 'gemini-3.1-flash-image'].includes(id)
-            ? [`${id}-preview`]
-            : [],
-          options: {
-            aspectRatio: {
-              field: 'aspectRatio',
-              values:
-                id === 'gemini-nano-banana-3' ||
-                id === 'gemini-nano-banana-2.1' ||
-                id === 'gemini-3.1-flash-image'
-                  ? extremeRatios
-                  : ratios,
-            },
-            ...(!['gemini-2.5-flash-image', 'gemini-3.1-flash-lite-image'].includes(id) && {
-              resolution: {
-                field: 'imageSize',
-                values: [...(id === 'gemini-3.1-flash-image' ? ['512'] : []), '1K', '2K', '4K'],
-              },
-            }),
+          quality: {
+            field: 'quality',
+            values: [
+              'auto',
+              'low',
+              'medium',
+              'high',
+              ...(/^gpt-image-2\.[56]/.test(id) ? ['xhigh', 'max'] : []),
+            ],
           },
+          background: { field: 'background', values: ['auto', 'transparent', 'opaque'] },
+          outputFormat: { field: 'output_format', values: formats },
+          moderation: { field: 'moderation', values: ['auto', 'low'] },
         },
-        GEMINI_FULL_REFERENCE_MODELS.includes(id) ? 14 : 3
-      )
-  ),
-  ...soulModels.map(
-    ([id, label]): ImageModel => ({
-      provider: 'higgsfield',
-      id,
-      label,
-      endpoint: id,
-      options: {
-        aspectRatio: {
-          field: 'aspect_ratio',
-          values: ['9:16', '16:9', '4:3', '3:4', '1:1', '2:3', '3:2'],
-        },
-        resolution: { field: 'resolution', values: ['720p', '1080p'] },
+        requestDefaults: { n: 1, size: 'auto' },
       },
-      seed: true,
-      requestDefaults: { batch_size: 1 },
-    })
+      MAX_REFERENCE_IMAGES
+    )
   ),
+  ...geminiModels.map(([id, label]): ImageModel =>
+    withReferenceImages(
+      {
+        provider: 'gemini',
+        id,
+        label,
+        aliases: ['gemini-3-pro-image', 'gemini-3.1-flash-image'].includes(id)
+          ? [`${id}-preview`]
+          : [],
+        options: {
+          aspectRatio: {
+            field: 'aspectRatio',
+            values:
+              id === 'gemini-nano-banana-3' ||
+              id === 'gemini-nano-banana-2.1' ||
+              id === 'gemini-3.1-flash-image'
+                ? extremeRatios
+                : ratios,
+          },
+          ...(!['gemini-2.5-flash-image', 'gemini-3.1-flash-lite-image'].includes(id) && {
+            resolution: {
+              field: 'imageSize',
+              values: [...(id === 'gemini-3.1-flash-image' ? ['512'] : []), '1K', '2K', '4K'],
+            },
+          }),
+        },
+      },
+      GEMINI_FULL_REFERENCE_MODELS.includes(id) ? 14 : 3
+    )
+  ),
+  ...soulModels.map(([id, label]): ImageModel => ({
+    provider: 'higgsfield',
+    id,
+    label,
+    endpoint: id,
+    options: {
+      aspectRatio: {
+        field: 'aspect_ratio',
+        values: ['9:16', '16:9', '4:3', '3:4', '1:1', '2:3', '3:2'],
+      },
+      resolution: { field: 'resolution', values: ['720p', '1080p'] },
+    },
+    seed: true,
+    requestDefaults: { batch_size: 1 },
+  })),
   {
     provider: 'higgsfield',
     id: 'z-image/turbo',
@@ -197,15 +193,13 @@ export const imageModels: readonly ImageModel[] = [
     seed: true,
     maxPromptLength: 800,
   },
-  ...Object.entries(falModels).map(
-    ([endpoint, spec]): ImageModel => ({
-      ...spec,
-      provider: 'falai',
-      endpoint,
-      id: 'legacyId' in spec ? spec.legacyId : endpoint,
-      aliases: 'legacyId' in spec ? [endpoint] : [],
-    })
-  ),
+  ...Object.entries(falModels).map(([endpoint, spec]): ImageModel => ({
+    ...spec,
+    provider: 'falai',
+    endpoint,
+    id: 'legacyId' in spec ? spec.legacyId : endpoint,
+    aliases: 'legacyId' in spec ? [endpoint] : [],
+  })),
 ]
 
 const byId = new Map(imageModels.map((model) => [`${model.provider}:${model.id}`, model]))

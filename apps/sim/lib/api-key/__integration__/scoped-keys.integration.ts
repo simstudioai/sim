@@ -60,7 +60,6 @@ vi.mock('@/lib/knowledge/application/organization-tools', async (importOriginal)
 /** The model worker is the one part of an answer no test can run. */
 vi.mock('@/lib/mothership/request/lifecycle/headless', () => mothershipHeadlessLifecycleMock)
 
-import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import {
   asciiJson,
   call,
@@ -72,6 +71,7 @@ import {
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { GENERAL_API_SCOPE_REQUIRED } from '@/lib/api-key/policy-messages'
 import { DELEGATION_KEY_NAME_PREFIX } from '@/lib/api-key/reserved-names'
+import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
 import { readKnowledgeDocument } from '@/lib/knowledge/application/documents'
@@ -96,13 +96,13 @@ import {
 import { GET as resumeRunDetail } from '@/app/api/resume/[workflowId]/[executionId]/route'
 import { DELETE as deletePersonalKey } from '@/app/api/users/me/api-keys/[id]/route'
 import {
-  POST as createPersonalKey,
   GET as listPersonalKeys,
+  POST as createPersonalKey,
 } from '@/app/api/users/me/api-keys/route'
 import { GET as usageLimits } from '@/app/api/users/me/usage-limits/route'
 import { GET as v1ListAuditLogs } from '@/app/api/v1/audit-logs/route'
 import { POST as v1KnowledgeSearch } from '@/app/api/v1/knowledge/search/route'
-import { POST as v1CreateTable, GET as v1ListTables } from '@/app/api/v1/tables/route'
+import { GET as v1ListTables, POST as v1CreateTable } from '@/app/api/v1/tables/route'
 import { POST as v2Chat } from '@/app/api/v2/chat/route'
 import { GET as v2DownloadFile } from '@/app/api/v2/files/[fileId]/route'
 import { GET as v2ReadDocument } from '@/app/api/v2/knowledge/[knowledgeBaseId]/documents/[documentId]/route'
@@ -110,7 +110,7 @@ import { POST as v2KnowledgeSearch } from '@/app/api/v2/knowledge/search/route'
 import { GET as v2Meta } from '@/app/api/v2/meta/route'
 import { GET as v2RetiredWorkspaceReport } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'
 import { POST as v2Search } from '@/app/api/v2/organizations/[organizationId]/search/route'
-import { POST as v2CreateTable, GET as v2ListTables } from '@/app/api/v2/tables/route'
+import { GET as v2ListTables, POST as v2CreateTable } from '@/app/api/v2/tables/route'
 import { POST as v2Execute } from '@/app/api/v2/workflows/[workflowId]/execute/route'
 import { POST as v2ResumeRun } from '@/app/api/v2/workflows/[workflowId]/runs/[runId]/resume/route'
 import { POST as v2StageBlobs } from '@/app/api/v2/workspaces/[workspaceId]/source/blobs/route'

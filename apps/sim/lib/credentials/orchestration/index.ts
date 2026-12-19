@@ -190,11 +190,7 @@ function deriveStoredDisplayName(blob: Record<string, unknown> | null): string |
 }
 
 export type CredentialOrchestrationErrorCode =
-  | 'not_found'
-  | 'forbidden'
-  | 'validation'
-  | 'conflict'
-  | 'internal'
+  'not_found' | 'forbidden' | 'validation' | 'conflict' | 'internal'
 
 interface CredentialActorParams {
   credentialId: string

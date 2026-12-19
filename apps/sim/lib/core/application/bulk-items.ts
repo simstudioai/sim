@@ -11,9 +11,7 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
  * failure, not a per-item verdict.
  */
 export type BulkItemDisposition =
-  | { kind: 'notFound' }
-  | { kind: 'failed'; reason: string }
-  | { kind: 'terminal'; error: unknown }
+  { kind: 'notFound' } | { kind: 'failed'; reason: string } | { kind: 'terminal'; error: unknown }
 
 /**
  * A domain's chance to rule on an error the shared classification cannot see.

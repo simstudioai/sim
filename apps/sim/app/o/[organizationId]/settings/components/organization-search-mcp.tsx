@@ -19,7 +19,7 @@ export function OrganizationSearchMcp() {
           />
         </div>
       ) : (
-        <p className='text-[var(--text-muted)] text-sm'>
+        <p className='text-sm text-[var(--text-muted)]'>
           Search MCP is turned off for your organization. Contact an organization admin to turn it
           on.
         </p>

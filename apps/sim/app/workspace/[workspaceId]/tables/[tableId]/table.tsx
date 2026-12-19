@@ -26,8 +26,8 @@ import { getColumnId } from '@/lib/table/column-keys'
 import { withCellValueFilter } from '@/lib/table/query-builder/cell-filter'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
 import {
-  FOLDERED_RESOURCE_HEADERS,
   folderBreadcrumbItems,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'

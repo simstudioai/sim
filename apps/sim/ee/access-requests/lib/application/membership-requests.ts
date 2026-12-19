@@ -2,8 +2,8 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { foldedEmail, member, permissions, user } from '@sim/db/schema'
 import {
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { normalizeEmail } from '@sim/utils/string'

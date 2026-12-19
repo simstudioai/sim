@@ -8,8 +8,8 @@ import { isPlainRecord, omit } from '@sim/utils/object'
 import { workspaceSearchFiltersSchema } from '@/lib/api/contracts/knowledge/search'
 import { getBenchmarkMothershipUrl } from '@/lib/benchmarks/config'
 import {
-  type AttributedBillingRequestEnvelope,
   assertBillingAttributionSnapshot,
+  type AttributedBillingRequestEnvelope,
   type BillingAttributionSnapshot,
   checkAttributedUsageLimits,
   createAttributedBillingRequestEnvelope,
@@ -1470,9 +1470,8 @@ async function stopWorkerRunAfterUsageRefusal(
   execContext: Pick<ExecutionContext, 'userId' | 'chatId'>
 ): Promise<void> {
   try {
-    const { requestExplicitStreamAbort } = await import(
-      '@/lib/mothership/request/session/explicit-abort'
-    )
+    const { requestExplicitStreamAbort } =
+      await import('@/lib/mothership/request/session/explicit-abort')
     await requestExplicitStreamAbort({
       streamId,
       userId: execContext.userId,

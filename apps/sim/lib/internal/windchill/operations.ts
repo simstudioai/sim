@@ -14,17 +14,17 @@ import {
   downloadWindchillContent,
   resolveWindchillContentUrl,
   uploadWindchillContent,
-  type WindchillUploadFile,
   windchillDocumentUrl,
   windchillMutationRequest,
+  type WindchillUploadFile,
 } from '@/lib/internal/windchill/client'
 import { WindchillOperationError } from '@/lib/internal/windchill/errors'
 import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { sanitizeFileName } from '@/executor/constants'

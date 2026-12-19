@@ -231,12 +231,12 @@ export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
               }}
               rel='noopener noreferrer'
               title={rawHref}
-              className='max-w-[260px] truncate px-2 text-[var(--text-body)] text-small hover:underline'
+              className='max-w-[260px] truncate px-2 text-small text-[var(--text-body)] hover:underline'
             >
               {rawHref}
             </a>
           ) : (
-            <span className='max-w-[260px] truncate px-2 text-[var(--text-muted)] text-small'>
+            <span className='max-w-[260px] truncate px-2 text-small text-[var(--text-muted)]'>
               {rawHref}
             </span>
           )}

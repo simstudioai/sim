@@ -406,9 +406,11 @@ async function executeInvitationBatch(
     if (!invitee?.organizationRole)
       return [{ kind: 'refuse', error: notInOrganizationRefusal(normalizedEmail) }, ...invited]
     return [
-      ...approvalWorkspaces.map(
-        (workspace): InvitationRoute => ({ kind: 'request', workspace, inviteeId: invitee.id })
-      ),
+      ...approvalWorkspaces.map((workspace): InvitationRoute => ({
+        kind: 'request',
+        workspace,
+        inviteeId: invitee.id,
+      })),
       ...invited,
     ]
   }

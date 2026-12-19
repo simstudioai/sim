@@ -13,14 +13,14 @@ import { parseRequest } from '@/lib/api/server'
 import {
   admitV2Request,
   V2_PARSE_DEFAULTS,
-  V2RouteInfrastructureError,
   v2ApiKeyAuth,
   v2RateLimits,
+  V2RouteInfrastructureError,
 } from '@/lib/api/server/routes'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import {
-  ForbiddenOperationError,
   forbiddenErrorDetails,
+  ForbiddenOperationError,
   PersonalApiKeysDisabledError,
   requireUserCredentialCapabilities,
   type WorkspaceAuthorizationContext,

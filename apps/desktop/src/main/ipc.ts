@@ -120,8 +120,8 @@ import type { Meetings } from '@/main/meetings/feature'
 import { openCallAudioSettings, openMicrophoneSettings } from '@/main/meetings/privacy-settings'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
-import type { TerminalRegistry } from '@/main/terminal/registry'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
+import type { TerminalRegistry } from '@/main/terminal/registry'
 import {
   MAX_CREDENTIAL_ORIGIN_LENGTH,
   MAX_LOGIN_NAME_LENGTH,

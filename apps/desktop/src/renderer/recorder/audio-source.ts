@@ -21,9 +21,9 @@ interface AudioSourceEvents {
 }
 
 /** Chromium's reader of a track's raw frames, which TypeScript's DOM types lack. */
-declare const MediaStreamTrackProcessor: new (init: {
-  track: MediaStreamTrack
-}) => { readable: ReadableStream<{ close(): void }> }
+declare const MediaStreamTrackProcessor: new (init: { track: MediaStreamTrack }) => {
+  readable: ReadableStream<{ close(): void }>
+}
 
 /** The sound of everyone else in the call: whatever this Mac plays, with no picture. */
 function openCallAudio(): Promise<MediaStream> {

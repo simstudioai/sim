@@ -113,7 +113,7 @@ async function hearMe(chosen: string | null, device?: Device): Promise<void> {
 
 /** Does as the main process does: opens a lost track again when it is asked to. */
 async function followRetries(ms: number, how: 'grant' | 'refuse'): Promise<void> {
-  for (const until = performance.now() + ms; performance.now() < until; ) {
+  for (const until = performance.now() + ms; performance.now() < until;) {
     for (const event of events.slice(handled)) {
       if (event.type === 'lost') retriesAt.push(performance.now() + event.retryInMs)
     }

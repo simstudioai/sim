@@ -12,8 +12,8 @@ import {
   organization,
   user,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'

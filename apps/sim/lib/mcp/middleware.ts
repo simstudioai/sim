@@ -1,12 +1,12 @@
 import { createLogger } from '@sim/logger'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { toError } from '@sim/utils/errors'
 import type { NextRequest, NextResponse } from 'next/server'
 import {
+  type AuthResult as HybridAuthResult,
   type AuthTypeValue,
   capabilityGovernedAuthUserId,
   checkSessionOrInternalAuth,
-  type AuthResult as HybridAuthResult,
 } from '@/lib/auth/hybrid'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { generateRequestId } from '@/lib/core/utils/request'

@@ -21,6 +21,7 @@ import {
   createTrustedCopilotPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { createWorkspaceChat } from '@/lib/mothership/chat/application/create-workspace-chat'
 import { forkChat } from '@/lib/mothership/chat/application/fork'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
@@ -29,7 +30,6 @@ import {
   createOrganizationChat,
   createOrganizationChatRecord,
 } from '@/lib/mothership/chat/organization-chats'
-import { chatPubSub } from '@/lib/mothership/chat-status'
 import {
   MEMORY_SCOPE_AUDIENCE,
   readMemoryScope,

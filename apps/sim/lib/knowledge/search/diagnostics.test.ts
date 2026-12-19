@@ -13,8 +13,8 @@ import {
   documentKindLabel,
   measureSearchStage,
   recordSearchProviderResult,
-  withSearchDiagnosticScope,
   withSearchDiagnostics,
+  withSearchDiagnosticScope,
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'

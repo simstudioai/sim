@@ -10,7 +10,7 @@
 import { writeFileSync } from 'node:fs'
 import { db } from '@sim/db'
 import { account, user } from '@sim/db/schema'
-import { encrypt, type SecretDecryptionFailure, seal } from '@sim/security/encryption'
+import { encrypt, seal, type SecretDecryptionFailure } from '@sim/security/encryption'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { getAllLoggedCalls, getAllMockLoggers } from '@sim/testing/mocks/logger.mock'
 import { generateId } from '@sim/utils/id'

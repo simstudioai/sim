@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, organization, type WorkspaceMode, workspace } from '@sim/db/schema'
+import { member, organization, workspace, type WorkspaceMode } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
@@ -61,10 +61,10 @@ function subscriptionHoldsOrganizationWorkspaces(
 ): boolean {
   return Boolean(
     subscription &&
-      hasUsableSubscriptionStatus(subscription.status) &&
-      (memberWorkspace
-        ? isEnterprise(subscription.plan)
-        : isTeam(subscription.plan) || isEnterprise(subscription.plan))
+    hasUsableSubscriptionStatus(subscription.status) &&
+    (memberWorkspace
+      ? isEnterprise(subscription.plan)
+      : isTeam(subscription.plan) || isEnterprise(subscription.plan))
   )
 }
 

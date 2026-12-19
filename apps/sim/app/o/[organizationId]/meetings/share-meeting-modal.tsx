@@ -5,8 +5,8 @@ import {
   Avatar,
   Chip,
   ChipCombobox,
-  type ComboboxOption,
   chipContentIconClass,
+  type ComboboxOption,
   toast,
 } from '@sim/emcn'
 import { Link } from '@sim/emcn/icons'
@@ -79,7 +79,7 @@ function SharedPersonRow({
     >
       {emailFailed && (
         <div role='status' className='flex flex-wrap items-center gap-1 pl-6'>
-          <p className='mr-auto text-[var(--text-error)] text-caption'>
+          <p className='mr-auto text-caption text-[var(--text-error)]'>
             Shared, but the email didn't send
           </p>
           <div className='flex gap-1'>

@@ -8,15 +8,15 @@
  * way) agrees with both.
  */
 import {
-  type ChildResultFields,
-  type ChildResultNode,
   canonicalize,
   canonicalResultNode,
+  type ChildResultFields,
+  type ChildResultNode,
   compiledResultNode,
   folderCompileInput,
   parseWorkflowLock,
-  type ResourceKeyResolver,
   resolveChildResults,
+  type ResourceKeyResolver,
 } from '@sim/workflow-code'
 import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
 import type { BlockState } from '@sim/workflow-types/workflow'

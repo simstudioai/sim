@@ -30,7 +30,7 @@ import {
   readProjectedEnterpriseFeatures,
   readProjectedRegistrationMode,
 } from './deployment-projection'
-import { env, envBoolean, envNumber, getEnv } from './env'
+import { env, envBoolean, getEnv } from './env'
 
 /**
  * Is the application running in production mode
@@ -776,7 +776,7 @@ export function getAllowedMcpDomainsFromEnv(): string[] | null {
  *
  * `COST_MULTIPLIER` is declared as a number but arrives as a string from
  * `process.env` because `createEnv` skips validation, so it is normalized
- * through {@link envNumber}. Unset, empty, non-numeric, and negative values
+ * through `envNumber`. Unset, empty, non-numeric, and negative values
  * fall back to 1.
  */
 export function getCostMultiplier(): number {

@@ -49,9 +49,9 @@ import {
   capToToolDeadline,
   frameToolDeadlineAt,
   frameWorkflowWaitMs,
+  toDeadlineDate,
   TOOL_DEADLINE_BEFORE_START_MESSAGE,
   TOOL_DEADLINE_EXCEEDED_MESSAGE,
-  toDeadlineDate,
   toolDeadlinePassed,
   toolStartWindowClosed,
 } from '@/lib/mothership/request/tools/deadline'
@@ -78,8 +78,8 @@ import type {
 } from '@/lib/mothership/request/types'
 import { getToolEntry, isSimExecuted } from '@/lib/mothership/tool-executor'
 import { readCallActivity, readFrameActivity } from '@/lib/mothership/tools/activity'
-import { isToolHiddenInUi } from '@/lib/mothership/tools/client/hidden-tools'
 import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
+import { isToolHiddenInUi } from '@/lib/mothership/tools/client/hidden-tools'
 import {
   isBackgroundDesktopToolCall,
   isClaimedOnPickup,
@@ -320,8 +320,7 @@ export async function prePersistClientExecutableToolCall(
     execContext.organizationId &&
     isAssistantIntegrationTool(getToolMetadata(data.execName ?? data.toolName))
   let assistantAction:
-    | Awaited<ReturnType<typeof prepareOrganizationAssistantAction.execute>>
-    | undefined
+    Awaited<ReturnType<typeof prepareOrganizationAssistantAction.execute>> | undefined
   let assistantBinding: AssistantActionBinding | undefined
   let assistantRefusal: OrchestrationError | null = null
   if (assistantOperation) {

@@ -273,11 +273,11 @@ export function refineSearchWorkspaceInput(
 ) {
   const bounded = Boolean(
     input.startDate ||
-      input.endDate ||
-      input.modifiedAfter ||
-      input.modifiedBefore ||
-      input.sortBy === 'newest' ||
-      input.sortBy === 'oldest'
+    input.endDate ||
+    input.modifiedAfter ||
+    input.modifiedBefore ||
+    input.sortBy === 'newest' ||
+    input.sortBy === 'oldest'
   )
   if (
     !input.query &&

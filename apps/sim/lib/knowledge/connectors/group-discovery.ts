@@ -14,9 +14,9 @@ import { getKnowledgeConnector } from '@/lib/knowledge/orchestration/connectors'
 import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import type { GitLabGroupScope } from '@/connectors/gitlab/group'
 import {
+  discoveryKey,
   type DiscoveryReference,
   type DiscoveryState,
-  discoveryKey,
   readGroupListing,
 } from '@/connectors/gitlab/permission-config/discovery'
 import {

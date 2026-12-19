@@ -3,10 +3,10 @@
 import { useMemo, useState } from 'react'
 import {
   ChipCombobox,
+  cn,
   Combobox,
   type ComboboxOption,
   type ComboboxOptionGroup,
-  cn,
 } from '@sim/emcn'
 import { ArrowLeft, ChevronRight } from '@sim/emcn/icons'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'

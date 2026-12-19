@@ -5,8 +5,8 @@ import { compareStrings } from '@sim/utils/string'
 import {
   type BlockCatalog,
   canonicalize,
-  type SourceFingerprint,
   setOrDelete,
+  type SourceFingerprint,
 } from '@sim/workflow-code'
 import { BLOCK_LAYOUT_DATA_FIELDS, BLOCK_LAYOUT_FIELDS } from '@sim/workflow-code/layout'
 import {

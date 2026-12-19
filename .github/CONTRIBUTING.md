@@ -287,7 +287,7 @@ If you prefer not to use Docker. **All commands run from the repository root unl
 
    ```bash
    bun run type-check   # TypeScript across every workspace
-   bun run lint:check   # Biome lint across every workspace
+   bun run lint:check   # bun lint + bun fmt --check across the repo
    bun run test         # Setup CLI Bun tests, then Vitest across every workspace
    ```
 
@@ -590,7 +590,7 @@ This visibility system ensures clean user interfaces while maintaining full flex
 
 ### Guidelines & Best Practices
 
-- **Code Style:** Follow the project's Biome configurations. Use meaningful variable names and small, focused functions.
+- **Code Style:** Follow the `[lint]` and `[fmt]` configuration in `bunfig.toml`. Use meaningful variable names and small, focused functions.
 - **Documentation:** Clearly document the purpose, inputs, outputs, and any special behavior for your block/tool.
 - **Error Handling:** Implement robust error handling and provide user-friendly error messages.
 - **Parameter Visibility:** Always specify the appropriate visibility level for each parameter to ensure proper UI behavior and LLM integration.

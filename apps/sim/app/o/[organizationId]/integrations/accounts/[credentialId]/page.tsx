@@ -14,7 +14,7 @@ export default async function AccountToolPermissionsPage({
 }: AccountToolPermissionsPageProps) {
   return (
     <Suspense fallback={<Loading />}>
-      <AccountToolPermissions {...(await params)} />
+      <AccountToolPermissions {...await params} />
     </Suspense>
   )
 }

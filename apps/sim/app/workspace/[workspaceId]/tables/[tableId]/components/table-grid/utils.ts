@@ -24,9 +24,7 @@ import type { DisplayColumn } from './types'
  * onto the async delete job's `{ filter, excludeRowIds }`.
  */
 export type RowSelection =
-  | { kind: 'none' }
-  | { kind: 'some'; ids: Set<string> }
-  | { kind: 'all'; excluded?: Set<string> }
+  { kind: 'none' } | { kind: 'some'; ids: Set<string> } | { kind: 'all'; excluded?: Set<string> }
 
 export const ROW_SELECTION_NONE: RowSelection = { kind: 'none' }
 export const ROW_SELECTION_ALL: RowSelection = { kind: 'all' }
@@ -170,7 +168,7 @@ export function expandToDisplayColumns(
   const out: DisplayColumn[] = []
   const groupById = new Map(workflowGroups.map((g) => [g.id, g]))
 
-  for (let i = 0; i < columns.length; ) {
+  for (let i = 0; i < columns.length;) {
     const column = columns[i]
     const gid = column.workflowGroupId
     if (gid) {
@@ -224,7 +222,7 @@ export function buildHeaderGroups(
 ): HeaderGroup[] {
   const groupById = new Map(workflowGroups.map((g) => [g.id, g]))
   const groups: HeaderGroup[] = []
-  for (let i = 0; i < displayColumns.length; ) {
+  for (let i = 0; i < displayColumns.length;) {
     const col = displayColumns[i]
     if (col.workflowGroupId && col.isGroupStart) {
       const group = groupById.get(col.workflowGroupId)

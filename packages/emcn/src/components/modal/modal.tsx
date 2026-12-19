@@ -628,7 +628,7 @@ const ModalContent = React.forwardRef<
               !bare &&
                 'overflow-hidden rounded-xl bg-[var(--bg)] ring-[length:var(--border-width)] ring-foreground/10',
               ANIMATION_CLASSES,
-              'data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 duration-200',
+              'duration-200 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
               !nativeSurfaceReady && 'data-[state=open]:[animation-play-state:paused]',
               MODAL_SIZES[size],
               className

@@ -13,7 +13,7 @@ import { BLOCK_REGISTRY } from '../apps/sim/blocks/registry-maps'
 import { AuthMode, type BlockConfig } from '../apps/sim/blocks/types'
 import { INTEGRATION_METADATA } from '../packages/deployment-config/src/integration-metadata'
 import integrationsJson from '../packages/deployment-config/src/integrations.json'
-import { DOCS_ORIGIN, DOCS_OUTPUT_PATH, defaultIntegrationDocsUrl } from './generate-docs'
+import { defaultIntegrationDocsUrl, DOCS_ORIGIN, DOCS_OUTPUT_PATH } from './generate-docs'
 
 type CatalogAuthType = 'oauth' | 'api-key' | 'none'
 

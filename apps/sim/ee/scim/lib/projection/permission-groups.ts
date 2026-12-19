@@ -19,8 +19,8 @@ import {
 } from '@/lib/permission-groups/application/group-membership'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
-  type ProjectionGrant,
   planGrantChanges,
+  type ProjectionGrant,
   resolveDesiredGrants,
 } from '@/ee/scim/lib/projection/grants'
 

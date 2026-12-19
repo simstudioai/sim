@@ -10,6 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatGeneratedSource } from './format-generated-source'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_DIR = path.join(ROOT, 'apps/sim/app')
@@ -56,19 +57,7 @@ ${families.map((family) => `  '${family}',`).join('\n')}
 `
 }
 
-/** Formatted by biome before writing or comparing, so the checked-in file never disagrees with it. */
-function formatted(source: string): string {
-  const result = Bun.spawnSync(['bunx', 'biome', 'format', '--stdin-file-path', OUTPUT], {
-    stdin: Buffer.from(source),
-    cwd: ROOT,
-  })
-  if (result.exitCode !== 0) {
-    throw new Error(`biome format failed: ${result.stderr.toString()}`)
-  }
-  return result.stdout.toString()
-}
-
-const content = formatted(render())
+const content = formatGeneratedSource(render(), OUTPUT, ROOT)
 if (process.argv.includes('--check')) {
   const current = fs.existsSync(OUTPUT) ? fs.readFileSync(OUTPUT, 'utf8') : ''
   if (current !== content) {

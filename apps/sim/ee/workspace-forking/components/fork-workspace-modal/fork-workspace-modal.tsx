@@ -254,7 +254,7 @@ export function ForkWorkspaceModal({
                   )
                 )}
                 {hasDeselection ? (
-                  <div className='flex items-start gap-1.5 text-[var(--text-secondary)] text-caption'>
+                  <div className='flex items-start gap-1.5 text-caption text-[var(--text-secondary)]'>
                     <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
                     <span>References to unselected resources will be cleared in the fork.</span>
                   </div>
@@ -264,7 +264,7 @@ export function ForkWorkspaceModal({
           ) : null}
 
           {noDeployedWorkflows ? (
-            <p className='text-[var(--text-muted)] text-caption'>
+            <p className='text-caption text-[var(--text-muted)]'>
               No deployed workflows to copy. Your fork will start with a blank workflow.
             </p>
           ) : null}

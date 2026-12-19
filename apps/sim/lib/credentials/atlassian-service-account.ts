@@ -7,9 +7,7 @@ import { parseAtlassianErrorMessage } from '@/tools/jira/utils'
  * code to a human message; raw Atlassian response bodies stay in server logs.
  */
 export type AtlassianValidationCode =
-  | 'invalid_credentials'
-  | 'site_not_found'
-  | 'atlassian_unavailable'
+  'invalid_credentials' | 'site_not_found' | 'atlassian_unavailable'
 
 export class AtlassianValidationError extends Error {
   constructor(

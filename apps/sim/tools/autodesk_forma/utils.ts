@@ -10,9 +10,9 @@
 
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import {
-  type AutodeskRegion,
   autodeskApiUrl,
   autodeskHeaders,
+  type AutodeskRegion,
   resolveAutodeskRegion,
   toFormaProjectId,
 } from '@/tools/autodesk/shared'

@@ -4,8 +4,8 @@ import { BRAND_OUTPUT_PROPERTIES } from '@/tools/context_dev/types'
 import {
   appendParam,
   CONTEXT_DEV_BASE_URL,
-  CREDIT_OUTPUTS,
   contextDevHeaders,
+  CREDIT_OUTPUTS,
   parseContextDevResponse,
   transformBrandResponse,
 } from '@/tools/context_dev/utils'

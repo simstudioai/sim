@@ -926,8 +926,11 @@ describe('executeProviderRequest — stored BYOK endpoint', () => {
     model: 'litellm/llama-3',
     tokens: { input: 1, output: 1, total: 2 },
   })
-  const forwardedEndpoint = () =>
-    (mockExecuteRequest.mock.calls.at(-1)?.[0] as ProviderRequest).byokBaseUrl
+  const forwardedEndpoint = () => {
+    const call = mockExecuteRequest.mock.calls.at(-1)
+    if (!call) throw new Error('no provider request was sent')
+    return (call[0] as ProviderRequest).byokBaseUrl
+  }
 
   beforeEach(() => {
     mockExecuteRequest.mockReset()

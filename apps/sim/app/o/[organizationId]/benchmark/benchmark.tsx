@@ -30,7 +30,7 @@ export function Benchmark({ organizationId, canPlan, runAsUserId }: BenchmarkPro
   return (
     <div className='mx-auto flex w-full max-w-chat flex-col gap-5 px-6 pt-7 pb-12'>
       <div className='flex items-center justify-between gap-3'>
-        <h2 className='text-[var(--text-primary)] text-base'>
+        <h2 className='text-base text-[var(--text-primary)]'>
           {creating ? 'New benchmark' : benchmarkId ? 'Benchmark' : 'Saved benchmarks'}
         </h2>
         {creating ? (
@@ -73,7 +73,7 @@ export function Benchmark({ organizationId, canPlan, runAsUserId }: BenchmarkPro
         <>
           {benchmarks.error && (
             <div className='flex items-center justify-between gap-3'>
-              <p role='alert' className='text-[var(--text-error)] text-small'>
+              <p role='alert' className='text-small text-[var(--text-error)]'>
                 {benchmarks.error.message}
               </p>
               {!benchmarks.isFetchNextPageError && (
@@ -84,20 +84,20 @@ export function Benchmark({ organizationId, canPlan, runAsUserId }: BenchmarkPro
             </div>
           )}
           {benchmarks.isLoading ? (
-            <p role='status' className='text-[var(--text-muted)] text-small'>
+            <p role='status' className='text-small text-[var(--text-muted)]'>
               Loading benchmarks...
             </p>
           ) : !benchmarks.data ? null : records.length === 0 ? (
             <div className='rounded-lg border border-[var(--border)] p-5'>
-              <p className='text-[var(--text-primary)] text-small'>No benchmarks yet</p>
+              <p className='text-small text-[var(--text-primary)]'>No benchmarks yet</p>
             </div>
           ) : (
             <div className='divide-y divide-[var(--border)]'>
               {records.map((record) => (
                 <div key={record.id} className='flex items-center justify-between gap-4 py-3'>
                   <div className='min-w-0'>
-                    <p className='break-words text-small'>{record.name}</p>
-                    <p className='mt-1 text-[var(--text-muted)] text-small'>
+                    <p className='text-small break-words'>{record.name}</p>
+                    <p className='mt-1 text-small text-[var(--text-muted)]'>
                       Updated {new Date(record.updatedAt).toLocaleString()}
                       {record.runningStage ? ` · ${record.runningStage} in progress` : ''}
                     </p>

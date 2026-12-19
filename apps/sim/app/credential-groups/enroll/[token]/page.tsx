@@ -242,12 +242,10 @@ export default async function CredentialGroupEnrollmentPage({
   const explainLinkProblem = async (fallbackMessage?: string) => (
     <EnrollmentLinkProblem
       token={token}
-      outcome={
-        await explainCredentialGroupEnrollmentLink.execute({
-          principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
-          input: { invitationToken: token },
-        })
-      }
+      outcome={await explainCredentialGroupEnrollmentLink.execute({
+        principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
+        input: { invitationToken: token },
+      })}
       signedInEmail={session.user.email}
       callbackUrl={callbackUrl}
       fallbackMessage={fallbackMessage}

@@ -24,8 +24,8 @@ import { db } from '@sim/db'
 import { __resetCoalesceLocallyForTests } from '@/lib/concurrency/singleflight'
 import { ZOOM_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/credentials/client-credential-accounts/descriptors'
 import { refreshTokenIfNeeded, resolveServiceAccountToken } from '@/lib/oauth/credential-service'
-import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 import { getOAuthRefreshCoordinationIdentity } from '@/lib/oauth/refresh-coordination'
+import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 
 const mockDecryptSecret = encryptionMockFns.mockDecryptSecret
 encryptionMockFns.mockEncryptSecret.mockImplementation(async (value: string) => ({

@@ -1,7 +1,7 @@
 import type {
-  Message as BedrockMessage,
   ContentBlock,
   ConverseStreamOutput,
+  Message as BedrockMessage,
   TokenUsage,
 } from '@aws-sdk/client-bedrock-runtime'
 import { createLogger } from '@sim/logger'

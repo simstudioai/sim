@@ -15,8 +15,8 @@ import {
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { tableEventsMock } from '@sim/testing/mocks/table-events.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { workspacesUtilsMock } from '@sim/testing/mocks/workspaces-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

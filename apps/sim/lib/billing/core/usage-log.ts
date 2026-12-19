@@ -16,8 +16,8 @@ import {
   type CursorKey,
   keysetColumns,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   textKey,
   timestampKey,
@@ -754,10 +754,7 @@ function periodUsageMetadata(
 }
 
 export type CumulativeUsageContextField =
-  | 'actor'
-  | 'workspace'
-  | 'billing entity'
-  | 'billing period'
+  'actor' | 'workspace' | 'billing entity' | 'billing period'
 
 export class CumulativeUsageContextMismatchError extends Error {
   constructor(

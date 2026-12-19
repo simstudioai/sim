@@ -16,10 +16,10 @@ import { parseRequest } from '@/lib/api/server'
 import {
   admitOptionalV2Request,
   V2_PARSE_DEFAULTS,
-  V2RouteInfrastructureError,
   v2ApiKeyAuth,
   v2InvalidBodyResponse,
   v2RateLimits,
+  V2RouteInfrastructureError,
 } from '@/lib/api/server/routes'
 import { getWorkspaceBilledAccountUserId } from '@/lib/billing/core/attribution'
 import { tryAdmit } from '@/lib/core/admission/gate'
@@ -47,12 +47,12 @@ import {
 } from '@/lib/workflows/application/execute-workflow'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
+  executeWorkflowService,
   type ExecuteWorkflowServiceFailure,
   type ExecuteWorkflowServicePendingRun,
   type ExecuteWorkflowServiceResult,
   type ExecuteWorkflowServiceRun,
   type ExecuteWorkflowServiceTerminalResult,
-  executeWorkflowService,
 } from '@/lib/workflows/executor/execute-service'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,

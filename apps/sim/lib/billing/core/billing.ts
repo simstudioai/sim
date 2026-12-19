@@ -19,7 +19,7 @@ import {
   isPro,
   isTeam,
 } from '@/lib/billing/plan-helpers'
-import { type BillingPolicySponsorship, billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { billingPolicy, type BillingPolicySponsorship } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getFreeTierAllowance,

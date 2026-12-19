@@ -1,10 +1,10 @@
 @layer theme, base, components, utilities;
-@import 'tailwindcss/theme.css' layer(theme) prefix(au);
-@import 'tailwindcss/utilities.css' layer(utilities) prefix(au) source(none);
-@source '../../../apps/sim/app';
-@source '../../../apps/sim/ee/sso/components/sso-auth.tsx';
-@source '../../../apps/sim/ee/sso/components/sso-form.tsx';
-@source '../../../apps/desktop/src/renderer';
+@import "tailwindcss/theme.css" layer(theme) prefix(au);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(au) source(none);
+@source "../../../apps/sim/app";
+@source "../../../apps/sim/ee/sso/components/sso-auth.tsx";
+@source "../../../apps/sim/ee/sso/components/sso-form.tsx";
+@source "../../../apps/desktop/src/renderer";
 @theme {
   --spacing: 4px;
   --text-title: 24px;

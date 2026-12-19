@@ -1,8 +1,8 @@
 import {
   type DelegatedPrincipal,
   type OrganizationDelegatedPrincipal,
-  type Principal,
   parsePrincipal,
+  type Principal,
   resolvePrincipalExecutionActorUserId,
   resolvePrincipalSubjectUserId,
 } from '@sim/auth/principal'

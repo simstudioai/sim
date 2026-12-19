@@ -80,7 +80,7 @@ const ZIP64_EXTRA_ID = 0x0001
 function entrySize(view: DataView, offset: number, extraStart: number, extraEnd: number): number {
   const size = view.getUint32(offset + 24, true)
   if (size !== 0xffffffff) return size
-  for (let field = extraStart; field + 4 <= extraEnd; ) {
+  for (let field = extraStart; field + 4 <= extraEnd;) {
     const id = view.getUint16(field, true)
     const length = view.getUint16(field + 2, true)
     if (id === ZIP64_EXTRA_ID && length >= 8 && field + 12 <= extraEnd) {

@@ -18,9 +18,9 @@ import {
 } from '@/connectors/gitlab/permission-config/parser'
 import {
   GITLAB_CSV_MAX_ROWS,
+  gitLabCsvFilesOptional,
   type GitLabPermissionInput,
   type GitLabPermissionSummary,
-  gitLabCsvFilesOptional,
   setGitLabCsvContext,
 } from '@/connectors/gitlab/permission-config/types'
 

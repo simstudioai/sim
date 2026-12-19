@@ -4,8 +4,8 @@ import { getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
-  type MothershipExecuteStreamEvent,
   mothershipExecuteContract,
+  type MothershipExecuteStreamEvent,
 } from '@/lib/api/contracts/mothership-chats'
 import { parseRequest } from '@/lib/api/server'
 import { checkInternalAuth } from '@/lib/auth/hybrid'
@@ -16,9 +16,9 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getPersonalAndWorkspaceEnv } from '@/lib/environment/utils'
 import {
   PRIVATE_TOOL_METADATA_RESPONSE_HEADER,
+  requestsPrivateToolMetadata,
   RESOLVED_SECRET_PROVENANCE_FIELD,
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
-  requestsPrivateToolMetadata,
 } from '@/lib/execution/private-tool-metadata'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'

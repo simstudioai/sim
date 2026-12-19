@@ -97,14 +97,14 @@ export function RemoveMemberDialog({
       }}
     >
       {credentialImpactPending ? (
-        <p className='mt-1 px-2 text-[var(--text-muted)] text-caption'>
+        <p className='mt-1 px-2 text-caption text-[var(--text-muted)]'>
           Checking which connected credentials this affects…
         </p>
       ) : credentialWarning ? (
-        <p className='mt-1 px-2 text-[var(--text-muted)] text-caption'>{credentialWarning}</p>
+        <p className='mt-1 px-2 text-caption text-[var(--text-muted)]'>{credentialWarning}</p>
       ) : null}
       {errorMessage ? (
-        <p role='alert' className='mt-1 px-2 text-[var(--text-error)] text-caption'>
+        <p role='alert' className='mt-1 px-2 text-caption text-[var(--text-error)]'>
           {errorMessage}
         </p>
       ) : null}

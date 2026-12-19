@@ -173,8 +173,10 @@ describe('readLogDetail', () => {
 
       // Provider-timing segments itemize the span's own roll-up, so stripping
       // the span alone leaves the amount recoverable one level down.
-      const [segment] = (span as { providerTiming?: { segments?: unknown[] } })?.providerTiming
-        ?.segments as Array<Record<string, unknown>>
+      const segments = (span as { providerTiming?: { segments?: unknown[] } } | undefined)
+        ?.providerTiming?.segments
+      if (!segments) throw new Error('the span lost its provider-timing segments')
+      const [segment] = segments as Array<Record<string, unknown>>
       expect(segment).toMatchObject({ name: 'gpt-4' })
       expect(segment).not.toHaveProperty('cost')
       expect(segment).not.toHaveProperty('tokens')

@@ -1,10 +1,10 @@
 import {
   type ImportSource,
   meeting,
-  type SourceImportItemStatus,
   simLink,
   sourceImport,
   sourceImportItem,
+  type SourceImportItemStatus,
   sourceImportRun,
   workspaceFiles,
 } from '@sim/db/schema'
@@ -18,8 +18,8 @@ import {
   not,
   or,
   type SQL,
-  type SQLWrapper,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm'
 import type { AnyPgTable } from 'drizzle-orm/pg-core'
 import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'

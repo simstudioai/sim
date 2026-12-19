@@ -167,7 +167,7 @@ function FindCount({ query, result }: { query: string; result: BrowserFindResult
   if (result.matches === 0) {
     if (!result.final) return null
     return (
-      <span aria-live='polite' className='shrink-0 px-1 text-[var(--text-muted)] text-caption'>
+      <span aria-live='polite' className='shrink-0 px-1 text-caption text-[var(--text-muted)]'>
         No results
       </span>
     )
@@ -175,7 +175,7 @@ function FindCount({ query, result }: { query: string; result: BrowserFindResult
   return (
     <span
       aria-live='polite'
-      className='shrink-0 px-1 text-[var(--text-muted)] text-caption tabular-nums'
+      className='shrink-0 px-1 text-caption text-[var(--text-muted)] tabular-nums'
     >
       {result.activeMatchOrdinal}/{result.matches}
     </span>

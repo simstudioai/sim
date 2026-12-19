@@ -26,8 +26,8 @@ import {
   type WorkspaceMember,
   type WorkspacePermissions,
   type WorkspaceQueryScope,
-  type WorkspaceSummary,
   type WorkspacesResponse,
+  type WorkspaceSummary,
 } from '@/lib/api/contracts'
 import {
   normalizeWorkspacesResponse,

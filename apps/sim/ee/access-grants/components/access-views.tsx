@@ -73,8 +73,8 @@ function DirectoryGroupRow({ name, memberCount }: DirectoryGroupRowProps) {
   return (
     <div className='flex min-h-9 items-center gap-2.5 px-2'>
       <Users className='size-[14px] shrink-0 text-[var(--text-icon)]' aria-hidden />
-      <OverflowText label={name} className='flex-1 text-[var(--text-body)] text-sm' />
-      <span className='shrink-0 text-[var(--text-muted)] text-caption'>
+      <OverflowText label={name} className='flex-1 text-sm text-[var(--text-body)]' />
+      <span className='shrink-0 text-caption text-[var(--text-muted)]'>
         Directory group · {formatPeople(memberCount)}
       </span>
     </div>
@@ -169,7 +169,7 @@ export function MemberAccess({
       ) : (
         <>
           <SettingsSection label='Permission group'>
-            <p className='text-[var(--text-body)] text-sm'>
+            <p className='text-sm text-[var(--text-body)]'>
               {data.group
                 ? `${data.group.groupName} · ${RESOLUTION_LABELS[data.group.resolution]}`
                 : 'No permission group governs them here'}
@@ -189,7 +189,7 @@ export function MemberAccess({
                         <span className='flex items-center gap-2'>
                           {grant.personal && <ChipTag variant='gray'>Personal</ChipTag>}
                           {grant.endsAt && (
-                            <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                               {describeEnd(grant.endsAt)}
                             </span>
                           )}
@@ -204,9 +204,9 @@ export function MemberAccess({
                         <div key={item.key} className='flex min-h-7 items-center gap-2.5 px-2'>
                           <OverflowText
                             label={describeGrantItem(item.key, catalog).label}
-                            className='flex-1 text-[var(--text-body)] text-sm'
+                            className='flex-1 text-sm text-[var(--text-body)]'
                           />
-                          <span className='shrink-0 text-[var(--text-muted)] text-caption'>
+                          <span className='shrink-0 text-caption text-[var(--text-muted)]'>
                             {OUTCOME_LABELS[item.outcome]}
                           </span>
                         </div>
@@ -382,7 +382,7 @@ export function ItemHolders({
                             : grant.reason
                         }
                         badge={
-                          <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                          <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                             {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
                             {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
                           </span>
@@ -419,7 +419,7 @@ export function ItemHolders({
                           />
                         ))}
                         {grant.members.length > LISTED_PEOPLE && (
-                          <span className='px-2 text-[var(--text-muted)] text-small'>
+                          <span className='px-2 text-small text-[var(--text-muted)]'>
                             More people are on this grant.
                           </span>
                         )}
@@ -429,7 +429,7 @@ export function ItemHolders({
                 </div>
               )}
               {data.personalGrantsTruncated && (
-                <p className='text-[var(--text-muted)] text-small'>
+                <p className='text-small text-[var(--text-muted)]'>
                   More personal grants hold this than are shown.
                 </p>
               )}

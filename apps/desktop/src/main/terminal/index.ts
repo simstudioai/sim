@@ -874,9 +874,9 @@ export class TerminalService {
   private ownsVisiblePanel(ownerWindow: BrowserWindow | null): boolean {
     return Boolean(
       ownerWindow &&
-        this.visibleOwner &&
-        !this.visibleOwner.isDestroyed() &&
-        ownerWindow.webContents === this.visibleOwner
+      this.visibleOwner &&
+      !this.visibleOwner.isDestroyed() &&
+      ownerWindow.webContents === this.visibleOwner
     )
   }
 

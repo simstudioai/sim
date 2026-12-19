@@ -8,8 +8,8 @@ import {
   type GitHubSearchSetupScope,
   readGitHubSearchSetupContract,
   type SelectGitHubSearchSetupBody,
-  type StartGitHubSearchSetupBody,
   selectGitHubSearchSetupContract,
+  type StartGitHubSearchSetupBody,
   startGitHubSearchSetupContract,
 } from '@/lib/api/contracts/knowledge/github-setup'
 

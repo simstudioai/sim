@@ -7,8 +7,8 @@ import {
   type AsyncTerminalCompletionSnapshot,
 } from '@/lib/mothership/async-runs/lifecycle'
 import { getAsyncToolCall } from '@/lib/mothership/async-runs/repository'
-import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/mothership/chat/context-limits'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/mothership/chat/context-limits'
 import { STORED_RESULT_READ_MS } from '@/lib/mothership/constants'
 import { WAIT_FOR_USER_SECONDS } from '@/lib/mothership/generated/protocol'
 import { waitForClientToolCompletion } from '@/lib/mothership/request/tools/client'

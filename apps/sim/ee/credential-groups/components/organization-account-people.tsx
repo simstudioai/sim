@@ -131,7 +131,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
         />
       )}
       {error && (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           {error.message}
         </p>
       )}

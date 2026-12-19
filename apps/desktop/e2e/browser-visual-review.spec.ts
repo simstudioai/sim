@@ -7,8 +7,8 @@ import {
   expect,
   focusFirstWindow,
   serve,
-  ToolAuthorizer,
   test,
+  ToolAuthorizer,
 } from './harness'
 import { serveSignedIn } from './session-fixture'
 

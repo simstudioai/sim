@@ -4,7 +4,7 @@
  * everywhere; the `rows_version` cases also need the deferred trigger and skip without it.
  */
 import { db } from '@sim/db'
-import { userTableDefinitions, userTableRowSecretProvenance, userTableRows } from '@sim/db/schema'
+import { userTableDefinitions, userTableRows, userTableRowSecretProvenance } from '@sim/db/schema'
 import { captureStatements } from '@sim/db/testing/statements'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'

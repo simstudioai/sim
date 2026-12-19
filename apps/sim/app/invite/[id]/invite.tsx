@@ -356,8 +356,8 @@ export default function Invite({ registrationDisabled }: InviteProps) {
   const joinPreview = invitationQuery.data?.joinPreview ?? null
   const isWrongAccount = Boolean(
     invitation &&
-      session?.user &&
-      normalizeEmail(session.user.email || '') !== normalizeEmail(invitation.email)
+    session?.user &&
+    normalizeEmail(session.user.email || '') !== normalizeEmail(invitation.email)
   )
   const isDisclosureMissing = invitation?.membershipIntent === 'internal' && !joinPreview
   const isLoading = Boolean(session?.user) && (!isTokenResolved || invitationQuery.isPending)

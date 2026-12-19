@@ -134,8 +134,7 @@ vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 vi.mock('@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-scope', () => ({
   useConnectorScope: (
     scope?:
-      | { kind: 'workspace'; workspaceId: string }
-      | { kind: 'organization'; organizationId: string }
+      { kind: 'workspace'; workspaceId: string } | { kind: 'organization'; organizationId: string }
   ) => ({
     scope: scope ?? { kind: 'workspace', workspaceId: 'workspace-1' },
     canAdmin: mocks.canAdmin,

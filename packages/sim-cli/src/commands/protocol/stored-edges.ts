@@ -1,20 +1,20 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import {
   type BlockCatalog,
+  calledWorkflowKeys,
   type CanonicalBlock,
   type ChildResultNode,
   type ChildResults,
+  compiledResultNode,
   type CompileInput,
   type CompileResult,
-  calledWorkflowKeys,
-  compiledResultNode,
   compileWorkflow,
   folderCompileInput,
   parseWorkflowLock,
   resolveChildResults,
-  type StoredEdgeRef,
   setOwn,
   stableStringify,
+  type StoredEdgeRef,
   type UntypedJsonField,
 } from '@sim/workflow-code'
 import { SOURCE_BASE_FILE, SOURCE_ENTRY_FILE, SOURCE_LOCK_FILE } from '@sim/workflow-code/limits'

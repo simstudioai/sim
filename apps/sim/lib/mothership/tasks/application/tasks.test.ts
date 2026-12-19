@@ -1,8 +1,8 @@
 import { queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
-import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { authBanMock, authBanMockFns } from '@sim/testing/mocks/auth-ban.mock'
+import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { copilotHttpMock, copilotHttpMockFns } from '@sim/testing/mocks/copilot-http.mock'
 import {
   mothershipAgentUrlMock,

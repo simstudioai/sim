@@ -57,11 +57,7 @@ export interface RotateOAuthRefreshTokenInput {
 }
 
 export type OAuthProtocolErrorCode =
-  | 'invalid_client'
-  | 'invalid_grant'
-  | 'invalid_scope'
-  | 'unauthorized_client'
-  | 'invalid_target'
+  'invalid_client' | 'invalid_grant' | 'invalid_scope' | 'unauthorized_client' | 'invalid_target'
 
 export type OAuthProtocolResult<T> =
   | { success: true; value: T }

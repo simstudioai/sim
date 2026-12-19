@@ -38,8 +38,7 @@ interface SlackAppCredentialGroupConfiguration {
   slackBotCredentialId?: never
 }
 type StoredSlackConfiguration =
-  | SlackCredentialGroupConfiguration
-  | SlackAppCredentialGroupConfiguration
+  SlackCredentialGroupConfiguration | SlackAppCredentialGroupConfiguration
 
 function isSlackConfiguration(value: unknown): value is StoredSlackConfiguration {
   if (!value || typeof value !== 'object') return false

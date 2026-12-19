@@ -6,12 +6,12 @@
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableApplicationContextMock,
   tableApplicationContextMockFns,
 } from '@sim/testing/mocks/table-application-context.mock'
 import { tableEventsMock } from '@sim/testing/mocks/table-events.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TableDefinition } from '@/lib/table/types'

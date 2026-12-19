@@ -20,9 +20,9 @@ import { tableOperations } from '@/lib/table/application/operations'
 import {
   type AppliedTableUpdate,
   resolveFolderInput,
+  tableFieldAudits,
   type TableFieldsInput,
   type TableFieldsProgress,
-  tableFieldAudits,
   writeTableFields,
 } from '@/lib/table/application/tables'
 import { assertRowCapacity, getMaxRowsPerTable, notifyTableRowUsage } from '@/lib/table/billing'

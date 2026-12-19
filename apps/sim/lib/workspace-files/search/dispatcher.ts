@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
   fileSearchDispatchQueue,
+  workspaceFiles,
   workspaceFileSearchBackfill,
   workspaceFileSearchBuild,
   workspaceFileSearchRevision,
-  workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import {

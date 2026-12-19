@@ -86,9 +86,7 @@ export function useKnowledgeBaseDocuments(
     sortOrder?: SortOrder
     enabled?: boolean
     refetchInterval?:
-      | number
-      | false
-      | ((data: KnowledgeDocumentsResponse | undefined) => number | false)
+      number | false | ((data: KnowledgeDocumentsResponse | undefined) => number | false)
     enabledFilter?: 'all' | 'enabled' | 'disabled'
     tagFilters?: DocumentTagFilter[]
   }

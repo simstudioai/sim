@@ -17,8 +17,8 @@ import {
   Chip,
   ChipInput,
   ChipModalTabs,
-  Code,
   cn,
+  Code,
   DetailsPanel,
   DropdownMenu,
   DropdownMenuContent,
@@ -100,9 +100,9 @@ import type { ChatContext } from '@/stores/panel'
  * open state, so the chunk is fetched on first use, never during SSR or hydration.
  */
 const ExecutionSnapshot = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot'
-  ).then((m) => ({ default: m.ExecutionSnapshot }))
+  import('@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot').then(
+    (m) => ({ default: m.ExecutionSnapshot })
+  )
 )
 
 /**
@@ -390,8 +390,7 @@ export function LogDetailsContent({
   )
   // The contract schema makes duration/startTime optional for legacy persisted JSON; runtime data always supplies them.
   const traceSpans = (traceContent.status === 'ready' ? traceContent.traceSpans : undefined) as
-    | TraceSpan[]
-    | undefined
+    TraceSpan[] | undefined
 
   useLayoutEffect(() => {
     onActiveTabChange?.(resolvedTab)
@@ -515,15 +514,15 @@ export function LogDetailsContent({
               {/* Timestamp + Workflow header */}
               <div className='grid grid-cols-2 gap-x-3 pb-0.5'>
                 <div className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='text-[var(--text-tertiary)] text-caption'>Timestamp</span>
-                  <span className='text-[var(--text-secondary)] text-sm tabular-nums'>
+                  <span className='text-caption text-[var(--text-tertiary)]'>Timestamp</span>
+                  <span className='text-sm text-[var(--text-secondary)] tabular-nums'>
                     {formattedTimestamp
                       ? `${formattedTimestamp.compactDate} ${formattedTimestamp.compactTime}`
                       : '—'}
                   </span>
                 </div>
                 <div className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='text-[var(--text-tertiary)] text-caption'>
+                  <span className='text-caption text-[var(--text-tertiary)]'>
                     {log.trigger === 'mothership' ? 'Job' : 'Workflow'}
                   </span>
                   {openableWorkflowId ? (
@@ -532,13 +531,13 @@ export function LogDetailsContent({
                       target='_blank'
                       rel='noopener noreferrer'
                       prefetch={false}
-                      className='-mx-1.5 -my-0.5 group flex w-fit min-w-0 max-w-[calc(100%+0.75rem)] items-center gap-1.5 rounded-[5px] px-1.5 py-0.5 transition-colors hover-hover:bg-[var(--surface-active)] focus-visible:bg-[var(--surface-active)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--text-muted)_30%,transparent)]'
+                      className='group -mx-1.5 -my-0.5 flex w-fit max-w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-[5px] px-1.5 py-0.5 transition-colors focus-visible:bg-[var(--surface-active)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--text-muted)_30%,transparent)] focus-visible:outline-hidden hover-hover:bg-[var(--surface-active)]'
                     >
                       <span className='inline-grid size-[14px] shrink-0 place-items-center'>
                         <Workflow className='col-start-1 row-start-1 size-[14px] text-[var(--text-icon)] opacity-100 blur-none transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-[0.25] group-hover:opacity-0 group-hover:blur-[2px] group-focus-visible:scale-[0.25] group-focus-visible:opacity-0 group-focus-visible:blur-[2px] motion-reduce:transition-none' />
                         <SquareArrowUpRight className='col-start-1 row-start-1 size-[14px] scale-[0.25] text-[var(--text-icon)] opacity-0 blur-[2px] transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-100 group-hover:opacity-100 group-hover:blur-none group-focus-visible:scale-100 group-focus-visible:opacity-100 group-focus-visible:blur-none motion-reduce:transition-none' />
                       </span>
-                      <span className='min-w-0 truncate text-[var(--text-secondary)] text-sm transition-colors group-hover:text-[var(--text-primary)] group-focus-visible:text-[var(--text-primary)]'>
+                      <span className='min-w-0 truncate text-sm text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)] group-focus-visible:text-[var(--text-primary)]'>
                         {workflowLabel}
                       </span>
                       <span className='sr-only'>(opens in a new tab)</span>
@@ -546,7 +545,7 @@ export function LogDetailsContent({
                   ) : (
                     <div className='flex min-w-0 items-center gap-1.5'>
                       <Workflow className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-                      <span className='min-w-0 truncate text-[var(--text-secondary)] text-sm'>
+                      <span className='min-w-0 truncate text-sm text-[var(--text-secondary)]'>
                         {workflowLabel}
                       </span>
                     </div>
@@ -568,10 +567,10 @@ export function LogDetailsContent({
                       handleKeyboardActivation(event, () => copyRunId(log.executionId!))
                     }
                   >
-                    <span className='shrink-0 text-[var(--text-tertiary)] text-caption'>
+                    <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
                       Run ID
                     </span>
-                    <span className='min-w-0 truncate text-[var(--text-secondary)] text-caption tabular-nums'>
+                    <span className='min-w-0 truncate text-caption text-[var(--text-secondary)] tabular-nums'>
                       {copiedRunId ? 'Copied!' : log.executionId}
                     </span>
                   </div>
@@ -579,24 +578,24 @@ export function LogDetailsContent({
 
                 {/* Level */}
                 <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-[var(--text-tertiary)] text-caption'>Level</span>
+                  <span className='text-caption text-[var(--text-tertiary)]'>Level</span>
                   <StatusBadge status={logStatus} />
                 </div>
 
                 {/* Trigger */}
                 <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-[var(--text-tertiary)] text-caption'>Trigger</span>
+                  <span className='text-caption text-[var(--text-tertiary)]'>Trigger</span>
                   {log.trigger ? (
                     <TriggerBadge trigger={log.trigger} />
                   ) : (
-                    <span className='text-[var(--text-secondary)] text-caption'>None</span>
+                    <span className='text-caption text-[var(--text-secondary)]'>None</span>
                   )}
                 </div>
 
                 {/* Duration */}
                 <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-[var(--text-tertiary)] text-caption'>Duration</span>
-                  <span className='text-[var(--text-secondary)] text-caption tabular-nums'>
+                  <span className='text-caption text-[var(--text-tertiary)]'>Duration</span>
+                  <span className='text-caption text-[var(--text-secondary)] tabular-nums'>
                     {formatDuration(log.duration, { precision: 2 }) || '—'}
                   </span>
                 </div>
@@ -604,7 +603,7 @@ export function LogDetailsContent({
                 {/* Version */}
                 {log.deploymentVersion && (
                   <div className='flex h-10 items-center gap-2 px-3'>
-                    <span className='shrink-0 text-[var(--text-tertiary)] text-caption'>
+                    <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
                       Version
                     </span>
                     <div className='flex w-0 flex-1 justify-end'>
@@ -618,7 +617,7 @@ export function LogDetailsContent({
                 {/* Snapshot */}
                 {showWorkflowState && (
                   <div className='flex h-10 items-center justify-between px-3'>
-                    <span className='text-[var(--text-tertiary)] text-caption'>Snapshot</span>
+                    <span className='text-caption text-[var(--text-tertiary)]'>Snapshot</span>
                     <Chip leftIcon={Eye} onClick={() => setIsExecutionSnapshotOpen(true)}>
                       View snapshot
                     </Chip>
@@ -628,7 +627,7 @@ export function LogDetailsContent({
                 {/* Troubleshoot */}
                 {canTroubleshoot && (
                   <div className='flex h-10 items-center justify-between px-3'>
-                    <span className='text-[var(--text-tertiary)] text-caption'>Troubleshoot</span>
+                    <span className='text-caption text-[var(--text-tertiary)]'>Troubleshoot</span>
                     <Chip leftIcon={Wrench} onClick={handleTroubleshoot}>
                       Troubleshoot in Chat
                     </Chip>
@@ -639,7 +638,7 @@ export function LogDetailsContent({
               {/* Workflow Input */}
               {isWorkflowExecutionLog && workflowInput && canViewTrace && (
                 <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
-                  <span className='text-[var(--text-tertiary)] text-caption'>Workflow Input</span>
+                  <span className='text-caption text-[var(--text-tertiary)]'>Workflow Input</span>
                   <WorkflowOutputSection output={workflowInput} />
                 </div>
               )}
@@ -669,30 +668,30 @@ export function LogDetailsContent({
                 <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] dark:bg-transparent'>
                   {costBreakdown.rows.map((row) => (
                     <div key={row.key} className='flex h-10 items-center justify-between px-3'>
-                      <span className='min-w-0 truncate text-[var(--text-tertiary)] text-caption'>
+                      <span className='min-w-0 truncate text-caption text-[var(--text-tertiary)]'>
                         {row.label}
                       </span>
-                      <span className='shrink-0 text-[var(--text-secondary)] text-caption tabular-nums'>
+                      <span className='shrink-0 text-caption text-[var(--text-secondary)] tabular-nums'>
                         {creditLabel(row.credits, row.dollars)}
                       </span>
                     </div>
                   ))}
                   <div className='flex h-10 items-center justify-between px-3'>
-                    <span className='text-[var(--text-secondary)] text-caption'>Total</span>
-                    <span className='text-[var(--text-primary)] text-caption tabular-nums'>
+                    <span className='text-caption text-[var(--text-secondary)]'>Total</span>
+                    <span className='text-caption text-[var(--text-primary)] tabular-nums'>
                       {creditLabel(costBreakdown.totalCredits, costBreakdown.totalDollars)}
                     </span>
                   </div>
                   {(costBreakdown.tokens.input > 0 || costBreakdown.tokens.output > 0) && (
                     <div className='flex h-10 items-center justify-between px-3'>
-                      <span className='text-[var(--text-tertiary)] text-caption'>Tokens</span>
-                      <span className='text-[var(--text-secondary)] text-caption tabular-nums'>
+                      <span className='text-caption text-[var(--text-tertiary)]'>Tokens</span>
+                      <span className='text-caption text-[var(--text-secondary)] tabular-nums'>
                         {costBreakdown.tokens.input} in · {costBreakdown.tokens.output} out
                       </span>
                     </div>
                   )}
                   <div className='px-3 py-2'>
-                    <p className='text-[var(--text-tertiary)] text-xs'>
+                    <p className='text-xs text-[var(--text-tertiary)]'>
                       Total includes a {formatCost(BASE_EXECUTION_CHARGE)} base charge plus model
                       and tool usage.
                     </p>
@@ -725,7 +724,7 @@ export function LogDetailsContent({
               <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
             ) : (
               <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>No trace for this run</span>
+                <span className='text-sm text-[var(--text-tertiary)]'>No trace for this run</span>
               </div>
             )}
           </div>
@@ -850,7 +849,7 @@ export const LogDetails = memo(function LogDetails({
         <div className='flex h-full flex-col px-3.5 pt-3'>
           {/* Header */}
           <div className='flex items-center justify-between'>
-            <h2 className='text-[var(--text-primary)] text-sm'>Log details</h2>
+            <h2 className='text-sm text-[var(--text-primary)]'>Log details</h2>
             <div className='flex items-center gap-[1px]'>
               {log.status === 'failed' &&
                 (log.workflow?.id || log.workflowId) &&

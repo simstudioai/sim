@@ -1,10 +1,10 @@
 /** Real PostgreSQL coverage for staged CSV integrity and active-generation authorization. */
 import { db } from '@sim/db'
 import {
+  knowledgeConnector,
+  knowledgeConnectorPermissionImport as imports,
   knowledgeConnectorPermissionImportGrant as grants,
   knowledgeConnectorPermissionImportIdentity as identities,
-  knowledgeConnectorPermissionImport as imports,
-  knowledgeConnector,
   organization,
   user,
   workspace,

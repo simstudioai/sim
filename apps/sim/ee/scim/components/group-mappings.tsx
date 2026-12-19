@@ -164,7 +164,7 @@ function AddMapping({ organizationId, groupId, permissionGroups }: AddMappingPro
         </Chip>
       </div>
       {changesAllMembersPolicy && (
-        <p className='text-[var(--text-muted)] text-caption'>
+        <p className='text-caption text-[var(--text-muted)]'>
           This group will apply only to mapped members. This cannot be undone.
         </p>
       )}
@@ -279,14 +279,14 @@ export function GroupMappings({
                 {unassignedMappings.length > 0 && (
                   <div className='flex flex-col gap-2'>
                     {unassignedMappings.map((mapping) => (
-                      <p key={mapping.id} className='text-[var(--text-error)] text-caption'>
+                      <p key={mapping.id} className='text-caption text-[var(--text-error)]'>
                         {describeMapping(mapping, permissionGroupNames)}:{' '}
                         {mapping.unassignedMemberCount} directory
                         {mapping.unassignedMemberCount === 1 ? ' member is' : ' members are'} not
                         assigned.
                       </p>
                     ))}
-                    <p className='text-[var(--text-muted)] text-caption'>
+                    <p className='text-caption text-[var(--text-muted)]'>
                       A member can belong to only one permission group per workspace. Review
                       overlapping memberships in Permission groups, then reconcile.
                     </p>

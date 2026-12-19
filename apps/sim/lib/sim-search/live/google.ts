@@ -324,12 +324,11 @@ async function readDriveBody(
         },
       })
     )
-    return (
-      'Spreadsheet values (up to 20 sheets, first 1,000 rows and 52 columns each; formulas are shown as formatted values):\n' +
-      array(values.valueRanges)
-        .map((range) => `${string(range.range)}\n${JSON.stringify(range.values ?? [])}`)
-        .join('\n\n')
+    return `Spreadsheet values (up to 20 sheets, first 1,000 rows and 52 columns each; formulas are shown as formatted values):\n${array(
+      values.valueRanges
     )
+      .map((range) => `${string(range.range)}\n${JSON.stringify(range.values ?? [])}`)
+      .join('\n\n')}`
   }
   if (download) {
     return readDriveFileContent(client, id, download, signal)

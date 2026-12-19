@@ -23,9 +23,9 @@ import { resolveStoredFileProvenanceSource } from '@/lib/execution/payloads/file
 import { assertUserFileContentAccess } from '@/lib/execution/payloads/materialization.server'
 import {
   PRIVATE_TOOL_METADATA_RESPONSE_HEADER,
+  requestsPrivateToolMetadata,
   RESOLVED_SECRET_PROVENANCE_FIELD,
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
-  requestsPrivateToolMetadata,
 } from '@/lib/execution/private-tool-metadata'
 import { isSupportedFileType } from '@/lib/file-parsers'
 import { getFileParserErrorCode } from '@/lib/file-parsers/errors'
@@ -36,8 +36,8 @@ import { splitWorkspaceFilePath } from '@/lib/mothership/tools/server/files/work
 import { ShareValidationError } from '@/lib/public-shares/manager'
 import {
   ArchiveError,
-  type DecompressResult,
   decompressArchiveBufferToWorkspaceFiles,
+  type DecompressResult,
   MAX_ARCHIVE_BYTES,
   statusForArchiveError,
 } from '@/lib/uploads/archive'

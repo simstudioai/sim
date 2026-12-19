@@ -16,14 +16,14 @@ import { sniffCsvDelimiterFromStream } from '@/lib/table/csv-delimiter-stream'
 import { signalTableSchemaChanged } from '@/lib/table/events'
 import {
   buildAutoMapping,
+  coerceRowsForTable,
+  createCsvRejectionCollector,
   CSV_MAX_BATCH_SIZE,
   CSV_SCHEMA_SAMPLE_SIZE,
   type CsvDelimiter,
   type CsvHeaderMapping,
   CsvImportValidationError,
   type CsvRejectionSummary,
-  coerceRowsForTable,
-  createCsvRejectionCollector,
   inferColumnType,
   inferSchemaFromCsv,
   sanitizeName,

@@ -18,9 +18,9 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
 import {
   DEFAULT_EXPIRY,
+  expiresAtFor,
   EXPIRY_OPTIONS,
   type ExpiryOption,
-  expiresAtFor,
 } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { useCreateOrganizationApiKey } from '@/hooks/queries/organization-api-keys'
 

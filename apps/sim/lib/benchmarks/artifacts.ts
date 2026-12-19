@@ -2,8 +2,8 @@ import { omit } from '@sim/utils/object'
 import { escapeRegExp } from '@sim/utils/string'
 import {
   type BenchmarkArtifacts,
-  type BenchmarkEditablePatch,
   benchmarkArtifactsSchema,
+  type BenchmarkEditablePatch,
 } from '@/lib/benchmarks/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 

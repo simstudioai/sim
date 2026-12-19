@@ -187,12 +187,7 @@ export interface ProcessOutboxResult {
 }
 
 export type ProcessSingleOutboxResult =
-  | 'completed'
-  | 'pending'
-  | 'dead_letter'
-  | 'lease_lost'
-  | 'not_found'
-  | 'processing'
+  'completed' | 'pending' | 'dead_letter' | 'lease_lost' | 'not_found' | 'processing'
 
 /**
  * Transactional outbox for reliable "DB write + external system" flows.

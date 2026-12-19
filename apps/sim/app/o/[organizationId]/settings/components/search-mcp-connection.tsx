@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import {
   Chip,
+  chipFieldSurfaceClass,
   ChipModalField,
   ChipSelect,
   Code,
-  chipFieldSurfaceClass,
   useCopyToClipboard,
 } from '@sim/emcn'
 import { Check, Duplicate } from '@sim/emcn/icons'
@@ -248,7 +248,7 @@ export function SearchMcpConnection({ endpoint, allowedApps }: SearchMcpConnecti
   const option = clients.find(({ value }) => value === selected) ?? clients[0]
   if (!option) {
     return (
-      <p className='text-[var(--text-muted)] text-sm'>
+      <p className='text-sm text-[var(--text-muted)]'>
         Your organization doesn’t allow any of these apps. Contact an organization admin to add one.
       </p>
     )

@@ -5,15 +5,15 @@ import {
   member,
   permissions,
   user,
-  type WorkspaceMode,
   workspace,
+  type WorkspaceMode,
 } from '@sim/db/schema'
 import {
   isOrgAdminRole,
   ORG_ADMIN_ROLES,
   PERMISSION_RANK,
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { and, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm'
@@ -113,9 +113,8 @@ async function selectWorkspaceWithOwner(
  * The returned row is SHARED by every consumer in the render. Treat it as immutable — an
  * in-place edit poisons every gate that reads it for the rest of the pass.
  */
-const readWorkspaceWithOwner = cache(
-  (workspaceId: string): Promise<WorkspaceWithOwner | null> =>
-    selectWorkspaceWithOwner(workspaceId, true, db, false)
+const readWorkspaceWithOwner = cache((workspaceId: string): Promise<WorkspaceWithOwner | null> =>
+  selectWorkspaceWithOwner(workspaceId, true, db, false)
 )
 
 /**

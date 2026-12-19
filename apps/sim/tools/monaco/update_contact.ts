@@ -8,8 +8,8 @@ import {
 } from '@/tools/monaco/types'
 import {
   buildMonacoUpdateContactBody,
-  MONACO_API_BASE,
   mapMonacoContact,
+  MONACO_API_BASE,
   monacoHeaders,
 } from '@/tools/monaco/utils'
 import type { ToolConfig } from '@/tools/types'

@@ -452,8 +452,7 @@ interface GenerateWandInput {
 }
 
 type GenerateWandResult =
-  | { kind: 'stream'; body: ReadableStream<Uint8Array> }
-  | { kind: 'content'; content: string }
+  { kind: 'stream'; body: ReadableStream<Uint8Array> } | { kind: 'content'; content: string }
 
 /**
  * Kept apart from `resolveActiveWorkflowApplicationContext`: wand has always accepted archived

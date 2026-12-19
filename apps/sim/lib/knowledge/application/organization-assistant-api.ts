@@ -1,9 +1,9 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import type { OperationUseCase } from '@/lib/core/application'
 import {
+  organizationSearchChat,
   type OrganizationSearchChatInput,
   type OrganizationSearchChatResult,
-  organizationSearchChat,
 } from '@/lib/knowledge/application/chat'
 import { API_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
 import { recordMemberActivity } from '@/lib/organizations/member-activity/record'

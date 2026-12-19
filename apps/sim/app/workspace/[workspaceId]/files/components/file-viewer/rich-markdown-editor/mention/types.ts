@@ -7,13 +7,7 @@ import type { ComponentType } from 'react'
  * so a mention link inserted here is parseable by `parseChipLinks()`.
  */
 export type MentionKind =
-  | 'file'
-  | 'folder'
-  | 'table'
-  | 'knowledge'
-  | 'workflow'
-  | 'skill'
-  | 'integration'
+  'file' | 'folder' | 'table' | 'knowledge' | 'workflow' | 'skill' | 'integration'
 
 /** A single selectable entry in the `@` menu. */
 export interface MentionItem {

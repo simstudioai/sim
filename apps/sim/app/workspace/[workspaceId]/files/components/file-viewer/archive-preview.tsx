@@ -60,7 +60,7 @@ export const ArchivePreview = memo(function ArchivePreview({
         </PreviewNotice>
       )}
       {!truncated && (
-        <p className='shrink-0 border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'>
+        <p className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-small text-[var(--text-muted)]'>
           {`${files.length.toLocaleString()} ${files.length === 1 ? 'file' : 'files'} · ${formatFileSize(
             files.reduce((total, entry) => total + entry.size, 0),
             { includeBytes: true }
@@ -83,7 +83,7 @@ export const ArchivePreview = memo(function ArchivePreview({
                 <span className='min-w-0 truncate text-[var(--text-muted)]'>
                   {entry.path.slice(0, slash + 1)}
                 </span>
-                <span className='min-w-0 max-w-full shrink-0 truncate text-[var(--text-body)]'>
+                <span className='max-w-full min-w-0 shrink-0 truncate text-[var(--text-body)]'>
                   {entry.path.slice(slash + 1)}
                 </span>
               </span>

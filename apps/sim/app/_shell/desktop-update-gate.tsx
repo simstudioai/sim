@@ -104,8 +104,8 @@ export function DesktopUpdateGate() {
       data-native-surface-occlusion='takeover'
     >
       <div className='flex max-w-sm flex-col gap-2'>
-        <h1 className='text-[var(--text-primary)] text-lg'>Update Sim to continue</h1>
-        <p className='text-[var(--text-secondary)] text-sm'>
+        <h1 className='text-lg text-[var(--text-primary)]'>Update Sim to continue</h1>
+        <p className='text-sm text-[var(--text-secondary)]'>
           This version of the Sim desktop app is no longer supported.
         </p>
       </div>
@@ -114,12 +114,12 @@ export function DesktopUpdateGate() {
           {action.label}
         </Chip>
       ) : (
-        <p className='text-[var(--text-secondary)] text-sm'>
+        <p className='text-sm text-[var(--text-secondary)]'>
           Your organization manages Sim updates. Ask your IT team for the newest version.
         </p>
       )}
       {updateState.status === 'error' && (
-        <p className='text-[var(--text-error)] text-xs'>
+        <p className='text-xs text-[var(--text-error)]'>
           Failed to download the update. Check your connection and try again.
         </p>
       )}

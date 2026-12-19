@@ -383,12 +383,7 @@ export interface ExcelTableColumnResponse extends ToolResponse {
   output: { column: ExcelTableColumn }
 }
 type ExcelFilterOn =
-  | 'Values'
-  | 'Custom'
-  | 'TopItems'
-  | 'TopPercent'
-  | 'BottomItems'
-  | 'BottomPercent'
+  'Values' | 'Custom' | 'TopItems' | 'TopPercent' | 'BottomItems' | 'BottomPercent'
 export interface ExcelTableColumnParams extends ExcelTableParams {
   columnName: string
 }

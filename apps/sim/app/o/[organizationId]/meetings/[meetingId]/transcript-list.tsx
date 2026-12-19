@@ -37,10 +37,10 @@ interface TranscriptRowContentProps {
 function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRowContentProps) {
   if (row.kind !== 'speech')
     return (
-      <div className='flex items-center gap-3 px-4 py-3 text-[var(--text-muted)] text-caption'>
-        <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
+      <div className='flex items-center gap-3 px-4 py-3 text-caption text-[var(--text-muted)]'>
+        <span aria-hidden className='flex-1 border-t border-[var(--border)]' />
         {dividerText(row)}
-        <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
+        <span aria-hidden className='flex-1 border-t border-[var(--border)]' />
       </div>
     )
   const { line, speaker } = row
@@ -55,15 +55,15 @@ function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRow
     >
       <Button
         variant='ghost-secondary'
-        className='w-12 shrink-0 justify-start self-start p-0 text-caption tabular-nums leading-5 focus-visible:underline'
+        className='w-12 shrink-0 justify-start self-start p-0 text-caption leading-5 tabular-nums focus-visible:underline'
         aria-label={`Go to ${time}`}
         onClick={() => onSelect(line.seq)}
       >
         {time}
       </Button>
       <div className='min-w-0 flex-1'>
-        {speaker && <p className='text-[var(--text-muted)] text-caption leading-5'>{speaker}</p>}
-        <p className='break-words text-[var(--text-body)] text-sm leading-5'>
+        {speaker && <p className='text-caption leading-5 text-[var(--text-muted)]'>{speaker}</p>}
+        <p className='text-sm leading-5 break-words text-[var(--text-body)]'>
           {search ? <SearchHighlight text={line.text} searchQuery={search} /> : line.text}
         </p>
       </div>

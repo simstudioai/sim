@@ -1,5 +1,5 @@
-import { mockEnvObject, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { mockEnvObject, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeatureFlagContext, FeatureFlagName } from '@/lib/core/config/feature-flags'
 
@@ -26,7 +26,6 @@ vi.mock('@/lib/permissions/super-user', () => ({
  * fresh with the mocks above.
  */
 declare module '@/lib/core/config/feature-flags?feature-flags-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/config/feature-flags'
 }
 

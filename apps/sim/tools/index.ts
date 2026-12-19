@@ -7,8 +7,8 @@ import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
-import type { FunctionExecuteBody } from '@/lib/api/contracts'
 import { getBYOKKey } from '@/lib/api-key/byok'
+import type { FunctionExecuteBody } from '@/lib/api/contracts'
 import type { InternalSandboxProfile } from '@/lib/auth/internal'
 import {
   BILLING_ATTRIBUTION_HEADER,
@@ -56,7 +56,7 @@ import { getBaseUrl, getInternalApiBaseUrl } from '@/lib/core/utils/urls'
 import { collectUserFilesById, isUserFile } from '@/lib/core/utils/user-file'
 import { isSameOrigin } from '@/lib/core/utils/validation'
 import { REJECTED_TOKEN_MINIMUM_AGE_MS } from '@/lib/credentials/token-request-resilience'
-import { SIM_VIA_HEADER, serializeCallChain } from '@/lib/execution/call-chain'
+import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import {
   INTERNAL_EXECUTION_DEADLINE_HEADER,
   serializeExecutionDeadlineHeader,
@@ -231,13 +231,11 @@ function resolveToolScope(
     executionId: (executionContext?.executionId ?? ctx?.executionId) as string | undefined,
     callChain: (executionContext?.callChain ?? ctx?.callChain) as string[] | undefined,
     isDeployedContext: (executionContext?.isDeployedContext ?? ctx?.isDeployedContext) as
-      | boolean
-      | undefined,
+      boolean | undefined,
     enforceCredentialAccess: (executionContext?.enforceCredentialAccess ??
       ctx?.enforceCredentialAccess) as boolean | undefined,
     copilotToolExecution: (executionContext?.copilotToolExecution ?? ctx?.copilotToolExecution) as
-      | boolean
-      | undefined,
+      boolean | undefined,
     /**
      * Defaults to what the surface's other flag already implied, so every
      * existing caller keeps its behavior: Copilot resolves both forms, and a
@@ -1928,15 +1926,13 @@ async function executeToolImplementation(
 
     const scope = resolveToolScope(params, executionContext)
     if (operationContext?.requestMode === 'assistant') {
-      const { assertAssistantIntegrationCall } = await import(
-        '@/lib/mothership/assistant/tool-policy'
-      )
+      const { assertAssistantIntegrationCall } =
+        await import('@/lib/mothership/assistant/tool-policy')
       const { getToolMetadata } = await import('@/tools/metadata')
       const { _context, ...modelParams } = params
       assertAssistantIntegrationCall(getToolMetadata(toolId), modelParams)
-      const { requireAssistantActionExecution } = await import(
-        '@/lib/assistant-actions/execution-scope'
-      )
+      const { requireAssistantActionExecution } =
+        await import('@/lib/assistant-actions/execution-scope')
       await requireAssistantActionExecution(operationContext, toolId, modelParams)
       scope.envReferenceMode = 'off'
       scope.userId = operationContext.userId
@@ -2185,9 +2181,8 @@ async function executeToolImplementation(
            * runner below: the resolver pulls the db/audit dependency graph, which must
            * never enter the client-bundled tool registry.
            */
-          const { resolveExecutorCredentialToken } = await import(
-            '@/executor/utils/credential-token'
-          )
+          const { resolveExecutorCredentialToken } =
+            await import('@/executor/utils/credential-token')
           const data: CredentialTokenPayload = await waitWithAbort(
             resolveExecutorCredentialToken({
               requestId,
@@ -2440,9 +2435,8 @@ async function executeToolImplementation(
 
     if (normalizedToolId === 'deployed_block_executor') {
       logger.info(`Running custom block tool ${toolId}`, { requestId })
-      const { runCustomBlockTool } = await import(
-        '@/executor/handlers/workflow/custom-block-tool-runner'
-      )
+      const { runCustomBlockTool } =
+        await import('@/executor/handlers/workflow/custom-block-tool-runner')
       // Forward the INVOKING run's identifiers so the child's log correlation
       // names a real execution instead of a freshly-minted phantom id. Taken
       // from the server-resolved scope, never from model-supplied params.
@@ -3324,9 +3318,8 @@ async function expireRefusedCoordinatedToken(
   requestId: string
 ): Promise<void> {
   try {
-    const { invalidateCoordinatedClientToken } = await import(
-      '@/lib/credentials/coordinated-client-token'
-    )
+    const { invalidateCoordinatedClientToken } =
+      await import('@/lib/credentials/coordinated-client-token')
     await invalidateCoordinatedClientToken(accessToken, {
       minimumAgeMs: REJECTED_TOKEN_MINIMUM_AGE_MS,
     })

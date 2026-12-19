@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { TabStrip, type TabStripItem } from '@sim/emcn'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ThemeProvider, useTheme } from 'next-themes'
 import {
   AppRouterContext,
   type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { PathParamsContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime'
-import { ThemeProvider, useTheme } from 'next-themes'
 import { createRoot } from 'react-dom/client'
 import { browserTabTitle } from '@/lib/browser-agent/tab-label'
 import {

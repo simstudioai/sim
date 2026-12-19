@@ -6,11 +6,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "build": "bun scripts/build.ts",
-    "type-check": "tsc --noEmit",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
+    "type-check": "bun check",
     "test:e2e": "bun scripts/test-e2e.ts"
   },
   "dependencies": {

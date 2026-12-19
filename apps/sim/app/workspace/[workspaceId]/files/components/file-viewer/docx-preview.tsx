@@ -94,7 +94,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
       {/* Paint containment stops a file's fixed positioning from drawing over the app. */}
       <div
         ref={scrollRef}
-        className='relative min-h-0 flex-1 overflow-auto bg-[var(--surface-1)] contain-paint [scrollbar-gutter:stable]'
+        className='relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)] contain-paint'
       >
         {!shown && !error && PREVIEW_LOADING_OVERLAY}
         {error !== null && (
@@ -107,7 +107,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
           {/* Holds only what docx-preview rendered, so the overrides are for its own stylesheet. */}
           <div
             ref={contentRef}
-            className='relative [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:shadow-medium! [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0!'
+            className='relative [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0! [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:shadow-medium!'
           />
         </div>
       </div>

@@ -201,8 +201,7 @@ export type AccessResult =
  * the one that says so.
  */
 export type TableAccessPrincipal =
-  | { kind: 'user'; userId: string }
-  | { kind: 'workspace_api_key'; keyCreatorUserId: string }
+  { kind: 'user'; userId: string } | { kind: 'workspace_api_key'; keyCreatorUserId: string }
 
 /** The id the workspace ROLE check runs against, for either principal kind. */
 function roleSubjectUserId(principal: TableAccessPrincipal): string {

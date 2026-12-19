@@ -34,8 +34,8 @@ import {
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
 import {
-  type ProjectionGrant,
   planGrantChanges,
+  type ProjectionGrant,
   resolveDesiredGrants,
 } from '@/ee/scim/lib/projection/grants'
 import {

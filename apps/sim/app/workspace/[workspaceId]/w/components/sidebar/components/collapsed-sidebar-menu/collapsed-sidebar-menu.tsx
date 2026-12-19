@@ -222,7 +222,7 @@ interface CollapsedWorkflowFlyoutItemProps {
 
 const EDIT_ROW_CLASS = cn(
   chipVariants({ active: true, fullWidth: true }),
-  'min-w-0 cursor-default select-none text-small'
+  'min-w-0 cursor-default text-small select-none'
 )
 
 /**
@@ -339,7 +339,7 @@ export function CollapsedChatFlyoutItem({
             onEditKeyDown?.(e)
           }}
           onBlur={onEditBlur}
-          className='w-full min-w-0 border-0 bg-transparent p-0 text-[var(--text-body)] text-small outline-hidden focus:outline-hidden focus:ring-0 focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0'
+          className='w-full min-w-0 border-0 bg-transparent p-0 text-small text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
           maxLength={100}
           disabled={isRenaming}
           onClick={(e) => {
@@ -422,7 +422,7 @@ export function CollapsedWorkflowFlyoutItem({
             onEditKeyDown?.(e)
           }}
           onBlur={onEditBlur}
-          className='w-full min-w-0 border-0 bg-transparent p-0 text-[var(--text-body)] text-small outline-hidden focus:outline-hidden focus:ring-0 focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0'
+          className='w-full min-w-0 border-0 bg-transparent p-0 text-small text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
           maxLength={100}
           disabled={isRenaming}
           onClick={(e) => {

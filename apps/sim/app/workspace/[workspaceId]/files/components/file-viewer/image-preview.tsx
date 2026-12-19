@@ -67,7 +67,7 @@ export const ImagePreview = memo(function ImagePreview({ file, workspaceId }: Im
           src={src}
           alt={file.name}
           className={cn(
-            'max-h-full max-w-full select-none rounded-md object-contain',
+            'max-h-full max-w-full rounded-md object-contain select-none',
             status === 'loaded' && TRANSPARENCY_GRID
           )}
           draggable={false}

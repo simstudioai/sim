@@ -1,7 +1,4 @@
-export {
-  performChatDeploy,
-  performChatUndeploy,
-} from './chat-deploy'
+export { performChatDeploy, performChatUndeploy } from './chat-deploy'
 export {
   admitAnyGraph,
   type GraphAdmission,

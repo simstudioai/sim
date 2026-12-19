@@ -48,8 +48,8 @@ import {
   usageLog,
   user,
   userTableDefinitions,
-  userTableRowSecretProvenance,
   userTableRows,
+  userTableRowSecretProvenance,
   workflow,
   workflowBlocks,
   workflowDeploymentVersion,
@@ -58,8 +58,8 @@ import {
   workflowExecutionSnapshots,
   workflowSubflows,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { authMockFns, envFlagsMock, setEnv, setEnvFlags } from '@sim/testing'
@@ -165,9 +165,9 @@ import { readWorkspaceFileArtifact } from '@/lib/workspace-files/application/rea
 import { readWorkspaceFileText } from '@/lib/workspace-files/application/read-workspace-file-text'
 import { POST as abortChatRoute } from '@/app/api/mothership/chat/abort/route'
 import {
-  POST as addChatResourceRoute,
   DELETE as removeChatResourceRoute,
   PATCH as reorderChatResourcesRoute,
+  POST as addChatResourceRoute,
 } from '@/app/api/mothership/chat/resources/route'
 import { POST as stopChatRoute } from '@/app/api/mothership/chat/stop/route'
 import { POST as forkChatRoute } from '@/app/api/mothership/chats/[chatId]/fork/route'
@@ -179,8 +179,8 @@ import { GET as logRoute } from '@/app/api/v2/logs/[runId]/route'
 import { GET as logsRoute } from '@/app/api/v2/logs/route'
 import { GET as tableRowRoute } from '@/app/api/v2/tables/[tableId]/rows/[rowId]/route'
 import {
-  POST as createRowsRoute,
   GET as tableRowsRoute,
+  POST as createRowsRoute,
 } from '@/app/api/v2/tables/[tableId]/rows/route'
 import { POST as deployWorkflowRoute } from '@/app/api/v2/workflows/[workflowId]/deploy/route'
 import { POST as executeRoute } from '@/app/api/v2/workflows/[workflowId]/execute/route'
@@ -229,9 +229,8 @@ vi.mock('@/lib/mothership/request/session/controller-lease', async (original) =>
   assertChatStreamLease: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/lib/mothership/chat-status', async () => {
-  const { mothershipChatStatusMock } = await import(
-    '@sim/testing/mocks/mothership-chat-status.mock'
-  )
+  const { mothershipChatStatusMock } =
+    await import('@sim/testing/mocks/mothership-chat-status.mock')
   return mothershipChatStatusMock
 })
 vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: () => {} }))

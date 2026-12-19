@@ -25,13 +25,11 @@ export interface ActiveWorkflowRunApplicationContext extends ActiveWorkflowAppli
   runId: string
 }
 
-export interface ActiveWorkflowExecutionApplicationContext
-  extends ActiveWorkflowRunApplicationContext {
+export interface ActiveWorkflowExecutionApplicationContext extends ActiveWorkflowRunApplicationContext {
   deploymentVersionId: string | null
 }
 
-export interface ActiveWorkflowDeploymentVersionApplicationContext
-  extends ActiveWorkflowApplicationContext {
+export interface ActiveWorkflowDeploymentVersionApplicationContext extends ActiveWorkflowApplicationContext {
   deploymentVersionId: string
 }
 

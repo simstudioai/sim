@@ -30,7 +30,7 @@ import {
   Workspaces,
   Wrench,
 } from '@sim/emcn/icons'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/predicates'
 import { CodeIcon, McpIcon, SlackIcon } from '@/components/icons'
 import type { SettingsHeaderMeta } from '@/components/settings/settings-header'
 import type { DeploymentFeatures, DeploymentShape } from '@/lib/api/contracts/workspaces'
@@ -39,12 +39,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 export type SettingsPlane = 'account' | 'selfhost' | 'workspace'
 
 export type AccountSettingsSection =
-  | 'general'
-  | 'desktop'
-  | 'billing'
-  | 'personal-api-keys'
-  | 'admin'
-  | 'mothership'
+  'general' | 'desktop' | 'billing' | 'personal-api-keys' | 'admin' | 'mothership'
 
 /**
  * Settings a self-hoster needs from the managed service: their profile, what
@@ -186,8 +181,10 @@ export interface UnifiedSettingsNavigationItem {
   organizationSection?: OrganizationSettingsSection
 }
 
-interface UnifiedSettingsProjection
-  extends Omit<UnifiedSettingsNavigationItem, 'label' | 'icon' | 'section' | 'docsLink'> {
+interface UnifiedSettingsProjection extends Omit<
+  UnifiedSettingsNavigationItem,
+  'label' | 'icon' | 'section' | 'docsLink'
+> {
   group: UnifiedNavigationSection
 }
 
@@ -1263,8 +1260,7 @@ function isWorkspaceSectionOfferedByDeployment(
   return true
 }
 
-export interface ResolvedWorkspaceNavigationItem
-  extends SettingsNavigationItem<WorkspaceSettingsSection> {
+export interface ResolvedWorkspaceNavigationItem extends SettingsNavigationItem<WorkspaceSettingsSection> {
   canMutate: boolean
   locked: boolean
 }

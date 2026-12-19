@@ -2,8 +2,8 @@ import {
   asyncJobsRegionMock,
   asyncJobsRegionMockFns,
 } from '@sim/testing/mocks/async-jobs-region.mock'
-import { mockEnvObject } from '@sim/testing/mocks/env.mock'
 import { setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { mockEnvObject } from '@sim/testing/mocks/env.mock'
 import { tasks } from '@trigger.dev/sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

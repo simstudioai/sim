@@ -29,9 +29,7 @@ import { useCustomTools } from '@/hooks/queries/custom-tools'
  * boundary of its own.
  */
 const loadCustomToolDetail = () =>
-  import(
-    '@/app/workspace/[workspaceId]/settings/components/custom-tools/components/custom-tool-detail'
-  )
+  import('@/app/workspace/[workspaceId]/settings/components/custom-tools/components/custom-tool-detail')
 const CustomToolDetail = dynamic(() => loadCustomToolDetail().then((m) => m.CustomToolDetail), {
   loading: () => null,
 })

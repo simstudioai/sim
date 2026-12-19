@@ -9,8 +9,8 @@ import {
   flagSpecFor,
   listValuesOf,
   otherSpellings,
-  PROFILE_INJECTED_FIELD,
   pathFlagNameFor,
+  PROFILE_INJECTED_FIELD,
   takesJson,
 } from './request'
 import type { OperationSpec } from './types'

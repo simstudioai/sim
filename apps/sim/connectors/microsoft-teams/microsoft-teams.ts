@@ -9,8 +9,8 @@ import {
 } from '@/connectors/microsoft-teams/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
-  ConnectorListingScopeUnavailableError,
   computeContentHash,
+  ConnectorListingScopeUnavailableError,
   htmlToPlainText,
   isListingScopeUnavailableError,
   isPerMemberListing,

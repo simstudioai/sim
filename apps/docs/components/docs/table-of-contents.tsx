@@ -35,7 +35,7 @@ export function TableOfContents({ headings, active, compact = false }: TableOfCo
               if (details) details.open = false
             }}
             className={cn(
-              'dark:-mx-2 block rounded-md pointer-coarse:py-3 text-docs-control leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2 dark:px-2',
+              'block rounded-md text-docs-control leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)] dark:-mx-2 dark:px-2 pointer-coarse:py-3',
               depth > 2 && 'pl-3 dark:pl-5',
               active === id
                 ? 'text-[var(--docs-toc-current)] underline underline-offset-[3px]'
@@ -76,7 +76,7 @@ export function TableOfContents({ headings, active, compact = false }: TableOfCo
     </details>
   ) : (
     <nav aria-label='On this page' className='px-2'>
-      <h2 className='mb-4 font-medium text-[var(--docs-heading)] text-docs-control leading-5'>
+      <h2 className='mb-4 text-docs-control leading-5 font-medium text-[var(--docs-heading)]'>
         On this page
       </h2>
       {links}

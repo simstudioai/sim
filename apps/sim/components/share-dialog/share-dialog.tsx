@@ -103,7 +103,7 @@ export function ShareDialogPeople({ loading = false, children }: ShareDialogPeop
   return (
     <ChipModalField type='custom' title='People with access'>
       {loading ? (
-        <p className='text-[var(--text-muted)] text-sm'>Loading…</p>
+        <p className='text-sm text-[var(--text-muted)]'>Loading…</p>
       ) : (
         <ul className='flex flex-col gap-2'>{children}</ul>
       )}
@@ -134,8 +134,8 @@ export function ShareDialogPerson({
       <div className='flex items-center gap-2.5'>
         <Avatar size='sm' name={name} src={image} aria-hidden />
         <div className='flex min-w-0 flex-1 flex-col'>
-          <OverflowText label={name} className='text-[var(--text-body)] text-sm' />
-          <OverflowText label={email} className='text-[var(--text-muted)] text-caption' />
+          <OverflowText label={name} className='text-sm text-[var(--text-body)]' />
+          <OverflowText label={email} className='text-caption text-[var(--text-muted)]' />
         </div>
         {actions}
       </div>

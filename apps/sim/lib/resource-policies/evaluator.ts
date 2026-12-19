@@ -1,7 +1,7 @@
 import {
+  requireResourcePolicyConditionDefinition,
   type ResourcePolicyConditionEvaluationFacts,
   type ResourcePolicyConditionOperator,
-  requireResourcePolicyConditionDefinition,
 } from '@/lib/resource-policies/conditions'
 import {
   matchResourcePolicyPrincipal,
@@ -21,8 +21,7 @@ export type ResourcePolicyDecision =
   | { decision: 'implicit_deny' }
 
 interface ResourcePolicyEvaluationFacts
-  extends ResourcePolicyPrincipalEvaluationFacts,
-    ResourcePolicyConditionEvaluationFacts {}
+  extends ResourcePolicyPrincipalEvaluationFacts, ResourcePolicyConditionEvaluationFacts {}
 
 interface EvaluateResourcePolicyInput<ResourceType extends ResourcePolicyResourceType> {
   document: ResourcePolicyDocument<ResourceType>

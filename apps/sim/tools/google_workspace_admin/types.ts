@@ -40,8 +40,7 @@ export interface GoogleWorkspaceAdminGetUserParams extends UserKeyParams {
 }
 
 export interface GoogleWorkspaceAdminCreateUserParams
-  extends AccessTokenParams,
-    GoogleWorkspaceUserProfileParams {
+  extends AccessTokenParams, GoogleWorkspaceUserProfileParams {
   primaryEmail: string
   givenName: string
   familyName: string
@@ -53,8 +52,7 @@ export interface GoogleWorkspaceAdminCreateUserParams
 }
 
 export interface GoogleWorkspaceAdminUpdateUserParams
-  extends UserKeyParams,
-    GoogleWorkspaceUpdateUserFields {}
+  extends UserKeyParams, GoogleWorkspaceUpdateUserFields {}
 
 export type GoogleWorkspaceAdminUserKeyParams = UserKeyParams
 

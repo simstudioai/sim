@@ -433,9 +433,8 @@ export async function processContextsServer(
     }
     if (ctx.kind === 'docs') {
       try {
-        const { searchDocsServerTool } = await import(
-          '@/lib/mothership/tools/server/docs/search-docs'
-        )
+        const { searchDocsServerTool } =
+          await import('@/lib/mothership/tools/server/docs/search-docs')
         const rawQuery = docsMessage || ctx.label || 'Sim documentation'
         let sanitizedQuery = docsQueries.get(rawQuery)
         if (sanitizedQuery === undefined) {
@@ -910,9 +909,7 @@ async function processExecutionLogFromDb(
       { workspaceId: log.workspaceId, workflowId: log.workflowId, executionId: log.executionId }
     )) as Record<string, unknown> | null | undefined
     const executionData = projectExecutionData(materialized ?? null, projection) as
-      | { traceSpans?: TraceSpan[] }
-      | null
-      | undefined
+      { traceSpans?: TraceSpan[] } | null | undefined
     const overview = executionData?.traceSpans?.length
       ? toOverview(executionData.traceSpans)
       : undefined

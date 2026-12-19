@@ -95,7 +95,7 @@ export async function measurePageStarts(
 /** Distance from the top of `ancestor`, which is the offset parent of `element` or one above it. */
 function offsetWithin(element: HTMLElement, ancestor: HTMLElement): number {
   let top = 0
-  for (let node: Element | null = element; node && node !== ancestor; ) {
+  for (let node: Element | null = element; node && node !== ancestor;) {
     if (!(node instanceof HTMLElement)) return Number.NaN
     top += node.offsetTop
     node = node.offsetParent

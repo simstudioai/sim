@@ -63,7 +63,7 @@ export function BenchmarkReference({
     >
       <fieldset disabled={busy || redactionDirty} className='flex min-w-0 flex-col gap-4'>
         <div className='flex flex-col gap-1.5'>
-          <label htmlFor='reference-task-brief' className='text-[var(--text-body)] text-small'>
+          <label htmlFor='reference-task-brief' className='text-small text-[var(--text-body)]'>
             Task brief
           </label>
           <ChipTextarea
@@ -77,7 +77,7 @@ export function BenchmarkReference({
         </div>
         <div className='flex flex-col gap-1.5'>
           <div className='flex items-center justify-between gap-2'>
-            <label htmlFor='reference-spec' className='text-[var(--text-body)] text-small'>
+            <label htmlFor='reference-spec' className='text-small text-[var(--text-body)]'>
               Reference spec
             </label>
             <Chip leftIcon={Upload} onClick={() => fileInput.current?.click()}>
@@ -107,7 +107,7 @@ export function BenchmarkReference({
       </fieldset>
 
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='text-[var(--text-body)] text-small'>
+        <p className='text-small text-[var(--text-body)]'>
           Redacted reference and expected answers
         </p>
         <div className='flex flex-wrap items-center gap-1'>
@@ -147,15 +147,15 @@ export function BenchmarkReference({
             rows={10}
             resizable
           />
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             Each [[BLANK:id]] answer must match the original text exactly. Remove answers revealed
             elsewhere in the text.
           </p>
           <dl className='flex flex-col gap-3'>
             {blanks.map((blank) => (
               <div key={blank.id} className='flex flex-col gap-1'>
-                <dt className='text-[var(--text-body)] text-small'>{blank.id}</dt>
-                <dd className='whitespace-pre-wrap text-[var(--text-muted)] text-small'>
+                <dt className='text-small text-[var(--text-body)]'>{blank.id}</dt>
+                <dd className='text-small whitespace-pre-wrap text-[var(--text-muted)]'>
                   {blank.answer}
                 </dd>
               </div>
@@ -168,7 +168,7 @@ export function BenchmarkReference({
           <Chip variant='primary' disabled={busy} onClick={onSave}>
             {saving ? 'Saving...' : 'Save changes'}
           </Chip>
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             {referenceDirty
               ? 'Changing the brief or reference clears the later results.'
               : 'Changing the blanks clears reconstruction and grading.'}

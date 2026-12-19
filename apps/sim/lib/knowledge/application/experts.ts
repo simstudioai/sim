@@ -10,7 +10,7 @@ import { admitContent } from '@/lib/core/application'
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { type RankedContributor, rankContributors } from '@/lib/knowledge/experts/rank'
+import { rankContributors, type RankedContributor } from '@/lib/knowledge/experts/rank'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import { canLookUpPeople, personFacts } from '@/lib/people/directory-lookup'
@@ -76,8 +76,7 @@ function sourceStatus(account: LiveSearchAccountStatus, organizationId: string):
  * never resolves to a directory person.
  */
 type ContributorIdentity =
-  | { email: string; name?: string | undefined }
-  | { email?: undefined; name: string }
+  { email: string; name?: string | undefined } | { email?: undefined; name: string }
 
 /**
  * The email that resolves a contributor to a directory person: the caller's, when their own

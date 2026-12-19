@@ -7,8 +7,8 @@ import { canonicalJson, omit } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
-import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
 import { decryptApiKey } from '@/lib/api-key/crypto'
+import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
@@ -28,8 +28,8 @@ import {
   GITLAB_AUTHORED_KINDS,
   GITLAB_OPT_IN_KINDS,
   type GitLabCodeScope,
-  type GitLabPerson,
   gitLabDocumentUrl,
+  type GitLabPerson,
   gitLabProjectPath,
   isGitLabMergedCursor,
   readGitLab,
@@ -48,9 +48,9 @@ import {
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/sim-search/live/pages'
 import {
-  ANY_TERM_BUDGET_MS,
   addPartialMatches,
   allowsPartialMatches,
+  ANY_TERM_BUDGET_MS,
   rankPartialMatches,
 } from '@/lib/sim-search/live/term-fallback'
 import {
@@ -69,8 +69,8 @@ import type {
 } from '@/lib/sim-search/live/types'
 import {
   GITLAB_GROUP_MAX_PROJECTS,
-  type GitLabGroupScope,
   gitLabGroupMatchesConfig,
+  type GitLabGroupScope,
   gitLabProjectInGroup,
 } from '@/connectors/gitlab/group'
 import {
@@ -79,9 +79,9 @@ import {
   seedGitLabPermissionContext,
 } from '@/connectors/gitlab/permission-config/repository'
 import {
-  type GitLabCsvSyncContext,
   getGitLabCsvContext,
   gitLabCsvGroupToken,
+  type GitLabCsvSyncContext,
   setGitLabCsvContext,
 } from '@/connectors/gitlab/permission-config/types'
 import { getGitLabDocumentAcls, openGitLabDirectory } from '@/connectors/gitlab/permissions'
@@ -1345,8 +1345,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     const fallback = (kind: string) =>
       Boolean(
         (['code', 'wiki', 'commits'].includes(kind) && string(source.config.ref)) ||
-          ((hasDateBounds(search.filters) || dateSortDirection(search.filters)) &&
-            !(combined && (kind === 'issues' || kind === 'merge_requests')))
+        ((hasDateBounds(search.filters) || dateSortDirection(search.filters)) &&
+          !(combined && (kind === 'issues' || kind === 'merge_requests')))
       )
     let cursor: z.output<typeof groupCursorSchema>
     if (raw) {
@@ -1427,7 +1427,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
             cursor.positions[index] = null
             return []
           }
-          result = await (await openOwned(await grantedOwners(project))).search({
+          result = await (
+            await openOwned(await grantedOwners(project))
+          ).search({
             ...query,
             native: {
               provider: 'gitlab',
@@ -1655,7 +1657,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         const kind = kinds[kindIndex]
         if (!project || !kind) break
         try {
-          const current = await (await session(project)).search({
+          const current = await (
+            await session(project)
+          ).search({
             ...search,
             limit: search.limit,
             native: {

@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { type ScimUserAttributes, scimConnection } from '@sim/db/schema'
+import { scimConnection, type ScimUserAttributes } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'

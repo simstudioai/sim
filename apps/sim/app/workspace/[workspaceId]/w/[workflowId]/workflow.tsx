@@ -110,9 +110,9 @@ import {
   reconcileCanvasEdges,
   reconcileCanvasNodes,
   resolveSelectionConflicts,
+  shouldHighlightContainerDropTarget,
   SUBFLOW_CHILD_NODE_CLASS,
   SUBFLOW_DROP_TARGET_CLASS,
-  shouldHighlightContainerDropTarget,
   validateTriggerPaste,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
 import {

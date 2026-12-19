@@ -1,7 +1,7 @@
 import { workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import { MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
-import { type ExpandedAccessGrantItem, expandAccessGrantItems } from '@/lib/access-grants/items'
+import { expandAccessGrantItems, type ExpandedAccessGrantItem } from '@/lib/access-grants/items'
 import {
   findPersonalAccessGrant,
   isAccessGrantMember,

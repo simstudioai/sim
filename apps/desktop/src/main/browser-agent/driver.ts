@@ -3520,9 +3520,9 @@ async function executeToolInner(
             const checkedPoint = embedding.point
             stable = Boolean(
               embedding.nativePointReliable &&
-                checkedPoint &&
-                Math.abs(checkedPoint.x - topPoint.x) < 1 &&
-                Math.abs(checkedPoint.y - topPoint.y) < 1
+              checkedPoint &&
+              Math.abs(checkedPoint.x - topPoint.x) < 1 &&
+              Math.abs(checkedPoint.y - topPoint.y) < 1
             )
             prepared = checked
             preparedTopPoint = checkedPoint
@@ -4943,9 +4943,9 @@ async function executeToolInner(
             const checkedPoint = embedding.point
             stable = Boolean(
               embedding.nativePointReliable &&
-                checkedPoint &&
-                Math.abs(checkedPoint.x - topPoint.x) < 1 &&
-                Math.abs(checkedPoint.y - topPoint.y) < 1
+              checkedPoint &&
+              Math.abs(checkedPoint.x - topPoint.x) < 1 &&
+              Math.abs(checkedPoint.y - topPoint.y) < 1
             )
             surface = checked
             if (checkedPoint) topPoint = checkedPoint

@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { type ScimUserAttributes, scimConnection } from '@sim/db/schema'
+import { scimConnection, type ScimUserAttributes } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
   organizationMembershipMock,

@@ -23,11 +23,11 @@ import {
   type PermissionGroup,
   type PermissionGroupMember,
   type PermissionGroupWorkspaceRef,
-  type RemovePermissionGroupMemberQuery,
   removePermissionGroupMemberContract,
+  type RemovePermissionGroupMemberQuery,
   type UpdatePermissionGroupBody,
-  type UserPermissionConfig,
   updatePermissionGroupContract,
+  type UserPermissionConfig,
 } from '@/lib/api/contracts/permission-groups'
 import type { ContractJsonResponse } from '@/lib/api/contracts/types'
 import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'

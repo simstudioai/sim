@@ -16,8 +16,8 @@ import { parseBufferInput } from '@/tools/buffer/schema'
 import {
   BUFFER_API_URL,
   BUFFER_POST_SELECTION,
-  type BufferPostResponse,
   bufferHeaders,
+  type BufferPostResponse,
   mapBufferPost,
   parseBufferGraphQLResponse,
 } from '@/tools/buffer/types'

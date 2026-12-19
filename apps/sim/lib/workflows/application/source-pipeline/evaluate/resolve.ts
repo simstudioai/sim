@@ -2,14 +2,14 @@ import { db } from '@sim/db'
 import { workflowBlocks } from '@sim/db/schema'
 import { isRecordLike } from '@sim/utils/object'
 import {
-  type CanonicalizeResult,
   canonicalize,
+  type CanonicalizeResult,
   canonicalizeUnderLock,
   type Diagnostic,
   encodeAnchor,
   isResourceKind,
-  type MaterializeResult,
   materialize,
+  type MaterializeResult,
   type ResourceKeyResolver,
   type ResourceKind,
   type SourceSpan,

@@ -31,9 +31,7 @@ export const DEFAULT_POST_AUTH_ROUTE = APP_ENTRY_PATH
  * - `entry`: the default destination, {@link DEFAULT_POST_AUTH_ROUTE}
  */
 export type PostSignupDestination =
-  | { kind: 'verify' }
-  | { kind: 'redirect'; url: string }
-  | { kind: 'entry' }
+  { kind: 'verify' } | { kind: 'redirect'; url: string } | { kind: 'entry' }
 
 interface PostSignupDestinationParams {
   /** The server-derived effective flag — verification enabled AND deliverable. */

@@ -8,10 +8,10 @@ import '@/lib/core/utils/browser-polyfills'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import {
+  Document as ReactPdfDocument,
   type DocumentProps,
   PasswordResponses,
   pdfjs,
-  Document as ReactPdfDocument,
   type TextContent,
 } from 'react-pdf'
 import { PdfPageCollector } from '@/lib/file-parsers/pdf-layout'
@@ -148,7 +148,7 @@ export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: P
 
       <div
         ref={scrollRef}
-        className='relative flex-1 overflow-auto bg-[var(--surface-1)] [scrollbar-gutter:stable]'
+        className='relative flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)]'
       >
         {!pages && !loadError && !passwordRequest && PREVIEW_LOADING_OVERLAY}
         {loadError && (

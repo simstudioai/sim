@@ -82,12 +82,10 @@ export async function authorizeInvitationMutation(
       authorized++
       if (action === 'resend') break
     } catch (error) {
-      if (
-        !(
-          error instanceof InsufficientWorkspacePermissionsError ||
-          error instanceof NoWorkspaceAccessError
-        )
-      )
+      if (!(
+        error instanceof InsufficientWorkspacePermissionsError ||
+        error instanceof NoWorkspaceAccessError
+      ))
         throw error
     }
   }

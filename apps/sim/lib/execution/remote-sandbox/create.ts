@@ -2,8 +2,8 @@ import { createLogger } from '@sim/logger'
 import { createSandboxPricing, type SandboxPricing } from '@/lib/billing/sandbox-pricing'
 import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import {
-  type ResolvedSandbox,
   repairMissingSandboxImage,
+  type ResolvedSandbox,
 } from '@/lib/execution/remote-sandbox/resolve'
 import type {
   CreateSandboxOptions,

@@ -30,9 +30,9 @@ import {
   clearVerifier,
   loadOauthRowByState,
   loadPreregisteredClient,
-  type McpOauthCallbackReason,
   makeTimedStep,
   mcpAuthGuarded,
+  type McpOauthCallbackReason,
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth'
 import { mcpService } from '@/lib/mcp/service'

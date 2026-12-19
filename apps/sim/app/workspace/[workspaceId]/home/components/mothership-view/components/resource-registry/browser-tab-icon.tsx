@@ -32,8 +32,8 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
     const session = scopeId ? state.sessions[scopeId] : undefined
     return Boolean(
       session &&
-        session.automationTabId === tabId &&
-        (session.automationActive || session.agentRunIds.length > 0)
+      session.automationTabId === tabId &&
+      (session.automationActive || session.agentRunIds.length > 0)
     )
   })
   /** Outcome of the favicon request for one hostname; the image remounts per host. */

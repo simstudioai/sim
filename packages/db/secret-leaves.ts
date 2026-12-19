@@ -17,11 +17,7 @@ import {
  * - `mcpHeaders`: an MCP server's request headers (`{ [name]: value }`), each one a secret position.
  */
 export type SecretLeafShape =
-  | 'subBlocks'
-  | 'workflowState'
-  | 'pausedSnapshot'
-  | 'webhookConfig'
-  | 'mcpHeaders'
+  'subBlocks' | 'workflowState' | 'pausedSnapshot' | 'webhookConfig' | 'mcpHeaders'
 
 /**
  * Seals one value; given a string that is already an envelope the column can open, it returns that

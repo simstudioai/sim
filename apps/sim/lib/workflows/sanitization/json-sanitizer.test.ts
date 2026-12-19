@@ -345,8 +345,7 @@ describe('sanitizeForCopilot credential-routed trigger routing', () => {
     )
 
     const routing = result.blocks['slack-1'].inputs?.[TRIGGER_ROUTING_FIELD] as
-      | Record<string, unknown>
-      | undefined
+      Record<string, unknown> | undefined
     expect(routing?.model).toBe('credential-routed')
     expect(routing?.selectedCredentialId).toBe('cred-123')
     expect(String(routing?.note)).toContain('no per-workflow webhook URL')

@@ -4,14 +4,7 @@ import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 const SPOTIFY_LIBRARY_CHUNK_SIZE = 40
 
 type SpotifyLibraryItemType =
-  | 'track'
-  | 'album'
-  | 'episode'
-  | 'show'
-  | 'audiobook'
-  | 'artist'
-  | 'user'
-  | 'playlist'
+  'track' | 'album' | 'episode' | 'show' | 'audiobook' | 'artist' | 'user' | 'playlist'
 
 interface SpotifyLibraryOptions {
   /** Use `GET /me/library/contains` instead of `/me/library`. */

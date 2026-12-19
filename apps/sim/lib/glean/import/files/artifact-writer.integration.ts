@@ -200,9 +200,8 @@ describe('a document deleted in Sim', () => {
 describe('the folder', () => {
   it('is the import’s own, is followed when renamed, and is made again when deleted', async () => {
     const taken = await db.transaction(async (tx) => {
-      const { createFileFolderRow } = await import(
-        '@/lib/uploads/contexts/workspace/file-folder-manager'
-      )
+      const { createFileFolderRow } =
+        await import('@/lib/uploads/contexts/workspace/file-folder-manager')
       const owner = { entityType: 'workspace' as const, entityId: workspaceId }
       return createFileFolderRow({ owner, userId: person.userId, name: 'From Glean' }, tx)
     })

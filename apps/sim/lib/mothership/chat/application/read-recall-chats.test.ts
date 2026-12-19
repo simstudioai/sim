@@ -18,8 +18,8 @@ import {
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
 import {
-  RECALL_CHATS_AUDIENCE,
   readRecallChats,
+  RECALL_CHATS_AUDIENCE,
 } from '@/lib/mothership/chat/application/read-recall-chats'
 
 const mocks = vi.hoisted(() => ({

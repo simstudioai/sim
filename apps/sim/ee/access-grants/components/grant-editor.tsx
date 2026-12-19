@@ -525,7 +525,7 @@ function GrantForm({
           }
         >
           <div className='flex flex-col gap-3'>
-            <p className='text-[var(--text-muted)] text-small'>
+            <p className='text-small text-[var(--text-muted)]'>
               A grant only turns on items the person's permission group marks Can request. Items it
               marks Unavailable stay off.
             </p>
@@ -599,7 +599,7 @@ function GrantForm({
           }
         >
           {draft.everywhere ? (
-            <p className='text-[var(--text-muted)] text-small'>
+            <p className='text-small text-[var(--text-muted)]'>
               Every workspace, and outside workspaces.
             </p>
           ) : (
@@ -613,7 +613,7 @@ function GrantForm({
                 fullWidth
               />
               {everywhereOnly.length > 0 && (
-                <p role='alert' className='text-[var(--text-error)] text-caption'>
+                <p role='alert' className='text-caption text-[var(--text-error)]'>
                   {everywhereOnly.map((key) => describe(key).label).join(', ')}{' '}
                   {everywhereOnly.length === 1 ? 'needs' : 'need'} Everywhere.
                 </p>
@@ -645,7 +645,7 @@ function GrantForm({
               (directory.isSuccess || savedDirectoryGroup) &&
               directoryGroups.length > 0 && (
                 <div className='flex items-center justify-between gap-3'>
-                  <span className='text-[var(--text-body)] text-sm'>Directory group</span>
+                  <span className='text-sm text-[var(--text-body)]'>Directory group</span>
                   <ChipDropdown
                     aria-label='Directory group'
                     value={draft.directoryGroupId ?? ''}

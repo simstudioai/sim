@@ -10,6 +10,7 @@ import type { DbTransaction } from '@/lib/db/types'
 import { resolveTurnDesktopDevice } from '@/lib/desktop/application/executor'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { insertRunSegment, withRunAdmissionLock } from '@/lib/mothership/async-runs/repository'
+import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
@@ -21,7 +22,6 @@ import {
   buildPersistedUserMessage,
   type UserMessageParams,
 } from '@/lib/mothership/chat/persisted-message'
-import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import type { MothershipEffort } from '@/lib/mothership/model-options'
 import {
   persistedStreamRecoveryConfig,

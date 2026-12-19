@@ -37,7 +37,7 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
       aria-label='Cited sources'
     >
       <div>
-        <h2 className='px-2 py-2 text-[var(--text-body)] text-small'>
+        <h2 className='px-2 py-2 text-small text-[var(--text-body)]'>
           Sources
           <span className='text-[var(--text-muted)]'>
             {sources.length ? ` · ${sources.length}` : ''}
@@ -46,7 +46,7 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
         {sources.length ? (
           sources.map((source) => <SourceCard key={source.url} source={source} />)
         ) : (
-          <p className='px-2 py-2 text-[var(--text-muted)] text-small'>
+          <p className='px-2 py-2 text-small text-[var(--text-muted)]'>
             {history.isPending ||
             (!persisted && history.data?.olderCursor && !history.data.olderMessagesFailed)
               ? 'Loading sources'

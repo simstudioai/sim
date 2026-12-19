@@ -114,8 +114,8 @@ function isOptionalMemoryStorageFailure(error: unknown): boolean {
           'CONNECTION_ENDED',
           'CONNECT_TIMEOUT',
         ].includes(code))) ||
-      (error instanceof Error &&
-        (error.name === 'DrizzleQueryError' || error.name === 'PostgresError'))
+    (error instanceof Error &&
+      (error.name === 'DrizzleQueryError' || error.name === 'PostgresError'))
   )
 }
 

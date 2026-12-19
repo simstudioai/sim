@@ -46,7 +46,7 @@ export function CreateBenchmark({ organizationId, runAsUserId, onCreated }: Crea
       }}
     >
       <div className='flex flex-col gap-1.5'>
-        <label htmlFor='benchmark-workspace' className='text-[var(--text-body)] text-small'>
+        <label htmlFor='benchmark-workspace' className='text-small text-[var(--text-body)]'>
           Source workspace
         </label>
         <ChipCombobox
@@ -69,12 +69,12 @@ export function CreateBenchmark({ organizationId, runAsUserId, onCreated }: Crea
             Load more workspaces
           </Chip>
         )}
-        <p className='text-[var(--text-muted)] text-small'>
+        <p className='text-small text-[var(--text-muted)]'>
           The planner uses the selected user’s sources, not this workspace’s workflows.
         </p>
       </div>
       <div className='flex flex-col gap-1.5'>
-        <label htmlFor='benchmark-name' className='text-[var(--text-body)] text-small'>
+        <label htmlFor='benchmark-name' className='text-small text-[var(--text-body)]'>
           Name
         </label>
         <ChipInput
@@ -88,7 +88,7 @@ export function CreateBenchmark({ organizationId, runAsUserId, onCreated }: Crea
         />
       </div>
       <div className='flex flex-col gap-1.5'>
-        <label htmlFor='benchmark-brief' className='text-[var(--text-body)] text-small'>
+        <label htmlFor='benchmark-brief' className='text-small text-[var(--text-body)]'>
           Task brief
         </label>
         <ChipTextarea
@@ -102,7 +102,7 @@ export function CreateBenchmark({ organizationId, runAsUserId, onCreated }: Crea
         />
       </div>
       {createBenchmark.error && (
-        <p role='alert' className='text-[var(--text-error)] text-small'>
+        <p role='alert' className='text-small text-[var(--text-error)]'>
           {createBenchmark.error.message}
         </p>
       )}

@@ -29,8 +29,8 @@ import { type MothershipResource, sanitizeChatResources } from '@/lib/mothership
 import { executeTool, registerHandler } from '@/lib/mothership/tool-executor/executor'
 import { createServerToolHandler } from '@/lib/mothership/tools/registry/server-tool-adapter'
 import {
-  POST as addMothershipResource,
   DELETE as removeMothershipResource,
+  POST as addMothershipResource,
 } from '@/app/api/mothership/chat/resources/route'
 import { GET as readMothershipChat } from '@/app/api/mothership/chats/[chatId]/route'
 
@@ -699,7 +699,8 @@ describe('open tabs that no longer resolve', () => {
         .select({ resources: copilotChats.resources })
         .from(copilotChats)
         .where(eq(copilotChats.id, f.chatId))
-      expect((stored?.resources as MothershipResource[]).map((resource) => resource.id)).toEqual([
+      if (!stored) throw new Error('chat row missing')
+      expect((stored.resources as MothershipResource[]).map((resource) => resource.id)).toEqual([
         liveId,
       ])
     }
@@ -767,7 +768,8 @@ describe('open tabs that no longer resolve', () => {
           .select({ resources: copilotChats.resources })
           .from(copilotChats)
           .where(eq(copilotChats.id, f.chatId))
-        expect((stored?.resources as MothershipResource[]).map((resource) => resource.id)).toEqual([
+        if (!stored) throw new Error('chat row missing')
+        expect((stored.resources as MothershipResource[]).map((resource) => resource.id)).toEqual([
           fileId,
           search.id,
         ])

@@ -105,7 +105,7 @@ vi.mock('@/blocks/utils', () => ({
 }))
 
 import type { PiRunContext } from '@/executor/handlers/pi/core/backend'
-import { PiBlockHandler, parsePiReviewMentions } from '@/executor/handlers/pi/handler'
+import { parsePiReviewMentions, PiBlockHandler } from '@/executor/handlers/pi/handler'
 import type { ExecutionContext, StreamingExecution } from '@/executor/types'
 import { readTrustedExecutionCost } from '@/executor/utils/errors'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'

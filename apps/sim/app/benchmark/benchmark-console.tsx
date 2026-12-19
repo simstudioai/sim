@@ -51,10 +51,10 @@ export function BenchmarkConsole() {
     <main className='workspace-root min-h-screen bg-[var(--bg)] text-[var(--text-body)]'>
       <div className='mx-auto flex w-full max-w-chat flex-col gap-5 px-6 pt-8'>
         <div className='flex items-center justify-between gap-4'>
-          <h1 className='text-[var(--text-primary)] text-lg'>Benchmarks</h1>
+          <h1 className='text-lg text-[var(--text-primary)]'>Benchmarks</h1>
           <ChipLink href='/account/settings/admin'>Back to settings</ChipLink>
         </div>
-        <p className='text-[var(--text-muted)] text-small'>
+        <p className='text-small text-[var(--text-muted)]'>
           Run a benchmark with a user’s enterprise access. Your admin session stays unchanged.
         </p>
         <div className='grid gap-4 sm:grid-cols-2'>
@@ -123,13 +123,13 @@ export function BenchmarkConsole() {
           </div>
         </div>
         {runAsUserId && (
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             Running as {selectedUser?.email ?? runAsUserId}. Normal permissions and billing for this
             organization apply. Reports are private to you.
           </p>
         )}
         {error && (
-          <p role='alert' className='text-[var(--text-error)] text-small'>
+          <p role='alert' className='text-small text-[var(--text-error)]'>
             {error.message}
           </p>
         )}

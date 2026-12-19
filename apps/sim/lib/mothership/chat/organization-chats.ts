@@ -8,10 +8,10 @@ import { authorizeOrganizationOperation } from '@/lib/core/application/organizat
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { conversations } from '@/lib/mothership/chat/kind'
 import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats'
 import type { MeetingChatMark } from '@/lib/mothership/chat/policy'
-import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { selectedMemorySpaceForNewChat } from '@/lib/mothership/memory/spaces'
@@ -141,8 +141,7 @@ export const createOrganizationChat = {
 
 /** What binds a chat to something else for good; a marked chat is never among a person's own. */
 type OrganizationChatMark =
-  | { benchmark: { id: string; operatorUserId: string } }
-  | { meeting: MeetingChatMark }
+  { benchmark: { id: string; operatorUserId: string } } | { meeting: MeetingChatMark }
 
 /** Called after canonical membership and mode authorization by the operation that needs the chat. */
 export async function createOrganizationChatRecord(

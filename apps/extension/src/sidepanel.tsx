@@ -391,7 +391,7 @@ function SidePanel({ origin }: SidePanelProps) {
     <main className='flex h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]'>
       <div
         className={
-          status ? 'shrink-0 px-3 py-2 text-[var(--text-secondary)] text-caption' : 'sr-only'
+          status ? 'shrink-0 px-3 py-2 text-caption text-[var(--text-secondary)]' : 'sr-only'
         }
         role='status'
       >

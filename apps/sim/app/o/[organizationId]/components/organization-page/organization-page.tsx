@@ -92,8 +92,8 @@ export function OrganizationPage({
         className={cn(PAGE_COLUMN_CLASS, SIDEBAR_DIVIDER_PAD_ABOVE_CLASS, 'flex shrink-0 flex-col')}
       >
         <div className='flex flex-col gap-1 pt-8'>
-          <h1 className='text-[var(--text-primary)] text-lg'>{title}</h1>
-          {description && <p className='text-[var(--text-muted)] text-small'>{description}</p>}
+          <h1 className='text-lg text-[var(--text-primary)]'>{title}</h1>
+          {description && <p className='text-small text-[var(--text-muted)]'>{description}</p>}
         </div>
         <div className='mt-4 flex items-center justify-between gap-2'>
           {/* The row yields to the controls beside it and scrolls sideways under a fade
@@ -102,7 +102,7 @@ export function OrganizationPage({
             ref={tabsRef}
             className={cn(
               scrollFadeXClass,
-              'flex min-w-0 flex-1 items-center gap-[1px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+              'flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-[1px] overflow-x-auto [&::-webkit-scrollbar]:hidden',
               searchMode === 'expanded' && !tabs?.length && 'hidden'
             )}
             {...scrollFadeAttributes(tabEdges)}
@@ -172,7 +172,7 @@ export function OrganizationPage({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]'
+          'min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >

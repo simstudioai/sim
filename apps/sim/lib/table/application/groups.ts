@@ -345,7 +345,8 @@ export const createTableGroupUseCase = defineAuthorizedTableUseCase({
 })
 
 export interface UpdateTableGroupInput
-  extends TableGroupInput,
+  extends
+    TableGroupInput,
     Omit<
       UpdateWorkflowGroupData,
       | 'tableId'
@@ -581,8 +582,7 @@ export const updateTableGroupUseCase = defineAuthorizedTableUseCase({
 })
 
 export interface DeleteTableGroupInput
-  extends TableGroupInput,
-    Omit<DeleteWorkflowGroupData, 'tableId' | 'workspaceId'> {}
+  extends TableGroupInput, Omit<DeleteWorkflowGroupData, 'tableId' | 'workspaceId'> {}
 
 export const deleteTableGroupUseCase = defineAuthorizedTableUseCase({
   operation: tableOperations.deleteGroup,

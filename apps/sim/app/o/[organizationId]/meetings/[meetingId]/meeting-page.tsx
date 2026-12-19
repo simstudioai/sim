@@ -204,7 +204,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
         aside={
           <span className='mr-2 flex min-w-0 items-center gap-2 max-md:hidden'>
             <MeetingStatus status={status} />
-            <span className='whitespace-nowrap text-[var(--text-muted)] text-sm'>
+            <span className='text-sm whitespace-nowrap text-[var(--text-muted)]'>
               {description}
             </span>
           </span>
@@ -288,7 +288,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
             {...scrollFadeAttributes(contentEdges)}
           >
             <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
-              <div className='mb-4 flex items-center gap-2 text-[var(--text-muted)] text-small md:hidden'>
+              <div className='mb-4 flex items-center gap-2 text-small text-[var(--text-muted)] md:hidden'>
                 <MeetingStatus status={status} />
                 {description}
               </div>

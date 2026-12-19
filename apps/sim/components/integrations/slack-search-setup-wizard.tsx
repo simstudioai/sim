@@ -65,7 +65,7 @@ export function SlackSearchSetupWizard({
     ? mode === 'shared'
     : Boolean(
         prepare.data?.sharedAppId &&
-          (!configuredAppId || configuredAppId === prepare.data.sharedAppId)
+        (!configuredAppId || configuredAppId === prepare.data.sharedAppId)
       )
 
   function installShared() {
@@ -129,7 +129,7 @@ export function SlackSearchSetupWizard({
           {prepare.error ? (
             <ChipModalError>{prepare.error.message}</ChipModalError>
           ) : (
-            <p role='status' className='px-2 text-[var(--text-secondary)] text-sm'>
+            <p role='status' className='px-2 text-sm text-[var(--text-secondary)]'>
               Loading Slack setup...
             </p>
           )}
@@ -167,7 +167,7 @@ export function SlackSearchSetupWizard({
           Install the Sim Search app
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-[var(--text-secondary)] text-sm'>
+          <p className='px-2 text-sm text-[var(--text-secondary)]'>
             Add Sim Search to your Slack workspace to ask questions and get answers from your
             connected sources.
           </p>
@@ -230,7 +230,7 @@ export function SlackSearchSetupWizard({
               createAppUrl={configuredAppId ? undefined : prepare.data.createAppUrl}
               disabled={Boolean(prepare.error)}
             />
-            <p className='text-[var(--text-secondary)] text-sm'>
+            <p className='text-sm text-[var(--text-secondary)]'>
               {configuredAppId
                 ? 'In your Slack app, open App Manifest, replace the JSON, and save changes.'
                 : 'In Slack, select your workspace, review the configuration, and click Create.'}
@@ -249,7 +249,7 @@ export function SlackSearchSetupWizard({
         )}
         {step === 'credentials' && (
           <>
-            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+            <p className='px-2 text-sm text-[var(--text-secondary)]'>
               Open Basic Information → App Credentials in the same Slack app. Copy these values,
               then connect the app to Sim.
             </p>
@@ -295,7 +295,7 @@ export function SlackSearchSetupWizard({
         )}
         {step === 'token' && (
           <>
-            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+            <p className='px-2 text-sm text-[var(--text-secondary)]'>
               Open OAuth &amp; Permissions in Slack, choose Install to Workspace (or Reinstall to
               Workspace), and approve access. Then copy the Bot User OAuth Token below.
             </p>

@@ -11,8 +11,7 @@ import { assertToolFileAccess } from '@/app/api/files/authorization'
 type JupyterLogger = ReturnType<typeof createLogger>
 
 export type JupyterUploadFileResolution =
-  | { success: true; buffer: Buffer; fileName: string }
-  | { success: false; response: Response }
+  { success: true; buffer: Buffer; fileName: string } | { success: false; response: Response }
 
 /** Resolves either a protected Sim file or legacy inline base64 content for upload. */
 export async function resolveJupyterUploadFile(

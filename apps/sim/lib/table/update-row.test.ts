@@ -68,8 +68,7 @@ function findExecutedSqlContaining(substring: string): boolean {
  */
 function lastSetDataSql(): { strings?: string[]; values?: unknown[] } | undefined {
   const payload = dbChainMockFns.set.mock.calls.at(-1)?.[0] as
-    | { data?: { strings?: string[]; values?: unknown[] } }
-    | undefined
+    { data?: { strings?: string[]; values?: unknown[] } } | undefined
   return payload?.data
 }
 

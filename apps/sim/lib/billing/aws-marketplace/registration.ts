@@ -22,8 +22,7 @@ const REJECTED_TOKEN_ERRORS = new Set(['InvalidTokenException', 'ExpiredTokenExc
 const NO_ENTITLEMENT_RETRY_DELAYS_MS = [500, 1_000]
 
 type AwsMarketplaceRegistration =
-  | { kind: 'claimed'; claimToken: string }
-  | { kind: AwsMarketplaceOnboardingError }
+  { kind: 'claimed'; claimToken: string } | { kind: AwsMarketplaceOnboardingError }
 
 function errorName(error: unknown): string | undefined {
   return error instanceof Error ? error.name : undefined

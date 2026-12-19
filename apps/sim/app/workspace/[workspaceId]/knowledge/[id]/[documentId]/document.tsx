@@ -26,8 +26,8 @@ import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
 import { formatTokenCount } from '@/lib/tokenization'
 import {
-  FOLDERED_RESOURCE_HEADERS,
   folderBreadcrumbItems,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
@@ -92,9 +92,7 @@ const logger = createLogger('Document')
  * action starts the download first.
  */
 const loadChunkEditor = () =>
-  import(
-    '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/chunk-editor/chunk-editor'
-  )
+  import('@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/chunk-editor/chunk-editor')
 const ChunkEditor = dynamic(() => loadChunkEditor().then((m) => m.ChunkEditor), {
   loading: () => null,
 })
@@ -784,7 +782,7 @@ export function Document({
               setEnabledFilter([])
               setSelectedChunks(new Set())
             }}
-            className='flex h-[32px] w-full items-center justify-center rounded-md text-[var(--text-secondary)] text-caption transition-colors hover-hover:bg-[var(--surface-active)]'
+            className='flex h-[32px] w-full items-center justify-center rounded-md text-caption text-[var(--text-secondary)] transition-colors hover-hover:bg-[var(--surface-active)]'
           >
             Clear all filters
           </button>
@@ -1033,7 +1031,7 @@ export function Document({
               content: (
                 <div className='flex items-center gap-2'>
                   <FileText className='size-5 shrink-0 text-[var(--text-muted)]' />
-                  <span className='text-[var(--text-muted)] text-sm italic'>
+                  <span className='text-sm text-[var(--text-muted)] italic'>
                     {processingStatus === 'pending' && 'Waiting to process...'}
                     {processingStatus === 'processing' && 'Processing document...'}
                     {processingStatus === 'failed' && 'Failed to process document'}
@@ -1232,7 +1230,7 @@ export function Document({
         <Resource>
           <Resource.Header icon={FileText} breadcrumbs={loadingBreadcrumbs} />
           <div className='flex flex-1 items-center justify-center'>
-            <span className='text-[var(--text-muted)] text-sm'>Loading chunk...</span>
+            <span className='text-sm text-[var(--text-muted)]'>Loading chunk...</span>
           </div>
         </Resource>
       )

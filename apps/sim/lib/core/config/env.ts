@@ -104,7 +104,8 @@ const getEnv = (variable: string): string | undefined => {
 export const publicEnvMissingAtModuleInit =
   typeof window !== 'undefined' && window.__ENV === undefined
 
-// biome-ignore format: keep alignment for readability
+// Hand-aligned for readability.
+// prettier-ignore
 export const env = createEnv({
   skipValidation: true,
 

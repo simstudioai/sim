@@ -22,11 +22,7 @@ export interface ApplicableAccessGrantItem {
 
 /** What one grant item did to a config: lifted it, or why it left it alone. */
 export type AccessGrantItemOutcome =
-  | 'lifted'
-  | 'already_allowed'
-  | 'unavailable'
-  | 'parent_unavailable'
-  | 'unknown_item'
+  'lifted' | 'already_allowed' | 'unavailable' | 'parent_unavailable' | 'unknown_item'
 
 export interface AppliedAccessGrants {
   config: PermissionGroupConfig | null

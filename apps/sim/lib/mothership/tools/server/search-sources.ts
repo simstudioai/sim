@@ -1,8 +1,8 @@
 import { listSearchSourcesContract } from '@/lib/api/contracts/knowledge/connectors'
 import {
   type OrganizationSearchSourcesInput,
-  type OrganizationSearchSourcesOutput,
   organizationSearchSourcesInputSchema,
+  type OrganizationSearchSourcesOutput,
   organizationSearchSourcesOutputSchema,
 } from '@/lib/api/contracts/mothership-search-sources'
 import { cursorRoute } from '@/lib/api/cursor-binding'

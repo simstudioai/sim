@@ -6,8 +6,8 @@ import {
   type DesktopBridge,
   expect,
   focusFirstWindow,
-  SIM_DIR,
   serve,
+  SIM_DIR,
   test,
 } from './harness'
 

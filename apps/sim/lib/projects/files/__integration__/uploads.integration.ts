@@ -14,8 +14,8 @@ import {
   uploadSession,
   user,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -284,7 +284,10 @@ describe('Project outer transaction cleanup for upload sessions', () => {
     expect(key).not.toBe('')
     expect(await readFile(join(storageRoot, key), 'utf8')).toBe(source)
     expect(
-      await db.select().from(outboxEvent).where(sql`${outboxEvent.payload}->>'key' = ${key}`)
+      await db
+        .select()
+        .from(outboxEvent)
+        .where(sql`${outboxEvent.payload}->>'key' = ${key}`)
     ).toEqual([])
   })
 })

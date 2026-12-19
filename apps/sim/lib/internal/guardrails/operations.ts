@@ -28,8 +28,8 @@ import {
   resolveBedrockCredentialSession,
 } from '@/lib/internal/llm/bedrock-credential'
 import {
-  type InternalToolOperationContext,
   internalToolHoldsGrants,
+  type InternalToolOperationContext,
 } from '@/lib/internal/tool-operations/types'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import {

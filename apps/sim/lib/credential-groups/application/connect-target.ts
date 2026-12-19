@@ -112,9 +112,7 @@ interface ConnectConfirmOffer extends ConnectOffer {
 
 /** What the connect page shows a signed-in person. */
 type CredentialGroupConnectOutcome =
-  | CredentialGroupConnectRefusal
-  | ConnectConfirmOffer
-  | AlreadyConnected
+  CredentialGroupConnectRefusal | ConnectConfirmOffer | AlreadyConnected
 
 type ConnectDecision =
   | CredentialGroupConnectRefusal
@@ -285,8 +283,7 @@ export const openCredentialGroupConnect = defineAuthorizedCredentialUserUseCase(
 
 /** What starting a connection did: minted the person's focused link, or why it did not. */
 type CredentialGroupConnectStart =
-  | CredentialGroupConnectRefusal
-  | { kind: 'started'; invitationToken: string; optionId: string }
+  CredentialGroupConnectRefusal | { kind: 'started'; invitationToken: string; optionId: string }
 
 interface StartedConnect {
   kind: 'started'

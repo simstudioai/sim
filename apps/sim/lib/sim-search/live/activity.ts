@@ -4,10 +4,10 @@ import { canonicalJson } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import {
   DEFAULT_ACTIVITY_TOP_K,
+  listMyActivityInputSchema,
   type ListMyActivityResult,
   type LiveSearchProvider,
   type LiveSourceStatus,
-  listMyActivityInputSchema,
   MAX_ACTIVITY_WINDOW_DAYS,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
@@ -29,8 +29,8 @@ import {
   type AccountActivity,
   type ActivityBound,
   type ActivityEntry,
-  type ActivityStopReason,
   activityEntryKey,
+  type ActivityStopReason,
   mergeActivityPage,
   readActivityCursor,
   writeActivityCursor,

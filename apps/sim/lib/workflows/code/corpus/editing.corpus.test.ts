@@ -16,9 +16,9 @@ import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registr
 import { generateReapplyCorpus, generateRegistryCorpus } from '@/lib/workflows/code/corpus'
 import type { CanvasOp } from '@/lib/workflows/code/corpus/canvas-ops.test-helpers'
 import {
-  COVERAGE_MIN_TRIALS,
   type CodeEdit,
   codeEditFailure,
+  COVERAGE_MIN_TRIALS,
   EMPTY,
   engineOp,
   FUZZ_SLICES,

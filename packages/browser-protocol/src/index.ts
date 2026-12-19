@@ -121,8 +121,7 @@ export function browserToolRendererTimeoutMs(
     case 'browser_upload_file':
     case 'browser_save_download':
     case 'browser_batch':
-    // May wait on the user to allow signing in to the site.
-    case 'browser_fill_saved_login':
+    case 'browser_fill_saved_login': // May wait on the user to allow signing in to the site.
       return BROWSER_NAVIGATION_RENDERER_TIMEOUT_MS
     case 'browser_wait_for':
       return (

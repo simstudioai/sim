@@ -143,7 +143,7 @@ export function Copilot() {
                 title={key.name || 'Unnamed Key'}
                 description={key.displayKey}
                 badge={
-                  <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                  <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                     {`last used ${formatLastUsed(key.lastUsed).toLowerCase()}`}
                   </span>
                 }

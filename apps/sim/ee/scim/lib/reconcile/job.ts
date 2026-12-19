@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { type ScimConnectionSettings, scimConnection, scimGroup } from '@sim/db/schema'
+import { scimConnection, type ScimConnectionSettings, scimGroup } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'

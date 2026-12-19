@@ -3,11 +3,11 @@ import type { BrowserTabsState, BrowserToolName, BrowserToolResponse } from '@si
 import { refFor } from './executor-sim'
 import {
   attachBrowserPanel,
-  test as base,
   type DesktopBridge,
   expect,
   focusFirstWindow,
   serve,
+  test as base,
   ToolAuthorizer,
 } from './harness'
 
@@ -235,7 +235,7 @@ function browserTools(
 
 const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
   toolsSite: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this destructuring, and this one has none.
+    // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this destructuring, and this one has none.
     async ({}, use) => {
       const fixture: ToolsSite = {
         origin: '',
@@ -298,8 +298,7 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
           case '/api/desktop/tool/file': {
             const { toolCallId, index } = JSON.parse(await readBody(request))
             const args = fixture.authorizer.calls.get(toolCallId)?.args as
-              | { paths?: unknown }
-              | undefined
+              { paths?: unknown } | undefined
             const found = Array.isArray(args?.paths) && args.paths[index] === 'files/receipt.txt'
             const beforeResponse = fixture.beforeUploadResponse
             fixture.beforeUploadResponse = undefined

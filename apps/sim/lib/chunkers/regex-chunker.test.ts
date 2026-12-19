@@ -21,12 +21,11 @@ describe('RegexChunker', () => {
     it.concurrent('should not exceed chunkSize tokens approximately', async () => {
       const chunkSize = 30
       const chunker = new RegexChunker({ pattern: '\\n\\n', chunkSize })
-      const text =
-        'Paragraph one with some words. '.repeat(5) +
-        '\n\n' +
-        'Paragraph two with more words. '.repeat(5) +
-        '\n\n' +
-        'Paragraph three continues here. '.repeat(5)
+      const text = `${'Paragraph one with some words. '.repeat(
+        5
+      )}\n\n${'Paragraph two with more words. '.repeat(
+        5
+      )}\n\n${'Paragraph three continues here. '.repeat(5)}`
       const chunks = await chunker.chunk(text)
 
       for (const chunk of chunks) {

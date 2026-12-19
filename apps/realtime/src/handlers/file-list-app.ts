@@ -1,6 +1,6 @@
 import type { RoomAuthorizationResult } from '@sim/platform-authz/rooms'
 import { FILE_DOC_INTERNAL_HEADERS, FILE_DOC_TIMEOUTS } from '@sim/realtime-protocol/file-doc'
-import { type ProjectRoomRef, projectFileDocTarget, ROOM_TYPES } from '@sim/realtime-protocol/rooms'
+import { projectFileDocTarget, type ProjectRoomRef, ROOM_TYPES } from '@sim/realtime-protocol/rooms'
 import { toRecord } from '@sim/utils/object'
 import { env, getBaseUrl } from '@/env'
 import { fetchProjectFileDocAccess } from '@/handlers/file-doc-app'

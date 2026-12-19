@@ -7,7 +7,7 @@ import { getOAuthServiceCloudRestriction } from '@sim/deployment-config/env-capa
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import { type BetterAuthOptions, betterAuth, type User } from 'better-auth'
+import { betterAuth, type BetterAuthOptions, type User } from 'better-auth'
 import {
   APIError,
   createAuthMiddleware,

@@ -14,8 +14,8 @@ import {
   subscription,
   user,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
   workspaceFileVersion,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -180,15 +180,12 @@ describe('Project file content against PostgreSQL and the local object store', (
     check(
       `workspace ${mutation} waits for Project authority before locking shared file resources`,
       async () => {
-        const { uploadWorkspaceFile, updateWorkspaceFileContent } = await import(
-          '@/lib/uploads/contexts/workspace/file-manager'
-        )
-        const { defineAuthorizedProjectFileUseCase } = await import(
-          '@/lib/projects/files/application/authorized-use-case'
-        )
-        const { projectFileOperations } = await import(
-          '@/lib/projects/files/application/operations'
-        )
+        const { uploadWorkspaceFile, updateWorkspaceFileContent } =
+          await import('@/lib/uploads/contexts/workspace/file-manager')
+        const { defineAuthorizedProjectFileUseCase } =
+          await import('@/lib/projects/files/application/authorized-use-case')
+        const { projectFileOperations } =
+          await import('@/lib/projects/files/application/operations')
         const f = await fixture()
         const initial = await uploadWorkspaceFile(
           f.workspaceId,
@@ -522,9 +519,8 @@ describe('Project file content against PostgreSQL and the local object store', (
   check(
     'archived Project history releases bytes with canonical storage context in the purge transaction',
     async () => {
-      const { releaseWorkspaceFileVersionsForPurgeInTx } = await import(
-        '@/lib/uploads/contexts/workspace/file-version-store'
-      )
+      const { releaseWorkspaceFileVersionsForPurgeInTx } =
+        await import('@/lib/uploads/contexts/workspace/file-version-store')
       const { archiveProjectFileItems } = await import('@/lib/projects/files/application/lifecycle')
       const f = await fixture()
       const created = await createProjectFile.execute({
@@ -569,21 +565,16 @@ describe('Project file content against PostgreSQL and the local object store', (
     'preserves workspace bytes, current folder paths, history, and accounting through shared storage',
     async () => {
       const f = await fixture()
-      const { createWorkspaceFile, createWorkspaceFileFromBuffer } = await import(
-        '@/lib/workspace-files/application/create-workspace-file'
-      )
-      const { updateWorkspaceFileContent } = await import(
-        '@/lib/workspace-files/application/update-workspace-file-content'
-      )
-      const { readWorkspaceFileContent } = await import(
-        '@/lib/workspace-files/application/read-workspace-file-content'
-      )
-      const { archiveWorkspaceFileItemsOperation } = await import(
-        '@/lib/workspace-files/application/archive-workspace-file-items'
-      )
-      const { restoreWorkspaceFileOperation } = await import(
-        '@/lib/workspace-files/application/restore-workspace-file'
-      )
+      const { createWorkspaceFile, createWorkspaceFileFromBuffer } =
+        await import('@/lib/workspace-files/application/create-workspace-file')
+      const { updateWorkspaceFileContent } =
+        await import('@/lib/workspace-files/application/update-workspace-file-content')
+      const { readWorkspaceFileContent } =
+        await import('@/lib/workspace-files/application/read-workspace-file-content')
+      const { archiveWorkspaceFileItemsOperation } =
+        await import('@/lib/workspace-files/application/archive-workspace-file-items')
+      const { restoreWorkspaceFileOperation } =
+        await import('@/lib/workspace-files/application/restore-workspace-file')
       const { createWorkspaceFileFolderOperation, updateWorkspaceFileFolderOperation } =
         await import('@/lib/workspace-files/application/folders')
       const originalFolder = await createWorkspaceFileFolderOperation.execute({
@@ -1147,9 +1138,8 @@ describe('Project file lifecycle against PostgreSQL and private storage', () => 
   check(
     'recursive archive and restore preserve individually archived files, bytes, attribution, and billing',
     async () => {
-      const { archiveProjectFileItems, restoreProjectFileFolder } = await import(
-        '@/lib/projects/files/application/lifecycle'
-      )
+      const { archiveProjectFileItems, restoreProjectFileFolder } =
+        await import('@/lib/projects/files/application/lifecycle')
       const f = await fixture()
       const parent = await createProjectFileFolder.execute({
         principal: f.principal,
@@ -1222,9 +1212,8 @@ describe('Project file lifecycle against PostgreSQL and private storage', () => 
   check(
     'bulk moves and archives reject foreign items, conflicts, and descendant cycles atomically',
     async () => {
-      const { archiveProjectFileItems, moveProjectFileItems } = await import(
-        '@/lib/projects/files/application/lifecycle'
-      )
+      const { archiveProjectFileItems, moveProjectFileItems } =
+        await import('@/lib/projects/files/application/lifecycle')
       const f = await fixture()
       const other = await fixture()
       const destination = await createProjectFileFolder.execute({
@@ -1293,9 +1282,8 @@ describe('Project file lifecycle against PostgreSQL and private storage', () => 
   check(
     'file restore re-roots from archived folders and deduplicates while rename preserves byte identity',
     async () => {
-      const { archiveProjectFileItems, renameProjectFile, restoreProjectFile } = await import(
-        '@/lib/projects/files/application/lifecycle'
-      )
+      const { archiveProjectFileItems, renameProjectFile, restoreProjectFile } =
+        await import('@/lib/projects/files/application/lifecycle')
       const f = await fixture()
       const parent = await createProjectFileFolder.execute({
         principal: f.principal,

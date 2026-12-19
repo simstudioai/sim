@@ -9,7 +9,7 @@
   "type": "module",
   "main": "dist/main.cjs",
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": ">=20.0.0"
   },
   "scripts": {
@@ -23,11 +23,7 @@
     "package:share": "bun run scripts/package-share.ts",
     "install:local": "bun run scripts/install-local.ts",
     "capture-test": "bun run scripts/capture-test/run.ts",
-    "type-check": "tsc --noEmit",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
+    "type-check": "bun check",
     "test": "bun run scripts/build-native.ts && vitest run",
     "test:watch": "bun run scripts/build-native.ts && vitest",
     "test:e2e": "playwright test"

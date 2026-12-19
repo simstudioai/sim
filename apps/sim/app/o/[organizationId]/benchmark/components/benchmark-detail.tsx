@@ -126,7 +126,7 @@ function BenchmarkEditor({
   return (
     <div className='flex flex-col gap-8 divide-y divide-[var(--border)] [&>section+section]:pt-8'>
       {edit && edit.version !== benchmark.version && (
-        <div role='alert' className='flex items-center gap-3 text-[var(--text-muted)] text-small'>
+        <div role='alert' className='flex items-center gap-3 text-small text-[var(--text-muted)]'>
           This benchmark changed. Copy any edits you need, then load the latest version.
           <Chip onClick={() => setEdit(null)}>Discard local edits</Chip>
         </div>
@@ -187,8 +187,8 @@ function BenchmarkEditor({
           />
         </div>
         <div className='flex flex-col gap-3 rounded-lg border border-[var(--border)] p-4'>
-          <h3 className='text-[var(--text-primary)] text-base'>Compare models</h3>
-          <p className='text-[var(--text-muted)] text-small'>
+          <h3 className='text-base text-[var(--text-primary)]'>Compare models</h3>
+          <p className='text-small text-[var(--text-muted)]'>
             All models use {planner.effort} effort and the same evaluator.
           </p>
           <div className='flex flex-wrap items-center gap-2'>
@@ -226,14 +226,14 @@ function BenchmarkEditor({
             </Chip>
           </div>
           {comparing && (
-            <p role='status' className='text-[var(--text-muted)] text-small'>
+            <p role='status' className='text-small text-[var(--text-muted)]'>
               Keep this page open.{' '}
               {stage ? `Current step: ${stage}.` : 'Starting the next model...'}
             </p>
           )}
         </div>
         {!canPlan && (
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             The selected user needs Plan mode access and permission to create organization
             workspaces.
           </p>
@@ -247,7 +247,7 @@ function BenchmarkEditor({
             resizable
           />
         ) : (
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             Save the reference and blanks before running the planner.
           </p>
         )}
@@ -281,7 +281,7 @@ function BenchmarkEditor({
         }
       >
         <div className='flex flex-col gap-2'>
-          <label htmlFor='benchmark-run-label' className='text-[var(--text-body)] text-small'>
+          <label htmlFor='benchmark-run-label' className='text-small text-[var(--text-body)]'>
             Run label (optional)
           </label>
           <ChipInput
@@ -295,11 +295,11 @@ function BenchmarkEditor({
         </div>
         {artifacts.grade && (
           <>
-            <p className='text-[var(--text-primary)] text-base'>
+            <p className='text-base text-[var(--text-primary)]'>
               <span className='tabular-nums'>
                 {total ? Math.round((correct / total) * 100) : 0}%
               </span>
-              <span className='ml-2 text-[var(--text-muted)] text-small'>
+              <span className='ml-2 text-small text-[var(--text-muted)]'>
                 {correct} of {total} required details recovered
               </span>
             </p>
@@ -333,7 +333,7 @@ export function BenchmarkDetail({
     return (
       <p
         role={benchmarkQuery.error ? 'alert' : 'status'}
-        className='text-[var(--text-muted)] text-small'
+        className='text-small text-[var(--text-muted)]'
       >
         {benchmarkQuery.error?.message ?? 'Loading benchmark...'}
       </p>
@@ -342,7 +342,7 @@ export function BenchmarkDetail({
 
   if ((benchmark.runAsUserId ?? benchmark.userId) !== runAsUserId)
     return (
-      <p role='alert' className='text-[var(--text-error)] text-small'>
+      <p role='alert' className='text-small text-[var(--text-error)]'>
         This benchmark runs as a different user. Select another benchmark.
       </p>
     )
@@ -372,8 +372,8 @@ export function BenchmarkDetail({
     <div aria-busy={benchmarkQuery.isFetching} className='flex flex-col gap-6'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='min-w-0'>
-          <h2 className='break-words text-[var(--text-primary)] text-base'>{benchmark.name}</h2>
-          <p className='mt-1 break-words text-[var(--text-muted)] text-small'>
+          <h2 className='text-base break-words text-[var(--text-primary)]'>{benchmark.name}</h2>
+          <p className='mt-1 text-small break-words text-[var(--text-muted)]'>
             Source:{' '}
             {workspaces.data?.pages
               .flatMap((page) => page.workspaces)
@@ -402,17 +402,17 @@ export function BenchmarkDetail({
         </div>
       </div>
       {error && (
-        <p role='alert' className='text-[var(--text-error)] text-small'>
+        <p role='alert' className='text-small text-[var(--text-error)]'>
           {error}
         </p>
       )}
       {comparison.error && (
-        <p className='text-[var(--text-muted)] text-small'>
+        <p className='text-small text-[var(--text-muted)]'>
           The comparison stopped. Completed models remain in Run history.
         </p>
       )}
       {benchmark.runningStage && !activeLease && !runStage.isPending && !comparison.isPending && (
-        <p role='status' className='text-[var(--text-muted)] text-small'>
+        <p role='status' className='text-small text-[var(--text-muted)]'>
           The previous attempt expired. Run that step again.
         </p>
       )}

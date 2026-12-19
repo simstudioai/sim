@@ -3,7 +3,6 @@ import { folderQueriesMock } from '@sim/testing/mocks/folder-queries.mock'
 import { permissionsMock } from '@sim/testing/mocks/permissions.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { tableMock } from '@sim/testing/mocks/table.mock'
 import { tableApiMock, tableApiMockFns } from '@sim/testing/mocks/table-api.mock'
 import {
   tableApplicationTablesMock,
@@ -13,6 +12,7 @@ import { tableBillingMock } from '@sim/testing/mocks/table-billing.mock'
 import { tableRouteUtilsMock } from '@sim/testing/mocks/table-route-utils.mock'
 import { tableServiceMock } from '@sim/testing/mocks/table-service.mock'
 import { tableWireMock } from '@sim/testing/mocks/table-wire.mock'
+import { tableMock } from '@sim/testing/mocks/table.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/table/api', () => tableApiMock)

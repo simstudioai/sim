@@ -14,9 +14,9 @@ import { expandAccessGrantItems } from '@/lib/access-grants/items'
 import {
   type AccessGrantActor,
   type AccessGrantDetail,
+  accessGrantExists,
   type AccessGrantMemberPageOptions,
   type AccessGrantSummary,
-  accessGrantExists,
   countAccessGrantPeople,
   deleteAccessGrantMember,
   deleteAccessGrantRecord,

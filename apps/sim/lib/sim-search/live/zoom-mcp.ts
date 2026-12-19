@@ -154,19 +154,21 @@ export async function searchZoomMcp(
     ...(nextCursor ? { nextCursor } : {}),
     hasMore: capped || read.interrupted,
     partial: dropped || capped || localSort || read.interrupted,
-    message:
-      'Zoom searches provider-indexed meeting keywords and returns historical occurrences only. Previews are meeting metadata, not transcript evidence. Read an occurrence for the assets your account can access. Dates use actual meeting start time.' +
-      (nextCursor
+    message: `Zoom searches provider-indexed meeting keywords and returns historical occurrences only. Previews are meeting metadata, not transcript evidence. Read an occurrence for the assets your account can access. Dates use actual meeting start time.${
+      nextCursor
         ? ' Continue this exact query promptly; Zoom continuation tokens expire after 15 minutes.'
-        : '') +
-      (localSort
+        : ''
+    }${
+      localSort
         ? ' Date sorting covers this retrieved page; continue all pages before making account-wide ordering claims.'
-        : '') +
-      (capped ? ' The candidate limit was reached; narrow the query.' : '') +
-      (dropped ? ' Unsupported or no-longer-readable meetings were excluded.' : '') +
-      (read.interrupted
+        : ''
+    }${capped ? ' The candidate limit was reached; narrow the query.' : ''}${
+      dropped ? ' Unsupported or no-longer-readable meetings were excluded.' : ''
+    }${
+      read.interrupted
         ? ` Zoom stopped answering before every meeting was checked, so only the meetings read in time are listed. ${input.native?.cursor ? 'Repeat this search with the same cursor' : 'Search again'} for the rest.`
-        : ''),
+        : ''
+    }`,
   }
 }
 

@@ -1,5 +1,5 @@
 import { escapeRegExp } from '@sim/utils/string'
-import { type WebContents, type WebFrameMain, webContents } from 'electron'
+import { type WebContents, webContents, type WebFrameMain } from 'electron'
 import { LRUCache } from 'lru-cache'
 import { normalizeOrigin } from '@/main/browser-credentials/origin'
 

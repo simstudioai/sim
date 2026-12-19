@@ -12,15 +12,15 @@ import type { NextRequest } from 'next/server'
 import { mothershipEventsQuerySchema } from '@/lib/api/contracts/mothership-chats'
 import { validationErrorResponse } from '@/lib/api/server'
 import {
-  InternalUnauthenticatedError,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes/internal-json-route'
 import { isChatEnabled } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { createSSEStream, createWorkspaceSSE } from '@/lib/events/sse-endpoint'
+import { chatPubSub, type ChatStatusEvent } from '@/lib/mothership/chat-status'
 import { authorizeOrganizationChatEvents } from '@/lib/mothership/chat/organization-chats'
-import { type ChatStatusEvent, chatPubSub } from '@/lib/mothership/chat-status'
 
 export const dynamic = 'force-dynamic'
 

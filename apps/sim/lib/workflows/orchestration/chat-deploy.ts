@@ -12,8 +12,8 @@ import { encryptSecret } from '@/lib/core/security/encryption'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import {
   getWorkflowDeploymentSummary,
-  type PerformFullDeployParams,
   performFullDeploy,
+  type PerformFullDeployParams,
 } from '@/lib/workflows/orchestration/deploy'
 
 const logger = createLogger('ChatDeployOrchestration')

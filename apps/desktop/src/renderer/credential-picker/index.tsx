@@ -51,7 +51,7 @@ function AccountText({ account }: { account: CredentialPickerAccount }) {
   return (
     <span className='flex min-w-0 flex-1 flex-col'>
       <OverflowText label={account.username || 'No username'} className='text-small' />
-      <span className='text-[var(--text-muted)] text-caption'>
+      <span className='text-caption text-[var(--text-muted)]'>
         {account.site ?? MASKED_PASSWORD}
       </span>
     </span>
@@ -164,7 +164,7 @@ function FillList({ configuration, api }: FillListProps) {
     >
       <SiteIcon icon={account.icon} />
       <OverflowText label={account.username || 'No username'} className='flex-1 text-small' />
-      <span className='shrink-0 text-[var(--text-muted)] text-caption'>
+      <span className='shrink-0 text-caption text-[var(--text-muted)]'>
         {account.site ?? MASKED_PASSWORD}
       </span>
     </div>
@@ -187,7 +187,7 @@ function FillList({ configuration, api }: FillListProps) {
         {sameSite.length > 0 && (
           <>
             {exact.length > 0 && <div className={DIVIDER} />}
-            <div className='px-2 pt-1 pb-0.5 text-[var(--text-muted)] text-caption'>
+            <div className='px-2 pt-1 pb-0.5 text-caption text-[var(--text-muted)]'>
               Other logins for {configuration.domain}
             </div>
             {sameSite.map(row)}
@@ -195,7 +195,7 @@ function FillList({ configuration, api }: FillListProps) {
         )}
       </div>
       {error && (
-        <p role='alert' className='px-2 py-1 text-[var(--text-error)] text-caption'>
+        <p role='alert' className='px-2 py-1 text-caption text-[var(--text-error)]'>
           {error.message}
         </p>
       )}
@@ -297,9 +297,9 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
     >
       <div className='flex items-start gap-2'>
         <div className='flex min-w-0 flex-1 flex-col'>
-          <OverflowText label={title} className='font-medium text-small' />
+          <OverflowText label={title} className='text-small font-medium' />
           {configuration.kind === 'save' && (
-            <OverflowText label={host} className='text-[var(--text-muted)] text-caption' />
+            <OverflowText label={host} className='text-caption text-[var(--text-muted)]' />
           )}
         </div>
         {configuration.kind === 'save' && (
@@ -313,12 +313,12 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
         <AccountText account={account} />
       </div>
       {configuration.kind === 'agent-sign-in' && (
-        <p className='text-[var(--text-muted)] text-caption'>
+        <p className='text-caption text-[var(--text-muted)]'>
           Sim will remember this for all chats. Change it in Settings → Browser → Passwords.
         </p>
       )}
       {error && (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           Something went wrong. Try again.
         </p>
       )}

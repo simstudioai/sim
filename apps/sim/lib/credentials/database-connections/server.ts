@@ -5,8 +5,8 @@ import {
   DATABASE_CONNECTION_DESCRIPTORS,
   type DatabaseConnectionDescriptor,
   type DatabaseConnectionFieldId,
-  type DatabaseConnectionProviderId,
   databaseConnectionFieldIds,
+  type DatabaseConnectionProviderId,
 } from '@/lib/credentials/database-connections/descriptors'
 import {
   type CredentialOwnerScope,

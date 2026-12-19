@@ -11,9 +11,9 @@ import {
   V2_AUTH_SECURITY_SCHEMES,
   V2_COMMON_HEADERS,
   V2_ERROR_SCHEMA,
-  WORKSPACE_ERRORS,
   withErrorExamples,
   withRequestBodyErrors,
+  WORKSPACE_ERRORS,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   v2AddTableColumnContract,

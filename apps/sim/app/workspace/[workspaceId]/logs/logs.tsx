@@ -13,8 +13,8 @@ import {
   Button,
   Calendar,
   ChipCombobox,
-  type ComboboxOption,
   cn,
+  type ComboboxOption,
   Library,
   OverflowText,
   Popover,
@@ -1024,7 +1024,7 @@ export default function Logs() {
             )}
             {sections.map((section) => (
               <div key={section.title}>
-                <div className='px-3 py-1.5 text-[var(--text-tertiary)] text-caption uppercase tracking-wide'>
+                <div className='px-3 py-1.5 text-caption tracking-wide text-[var(--text-tertiary)] uppercase'>
                   {section.title}
                 </div>
                 {section.suggestions.map((suggestion) => {
@@ -1048,7 +1048,7 @@ export default function Logs() {
         ) : (
           <div className='py-1'>
             {suggestionType === 'filters' && (
-              <div className='px-3 py-1.5 text-[var(--text-tertiary)] text-caption uppercase tracking-wide'>
+              <div className='px-3 py-1.5 text-caption tracking-wide text-[var(--text-tertiary)] uppercase'>
                 Suggested filters
               </div>
             )}
@@ -1207,7 +1207,7 @@ export default function Logs() {
         />
         {isDashboardView ? (
           <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
-            <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-6'>
+            <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6'>
               <Dashboard
                 stats={dashboardStatsQuery.data}
                 isLoading={dashboardStatsQuery.isLoading}
@@ -1421,7 +1421,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
   return (
     <div className='flex w-[240px] flex-col gap-4 p-3'>
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Status</span>
+        <span className='text-small text-[var(--text-muted)]'>Status</span>
         <ChipCombobox
           options={statusOptions}
           multiSelect
@@ -1447,7 +1447,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Workflow</span>
+        <span className='text-small text-[var(--text-muted)]'>Workflow</span>
         <ChipCombobox
           options={workflowOptions}
           multiSelect
@@ -1472,7 +1472,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Folder</span>
+        <span className='text-small text-[var(--text-muted)]'>Folder</span>
         <ChipCombobox
           options={folderOptions}
           multiSelect
@@ -1490,7 +1490,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Trigger</span>
+        <span className='text-small text-[var(--text-muted)]'>Trigger</span>
         <ChipCombobox
           options={triggerOptions}
           multiSelect
@@ -1508,7 +1508,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Time range</span>
+        <span className='text-small text-[var(--text-muted)]'>Time range</span>
         <div className='relative'>
           <ChipCombobox
             options={TIME_RANGE_OPTIONS}
@@ -1593,14 +1593,14 @@ function SuggestionButton({
       <div className='flex w-full items-center justify-between gap-3'>
         <OverflowText label={suggestion.label} className='flex-1 text-small' />
         {showCategory && suggestion.value !== suggestion.label && (
-          <div className='shrink-0 font-mono text-[var(--text-muted)] text-xs'>
+          <div className='shrink-0 font-mono text-xs text-[var(--text-muted)]'>
             {suggestion.category === 'workflow' || suggestion.category === 'folder'
               ? `${suggestion.category}:`
               : ''}
           </div>
         )}
         {!showCategory && suggestion.description && (
-          <div className='shrink-0 text-[var(--text-muted)] text-xs'>{suggestion.value}</div>
+          <div className='shrink-0 text-xs text-[var(--text-muted)]'>{suggestion.value}</div>
         )}
       </div>
     </Button>

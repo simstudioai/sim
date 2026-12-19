@@ -99,8 +99,7 @@ interface ChatCompletionExecutionConfig {
    * receives whether the call streams, for hosts whose fields differ between the two.
    */
   requestFields?:
-    | ChatCompletionRequestFields
-    | ((call: { stream: boolean }) => ChatCompletionRequestFields)
+    ChatCompletionRequestFields | ((call: { stream: boolean }) => ChatCompletionRequestFields)
 }
 
 function resolveRequestFields(

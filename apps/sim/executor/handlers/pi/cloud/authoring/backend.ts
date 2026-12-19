@@ -53,8 +53,8 @@ import {
   PUSH_ERR_PATH,
   PUSH_ERROR_MAX,
   PUSH_SCRIPT,
-  REPO_DIR,
   raceAbort,
+  REPO_DIR,
   resolvePiTimeoutMs,
   scrubGitSecrets,
   toolResultError,
@@ -70,8 +70,8 @@ import { buildPiPrompt } from '@/executor/handlers/pi/core/context'
 import {
   applyPiEvent,
   createPiTotals,
-  type PiRunTotals,
   parseJsonLine,
+  type PiRunTotals,
 } from '@/executor/handlers/pi/core/events'
 import { mapThinkingLevel, providerApiKeyEnvVar } from '@/executor/handlers/pi/core/keys'
 import { createScrubbedPiError, scrubPiEvent } from '@/executor/handlers/pi/core/redaction'

@@ -37,8 +37,10 @@ permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive.mockImpl
   (...args: unknown[]) => mockEnterprisePlan(...args)
 )
 
-afterAll(resetDbChainMock)
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetDbChainMock()
+})
 
 describe('getOrganizationSurfaceContext', () => {
   beforeEach(() => {

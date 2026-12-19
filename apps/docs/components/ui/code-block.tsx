@@ -26,7 +26,7 @@ export function CodeContent({ children, label = 'Code sample', tabIndex }: CodeC
     <ScrollRegion
       label={label}
       tabIndex={tabIndex}
-      className='focus-visible:-outline-offset-2 p-4 [&_code]:block [&_code]:bg-transparent [&_code]:p-0 [&_code]:font-normal [&_code]:text-docs-code [&_pre]:m-0 [&_pre]:w-max [&_pre]:min-w-full [&_pre]:bg-transparent! [&_pre]:p-0 [&_pre]:font-mono [&_pre]:text-docs-code [&_pre]:[font-variant-ligatures:none]'
+      className='p-4 focus-visible:-outline-offset-2 [&_code]:block [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-docs-code [&_code]:font-normal [&_pre]:m-0 [&_pre]:w-max [&_pre]:min-w-full [&_pre]:bg-transparent! [&_pre]:p-0 [&_pre]:font-mono [&_pre]:text-docs-code [&_pre]:[font-variant-ligatures:none]'
     >
       {children}
     </ScrollRegion>
@@ -57,7 +57,7 @@ export function CodeBlock({
       )}
     >
       <figcaption className='flex min-h-11 items-center justify-between gap-3 px-4 py-2'>
-        <span className='min-w-0 font-medium text-[var(--docs-text)] text-docs-control'>
+        <span className='min-w-0 text-docs-control font-medium text-[var(--docs-text)]'>
           {title || sourceTitle || lang || language || 'Code'}
         </span>
         <div className='flex min-w-0 items-center gap-2'>

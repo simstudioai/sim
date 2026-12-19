@@ -352,9 +352,9 @@ function frameMatches(candidate: ProtocolFrame, frame: WebFrameMain): boolean {
   if (candidate.name && frame.name) return candidate.name === frame.name
   return Boolean(
     candidate.securityOrigin &&
-      frame.origin &&
-      frame.origin !== 'null' &&
-      candidate.securityOrigin === frame.origin
+    frame.origin &&
+    frame.origin !== 'null' &&
+    candidate.securityOrigin === frame.origin
   )
 }
 

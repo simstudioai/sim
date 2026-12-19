@@ -8,8 +8,8 @@ import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import {
   PreviewError,
-  PreviewLoadingFrame,
   previewFailureReason,
+  PreviewLoadingFrame,
   resolvePreviewError,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { SheetGridPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid'
@@ -106,7 +106,7 @@ export const XlsxPreview = memo(function XlsxPreview({
 
   return (
     <div className='flex flex-1 flex-col overflow-hidden'>
-      <div className='flex shrink-0 items-center border-[var(--border)] border-b bg-[var(--surface-1)] px-2 py-1'>
+      <div className='flex shrink-0 items-center border-b border-[var(--border)] bg-[var(--surface-1)] px-2 py-1'>
         <div className='flex items-center gap-1 overflow-x-auto'>
           {sheetsOfFile.sheetNames.map((name, i) => (
             <Chip

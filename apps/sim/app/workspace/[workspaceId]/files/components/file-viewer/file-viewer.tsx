@@ -568,7 +568,7 @@ function MediaPlayer({
           <p className='text-[14px] text-[var(--text-primary)]'>{file.name}</p>
         </div>
         {src && (
-          // biome-ignore lint/a11y/useMediaCaption: audio from workspace files
+          // eslint-disable-next-line jsx-a11y/media-has-caption -- audio from workspace files
           <audio
             ref={mediaRef}
             src={src}
@@ -586,7 +586,7 @@ function MediaPlayer({
   return (
     <div className='relative flex h-full items-center justify-center bg-[var(--surface-1)]'>
       {src && (
-        // biome-ignore lint/a11y/useMediaCaption: video from workspace files
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- video from workspace files
         <video
           ref={mediaRef}
           src={src}

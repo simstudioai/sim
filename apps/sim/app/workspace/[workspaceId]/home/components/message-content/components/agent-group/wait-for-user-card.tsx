@@ -53,7 +53,7 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
             Done
           </Chip>
         ) : settled ? (
-          <OverflowText label={settled} className='max-w-[50%] text-[var(--text-muted)] text-sm' />
+          <OverflowText label={settled} className='max-w-[50%] text-sm text-[var(--text-muted)]' />
         ) : null
       }
     >

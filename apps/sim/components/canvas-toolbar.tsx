@@ -24,7 +24,7 @@ export function CanvasToolbarButton({
           aria-label={label}
           variant='ghost'
           size='icon'
-          className={cn('pointer-coarse:size-11 size-7 rounded-sm p-0', chipHoverSurfaceClass)}
+          className={cn('size-7 rounded-sm p-0 pointer-coarse:size-11', chipHoverSurfaceClass)}
           disabled={disabled}
           onClick={onClick}
         >
@@ -57,7 +57,7 @@ export function CanvasToolbar({
     <div
       role='group'
       aria-label='Canvas controls'
-      className='absolute bottom-3 left-3 z-10 flex h-9 pointer-coarse:h-auto items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1'
+      className='absolute bottom-3 left-3 z-10 flex h-9 items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1 pointer-coarse:h-auto'
       onContextMenu={onContextMenu}
     >
       {children}

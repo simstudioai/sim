@@ -1408,8 +1408,7 @@ function main(): void {
     fs.writeFileSync(path.join(OUTPUT_DIR, name), content)
   }
   console.log(
-    `Wrote ${expected.size} files to ${path.relative(ROOT, OUTPUT_DIR)}` +
-      (stale.length > 0 ? `, removed ${stale.length} orphaned` : '')
+    `Wrote ${expected.size} files to ${path.relative(ROOT, OUTPUT_DIR)}${stale.length > 0 ? `, removed ${stale.length} orphaned` : ''}`
   )
 }
 

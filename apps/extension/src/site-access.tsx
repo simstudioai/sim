@@ -40,7 +40,7 @@ export function PageAccessButton({ allowed, onAccessGranted }: PageAccessButtonP
         Allow across websites
       </Chip>
       {status === 'error' && (
-        <span role='status' className='text-[var(--text-error)] text-caption'>
+        <span role='status' className='text-caption text-[var(--text-error)]'>
           Could not enable page access. Try again.
         </span>
       )}
@@ -104,7 +104,7 @@ export function SiteAccessDialog({ onClose, onAccessGranted }: SiteAccessDialogP
           <span id='page-access-title'>Page access</span>
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             {allowed
               ? 'Allowed across websites.'
               : 'Sim reads pages only when you attach them or send with Reference current page on.'}

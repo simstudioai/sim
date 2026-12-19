@@ -10,8 +10,7 @@ import {
 } from '@/app/api/v1/middleware'
 
 type AuthResult =
-  | { success: true; context: EnterpriseAuditContext }
-  | { success: false; response: NextResponse }
+  { success: true; context: EnterpriseAuditContext } | { success: false; response: NextResponse }
 
 type V1AuthResult =
   | { success: true; userId: string; context: EnterpriseAuditContext }

@@ -2,7 +2,7 @@
 /**
  * Enforces the project's React Query (TanStack Query v5) conventions.
  *
- * Biome and `check-api-validation-contracts.ts` cover formatting and the
+ * `bun fmt` and `check-api-validation-contracts.ts` cover formatting and the
  * raw-fetch / contract boundary. This script catches React-Query-specific
  * anti-patterns that neither covers:
  *

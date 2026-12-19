@@ -22,8 +22,8 @@ import {
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { tableWireMock } from '@sim/testing/mocks/table-wire.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   v1PersonalKeyCredential,
   v1RateLimitContextModuleMock,

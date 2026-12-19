@@ -10,8 +10,8 @@ import {
   parseProviderJson,
   readProviderErrorSnippet,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 
 const ZOOM_TOKEN_URL = 'https://zoom.us/oauth/token'

@@ -191,8 +191,7 @@ describe('executeLocalFilesystemTool', () => {
 
   it('cancels an in-flight native read on abort and never reports a stale completion', async () => {
     let finishRead:
-      | ((response: { ok: false; code: 'CANCELLED'; error: string }) => void)
-      | undefined
+      ((response: { ok: false; code: 'CANCELLED'; error: string }) => void) | undefined
     localFilesystem.mockImplementation((request: { operation: string; requestId?: string }) => {
       if (request.operation === 'list_mounts') {
         return Promise.resolve({ ok: true, data: { mounts: [mount] } })

@@ -128,7 +128,7 @@ function MissingSummary(props: MissingSummaryProps) {
           className='flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8'
         >
           <SummaryWritingGraphic />
-          <p className='text-[var(--text-muted)] text-small'>Writing the summary…</p>
+          <p className='text-small text-[var(--text-muted)]'>Writing the summary…</p>
         </div>
       )
     case 'failed':
@@ -156,7 +156,7 @@ function SummaryNotice({ children, action }: SummaryNoticeProps) {
   return (
     <div
       role='status'
-      className='mb-4 flex min-h-[30px] items-center justify-between gap-2 text-[var(--text-muted)] text-small'
+      className='mb-4 flex min-h-[30px] items-center justify-between gap-2 text-small text-[var(--text-muted)]'
     >
       {children}
       {action}
@@ -202,7 +202,7 @@ export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: Meet
       {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}
       {failureNotice}
       {gist && (
-        <p className='break-words text-[var(--text-primary)] text-base leading-relaxed'>{gist}</p>
+        <p className='text-base leading-relaxed break-words text-[var(--text-primary)]'>{gist}</p>
       )}
       {body && (
         <SummaryMarkdown meetingPath={organizationRoutes(organizationId).meeting(meeting.id)}>

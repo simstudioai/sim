@@ -496,8 +496,7 @@ export class ExecutionLogger {
       hasHandledErrors: executionData.hasHandledErrors,
       traceSpans: summarizeTraceSpansWithoutIo(executionData.traceSpans),
       finalOutput: summarizeValueForExecutionData(executionData.finalOutput, MAX_TRACE_IO_BYTES) as
-        | BlockOutputData
-        | undefined,
+        BlockOutputData | undefined,
       tokens: executionData.tokens,
       models: executionData.models,
       executionStateSummary: summarizeExecutionState(executionData.executionState),
@@ -1020,8 +1019,7 @@ export class ExecutionLogger {
       await assertExecutionWorkspaceExists(execDb, executionId, params.workspaceId)
     }
     const existingExecutionData = existingLog?.executionData as
-      | WorkflowExecutionLog['executionData']
-      | undefined
+      WorkflowExecutionLog['executionData'] | undefined
     const billingAttribution =
       providedBillingAttribution ?? existingExecutionData?.billingAttribution
     const actorUserId =

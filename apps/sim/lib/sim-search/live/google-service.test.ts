@@ -205,7 +205,9 @@ describe('Google service source filtering', () => {
         : { timeZone: 'America/Los_Angeles' }
     )
     expect(
-      await (await create('google_calendar', { dateRange: 'future_only' })).verify({
+      await (
+        await create('google_calendar', { dateRange: 'future_only' })
+      ).verify({
         id: 'event',
         container: 'primary',
       })

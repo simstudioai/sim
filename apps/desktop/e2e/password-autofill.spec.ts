@@ -9,8 +9,8 @@ import {
   type FixtureServer,
   focusFirstWindow,
   hideBrowserPanel,
-  ToolAuthorizer,
   test,
+  ToolAuthorizer,
 } from './harness'
 import { serveSignedIn } from './session-fixture'
 
