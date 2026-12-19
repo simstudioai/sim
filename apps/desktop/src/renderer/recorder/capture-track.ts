@@ -166,9 +166,11 @@ export class CaptureTrack {
   }
 
   private isOn(source: AudioSource, target: string | null): boolean {
-    if (target !== null || this.openedOn !== null) return this.openedOn === target
+    if (target !== null) return this.openedOn === target
     const fallback = this.inputs?.find(({ deviceId }) => deviceId === 'default')
-    return !fallback || fallback.groupId === source.device.groupId
+    // A chosen microphone that is also the default already is it.
+    if (!fallback) return this.openedOn === null
+    return fallback.groupId === source.device.groupId
   }
 
   private hear(source: AudioSource): void {

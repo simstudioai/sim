@@ -372,6 +372,24 @@ it('hands on the last of the sound when it stops in the middle of a switch', asy
   expect(pushedByRelease).toBe(1)
 })
 
+it('stays on a chosen microphone that is the default when System Default is chosen', async () => {
+  track = new CaptureTrack(
+    'me',
+    new MeetingClock(),
+    { openSpeechSession: async () => ({ retryAfterMs: null }), send: (e) => events.push(e) },
+    null,
+    HEADSET.deviceId
+  )
+  track.devicesChanged(inputs(HEADSET, BUILT_IN, HEADSET))
+  void track.open()
+  await answer('grant', HEADSET)
+  track.switchMicrophone(null)
+  await vi.advanceTimersByTimeAsync(50)
+  expect(asked()).toEqual([])
+  expect(devices.sources).toHaveLength(1)
+  expect(devices.sources[0].open).toBe(true)
+})
+
 it('keeps out the sound of a microphone that opened only after the track let go', async () => {
   const pushed: Int16Array[] = []
   const speech = {
