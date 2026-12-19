@@ -121,8 +121,11 @@ export class CaptureTrack {
           if (this.over) return
         }
         let opened: AudioSource | null = null
+        /** Whether its sound belongs to this meeting: not once it opened after the track let go. */
+        let heard = true
         const events = {
           onSound: (samples: Int16Array) => {
+            if (!heard) return
             const durationMs = (samples.length / MEETING_SAMPLE_RATE) * 1_000
             this.speech?.push(samples, this.placer.place(durationMs, this.clock.now()))
           },
@@ -135,6 +138,7 @@ export class CaptureTrack {
         }
         opened = await openAudioSource(this.track, events, target).catch(() => null)
         if (this.over) {
+          heard = false
           await opened?.close()
           return
         }

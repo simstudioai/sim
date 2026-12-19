@@ -372,6 +372,29 @@ it('hands on the last of the sound when it stops in the middle of a switch', asy
   expect(pushedByRelease).toBe(1)
 })
 
+it('keeps out the sound of a microphone that opened only after the track let go', async () => {
+  const pushed: Int16Array[] = []
+  const speech = {
+    push: (samples: Int16Array) => void pushed.push(samples),
+    report() {},
+    finish: async () => {},
+  } as unknown as SpeechTrack
+  track = new CaptureTrack(
+    'me',
+    new MeetingClock(),
+    { openSpeechSession: async () => ({ retryAfterMs: null }), send: (e) => events.push(e) },
+    speech,
+    null
+  )
+  void track.open()
+  await track.release()
+  devices.requests.shift()?.grant()
+  devices.sources[0].holding = new Int16Array(2_000).fill(5_000)
+  await vi.advanceTimersByTimeAsync(50)
+  expect(devices.sources[0].open).toBe(false)
+  expect(pushed).toHaveLength(0)
+})
+
 it('tries a listed microphone that would not open again only once it is back, or chosen again', async () => {
   track = new CaptureTrack(
     'me',
