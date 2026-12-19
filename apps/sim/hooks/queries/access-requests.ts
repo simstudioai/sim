@@ -25,6 +25,8 @@ import type {
 } from '@/lib/api/contracts/workspaces'
 import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/ee/access-requests/lib/constants'
+import type { AccessRequestApplyOutcome } from '@/ee/access-requests/lib/schemas'
+import { accessGrantKeys } from '@/hooks/queries/utils/access-grant-keys'
 import {
   ACCESS_REQUESTS_STALE_TIME,
   accessRequestKeys,
@@ -137,17 +139,30 @@ export function useOrganizationAccessRequests(
   })
 }
 
-export function useAccessRequestPreview(organizationId: string, requestId: string) {
+/**
+ * What approving a request would do. `outcome` only shapes a permission request's preview, as
+ * `grant` (the requester alone) or `policy` (their whole group); other requests ignore it. Switching
+ * outcome keeps the previous preview on screen until the new one answers.
+ */
+export function useAccessRequestPreview(
+  organizationId: string,
+  requestId: string,
+  outcome: AccessRequestApplyOutcome
+) {
   return useQuery({
-    queryKey: accessRequestKeys.preview(organizationId, requestId),
+    queryKey: accessRequestKeys.previewFor(organizationId, requestId, outcome),
     queryFn: ({ signal }) =>
       requestJson(previewAccessRequestContract, {
         params: { id: organizationId, requestId },
-        query: {},
+        query: { outcome },
         signal,
       }),
     enabled: Boolean(organizationId && requestId),
     staleTime: ACCESS_REQUESTS_STALE_TIME,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === organizationId && previousQuery.queryKey[3] === requestId
+        ? previous
+        : undefined,
   })
 }
 
@@ -220,6 +235,7 @@ export function useResolveAccessRequest() {
           })
       } else {
         void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+        void queryClient.invalidateQueries({ queryKey: accessGrantKeys.all })
       }
     },
   })

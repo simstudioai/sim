@@ -370,6 +370,21 @@ export async function isOrganizationMember(
   return Boolean(row)
 }
 
+/** The name and email of an organization member, or null when `userId` is not one. */
+export async function readOrganizationMemberIdentity(
+  executor: DbOrTx,
+  organizationId: string,
+  userId: string
+): Promise<{ name: string | null; email: string } | null> {
+  const [row] = await executor
+    .select({ name: user.name, email: user.email })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .limit(1)
+  return row ?? null
+}
+
 /** Whether `userId` is named on the grant by hand and their access through it has not ended. */
 export async function isAccessGrantMember(
   executor: DbOrTx,

@@ -1,0 +1,398 @@
+'use client'
+
+import {
+  Chip,
+  ChipInput,
+  ChipTag,
+  Info,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@sim/emcn'
+import { ArrowLeft, Search } from '@sim/emcn/icons'
+import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
+import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import {
+  RESOURCE_LIST_STACK,
+  SettingsResourceRow,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
+import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
+import { useAccessItemCatalog } from '@/ee/access-control/hooks/access-catalog'
+import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
+import { GrantRows } from '@/ee/access-grants/components/grant-rows'
+import { MemberPicker } from '@/ee/access-grants/components/member-picker'
+import { formatPeople, formatPlaces } from '@/ee/access-grants/lib/counts'
+import { describeEnd } from '@/ee/access-grants/lib/end-date'
+import { describeGrantItem } from '@/ee/access-grants/lib/items'
+import { describeSetting } from '@/ee/access-grants/lib/settings'
+import {
+  useAccessGrants,
+  useAccessItemHolders,
+  useEffectiveAccess,
+} from '@/hooks/queries/access-grants'
+
+const RESOLUTION_LABELS = {
+  'explicit-member': 'Names them',
+  'all-members': 'Everyone in its workspaces',
+  default: 'Organization default',
+} as const
+
+const STATE_LABELS = {
+  allowed: 'Allowed',
+  requestable: 'Can request',
+  unavailable: 'Unavailable',
+} as const
+
+const OUTCOME_LABELS = {
+  lifted: 'Given',
+  already_allowed: 'Already allowed',
+  unavailable: 'Unavailable in their group',
+  parent_unavailable: 'Unavailable in their group',
+  unknown_item: 'No longer offered',
+  deployment_restricted: 'Not offered here',
+} as const
+
+/** Shown at most per grant before the rest are counted. */
+const LISTED_PEOPLE = 20
+
+interface PlaceControlsProps {
+  organizationId: string
+  workspaceId: string | null
+  onWorkspaceChange: (workspaceId: string | null) => void
+}
+
+/** Picks the workspace access is read for, or outside workspaces. */
+function PlacePicker({ organizationId, workspaceId, onWorkspaceChange }: PlaceControlsProps) {
+  const workspace = useOrganizationWorkspace(organizationId, workspaceId)
+  return (
+    <>
+      <WorkspacePicker
+        aria-label='Workspace'
+        organizationId={organizationId}
+        selected={workspace.data ?? null}
+        onChange={(next) => onWorkspaceChange(next.id)}
+        placeholder='Outside workspaces'
+      />
+      {workspaceId && <Chip onClick={() => onWorkspaceChange(null)}>Outside workspaces</Chip>}
+    </>
+  )
+}
+
+interface MemberAccessProps extends PlaceControlsProps {
+  userId: string
+  onBack: () => void
+  onMemberChange: (userId: string) => void
+  onOpenGrant: (grantId: string) => void
+}
+
+/** Every setting one member has at a place, with the group or grant that decided it. */
+export function MemberAccess({
+  organizationId,
+  userId,
+  workspaceId,
+  onWorkspaceChange,
+  onBack,
+  onMemberChange,
+  onOpenGrant,
+}: MemberAccessProps) {
+  const access = useEffectiveAccess(organizationId, userId, workspaceId)
+  const personalGrants = useAccessGrants(organizationId, userId)
+  const [search, setSearch] = useSettingsSearch()
+  const data = access.data
+  const member = data?.member
+  const query = search.trim().toLowerCase()
+  /** Personal grants that do not apply here, which the grants above leave out. */
+  const otherPersonalGrants = (personalGrants.data ?? []).filter(
+    (grant) => !data?.grants.some((applied) => applied.grantId === grant.id)
+  )
+  const rows = (data?.settings ?? [])
+    .map((setting) => ({ ...setting, ...describeSetting(setting.key, setting.value) }))
+    .filter((setting) => setting.label.toLowerCase().includes(query))
+    .sort((a, b) => Number(b.source === 'grant') - Number(a.source === 'grant'))
+
+  return (
+    <SettingsPanel
+      back={{ text: 'Grants', icon: ArrowLeft, onSelect: onBack }}
+      title={member ? `Access for ${member.name || member.email}` : 'Access'}
+      description={member?.name ? member.email : undefined}
+    >
+      <div className='flex flex-wrap items-center gap-2'>
+        <MemberPicker
+          organizationId={organizationId}
+          selected={member ? { userId, label: member.name || member.email } : null}
+          onChange={onMemberChange}
+          placeholder='Choose a member'
+        />
+        <PlacePicker
+          organizationId={organizationId}
+          workspaceId={workspaceId}
+          onWorkspaceChange={onWorkspaceChange}
+        />
+      </div>
+      {access.isError ? (
+        <SettingsQueryErrorState
+          error={access.error}
+          fallback='Failed to load access'
+          isRetrying={access.isFetching}
+          onRetry={() => void access.refetch()}
+          variant='inline'
+        />
+      ) : !data ? (
+        <SettingsEmptyState variant='inline'>Loading access...</SettingsEmptyState>
+      ) : (
+        <>
+          <SettingsSection label='Permission group'>
+            <p className='text-[var(--text-body)] text-sm'>
+              {data.group
+                ? `${data.group.groupName} · ${RESOLUTION_LABELS[data.group.resolution]}`
+                : 'No permission group governs them here'}
+            </p>
+          </SettingsSection>
+          <SettingsSection label={`Grants (${data.grants.length})`}>
+            {data.grants.length === 0 ? (
+              <SettingsEmptyState variant='inline'>No grants apply here</SettingsEmptyState>
+            ) : (
+              <div className={RESOURCE_LIST_STACK}>
+                {data.grants.map((grant) => {
+                  const outcomes = new Map<string, number>()
+                  for (const item of grant.items) {
+                    const label = OUTCOME_LABELS[item.outcome]
+                    outcomes.set(label, (outcomes.get(label) ?? 0) + 1)
+                  }
+                  return (
+                    <SettingsResourceRow
+                      key={grant.grantId}
+                      title={grant.grantName}
+                      description={grant.reason}
+                      badge={
+                        grant.personal ? <ChipTag variant='gray'>Personal</ChipTag> : undefined
+                      }
+                      trailing={
+                        <span className='whitespace-nowrap text-[var(--text-muted)] text-caption tabular-nums'>
+                          {[...outcomes]
+                            .map(([label, count]) => `${count} ${label.toLowerCase()}`)
+                            .join(' · ')}
+                          {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
+                        </span>
+                      }
+                      onClick={() => onOpenGrant(grant.grantId)}
+                      clickLabel={`Open ${grant.grantName}`}
+                      navigable
+                    />
+                  )
+                })}
+              </div>
+            )}
+          </SettingsSection>
+          {otherPersonalGrants.length > 0 && (
+            <SettingsSection label={`Other personal grants (${otherPersonalGrants.length})`}>
+              <GrantRows grants={otherPersonalGrants} onOpen={onOpenGrant} />
+            </SettingsSection>
+          )}
+          <SettingsSection
+            label='Settings'
+            action={
+              <ChipInput
+                icon={Search}
+                aria-label='Search settings'
+                placeholder='Search settings...'
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className='w-[220px]'
+              />
+            }
+          >
+            <Table variant='list'>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope='col'>Setting</TableHead>
+                  <TableHead scope='col'>Value</TableHead>
+                  <TableHead scope='col'>Decided by</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((setting) => (
+                  <TableRow key={setting.key}>
+                    <TableCell className='text-[var(--text-body)]'>{setting.label}</TableCell>
+                    <TableCell className='whitespace-nowrap'>{setting.value}</TableCell>
+                    <TableCell>
+                      {setting.source === 'grant' ? (
+                        <span className='flex flex-wrap items-center gap-1'>
+                          {setting.grants.map((grant) => (
+                            <span key={grant.grantId} className='flex items-center gap-1'>
+                              <span className='text-[var(--text-body)]'>{grant.grantName}</span>
+                              <Info label={`Why ${grant.grantName}`}>{grant.reason}</Info>
+                            </span>
+                          ))}
+                        </span>
+                      ) : setting.source === 'group' ? (
+                        (data.group?.groupName ?? 'Group')
+                      ) : (
+                        'No group'
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </SettingsSection>
+        </>
+      )}
+    </SettingsPanel>
+  )
+}
+
+interface ItemHoldersProps extends PlaceControlsProps {
+  item: string
+  onBack: () => void
+  onOpenGrant: (grantId: string) => void
+  onViewMember: (userId: string) => void
+}
+
+/** Who has one item at a place: the groups that decide it, and the grants that give it. */
+export function ItemHolders({
+  organizationId,
+  item,
+  workspaceId,
+  onWorkspaceChange,
+  onBack,
+  onOpenGrant,
+  onViewMember,
+}: ItemHoldersProps) {
+  const holders = useAccessItemHolders(organizationId, item, workspaceId)
+  const { catalog } = useAccessItemCatalog()
+  const label = describeGrantItem(item, catalog).label
+  const data = holders.data
+
+  return (
+    <SettingsPanel
+      back={{ text: 'Grants', icon: ArrowLeft, onSelect: onBack }}
+      title={`Who has ${label}`}
+    >
+      <div className='flex flex-wrap items-center gap-2'>
+        <PlacePicker
+          organizationId={organizationId}
+          workspaceId={workspaceId}
+          onWorkspaceChange={onWorkspaceChange}
+        />
+      </div>
+      {holders.isError ? (
+        <SettingsQueryErrorState
+          error={holders.error}
+          fallback='Failed to load who has this'
+          isRetrying={holders.isFetching}
+          onRetry={() => void holders.refetch()}
+          variant='inline'
+        />
+      ) : !data ? (
+        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
+      ) : (
+        <>
+          <SettingsSection label={`Permission groups (${data.groups.length})`}>
+            {data.groups.length === 0 ? (
+              <SettingsEmptyState variant='inline'>
+                No permission group decides it here
+              </SettingsEmptyState>
+            ) : (
+              <Table variant='list'>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope='col'>Group</TableHead>
+                    <TableHead scope='col'>Applies to</TableHead>
+                    <TableHead scope='col'>Access</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.groups.map((group) => (
+                    <TableRow key={group.permissionGroupId}>
+                      <TableCell className='text-[var(--text-body)]'>{group.groupName}</TableCell>
+                      <TableCell>{RESOLUTION_LABELS[group.resolution]}</TableCell>
+                      <TableCell className='whitespace-nowrap'>
+                        {STATE_LABELS[group.state]}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </SettingsSection>
+          <SettingsSection label={`Grants (${data.grants.length})`}>
+            {data.grants.length === 0 ? (
+              <SettingsEmptyState variant='inline'>No grant gives it here</SettingsEmptyState>
+            ) : (
+              <div className='flex flex-col gap-4'>
+                {data.grants.map((grant) => (
+                  <div key={grant.grantId} className='flex flex-col gap-0.5'>
+                    <SettingsResourceRow
+                      title={grant.grantName}
+                      description={
+                        grant.includedForKey
+                          ? `${grant.reason} · Included for ${describeGrantItem(grant.includedForKey, catalog).label}`
+                          : grant.reason
+                      }
+                      trailing={
+                        <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                          {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
+                          {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
+                        </span>
+                      }
+                      onClick={() => onOpenGrant(grant.grantId)}
+                      clickLabel={`Open ${grant.grantName}`}
+                      navigable
+                    />
+                    <div className='flex flex-col gap-y-0.5 pl-4'>
+                      {grant.directoryGroup && (
+                        <MemberRow
+                          name={grant.directoryGroup.displayName}
+                          email={`${grant.directoryGroup.displayName} directory group`}
+                          image={null}
+                          status={formatPeople(grant.directoryGroup.memberCount)}
+                        />
+                      )}
+                      {grant.members.slice(0, LISTED_PEOPLE).map((person) => (
+                        <MemberRow
+                          key={person.userId}
+                          name={person.name || person.email}
+                          email={person.email}
+                          image={null}
+                          status={describeEnd(person.endsAt, '')}
+                          menu={
+                            <RowActionsMenu
+                              label='Person actions'
+                              actions={[
+                                {
+                                  label: 'View access',
+                                  onSelect: () => onViewMember(person.userId),
+                                },
+                              ]}
+                            />
+                          }
+                        />
+                      ))}
+                      {grant.memberCount > Math.min(grant.members.length, LISTED_PEOPLE) && (
+                        <span className='px-2 text-[var(--text-muted)] text-small'>
+                          And {grant.memberCount - Math.min(grant.members.length, LISTED_PEOPLE)}{' '}
+                          more
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SettingsSection>
+        </>
+      )}
+    </SettingsPanel>
+  )
+}

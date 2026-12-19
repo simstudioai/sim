@@ -49,7 +49,7 @@ interface EffectiveAccessSetting {
   grants: EffectiveAccessGrantSource[]
 }
 
-export interface EffectiveAccess {
+interface EffectiveAccess {
   userId: string
   workspaceId: string | null
   group: Pick<ResolvedPermissionGroup, 'permissionGroupId' | 'groupName' | 'resolution'> | null
@@ -63,6 +63,11 @@ export interface EffectiveAccess {
     personal: boolean
     items: { key: string; outcome: AccessGrantItemOutcome | 'deployment_restricted' }[]
   }[]
+}
+
+/** {@link EffectiveAccess} with who the member is, as the admin views show it. */
+export interface MemberEffectiveAccess extends EffectiveAccess {
+  member: { name: string | null; email: string }
 }
 
 /**

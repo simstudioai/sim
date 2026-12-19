@@ -76,6 +76,8 @@ interface OrganizationMemberListsProps {
   canManage: boolean
   /** Offers "Open member workspace" on member rows, resolved when chosen. */
   canOpenMemberWorkspaces: boolean
+  /** Where a member's effective access opens; omitted when the viewer cannot see it. */
+  memberAccessHref?: (userId: string) => string
   organizationId: string
   roster: OrganizationRoster | null | undefined
   /** The roster's paging: people arrive a page at a time, and every section fills in as they do. */
@@ -102,6 +104,7 @@ interface OrganizationMemberListsProps {
 export function OrganizationMemberLists({
   canManage,
   canOpenMemberWorkspaces,
+  memberAccessHref,
   organizationId,
   roster,
   pagination,
@@ -188,6 +191,14 @@ export function OrganizationMemberLists({
                 {
                   label: 'Open member workspace',
                   onSelect: () => void openMemberWorkspace(member),
+                },
+              ]
+            : []),
+          ...(memberAccessHref && !isExternal
+            ? [
+                {
+                  label: 'View access',
+                  onSelect: () => router.push(memberAccessHref(member.userId)),
                 },
               ]
             : []),

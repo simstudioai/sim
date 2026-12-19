@@ -9002,6 +9002,10 @@ export type GetMemberEffectiveAccessQuery = {
 
 type GetMemberEffectiveAccessResponseRef0 = {
   userId: string
+  member: {
+    name: string | null
+    email: string
+  }
   workspaceId: string | null
   group: {
     permissionGroupId: string

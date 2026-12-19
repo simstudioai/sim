@@ -3,7 +3,6 @@
 import { type ReactNode, useId, useMemo, useState } from 'react'
 import {
   ChipInput,
-  ChipTag,
   cn,
   Info,
   OverflowText,
@@ -13,10 +12,7 @@ import {
 } from '@sim/emcn'
 import { ChevronDown, Search } from '@sim/emcn/icons'
 import { CohereIcon, FalIcon } from '@/components/icons'
-import {
-  ORGANIZATION_SCOPED_FEATURE_NOTE,
-  type PermissionGroupPlatformFeature,
-} from '@/lib/permission-groups/features'
+import type { PermissionGroupPlatformFeature } from '@/lib/permission-groups/features'
 import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import {
   SettingsEmptyState,
@@ -81,7 +77,6 @@ interface PermissionRowProps extends PermissionEditorControls {
   description?: string
   icon?: ReactNode
   badge?: ReactNode
-  disabled?: boolean
   nested?: boolean
   children?: ReactNode
 }
@@ -108,7 +103,6 @@ function PermissionRow({
   description,
   icon,
   badge,
-  disabled,
   nested,
   children,
   ...controls
@@ -154,9 +148,7 @@ function PermissionRow({
                 {labelContent}
               </button>
             ) : (
-              <span className={cn('flex min-w-0 items-center gap-2', disabled && 'opacity-60')}>
-                {labelContent}
-              </span>
+              <span className='flex min-w-0 items-center gap-2'>{labelContent}</span>
             )}
             {(description || inheritedFrom) && (
               <Info interactive label={`About ${label}`}>
@@ -177,7 +169,7 @@ function PermissionRow({
           <AccessStateSelect
             label={label}
             value={controls.getState(target)}
-            disabled={disabled || controls.isInherited(target)}
+            disabled={controls.isInherited(target)}
             canRequest={controls.canRequest(target)}
             onChange={(state) => controls.onSet([target], state)}
           />
@@ -194,14 +186,12 @@ function PermissionRow({
 
 interface PlatformPermissionRowProps extends PermissionEditorControls {
   feature: PermissionGroupPlatformFeature
-  inert: boolean
   children?: ReactNode
 }
 
-/** Edits a platform feature with optional child controls; inert organization-only rows stay disabled. */
+/** Edits a platform feature with optional child controls. */
 export function PlatformPermissionRow({
   feature,
-  inert,
   children,
   ...controls
 }: PlatformPermissionRowProps) {
@@ -209,9 +199,7 @@ export function PlatformPermissionRow({
     <PermissionRow
       label={feature.label}
       target={{ kind: 'feature', configKey: feature.configKey }}
-      description={inert ? `${feature.hint} ${ORGANIZATION_SCOPED_FEATURE_NOTE}` : feature.hint}
-      badge={inert ? <ChipTag variant='gray'>Organization</ChipTag> : undefined}
-      disabled={inert}
+      description={feature.hint}
       {...controls}
     >
       {children}
@@ -382,6 +370,19 @@ export function ModelVendorRow({ vendor, ...controls }: ModelVendorRowProps) {
   )
 }
 
+/** A block's icon on its color, as the group editor and the grant picker show it. */
+export function BlockIcon({ block }: { block: BlockConfig }) {
+  const Icon = block.icon
+  return (
+    <span
+      className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm'
+      style={{ background: block.bgColor }}
+    >
+      {Icon && <Icon className='size-[9px]! text-white' />}
+    </span>
+  )
+}
+
 interface BlockToolRowProps extends PermissionEditorControls {
   block: BlockConfig
 }
@@ -393,7 +394,6 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
     block.name,
     controls
   )
-  const Icon = block.icon
   const items = useMemo(
     () => (block.tools?.access ?? []).map((id) => ({ id, label: getToolMetadata(id)?.name ?? id })),
     [block.tools?.access]
@@ -403,14 +403,7 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
       target={{ kind: 'integration', id: block.type }}
       label={block.name}
       description={block.description}
-      icon={
-        <span
-          className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm'
-          style={{ background: block.bgColor }}
-        >
-          {Icon && <Icon className='size-[9px]! text-white' />}
-        </span>
-      }
+      icon={<BlockIcon block={block} />}
       badge={
         block.sourceWorkspaceName ? (
           <span className='text-[var(--text-muted)] text-caption'>{block.sourceWorkspaceName}</span>

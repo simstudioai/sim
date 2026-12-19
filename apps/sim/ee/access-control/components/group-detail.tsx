@@ -2,22 +2,13 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
-  Avatar,
-  Checkbox,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
   ChipModalTabs,
   Info,
   Label,
-  OverflowText,
   Skeleton,
   Switch,
   toast,
@@ -29,9 +20,7 @@ import { formatDate } from '@sim/utils/formatting'
 import { useQueryState } from 'nuqs'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import type { ShareAuthType } from '@/lib/api/contracts/public-shares'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { isAccessControlAllowlistRow } from '@/lib/permission-groups/block-access'
 import {
   isFeatureInertForGroup,
   PLATFORM_CATEGORY_ORDER,
@@ -39,7 +28,6 @@ import {
 } from '@/lib/permission-groups/features'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { resolveAgentDefaultModel } from '@/lib/permission-groups/model-access'
-import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   groupSearchParam,
@@ -58,9 +46,10 @@ import {
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { getAllBlocks } from '@/blocks'
-import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
-import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import {
+  AddMembersModal,
+  type OrganizationMemberOption,
+} from '@/ee/access-control/components/add-members-modal'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
 import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
 import {
@@ -74,6 +63,12 @@ import {
 import { ProjectIssueRestrictions } from '@/ee/access-control/components/project-issue-restrictions'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import {
+  CHAT_DEPLOY_AUTH_TYPE_OPTIONS,
+  FILE_SHARE_AUTH_TYPE_OPTIONS,
+  KNOWLEDGE_CONNECTOR_OPTIONS,
+  useAccessItemCatalog,
+} from '@/ee/access-control/hooks/access-catalog'
+import {
   type PermissionGroup,
   type PermissionGroupMember,
   type PermissionGroupWorkspaceRef,
@@ -86,7 +81,6 @@ import {
 import { withPermissionGroupAccessState } from '@/ee/access-control/utils/access-state'
 import {
   type AccessRequestTarget,
-  createAccessRequestCatalog,
   describeAccessRequestTarget,
   getAccessRequestTargetParents,
   getPermissionGroupAccessState,
@@ -95,12 +89,8 @@ import {
 } from '@/ee/access-requests/lib/targets'
 import { SettingRow } from '@/ee/components/setting-row'
 import { useAccessRequestSettings } from '@/hooks/queries/access-requests'
-import { useBlacklistedProviders } from '@/hooks/queries/allowed-providers'
-import { useOrganizationRoster } from '@/hooks/queries/organization'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-import { getStaticProviderModels, PROVIDER_DEFINITIONS } from '@/providers/models'
-import { getAllProviderIds } from '@/providers/utils'
 
 const logger = createLogger('AccessControlGroupDetail')
 
@@ -108,38 +98,6 @@ type ConfigTab = 'general' | 'providers' | 'blocks' | 'platform'
 
 /** Stable empty list, so memos over the members do not rerun while they load. */
 const NO_GROUP_MEMBERS: PermissionGroupMember[] = []
-
-/** Hoisted: rebuilding this per comparison allocated once per sort step. */
-const BLOCK_CATEGORY_ORDER: Record<string, number> = { triggers: 0, blocks: 1, tools: 2 }
-
-/** Public-file-share auth modes an admin can allow/disallow. `null` config = all allowed. */
-const FILE_SHARE_AUTH_TYPE_OPTIONS: { value: ShareAuthType; label: string }[] = [
-  { value: 'public', label: 'Anyone with link' },
-  { value: 'password', label: 'Password' },
-  { value: 'email', label: 'Email' },
-  { value: 'sso', label: 'SSO' },
-]
-
-/** Chat-deployment auth modes an admin can allow/disallow. `null` config = all allowed. */
-const CHAT_DEPLOY_AUTH_TYPE_OPTIONS: { value: ShareAuthType; label: string }[] = [
-  { value: 'public', label: 'Public' },
-  { value: 'password', label: 'Password' },
-  { value: 'email', label: 'Email' },
-  { value: 'sso', label: 'SSO' },
-]
-
-/**
- * Knowledge base connectors an admin can allow or disallow. `null` config = all
- * allowed. Sorted by display name because the picker is read alphabetically,
- * while the registry is keyed by the snake_case id the server stores. Reads
- * {@link CONNECTOR_META_REGISTRY}, the client-safe metadata half of the
- * connector split.
- */
-const KNOWLEDGE_CONNECTOR_OPTIONS: { value: string; label: string }[] = Object.values(
-  CONNECTOR_META_REGISTRY
-)
-  .map((meta) => ({ value: meta.id, label: meta.name }))
-  .sort((a, b) => a.label.localeCompare(b.label))
 
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'requestable' | 'unavailable'
 
@@ -179,193 +137,6 @@ function StatusFilterChip({ value, onChange }: StatusFilterChipProps) {
       matchTriggerWidth={false}
       className='w-[140px] shrink-0 max-sm:min-w-0 max-sm:flex-1'
     />
-  )
-}
-
-interface OrganizationMemberOption {
-  userId: string
-  user: {
-    name: string | null
-    email: string
-    image?: string | null
-  }
-}
-
-interface AddMembersModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  organizationId: string
-  /** People already in the group, among those loaded; the add skips any others on the server. */
-  existingMemberUserIds: ReadonlySet<string>
-  selectedMemberIds: Set<string>
-  setSelectedMemberIds: React.Dispatch<React.SetStateAction<Set<string>>>
-  onAddMembers: () => void
-  isAdding: boolean
-  errorMessage: string | null
-}
-
-/** Picks organization members to add, searched on the server a page at a time. */
-function AddMembersModal({
-  open,
-  onOpenChange,
-  organizationId,
-  existingMemberUserIds,
-  selectedMemberIds,
-  setSelectedMemberIds,
-  onAddMembers,
-  isAdding,
-  errorMessage,
-}: AddMembersModalProps) {
-  const [searchTerm, setSearchTerm] = useState('')
-  const term = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
-  const roster = useOrganizationRoster(organizationId, term, { enabled: open })
-
-  const filteredMembers = useMemo<OrganizationMemberOption[]>(
-    () =>
-      (roster.data?.members ?? [])
-        .filter((m) => m.role !== 'external' && !existingMemberUserIds.has(m.userId))
-        .map((m) => ({ userId: m.userId, user: { name: m.name, email: m.email, image: m.image } })),
-    [roster.data, existingMemberUserIds]
-  )
-  const rosterFailed = roster.isError && !roster.isFetchNextPageError
-  const everyoneAdded =
-    !rosterFailed &&
-    !term &&
-    !roster.isPending &&
-    !roster.hasNextPage &&
-    filteredMembers.length === 0
-
-  const allFilteredSelected = useMemo(() => {
-    if (filteredMembers.length === 0) return false
-    return filteredMembers.every((m) => selectedMemberIds.has(m.userId))
-  }, [filteredMembers, selectedMemberIds])
-
-  const handleToggleAll = () => {
-    if (allFilteredSelected) {
-      const filteredIds = new Set(filteredMembers.map((m) => m.userId))
-      setSelectedMemberIds((prev) => {
-        const next = new Set(prev)
-        filteredIds.forEach((id) => next.delete(id))
-        return next
-      })
-    } else {
-      setSelectedMemberIds((prev) => {
-        const next = new Set(prev)
-        filteredMembers.forEach((m) => next.add(m.userId))
-        return next
-      })
-    }
-  }
-
-  const handleToggleMember = (userId: string) => {
-    setSelectedMemberIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(userId)) {
-        next.delete(userId)
-      } else {
-        next.add(userId)
-      }
-      return next
-    })
-  }
-
-  return (
-    <ChipModal
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) setSearchTerm('')
-        onOpenChange(o)
-      }}
-      size='sm'
-      srTitle='Add Members'
-    >
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Add Members</ChipModalHeader>
-      <ChipModalBody>
-        {everyoneAdded ? (
-          <p className='px-2 text-[var(--text-muted)] text-sm'>
-            All organization members are already in this group.
-          </p>
-        ) : (
-          <ChipModalField type='custom' title='Members' submitOnEnter={false}>
-            <div className='flex flex-col gap-3'>
-              <div className='flex flex-wrap items-center gap-2'>
-                <ChipInput
-                  icon={Search}
-                  placeholder='Search members...'
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className='min-w-0 flex-1'
-                />
-                <Chip onClick={handleToggleAll}>
-                  {allFilteredSelected ? 'Deselect All' : 'Select All'}
-                </Chip>
-              </div>
-
-              <div className='max-h-[280px] overflow-y-auto'>
-                {rosterFailed ? (
-                  <SettingsQueryErrorState
-                    error={roster.error}
-                    fallback='Could not load members'
-                    isRetrying={roster.isFetching}
-                    onRetry={() => void roster.refetch()}
-                    variant='inline'
-                  />
-                ) : roster.isPending ? (
-                  <SettingsEmptyState variant='inline'>Loading members…</SettingsEmptyState>
-                ) : filteredMembers.length === 0 && !roster.hasNextPage ? (
-                  <SettingsEmptyState variant='inline'>
-                    No members found matching "{searchTerm}"
-                  </SettingsEmptyState>
-                ) : (
-                  <div className='flex flex-col'>
-                    {filteredMembers.map((member) => {
-                      const name = member.user?.name || 'Unknown'
-                      const email = member.user?.email || ''
-                      const isSelected = selectedMemberIds.has(member.userId)
-
-                      return (
-                        <button
-                          key={member.userId}
-                          type='button'
-                          onClick={() => handleToggleMember(member.userId)}
-                          className='flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover-hover:bg-[var(--surface-active)]'
-                        >
-                          <Checkbox checked={isSelected} />
-                          <Avatar size='xs' name={name} src={member.user?.image} aria-hidden />
-                          <div className='min-w-0 flex-1'>
-                            <OverflowText
-                              label={name}
-                              className='block text-[var(--text-body)] text-sm'
-                            />
-                            <OverflowText
-                              label={email}
-                              className='block text-[var(--text-muted)] text-caption'
-                            />
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-                <SettingsListPagination {...roster} fallback='Could not load more members' />
-              </div>
-            </div>
-          </ChipModalField>
-        )}
-        <ChipModalError>{errorMessage}</ChipModalError>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={() => {
-          setSearchTerm('')
-          onOpenChange(false)
-        }}
-        primaryAction={{
-          label: isAdding ? 'Adding...' : 'Add Members',
-          onClick: onAddMembers,
-          disabled: selectedMemberIds.size === 0 || isAdding,
-        }}
-      />
-    </ChipModal>
   )
 }
 
@@ -445,7 +216,6 @@ export function GroupDetail({
 
   const [showAddMembersModal, setShowAddMembersModal] = useState(false)
   const [addMembersError, setAddMembersError] = useState<string | null>(null)
-  const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(() => new Set())
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
   const memberSearch = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
@@ -454,96 +224,19 @@ export function GroupDetail({
   })
   const members = groupMembers.data?.members ?? NO_GROUP_MEMBERS
   const { data: accessRequestSettings } = useAccessRequestSettings(organizationId)
-  const blacklistedProviders = useBlacklistedProviders()
-
-  // Recompute when custom (deploy-as-block) blocks or the viewer's block
-  // visibility hydrate into the overlay.
-  const customBlockOverlayVersion = useCustomBlockOverlayVersion()
-
-  /**
-   * The allowlist UNIVERSE: every access-controllable block, INCLUDING blocks
-   * gated for this viewer (they arrive as clones with `hideFromToolbar: true`,
-   * clone-not-remove). Materialization and the collapse-to-null comparison must use this viewer-independent set —
-   * otherwise a null→partial transition by a non-revealed admin would silently
-   * drop a preview block from the stored allowlist and deny it to revealed
-   * users already running it.
-   *
-   * EXCLUDES superseded blocks. They are hidden and so are never rendered, but
-   * they used to be materialized into the allowlist all the same — so an admin
-   * narrowing a previously-unrestricted allowlist by unchecking `slack_v2` wrote
-   * `slack` into it, which the runtime resolves back to `slack_v2` and allows.
-   * A decision about a retired version is made on its successor's row.
-   */
-  const allBlocks = useMemo(() => {
-    const blocks = getAllBlocks().filter((b) => isAccessControlAllowlistRow(b.type))
-    return blocks.sort((a, b) => {
-      const catA = BLOCK_CATEGORY_ORDER[a.category] ?? 3
-      const catB = BLOCK_CATEGORY_ORDER[b.category] ?? 3
-      if (catA !== catB) return catA - catB
-      return a.name.localeCompare(b.name)
-    })
-  }, [customBlockOverlayVersion])
-
-  /**
-   * The RENDERED list: hides blocks gated for this viewer by reading the
-   * registry projection's effective flag off the clone (the single source of
-   * truth — never re-derive visibility here). Revealed viewers see preview
-   * blocks (with their " (Preview)" suffix) and can toggle them explicitly.
-   */
-  const visibleBlocks = useMemo(() => allBlocks.filter((b) => !b.hideFromToolbar), [allBlocks])
-
-  const allProviderIds = useMemo(() => {
-    if (!blacklistedProviders.isSuccess) return []
-    const blacklist = blacklistedProviders.data.blacklistedProviders
-    return getAllProviderIds().filter((id) => !blacklist.includes(id.toLowerCase()))
-  }, [blacklistedProviders.data, blacklistedProviders.isSuccess])
-  const modelVendors = useMemo(() => {
-    if (!blacklistedProviders.isSuccess) return []
-    const hidden = blacklistedProviders.data.blacklistedProviders
-    return MODEL_VENDORS.filter(({ id }) => !hidden.includes(id))
-  }, [blacklistedProviders.data, blacklistedProviders.isSuccess])
+  const {
+    blacklistedProviders,
+    visibleBlocks,
+    allProviderIds,
+    modelVendors,
+    catalog: editorCatalog,
+  } = useAccessItemCatalog()
   const isAgentDefaultValid =
     !editingConfig.defaultAgentModel ||
     !!resolveAgentDefaultModel(editingConfig, {
       allowAuto: hosted,
       availableProviderIds: allProviderIds,
     })
-
-  const publicTools = useMemo(() => {
-    const parentByTool = new Map<string, string | null>()
-    for (const block of allBlocks) {
-      if (block.type.startsWith('custom_block_')) continue
-      for (const id of block.tools?.access ?? []) {
-        if (!parentByTool.has(id)) parentByTool.set(id, block.type)
-        else if (parentByTool.get(id) !== block.type) parentByTool.set(id, null)
-      }
-    }
-    return [...parentByTool].flatMap(([id, parent]) =>
-      parent ? [{ id, label: id, integrationId: parent }] : []
-    )
-  }, [allBlocks])
-
-  const editorCatalog = useMemo(
-    () =>
-      createAccessRequestCatalog({
-        integrations: allBlocks.map((block) => ({ id: block.type, label: block.name })),
-        providers: [
-          ...allProviderIds.map((id) => ({ id, label: PROVIDER_DEFINITIONS[id]?.name ?? id })),
-          ...modelVendors.map(({ id, name }) => ({ id, label: name })),
-        ],
-        models: allProviderIds.flatMap((providerId) =>
-          getStaticProviderModels(providerId)
-            .filter((model) => model.sunset?.status !== 'deprecated')
-            .map((model) => ({ id: model.id, label: model.id, providerId }))
-        ),
-        tools: publicTools,
-        knowledgeConnectors: KNOWLEDGE_CONNECTOR_OPTIONS.map(({ value, label }) => ({
-          id: value,
-          label,
-        })),
-      }),
-    [allBlocks, allProviderIds, modelVendors, publicTools]
-  )
 
   const canRequest = useCallback(
     (target: AccessRequestTarget) => {
@@ -595,12 +288,16 @@ export function GroupDetail({
 
   const searchedPlatformFeatures = useMemo(() => {
     const search = searchTerm.trim().toLowerCase()
-    const offered = PLATFORM_FEATURES.filter((f) => !unavailableFeatures.includes(f.configKey))
+    const offered = PLATFORM_FEATURES.filter(
+      (f) =>
+        !unavailableFeatures.includes(f.configKey) &&
+        !isFeatureInertForGroup(f, viewingGroup.isDefault)
+    )
     if (!search) return offered
     return offered.filter(
       (f) => f.label.toLowerCase().includes(search) || f.category.toLowerCase().includes(search)
     )
-  }, [searchTerm, unavailableFeatures])
+  }, [searchTerm, unavailableFeatures, viewingGroup.isDefault])
 
   /** Split from the search pass for the same reason as the provider and block lists. */
   const filteredPlatformFeatures = useMemo(() => {
@@ -896,27 +593,27 @@ export function GroupDetail({
   )
 
   const handleOpenAddMembersModal = useCallback(() => {
-    setSelectedMemberIds(new Set())
     setAddMembersError(null)
     setShowAddMembersModal(true)
   }, [])
 
-  const handleAddSelectedMembers = useCallback(async () => {
-    if (selectedMemberIds.size === 0) return
-    setAddMembersError(null)
-    try {
-      await bulkAddMembers.mutateAsync({
-        organizationId,
-        permissionGroupId: viewingGroup.id,
-        userIds: Array.from(selectedMemberIds),
-      })
-      setShowAddMembersModal(false)
-      setSelectedMemberIds(new Set())
-    } catch (error) {
-      logger.error('Failed to add members', error)
-      setAddMembersError(getErrorMessage(error, 'Failed to add members'))
-    }
-  }, [viewingGroup.id, organizationId, selectedMemberIds, bulkAddMembers])
+  const handleAddSelectedMembers = useCallback(
+    async (selected: OrganizationMemberOption[]) => {
+      setAddMembersError(null)
+      try {
+        await bulkAddMembers.mutateAsync({
+          organizationId,
+          permissionGroupId: viewingGroup.id,
+          userIds: selected.map((member) => member.userId),
+        })
+        setShowAddMembersModal(false)
+      } catch (error) {
+        logger.error('Failed to add members', error)
+        setAddMembersError(getErrorMessage(error, 'Failed to add members'))
+      }
+    },
+    [viewingGroup.id, organizationId]
+  )
 
   const confirmDelete = useCallback(async () => {
     try {
@@ -945,9 +642,7 @@ export function GroupDetail({
   )
 
   const editablePlatformFeatures = filteredPlatformFeatures.filter(
-    (feature) =>
-      !isFeatureInertForGroup(feature, viewingGroup.isDefault) &&
-      !isInherited({ kind: 'feature', configKey: feature.configKey })
+    (feature) => !isInherited({ kind: 'feature', configKey: feature.configKey })
   )
 
   return (
@@ -1305,12 +1000,7 @@ export function GroupDetail({
               >
                 <div className='flex flex-col gap-0.5'>
                   {features.map((feature) => (
-                    <PlatformPermissionRow
-                      key={feature.id}
-                      feature={feature}
-                      inert={isFeatureInertForGroup(feature, viewingGroup.isDefault)}
-                      {...controls}
-                    >
+                    <PlatformPermissionRow key={feature.id} feature={feature} {...controls}>
                       {feature.id in featureExtras
                         ? featureExtras[feature.id as keyof typeof featureExtras]
                         : undefined}
@@ -1374,9 +1064,8 @@ export function GroupDetail({
         }}
         organizationId={organizationId}
         existingMemberUserIds={existingMemberUserIds}
-        selectedMemberIds={selectedMemberIds}
-        setSelectedMemberIds={setSelectedMemberIds}
-        onAddMembers={handleAddSelectedMembers}
+        everyoneAddedLabel='All organization members are already in this group.'
+        onAdd={handleAddSelectedMembers}
         isAdding={bulkAddMembers.isPending}
         errorMessage={addMembersError}
       />

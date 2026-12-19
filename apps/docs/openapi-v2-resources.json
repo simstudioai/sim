@@ -20200,6 +20200,10 @@
                     "value": {
                       "data": {
                         "userId": "user-123",
+                        "member": {
+                          "name": "Ada Lovelace",
+                          "email": "ada@example.com"
+                        },
                         "workspaceId": null,
                         "group": {
                           "permissionGroupId": "group-123",
@@ -44160,6 +44164,29 @@
             "type": "string",
             "description": "User identifier."
           },
+          "member": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The person’s name."
+              },
+              "email": {
+                "type": "string",
+                "description": "The person’s email address."
+              }
+            },
+            "required": ["name", "email"],
+            "additionalProperties": false,
+            "description": "The member the access is read for."
+          },
           "workspaceId": {
             "anyOf": [
               {
@@ -44404,7 +44431,7 @@
             "description": "The member’s grants that apply there, with what each item did."
           }
         },
-        "required": ["userId", "workspaceId", "group", "settings", "grants"],
+        "required": ["userId", "member", "workspaceId", "group", "settings", "grants"],
         "additionalProperties": false,
         "title": "Effective access",
         "description": "Every setting a member has at a place, with the permission group or grants that decided it."
@@ -44425,6 +44452,10 @@
           {
             "data": {
               "userId": "user-123",
+              "member": {
+                "name": "Ada Lovelace",
+                "email": "ada@example.com"
+              },
               "workspaceId": null,
               "group": {
                 "permissionGroupId": "group-123",

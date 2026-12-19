@@ -183,7 +183,8 @@ const TOOL_FEATURES = new Map<string, BooleanPermissionGroupConfigKey>([
   ['knowledge_upsert_document', 'disableKnowledgeBaseFileUpload'],
 ])
 
-const LIST_FIELD_LABELS = {
+/** Names of the list settings approval can change, as reviews and access views show them. */
+export const LIST_FIELD_LABELS = {
   allowedIntegrations: 'Allowed integrations and blocks',
   allowedModelProviders: 'Allowed model providers',
   deniedModels: 'Blocked models',

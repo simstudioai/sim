@@ -6,7 +6,7 @@ import { filterUndefined } from '@sim/utils/object'
 import { accessGrantOperations } from '@/lib/access-grants/application/operations'
 import {
   type AccessItemHolders,
-  type EffectiveAccess,
+  type MemberEffectiveAccess,
   readAccessItemHolders,
   readEffectiveAccess,
 } from '@/lib/access-grants/effective-access'
@@ -19,11 +19,11 @@ import {
   deleteAccessGrantMember,
   deleteAccessGrantRecord,
   insertAccessGrantRecord,
-  isOrganizationMember,
   listAccessGrantRecords,
   listPersonalAccessGrantRecords,
   listPersonalAccessGrantsHoldingItem,
   readAccessGrantRecord,
+  readOrganizationMemberIdentity,
   requireOrganizationWorkspaces,
   updateAccessGrantRecord,
   upsertAccessGrantMembers,
@@ -356,12 +356,18 @@ export const readMemberEffectiveAccess = defineAuthorizedOrganizationUseCase({
     input,
   }: OrganizationUseCaseContext<
     OrganizationInput & { userId: string; workspaceId?: string }
-  >): Promise<EffectiveAccess> {
-    if (!(await isOrganizationMember(db, input.organizationId, input.userId)))
-      throw new OrchestrationError('not_found', 'Member not found')
-    if (input.workspaceId)
-      await requireOrganizationWorkspaces(db, input.organizationId, [input.workspaceId])
-    return readEffectiveAccess(input.organizationId, input.userId, input.workspaceId ?? null)
+  >): Promise<MemberEffectiveAccess> {
+    const [member] = await Promise.all([
+      readOrganizationMemberIdentity(db, input.organizationId, input.userId),
+      input.workspaceId
+        ? requireOrganizationWorkspaces(db, input.organizationId, [input.workspaceId])
+        : null,
+    ])
+    if (!member) throw new OrchestrationError('not_found', 'Member not found')
+    return {
+      ...(await readEffectiveAccess(input.organizationId, input.userId, input.workspaceId ?? null)),
+      member,
+    }
   },
 })
 

@@ -260,6 +260,9 @@ const settingValueSchema = z
 
 export const effectiveAccessSchema = z.object({
   userId: userIdSchema,
+  member: z
+    .object({ name: personNameSchema, email: personEmailSchema })
+    .describe('The member the access is read for.'),
   workspaceId: z
     .string()
     .nullable()

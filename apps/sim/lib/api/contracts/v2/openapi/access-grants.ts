@@ -407,6 +407,7 @@ export const accessGrantOpenApiRoutes = [
           {
             data: {
               userId: 'user-123',
+              member: { name: 'Ada Lovelace', email: 'ada@example.com' },
               workspaceId: null,
               group: {
                 permissionGroupId: 'group-123',
