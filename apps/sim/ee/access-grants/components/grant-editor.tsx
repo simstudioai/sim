@@ -277,16 +277,22 @@ function GrantForm({
     onDiscard: discard,
   })
 
-  const directoryGroups = directory.data ?? []
+  const savedDirectoryGroup = grant?.directoryGroup
+    ? {
+        id: grant.directoryGroup.scimGroupId,
+        displayName: grant.directoryGroup.displayName,
+        memberCount: grant.directoryGroup.memberCount,
+      }
+    : null
+  const loadedDirectoryGroups = directory.data ?? []
+  // A saved group the directory no longer lists stays selectable, so it can still be cleared.
+  const directoryGroups =
+    savedDirectoryGroup &&
+    !loadedDirectoryGroups.some((group) => group.id === savedDirectoryGroup.id)
+      ? [...loadedDirectoryGroups, savedDirectoryGroup]
+      : loadedDirectoryGroups
   const directoryGroup =
-    directoryGroups.find((group) => group.id === draft.directoryGroupId) ??
-    (grant?.directoryGroup?.scimGroupId === draft.directoryGroupId && grant.directoryGroup
-      ? {
-          id: grant.directoryGroup.scimGroupId,
-          displayName: grant.directoryGroup.displayName,
-          memberCount: grant.directoryGroup.memberCount,
-        }
-      : null)
+    directoryGroups.find((group) => group.id === draft.directoryGroupId) ?? null
   const namedCount = grant ? grant.memberCount : staged.length
   const reach = [
     directoryGroup
@@ -622,24 +628,26 @@ function GrantForm({
           }
         >
           <div className='flex flex-col gap-3'>
-            {!grant?.personalUserId && directory.isSuccess && directoryGroups.length > 0 && (
-              <div className='flex items-center justify-between gap-3'>
-                <span className='text-[var(--text-body)] text-sm'>Directory group</span>
-                <ChipDropdown
-                  aria-label='Directory group'
-                  value={draft.directoryGroupId ?? ''}
-                  onChange={(value) => update({ directoryGroupId: value || null })}
-                  options={[
-                    { value: '', label: 'None' },
-                    ...directoryGroups.map((group) => ({
-                      value: group.id,
-                      label: `${group.displayName} (${group.memberCount})`,
-                    })),
-                  ]}
-                  matchTriggerWidth={false}
-                />
-              </div>
-            )}
+            {!grant?.personalUserId &&
+              (directory.isSuccess || savedDirectoryGroup) &&
+              directoryGroups.length > 0 && (
+                <div className='flex items-center justify-between gap-3'>
+                  <span className='text-[var(--text-body)] text-sm'>Directory group</span>
+                  <ChipDropdown
+                    aria-label='Directory group'
+                    value={draft.directoryGroupId ?? ''}
+                    onChange={(value) => update({ directoryGroupId: value || null })}
+                    options={[
+                      { value: '', label: 'None' },
+                      ...directoryGroups.map((group) => ({
+                        value: group.id,
+                        label: `${group.displayName} (${group.memberCount})`,
+                      })),
+                    ]}
+                    matchTriggerWidth={false}
+                  />
+                </div>
+              )}
             {grant && (grant.memberCount > 0 || peopleSearch) && (
               <ChipInput
                 icon={Search}

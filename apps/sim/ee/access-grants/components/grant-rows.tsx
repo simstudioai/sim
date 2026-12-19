@@ -14,7 +14,7 @@ function summarizeGrant(grant: AccessGrant): string {
     grant.directoryGroup
       ? `${formatPeople(grant.memberCount)} + ${grant.directoryGroup.displayName}`
       : formatPeople(grant.memberCount),
-    plural(grant.items.filter((item) => item.includedForKey === null).length, 'item'),
+    plural(grant.items.length, 'item'),
     formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length),
     describeEnd(grant.endsAt, ''),
   ]
