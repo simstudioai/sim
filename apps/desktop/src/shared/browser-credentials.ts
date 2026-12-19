@@ -26,7 +26,8 @@ export interface CredentialFormReport {
   focusedInLogin?: boolean
 }
 
-export type CredentialFillStatus = 'filled' | 'stale-target' | 'failed'
+/** `refused` is the page refusing an agent fill: its form would send the password off-site or into the address. */
+export type CredentialFillStatus = 'filled' | 'stale-target' | 'failed' | 'refused'
 
 export interface CredentialFillRequest {
   requestId: string

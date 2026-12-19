@@ -41,8 +41,20 @@ let identifier: HTMLInputElement | null = null
 let attempted = false
 /** The user typed into the username field, so its value narrows the account list. */
 let typedUsername = false
-/** The password the agent filled on this page, watched until the page goes. */
-let agentFill: { field: HTMLInputElement; secret: string; guard: MutationObserver } | null = null
+/** A password the agent filled, with its field and the type that field had. */
+interface AgentFill {
+  field: HTMLInputElement
+  secret: string
+  type: string
+}
+/** Passwords the agent filled on this page. */
+const agentFills: AgentFill[] = []
+let agentGuard: MutationObserver | null = null
+let agentGuardUntil = 0
+/** How long the page stays watched after the last filled field leaves it. */
+const AGENT_GUARD_GRACE_MS = 60_000
+/** The last submit event of each form, read when the form builds its data. */
+const submits = new WeakMap<HTMLFormElement, SubmitEvent>()
 /** What a person presses to send a login, as opposed to a link or a toggle. */
 const SUBMIT_CONTROL = 'button, input[type=submit], input[type=image], [role=button]'
 /** Whether the trusted account list is open for this page, and a row in it highlighted. */
@@ -191,32 +203,134 @@ function markSecret(field: HTMLInputElement): void {
 }
 
 /**
- * Keeps a password the agent filled out of its screenshots, so the agent can
- * sign in with a login it can never read: the field stays masked, a reveal
- * toggle that turns it into a text field clears it, and so does one that swaps
- * in a new field holding the same value.
+ * Keeps a password the agent filled out of its page reads and screenshots, so
+ * the agent can sign in with a login it can never read. The field stays
+ * masked, and copies of the password are cleared: on any change to the page,
+ * in the same microtask, before any later script (the agent's own page reads
+ * included) runs; and after every click, keystroke and change, for a copy a
+ * page made without changing its structure.
  */
-function guardAgentFill(field: HTMLInputElement, secret: string): void {
+function maskField(field: HTMLInputElement): void {
   field.style.setProperty('-webkit-text-security', 'disc', 'important')
-  agentFill?.guard.disconnect()
-  const guard = new MutationObserver(sweepAgentFill)
-  guard.observe(field, { attributes: true, attributeFilter: ['type'] })
-  agentFill = { field, secret, guard }
 }
 
-/** Clears every copy of the agent's password that has left a masked password field. */
-function sweepAgentFill(): void {
-  if (!agentFill) return
-  const { field, secret } = agentFill
-  if (field.isConnected && field.type === 'password') return
-  clearField(field)
-  for (const input of collectLoginFields().fields) {
-    if (input.value === secret) clearField(input)
+function guardAgentFill(field: HTMLInputElement, secret: string): AgentFill {
+  maskField(field)
+  const fill = { field, secret, type: field.type }
+  agentFills.push(fill)
+  agentGuardUntil = Number.POSITIVE_INFINITY
+  agentGuard ??= new MutationObserver(sweepChanges)
+  for (const root of collectLoginFields().roots) observeForCopies(root)
+  return fill
+}
+
+function observeForCopies(root: Node): void {
+  agentGuard?.observe(root, { childList: true, subtree: true, attributes: true })
+}
+
+/**
+ * Whether the page is still watched. It is while a filled field is on the page,
+ * and for a short while after the last one leaves, since a reveal that swaps
+ * the field out can copy its value a moment later.
+ */
+function guarding(): boolean {
+  if (!agentGuard) return false
+  if (!agentFills.length) {
+    agentGuard.disconnect()
+    agentGuard = null
+    return false
+  }
+  if (agentFills.some((fill) => fill.field.isConnected)) {
+    agentGuardUntil = Number.POSITIVE_INFINITY
+    return true
+  }
+  if (agentGuardUntil === Number.POSITIVE_INFINITY) {
+    agentGuardUntil = Date.now() + AGENT_GUARD_GRACE_MS
+    // Ends the watch on time even when nothing on the page happens after it.
+    setTimeout(guarding, AGENT_GUARD_GRACE_MS + 1)
+  }
+  if (Date.now() <= agentGuardUntil) return true
+  agentGuard.disconnect()
+  agentGuard = null
+  // Every filled field has left the page; nothing of the passwords stays behind.
+  for (const fill of agentFills.splice(0)) {
+    if (fill.field.value === fill.secret) clearField(fill.field)
+  }
+  return false
+}
+
+type TextField = HTMLInputElement | HTMLTextAreaElement
+
+/**
+ * Clears a password the agent filled from a field it was copied into where it
+ * would show, as the value or the placeholder, or from a filled field that
+ * changed type or left the page. A copy in a masked or hidden field is left:
+ * sites mirror the password into those to submit it, and main strikes the
+ * value from anything the agent reads.
+ */
+function clearCopies(fields: Iterable<TextField>): void {
+  for (const fill of agentFills) {
+    const moved = !fill.field.isConnected || fill.field.type !== fill.type
+    if (moved && fill.field.value === fill.secret) clearField(fill.field)
+    // A page that unmasks the field has it masked again before anything can capture it.
+    else if (fill.field.style.getPropertyValue('-webkit-text-security') !== 'disc')
+      maskField(fill.field)
+  }
+  const isSecret = (text: string) => agentFills.some((fill) => fill.secret === text)
+  for (const field of fields) {
+    if (field.type === 'password' || field.type === 'hidden') continue
+    if (agentFills.some((fill) => fill.field === field)) continue
+    if (isSecret(field.value)) clearField(field)
+    if (isSecret(field.placeholder)) field.removeAttribute('placeholder')
   }
 }
 
-function clearField(field: HTMLInputElement): void {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, '')
+/** The text fields in and under `node`. */
+function textFieldsOf(node: ParentNode): TextField[] {
+  return Array.from(node.querySelectorAll<TextField>('input, textarea'))
+}
+
+/** The fields a batch of page changes touched, and any shadow root they added, now watched too. */
+function sweepChanges(records: MutationRecord[]): void {
+  if (!guarding()) return
+  const touched = new Set<TextField>()
+  const visit = (node: Node) => {
+    if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) touched.add(node)
+    if (!(node instanceof Element || node instanceof ShadowRoot)) return
+    for (const field of textFieldsOf(node)) touched.add(field)
+    // Open shadow roots anywhere in what was added: a field inside one is out of reach of
+    // `querySelectorAll` on its host's ancestors.
+    const hosts = node instanceof Element && node.shadowRoot ? [node] : []
+    for (const element of node.querySelectorAll('*')) if (element.shadowRoot) hosts.push(element)
+    for (const host of hosts) {
+      if (!host.shadowRoot) continue
+      observeForCopies(host.shadowRoot)
+      visit(host.shadowRoot)
+    }
+  }
+  for (const record of records) {
+    const { target } = record
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
+      touched.add(target)
+    for (const node of record.addedNodes) visit(node)
+  }
+  clearCopies(touched)
+}
+
+/** Every field on the page, for a copy made without a change the observer reports. */
+function sweepAgentFill(): void {
+  if (!guarding()) return
+  const { roots } = collectLoginFields()
+  for (const root of roots) observeForCopies(root)
+  clearCopies(roots.flatMap(textFieldsOf))
+}
+
+function clearField(field: TextField): void {
+  const prototype =
+    field instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(field, '')
   field.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
 }
 
@@ -230,12 +344,10 @@ function postsElsewhere(field: HTMLInputElement): boolean {
   const form = field.form
   if (!form) return false
   const targets = [
-    form.action,
-    ...Array.from(form.querySelectorAll<HTMLElement>('[formaction]'), (submitter) =>
-      submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement
-        ? submitter.formAction
-        : ''
-    ),
+    formProperty(form, 'action'),
+    ...submittersOf(form)
+      .filter((submitter) => submitter.hasAttribute('formaction'))
+      .map((submitter) => submitter.formAction),
   ]
   return targets.some((target) => {
     try {
@@ -244,6 +356,45 @@ function postsElsewhere(field: HTMLInputElement): boolean {
       return true
     }
   })
+}
+
+/**
+ * Whether a login declares it submits a named password in the page address,
+ * where the agent would read it back: an explicit GET form, or a button that
+ * overrides the method to GET. A form with no method at all usually has its
+ * submit taken over by the site's script; if it is submitted natively anyway,
+ * the `formdata` scrub below keeps the password out of the address.
+ */
+function sendsInAddress(password: HTMLInputElement): boolean {
+  const form = password.form
+  if (!form || !password.name) return false
+  return (
+    Element.prototype.getAttribute.call(form, 'method')?.trim().toLowerCase() === 'get' ||
+    submittersOf(form).some(
+      (submitter) => submitter.hasAttribute('formmethod') && submitter.formMethod === 'get'
+    )
+  )
+}
+
+/**
+ * A form's own property, read past any field the page named after it: a form
+ * with `<input name="elements">` otherwise answers with that field.
+ */
+function formProperty<K extends 'elements' | 'action' | 'method'>(
+  form: HTMLFormElement,
+  key: K
+): HTMLFormElement[K] {
+  return Reflect.get(HTMLFormElement.prototype, key, form)
+}
+
+/** The form's own submit controls, including ones placed outside it with a `form` attribute. */
+function submittersOf(form: HTMLFormElement): Array<HTMLButtonElement | HTMLInputElement> {
+  return Array.from(formProperty(form, 'elements')).filter(
+    (element): element is HTMLButtonElement | HTMLInputElement =>
+      (element instanceof HTMLButtonElement && element.type === 'submit') ||
+      (element instanceof HTMLInputElement &&
+        (element.type === 'submit' || element.type === 'image'))
+  )
 }
 
 async function fill(payload: CredentialFillRequest): Promise<CredentialFillStatus> {
@@ -258,12 +409,21 @@ async function fill(payload: CredentialFillRequest): Promise<CredentialFillStatu
   if (intended.username && payload.username) writes.push([intended.username, payload.username])
   if (intended.password && payload.password) writes.push([intended.password, payload.password])
   if (!writes.length) return 'failed'
-  // Agent fills go only to a form that submits to the site the user allowed.
-  if (payload.agent && writes.some(([field]) => postsElsewhere(field))) return 'failed'
+  // Agent fills go only to a form that submits to the site the user allowed, and never to one that
+  // would carry the password in the page address the agent can read.
+  if (
+    payload.agent &&
+    (writes.some(([field]) => postsElsewhere(field)) ||
+      (intended.password !== null && payload.password && sendsInAddress(intended.password)))
+  )
+    return 'refused'
   const focusedBefore = focusedInput()
   const password = intended.password && payload.password ? intended.password : null
   // Guarded before the page sees any event, so no page reaction can reveal it to the agent first.
-  if (payload.agent && password && payload.password) guardAgentFill(password, payload.password)
+  const guard =
+    payload.agent && password && payload.password
+      ? guardAgentFill(password, payload.password)
+      : null
   let filled = false
   filling = true
   try {
@@ -288,6 +448,8 @@ async function fill(payload: CredentialFillRequest): Promise<CredentialFillStatu
   } finally {
     // A login that did not take leaves no saved password behind in the page.
     if (!filled && password && password.value === payload.password) clearField(password)
+    // A fill that did not take is no longer watched, so it cannot shadow a later one.
+    if (!filled && guard) agentFills.splice(agentFills.indexOf(guard), 1)
     filling = false
     scheduleRescan()
   }
@@ -335,6 +497,39 @@ document.addEventListener(
   },
   true
 )
+// A form submitted as GET would carry the agent's password in the address; take it out of the
+// data the form sends, whatever the page changed since the fill.
+document.addEventListener(
+  'submit',
+  (event) => {
+    if (event.target instanceof HTMLFormElement && event instanceof SubmitEvent)
+      submits.set(event.target, event)
+  },
+  true
+)
+document.addEventListener(
+  'formdata',
+  (event) => {
+    const form = event.target
+    if (!agentFills.length || !(form instanceof HTMLFormElement)) return
+    // Only the browser's own navigation: its data is built once the submit event has finished
+    // unprevented. A page's `new FormData(form)` in or after its handler is left alone.
+    const submit = submits.get(form)
+    if (!submit || submit.eventPhase !== Event.NONE || submit.defaultPrevented) return
+    submits.delete(form)
+    const submitter = submit.submitter
+    const method =
+      (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) &&
+      submitter.hasAttribute('formmethod')
+        ? submitter.formMethod
+        : formProperty(form, 'method')
+    if (method !== 'get') return
+    for (const [key, value] of [...event.formData.entries()]) {
+      if (agentFills.some((fill) => fill.secret === value)) event.formData.delete(key)
+    }
+  },
+  true
+)
 document.addEventListener(
   'submit',
   (event) => {
@@ -348,6 +543,25 @@ document.addEventListener(
   },
   true
 )
+// A page can copy a password into a field without changing its structure; look after every
+// click, keystroke and change, once the page's own handlers have run.
+// The deferred look runs once per task, however many of these events the task saw.
+let sweepQueued = false
+for (const type of ['click', 'input', 'change', 'keyup', 'focusout', 'submit']) {
+  window.addEventListener(type, () => sweepAgentFill(), false)
+  document.addEventListener(
+    type,
+    () => {
+      if (sweepQueued || !agentFills.length) return
+      sweepQueued = true
+      setTimeout(() => {
+        sweepQueued = false
+        sweepAgentFill()
+      }, 0)
+    },
+    true
+  )
+}
 window.addEventListener('pagehide', () => {
   if (attempted) submitCapture()
 })

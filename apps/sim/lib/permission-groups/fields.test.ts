@@ -184,6 +184,7 @@ const fixtures: readonly CoercionFixture[] = [
       invitationApproval: 'required',
       disableBrowserTelemetry: true,
       allowSearchApi: true,
+      disableBrowserSavedLogins: true,
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -244,6 +245,7 @@ const fixtures: readonly CoercionFixture[] = [
       invitationApproval: 'required',
       disableBrowserTelemetry: true,
       allowSearchApi: true,
+      disableBrowserSavedLogins: true,
     },
   },
 ]

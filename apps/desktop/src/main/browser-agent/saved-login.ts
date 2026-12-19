@@ -19,6 +19,20 @@ export function focusLoginField(id: number): unknown {
   return { focused: active === field }
 }
 
+const NOT_ALLOWED_NOTES: Record<
+  Extract<AgentSignInResult, { status: 'not_allowed' }>['reason'],
+  string
+> = {
+  declined:
+    'The user did not allow signing in to this site. Do not call this again for it; ask the user how to proceed.',
+  'cannot-ask':
+    'The user has not allowed signing in to this site yet, and the browser panel is not open to ask them. Ask the user to open the browser panel and try again, or to sign in themselves.',
+  'no-answer':
+    'The user did not answer the request to sign in to this site. Ask the user whether to sign in with their saved login, then try again.',
+  'unsafe-form':
+    'This sign-in form would send the password somewhere it could be read back, so Sim will not fill it for you. Ask the user to sign in in the visible browser.',
+}
+
 /** The agent's whole view of a saved-login fill: a status and what to do next, never a secret. */
 export function describeSavedLoginResult(result: AgentSignInResult): {
   status: AgentSignInResult['status']
@@ -38,12 +52,7 @@ export function describeSavedLoginResult(result: AgentSignInResult): {
     case 'not_allowed':
       return {
         status: 'not_allowed',
-        note:
-          result.reason === 'declined'
-            ? 'The user did not allow signing in to this site. Do not call this again for it; ask the user how to proceed.'
-            : result.reason === 'cannot-ask'
-              ? 'The user has not allowed signing in to this site yet, and the browser panel is not open to ask them. Ask the user to open the browser panel and try again, or to sign in themselves.'
-              : 'The user did not answer the request to sign in to this site. Ask the user whether to sign in with their saved login, then try again.',
+        note: NOT_ALLOWED_NOTES[result.reason],
       }
     case 'stale':
       return {

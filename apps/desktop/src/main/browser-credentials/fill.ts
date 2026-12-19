@@ -2,6 +2,8 @@ import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import type { BrowserWindow, WebContents } from 'electron'
+import { LRUCache } from 'lru-cache'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import {
   normalizeOrigin,
   normalizeUsername,
@@ -127,7 +129,11 @@ interface AgentSignInOptions {
 export type AgentSignInResult =
   | { status: 'filled' }
   | { status: 'no_saved_login' }
-  | { status: 'not_allowed'; reason: 'declined' | 'cannot-ask' | 'no-answer' }
+  | {
+      status: 'not_allowed'
+      /** `unsafe-form`: the form would send the password off-site or into the page address. */
+      reason: 'declined' | 'cannot-ask' | 'no-answer' | 'unsafe-form'
+    }
   | { status: 'stale' }
 
 /** The site a login belongs to, for deciding whether the tab is still there. */
@@ -167,7 +173,7 @@ export class FillCoordinator {
   private readonly agentSigningIn = new WeakSet<WebContents>()
   private pickerVersion = 0
   /** Chat and site pairs the user declined this session, so the agent cannot ask again. */
-  private readonly agentDeclines = new Set<string>()
+  private readonly agentDeclines = new LRUCache<string, true>({ max: MAX_AGENT_DECLINES })
   private savePrompt: CredentialPicker | null = null
   private savePromptOrigin: string | null = null
   private savePromptContents: WebContents | null = null
@@ -417,13 +423,17 @@ export class FillCoordinator {
       }
       const timeout = setTimeout(() => complete('failed'), FILL_TIMEOUT_MS)
       this.pendingFills.set(contents, { requestId, ...target, complete })
+      const password = state.hasPasswordField ? credential.password : undefined
+      // Once a password reaches a page the agent drives, it is struck from everything the agent reads.
+      if (password && target.agentScopeId !== undefined)
+        agentSecrets.remember(password, contents, state.origin)
       try {
         contents.send('browser-credentials:fill', {
           requestId,
           targetId: target.targetId,
           origin: state.origin,
           username: credential.username,
-          password: state.hasPasswordField ? credential.password : undefined,
+          password,
           ...(target.agentScopeId !== undefined ? { agent: true } : {}),
         })
       } catch {
@@ -664,7 +674,9 @@ export class FillCoordinator {
       if (narrows && accounts.length) this.narrowedOut = { contents, targetId: state.targetId }
       return false
     }
-    const highlighted = highlightFirst ? configuration.accounts[0].id : null
+    // Only a login for this exact site is ever preselected; another subdomain's waits to be chosen.
+    const first = configuration.accounts[0]
+    const highlighted = highlightFirst && !first.site ? first.id : null
     if (highlighted) configuration.highlighted = highlighted
     const host = resolveHost()
     if (
@@ -928,8 +940,7 @@ export class FillCoordinator {
         signal
       )
       if (answer === 'deny') {
-        if (this.agentDeclines.size >= MAX_AGENT_DECLINES) this.agentDeclines.clear()
-        this.agentDeclines.add(declineKey)
+        this.agentDeclines.set(declineKey, true)
         return { status: 'not_allowed', reason: 'declined' }
       }
       if (!answer || session !== this.session) return { status: 'not_allowed', reason: 'no-answer' }
@@ -947,6 +958,7 @@ export class FillCoordinator {
       credentialId,
       false
     )
+    if (status === 'refused') return { status: 'not_allowed', reason: 'unsafe-form' }
     return status === 'filled' ? { status: 'filled' } : { status: 'stale' }
   }
 
@@ -976,6 +988,7 @@ export class FillCoordinator {
     this.rememberedUsernames = new WeakMap()
     this.identifierSteps = new WeakMap()
     this.agentDeclines.clear()
+    agentSecrets.clear()
     this.dismissAll()
   }
 

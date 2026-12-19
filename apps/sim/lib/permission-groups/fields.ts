@@ -628,6 +628,13 @@ export const PERMISSION_GROUP_FIELDS = {
     default: false as boolean,
     enforcement: 'grant',
   },
+  disableBrowserSavedLogins: booleanRestriction('capability', {
+    scope: 'workspace-or-organization',
+    id: 'disable-browser-saved-logins',
+    label: 'Agent Sign-In',
+    category: 'Credentials & Access',
+    hint: "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser.",
+  }),
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS

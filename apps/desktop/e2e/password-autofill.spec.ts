@@ -24,6 +24,18 @@ form { width: 340px; margin: auto } input { display: block; box-sizing: border-b
 /** A sign-in that posts with fetch and replaces the form, leaving the page where it is. */
 const FETCH_LOGIN = `<!doctype html><html><head><title>Account sign in</title></head><body><div id="app"><label>Email<input id="user" autocomplete="username"></label><label>Password<input id="pass" type="password"></label><button id="go" type="button">Sign in</button></div><script>document.getElementById('go').onclick=()=>{document.getElementById('app').innerHTML='<h1>Welcome</h1>'}</script></body></html>`
 
+/** A Show password button that swaps the field for a new text input carrying its value. */
+const SWAP_LOGIN = `<!doctype html><html><head><title>Account sign in</title></head><body><form method="post" onsubmit="event.preventDefault()"><label>Email<input id="user" name="email" autocomplete="username"></label><label>Password<input id="pass" name="password" type="password"></label><button id="show" type="button">Show password</button><button>Sign in</button></form><script>document.getElementById('show').onclick=()=>{const old=document.getElementById('pass');const next=document.createElement('input');next.type='text';next.id='pass';next.name='password';next.value=old.value;old.replaceWith(next)}</script></body></html>`
+/** A form that declares it submits as GET, which would put the named password in the address. */
+const GET_LOGIN = `<!doctype html><html><head><title>Account sign in</title></head><body><form method="get"><label>Email<input id="user" name="email" autocomplete="username"></label><label>Password<input id="pass" name="password" type="password"></label><button id="go">Sign in</button></form></body></html>`
+/** A POST form whose sign-in button overrides the method to GET. */
+const FORMMETHOD_LOGIN = GET_LOGIN.replace('<form method="get">', '<form method="post">').replace(
+  '<button id="go">',
+  '<button id="go" formmethod="get">'
+)
+/** A form with no method and no script, which a browser submits as GET. */
+const PLAIN_LOGIN = GET_LOGIN.replace('<form method="get">', '<form>')
+
 test.describe('saved password autofill', () => {
   let fixture: FixtureServer
   let app: ElectronApplication
@@ -39,7 +51,19 @@ test.describe('saved password autofill', () => {
         if (url.pathname !== '/login') return false
         response
           .writeHead(200, { 'Content-Type': 'text/html' })
-          .end(url.searchParams.has('fetch') ? FETCH_LOGIN : LOGIN)
+          .end(
+            url.searchParams.has('fetch')
+              ? FETCH_LOGIN
+              : url.searchParams.has('swap')
+                ? SWAP_LOGIN
+                : url.searchParams.has('get')
+                  ? GET_LOGIN
+                  : url.searchParams.has('plain')
+                    ? PLAIN_LOGIN
+                    : url.searchParams.has('formmethod')
+                      ? FORMMETHOD_LOGIN
+                      : LOGIN
+          )
         return true
       },
     })
@@ -59,21 +83,21 @@ test.describe('saved password autofill', () => {
     await navigate(`${fixture.site}/login`)
   })
 
-  async function seed(count: number, prefix = 'account') {
+  async function seed(count: number, prefix = 'account', secret = 'fixture-secret-') {
     const ciphertext = await app.evaluate(
-      ({ safeStorage }, { site, count, prefix }) => {
+      ({ safeStorage }, { site, count, prefix, secret }) => {
         const records = Array.from({ length: count }, (_, index) => ({
           id: `account-${index}`,
           origin: site,
           username: `${prefix}${index + 1}@example.test`,
-          password: `fixture-secret-${index}`,
+          password: `${secret}${index}`,
           createdAt: '2026-01-01T00:00:00.000Z',
           updatedAt: '2026-01-01T00:00:00.000Z',
           source: 'manual',
         }))
         return safeStorage.encryptString(JSON.stringify(records)).toString('base64')
       },
-      { site: fixture.site, count, prefix }
+      { site: fixture.site, count, prefix, secret }
     )
     writeFileSync(
       join(userData, 'browser-credentials.json'),
@@ -503,7 +527,8 @@ test.describe('saved password autofill', () => {
 
     const prompt = await picker()
     await expect(
-      prompt.getByRole('dialog', { name: `Let Sim sign in to ${new URL(fixture.site).host}?` })
+      // The fixture is plain http, so it is named with its scheme.
+      prompt.getByRole('dialog', { name: `Let Sim sign in to ${new URL(fixture.site).origin}?` })
     ).toContainText('account1@example.test')
     // A press in the prompt's first moments is taken as aimed at the page beneath it.
     await prompt.waitForTimeout(1_000)
@@ -609,4 +634,119 @@ test.describe('saved password autofill', () => {
       await expect(signIn).resolves.toMatchObject({ status: 'not_allowed' })
     })
   }
+
+  /** Runs the agent's saved-login fill on the Email field, allowing it when the user is asked. */
+  async function agentSignIn(ask = true): Promise<unknown> {
+    const snapshot = (await authorizer.execute(host, SCOPE, 'browser_snapshot', {})) as {
+      outline?: string
+    }
+    const ref = /"Email"[^\n]*?\[ref=(\d+)\]/.exec(String(snapshot.outline))?.[1]
+    expect(ref, 'snapshot lists the Email field').toBeTruthy()
+    const signIn = authorizer.execute(host, SCOPE, 'browser_fill_saved_login', {
+      elementId: Number(ref),
+    })
+    if (!ask) return signIn
+    const consent = await picker()
+    await consent.waitForTimeout(1_000)
+    await choose(consent, consent.getByRole('button', { name: 'Allow' }))
+    return signIn
+  }
+
+  test('a reveal that swaps the field out never shows the agent the password it filled', async () => {
+    await navigate(`${fixture.site}/login?swap=1`)
+    await expect(agentSignIn()).resolves.toMatchObject({ status: 'filled' })
+    expect(await pageScript('document.getElementById("pass").value')).toBe('fixture-secret-0')
+
+    // The copy is gone by the microtask after the swap: no script, the agent's included, can
+    // read it first. A sweep any later than that would fail here.
+    expect(
+      await pageScript(
+        '(async () => { document.getElementById("show").click(); await Promise.resolve(); return document.getElementById("pass").value })()'
+      )
+    ).toBe('')
+    const after = await authorizer.execute(host, SCOPE, 'browser_snapshot', {})
+    expect(JSON.stringify(after)).not.toContain('fixture-secret')
+  })
+
+  test('the agent never fills a form that would put the password in the address', async () => {
+    await navigate(`${fixture.site}/login?get=1`)
+    await expect(agentSignIn()).resolves.toMatchObject({ status: 'not_allowed' })
+    expect(await pageScript('document.getElementById("pass").value')).toBe('')
+  })
+
+  test('a native GET submit after an agent fill leaves the password out of the address', async () => {
+    await navigate(`${fixture.site}/login?plain=1`)
+    await expect(agentSignIn()).resolves.toMatchObject({ status: 'filled' })
+    await clickField('go')
+    await expect
+      .poll(() =>
+        app.evaluate(
+          ({ webContents }, site) =>
+            webContents
+              .getAllWebContents()
+              .map((contents) => contents.getURL())
+              .find((url) => url.startsWith(`${site}/login?email=`)),
+          fixture.site
+        )
+      )
+      .toBeTruthy()
+    const urls = await app.evaluate(({ webContents }) =>
+      webContents.getAllWebContents().map((contents) => contents.getURL())
+    )
+    expect(urls.join(' ')).not.toContain('fixture-secret')
+    const tabs = await authorizer.execute(host, SCOPE, 'browser_list_tabs', {})
+    expect(JSON.stringify(tabs)).not.toContain('fixture-secret')
+  })
+
+  /** Every tab address and the agent's own tab list, with no trace of the password. */
+  async function expectNoSecretInAddresses(secret: string) {
+    const urls = await app.evaluate(({ webContents }) =>
+      webContents.getAllWebContents().map((contents) => contents.getURL())
+    )
+    for (const url of urls) {
+      expect(decodeURIComponent(url.replace(/\+/g, ' '))).not.toContain(secret)
+    }
+    const tabs = await authorizer.execute(host, SCOPE, 'browser_list_tabs', {})
+    expect(JSON.stringify(tabs)).not.toContain(secret)
+  }
+
+  test('no way of submitting a GET form carries a filled password with @, a space and a quote', async () => {
+    const secret = "P@ss word's-0"
+    await seed(1, 'account', "P@ss word's-")
+    await navigate(`${fixture.site}/login?formmethod=1`)
+    await expect(agentSignIn()).resolves.toMatchObject({ status: 'not_allowed' })
+
+    for (const submit of [
+      'document.querySelector("form").submit()',
+      'document.querySelector("form").requestSubmit()',
+      'enter',
+    ]) {
+      await navigate(`${fixture.site}/login?plain=1`)
+      // Allowed on the first, refused fill: the site is not asked about again.
+      await expect(agentSignIn(false)).resolves.toMatchObject({ status: 'filled' })
+      if (submit === 'enter') {
+        await pageScript('document.getElementById("pass").focus()')
+        // Focus opens the account list, which would take the Enter; close it first.
+        await loginKey('Escape')
+        await expect.poll(pickerOpen).toBe(false)
+        // Enter submits a form on its char event, which a bare key press does not send.
+        await app.evaluate(({ webContents }, site) => {
+          const page = webContents
+            .getAllWebContents()
+            .find((contents) => contents.getURL().startsWith(`${site}/login`))
+          if (!page) throw new Error('Missing fixture page')
+          page.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' })
+          page.sendInputEvent({ type: 'char', keyCode: '\r' })
+          page.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' })
+        }, fixture.site)
+      } else {
+        await pageScript(submit)
+      }
+      // A submit the scrub reaches loads without the password; `form.submit()` never loads.
+      await expect
+        .poll(() => pageScript<string>('location.href'))
+        .toMatch(submit.endsWith('.submit()') ? /plain=1$/ : /email=/)
+      await expectNoSecretInAddresses(secret)
+    }
+  })
 })
