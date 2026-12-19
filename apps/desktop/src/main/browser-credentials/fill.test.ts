@@ -839,6 +839,21 @@ describe('agent sign-in with a saved login', () => {
     expect(hidden.vault.readForFill).not.toHaveBeenCalled()
   })
 
+  it('holds an unanswered prompt for a named login as a refusal', async () => {
+    const context = setup(fakeContents(), fakeVault(), undefined, panelHost)
+    const contents = preloadAnswers(context)
+    const signIn = context.coordinator.signInForAgent(contents, SCOPE, { usernameHint: 'ada' })
+    ;(await untilPrompt()).close()
+    // Unanswered reads the same as a name never saved, so a slow answer cannot mark one as saved.
+    await expect(signIn).resolves.toEqual({ status: 'not_allowed', reason: 'declined' })
+    pickerOptions.mockClear()
+    await expect(context.coordinator.signInForAgent(contents, SCOPE)).resolves.toEqual({
+      status: 'not_allowed',
+      reason: 'declined',
+    })
+    expect(pickerOptions).not.toHaveBeenCalled()
+  })
+
   it('uses only this exact site and the named account', async () => {
     const context = setup(fakeContents(), fakeVault(), undefined, panelHost)
     const contents = preloadAnswers(context)

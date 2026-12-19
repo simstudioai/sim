@@ -945,7 +945,8 @@ export class FillCoordinator {
         ),
         signal
       )
-      if (answer === 'deny') {
+      // Unanswered, a named login also counts as refused, or a slow answer would show it is saved.
+      if (answer === 'deny' || (!answer && hint && !signal?.aborted)) {
         this.agentDeclines.set(declineKey, true)
         return { status: 'not_allowed', reason: 'declined' }
       }

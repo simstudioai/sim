@@ -939,6 +939,26 @@ describe('desktop request capabilities', () => {
     }
   )
 
+  it('offers each desktop tool by its own answer from one availability read', async () => {
+    mockDesktopAvailability.mockClear()
+    mockDesktopAvailability.mockResolvedValueOnce({ computerUse: true, savedLoginSignIn: false })
+    const payload = await buildCopilotRequestPayload({
+      message: 'Sign me in, then open Notes',
+      workspaceId: 'workspace',
+      userId: 'user',
+      principal: { kind: 'session', userId: 'user', sessionId: 'session' },
+      userMessageId: 'message',
+      mode: 'agent',
+      model: 'gpt-6-astra',
+      browser: true,
+      computerUse: true,
+      browserSavedLogins: true,
+    })
+    expect(payload.desktop?.computerUse).toBe(true)
+    expect(payload.desktop?.browserSavedLogins ?? false).toBe(false)
+    expect(mockDesktopAvailability).toHaveBeenCalledTimes(1)
+  })
+
   it('preserves desktop capabilities and current session hints on the worker wire', async () => {
     const payload = await buildCopilotRequestPayload({
       message: 'Inspect my local page',

@@ -204,7 +204,8 @@ export async function hasBeforeUnloadListener(contents: WebContents): Promise<bo
 
 /**
  * Whether the top-level page keeps anything in `sessionStorage`, read from an isolated
- * world so page code cannot answer. Anything but a plain `false` counts as yes.
+ * world so page code cannot answer. Anything but a plain `false` counts as yes. Storage
+ * held by cross-origin frames or earlier history entries is not asked about.
  */
 export async function hasSessionStorage(contents: WebContents): Promise<boolean> {
   const answer = await evaluateInIsolatedFrame(
