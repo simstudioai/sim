@@ -113,7 +113,7 @@ export async function runResumableListing(input: {
   ) => Promise<undefined | boolean>
   saveCheckpoint: (checkpoint: ListingCheckpoint) => Promise<void>
 }): Promise<ListingCheckpoint> {
-  /* eslint-disable oxc/no-accumulating-spread -- saveCheckpoint and processPage may keep each checkpoint they are handed, so a cursor change makes a new one; its keys are fixed and pages are capped by maxPages */
+  /* eslint-disable oxc/no-accumulating-spread -- callees may keep each checkpoint; keys fixed, pages capped by maxPages */
   let checkpoint = input.checkpoint
   let restartedExpiredCursor = false
   const cursors = new Set<string>()

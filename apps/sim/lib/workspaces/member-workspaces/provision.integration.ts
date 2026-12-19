@@ -442,7 +442,7 @@ describe('member workspaces in PostgreSQL', () => {
     await addMembers(memberIds)
     await setEnabled(true)
 
-    /* eslint-disable oxc/no-accumulating-spread -- runBackfill still holds the payload it started with when a checkpoint patch arrives, so the next payload is a new object; the patch keys are fixed */
+    /* eslint-disable oxc/no-accumulating-spread -- runBackfill still holds the previous payload; patch keys are fixed */
     let payload: Record<string, unknown> = { organizationId }
     let runs = 0
     for (;;) {

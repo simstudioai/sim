@@ -165,7 +165,6 @@ export declare function codeFile(path: `./${string}`): CodeFileRef
  * Environment variable names known to the workspace. `workspace.d.ts` adds one member per name;
  * until it exists `env` accepts any name.
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceEnv {}
 
 export declare const env: keyof WorkspaceEnv extends never
@@ -176,21 +175,13 @@ export declare const env: keyof WorkspaceEnv extends never
  * Workspace resources by stable key, filled in by the generated `workspace.d.ts`. Each map's
  * values describe the resource: a table's row type, a credential's provider, a workflow's inputs.
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceTables {}
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceKnowledgeBases {}
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceCredentials {}
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceWorkflows {}
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceSkills {}
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceCustomTools {}
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceMcpServers {}
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface WorkspaceFiles {}
 
 type KeyOf<M> = keyof M extends never ? string : Extract<keyof M, string>
@@ -680,7 +671,6 @@ export declare const parallel: {
  * `{ params; output }`, with `errorOutputs` when the block declares any; without generated types
  * the params are loose.
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface SpecialBuilderTypes {}
 
 type SpecialParams<K extends string> = K extends keyof SpecialBuilderTypes
@@ -1021,7 +1011,6 @@ export interface ModelFallback {
  * Model ids, generated into `models.d.ts` (which adds one member per model). Kept apart from the
  * block files so a model-list change touches one file.
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-interface -- an empty interface is the merge target generated declarations augment
 export interface ModelIds {}
 export type Model = Extract<keyof ModelIds, string>
 

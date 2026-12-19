@@ -9,15 +9,14 @@
  *   history; dead code left in a comment rots, misleads readers and agents into thinking it
  *   is a live option, and survives every refactor of the code around it.
  * - `biome-directive`: a `biome-ignore` comment. Nothing runs Biome, so the directive suppresses
- *   nothing; it only misleads a reader into thinking a
- *   rule is enforced and deliberately waived here. `bun lint`'s form is
- *   `// eslint-disable-next-line <rule> -- <reason>`.
+ *   nothing; it only misleads a reader into thinking a rule is enforced and deliberately waived
+ *   here. `bun lint`'s form is `// eslint-disable-next-line <rule> -- <reason>`.
  *
  * Banners and commented-out code are detected conservatively so a hit is almost always real.
  * Comments are read from the Babel token stream, so `//` inside strings and template literals is
- * never inspected. A commented-out run only counts when it parses with no recovery errors, contains code
- * punctuation, and is not a lone label (`firstRow: bold`), literal, or `a = b` gloss; prose
- * lines inside a comment group split it into separate runs. Change-history phrasing
+ * never inspected. A commented-out run only counts when it parses with no recovery errors,
+ * contains code punctuation, and is not a lone label (`firstRow: bold`), literal, or `a = b`
+ * gloss; prose lines inside a comment group split it into separate runs. Change-history phrasing
  * ("previously", "no longer", "used to") was measured and left out: most hits describe live
  * runtime state or a regression a test guards, so it cannot be enforced without false alarms.
  *

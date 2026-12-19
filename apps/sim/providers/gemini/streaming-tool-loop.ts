@@ -241,7 +241,7 @@ export function createGeminiStreamingToolLoopStream(
   return new ReadableStream<AgentStreamEvent>({
     start(controller) {
       void (async () => {
-        /* eslint-disable oxc/no-accumulating-spread -- each turn hands this array to the provider SDK and the conversation context, so a new array per turn keeps what they hold unchanged; turns are capped by the tool-iteration limit */
+        /* eslint-disable oxc/no-accumulating-spread -- the SDK and context keep each turn's array; turns capped by the iteration limit */
         let contents = [...initialContents]
         let currentToolConfig = options.toolConfig
         let usedForcedTools: string[] = []

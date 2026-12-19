@@ -262,6 +262,11 @@ nursery = "off"
 files = ["**/scripts/**", "**/*.test.ts", "**/*.test.tsx", "**/*.integration.ts", "**/*.spec.ts", "apps/desktop/e2e/**", "apps/sim/vitest.setup.ts", "packages/sim-cli/**", "packages/sim-setup/**", "packages/db/script-migrations/**", "packages/logger/src/**"]
 rules = { "no-console" = "off" }
 
+# Its empty interfaces are the merge targets generated declarations augment.
+[[lint.overrides]]
+files = ["packages/workflow-sdk/src/core.d.ts"]
+rules = { "@typescript-eslint/no-empty-interface" = "off" }
+
 # renderHook callbacks and Playwright fixtures (`use`) are not React components.
 [[lint.overrides]]
 files = ["**/*.test.ts", "**/*.test.tsx", "**/*.integration.ts", "**/*.spec.ts", "apps/desktop/e2e/**"]

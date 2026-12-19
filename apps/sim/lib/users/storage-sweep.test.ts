@@ -67,7 +67,7 @@ function deadlineAfter(listings: number, overrides: Partial<OutboxEventContext> 
 
 /** Re-runs the sweep the way the outbox does, merging each checkpoint into the next payload. */
 async function sweepUntilSettled(payload: Record<string, unknown>, listingsPerRun: number) {
-  /* eslint-disable oxc/no-accumulating-spread -- sweep still holds the payload it started with when a checkpoint patch arrives, so the next payload is a new object; the patch keys are fixed */
+  /* eslint-disable oxc/no-accumulating-spread -- sweep still holds the previous payload; patch keys are fixed */
   let current = payload
   const outcomes: Awaited<ReturnType<typeof sweep>>[] = []
   for (let run = 0; run < 12; run++) {
