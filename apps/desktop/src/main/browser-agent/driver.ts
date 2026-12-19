@@ -1742,7 +1742,7 @@ async function navigationResult(
     await waitForLoadComplete(contents, NAVIGATION_TIMEOUT_MS)
   }
   if (!contents.isDestroyed()) {
-    await waitForDomQuiet(contents, undefined, undefined, NAVIGATION_SETTLE_MAX_MS)
+    await waitForDomQuiet(contents, undefined, undefined, { maxMs: NAVIGATION_SETTLE_MAX_MS })
   }
   if (contents.isDestroyed()) throw new ToolError('The tab was closed during navigation.')
   const issue = session.pageIssueForContents(contents)
@@ -2148,30 +2148,36 @@ async function execInPageWithSettleGrace<Args extends unknown[], Result>(
   }
 }
 
+interface DomQuietOptions {
+  /** The longest the wait may take. */
+  maxMs?: number
+  /** How long after the wait starts quiet first counts, so a reaction the page schedules (a hover-intent timer, a fetch) has time to begin. */
+  minMs?: number
+  /** Whether the document must also have finished loading; an action on a live page that never completes its load waits for quiet alone. */
+  awaitLoad?: boolean
+}
+
 /**
  * Lets a page finish rendering what an action started (a route change, a fetched list) before it
- * is observed, so the observation is not a half-rendered page. A page already quiet costs one probe,
- * and one that cannot report its state has nothing to settle. `minMs` gives a reaction the page
- * schedules (a hover-intent timer, a fetch) time to start before quiet counts.
+ * is observed, so the observation is not a half-rendered page. A page already quiet costs one probe;
+ * one that cannot report its state, or is showing a native dialog, has nothing to settle.
  */
 async function waitForDomQuiet(
   target: PageExecutionTarget,
   signal: AbortSignal | undefined,
   executionDeadline?: number,
-  maxMs = DOM_SETTLE_MAX_MS,
-  minMs = 0
+  { maxMs = DOM_SETTLE_MAX_MS, minMs = 0, awaitLoad = true }: DomQuietOptions = {}
 ) {
   const startedAt = Date.now()
   const until = Math.min(startedAt + maxMs, executionDeadline ?? Number.POSITIVE_INFINITY)
   while (!signal?.aborted && Date.now() + 25 < until) {
+    if ('getURL' in target && session.pageDialogForContents(target)) return
     // Until a navigation's first response arrives, the old document still reads as quiet.
     if ('isWaitingForResponse' in target && target.isWaitingForResponse()) {
       await interruptibleSleep(50, signal)
       continue
     }
-    const probe = await execInPage(target, readDomQuiet, [], false, executionDeadline).catch(
-      () => null
-    )
+    const probe = await execInPage(target, readDomQuiet, [], false, until).catch(() => null)
     // A failed probe while the tab loads is a document swapping mid-navigation, so keep waiting;
     // one that fails on a loaded tab (a page that cannot be scripted) has nothing to settle.
     if (probe === null && !('isLoading' in target && target.isLoading())) return
@@ -2179,7 +2185,8 @@ async function waitForDomQuiet(
     if (probe !== null && typeof state.quietMs !== 'number') return
     const quietMs = typeof state.quietMs === 'number' ? state.quietMs : 0
     const remainingMinMs = startedAt + minMs - Date.now()
-    if (quietMs >= DOM_QUIET_MS && state.loading === false && remainingMinMs <= 0) return
+    const loaded = !awaitLoad || state.loading === false
+    if (quietMs >= DOM_QUIET_MS && loaded && remainingMinMs <= 0) return
     await interruptibleSleep(
       Math.min(100, Math.max(25, DOM_QUIET_MS - quietMs, remainingMinMs)),
       signal
@@ -2193,7 +2200,11 @@ function settleAfterAction(
   signal: AbortSignal | undefined,
   executionDeadline: number | undefined
 ): Promise<void> {
-  return waitForDomQuiet(target, signal, executionDeadline, ACTION_SETTLE_MAX_MS, DOM_QUIET_MS)
+  return waitForDomQuiet(target, signal, executionDeadline, {
+    maxMs: ACTION_SETTLE_MAX_MS,
+    minMs: DOM_QUIET_MS,
+    awaitLoad: false,
+  })
 }
 
 function pointFromPrepared(prepared: Record<string, unknown>): { x: number; y: number } {
@@ -2769,7 +2780,7 @@ async function captureSnapshot(
   state.snapshotTabId = capturedTabId
   const truncationNote = truncated
     ? [
-        `- (outline cut after ${visibleOutlineLines.length} lines${omittedFromY === undefined ? '' : `; page content from y=${omittedFromY} on is not fully listed`}. Use browser_find for a specific control, or browser_snapshot with elementId for one section.)`,
+        `- (outline incomplete: ${visibleOutlineLines.length} lines shown${omittedFromY === undefined ? '' : `; the first omitted content is near page y=${omittedFromY}`}. Use browser_find for a specific control, or browser_snapshot with elementId for one section.)`,
       ]
     : []
   return {

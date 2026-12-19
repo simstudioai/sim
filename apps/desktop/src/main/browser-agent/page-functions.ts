@@ -441,7 +441,10 @@ export function collectSnapshot(
     return visible
   }
 
-  /** The element's top edge in the top window's viewport, offset through same-origin frames. */
+  /**
+   * The element's top edge in the top window's viewport, offset through same-origin frames. A
+   * cross-origin frame's own snapshot measures against that frame's viewport instead.
+   */
   const viewportTop = (el: Element): number => {
     let top = el.getBoundingClientRect().top
     let view = el.ownerDocument.defaultView
@@ -554,7 +557,11 @@ export function collectSnapshot(
       const label = (el as HTMLInputElement).labels?.[0]
       if (label && !ownText && label.contains(el)) {
         const copy = label.cloneNode(true) as Element
-        for (const nested of copy.querySelectorAll('select')) nested.remove()
+        for (const hidden of copy.querySelectorAll(
+          'select, script, style, [hidden], [aria-hidden="true"]'
+        )) {
+          hidden.remove()
+        }
         name = copy.textContent || ''
       } else if (label) {
         name = label.innerText || ''
