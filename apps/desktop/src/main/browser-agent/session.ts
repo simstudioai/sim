@@ -138,8 +138,11 @@ export interface AgentTab {
   restoreTitle?: string
   /** Last time the tab was on screen; idle unloading counts from here or the agent's last action. */
   lastShownAt: number
-  /** Last key the page received; a page typed into since it loaded stays loaded. */
-  lastKeyInputAt?: number
+  /**
+   * Last key or click the user gave the page. A page edited since it loaded stays loaded: a
+   * click can pick a file or build state that restoring the history cannot bring back.
+   */
+  lastUserInputAt?: number
   /** The document (by commit time) that answered the unload probe with possible unsaved work. */
   keptLoadedDocumentAt?: number
   pageIssue?: BrowserPageIssue
@@ -3030,7 +3033,7 @@ function initializeTabView(
     'context-menu',
     bindToBrowserScope(scopeId, (_event, params) => {
       const tab = tabs.find((entry) => entry.view === view)
-      if (tab && params.isEditable) tab.lastKeyInputAt = Date.now()
+      if (tab && params.isEditable) tab.lastUserInputAt = Date.now()
     })
   )
   // Chromium leaves Control-wheel zoom to the embedder; step the page menu's ladder.
@@ -3092,6 +3095,7 @@ function initializeTabView(
         return
       }
       if (tab && tab.id === currentScope.automationTabId) noteUserIntervention(tab.id)
+      if (tab && mouse.type === 'mouseDown') tab.lastUserInputAt = Date.now()
       if (tab?.id === currentScope.activeTabId) {
         currentScope.visibleTabUserSelected = true
         if (mouse.type === 'mouseDown') {
@@ -3247,7 +3251,7 @@ function initializeTabView(
       const shortcut = browserShortcutForInput(input)
       if (!shortcut) {
         // A key the page receives (paste included), not a shortcut, may be editing what it holds.
-        if (input.type === 'keyDown' && tab) tab.lastKeyInputAt = Date.now()
+        if (input.type === 'keyDown' && tab) tab.lastUserInputAt = Date.now()
         return
       }
       if (isUserOnlyShortcut(shortcut)) {
@@ -3818,8 +3822,8 @@ function discardPendingTabRestore(tab: AgentTab): void {
 /**
  * Whether a tab may give its renderer back. Never the agent's target, the
  * page on screen, a page playing sound or holding a camera or microphone, a
- * page waiting on the user (a dialog or prompt), a page someone typed into
- * since it loaded, a popup or the page that opened it (they talk through
+ * page waiting on the user (a dialog or prompt), a page someone typed into or
+ * clicked since it loaded, a popup or the page that opened it (they talk through
  * `window.opener`), or any page of a chat with a download in progress.
  */
 function canUnloadTab(tab: AgentTab, now: number): boolean {
@@ -3833,7 +3837,7 @@ function canUnloadTab(tab: AgentTab, now: number): boolean {
   if (tab.nativePageDialogOpen || tab.pageDialog) return false
   if (tab.pendingMediaPermission || tab.mediaPermissionGrant) return false
   // The agent fills fields without key events, so any page it clicked or typed in counts too.
-  const lastEditAt = Math.max(tab.lastKeyInputAt ?? 0, tab.lastAgentInputAt ?? 0)
+  const lastEditAt = Math.max(tab.lastUserInputAt ?? 0, tab.lastAgentInputAt ?? 0)
   if (lastEditAt > (tab.documentCommittedAt ?? 0)) return false
   if (tab.keptLoadedDocumentAt === (tab.documentCommittedAt ?? 0)) return false
   if (state.tabs.some((entry) => entry.id === tab.openerTabId || entry.openerTabId === tab.id)) {
