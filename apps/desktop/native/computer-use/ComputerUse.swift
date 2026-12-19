@@ -832,6 +832,16 @@ func actionName(_ raw: String) -> String {
     guard raw.hasPrefix("Name:") else { return raw }
     return String(raw.dropFirst(5).prefix { $0 != "\n" })
 }
+/// Whether `element` is `ancestor` or sits inside it.
+func isSelfOrDescendant(_ element: AXUIElement, of ancestor: AXUIElement) -> Bool {
+    var current: AXUIElement? = element
+    for _ in 0..<32 {
+        guard let node = current else { return false }
+        if CFEqual(node, ancestor) { return true }
+        current = attribute(node, kAXParentAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? unsafeBitCast($0, to: AXUIElement.self) : nil }
+    }
+    return false
+}
 /// The element that holds the app's keyboard focus, for text sent without an elementId.
 func focusedElement(pid: pid_t) throws -> AXUIElement {
     let root = AXUIElementCreateApplication(pid)
@@ -1146,17 +1156,20 @@ final class Snapshot {
     func observedWindows() -> [(element: AXUIElement, frame: CGRect)] {
         windowFrames.compactMap { id, frame in windowElements[id].map { ($0, frame) } }
     }
-    /// The id of the element a batch step names by label: the one enabled element with that label (a
-    /// menu item's without its shortcut), narrowed by role, preferring one on screen to an item of a closed
-    /// menu. A menu item the observation left out for space is looked up in the app's menus directly.
+    /// The id of the element a batch step names by label: the one enabled element on screen with that label
+    /// (a menu item's without its shortcut), narrowed by role. With role AXMenuItem an item of a closed menu
+    /// also counts, and one the observation left out for space is looked up in the app's menus directly.
     func element(labelled label: String, role: String?) throws -> String {
         let matches = nodes.filter { node in
             node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && (node["label"] as? String).map { labelMatches($0, label) } == true
         }
         let onScreen = matches.filter { ($0["width"] as? Double ?? 0) > 0 && ($0["height"] as? Double ?? 0) > 0 }
-        let candidates = onScreen.isEmpty ? matches : onScreen
+        // Off-screen matches are items of closed menus. Only a step that asks for a menu item gets one, so a
+        // label meant for a button that has not appeared yet never runs a menu command of the same name.
+        let menuItem = role == kAXMenuItemRole
+        let candidates = onScreen.isEmpty && menuItem ? matches : onScreen
         let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
-        if candidates.isEmpty, role == nil || role == kAXMenuItemRole {
+        if candidates.isEmpty, menuItem {
             let items = menuItems(labelled: label)
             if items.count == 1 { return register(items[0]) }
             if items.count > 1 { throw ComputerError("element_unavailable", "\(items.count) menu items are \(described); observe the app and use an elementId.") }
@@ -1700,7 +1713,11 @@ final class Driver {
         // Set when an action reads back its own effect, as choosing a pop-up option does.
         var verified = false
         // input_sequence activates after its editor checks; pointer actions and batches do it before anything else.
-        if p.activateFirst == true, ["click", "scroll", "drag", "batch"].contains(request.method) { try await activate(app) }
+        if p.activateFirst == true, ["click", "scroll", "drag", "batch"].contains(request.method) {
+            // A malformed batch is refused before the app is brought forward.
+            if request.method == "batch" { try validateBatchSteps(try required(p.steps, "steps")) }
+            try await activate(app)
+        }
         switch request.method {
         case "batch":
             let steps = try required(p.steps, "steps")
@@ -1730,11 +1747,11 @@ final class Driver {
                     var params = step
                     var target = snapshot
                     if let label = step.label {
+                        // The batch's own snapshot stays current, so a first step that finds nothing leaves it usable.
+                        defer { snapshots[bundle] = snapshot }
                         // A fresh observation, as get_app_state takes it, so the element's id and window are current.
                         _ = try await execute(Request(id: request.id, method: "get_app_state", params: Parameters(bundleId: bundle)))
                         target = try required(snapshots[bundle], "observation")
-                        // The batch's own snapshot stays current, so a first step that finds nothing leaves it usable.
-                        snapshots[bundle] = snapshot
                         params.elementId = try target.element(labelled: label, role: step.role)
                         // A menu item found past the observation took a new id; later observations must not reuse it.
                         nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, target.nextOrdinal)
@@ -1758,7 +1775,11 @@ final class Driver {
         case "perform_action":
             let element = try snapshot.element(p.elementId); let action = try required(p.accessibilityAction, "accessibilityAction")
             var names: CFArray?; try axCheck(AXUIElementCopyActionNames(element, &names))
-            guard let advertised = (names as? [String] ?? []).first(where: { $0 == action || actionName($0) == action }) else { throw ComputerError("unsupported_action", "Action was not advertised by the selected element.") }
+            let advertisedNames = names as? [String] ?? []
+            let titled = advertisedNames.filter { actionName($0) == action }
+            guard let advertised = advertisedNames.first(where: { $0 == action }) ?? (titled.count == 1 ? titled[0] : nil) else {
+                throw ComputerError("unsupported_action", titled.isEmpty ? "Action was not advertised by the selected element." : "The element has \(titled.count) actions titled \(bounded(action, 128)); click it or use another action.")
+            }
             // Actions that open UI (a sheet, a menu) hold the reply like a press; others fail as uncertain on timeout.
             let opensUI = [kAXPressAction, kAXPickAction, kAXShowMenuAction].contains(action)
             try performAXAction(element, advertised, press: opensUI)
@@ -1782,8 +1803,11 @@ final class Driver {
                     try performAXAction(element, kAXPressAction, press: true)
                     try await completeMenuPress(element, pid: pid)
                     pressed = true
-                } catch let error as ComputerError where error.code == "unsupported_action" && !inputDispatched {
-                    // The element refused its advertised press before the app saw it: click it with the pointer instead.
+                } catch let error as ComputerError where error.code == "unsupported_action" {
+                    // The element refused its advertised press before the app saw it. A pointer click stands in
+                    // only where it would land on this element, inside a window the snapshot observed.
+                    guard let frame = elementRect(element), frame.width > 0, frame.height > 0, snapshot.windowId(holding: element) != nil,
+                          let hit = elementAtPoint(CGPoint(x: frame.midX, y: frame.midY)), isSelfOrDescendant(hit, of: element) else { throw error }
                 }
             }
             if !pressed {
@@ -1958,18 +1982,18 @@ final class Driver {
             }
         default: throw ComputerError("unknown_method", "Unknown method.")
         }
-        try await settle(pid: pid)
+        await settle(pid: pid)
         return ["kind": "action", "action": request.method, "bundleId": bundle, "dispatched": true, "verified": verified]
     }
 }
 /// Gives the app a moment to render input, then waits while its window structure is still changing
-/// (a sheet or menu animating in), so the follow-up observation shows the result: 100 ms to 400 ms.
-func settle(pid: pid_t) async throws {
-    try await Task.sleep(for: .milliseconds(60))
+/// (a sheet or menu animating in), so the follow-up observation shows the result: 150 ms to 430 ms.
+/// The input has already been sent, so Stop is honored by the next step rather than reported here.
+func settle(pid: pid_t) async {
+    try? await Task.sleep(for: .milliseconds(110))
     var last = uiStructure(pid: pid)
     for _ in 0..<8 {
-        try await Task.sleep(for: .milliseconds(40))
-        try checkCancellation()
+        try? await Task.sleep(for: .milliseconds(40))
         let current = uiStructure(pid: pid)
         if current == last { return }
         last = current

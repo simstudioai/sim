@@ -128,7 +128,7 @@ const StepLabel = {
     .max(64)
     .optional()
     .describe(
-      "With label: the element's role, such as AXButton, when the label alone matches more than one element.",
+      "With label: the element's role, such as AXButton, when the label alone matches more than one element. A label step matches only elements on screen unless the role is AXMenuItem, which also reaches the items of menus that are not open.",
     ),
 };
 
