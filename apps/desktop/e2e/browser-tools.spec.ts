@@ -901,7 +901,7 @@ test.describe('browser tools', () => {
     })
   })
 
-  test('unloads a tab left idle and brings back its history when it is shown', async ({
+  test('unloads a tab left idle, keeps one the user clicked, and restores history when shown', async ({
     tools,
     toolsSite,
   }) => {
@@ -909,6 +909,7 @@ test.describe('browser tools', () => {
     const guardedUrl = `${site}/guarded`
     const idleUrl = `${site}/idle?step=2`
     const shownUrl = `${site}/shown`
+    const clickedUrl = `${site}/clicked`
     await tools.run('browser_open_url', { url: guardedUrl })
     await tools.inPage(
       guardedUrl,
@@ -916,8 +917,17 @@ test.describe('browser tools', () => {
     )
     await tools.run('browser_open_tab', { url: `${site}/idle?step=1` })
     await tools.run('browser_navigate', { url: idleUrl })
+    await tools.run('browser_open_tab', { url: clickedUrl })
     await tools.run('browser_open_tab', { url: shownUrl })
-    const [, idle, shown] = (await tools.tabs()).tabs
+    const [, idle, clicked, shown] = (await tools.tabs()).tabs
+    // A user's click (a file picked, a box ticked) can hold state history cannot restore.
+    await selectTabInPanel(tools, clicked.tabId)
+    await expect.poll(async () => (await tools.tabs()).activeTabId).toBe(clicked.tabId)
+    await tools.app.evaluate(({ webContents }, url) => {
+      const page = webContents.getAllWebContents().find((contents) => contents.getURL() === url)
+      page?.sendInputEvent({ type: 'mouseDown', x: 20, y: 20, button: 'left', clickCount: 1 })
+      page?.sendInputEvent({ type: 'mouseUp', x: 20, y: 20, button: 'left', clickCount: 1 })
+    }, clickedUrl)
     await selectTabInPanel(tools, shown.tabId)
     await expect.poll(async () => (await tools.tabs()).activeTabId).toBe(shown.tabId)
     const historyLength = await tools.inPage<number>(idleUrl, 'history.length')
@@ -943,8 +953,15 @@ test.describe('browser tools', () => {
         if (simE2eRealNow) Date.now = simE2eRealNow
       })
     }
-    expect(await pageUrls(tools)).toEqual(expect.arrayContaining([guardedUrl, shownUrl]))
-    expect((await tools.tabs()).tabs.map(({ url }) => url)).toEqual([guardedUrl, idleUrl, shownUrl])
+    expect(await pageUrls(tools)).toEqual(
+      expect.arrayContaining([guardedUrl, clickedUrl, shownUrl])
+    )
+    expect((await tools.tabs()).tabs.map(({ url }) => url)).toEqual([
+      guardedUrl,
+      idleUrl,
+      clickedUrl,
+      shownUrl,
+    ])
 
     await selectTabInPanel(tools, idle.tabId)
     await expect.poll(() => tools.pollPage(idleUrl, 'history.length')).toBe(historyLength)

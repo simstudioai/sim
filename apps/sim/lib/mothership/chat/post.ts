@@ -445,7 +445,8 @@ async function resolveAgentContexts(params: {
         chatId,
         resolvedSecretTraceRegistry,
         organizationId,
-        requestMode
+        requestMode,
+        browserAvailable
       )
     } catch (error) {
       logger.error('Failed to process contexts', error, { requestId })

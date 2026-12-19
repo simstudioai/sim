@@ -1918,8 +1918,10 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         'the isolated browser preload reports whether its page handled a browser key; app renderers have no page to report on',
       requires: 'browser',
       passSender: true,
-      handler: (sender, handled) => {
-        if (typeof handled === 'boolean') notePageKeyFromPage(sender as WebContents, handled)
+      handler: (sender, key, handled) => {
+        if ((key === 'f' || key === 'e') && typeof handled === 'boolean') {
+          notePageKeyFromPage(sender as WebContents, key, handled)
+        }
       },
     },
     'browser-credentials:fill-result': {

@@ -779,6 +779,44 @@ describe('executeTool', () => {
     expect(contents.loadURL).toHaveBeenCalledWith(failedUrl)
   })
 
+  it('mutes a tab from the panel and reports it, and asks about the active page', async () => {
+    const onTabsState = vi.fn()
+    const win = new BrowserWindow()
+    driver.initDriver(
+      {
+        onPageState: vi.fn(),
+        onTabsState,
+        onSessionStatus: vi.fn(),
+        onFillAvailability: vi.fn(),
+      },
+      () => win
+    )
+    driver.activateBrowserScope('chat-test')
+    await driver.executeTool('chat-test', 'browser_open_tab', {})
+    const tab = session.requireTab()
+    const contents = tab.view.webContents
+
+    vi.mocked(contents.isAudioMuted).mockReturnValue(true)
+    await driver.handlePanelAction('chat-test', {
+      action: 'set-audio-muted',
+      tabId: tab.id,
+      muted: true,
+    })
+    expect(contents.setAudioMuted).toHaveBeenCalledWith(true)
+    expect(onTabsState).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tabs: [expect.objectContaining({ tabId: tab.id, muted: true })],
+      })
+    )
+
+    vi.mocked(win.webContents.send).mockClear()
+    await driver.handlePanelAction('chat-test', { action: 'ask-about-page' })
+    expect(win.webContents.send).toHaveBeenCalledWith(
+      'browser-agent:add-page-to-chat',
+      expect.objectContaining({ tabId: tab.id, scopeId: 'chat-test' })
+    )
+  })
+
   it('keeps target-blank initiation user-owned while automation is active', async () => {
     driver = freshDriver()
     await driver.executeTool('chat-test', 'browser_open_tab', {})

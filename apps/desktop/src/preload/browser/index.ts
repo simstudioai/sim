@@ -445,7 +445,7 @@ window.addEventListener(
     if (!event.isTrusted || (key !== 'f' && key !== 'e') || !(event.metaKey || event.ctrlKey)) {
       return
     }
-    setTimeout(() => ipcRenderer.send('browser-agent:page-key', event.defaultPrevented), 0)
+    setTimeout(() => ipcRenderer.send('browser-agent:page-key', key, event.defaultPrevented), 0)
   },
   true
 )

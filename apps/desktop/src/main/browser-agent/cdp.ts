@@ -63,6 +63,8 @@ const agentInputDepthByContents = new WeakMap<WebContents, number>()
 /** Flattened CDP child-target sessions keyed by their protocol frame/target id. */
 const childSessionsByContents = new WeakMap<WebContents, Map<string, string>>()
 const FRAME_WORLD_NAME = 'sim-browser-agent'
+/** Pages the user has pinch-zoomed since the agent last reset their scale. */
+const pinchZoomedContents = new WeakSet<WebContents>()
 
 const AUTO_ATTACH_PARAMS = {
   autoAttach: true,
@@ -88,14 +90,19 @@ async function sendInput(
 ): Promise<void> {
   agentInputDepthByContents.set(contents, (agentInputDepthByContents.get(contents) ?? 0) + 1)
   let timer: NodeJS.Timeout | undefined
+  let expired = false
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`${method} did not acknowledge input within 5 seconds`)),
-      INPUT_COMMAND_TIMEOUT_MS
-    )
+    timer = setTimeout(() => {
+      expired = true
+      reject(new Error(`${method} did not acknowledge input within 5 seconds`))
+    }, INPUT_COMMAND_TIMEOUT_MS)
   })
   try {
-    await Promise.race([send(contents, method, params), timeout])
+    await Promise.race([
+      // Input that outlived its deadline must never reach the page after the failure is reported.
+      undoPinchZoom(contents).then(() => (expired ? undefined : send(contents, method, params))),
+      timeout,
+    ])
   } finally {
     clearTimeout(timer)
     const nextDepth = (agentInputDepthByContents.get(contents) ?? 1) - 1
@@ -105,11 +112,17 @@ async function sendInput(
 }
 
 /**
- * Undoes a user's pinch zoom. The agent measures in layout-viewport coordinates, which a
- * magnified visual viewport would offset from where its clicks land.
+ * Undoes a user's pinch zoom before the agent looks or acts. The agent measures in
+ * layout-viewport coordinates, which a magnified visual viewport would offset from where its
+ * clicks land, and its screenshots would show only the magnified part. Only a page pinched since
+ * the last reset pays for the command.
  */
-export async function resetPageScale(contents: WebContents): Promise<void> {
-  if (contents.debugger.isAttached()) await send(contents, 'Emulation.resetPageScaleFactor')
+async function undoPinchZoom(contents: WebContents): Promise<void> {
+  if (!pinchZoomedContents.has(contents)) return
+  try {
+    await send(contents, 'Emulation.resetPageScaleFactor')
+    pinchZoomedContents.delete(contents)
+  } catch {}
 }
 
 /** Distinguishes user input from CDP input when Electron mirrors it as an event. */
@@ -127,6 +140,9 @@ export async function ensureInstrumented(contents: WebContents, cb: CdpCallbacks
   if (!instrumented.has(contents)) {
     instrumented.add(contents)
     childSessionsByContents.set(contents, new Map())
+    contents.on('input-event', (_event, input) => {
+      if (input.type.startsWith('gesturePinch')) pinchZoomedContents.add(contents)
+    })
     contents.debugger.on('message', (_event, method, params, sessionId) => {
       handleDebuggerEvent(
         contents,
@@ -721,6 +737,7 @@ export async function captureScreenshot(
   clip?: ScreenshotClip,
   signal?: AbortSignal
 ): Promise<ScreenshotCapture> {
+  await undoPinchZoom(contents)
   const metrics = await send<{
     cssLayoutViewport?: CdpViewport
     layoutViewport?: CdpViewport
