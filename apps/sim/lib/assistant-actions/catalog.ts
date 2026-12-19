@@ -18,7 +18,7 @@ export async function loadAssistantIntegrationTools(
 ) {
   const [visibility, config] = await Promise.all([
     getBlockVisibility({ userId: scope.userId, orgId: scope.organizationId }, executor),
-    getUserPermissionConfigForOrganization(scope.organizationId, executor),
+    getUserPermissionConfigForOrganization(scope.organizationId, scope.userId, executor),
   ])
   const tools = projectIntegrationToolsForViewer(visibility, config)
     .tools.map((entry) => ({
@@ -60,7 +60,7 @@ export async function requireAssistantToolAccess(
   await requireAssistantProviderAccess(organizationId, providerId)
   const [visibility, config] = await Promise.all([
     getBlockVisibility({ userId, orgId: organizationId }),
-    getUserPermissionConfigForOrganization(organizationId),
+    getUserPermissionConfigForOrganization(organizationId, userId),
   ])
   const { tools } = projectIntegrationToolsForViewer(visibility, config)
   if (!tools.some((tool) => tool.toolId === toolId))

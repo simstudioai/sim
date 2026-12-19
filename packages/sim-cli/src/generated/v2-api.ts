@@ -225,6 +225,66 @@ export type ActivateWorkflowVersionResponse = {
   data: ActivateWorkflowVersionResponseRef4
 }
 
+/** `POST /api/v2/organizations/[organizationId]/access-grants/[grantId]/members` */
+export type AddAccessGrantMembersParams = {
+  organizationId: string
+  grantId: string
+}
+
+export type AddAccessGrantMembersQuery = Record<string, never>
+
+export type AddAccessGrantMembersBody = {
+  members: Array<{
+    userId: string
+    endsAt?: string | null
+  }>
+}
+
+type AddAccessGrantMembersResponseRef0 = {
+  grant: {
+    id: string
+    organizationId: string
+    name: string
+    reason: string
+    endsAt: string | null
+    personalUserId: string | null
+    createdBy: string | null
+    createdAt: string
+    updatedAt: string
+    items: Array<{
+      key: string
+      includedForKey: string | null
+      parentKeys: Array<string>
+    }>
+    appliesEverywhere: boolean
+    workspaceIds: Array<string>
+    memberCount: number
+    directoryGroup: {
+      scimGroupId: string
+      displayName: string
+      memberCount: number
+    } | null
+    members: Array<{
+      userId: string
+      name: string | null
+      email: string
+      endsAt: string | null
+      addedBy: string | null
+      createdAt: string
+    }>
+  }
+  impact: {
+    memberCount: number
+    directoryMemberCount: number
+    itemCount: number
+    workspaceCount: number
+  }
+}
+
+export type AddAccessGrantMembersResponse = {
+  data: AddAccessGrantMembersResponseRef0
+}
+
 /** `POST /api/v2/organizations/[organizationId]/domains` */
 export type AddOrganizationDomainParams = {
   organizationId: string
@@ -3193,6 +3253,71 @@ export type CopyFileItemsResponse = {
   }
 }
 
+/** `POST /api/v2/organizations/[organizationId]/access-grants` */
+export type CreateAccessGrantParams = {
+  organizationId: string
+}
+
+export type CreateAccessGrantQuery = Record<string, never>
+
+export type CreateAccessGrantBody = {
+  name: string
+  reason: string
+  items: Array<string>
+  workspaceIds?: Array<string>
+  endsAt?: string | null
+  members?: Array<{
+    userId: string
+    endsAt?: string | null
+  }>
+  directoryGroupId?: string
+}
+
+type CreateAccessGrantResponseRef0 = {
+  grant: {
+    id: string
+    organizationId: string
+    name: string
+    reason: string
+    endsAt: string | null
+    personalUserId: string | null
+    createdBy: string | null
+    createdAt: string
+    updatedAt: string
+    items: Array<{
+      key: string
+      includedForKey: string | null
+      parentKeys: Array<string>
+    }>
+    appliesEverywhere: boolean
+    workspaceIds: Array<string>
+    memberCount: number
+    directoryGroup: {
+      scimGroupId: string
+      displayName: string
+      memberCount: number
+    } | null
+    members: Array<{
+      userId: string
+      name: string | null
+      email: string
+      endsAt: string | null
+      addedBy: string | null
+      createdAt: string
+    }>
+  }
+  impact: {
+    memberCount: number
+    directoryMemberCount: number
+    itemCount: number
+    workspaceCount: number
+  }
+}
+
+export type CreateAccessGrantResponse = {
+  data: CreateAccessGrantResponseRef0
+}
+
 /** `POST /api/v2/credentials/connections` */
 export type CreateCredentialConnectionQuery = Record<string, never>
 
@@ -4261,6 +4386,11 @@ export type CreateOrganizationWebhookQuery = Record<string, never>
 export type CreateOrganizationWebhookBody = {
   url: string
   eventTypes: Array<
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -4276,6 +4406,11 @@ type CreateOrganizationWebhookResponseRef0 = {
   url: string
   description: string | null
   eventTypes: Array<
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -6150,6 +6285,23 @@ export type CreateWorkspaceInvitationsResponse = {
   data: CreateWorkspaceInvitationsResponseRef0
 }
 
+/** `DELETE /api/v2/organizations/[organizationId]/access-grants/[grantId]` */
+export type DeleteAccessGrantParams = {
+  organizationId: string
+  grantId: string
+}
+
+export type DeleteAccessGrantQuery = Record<string, never>
+
+type DeleteAccessGrantResponseRef0 = {
+  id: string
+  deleted: true
+}
+
+export type DeleteAccessGrantResponse = {
+  data: DeleteAccessGrantResponseRef0
+}
+
 /** `DELETE /api/v2/credentials/[credentialId]` */
 export type DeleteCredentialParams = {
   credentialId: string
@@ -7857,6 +8009,59 @@ export type ForkWorkspaceResponse = {
   data: ForkWorkspaceResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/access-grants/[grantId]` */
+export type GetAccessGrantParams = {
+  organizationId: string
+  grantId: string
+}
+
+export type GetAccessGrantQuery = Record<string, never>
+
+type GetAccessGrantResponseRef0 = {
+  grant: {
+    id: string
+    organizationId: string
+    name: string
+    reason: string
+    endsAt: string | null
+    personalUserId: string | null
+    createdBy: string | null
+    createdAt: string
+    updatedAt: string
+    items: Array<{
+      key: string
+      includedForKey: string | null
+      parentKeys: Array<string>
+    }>
+    appliesEverywhere: boolean
+    workspaceIds: Array<string>
+    memberCount: number
+    directoryGroup: {
+      scimGroupId: string
+      displayName: string
+      memberCount: number
+    } | null
+    members: Array<{
+      userId: string
+      name: string | null
+      email: string
+      endsAt: string | null
+      addedBy: string | null
+      createdAt: string
+    }>
+  }
+  impact: {
+    memberCount: number
+    directoryMemberCount: number
+    itemCount: number
+    workspaceCount: number
+  }
+}
+
+export type GetAccessGrantResponse = {
+  data: GetAccessGrantResponseRef0
+}
+
 /** `GET /api/v2/audit-logs/[auditLogId]` */
 export type GetAuditLogParams = {
   auditLogId: string
@@ -8785,6 +8990,111 @@ export type GetMeetingResponse = {
   data: GetMeetingResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/members/[userId]/effective-access` */
+export type GetMemberEffectiveAccessParams = {
+  organizationId: string
+  userId: string
+}
+
+export type GetMemberEffectiveAccessQuery = {
+  workspaceId?: string
+}
+
+type GetMemberEffectiveAccessResponseRef0 = {
+  userId: string
+  workspaceId: string | null
+  group: {
+    permissionGroupId: string
+    groupName: string
+    resolution: 'explicit-member' | 'all-members' | 'default'
+  } | null
+  settings: Array<{
+    key:
+      | 'allowedIntegrations'
+      | 'allowedModelProviders'
+      | 'deniedModels'
+      | 'deniedTools'
+      | 'hideTraceSpans'
+      | 'hideKnowledgeBaseTab'
+      | 'hideTablesTab'
+      | 'hideCopilot'
+      | 'hideIntegrationsTab'
+      | 'hideSecretsTab'
+      | 'hideApiKeysTab'
+      | 'hideInboxTab'
+      | 'hideFilesTab'
+      | 'disableMcpTools'
+      | 'disableCustomTools'
+      | 'disableSkills'
+      | 'disableInvitations'
+      | 'disablePublicApi'
+      | 'disablePublicFileSharing'
+      | 'allowedFileShareAuthTypes'
+      | 'hideDeployApi'
+      | 'hideDeployMcp'
+      | 'hideDeployChatbot'
+      | 'allowedChatDeployAuthTypes'
+      | 'disablePersonalApiKeys'
+      | 'disableLogExport'
+      | 'hideCostInfo'
+      | 'disableKnowledgeBaseCreation'
+      | 'disableKnowledgeBaseFileUpload'
+      | 'allowedKnowledgeConnectors'
+      | 'disableTableCreation'
+      | 'disableTableExport'
+      | 'disableBulkFileDownload'
+      | 'disablePersonalCredentials'
+      | 'disableWorkspaceCreation'
+      | 'hideOrgMemberDirectory'
+      | 'disableCliAccess'
+      | 'disableWebhookTriggers'
+      | 'disableToolAutoApproval'
+      | 'hideSandboxesTab'
+      | 'disableOAuthAppAccess'
+      | 'disableKnowledgeBaseExport'
+      | 'deniedPartialAccessProjectIssues'
+      | 'defaultAgentModel'
+      | 'deniedAccessRequests'
+      | 'disableComputerUse'
+      | 'allowedOAuthApps'
+      | 'disableMeetingRecording'
+      | 'deniedModelVendors'
+      | 'invitationApproval'
+      | 'disableBrowserTelemetry'
+      | 'allowSearchApi'
+    value: boolean | Array<string> | string | null
+    source: 'group' | 'grant' | 'none'
+    grants: Array<{
+      grantId: string
+      grantName: string
+      reason: string
+      endsAt: string | null
+      itemKeys: Array<string>
+    }>
+  }>
+  grants: Array<{
+    grantId: string
+    grantName: string
+    reason: string
+    endsAt: string | null
+    personal: boolean
+    items: Array<{
+      key: string
+      outcome:
+        | 'lifted'
+        | 'already_allowed'
+        | 'unavailable'
+        | 'parent_unavailable'
+        | 'unknown_item'
+        | 'deployment_restricted'
+    }>
+  }>
+}
+
+export type GetMemberEffectiveAccessResponse = {
+  data: GetMemberEffectiveAccessResponseRef0
+}
+
 /** `GET /api/v2/meta` */
 export type GetMetaQuery = Record<string, never>
 
@@ -9014,6 +9324,11 @@ type GetOrganizationWebhookResponseRef0 = {
   url: string
   description: string | null
   eventTypes: Array<
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -12286,6 +12601,91 @@ export type ImportWorkflowResponse = {
   data: ImportWorkflowResponseRef1
 }
 
+/** `GET /api/v2/organizations/[organizationId]/access-grants` */
+export type ListAccessGrantsParams = {
+  organizationId: string
+}
+
+export type ListAccessGrantsQuery = {
+  personalUserId?: string
+}
+
+type ListAccessGrantsResponseRef0 = {
+  id: string
+  organizationId: string
+  name: string
+  reason: string
+  endsAt: string | null
+  personalUserId: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  items: Array<{
+    key: string
+    includedForKey: string | null
+    parentKeys: Array<string>
+  }>
+  appliesEverywhere: boolean
+  workspaceIds: Array<string>
+  memberCount: number
+  directoryGroup: {
+    scimGroupId: string
+    displayName: string
+    memberCount: number
+  } | null
+}
+
+export type ListAccessGrantsResponse = {
+  data: Array<ListAccessGrantsResponseRef0>
+  nextCursor: string | null
+}
+
+/** `GET /api/v2/organizations/[organizationId]/access-grants/holders` */
+export type ListAccessItemHoldersParams = {
+  organizationId: string
+}
+
+export type ListAccessItemHoldersQuery = {
+  item: string
+  workspaceId?: string
+}
+
+type ListAccessItemHoldersResponseRef0 = {
+  item: string
+  groups: Array<{
+    permissionGroupId: string
+    groupName: string
+    resolution: 'explicit-member' | 'all-members' | 'default'
+    state: 'allowed' | 'requestable' | 'unavailable'
+  }>
+  grants: Array<{
+    grantId: string
+    grantName: string
+    reason: string
+    endsAt: string | null
+    appliesEverywhere: boolean
+    workspaceIds: Array<string>
+    includedForKey: string | null
+    members: Array<{
+      userId: string
+      name: string | null
+      email: string
+      endsAt: string | null
+    }>
+    memberCount: number
+    directoryGroup: {
+      scimGroupId: string
+      displayName: string
+      memberCount: number
+    } | null
+  }>
+  personalGrantsTruncated: boolean
+}
+
+export type ListAccessItemHoldersResponse = {
+  data: ListAccessItemHoldersResponseRef0
+}
+
 /** `GET /api/v2/audit-logs` */
 export type ListAuditLogsQuery = {
   action?: string
@@ -13912,6 +14312,11 @@ type ListOrganizationWebhookDeliveriesResponseRef0 = {
   id: string
   eventId: string
   eventType:
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -13947,6 +14352,11 @@ type ListOrganizationWebhooksResponseRef0 = {
   url: string
   description: string | null
   eventTypes: Array<
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -16696,7 +17106,10 @@ export type PreviewOrganizationAccessRequestParams = {
   requestId: string
 }
 
-export type PreviewOrganizationAccessRequestQuery = Record<string, never>
+export type PreviewOrganizationAccessRequestQuery = {
+  outcome?: 'grant' | 'policy'
+  grantId?: string
+}
 
 type PreviewOrganizationAccessRequestResponseRef0 = {
   newLimitCredits: number | null
@@ -16884,6 +17297,17 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
     name: string
   } | null
   currentLimitCredits: null
+  outcome: 'grant' | 'policy'
+  grant: {
+    id: string
+    name: string
+    change?: 'created' | 'items_added' | 'member_added'
+  } | null
+  grantPlaces: {
+    everywhere: boolean
+    workspaceIds: Array<string>
+  } | null
+  alreadyAvailable: boolean
 }
 
 type PreviewOrganizationAccessRequestResponseRef1 = {
@@ -18567,6 +18991,11 @@ type RedeliverOrganizationWebhookResponseRef0 = {
   id: string
   eventId: string
   eventType:
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -18688,6 +19117,60 @@ type RelocateWorkflowFolderResponseRef0 = {
 
 export type RelocateWorkflowFolderResponse = {
   data: RelocateWorkflowFolderResponseRef0
+}
+
+/** `DELETE /api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]` */
+export type RemoveAccessGrantMemberParams = {
+  organizationId: string
+  grantId: string
+  userId: string
+}
+
+export type RemoveAccessGrantMemberQuery = Record<string, never>
+
+type RemoveAccessGrantMemberResponseRef0 = {
+  grant: {
+    id: string
+    organizationId: string
+    name: string
+    reason: string
+    endsAt: string | null
+    personalUserId: string | null
+    createdBy: string | null
+    createdAt: string
+    updatedAt: string
+    items: Array<{
+      key: string
+      includedForKey: string | null
+      parentKeys: Array<string>
+    }>
+    appliesEverywhere: boolean
+    workspaceIds: Array<string>
+    memberCount: number
+    directoryGroup: {
+      scimGroupId: string
+      displayName: string
+      memberCount: number
+    } | null
+    members: Array<{
+      userId: string
+      name: string | null
+      email: string
+      endsAt: string | null
+      addedBy: string | null
+      createdAt: string
+    }>
+  }
+  impact: {
+    memberCount: number
+    directoryMemberCount: number
+    itemCount: number
+    workspaceCount: number
+  }
+}
+
+export type RemoveAccessGrantMemberResponse = {
+  data: RemoveAccessGrantMemberResponseRef0
 }
 
 /** `DELETE /api/v2/credentials/[credentialId]/members/[userId]` */
@@ -19189,6 +19672,9 @@ export type ResolveOrganizationAccessRequestBody =
       newLimitCredits?: number
       permission?: 'admin' | 'write' | 'read'
       newWorkspaceLimitCredits?: number
+      outcome?: 'grant' | 'policy'
+      grantId?: string
+      endsAt?: string
     }
   | {
       action: 'decline'
@@ -19957,6 +20443,11 @@ type RotateOrganizationWebhookSecretResponseRef0 = {
   url: string
   description: string | null
   eventTypes: Array<
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -20784,6 +21275,69 @@ export type UnzipProjectFileResponse = {
   data: UnzipProjectFileResponseRef0
 }
 
+/** `PATCH /api/v2/organizations/[organizationId]/access-grants/[grantId]` */
+export type UpdateAccessGrantParams = {
+  organizationId: string
+  grantId: string
+}
+
+export type UpdateAccessGrantQuery = Record<string, never>
+
+export type UpdateAccessGrantBody = {
+  name?: string
+  reason?: string
+  items?: Array<string>
+  workspaceIds?: Array<string>
+  appliesEverywhere?: true
+  endsAt?: string | null
+  directoryGroupId?: string | null
+}
+
+type UpdateAccessGrantResponseRef0 = {
+  grant: {
+    id: string
+    organizationId: string
+    name: string
+    reason: string
+    endsAt: string | null
+    personalUserId: string | null
+    createdBy: string | null
+    createdAt: string
+    updatedAt: string
+    items: Array<{
+      key: string
+      includedForKey: string | null
+      parentKeys: Array<string>
+    }>
+    appliesEverywhere: boolean
+    workspaceIds: Array<string>
+    memberCount: number
+    directoryGroup: {
+      scimGroupId: string
+      displayName: string
+      memberCount: number
+    } | null
+    members: Array<{
+      userId: string
+      name: string | null
+      email: string
+      endsAt: string | null
+      addedBy: string | null
+      createdAt: string
+    }>
+  }
+  impact: {
+    memberCount: number
+    directoryMemberCount: number
+    itemCount: number
+    workspaceCount: number
+  }
+}
+
+export type UpdateAccessGrantResponse = {
+  data: UpdateAccessGrantResponseRef0
+}
+
 /** `PATCH /api/v2/credentials/[credentialId]` */
 export type UpdateCredentialParams = {
   credentialId: string
@@ -21318,6 +21872,11 @@ export type UpdateOrganizationWebhookQuery = Record<string, never>
 export type UpdateOrganizationWebhookBody = {
   url?: string
   eventTypes?: Array<
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -21334,6 +21893,11 @@ type UpdateOrganizationWebhookResponseRef0 = {
   url: string
   description: string | null
   eventTypes: Array<
+    | 'access_grant.created'
+    | 'access_grant.updated'
+    | 'access_grant.deleted'
+    | 'access_grant.member.added'
+    | 'access_grant.member.removed'
     | 'access_request.created'
     | 'access_request.resolved'
     | 'workspace.member.added'
@@ -22839,6 +23403,26 @@ export const V2_OPERATIONS = {
     summary: 'Activate workflow version',
     workspaceKeyUnsupported: true,
   },
+  addAccessGrantMembers: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/access-grants/[grantId]/members',
+    pathParams: ['organizationId', 'grantId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization that owns the grants.',
+      grantId: 'Access grant identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Add access grant members',
+    workspaceKeyUnsupported: true,
+    body: {
+      members: {
+        kind: 'array',
+        required: true,
+        describe:
+          'Organization members to name; someone already on the grant gets the new end date.',
+      },
+    },
+  },
   addOrganizationDomain: {
     method: 'POST',
     path: '/api/v2/organizations/[organizationId]/domains',
@@ -23683,6 +24267,41 @@ export const V2_OPERATIONS = {
         kind: 'object',
         required: true,
         describe: 'Destination requiring file write access.',
+      },
+    },
+  },
+  createAccessGrant: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/access-grants',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization that owns the grants.' },
+    responseMode: 'json',
+    summary: 'Create access grant',
+    workspaceKeyUnsupported: true,
+    body: {
+      name: { kind: 'string', required: true, describe: 'Grant name, unique in the organization.' },
+      reason: {
+        kind: 'string',
+        required: true,
+        describe: 'Why these people have these items, shown wherever the grant decides a setting.',
+      },
+      items: {
+        kind: 'array',
+        required: true,
+        describe:
+          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.',
+      },
+      workspaceIds: {
+        kind: 'array',
+        describe:
+          'Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), omit workspaceIds. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
+      },
+      endsAt: { kind: 'string', describe: 'When the whole grant ends. Omit or null for no end.' },
+      members: { kind: 'array', describe: 'Organization members to name on the grant.' },
+      directoryGroupId: {
+        kind: 'string',
+        describe:
+          'A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them.',
       },
     },
   },
@@ -24943,6 +25562,18 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  deleteAccessGrant: {
+    method: 'DELETE',
+    path: '/api/v2/organizations/[organizationId]/access-grants/[grantId]',
+    pathParams: ['organizationId', 'grantId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization that owns the grants.',
+      grantId: 'Access grant identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Delete access grant',
+    workspaceKeyUnsupported: true,
+  },
   deleteCredential: {
     method: 'DELETE',
     path: '/api/v2/credentials/[credentialId]',
@@ -26004,6 +26635,18 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  getAccessGrant: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/access-grants/[grantId]',
+    pathParams: ['organizationId', 'grantId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization that owns the grants.',
+      grantId: 'Access grant identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Get access grant',
+    workspaceKeyUnsupported: true,
+  },
   getAuditLog: {
     method: 'GET',
     path: '/api/v2/audit-logs/[auditLogId]',
@@ -26337,6 +26980,24 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Get meeting',
     workspaceKeyUnsupported: true,
+  },
+  getMemberEffectiveAccess: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/members/[userId]/effective-access',
+    pathParams: ['organizationId', 'userId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization that owns the grants.',
+      userId: 'User identifier of the organization member.',
+    },
+    responseMode: 'json',
+    summary: 'Get member effective access',
+    workspaceKeyUnsupported: true,
+    query: {
+      workspaceId: {
+        kind: 'string',
+        describe: 'Read access in this workspace; omit for outside one.',
+      },
+    },
   },
   getMeta: {
     method: 'GET',
@@ -27359,6 +28020,43 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe:
           'Fingerprint returned by an import preview with the same choices. A changed plan returns 409; preview again. Do not invent this value.',
+      },
+    },
+  },
+  listAccessGrants: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/access-grants',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization that owns the grants.' },
+    responseMode: 'json',
+    summary: 'List access grants',
+    workspaceKeyUnsupported: true,
+    query: {
+      personalUserId: {
+        kind: 'string',
+        describe:
+          'List this member’s personal grants, which approving their requests made, instead of the shared grants.',
+      },
+    },
+  },
+  listAccessItemHolders: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/access-grants/holders',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization that owns the grants.' },
+    responseMode: 'json',
+    summary: 'List access item holders',
+    workspaceKeyUnsupported: true,
+    query: {
+      item: {
+        kind: 'string',
+        required: true,
+        describe:
+          'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin.',
+      },
+      workspaceId: {
+        kind: 'string',
+        describe: 'Read who has it in this workspace; omit for outside one.',
       },
     },
   },
@@ -30570,6 +31268,19 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Preview organization access request',
     workspaceKeyUnsupported: true,
+    query: {
+      outcome: {
+        kind: 'enum',
+        values: ['grant', 'policy'] as const,
+        describe:
+          'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy` for now; the default becomes `grant` in a later release.',
+      },
+      grantId: {
+        kind: 'string',
+        describe:
+          'For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester.',
+      },
+    },
   },
   previewWorkflowImport: {
     method: 'POST',
@@ -31094,6 +31805,19 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  removeAccessGrantMember: {
+    method: 'DELETE',
+    path: '/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]',
+    pathParams: ['organizationId', 'grantId', 'userId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization that owns the grants.',
+      grantId: 'Access grant identifier.',
+      userId: 'User identifier of the person to remove.',
+    },
+    responseMode: 'json',
+    summary: 'Remove access grant member',
+    workspaceKeyUnsupported: true,
+  },
   removeCredentialMember: {
     method: 'DELETE',
     path: '/api/v2/credentials/[credentialId]/members/[userId]',
@@ -31372,6 +32096,22 @@ export const V2_OPERATIONS = {
         describe:
           'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply.',
       },
+      outcome: {
+        kind: 'enum',
+        values: ['grant', 'policy'] as const,
+        describe:
+          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly. Available when action is apply.',
+      },
+      grantId: {
+        kind: 'string',
+        describe:
+          'For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester. Available when action is apply.',
+      },
+      endsAt: {
+        kind: 'string',
+        describe:
+          'For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end. Available when action is apply.',
+      },
       reason: {
         kind: 'string',
         describe:
@@ -31411,6 +32151,22 @@ export const V2_OPERATIONS = {
             maximum: 9007199254740991,
             describe:
               'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests.',
+          },
+          outcome: {
+            kind: 'enum',
+            values: ['grant', 'policy'] as const,
+            describe:
+              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly.',
+          },
+          grantId: {
+            kind: 'string',
+            describe:
+              'For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester.',
+          },
+          endsAt: {
+            kind: 'string',
+            describe:
+              'For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end.',
           },
         },
         decline: {
@@ -32506,6 +33262,44 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Unzip Project File',
     workspaceKeyUnsupported: true,
+  },
+  updateAccessGrant: {
+    method: 'PATCH',
+    path: '/api/v2/organizations/[organizationId]/access-grants/[grantId]',
+    pathParams: ['organizationId', 'grantId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization that owns the grants.',
+      grantId: 'Access grant identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Update access grant',
+    workspaceKeyUnsupported: true,
+    body: {
+      name: { kind: 'string', describe: 'Grant name, unique in the organization.' },
+      reason: {
+        kind: 'string',
+        describe: 'Why these people have these items, shown wherever the grant decides a setting.',
+      },
+      items: {
+        kind: 'array',
+        describe:
+          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.',
+      },
+      workspaceIds: {
+        kind: 'array',
+        describe:
+          'Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), send appliesEverywhere: true instead. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
+      },
+      appliesEverywhere: {
+        kind: 'boolean',
+        describe: 'Make the grant apply everywhere, in place of its workspaces.',
+      },
+      endsAt: { kind: 'string', describe: 'When the whole grant ends; null removes the end date.' },
+      directoryGroupId: {
+        kind: 'string',
+        describe: 'The directory group the grant also applies to; null removes it.',
+      },
+    },
   },
   updateCredential: {
     method: 'PATCH',

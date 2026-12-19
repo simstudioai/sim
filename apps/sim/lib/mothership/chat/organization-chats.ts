@@ -56,9 +56,13 @@ interface OrganizationChatInput {
 
 export async function requireOrganizationBuildPermission(context: {
   organizationId: string
+  userId: string
   role: OrganizationRole
 }) {
-  const config = await getUserPermissionConfigForOrganization(context.organizationId)
+  const config = await getUserPermissionConfigForOrganization(
+    context.organizationId,
+    context.userId
+  )
   if (!canCreateOrganizationWorkspace(context.role, config))
     throw new OrchestrationError(
       'forbidden',

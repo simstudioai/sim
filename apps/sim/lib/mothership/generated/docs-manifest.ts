@@ -36,6 +36,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'cli/credentials.mdx',
   'cli/custom-tools.mdx',
   'cli/files.mdx',
+  'cli/grants.mdx',
   'cli/knowledge.mdx',
   'cli/logs.mdx',
   'cli/mcp-servers.mdx',

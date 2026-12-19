@@ -49,6 +49,7 @@ import {
   removeSlackSearchInstallation,
 } from '@/lib/knowledge/application/slack-search/installations'
 import { slackSearchSettingsPatchSchema } from '@/lib/knowledge/application/slack-search/settings-projection'
+import { accessGrantSettingsActions } from '@/lib/mothership/tools/server/settings-access-grants'
 import { accessRequestSettingsActions } from '@/lib/mothership/tools/server/settings-access-requests'
 import {
   memberUsageLimitSettingsActions,
@@ -283,6 +284,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
     ),
   },
   'organization/access-control': {
+    ...accessGrantSettingsActions,
     list_groups: settingsOperation('read', settingsPageSchema, readSettingsGroups),
     list_group_workspaces: settingsOperation(
       'read',

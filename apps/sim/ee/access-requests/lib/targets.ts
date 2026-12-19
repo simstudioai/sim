@@ -1,5 +1,14 @@
 import type { PermissionType } from '@sim/platform-authz/predicates'
 import {
+  type AccessItem,
+  accessItemKey,
+  formatAccessKey,
+  isAccessItemRestricted,
+  liftAccessItem,
+  normalizeAccessIntegrationId,
+  parseAccessItemKey,
+} from '@/lib/permission-groups/access-items'
+import {
   type BooleanPermissionGroupConfigKey,
   PLATFORM_FEATURES,
 } from '@/lib/permission-groups/features'
@@ -11,11 +20,7 @@ import {
   type PermissionGroupConfig,
   type PermissionGroupRestrictionKey,
 } from '@/lib/permission-groups/fields'
-import {
-  resolveAccessControlBlockType,
-  toAccessControlAllowlist,
-} from '@/lib/permission-groups/integration-allowlist'
-import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
+import { isOAuthAppId, OAUTH_APPS } from '@/lib/permission-groups/oauth-apps'
 
 export type AccessRequestScope =
   | { kind: 'workspace'; workspaceId: string }
@@ -27,6 +32,12 @@ export type AccessRequestTarget =
   | { kind: 'file_share_auth' | 'chat_deploy_auth'; id: (typeof FILE_SHARE_AUTH_TYPES)[number] }
   | { kind: 'usage_limit'; id: 'member' }
   | { kind: 'workspace_usage_limit'; id: 'workspace' }
+
+/** A target approval fulfills by lifting a permission-group restriction, not a billing limit. */
+export type PolicyAccessRequestTarget = Exclude<
+  AccessRequestTarget,
+  { kind: 'usage_limit' | 'workspace_usage_limit' }
+>
 
 /**
  * Adding an organization member to one workspace at `permission`. Filed only by a workspace
@@ -197,14 +208,10 @@ function indexItems<T extends AccessRequestCatalogItem>(
   return new Map(items.map((item) => [normalize(item.id), item]))
 }
 
-function normalizeIntegration(id: string): string {
-  return resolveAccessControlBlockType(id.toLowerCase()).toLowerCase()
-}
-
 /** Index once per discovery, so evaluating every target does not scan every catalog repeatedly. */
 export function createAccessRequestCatalog(input: AccessRequestCatalogInput): AccessRequestCatalog {
   return {
-    integrations: indexItems(input.integrations, normalizeIntegration),
+    integrations: indexItems(input.integrations, normalizeAccessIntegrationId),
     providers: indexItems(input.providers),
     models: indexItems(input.models, (id) => id.toLowerCase()),
     tools: indexItems(input.tools),
@@ -225,7 +232,7 @@ export function validateAccessRequestTarget(
         ? { ...target }
         : null
     case 'integration': {
-      const id = normalizeIntegration(target.id)
+      const id = normalizeAccessIntegrationId(target.id)
       return catalog.integrations.has(id) ? { kind: target.kind, id } : null
     }
     case 'provider':
@@ -242,7 +249,7 @@ export function validateAccessRequestTarget(
       if (
         !tool ||
         (tool.integrationId !== null &&
-          !catalog.integrations.has(normalizeIntegration(tool.integrationId)))
+          !catalog.integrations.has(normalizeAccessIntegrationId(tool.integrationId)))
       ) {
         return null
       }
@@ -262,7 +269,7 @@ export function validateAccessRequestTarget(
 
 /** Stable key for a target already canonicalized by validateAccessRequestTarget. */
 export function getAccessRequestTargetKey(target: StoredAccessRequestTarget): string {
-  return `${target.kind}:${encodeURIComponent(target.kind === 'feature' ? target.configKey : target.id)}`
+  return formatAccessKey(target.kind, target.kind === 'feature' ? target.configKey : target.id)
 }
 
 export function describeAccessRequestTarget(
@@ -324,10 +331,6 @@ export function isAccessRequestTargetInScope(
   )
 }
 
-function allowMember<T extends string>(allowed: T[] | null, member: T): T[] | null {
-  return allowed === null || allowed.includes(member) ? allowed : [...allowed, member]
-}
-
 function requiredFeatures(
   target: AccessRequestTarget,
   catalog: AccessRequestCatalog
@@ -351,15 +354,6 @@ function requiredFeatures(
   return [...new Set(keys.flatMap((key) => [key, ...(FEATURE_PARENTS[key] ?? [])]))]
 }
 
-function integrationDenied(config: PermissionGroupConfig, integrationId: string): boolean {
-  return (
-    config.allowedIntegrations !== null &&
-    !config.allowedIntegrations.some(
-      (id) => normalizeIntegration(id) === normalizeIntegration(integrationId)
-    )
-  )
-}
-
 /** Group policy state before applying deployment availability, workspace roles, and scope. */
 export type PermissionGroupAccessState = 'allowed' | 'requestable' | 'unavailable'
 
@@ -367,8 +361,8 @@ export type PermissionGroupAccessState = 'allowed' | 'requestable' | 'unavailabl
 export function getAccessRequestTargetParents(
   target: AccessRequestTarget,
   catalog: AccessRequestCatalog
-): AccessRequestTarget[] {
-  const parents: AccessRequestTarget[] = requiredFeatures(target, catalog)
+): PolicyAccessRequestTarget[] {
+  const parents: PolicyAccessRequestTarget[] = requiredFeatures(target, catalog)
     .filter((key) => target.kind !== 'feature' || key !== target.configKey)
     .map((configKey) => ({ kind: 'feature', configKey }))
   if (target.kind === 'model') {
@@ -378,47 +372,9 @@ export function getAccessRequestTargetParents(
   if (target.kind === 'tool') {
     const integrationId = catalog.tools.get(target.id)?.integrationId
     if (integrationId)
-      parents.push({ kind: 'integration', id: normalizeIntegration(integrationId) })
+      parents.push({ kind: 'integration', id: normalizeAccessIntegrationId(integrationId) })
   }
   return parents
-}
-
-function directlyDenied(target: AccessRequestTarget, config: PermissionGroupConfig): boolean {
-  switch (target.kind) {
-    case 'feature':
-      return config[target.configKey]
-    case 'integration':
-      return integrationDenied(config, target.id)
-    case 'provider': {
-      const vendor = asModelVendorId(target.id)
-      if (vendor) return config.deniedModelVendors.includes(vendor)
-      return (
-        config.allowedModelProviders !== null && !config.allowedModelProviders.includes(target.id)
-      )
-    }
-    case 'model':
-      return config.deniedModels.some((id) => id.toLowerCase() === target.id.toLowerCase())
-    case 'tool':
-      return config.deniedTools.includes(target.id)
-    case 'knowledge_connector':
-      return (
-        config.allowedKnowledgeConnectors !== null &&
-        !config.allowedKnowledgeConnectors.includes(target.id)
-      )
-    case 'file_share_auth':
-      return (
-        config.allowedFileShareAuthTypes !== null &&
-        !config.allowedFileShareAuthTypes.includes(target.id)
-      )
-    case 'chat_deploy_auth':
-      return (
-        config.allowedChatDeployAuthTypes !== null &&
-        !config.allowedChatDeployAuthTypes.includes(target.id)
-      )
-    case 'usage_limit':
-    case 'workspace_usage_limit':
-      throw new Error('Usage limit requests require a billing limit change')
-  }
 }
 
 /** Group policy only; callers still enforce catalog, deployment, role and scope ceilings. */
@@ -427,23 +383,27 @@ export function getPermissionGroupAccessState(
   config: PermissionGroupConfig,
   catalog: AccessRequestCatalog
 ): PermissionGroupAccessState {
-  const requirements = [target, ...getAccessRequestTargetParents(target, catalog)]
+  if (target.kind === 'usage_limit' || target.kind === 'workspace_usage_limit')
+    throw new Error('Usage limit requests require a billing limit change')
+  return getAccessItemState(target, config, catalog)
+}
+
+/**
+ * {@link getPermissionGroupAccessState} for any item a grant can give: restricted by the item
+ * itself or a prerequisite, and unavailable when either is withheld from requests.
+ */
+export function getAccessItemState(
+  item: AccessItem,
+  config: PermissionGroupConfig,
+  catalog: AccessRequestCatalog
+): PermissionGroupAccessState {
   let state: PermissionGroupAccessState = 'allowed'
-  for (const requirement of requirements) {
-    if (!directlyDenied(requirement, config)) continue
-    const key = getAccessRequestTargetKey(requirement)
-    if (config.deniedAccessRequests.includes(key)) return 'unavailable'
+  for (const requirement of [item, ...getAccessGrantTargetParents(item, catalog)]) {
+    if (!isAccessItemRestricted(requirement, config)) continue
+    if (config.deniedAccessRequests.includes(accessItemKey(requirement))) return 'unavailable'
     state = 'requestable'
   }
   return state
-}
-
-function allowIntegration(config: PermissionGroupConfig, id: string) {
-  const allowed = toAccessControlAllowlist(config.allowedIntegrations)
-  const canonical = normalizeIntegration(id)
-  if (allowed !== null && !allowed.has(canonical)) {
-    config.allowedIntegrations = [...allowed, canonical]
-  }
 }
 
 /**
@@ -463,46 +423,8 @@ export function buildAccessRequestPolicyDelta(
     throw new Error('Usage limit requests require a billing limit change')
   }
   const next = structuredClone(config)
-  for (const configKey of requiredFeatures(canonical, catalog)) next[configKey] = false
-  switch (canonical.kind) {
-    case 'feature':
-      break
-    case 'integration':
-      allowIntegration(next, canonical.id)
-      break
-    case 'provider':
-      if (asModelVendorId(canonical.id)) {
-        next.deniedModelVendors = next.deniedModelVendors.filter((id) => id !== canonical.id)
-      } else {
-        next.allowedModelProviders = allowMember(next.allowedModelProviders, canonical.id)
-      }
-      break
-    case 'model': {
-      const model = catalog.models.get(canonical.id.toLowerCase())
-      next.deniedModels = next.deniedModels.filter(
-        (id) => id.toLowerCase() !== canonical.id.toLowerCase()
-      )
-      if (model?.providerId) {
-        next.allowedModelProviders = allowMember(next.allowedModelProviders, model.providerId)
-      }
-      break
-    }
-    case 'tool': {
-      const tool = catalog.tools.get(canonical.id)
-      next.deniedTools = next.deniedTools.filter((id) => id !== canonical.id)
-      if (tool?.integrationId) allowIntegration(next, tool.integrationId)
-      break
-    }
-    case 'knowledge_connector':
-      next.allowedKnowledgeConnectors = allowMember(next.allowedKnowledgeConnectors, canonical.id)
-      break
-    case 'file_share_auth':
-      next.allowedFileShareAuthTypes = allowMember(next.allowedFileShareAuthTypes, canonical.id)
-      break
-    case 'chat_deploy_auth':
-      next.allowedChatDeployAuthTypes = allowMember(next.allowedChatDeployAuthTypes, canonical.id)
-      break
-  }
+  for (const item of [canonical, ...getAccessRequestTargetParents(canonical, catalog)])
+    liftAccessItem(next, item)
   const changes: AccessRequestPolicyChange[] = []
   for (const configKey of PERMISSION_GROUP_RESTRICTION_KEYS) {
     const before = config[configKey]
@@ -521,4 +443,50 @@ export function buildAccessRequestPolicyDelta(
     })
   }
   return { target: canonical, targetLabel: description.label, config: next, changes }
+}
+
+/**
+ * Rejects an item a grant cannot give and returns its canonical form: every permission-group
+ * target a request may ask for, plus Search API and OAuth apps, which only grants give.
+ */
+export function validateAccessGrantTarget(
+  target: AccessItem,
+  catalog: AccessRequestCatalog
+): AccessItem | null {
+  if (target.kind === 'api' || target.kind === 'oauth_app')
+    return parseAccessItemKey(accessItemKey(target))
+  const canonical = validateAccessRequestTarget(target, catalog)
+  return canonical && canonical.kind !== 'usage_limit' && canonical.kind !== 'workspace_usage_limit'
+    ? canonical
+    : null
+}
+
+/** What a grant item is called and where it takes effect. */
+export function describeAccessGrantTarget(
+  target: AccessItem,
+  catalog: AccessRequestCatalog
+): { label: string; scope: PermissionGroupCapabilityScope } | null {
+  if (target.kind === 'api') return { label: 'Search API', scope: 'organization' }
+  if (target.kind === 'oauth_app')
+    return {
+      label: isOAuthAppId(target.id) ? OAUTH_APPS[target.id].label : new URL(target.id).host,
+      scope: 'organization',
+    }
+  const description = describeAccessRequestTarget(target, catalog)
+  return description && { label: description.label, scope: description.scope }
+}
+
+/** The prerequisites a grant stores beside `target`, as approval lifts them beside a request's. */
+export function getAccessGrantTargetParents(
+  target: AccessItem,
+  catalog: AccessRequestCatalog
+): AccessItem[] {
+  if (target.kind === 'api') return []
+  if (target.kind === 'oauth_app') {
+    const parents: AccessItem[] = [{ kind: 'feature', configKey: 'disableOAuthAppAccess' }]
+    if (target.id === 'sim-cli' || target.id === 'command-line')
+      parents.push({ kind: 'feature', configKey: 'disableCliAccess' })
+    return parents
+  }
+  return getAccessRequestTargetParents(target, catalog)
 }

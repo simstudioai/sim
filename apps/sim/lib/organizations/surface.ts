@@ -147,7 +147,7 @@ async function resolveOrganizationSurfaceContext(
     governanceActive,
     memberWorkspacePresence,
   ] = await Promise.all([
-    getUserPermissionConfigForOrganization(organizationId),
+    getUserPermissionConfigForOrganization(organizationId, userId),
     db
       .select({ memberCount: count() })
       .from(member)

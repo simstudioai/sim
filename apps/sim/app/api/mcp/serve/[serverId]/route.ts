@@ -611,7 +611,9 @@ async function authorizeMcpServeRequest(
   if (server.isPublic) {
     // The public-API gate, checked per request so a revocation reaches servers already public.
     try {
-      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId)
+      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId, {
+        grants: false,
+      })
     } catch (error) {
       if (!(error instanceof PublicApiNotAllowedError)) throw error
       return {

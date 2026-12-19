@@ -41,7 +41,7 @@ async function resolveProjectFileSharePolicy(
     )
   }
   if (configs.length === 0 && context.organizationId)
-    configs.push(await getUserPermissionConfigForOrganization(context.organizationId, tx))
+    configs.push(await getUserPermissionConfigForOrganization(context.organizationId, userId, tx))
   const modes = ['public', 'password', 'email', 'sso'] as const
   return {
     canPublish: configs.every(

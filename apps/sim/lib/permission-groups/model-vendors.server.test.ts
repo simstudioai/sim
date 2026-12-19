@@ -21,7 +21,7 @@ describe('isModelVendorAllowed', () => {
     permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockImplementation(
       async (userId: string) => (userId === 'restricted' ? BLOCKS_COHERE : null)
     )
-    const scope = { workspaceId: 'workspace-1', organizationId: 'org-1' }
+    const scope = { workspaceId: 'workspace-1', organizationId: 'org-1', grants: true }
 
     expect(await isModelVendorAllowed('cohere', { userId: 'restricted', ...scope })).toBe(false)
     expect(await isModelVendorAllowed('falai', { userId: 'restricted', ...scope })).toBe(true)
@@ -34,7 +34,11 @@ describe('isModelVendorAllowed', () => {
       BLOCKS_COHERE
     )
     expect(
-      await isModelVendorAllowed('cohere', { userId: 'user-1', organizationId: 'org-1' })
+      await isModelVendorAllowed('cohere', {
+        userId: 'user-1',
+        organizationId: 'org-1',
+        grants: true,
+      })
     ).toBe(false)
   })
 })

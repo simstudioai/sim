@@ -75,7 +75,7 @@ vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) 
     isOrganizationCapabilityWithheld: async (
       ...args: Parameters<typeof actual.isOrganizationCapabilityWithheld>
     ) =>
-      (directoryWithheld.value && args[1] === 'organization.member_directory') ||
+      (directoryWithheld.value && args[2] === 'organization.member_directory') ||
       actual.isOrganizationCapabilityWithheld(...args),
   }
 })

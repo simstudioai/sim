@@ -80,7 +80,8 @@ async function managedReconnectLink(
   if (row.organizationId) {
     const { organizationId } = row
     if (!row.ownerMembership) return null
-    if (await isOrganizationCapabilityWithheld(organizationId, 'integrations.manage')) return null
+    if (await isOrganizationCapabilityWithheld(organizationId, row.ownerId, 'integrations.manage'))
+      return null
     if (await isKnowledgeMemberAccessAvailable({ organizationId })) {
       return { url: `${baseUrl}${organizationRoutes(organizationId).integrations}`, providerName }
     }

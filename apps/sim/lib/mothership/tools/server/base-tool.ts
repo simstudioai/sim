@@ -15,6 +15,11 @@ export interface ServerToolContext {
   requestMode?: string
   assistantSearch?: WorkspaceSearchFilters
   userId: string
+  /**
+   * Trusted: `userId` is the person asking, so their access grants count. False or absent for a
+   * run with no caller of its own, such as an unattributed inbox message run as the owner.
+   */
+  userHoldsGrants?: boolean
   workspaceId?: string
   organizationId?: string
   /** Original organization chat owner when this invocation selected a workspace target. */

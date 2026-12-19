@@ -253,7 +253,7 @@ export async function assertConnectorTypeAllowed(
   if (!userId) return
   const config =
     scope.kind === 'organization'
-      ? await getUserPermissionConfigForOrganization(scope.organizationId)
+      ? await getUserPermissionConfigForOrganization(scope.organizationId, userId)
       : await resolvePermissionGroupConfig(userId, scope.workspaceId, undefined)
   if (!config || !CONNECTOR_ALLOWLIST_RULE.deniedBy(config, connectorType)) return
 

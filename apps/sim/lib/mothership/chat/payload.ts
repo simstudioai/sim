@@ -223,7 +223,10 @@ export async function buildIntegrationToolSchemas(
     )
     permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined)
   } else if (options.organizationId) {
-    const organizationConfig = await getUserPermissionConfigForOrganization(options.organizationId)
+    const organizationConfig = await getUserPermissionConfigForOrganization(
+      options.organizationId,
+      userId
+    )
     if (personalAccountsOnly && capabilityDeniedBy('integrations.manage', organizationConfig))
       return []
     permissionConfig = organizationConfig

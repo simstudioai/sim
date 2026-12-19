@@ -17,6 +17,7 @@ import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 import type { McpTool, McpToolCall, McpToolResult, McpToolSchema } from '@/lib/mcp/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
@@ -176,6 +177,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       userId,
       workspaceId: context.workspaceId,
       toolKind: 'mcp',
+      grants: principalHoldsGrants(principal, userId),
     })
     input.signal?.throwIfAborted()
 

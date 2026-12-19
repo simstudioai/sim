@@ -252,7 +252,7 @@ describe('organization credit-limit API', () => {
       expect(response.status).toBe(403)
       expect(
         permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
-      ).toHaveBeenLastCalledWith('org', db)
+      ).toHaveBeenLastCalledWith('org', 'actor', db)
       expect(mockSetOrgMemberUsageLimit).not.toHaveBeenCalled()
       expect(mockRecordAudit).not.toHaveBeenCalled()
     }

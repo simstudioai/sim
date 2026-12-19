@@ -702,7 +702,8 @@ describe('MCP Serve Route', () => {
     expect(response.status).toBe(403)
     expect(permissionCheckMockFns.mockValidatePublicApiAllowed).toHaveBeenCalledWith(
       'payer-1',
-      'ws-1'
+      'ws-1',
+      { grants: false }
     )
     expect(mockExecuteWorkflowService).not.toHaveBeenCalled()
   })

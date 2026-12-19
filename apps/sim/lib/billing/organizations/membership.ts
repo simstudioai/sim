@@ -37,6 +37,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm'
+import { removeOrganizationMemberFromAccessGrants } from '@/lib/access-grants/repository'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
@@ -1353,6 +1354,11 @@ export async function transferUserBetweenOrganizations(
               eq(permissionGroupMember.organizationId, params.sourceOrganizationId)
             )
           )
+        await removeOrganizationMemberFromAccessGrants(
+          tx,
+          params.sourceOrganizationId,
+          params.userId
+        )
 
         await setOrgMemberUsageLimit(
           params.sourceOrganizationId,
@@ -1603,6 +1609,7 @@ export async function removeUserFromOrganization(
               eq(permissionGroupMember.organizationId, organizationId)
             )
           )
+        await removeOrganizationMemberFromAccessGrants(tx, organizationId, userId)
         await clearOrgMemberUnlimitedOverrideTx(tx, organizationId, userId)
 
         /**
@@ -1885,6 +1892,7 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
             )
           )
           .returning({ id: permissionGroupMember.id })
+        await removeOrganizationMemberFromAccessGrants(tx, organizationId, userId)
 
         /**
          * A retired member workspace is not handed over: it runs nothing and is restored whole if
