@@ -107,7 +107,6 @@
     "TS2345": 2
   },
   "apps/sim/app/api/files/delete/route.test.ts": {
-    "TS2345": 1,
     "TS2554": 1
   },
   "apps/sim/app/api/files/export/[id]/route.test.ts": {
@@ -269,10 +268,6 @@
   },
   "apps/sim/app/api/table/utils.test.ts": {
     "TS2353": 1
-  },
-  "apps/sim/app/api/tools/custom/route.test.ts": {
-    "TS2345": 2,
-    "TS2554": 1
   },
   "apps/sim/app/api/users/me/subscription/[id]/transfer/route.test.ts": {
     "TS2554": 1

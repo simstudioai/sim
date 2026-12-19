@@ -5,6 +5,7 @@ import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { mcpServerDelegationPolicy } from '@/lib/mcp/application/authorization'
 import { mcpServerOperations } from '@/lib/mcp/application/operations'
+import { MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES } from '@/lib/mcp/constants'
 import {
   performCreateWorkflowMcpServer,
   performCreateWorkflowMcpTool,
@@ -34,7 +35,6 @@ import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/applicat
 
 const MAX_LISTED_WORKFLOW_MCP_SERVERS = 100
 const MAX_LISTED_WORKFLOW_MCP_TOOLS = 2000
-const MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES = 100
 const authorizationOptions = { delegation: mcpServerDelegationPolicy }
 
 async function resolveWorkspaceContext(workspaceId: string) {

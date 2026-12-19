@@ -16,6 +16,7 @@ import { getTableContract } from '@/lib/api/contracts/tables'
 import { getAccountDeletionPlanContract } from '@/lib/api/contracts/user'
 import { v2ListFileVersionsContract } from '@/lib/api/contracts/v2/file-versions'
 import { readWorkspaceFileContract } from '@/lib/api/contracts/workspace-files'
+import { WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT } from '@/lib/uploads/contexts/workspace/file-outbox-events'
 
 /** Real HTTP lifecycle exercise; SQL seeds identities, access fixtures, and a provider-independent document. */
 const logger = createLogger('SharedResourceLifecycleE2E')
@@ -509,22 +510,10 @@ try {
         })
         assert.equal(response.status, 200, await response.text())
       }
-      /**
-       * Deleted the way the Files page deletes: soft and audited, bytes kept for restore. No
-       * supported path purges a workspace file's bytes, so the guarantee checked is the row's.
-       */
-      const [live] =
-        await sql`SELECT id FROM workspace_files WHERE id = ${cleanupFileId} AND deleted_at IS NULL`
-      if (live) {
-        await request(ownerId, `/api/workspaces/${workspaceId}/files/${cleanupFileId}`, 'DELETE')
-        const [deleted] =
-          await sql`SELECT deleted_at FROM workspace_files WHERE id = ${cleanupFileId}`
-        assert.notEqual(deleted?.deleted_at ?? null, null)
-      }
     }
   } catch (error) {
     checks.push({
-      name: 'Workspace file cleanup',
+      name: 'Stored-object cleanup',
       status: 'failed',
       durationMs: 0,
       error: getErrorMessage(error),
@@ -533,6 +522,24 @@ try {
   } finally {
     try {
       await sql.begin(async (tx) => {
+        /**
+         * Deleting the workspace cascades its file rows away, which would orphan their stored
+         * objects; queue their deletion in the same transaction, as the app does when it
+         * releases a file's bytes.
+         */
+        const storedKeys = await tx`
+          SELECT key FROM workspace_files
+          WHERE workspace_id = ${workspaceId} AND context = 'workspace'
+          UNION
+          SELECT v.key FROM workspace_file_version v
+            JOIN workspace_files f ON f.id = v.file_id
+          WHERE f.workspace_id = ${workspaceId} AND f.context = 'workspace'`
+        for (const { key } of storedKeys) {
+          await tx`
+            INSERT INTO outbox_event (id, event_type, payload)
+            VALUES (${generateId()}, ${WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT},
+              ${tx.json({ key, context: 'workspace' })})`
+        }
         await tx`DELETE FROM workspace WHERE id = ${workspaceId}`
         await tx`DELETE FROM project WHERE id = ${projectId}`
       })

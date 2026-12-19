@@ -605,6 +605,19 @@ interface PermissionAssertion {
 }
 
 /**
+ * The organization's permission config for a call with no workspace. The loader takes no signal,
+ * so a cancelled caller is honored once it returns; this load is never shared with another caller.
+ */
+async function loadOrganizationPermissionConfig(
+  organizationId: string,
+  signal: AbortSignal | undefined
+) {
+  const config = await getUserPermissionConfigForOrganization(organizationId)
+  signal?.throwIfAborted()
+  return config
+}
+
+/**
  * Unified entry point for workspace-scoped access control. Loads the user's
  * permission config for `workspaceId` once and runs every applicable gate
  * (model provider, block type, tool id, tool kind) against it, throwing the
@@ -643,7 +656,7 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
     userId && workspaceId
       ? await getPermissionConfig(userId, workspaceId, ctx, signal)
       : !workspaceId && organizationId
-        ? await getUserPermissionConfigForOrganization(organizationId)
+        ? await loadOrganizationPermissionConfig(organizationId, signal)
         : mergeEnvAllowlist(null)
 
   const subject = { userId, workspaceId }

@@ -193,14 +193,19 @@ export function customToolsQueryOptions(workspaceId: string) {
  */
 export function useCustomTools(workspaceId: string) {
   const permission = useUserPermissionConfig(workspaceId || undefined)
-  const canUseCustomTools =
-    permission.isError ||
-    (permission.isSuccess && createCapabilityGate(permission.data.config)('custom_tools.use'))
+  const withheld =
+    permission.isSuccess && !createCapabilityGate(permission.data.config)('custom_tools.use')
   return useQuery({
     ...customToolsQueryOptions(workspaceId),
-    enabled: !!workspaceId && canUseCustomTools,
+    enabled: !!workspaceId && (permission.isSuccess || permission.isError) && !withheld,
     placeholderData: keepPreviousData,
+    /** A list cached before the group withheld custom tools is not shown once it does. */
+    select: withheld ? selectNoCustomTools : undefined,
   })
+}
+
+function selectNoCustomTools(): CustomToolDefinition[] {
+  return []
 }
 
 /**

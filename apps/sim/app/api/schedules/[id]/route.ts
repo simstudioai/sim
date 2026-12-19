@@ -64,7 +64,7 @@ async function fetchAndAuthorize(
   if (!authorization.allowed) {
     logger.warn(`User not authorized to read schedule: ${scheduleId}`, { requestId })
     return NextResponse.json(
-      { error: authorization.message || 'Not authorized to modify this schedule' },
+      { error: authorization.message || 'Not authorized to view this schedule' },
       { status: authorization.status }
     )
   }

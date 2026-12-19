@@ -6,6 +6,7 @@ import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import {
+  MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES,
   MAX_MCP_SERVER_PARAMETER_SCHEMAS_BYTES,
   MAX_MCP_SERVER_TOOLS_METADATA_BYTES,
   MAX_MCP_SERVERS_PER_WORKFLOW,
@@ -239,6 +240,20 @@ async function generateWorkflowMcpBaseSchema(workflowId: string): Promise<Record
     }
     throw error
   })
+}
+
+/** A validation failure when a create or update names more parameter descriptions than a tool may override. */
+function parameterOverrideLimitFailure(
+  overrides: Record<string, string> | undefined
+): { success: false; error: string; errorCode: 'validation' } | null {
+  if (!overrides || Object.keys(overrides).length <= MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES) {
+    return null
+  }
+  return {
+    success: false,
+    error: `MCP tools cannot override more than ${MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES} parameter descriptions`,
+    errorCode: 'validation',
+  }
 }
 
 async function prepareWorkflowMcpTool(params: {
@@ -706,6 +721,8 @@ export async function performDeleteWorkflowMcpServer(
 export async function performCreateWorkflowMcpTool(
   params: PerformCreateWorkflowMcpToolParams
 ): Promise<PerformCreateWorkflowMcpToolResult> {
+  const overrideLimitFailure = parameterOverrideLimitFailure(params.parameterDescriptionOverrides)
+  if (overrideLimitFailure) return overrideLimitFailure
   try {
     const [server] = await db
       .select({ id: workflowMcpServer.id })
@@ -939,6 +956,8 @@ export async function performCreateWorkflowMcpTool(
 export async function performUpdateWorkflowMcpTool(
   params: PerformUpdateWorkflowMcpToolParams
 ): Promise<PerformUpdateWorkflowMcpToolResult> {
+  const overrideLimitFailure = parameterOverrideLimitFailure(params.parameterDescriptionOverrides)
+  if (overrideLimitFailure) return overrideLimitFailure
   try {
     const [server] = await db
       .select({ id: workflowMcpServer.id })
