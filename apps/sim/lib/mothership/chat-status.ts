@@ -24,6 +24,8 @@ export type ChatStatusEvent = ChatStatusOwner & {
   /** `waiting`: the chat's turn waits on the user to finish a step in the browser. */
   type: 'started' | 'completed' | 'waiting' | 'created' | 'deleted' | 'renamed' | 'updated'
   streamId?: string
+  /** `waiting` only: the call that waits, so one wait is announced once. */
+  toolCallId?: string
 }
 
 type ChatPubSubGlobal = typeof globalThis & {
@@ -49,7 +51,7 @@ export const chatPubSub = {
 /** Projects canonical chat ownership into the same status channel for both surfaces. */
 export function publishChatStatusChanged(
   chat: { workspaceId?: string | null; organizationId?: string | null; userId?: string | null },
-  event: Pick<ChatStatusEvent, 'chatId' | 'type' | 'streamId'>
+  event: Pick<ChatStatusEvent, 'chatId' | 'type' | 'streamId' | 'toolCallId'>
 ): void {
   if (chat.organizationId) {
     if (!chat.userId || chat.workspaceId) throw new Error('Invalid organization chat owner')

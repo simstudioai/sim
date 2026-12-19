@@ -460,6 +460,21 @@ describe('reflectBackgroundChatStatus', () => {
     expect(activityStale()).toBe(true)
   })
 
+  it('announces one wait once, even when a takeover re-hands it', () => {
+    showing('/workspace/ws-1/chat/chat-c')
+    const waiting = JSON.stringify({
+      chatId: 'chat-b',
+      type: 'waiting',
+      ownChat: true,
+      toolCallId: 'wait-rehanded',
+    })
+
+    reflectBackgroundChatStatus(queryClient, 'ws-1', waiting, true)
+    reflectBackgroundChatStatus(queryClient, 'ws-1', waiting, true)
+
+    expect(shown).toHaveLength(1)
+  })
+
   it("never tells the user a teammate's chat is waiting", () => {
     showing('/workspace/ws-1/chat/chat-c')
 

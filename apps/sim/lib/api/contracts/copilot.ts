@@ -319,6 +319,11 @@ export const copilotConfirmContract = defineRouteContract({
       message: z.string(),
       toolCallId: z.string(),
       status: z.string(),
+      /**
+       * The call was already settled when this result arrived: by another result, or by an
+       * earlier delivery of this same one.
+       */
+      alreadySettled: z.boolean().optional(),
     }),
   },
 })

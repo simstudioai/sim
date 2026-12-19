@@ -37,6 +37,10 @@ const mothershipEventsHandler = createWorkspaceSSE({
             chatId: event.chatId,
             type: event.type,
             ...(event.streamId ? { streamId: event.streamId } : {}),
+            // Only the chat's owner can answer its wait, so only they learn which call waits.
+            ...(event.toolCallId && event.userId === viewerUserId
+              ? { toolCallId: event.toolCallId }
+              : {}),
             // Whether the chat is the viewer's own, never whose it is; absent when unknown.
             ...(event.userId ? { ownChat: event.userId === viewerUserId } : {}),
             timestamp: Date.now(),
@@ -79,6 +83,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
                 chatId: event.chatId,
                 type: event.type,
                 ...(event.streamId ? { streamId: event.streamId } : {}),
+                ...(event.toolCallId ? { toolCallId: event.toolCallId } : {}),
                 timestamp: Date.now(),
               })
             }),

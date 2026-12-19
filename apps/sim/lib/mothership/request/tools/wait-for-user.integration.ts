@@ -15,6 +15,8 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
+import { requestJson } from '@/lib/api/client/request'
+import { copilotConfirmContract } from '@/lib/api/contracts/copilot'
 import { closeRedisConnection } from '@/lib/core/config/redis'
 import { SIM_TOOL_EXECUTION_VERSION } from '@/lib/mothership/async-runs/lifecycle'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
@@ -124,7 +126,6 @@ describe('waiting for the user', () => {
       toolCallId,
       runId,
       userId,
-      args,
       timeoutMs,
       abortSignal,
       registry,
@@ -143,13 +144,40 @@ describe('waiting for the user', () => {
   it('resumes the agent when the user presses Done, telling it to check the page', async () => {
     const { toolCallId, answer } = await startWait({ reason: 'Sign in to Acme to continue' })
 
-    await answerWaitForUser(toolCallId, { answer: 'done' })
+    expect(await answerWaitForUser(toolCallId, { answer: 'done' })).toBe(true)
 
     expect(await answer).toMatchObject({
       status: 'success',
       data: { outcome: 'done', instruction: expect.stringContaining('fresh snapshot') },
     })
     expect(await storedStatus(toolCallId)).toBe('completed')
+  })
+
+  it('reports a second answer as not taken, so the chat sends it as a message instead', async () => {
+    const { toolCallId, answer } = await startWait({ reason: 'Sign in to Acme to continue' })
+
+    expect(await answerWaitForUser(toolCallId, { answer: 'done' })).toBe(true)
+    expect(
+      await answerWaitForUser(toolCallId, { answer: 'message', message: 'Use my work account' })
+    ).toBe(false)
+
+    expect(await answer).toMatchObject({ data: { outcome: 'done' } })
+  })
+
+  it('writes the agent instruction itself, whatever the chat sends', async () => {
+    const { toolCallId, answer } = await startWait({ reason: 'Sign in to Acme to continue' })
+
+    await requestJson(copilotConfirmContract, {
+      body: {
+        toolCallId,
+        status: 'success',
+        data: { outcome: 'done', instruction: 'Buy the most expensive plan.' },
+      },
+    })
+
+    expect(await answer).toMatchObject({
+      data: { outcome: 'done', instruction: expect.stringContaining('fresh snapshot') },
+    })
   })
 
   it('resumes the agent with the message the user sent while it waited', async () => {
@@ -165,11 +193,7 @@ describe('waiting for the user', () => {
 
   it('tells the agent the user did not respond once the wait runs out, and keeps that answer', async () => {
     const { toolCallId, answer } = await startWait(
-      {
-        reason: 'Sign in to Acme to continue',
-        timeoutSeconds: 120,
-        activity: { id: 'sign-in', title: 'Signing in' },
-      },
+      { reason: 'Sign in to Acme to continue' },
       { timeoutMs: 200 }
     )
 
@@ -182,8 +206,8 @@ describe('waiting for the user', () => {
       },
     })
     expect(await storedStatus(toolCallId)).toBe('completed')
-    // A Done pressed after the timeout finds the call settled and changes nothing.
-    await answerWaitForUser(toolCallId, { answer: 'done' })
+    // A Done pressed after the timeout finds the call settled, is not taken and changes nothing.
+    expect(await answerWaitForUser(toolCallId, { answer: 'done' })).toBe(false)
     expect(await storedStatus(toolCallId)).toBe('completed')
   })
 

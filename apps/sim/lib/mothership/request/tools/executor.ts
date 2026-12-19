@@ -42,7 +42,7 @@ import {
   MothershipStreamV1ToolOutcome,
   MothershipStreamV1ToolPhase,
 } from '@/lib/mothership/generated/mothership-stream-v1'
-import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
+import { WAIT_FOR_USER_SECONDS, WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import {
   ApplyFileEdit,
   Ffmpeg,
@@ -121,7 +121,6 @@ import {
   isLocalReadToolCall,
 } from '@/lib/mothership/tools/desktop-tools'
 import { withSandboxResourceScope } from '@/lib/mothership/tools/sandbox-resources'
-import { waitForUserSeconds } from '@/lib/mothership/tools/wait-for-user'
 import { isMcpTool } from '@/executor/constants'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -243,7 +242,7 @@ function ownPendingToolWaitBudgetMs(
   if (executableName === 'computer') return COMPUTER_USE_TOOL_TIMEOUT_MS
   // The user has the whole wait to answer; its waiter settles a timeout itself just after.
   if (executableName === WAIT_FOR_USER_TOOL) {
-    return waitForUserSeconds(toolCall?.params) * 1000 + WAIT_FOR_USER_SETTLE_HEADROOM_MS
+    return WAIT_FOR_USER_SECONDS * 1000 + WAIT_FOR_USER_SETTLE_HEADROOM_MS
   }
   if (executableName && isCurrentBrowserToolName(executableName)) {
     return browserToolRendererTimeoutMs(executableName, toolCall?.params)
