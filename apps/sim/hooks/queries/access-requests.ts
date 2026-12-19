@@ -45,7 +45,9 @@ import { workspaceUsageKeys } from '@/hooks/queries/utils/workspace-usage-keys'
  * No push channel carries an admin's decision or a direct permission-group edit, so reads poll.
  * While a request is pending its outcome reaches the requester within one fast poll; otherwise
  * access changes only through an admin's direct edit, which a slow poll and a refetch on focus
- * pick up.
+ * pick up. A page behind `PermissionAccessBoundary` polls the permission config every 30 s, and a
+ * change there refreshes discovery at once, so gated content still sees a revocation within one
+ * poll.
  */
 const PENDING_REQUEST_POLL_INTERVAL = 30_000
 const IDLE_DISCOVERY_POLL_INTERVAL = 5 * 60_000
@@ -66,10 +68,14 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
       const result = await requestJson(discoverAccessRequestsContract, { query, signal })
       if (query.kind === 'workspace') {
         // Each discovery read doubles as the permission config's slow refresh for the fields
-        // discovery does not report; a change in discovery means the config changed now.
+        // discovery does not report; a change in discovery means the config changed now. Neither
+        // side cancels the other's read in flight, which would revert it and bounce forever.
         const configKey = permissionGroupKeys.userConfig(query.workspaceId)
         if (previous && replaceEqualDeep(previous, result) !== previous) {
-          void queryClient.invalidateQueries({ queryKey: configKey, exact: true })
+          void queryClient.invalidateQueries(
+            { queryKey: configKey, exact: true },
+            { cancelRefetch: false }
+          )
         } else {
           void queryClient.refetchQueries(
             { queryKey: configKey, exact: true, type: 'active', stale: true },

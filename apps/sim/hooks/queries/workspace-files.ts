@@ -1320,39 +1320,42 @@ interface UploadFileBatchParams {
 export function useUploadWorkspaceFileBatch() {
   const queryClient = useQueryClient()
   const { mutateAsync: uploadFile } = useUploadWorkspaceFile()
-  return async ({
-    workspaceId,
-    files,
-    folderId,
-    skipToast,
-    onProgress,
-    onFileSettled,
-  }: UploadFileBatchParams): Promise<PromiseSettledResult<UploadFileResponse>[]> => {
-    const results: PromiseSettledResult<UploadFileResponse>[] = []
-    try {
-      for (const [index, file] of files.entries()) {
-        let result: PromiseSettledResult<UploadFileResponse>
-        try {
-          const value = await uploadFile({
-            workspaceId,
-            file,
-            folderId,
-            skipToast,
-            skipInvalidation: true,
-            onProgress,
-          })
-          result = { status: 'fulfilled', value }
-        } catch (reason) {
-          result = { status: 'rejected', reason }
+  return useCallback(
+    async ({
+      workspaceId,
+      files,
+      folderId,
+      skipToast,
+      onProgress,
+      onFileSettled,
+    }: UploadFileBatchParams): Promise<PromiseSettledResult<UploadFileResponse>[]> => {
+      const results: PromiseSettledResult<UploadFileResponse>[] = []
+      try {
+        for (const [index, file] of files.entries()) {
+          let result: PromiseSettledResult<UploadFileResponse>
+          try {
+            const value = await uploadFile({
+              workspaceId,
+              file,
+              folderId,
+              skipToast,
+              skipInvalidation: true,
+              onProgress,
+            })
+            result = { status: 'fulfilled', value }
+          } catch (reason) {
+            result = { status: 'rejected', reason }
+          }
+          results.push(result)
+          onFileSettled?.(index, result)
         }
-        results.push(result)
-        onFileSettled?.(index, result)
+      } finally {
+        if (files.length > 0) void invalidateAfterFileWrite(queryClient, workspaceId)
       }
-    } finally {
-      if (files.length > 0) void invalidateAfterFileWrite(queryClient, workspaceId)
-    }
-    return results
-  }
+      return results
+    },
+    [queryClient, uploadFile]
+  )
 }
 
 type CreateWorkspaceFileParams = CreateWorkspaceFileBody & {

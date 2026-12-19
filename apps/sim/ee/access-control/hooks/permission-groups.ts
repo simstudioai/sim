@@ -3,6 +3,7 @@
 import {
   type InfiniteData,
   keepPreviousData,
+  replaceEqualDeep,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -207,14 +208,26 @@ export function useUserPermissionConfig(
   workspaceId?: string,
   options?: { refetchInterval?: number | false; refetchOnWindowFocus?: boolean }
 ) {
+  const queryClient = useQueryClient()
   return useQuery<UserPermissionConfig>({
     ...options,
     queryKey: permissionGroupKeys.userConfig(workspaceId),
     queryFn: async ({ signal }) => {
+      const previous = queryClient.getQueryData(permissionGroupKeys.userConfig(workspaceId))
       const data = await requestJson(getUserPermissionConfigContract, {
         query: { workspaceId: workspaceId ?? '' },
         signal,
       })
+      // Discovery reports each item's access from this config and polls slowly while nothing is
+      // pending, so a change here refreshes it at once: a gated page polling this config shows a
+      // revocation within one poll, not a stale "allowed". A discovery read already in flight is
+      // kept, since cancelling it would revert it and restart the exchange with discovery.
+      if (previous && replaceEqualDeep(previous, data) !== previous) {
+        void queryClient.invalidateQueries(
+          { queryKey: accessRequestKeys.discoveries() },
+          { cancelRefetch: false }
+        )
+      }
       return data
     },
     enabled: Boolean(workspaceId),

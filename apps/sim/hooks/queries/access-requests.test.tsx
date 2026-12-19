@@ -39,15 +39,17 @@ const tablesEntry: AccessRequestDiscoveryEntry = {
 }
 
 let entries: AccessRequestDiscoveryEntry[]
+let config: Record<string, boolean>
 let discoveryReads: number
 let permissionConfigReads: number
 let root: Root
 let queryClient: QueryClient
 
-function mountSidebarReads() {
+/** The sidebar's reads, or with `gated` those of a page behind `PermissionAccessBoundary`. */
+function mountSidebarReads({ gated = false } = {}) {
   function Probe() {
     useDiscoverAccessRequests(workspaceFeatureDiscoveryQuery('ws-1'))
-    useUserPermissionConfig('ws-1')
+    useUserPermissionConfig('ws-1', gated ? { refetchInterval: 30_000 } : undefined)
     return null
   }
   act(() => {
@@ -63,6 +65,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   vi.useFakeTimers()
   entries = [tablesEntry]
+  config = {}
   discoveryReads = 0
   permissionConfigReads = 0
   mockRequestJson.mockImplementation(async (contract) => {
@@ -78,7 +81,7 @@ beforeEach(() => {
     }
     if (contract === getUserPermissionConfigContract) {
       permissionConfigReads += 1
-      return { permissionGroupId: null, groupName: null, config: {}, managesPersonalApiKeys: false }
+      return { permissionGroupId: null, groupName: null, config, managesPersonalApiKeys: false }
     }
     throw new Error('Unexpected request')
   })
@@ -97,6 +100,19 @@ async function advance(ms: number) {
 }
 
 describe('workspace feature discovery polling', () => {
+  it('shows a gated page a revocation in discovery within one policy poll', async () => {
+    entries = [{ ...tablesEntry, state: 'allowed' }]
+    mountSidebarReads({ gated: true })
+    await advance(0)
+    expect(discoveryReads).toBe(1)
+
+    config = { hideTablesTab: true }
+    entries = [tablesEntry]
+    await advance(30_000)
+
+    expect(discoveryReads).toBe(2)
+  })
+
   it('checks back slowly while nothing is pending', async () => {
     mountSidebarReads()
     await advance(0)
