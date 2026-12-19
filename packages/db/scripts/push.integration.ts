@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { type SpawnSyncOptionsWithStringEncoding, spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,6 +16,24 @@ import postgres, { type Sql } from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 const databaseUrl = readTestDatabaseUrl()
+
+/**
+ * Runs a CLI with pipes. A spawn failure or timeout throws with the command, how long it ran, and
+ * everything it printed: a hang otherwise leaves only `spawnSync ETIMEDOUT`, which cannot tell a
+ * stalled launcher from a stalled query.
+ */
+function run(command: string, args: string[], options: SpawnSyncOptionsWithStringEncoding) {
+  const started = performance.now()
+  const result = spawnSync(command, args, options)
+  if (result.error) {
+    const elapsed = Math.round(performance.now() - started)
+    throw new Error(
+      `${command} ${args.join(' ')} failed after ${elapsed} ms: ${result.error.message}\n--- stdout\n${result.stdout}\n--- stderr\n${result.stderr}`,
+      { cause: result.error }
+    )
+  }
+  return result
+}
 
 describe('patched Drizzle push against PostgreSQL', () => {
   const databaseName = `push_policy_${generateId().replaceAll('-', '')}`
@@ -72,7 +90,7 @@ ${source}`
 
   /** Exercise the patched CLI with pipes, never a terminal or canned prompt answers. */
   function push(args = ['--force'], renameMode: string | undefined = 'create') {
-    return spawnSync(
+    return run(
       'bunx',
       [
         '--no-install',
@@ -91,7 +109,7 @@ ${source}`
   }
 
   function runPush(args: string[]) {
-    return spawnSync(
+    return run(
       'bun',
       ['--no-env-file', fileURLToPath(new URL('./push.ts', import.meta.url)), ...args],
       {
@@ -141,16 +159,13 @@ export const knowledgeBases = pgTable('knowledge_base', {
       id: text('id').primaryKey(), isSearchIndex: boolean('is_search_index').notNull().default(false),
     })`)
     const denied = runPush([])
-    expect(denied.error).toBeUndefined()
     expect(denied.status, denied.stdout + denied.stderr).toBe(1)
     await sql`UPDATE embedding SET content = 'unapproved push retained writer' WHERE id = 'chunk'`
     expect(await sql`SELECT id FROM embedding_keyword_search`).toEqual([])
     const emptyDenied = runPush([])
-    expect(emptyDenied.error).toBeUndefined()
     expect(emptyDenied.status, emptyDenied.stdout + emptyDenied.stderr).toBe(1)
     await sql`UPDATE knowledge_base SET is_search_index = false WHERE id = 'kb'`
     const result = runPush(['--force'])
-    expect(result.error).toBeUndefined()
     expect(result.status, result.stdout + result.stderr).not.toBe(0)
     expect(await sql`SELECT to_regclass('embedding_keyword_search') AS projection`).toEqual([
       { projection: null },
@@ -187,7 +202,7 @@ export const knowledgeBases = pgTable('knowledge_base', {
     async (applicationUrlPresent) => {
       const unavailable = new URL(fixtureUrl)
       unavailable.port = '1'
-      const result = spawnSync(
+      const result = run(
         'bun',
         [
           '--no-env-file',
@@ -204,7 +219,6 @@ export const knowledgeBases = pgTable('knowledge_base', {
           timeout: 15_000,
         }
       )
-      expect(result.error).toBeUndefined()
       expect(result.status, result.stdout + result.stderr).toBe(0)
     },
     30_000
@@ -226,7 +240,6 @@ export const knowledgeBases = pgTable('knowledge_base', {
       await schema(`export const projects = pgTable('project', { id: text('id').primaryKey() })
 export const workspaces = pgTable('workspace', { id: text('id').primaryKey(), projectId: text('project_id').notNull() })`)
       const result = runPush(['--force'])
-      expect(result.error).toBeUndefined()
       expect(result.status, result.stdout + result.stderr).toBe(1)
       expect(await sql`SELECT * FROM project_workspace`).toEqual([
         { project_id: 'retained', workspace_id: 'environment' },
@@ -241,7 +254,7 @@ export const workspaces = pgTable('workspace', { id: text('id').primaryKey(), pr
 
   it('installs native Project constraints through the fresh-push reconciler and preserves it on replay', async () => {
     function reconcileProjects() {
-      const result = spawnSync(
+      const result = run(
         'bun',
         [
           '--no-env-file',
@@ -253,7 +266,6 @@ export const workspaces = pgTable('workspace', { id: text('id').primaryKey(), pr
           timeout: 15000,
         }
       )
-      expect(result.error).toBeUndefined()
       expect(result.status, result.stdout + result.stderr).toBe(0)
     }
     await schema(`export const projects = pgTable('project', {
@@ -275,7 +287,6 @@ export const workflows = pgTable('workflow', {
   id: text('id').primaryKey(), workspaceId: text('workspace_id'), archivedAt: timestamp('archived_at'),
 })`)
     const first = push()
-    expect(first.error, first.stderr).toBeUndefined()
     expect(first.status, first.stdout + first.stderr).toBe(0)
     reconcileProjects()
     expect(await sql`SELECT to_regclass('public.project_membership_rollout') AS marker`).toEqual([
@@ -288,7 +299,6 @@ export const workflows = pgTable('workflow', {
       await tx`INSERT INTO workspace (id,name,owner_id,project_id,forked_from_workspace_id) VALUES ('root','Root','owner','family',NULL), ('fork','Fork','owner','family','root')`
     })
     const repeated = push()
-    expect(repeated.error, repeated.stderr).toBeUndefined()
     expect(repeated.status, repeated.stdout + repeated.stderr).toBe(0)
     reconcileProjects()
     expect(await sql`SELECT to_regclass('public.project_membership_rollout') AS marker`).toEqual([
@@ -341,7 +351,6 @@ export const workflows = pgTable('workflow', {
   foreignKey({ name: 'folder_project_parent_owner_fk', columns: [t.parentId, t.projectId, t.resourceType], foreignColumns: [t.id, t.projectId, t.resourceType] }),
 ])`)
     const result = push()
-    expect(result.error).toBeUndefined()
     expect(result.status, result.stdout + result.stderr).toBe(0)
     await sql`UPDATE folder SET project_id = 'project' WHERE id = 'parent'`
     await expect(
@@ -406,8 +415,7 @@ export const workflows = pgTable('workflow', {
   id: text('id').primaryKey(), enabled: boolean('enabled').notNull().default(false),
 })`)
     const result = push()
-    expect(result.error).toBeUndefined()
-    expect(result.status).toBe(0)
+    expect(result.status, result.stdout + result.stderr).toBe(0)
     await sql`INSERT INTO records (id) VALUES ('new-row')`
     expect(await sql`SELECT * FROM records`).toEqual([{ id: 'new-row', enabled: false }])
   }, 30_000)
@@ -415,8 +423,7 @@ export const workflows = pgTable('workflow', {
   it('creates independent columns across ambiguous pairs and can be rerun', async () => {
     await legacyColumns()
     const result = push()
-    expect(result.error).toBeUndefined()
-    expect(result.status).toBe(0)
+    expect(result.status, result.stdout + result.stderr).toBe(0)
     expect(result.stdout + result.stderr).not.toContain(
       'Interactive prompts require a TTY terminal'
     )
@@ -424,7 +431,7 @@ export const workflows = pgTable('workflow', {
       { id: 'existing', new_label: 'new default', new_enabled: false },
     ])
     const repeated = push()
-    expect(repeated.status).toBe(0)
+    expect(repeated.status, repeated.stdout + repeated.stderr).toBe(0)
     expect(repeated.stdout).toContain('No changes detected')
   }, 60_000)
 
@@ -440,8 +447,7 @@ export const workflows = pgTable('workflow', {
     await schema(`export const status = pgEnum('new_status', ['active'])
 export const records = pgTable('new_records', { id: text('id').primaryKey(), status: status('status') })`)
     const result = push()
-    expect(result.error).toBeUndefined()
-    expect(result.status).toBe(0)
+    expect(result.status, result.stdout + result.stderr).toBe(0)
     expect(await sql`SELECT * FROM new_records`).toEqual([])
     expect(
       await sql`SELECT to_regclass('old_records') AS old_table, to_regtype('old_status') AS old_type`
@@ -465,7 +471,6 @@ export const records = pgTable('new_records', { id: text('id').primaryKey(), sta
     await schema(`export const scope = pgSchema('new_scope')
 export const records = scope.table('records', { id: text('id').primaryKey() })`)
     const result = push()
-    expect(result.error).toBeUndefined()
     expect(result.status, result.stdout + result.stderr).toBe(0)
     expect(await sql`SELECT * FROM new_scope.records`).toEqual([])
     expect(await sql`SELECT to_regnamespace('old_scope') AS old_schema`).toEqual([
@@ -476,8 +481,7 @@ export const records = scope.table('records', { id: text('id').primaryKey() })`)
   it('keeps the data-loss approval independent of rename resolution', async () => {
     await legacyColumns()
     const result = push([])
-    expect(result.error).toBeUndefined()
-    expect(result.status).toBe(1)
+    expect(result.status, result.stdout + result.stderr).toBe(1)
     expect(result.stdout).toContain('Found data-loss statements')
     expect(await sql`SELECT * FROM records`).toEqual([
       { id: 'existing', old_label: 'original value', old_enabled: true },
@@ -487,8 +491,7 @@ export const records = scope.table('records', { id: text('id').primaryKey() })`)
   it('retains native rename prompts when the policy is not enabled', async () => {
     await legacyColumns()
     const result = push(['--force'], 'prompt')
-    expect(result.error).toBeUndefined()
-    expect(result.status).toBe(1)
+    expect(result.status, result.stdout + result.stderr).toBe(1)
     expect(result.stdout + result.stderr).toContain('Interactive prompts require a TTY terminal')
     expect(await sql`SELECT old_label FROM records`).toEqual([{ old_label: 'original value' }])
   }, 30_000)
@@ -500,8 +503,7 @@ export const records = scope.table('records', { id: text('id').primaryKey() })`)
   id: text('id').primaryKey(), value: integer('value'),
 }, (table) => [check('nonnegative_value', sql\`\${table.value} >= 0\`)])`)
     const result = push()
-    expect(result.error).toBeUndefined()
-    expect(result.status).toBe(1)
+    expect(result.status, result.stdout + result.stderr).toBe(1)
     expect(result.stderr).toContain('23514')
     expect(await sql`SELECT value FROM records`).toEqual([{ value: -1 }])
   }, 30_000)
