@@ -137,7 +137,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
                       href={meetingHref(meeting.id)}
                       prefetch={false}
                       onClick={(event) => event.stopPropagation()}
-                      className='min-w-0 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+                      className='min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)] focus-visible:outline-offset-2'
                     >
                       <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
                     </Link>

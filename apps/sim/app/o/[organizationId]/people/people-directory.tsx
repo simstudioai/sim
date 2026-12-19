@@ -85,7 +85,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
                   href={profileHref(person.memberId)}
                   prefetch={false}
                   onClick={(event) => event.stopPropagation()}
-                  className='flex min-w-0 items-center gap-2 rounded-sm text-[var(--text-body)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+                  className='flex min-w-0 items-center gap-2 rounded-sm text-[var(--text-body)] focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)] focus-visible:outline-offset-2'
                 >
                   <Avatar size='xs' name={person.name} src={person.image} aria-hidden />
                   <span className='truncate' title={person.name}>
