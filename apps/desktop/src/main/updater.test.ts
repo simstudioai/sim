@@ -37,7 +37,7 @@ function downloadToken(call: number): CancellationTokenMock {
   return (autoUpdaterMock.downloadUpdate.mock.calls[call] as unknown[])[0] as CancellationTokenMock
 }
 
-import { app, dialog, shell, autoUpdater as squirrelUpdater } from 'electron'
+import { app, dialog, shell, autoUpdater as squirrelUpdater, systemPreferences } from 'electron'
 import {
   checkForUpdatesInteractive,
   feedUrlForOrigin,
@@ -1155,6 +1155,46 @@ describe('initUpdater manual mode (no Developer ID signature)', () => {
     handle.check()
     handle.install()
     expect(shell.openExternal).not.toHaveBeenCalled()
+  })
+
+  describe('when IT sets the disableAutoUpdates managed preference', () => {
+    beforeEach(() => {
+      vi.mocked(systemPreferences.getUserDefault).mockImplementation(
+        (key: string) => key === 'disableAutoUpdates'
+      )
+      vi.mocked(dialog.showMessageBox).mockClear()
+    })
+
+    afterEach(() => {
+      vi.mocked(systemPreferences.getUserDefault).mockImplementation(() => false)
+      ;(app as unknown as { isPackaged: boolean }).isPackaged = false
+    })
+
+    it('never checks for or offers an update', async () => {
+      const fetchManifest = vi.fn(async () => manifest('9.9.9'))
+      const { handle } = await createManualUpdater(fetchManifest)
+
+      handle.check()
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+
+      expect(fetchManifest).not.toHaveBeenCalled()
+      expect(handle.getState()).toEqual({ status: 'idle', disabledByPolicy: true })
+    })
+
+    it('tells someone checking from the menu that their organization manages updates', async () => {
+      ;(app as unknown as { isPackaged: boolean }).isPackaged = true
+      const fetchManifest = vi.fn(async () => manifest('9.9.9'))
+      const { handle } = await createManualUpdater(fetchManifest)
+
+      checkForUpdatesInteractive({ getWindow: () => null, events, handle })
+      await vi.advanceTimersByTimeAsync(12_000)
+
+      expect(fetchManifest).not.toHaveBeenCalled()
+      expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
+      expect(dialog.showMessageBox).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Your organization manages Sim updates' })
+      )
+    })
   })
 })
 
