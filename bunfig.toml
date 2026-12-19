@@ -24,24 +24,15 @@ minimumReleaseAgeExcludes = [
 [run]
 env = { NEXT_PUBLIC_APP_URL = "http://localhost:3000" }
 
-# Formatter: `bun fmt` (Prettier-compatible). `bun run format` writes, `bun run format:check` checks.
 [fmt]
 printWidth = 100
-tabWidth = 2
-useTabs = false
-endOfLine = "lf"
 semi = false
 singleQuote = true
 jsxSingleQuote = true
-quoteProps = "as-needed"
 trailingComma = "es5"
-arrowParens = "always"
-bracketSameLine = false
-bracketSpacing = true
-# Never reformat the contents of css/html/graphql/markdown tagged templates: that changes the string value.
+# Reformatting a tagged template (css``, html``) changes its string value.
 embeddedLanguageFormatting = "off"
 ignorePatterns = [
-  "**/next-env.d.ts",
   "**/public/sw.js",
   "**/public/workbox-*.js",
   "**/public/worker-*.js",
@@ -57,7 +48,6 @@ ignorePatterns = [
   "apps/desktop/release/**",
   "**/venv/**",
   "**/.venv/**",
-  "uploads/**",
   "apps/*/uploads/**",
   "apps/sim/lib/execution/sandbox/bundles/*.cjs",
   "**/test-results/**",
@@ -111,13 +101,10 @@ options = { trailingComma = "none" }
 [lint]
 # oxlint semantics and report format; without an oxlint dependency bun lint would use ESLint's.
 flavor = "oxlint"
-# Built-in rule sets the rules below need (Biome turns on its React/Next/test rules per workspace).
 plugins = ["react", "react-hooks", "jsx-a11y", "nextjs", "vitest", "jest"]
-# Every built-in default is off: each rule below stands in for a rule the repo enforced under
-# Biome. Tests, scripts and e2e specs may print, and hooks-in-callbacks there (renderHook, Playwright
-# fixtures `use`) are not React components.
-ignorePatterns = ["**/.next/", "**/next-env.d.ts", "/out/", "apps/*/out/", "packages/*/out/", "**/dist/", "/build/", "apps/*/build/", "packages/*/build/", "**/node_modules/", "**/.bun/", "**/.cache/", "**/.turbo/", "**/.vercel/", "**/coverage/", "**/public/sw.js", "**/public/workbox-*.js", "**/public/worker-*.js", "**/public/fallback-*.js", "apps/sim/tools/generated/", "apps/sim/blocks/generated/", "apps/sim/lib/mothership/generated/", "apps/sim/blocks/sdk-names.generated.ts", "packages/desktop-bridge/src/computer-use.generated.ts", "packages/workflow-sdk/src/codegen/core-text.generated.ts", "packages/workflow-sdk/src/codegen/cookbook-text.generated.ts", "packages/workflow-sdk/src/codegen/workspace-cookbook-text.generated.ts", "packages/workflow-sdk/src/codegen/workspace-text.generated.ts", "packages/workflow-sdk/cookbook/workspace/tools/*.js", "apps/docs/.content/", "apps/desktop/release/", "**/venv/", "**/.venv/", "/uploads/", "apps/*/uploads/", "apps/sim/lib/execution/sandbox/bundles/*.cjs", "**/test-results/", "**/playwright-report/"]
+ignorePatterns = ["**/.next/", "/out/", "apps/*/out/", "packages/*/out/", "apps/*/build/", "packages/*/build/", "**/.bun/", "**/.cache/", "**/coverage/", "**/public/sw.js", "**/public/workbox-*.js", "**/public/worker-*.js", "**/public/fallback-*.js", "apps/sim/tools/generated/", "apps/sim/blocks/generated/", "apps/sim/lib/mothership/generated/", "apps/sim/blocks/sdk-names.generated.ts", "packages/desktop-bridge/src/computer-use.generated.ts", "packages/workflow-sdk/src/codegen/core-text.generated.ts", "packages/workflow-sdk/src/codegen/cookbook-text.generated.ts", "packages/workflow-sdk/src/codegen/workspace-cookbook-text.generated.ts", "packages/workflow-sdk/src/codegen/workspace-text.generated.ts", "packages/workflow-sdk/cookbook/workspace/tools/*.js", "apps/docs/.content/", "apps/desktop/release/", "**/venv/", "**/.venv/", "apps/*/uploads/", "apps/sim/lib/execution/sandbox/bundles/*.cjs", "**/test-results/", "**/playwright-report/"]
 
+# Only the rules listed in [lint.rules] run.
 [lint.categories]
 correctness = "off"
 suspicious = "off"
@@ -286,6 +273,7 @@ nursery = "off"
 files = ["**/scripts/**", "**/*.test.ts", "**/*.test.tsx", "**/*.integration.ts", "**/*.spec.ts", "apps/desktop/e2e/**", "apps/sim/vitest.setup.ts", "packages/sim-cli/**", "packages/sim-setup/**", "packages/db/script-migrations/**", "packages/logger/src/**"]
 rules = { "no-console" = "off" }
 
+# renderHook callbacks and Playwright fixtures (`use`) are not React components.
 [[lint.overrides]]
 files = ["**/*.test.ts", "**/*.test.tsx", "**/*.integration.ts", "**/*.spec.ts", "apps/desktop/e2e/**"]
 rules = { "react-hooks/rules-of-hooks" = "off" }
