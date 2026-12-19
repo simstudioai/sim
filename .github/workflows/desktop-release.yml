@@ -100,7 +100,7 @@ jobs:
       # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
         id: checkout
-        timeout-minutes: 2 # slowest healthy checkout 45 s
+        timeout-minutes: 2 # slowest healthy run in any job 45 s
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with: &checkout-source-only
@@ -183,7 +183,7 @@ jobs:
             exit 1
           fi
           if [ "$TOKEN_KIND" = stable ]; then
-            git fetch --depth=1 origin "refs/tags/${VERSION}:refs/tags/${VERSION}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "refs/tags/${VERSION}:refs/tags/${VERSION}"
             TAG_COMMIT="$(git rev-parse "refs/tags/${VERSION}^{commit}")"
             HEAD_COMMIT="$(git rev-parse HEAD)"
             if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ]; then

@@ -37,7 +37,7 @@ jobs:
       # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
         id: checkout
-        timeout-minutes: 2 # slowest healthy checkout 45 s
+        timeout-minutes: 2 # slowest healthy run in any job 45 s
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with: &checkout-source-only
