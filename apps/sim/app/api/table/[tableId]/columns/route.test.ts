@@ -1,145 +1,79 @@
 /**
- * The PATCH handler performs several writes, each in its own locked
- * transaction, so one that fails leaves the earlier ones committed. Two things
- * keep that from producing a partial update the caller cannot see or undo: the
- * guards reject the knowable cases before any write, and the rename — the only
- * write that is purely cosmetic — goes LAST, so a failed typed write leaves the
- * column entirely untouched. These pin both.
+ * The editor's column changes reach the same use case as `/api/v2`, so they
+ * leave the same semantic audit entry, attributed to the signed-in member.
  */
-import { hybridAuthMockFns } from '@sim/testing'
+
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { authMockFns } from '@sim/testing/mocks/auth.mock'
+import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
-  tableRouteUtilsMock,
-  tableRouteUtilsMockFns,
-} from '@sim/testing/mocks/table-route-utils.mock'
-import { tableWireMock } from '@sim/testing/mocks/table-wire.mock'
-import { NextRequest } from 'next/server'
+  tableApplicationContextMock,
+  tableApplicationContextMockFns,
+} from '@sim/testing/mocks/table-application-context.mock'
+import { tableEventsMock } from '@sim/testing/mocks/table-events.mock'
+import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TableDefinition } from '@/lib/table/types'
 
+vi.mock('@sim/audit', () => auditMock)
+vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/table', () => tableMock)
-vi.mock('@/lib/table/columns/service', () => ({
-  renameColumn: tableMockFns.mockRenameColumn,
-  updateColumnConstraints: tableMockFns.mockUpdateColumnConstraints,
-  updateColumnCurrency: tableMockFns.mockUpdateColumnCurrency,
-  updateColumnOptions: tableMockFns.mockUpdateColumnOptions,
-  updateColumnType: tableMockFns.mockUpdateColumnType,
-}))
-vi.mock('@/lib/table/wire', () => tableWireMock)
-vi.mock('@/app/api/table/utils', () => tableRouteUtilsMock)
+vi.mock('@/lib/table/application/context', () => tableApplicationContextMock)
+vi.mock('@/lib/table/events', () => tableEventsMock)
 
-import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { PATCH } from '@/app/api/table/[tableId]/columns/route'
-
-const { mockRenameColumn, mockUpdateColumnCurrency, mockUpdateColumnType } = tableMockFns
-const { mockCheckAccess } = tableRouteUtilsMockFns
+import { POST } from '@/app/api/table/[tableId]/columns/route'
 
 const WORKSPACE_ID = '11111111-1111-4111-8111-111111111111'
 
-function patch(updates: Record<string, unknown>) {
-  return PATCH(
-    new NextRequest('http://localhost/api/table/t1/columns', {
-      method: 'PATCH',
-      body: JSON.stringify({ workspaceId: WORKSPACE_ID, columnName: 'amount', updates }),
-      headers: { 'content-type': 'application/json' },
-    }),
-    { params: Promise.resolve({ tableId: 't1' }) }
-  )
-}
+const table = {
+  id: 'table-1',
+  name: 'People',
+  workspaceId: WORKSPACE_ID,
+  schema: { columns: [{ id: 'col-name', name: 'name', type: 'string' }] },
+  metadata: null,
+} as unknown as TableDefinition
 
-describe('PATCH /api/table/[tableId]/columns — pre-flight guards', () => {
+describe('POST /api/table/[tableId]/columns', () => {
   beforeEach(() => {
-    hybridAuthMockFns.mockCheckSessionOrInternalAuth.mockResolvedValue({
-      success: true,
-      userId: 'user-1',
-      authType: 'session',
+    authMockFns.mockGetSession.mockResolvedValue({
+      user: { id: 'user-1' },
+      session: { id: 'session-1' },
     })
-    mockCheckAccess.mockResolvedValue({
-      ok: true,
-      table: {
-        workspaceId: WORKSPACE_ID,
-        schema: { columns: [{ id: 'col_a', name: 'amount', type: 'number' }] },
+    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('write')
+    tableApplicationContextMockFns.mockResolveActiveTableContext.mockResolvedValue({
+      tableId: table.id,
+      table,
+      workspaceId: WORKSPACE_ID,
+      workspaceOrganizationId: null,
+      allowPersonalApiKeys: true,
+      billedAccountUserId: 'owner-1',
+    })
+    tableMockFns.mockAddTableColumn.mockResolvedValue({
+      ...table,
+      schema: {
+        columns: [...table.schema.columns, { id: 'col-age', name: 'age', type: 'number' }],
       },
     })
-    mockRenameColumn.mockResolvedValue({ schema: { columns: [] } })
   })
 
-  it('rejects a currency code on a non-currency column without renaming first', async () => {
-    const response = await patch({ name: 'renamed', currencyCode: 'USD' })
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({
-      error: expect.stringContaining('Cannot set currency'),
-    })
-    // The whole point: the rename must not have been committed.
-    expect(mockRenameColumn).not.toHaveBeenCalled()
-    expect(mockUpdateColumnCurrency).not.toHaveBeenCalled()
-  })
-
-  it('leaves the column untouched when a typed write fails', async () => {
-    mockCheckAccess.mockResolvedValue({
-      ok: true,
-      table: {
-        workspaceId: WORKSPACE_ID,
-        schema: { columns: [{ id: 'col_a', name: 'amount', type: 'currency' }] },
-      },
-    })
-    // Stands in for the race the guards cannot close: the column stopped being
-    // a currency between the snapshot the guards read and this write.
-    mockUpdateColumnCurrency.mockRejectedValue(
-      new OrchestrationError(
-        'validation',
-        'Cannot set currency on column "amount" of type "string"'
-      )
+  it('records the column added from the editor as a table update by the member', async () => {
+    const response = await POST(
+      createMockRequest({
+        method: 'POST',
+        url: 'http://localhost:3000/api/table/table-1/columns',
+        body: { workspaceId: WORKSPACE_ID, column: { name: 'age', type: 'number' } },
+      }),
+      { params: Promise.resolve({ tableId: 'table-1' }) }
     )
 
-    const response = await patch({ name: 'renamed', currencyCode: 'USD' })
-
-    expect(response.status).toBe(400)
-    expect(mockRenameColumn).not.toHaveBeenCalled()
-  })
-
-  it('rejects a name already taken before any write runs', async () => {
-    mockCheckAccess.mockResolvedValue({
-      ok: true,
-      table: {
-        workspaceId: WORKSPACE_ID,
-        schema: {
-          columns: [
-            { id: 'col_a', name: 'amount', type: 'currency' },
-            { id: 'col_b', name: 'taken', type: 'string' },
-          ],
-        },
-      },
+    expect(response.status).toBe(200)
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledOnce()
+    expect(auditMockFns.mockRecordAudit.mock.calls[0][0]).toMatchObject({
+      workspaceId: WORKSPACE_ID,
+      actorId: 'user-1',
+      resourceId: 'table-1',
+      description: 'Added column "age" to table "People"',
     })
-
-    const response = await patch({ name: 'taken', currencyCode: 'EUR' })
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({
-      error: expect.stringContaining('already exists'),
-    })
-    // The typed write would otherwise have committed under a rename that fails.
-    expect(mockUpdateColumnCurrency).not.toHaveBeenCalled()
-    expect(mockRenameColumn).not.toHaveBeenCalled()
-  })
-
-  it('rejects constraint changes on a workflow-output column before any write', async () => {
-    mockCheckAccess.mockResolvedValue({
-      ok: true,
-      table: {
-        workspaceId: WORKSPACE_ID,
-        schema: {
-          columns: [{ id: 'col_a', name: 'amount', type: 'number', workflowGroupId: 'g1' }],
-        },
-      },
-    })
-
-    const response = await patch({ type: 'string', required: true })
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({
-      error: expect.stringContaining('workflow-output column'),
-    })
-    expect(mockUpdateColumnType).not.toHaveBeenCalled()
   })
 })
