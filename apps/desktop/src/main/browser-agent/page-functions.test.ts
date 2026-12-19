@@ -804,21 +804,7 @@ describe('collectSnapshot', () => {
     expect(collectSnapshot()).toMatchObject({ truncated: true, omittedFromY: 2_400 })
   })
 
-  it('marks the elements that start below the viewport', () => {
-    document.body.innerHTML = '<button>Above the fold</button><button>Below the fold</button>'
-    for (const button of document.querySelectorAll('button')) visible(button)
-    placeAt(
-      document.querySelector('button:last-child') as HTMLButtonElement,
-      window.innerHeight + 10
-    )
-
-    const lines = outlineOf(collectSnapshot()).split('\n')
-
-    expect(lines.find((line) => line.includes('Above the fold'))).not.toContain('↓')
-    expect(lines.find((line) => line.includes('Below the fold'))).toMatch(/ ↓$/)
-  })
-
-  it('lists a dropdown by its label, its choice, and its first options', () => {
+  it('names a dropdown by its label and shows its choice, not its option text', () => {
     const options = Array.from({ length: 20 }, (_, index) => `<option>Region ${index}</option>`)
     document.body.innerHTML = `<label>Region <select>${options.join('')}</select></label>`
     const select = visible(document.querySelector('select') as HTMLSelectElement)
@@ -828,9 +814,7 @@ describe('collectSnapshot', () => {
       .split('\n')
       .find((candidate) => candidate.includes('combobox')) as string
 
-    expect(line).toMatch(/^- combobox "Region" \[ref=\d+\] selected="Region 3" options=\[/)
-    expect(line).toContain('"Region 14"] (+5 more)')
-    expect(line).not.toContain('Region 15')
+    expect(line).toMatch(/^- combobox "Region" \[ref=\d+\] selected="Region 3"$/)
   })
 
   it('labels file inputs and refuses to open a native chooser', () => {

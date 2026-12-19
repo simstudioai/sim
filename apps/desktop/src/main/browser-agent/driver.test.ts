@@ -188,19 +188,10 @@ describe('executeTool', () => {
     expect(prepare).not.toHaveBeenCalled()
   })
 
-  it('still waits for a replacement load after loadURL has resolved, then for the page to go quiet', async () => {
+  it('still waits for a replacement load after loadURL has resolved', async () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
     vi.mocked(contents.isLoading).mockReturnValue(true)
-    vi.mocked(contents.getURL).mockReturnValue('http://127.0.0.1/loading')
-    const quietReadings = [0, 200]
-    vi.mocked(contents.executeJavaScript).mockImplementation((expression: string) =>
-      Promise.resolve(
-        isPageCall(expression, 'readDomQuiet')
-          ? { quietMs: quietReadings.shift() ?? 200, loading: false }
-          : undefined
-      )
-    )
     vi.useFakeTimers()
     try {
       let settled = false
@@ -220,12 +211,11 @@ describe('executeTool', () => {
           onLoadComplete()
         }
       }
-      await vi.advanceTimersByTimeAsync(99)
+      await vi.advanceTimersByTimeAsync(399)
       expect(settled).toBe(false)
       await vi.advanceTimersByTimeAsync(1)
       expect(settled).toBe(true)
       await expect(navigation).resolves.toMatchObject({ ok: true })
-      expect(quietReadings).toEqual([])
     } finally {
       vi.useRealTimers()
     }
@@ -3351,13 +3341,11 @@ describe('credential protection', () => {
   })
 
   it.each([
-    // The click reads its effect once the page has been quiet since it, then the observation
-    // confirms the quiet once more.
-    ['still rendering', [0, 40, 90, 200], 5],
-    ['already quiet', [400], 4],
+    ['still rendering', [0, 40, 90, 200], 4],
+    ['already quiet', [400], 1],
     ['never settling', Array.from({ length: 200 }, () => 0), undefined],
   ] as const)(
-    'observes after an action only once a page %s has gone quiet, within the settle caps',
+    'observes after an action only once a page %s has gone quiet, within the settle cap',
     async (_label, quietReadings, expectedProbes) => {
       const contents = await openPage()
       const calls: string[] = []
@@ -3400,8 +3388,8 @@ describe('credential protection', () => {
         expect(probesBeforeSnapshot).toBeGreaterThan(0)
         if (expectedProbes !== undefined) expect(probesBeforeSnapshot).toBe(expectedProbes)
         else {
-          expect(snapshotAt - firstProbeAt).toBeGreaterThanOrEqual(2_900)
-          expect(snapshotAt - firstProbeAt).toBeLessThanOrEqual(3_000)
+          expect(snapshotAt - firstProbeAt).toBeGreaterThanOrEqual(1_900)
+          expect(snapshotAt - firstProbeAt).toBeLessThanOrEqual(2_000)
         }
       } finally {
         vi.useRealTimers()
@@ -3447,7 +3435,7 @@ describe('credential protection', () => {
       })
       await vi.advanceTimersByTimeAsync(5_000)
       expect(await settled).toMatchObject({ ok: true, result: { observation: { ok: true } } })
-      expect(calls.indexOf('snapshot')).toBe(4)
+      expect(calls.indexOf('snapshot')).toBe(3)
 
       calls.length = 0
       failing = -1

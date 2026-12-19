@@ -103,6 +103,7 @@ import { desktopFeatures } from '@/shared/platform-features'
 const logger = createLogger('BrowserAgentDriver')
 
 const NAVIGATION_TIMEOUT_MS = 25_000
+const NAVIGATION_SETTLE_MS = 400
 const TAKEOVER_POLL_MS = 1_500
 /**
  * Hard ceiling on any single tool execution (takeover excepted): whatever
@@ -1741,9 +1742,7 @@ async function navigationResult(
     contents = target
     await waitForLoadComplete(contents, NAVIGATION_TIMEOUT_MS)
   }
-  if (!contents.isDestroyed()) {
-    await waitForDomQuiet(contents, undefined, undefined, { maxMs: NAVIGATION_SETTLE_MAX_MS })
-  }
+  await sleep(NAVIGATION_SETTLE_MS)
   if (contents.isDestroyed()) throw new ToolError('The tab was closed during navigation.')
   const issue = session.pageIssueForContents(contents)
   if (issue?.kind === 'load-error') {
@@ -2108,10 +2107,6 @@ const SETTLE_PROBE_INTERVAL_MS = 250
 /** Structural quiet that counts as settled, and the most an observation waits for it. */
 const DOM_QUIET_MS = 150
 const DOM_SETTLE_MAX_MS = 2_000
-/** The most a loaded page gets to finish rendering before a navigation returns. */
-const NAVIGATION_SETTLE_MAX_MS = 1_500
-/** The most an action waits for the page to react before its effect is read. */
-const ACTION_SETTLE_MAX_MS = 1_000
 /** How often browser_wait_for rechecks its conditions. */
 const WAIT_FOR_POLL_MS = 100
 
@@ -2148,65 +2143,33 @@ async function execInPageWithSettleGrace<Args extends unknown[], Result>(
   }
 }
 
-interface DomQuietOptions {
-  /** The longest the wait may take. */
-  maxMs?: number
-  /** How long after the wait starts quiet first counts, so a reaction the page schedules (a hover-intent timer, a fetch) has time to begin. */
-  minMs?: number
-  /** Whether the document must also have finished loading; an action on a live page that never completes its load waits for quiet alone. */
-  awaitLoad?: boolean
-}
-
 /**
  * Lets a page finish rendering what an action started (a route change, a fetched list) before it
- * is observed, so the observation is not a half-rendered page. A page already quiet costs one probe;
- * one that cannot report its state, or is showing a native dialog, has nothing to settle.
+ * is observed, so the observation is not a half-rendered page. A page already quiet costs one probe.
  */
 async function waitForDomQuiet(
   target: PageExecutionTarget,
-  signal: AbortSignal | undefined,
-  executionDeadline?: number,
-  { maxMs = DOM_SETTLE_MAX_MS, minMs = 0, awaitLoad = true }: DomQuietOptions = {}
+  signal: AbortSignal,
+  executionDeadline?: number
 ) {
-  const startedAt = Date.now()
-  const until = Math.min(startedAt + maxMs, executionDeadline ?? Number.POSITIVE_INFINITY)
-  while (!signal?.aborted && Date.now() + 25 < until) {
+  const until = Math.min(
+    Date.now() + DOM_SETTLE_MAX_MS,
+    executionDeadline ?? Number.POSITIVE_INFINITY
+  )
+  while (!signal.aborted && Date.now() + 25 < until) {
     if (target.isDestroyed()) return
-    if ('getURL' in target && session.pageDialogForContents(target)) return
-    // Until a navigation's first response arrives, the old document still reads as quiet.
-    if ('isWaitingForResponse' in target && target.isWaitingForResponse()) {
-      await interruptibleSleep(50, signal)
-      continue
-    }
-    const probe = await execInPage(target, readDomQuiet, [], false, until).catch(() => null)
+    const probe = await execInPage(target, readDomQuiet, [], false, executionDeadline).catch(
+      () => null
+    )
     // A failed probe while the tab loads is a document swapping mid-navigation, so keep waiting;
     // one that fails on a loaded tab (a page that cannot be scripted) has nothing to settle.
     if (probe === null && (target.isDestroyed() || !('isLoading' in target && target.isLoading())))
       return
     const state = toRecord(probe)
-    if (probe !== null && typeof state.quietMs !== 'number') return
     const quietMs = typeof state.quietMs === 'number' ? state.quietMs : 0
-    const remainingMinMs = startedAt + minMs - Date.now()
-    const loaded = !awaitLoad || state.loading === false
-    if (quietMs >= DOM_QUIET_MS && loaded && remainingMinMs <= 0) return
-    await interruptibleSleep(
-      Math.min(100, Math.max(25, DOM_QUIET_MS - quietMs, remainingMinMs)),
-      signal
-    )
+    if (quietMs >= DOM_QUIET_MS && state.loading === false) return
+    await interruptibleSleep(Math.min(100, Math.max(25, DOM_QUIET_MS - quietMs)), signal)
   }
-}
-
-/** Lets an action's effect render before it is read, for at least the quiet window. */
-function settleAfterAction(
-  target: PageExecutionTarget,
-  signal: AbortSignal | undefined,
-  executionDeadline: number | undefined
-): Promise<void> {
-  return waitForDomQuiet(target, signal, executionDeadline, {
-    maxMs: ACTION_SETTLE_MAX_MS,
-    minMs: DOM_QUIET_MS,
-    awaitLoad: false,
-  })
 }
 
 function pointFromPrepared(prepared: Record<string, unknown>): { x: number; y: number } {
@@ -3059,7 +3022,7 @@ async function executeToolInner(
         ...(input.accept ? { accept: input.accept } : {}),
       }
       try {
-        await settleAfterAction(contents, signal, executionDeadline)
+        await sleep(150)
         const afterPage = await pageActionState(contents)
         return {
           ...result,
@@ -3687,7 +3650,7 @@ async function executeToolInner(
           }
         }
       }
-      await settleAfterAction(target, signal, executionDeadline)
+      await sleep(150)
       const afterElement = await activeElementState(target)
       const afterPage = await pageActionState(target, false, elementId)
       const afterTopPage = observeTopPage ? await pageActionState(contents) : afterPage
@@ -4511,7 +4474,7 @@ async function executeToolInner(
         }
         fallbackState = fallback
       }
-      await settleAfterAction(target, signal, executionDeadline)
+      await sleep(150)
       const state = await activeElementState(target)
       const afterPage = await pageActionState(target)
       const observation = pageEffect(beforePage, afterPage, beforeElement, state)
@@ -4810,7 +4773,7 @@ async function executeToolInner(
         assertCurrentExecution()
         assertActiveContents(contents, hoverNavigationEpoch)
         await cdp.movePointer(contents, path, { x, y }, signal)
-        await settleAfterAction(contents, signal, executionDeadline)
+        await sleep(150)
         const afterElement = await activeElementState(contents)
         const afterPage = await pageActionState(contents)
         const observation = pageEffect(beforePage, afterPage, beforeElement, afterElement)
@@ -4951,7 +4914,7 @@ async function executeToolInner(
       if (!isRecordLike(result) || result.hovered !== true) {
         throw new ToolError('The page did not confirm hover dispatch.')
       }
-      await settleAfterAction(target, signal, executionDeadline)
+      await sleep(150)
       const afterElement = await activeElementState(target)
       const afterPage = await pageActionState(target, false, elementId)
       const observation = pageEffect(beforePage, afterPage, beforeElement, afterElement)
@@ -5042,7 +5005,7 @@ async function executeToolInner(
           `Native click dispatch failed (${getErrorMessage(error)}). The action was not retried because a partial pointer press may already have reached the page. Take a fresh snapshot before continuing.`
         )
       }
-      await settleAfterAction(contents, signal, executionDeadline)
+      await sleep(150)
       const afterElement = await activeElementState(contents)
       const afterPage = await pageActionState(contents)
       const observation = pageEffect(beforePage, afterPage, beforeElement, afterElement)
@@ -5167,7 +5130,7 @@ async function executeToolInner(
           // Reported below through submitDispatched: false.
         }
       }
-      await settleAfterAction(target, signal, executionDeadline)
+      await sleep(150)
       const state = await activeElementState(target)
       const afterPage = await pageActionState(target)
       const observation = pageEffect(beforePage, afterPage, beforeElement, state)
@@ -5292,7 +5255,7 @@ async function executeToolInner(
           `Native drag dispatch failed (${getErrorMessage(error)}). The pointer may have been mid-drag; take a fresh snapshot to see the page's current state before retrying.`
         )
       }
-      await settleAfterAction(contents, signal, executionDeadline)
+      await sleep(200)
       const afterElement = await activeElementState(contents)
       const afterPage = await pageActionState(contents)
       const observation = pageEffect(beforePage, afterPage, beforeElement, afterElement)

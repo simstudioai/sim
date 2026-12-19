@@ -281,7 +281,6 @@ export function collectSnapshot(
   const lineCap = 600
   const nodeCap = 12_000
   const depthCap = 100
-  const selectOptionCap = 15
   // Surrogate-safe truncation: plain slice() cuts by UTF-16 code units and
   // can split an astral character (emoji, 𝐛𝐨𝐥𝐝 text), leaving a lone high
   // surrogate that is invalid JSON downstream (Postgres jsonb rejects it).
@@ -456,7 +455,6 @@ export function collectSnapshot(
     }
     return top
   }
-  const isBelowViewport = (el: Element): boolean => viewportTop(el) >= window.innerHeight
 
   let omittedFromY: number | undefined
   /** Notes that a cap left content out, and where on the page the first visible omission sits. */
@@ -748,28 +746,15 @@ export function collectSnapshot(
     return true
   }
 
-  /** A native dropdown's chosen option and its first options, by label. */
-  const dropdownChoices = (select: HTMLSelectElement): string[] => {
-    const label = (option: HTMLOptionElement): string =>
+  /** A native dropdown's chosen options, by label: its value alone can be an opaque code. */
+  const dropdownChoice = (select: HTMLSelectElement): string[] => {
+    const chosen = Array.from(select.selectedOptions, (option) =>
       quote(cut(option.label.replace(/\s+/g, ' ').trim(), 80))
-    const more = (count: number): string =>
-      count > selectOptionCap ? ` (+${count - selectOptionCap} more)` : ''
-    const options = Array.from(select.options)
-    const chosen = Array.from(select.selectedOptions)
-    const parts: string[] = []
-    if (chosen.length > 0) {
-      parts.push(
-        select.multiple
-          ? `selected=[${chosen.slice(0, selectOptionCap).map(label).join(',')}]${more(chosen.length)}`
-          : `selected=${label(chosen[0])}`
-      )
-    }
-    if (options.length > 0) {
-      parts.push(
-        `options=[${options.slice(0, selectOptionCap).map(label).join(',')}]${more(options.length)}`
-      )
-    }
-    return parts
+    )
+    if (chosen.length === 0) return []
+    if (!select.multiple) return [`selected=${chosen[0]}`]
+    const more = chosen.length > 15 ? ` (+${chosen.length - 15} more)` : ''
+    return [`selected=[${chosen.slice(0, 15).join(',')}]${more}`]
   }
 
   const emitInteractive = (el: Element, indent: string): void => {
@@ -822,7 +807,7 @@ export function collectSnapshot(
       const select = el as HTMLSelectElement
       if (select.required) parts.push('required')
       if (select.multiple) parts.push('multiple')
-      parts.push(...dropdownChoices(select))
+      parts.push(...dropdownChoice(select))
     }
     for (const attribute of ['aria-checked', 'aria-expanded', 'aria-pressed', 'aria-selected']) {
       const value = el.getAttribute(attribute)
@@ -831,7 +816,6 @@ export function collectSnapshot(
       }
     }
     if (isNew(el)) parts.push('new')
-    if (isBelowViewport(el)) parts.push('↓')
     const suffix = parts.length > 0 ? ` ${parts.join(' ')}` : ''
     const lineIndex = lines.length
     if (push(`${indent}- ${role} ${quote(name)} [ref=${id}]${suffix}`, el)) {
@@ -855,7 +839,7 @@ export function collectSnapshot(
     // The resolver recomputes nameFor, which differs from the shown text for aria-labelled or long leaves.
     const id = registerElement(el, roleFor(el), nameFor(el))
     textLineCount++
-    const marker = `${isNew(el) ? ' new' : ''}${isBelowViewport(el) ? ' ↓' : ''}`
+    const marker = isNew(el) ? ' new' : ''
     const lineIndex = lines.length
     if (push(`${indent}- text ${quote(text)} [ref=${id}]${marker}`, el)) {
       refLineIndexes[id] = lineIndex
