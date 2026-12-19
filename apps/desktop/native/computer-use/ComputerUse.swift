@@ -626,7 +626,7 @@ func performAXAction(_ element: AXUIElement, _ action: String, press: Bool = fal
         }
     } catch where refused {
         // The fallback click needs the app in front, so the activation step comes first.
-        throw ComputerError("unsupported_action", "The element refused this action although it advertises it. Use another of its actions, or call activate_app for this app and then click it (clickCount 2 opens most files and folders).")
+        throw ComputerError("unsupported_action", "The element refused this action although it advertises it. Use another of its actions, or click it: a click then sends pointer input, which needs the app in front (activateFirst: true). clickCount 2 opens most files and folders.")
     }
 }
 /// Some apps (Calendar on macOS 26) answer AXPress on a menu item by opening its menu with the item
@@ -812,10 +812,36 @@ func containingWindow(_ element: AXUIElement) -> AXUIElement? {
     }
     return nil
 }
+/// Whether an element's label names what a step asked for: exactly, or without a menu item's shortcut,
+/// or apart from case, accents and a caption's trailing colon.
+func labelMatches(_ text: String, _ label: String) -> Bool {
+    func title(_ text: String) -> String {
+        guard let space = text.lastIndex(of: " "), let mark = text[text.index(after: space)...].first, "⌃⌥⇧⌘".contains(mark) else { return text }
+        return String(text[..<space])
+    }
+    func folded(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ":$", with: "", options: .regularExpression)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+    if text == label || title(text) == label { return true }
+    let wanted = folded(label)
+    return folded(text) == wanted || folded(title(text)) == wanted
+}
 /// A custom action's raw name ("Name:Move Up\nTarget:0x0\nSelector:(null)") is listed and requested by its title.
 func actionName(_ raw: String) -> String {
     guard raw.hasPrefix("Name:") else { return raw }
     return String(raw.dropFirst(5).prefix { $0 != "\n" })
+}
+/// The element that holds the app's keyboard focus, for text sent without an elementId.
+func focusedElement(pid: pid_t) throws -> AXUIElement {
+    let root = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(root, 0.25)
+    guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else {
+        throw ComputerError("element_unavailable", "Nothing in this app holds keyboard focus; give the elementId of the field to type into.")
+    }
+    let element = unsafeBitCast(raw, to: AXUIElement.self)
+    try requireNonSecure(element)
+    return element
 }
 func axActions(_ element: AXUIElement) -> [String] {
     var names: CFArray?
@@ -1121,32 +1147,52 @@ final class Snapshot {
         windowFrames.compactMap { id, frame in windowElements[id].map { ($0, frame) } }
     }
     /// The id of the element a batch step names by label: the one enabled element with that label (a
-    /// menu item's without its shortcut), narrowed by role, preferring one on screen to an item of a closed menu.
+    /// menu item's without its shortcut), narrowed by role, preferring one on screen to an item of a closed
+    /// menu. A menu item the observation left out for space is looked up in the app's menus directly.
     func element(labelled label: String, role: String?) throws -> String {
-        func title(_ text: String) -> String {
-            guard let space = text.lastIndex(of: " "), let mark = text[text.index(after: space)...].first, "⌃⌥⇧⌘".contains(mark) else { return text }
-            return String(text[..<space])
-        }
-        let named = nodes.filter { node in
-            node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && node["label"] is String
-        }
-        var matches = named.filter { node in let text = node["label"] as! String; return text == label || title(text) == label }
-        if matches.isEmpty {
-            // Case, accents and a caption's trailing colon aside.
-            func folded(_ text: String) -> String {
-                text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ":$", with: "", options: .regularExpression)
-                    .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            }
-            let wanted = folded(label)
-            matches = named.filter { node in let text = node["label"] as! String; return folded(text) == wanted || folded(title(text)) == wanted }
+        let matches = nodes.filter { node in
+            node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && (node["label"] as? String).map { labelMatches($0, label) } == true
         }
         let onScreen = matches.filter { ($0["width"] as? Double ?? 0) > 0 && ($0["height"] as? Double ?? 0) > 0 }
         let candidates = onScreen.isEmpty ? matches : onScreen
         let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
+        if candidates.isEmpty, role == nil || role == kAXMenuItemRole {
+            let items = menuItems(labelled: label)
+            if items.count == 1 { return register(items[0]) }
+            if items.count > 1 { throw ComputerError("element_unavailable", "\(items.count) menu items are \(described); observe the app and use an elementId.") }
+        }
         guard !candidates.isEmpty else { throw ComputerError("element_unavailable", "No enabled element is \(described). Observe the app to see what is on screen.") }
         guard candidates.count == 1, let id = candidates[0]["elementId"] as? String else {
             throw ComputerError("element_unavailable", "\(candidates.count) elements are \(described); give a role, or observe the app and use an elementId.")
         }
+        return id
+    }
+    /// The app's enabled menu items with this label, searched through every menu, open or closed.
+    func menuItems(labelled label: String) -> [AXUIElement] {
+        let root = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(root, 0.25)
+        guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return [] }
+        var queue = [unsafeBitCast(raw, to: AXUIElement.self)], next = 0, found: [AXUIElement] = []
+        while next < queue.count && next < 3000 {
+            let element = queue[next]; next += 1
+            AXUIElementSetMessagingTimeout(element, 0.25)
+            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXEnabledAttribute])
+            if values[kAXRoleAttribute] as? String == kAXMenuItemRole, values[kAXEnabledAttribute] as? Bool != false,
+               let title = values[kAXTitleAttribute] as? String, !title.isEmpty,
+               labelMatches(title, label) || menuShortcut(element).map({ labelMatches(title + " " + $0, label) }) == true {
+                found.append(element)
+            }
+            queue.append(contentsOf: attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+        }
+        return found
+    }
+    /// An element found outside the observation gets this snapshot's id for it, so later reads keep it.
+    func register(_ element: AXUIElement) -> String {
+        let id: String
+        if let known = index.id(of: element) { id = known } else {
+            id = "e\(nextOrdinal)"; nextOrdinal += 1; index.insert(element, id: id)
+        }
+        elements[id] = element
         return id
     }
     func element(_ id: String?) throws -> AXUIElement {
@@ -1289,7 +1335,7 @@ let BATCH_ACTIONS: Set<String> = ["click", "type_text", "set_value", "press_key"
         } else if step.role != nil { throw ComputerError("invalid_arguments", "A step's role narrows its label; give the label too.") }
         let element = step.elementId ?? step.label
         switch action {
-        case "type_text": _ = try required(element, "elementId"); _ = try required(step.text, "text")
+        case "type_text": _ = try required(step.text, "text")
         case "set_value": _ = try required(element, "elementId"); _ = try required(step.value, "value")
         case "perform_action": _ = try required(element, "elementId"); _ = try required(step.accessibilityAction, "accessibilityAction")
         case "press_key": _ = try parseKey(required(step.key, "key"))
@@ -1342,7 +1388,7 @@ func mapPoint(frame: CGRect, x: Double, y: Double) throws -> CGPoint {
     return CGPoint(x: frame.minX + x, y: frame.minY + y)
 }
 func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, point: CGPoint, frame: CGRect) throws {
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw ComputerError("foreground_required", "Coordinate mouse input requires the target app in front. Call activate_app, then observe again.") }
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw ComputerError("foreground_required", "Coordinate mouse input requires the target app in front. Retry this action with the same snapshot and activateFirst: true, or call activate_app and observe again.") }
     guard try windowRect(windowID, pid: pid) == frame else { throw ComputerError("stale_window", "Window moved during input; observe it again.") }
     guard let hit = elementAtPoint(point) else { throw ComputerError("window_occluded", "Cannot confirm which window receives this point; observe again before retrying.") }
     var owner: pid_t = 0
@@ -1350,7 +1396,7 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
         // Naming the app on top tells the agent whether to bring its target forward or dismiss something.
         let app = owner > 0 ? NSRunningApplication(processIdentifier: owner) : nil
         let cover = app.map { " (" + [bounded($0.localizedName ?? "unknown app", 80), $0.bundleIdentifier.map { bounded($0, 120) }].compactMap { $0 }.joined(separator: ", ") + ")" } ?? ""
-        throw ComputerError("window_occluded", "The target point is covered by another app's window\(cover); bring the intended window forward and observe again.")
+        throw ComputerError("window_occluded", "The target point is covered by another app's window\(cover). To bring this app forward, retry this action with the same snapshot and activateFirst: true; otherwise dismiss what covers it and observe again.")
     }
     // The point must belong to the observed window (its sheets and popovers report it as their window),
     // to one of the app's dialogs or floating panels above it, or to an open menu, which has no window.
@@ -1640,7 +1686,7 @@ final class Driver {
             // Input that reached the app may have changed it, so only an untouched app keeps its references.
             if inputDispatched { snapshots.removeValue(forKey: bundle); throw error }
             // Only a malformed or unsupported request leaves the observation itself usable.
-            let requestError = ["invalid_arguments", "invalid_coordinates", "invalid_window", "unsupported_action", "unsupported_key", "element_unavailable", "secure_element"].contains(error.code)
+            let requestError = ["invalid_arguments", "invalid_coordinates", "invalid_window", "unsupported_action", "unsupported_key", "element_unavailable", "secure_element", "foreground_required", "window_occluded"].contains(error.code)
             throw ComputerError(error.code, error.message + (requestError ? " Nothing was sent to the app; this snapshot is still valid." : ""), dispatchState: "not_started")
         } catch {
             snapshots.removeValue(forKey: bundle); throw error
@@ -1651,6 +1697,8 @@ final class Driver {
         let pid = app.processIdentifier
         // Set when an action reads back its own effect, as choosing a pop-up option does.
         var verified = false
+        // input_sequence activates after its editor checks; pointer actions and batches do it before anything else.
+        if p.activateFirst == true, ["click", "scroll", "drag", "batch"].contains(request.method) { try await activate(app) }
         switch request.method {
         case "batch":
             let steps = try required(p.steps, "steps")
@@ -1686,6 +1734,8 @@ final class Driver {
                         // The batch's own snapshot stays current, so a first step that finds nothing leaves it usable.
                         snapshots[bundle] = snapshot
                         params.elementId = try target.element(labelled: label, role: step.role)
+                        // A menu item found past the observation took a new id; later observations must not reuse it.
+                        nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, target.nextOrdinal)
                         params.label = nil; params.role = nil
                     }
                     _ = try await act(Request(id: request.id, method: try required(step.action, "action"), params: params), app: app, bundle: bundle, snapshot: target)
@@ -1724,10 +1774,17 @@ final class Driver {
         case "click":
             let button = p.button ?? "left"; let count = p.clickCount ?? 1
             guard ["left", "right"].contains(button), (1...3).contains(count) else { throw ComputerError("invalid_arguments", "Invalid button or clickCount.") }
+            var pressed = false
             if p.elementId != nil && button == "left" && count == 1, let element = try? snapshot.element(p.elementId), axActions(element).contains(kAXPressAction) {
-                try performAXAction(element, kAXPressAction, press: true)
-                try await completeMenuPress(element, pid: pid)
-            } else {
+                do {
+                    try performAXAction(element, kAXPressAction, press: true)
+                    try await completeMenuPress(element, pid: pid)
+                    pressed = true
+                } catch let error as ComputerError where error.code == "unsupported_action" && !inputDispatched {
+                    // The element refused its advertised press before the app saw it: click it with the pointer instead.
+                }
+            }
+            if !pressed {
                 try await coordinateAction { dispatch in
                     let position = try point(p, app: app, snapshot: snapshot); let mouse: CGMouseButton = button == "right" ? .right : .left
                     // Coordinates are window-local to the requested (or selected) window. An element targets its
@@ -1742,7 +1799,8 @@ final class Driver {
                 }
             }
         case "type_text", "input_sequence":
-            let element = try snapshot.element(p.elementId)
+            // Without an elementId, text goes to whatever field holds keyboard focus, as a typing user's would.
+            let element = try p.elementId == nil ? focusedElement(pid: pid) : snapshot.element(p.elementId)
             let steps = request.method == "type_text" ? [Parameters(action: "type_text", text: try required(p.text, "text"))] : try required(p.steps, "steps")
             try validateInputSteps(steps)
             let root = AXUIElementCreateApplication(pid)

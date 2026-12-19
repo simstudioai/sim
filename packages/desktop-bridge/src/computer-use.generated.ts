@@ -37,11 +37,22 @@ const ObserveAfter = {
     ),
   includeScreenshot: IncludeScreenshot,
 };
+/** Pointer actions, batches and input sequences share one description: Anthropic flattens the union and anyOfs differing copies. */
+const ActivateFirst = {
+  activateFirst: z
+    .boolean()
+    .optional()
+    .describe(
+      "Bring this app to the foreground before acting. Defaults to false; leave omitted for background input, since an inactive app alone does not require activation. Set true when an error says the action needs the app in front or its target is covered, retrying with the same snapshot, or when the task requires foreground interaction. Never set it when the user requires background operation. Element, window and geometry checks still apply.",
+    ),
+};
 const InputSequenceStep = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("type_text"), text: z.string().max(32_000) }),
   z.strictObject({ action: z.literal("press_key"), key: z.string().min(1).max(128) }),
 ]);
 const ElementTarget = { bundleId: BundleId, snapshotId: SnapshotId, elementId: ElementId };
+/** Text input may leave out its element: it then goes to the field that holds keyboard focus in an observed window. */
+const TextTarget = { bundleId: BundleId, snapshotId: SnapshotId, elementId: ElementId.optional() };
 const PointTarget = {
   bundleId: BundleId,
   snapshotId: SnapshotId,
@@ -74,7 +85,12 @@ const ScrollOffsets = {
 
 const hasScrollDistance = (input: { deltaX?: number | undefined; deltaY?: number | undefined }) =>
   input.deltaX !== undefined || input.deltaY !== undefined;
-const TypedText = z.string().max(32_000).describe("Literal text to type into the observed editable element.");
+const TypedText = z
+  .string()
+  .max(32_000)
+  .describe(
+    "Literal text to type into the observed editable element, or without one into the field that holds keyboard focus.",
+  );
 const ReplacementValue = z
   .string()
   .max(32_000)
@@ -129,6 +145,7 @@ const BatchStep = z.union([
   }),
   z.strictObject({ action: z.literal("type_text"), elementId: ElementId, text: TypedText }),
   z.strictObject({ action: z.literal("type_text"), ...StepLabel, text: TypedText }),
+  z.strictObject({ action: z.literal("type_text"), text: TypedText }),
   z.strictObject({ action: z.literal("set_value"), elementId: ElementId, value: ReplacementValue }),
   z.strictObject({ action: z.literal("set_value"), ...StepLabel, value: ReplacementValue }),
   z.strictObject({
@@ -172,12 +189,24 @@ export const ComputerUseSchema = z.union([
     windowId: TargetWindowId,
     includeScreenshot: IncludeScreenshot,
   }),
-  z.strictObject({ action: z.literal("click"), ...ElementTarget, ...ObserveAfter, ...ClickOptions }),
-  z.strictObject({ action: z.literal("click"), ...PointTarget, ...ObserveAfter, ...ClickOptions }),
+  z.strictObject({
+    action: z.literal("click"),
+    ...ElementTarget,
+    ...ObserveAfter,
+    ...ActivateFirst,
+    ...ClickOptions,
+  }),
+  z.strictObject({
+    action: z.literal("click"),
+    ...PointTarget,
+    ...ObserveAfter,
+    ...ActivateFirst,
+    ...ClickOptions,
+  }),
   z.strictObject({
     action: z.literal("type_text"),
     ...ObserveAfter,
-    ...ElementTarget,
+    ...TextTarget,
     text: TypedText,
   }),
   z.strictObject({
@@ -190,15 +219,28 @@ export const ComputerUseSchema = z.union([
     key: KeyChord,
   }),
   z
-    .strictObject({ action: z.literal("scroll"), ...ElementTarget, ...ObserveAfter, ...ScrollOffsets })
+    .strictObject({
+      action: z.literal("scroll"),
+      ...ElementTarget,
+      ...ObserveAfter,
+      ...ActivateFirst,
+      ...ScrollOffsets,
+    })
     .refine(hasScrollDistance, "Scroll needs deltaX or deltaY."),
   z
-    .strictObject({ action: z.literal("scroll"), ...PointTarget, ...ObserveAfter, ...ScrollOffsets })
+    .strictObject({
+      action: z.literal("scroll"),
+      ...PointTarget,
+      ...ObserveAfter,
+      ...ActivateFirst,
+      ...ScrollOffsets,
+    })
     .refine(hasScrollDistance, "Scroll needs deltaX or deltaY."),
   z.strictObject({
     action: z.literal("drag"),
     ...PointTarget,
     ...ObserveAfter,
+    ...ActivateFirst,
     toX: Coordinate,
     toY: Coordinate,
   }),
@@ -210,14 +252,9 @@ export const ComputerUseSchema = z.union([
   }),
   z.strictObject({
     action: z.literal("input_sequence"),
-    ...ElementTarget,
+    ...TextTarget,
     ...ObserveAfter,
-    activateFirst: z
-      .boolean()
-      .optional()
-      .describe(
-        "Explicitly bring this app to the foreground before the sequence. Defaults to false; leave omitted for background input. An inactive app alone does not require activation. Do not set true when the user requires background operation. Editor, window, and geometry checks still apply.",
-      ),
+    ...ActivateFirst,
     steps: z
       .array(InputSequenceStep)
       .min(1)
@@ -243,6 +280,7 @@ export const ComputerUseSchema = z.union([
     bundleId: BundleId,
     snapshotId: SnapshotId,
     ...ObserveAfter,
+    ...ActivateFirst,
     steps: z
       .array(BatchStep)
       .min(2)
