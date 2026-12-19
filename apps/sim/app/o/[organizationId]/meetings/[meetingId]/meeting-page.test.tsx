@@ -51,7 +51,7 @@ vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-document', () => 
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary', () => ({
   MeetingSummary: () => null,
 }))
-vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal', () => ({
+vi.mock('@/app/o/[organizationId]/meetings/share-meeting-modal', () => ({
   ShareMeetingModal: () => null,
 }))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel', () => ({

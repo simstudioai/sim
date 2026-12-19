@@ -19,6 +19,7 @@ import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { MeetingsEmptyGraphic } from '@/app/o/[organizationId]/meetings/meetings-empty-graphic'
 import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
+import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
@@ -105,6 +106,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const contextMenu = useContextMenu()
   const [menuMeetingId, setMenuMeetingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<MeetingListItem | null>(null)
+  const [sharing, setSharing] = useState<MeetingListItem | null>(null)
 
   const pages = isRefused(meetings.error) ? undefined : meetings.data?.pages
   const meetingsById = useMemo(
@@ -116,6 +118,8 @@ export function Meetings({ organizationId }: MeetingsProps) {
   // reappearing at the old position.
   if (menuMeetingId && !menuMeeting) setMenuMeetingId(null)
   const menuPath = menuMeeting && organizationRoutes(organizationId).meeting(menuMeeting.id)
+  const canManageMenuMeeting =
+    menuMeeting !== undefined && view === 'mine' && !isRecording(menuMeeting.status)
   const rows: ResourceRow[] = useMemo(() => {
     const { meeting: meetingHref } = organizationRoutes(organizationId)
     return (pages ?? []).flatMap((page) =>
@@ -217,11 +221,16 @@ export function Meetings({ organizationId }: MeetingsProps) {
           onClose={contextMenu.closeMenu}
           onOpen={() => router.push(menuPath)}
           onCopyLink={() => void copyMeetingLink(organizationId, menuMeeting.id)}
-          onDelete={
-            view === 'mine' && !isRecording(menuMeeting.status)
-              ? () => setDeleting(menuMeeting)
-              : undefined
-          }
+          onShare={canManageMenuMeeting ? () => setSharing(menuMeeting) : undefined}
+          onDelete={canManageMenuMeeting ? () => setDeleting(menuMeeting) : undefined}
+        />
+      )}
+      {sharing && (
+        <ShareMeetingModal
+          organizationId={organizationId}
+          meeting={sharing}
+          open
+          onClose={() => setSharing(null)}
         />
       )}
       {deleting && (

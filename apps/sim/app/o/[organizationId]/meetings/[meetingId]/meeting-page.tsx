@@ -40,11 +40,11 @@ import {
   MEETING_TABS,
   meetingParsers,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
-import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
+import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { resumeAction } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
