@@ -5,6 +5,7 @@ import {
   AppRouterContext,
   type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime'
+import { PathParamsContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime'
 import { ThemeProvider, useTheme } from 'next-themes'
 import { createRoot } from 'react-dom/client'
 import { browserTabTitle } from '@/lib/browser-agent/tab-label'
@@ -14,6 +15,7 @@ import {
   sendBrowserPanelAction,
 } from '@/lib/browser-agent/transport'
 import { MOTHERSHIP_ADD_CONTEXT_EVENT } from '@/lib/mothership/events'
+import { SessionContext, type SessionHookResult } from '@/app/_shell/providers/session-provider'
 import {
   ChatPanelContent,
   ChatPanelLayout,
@@ -28,6 +30,7 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/prompt-editor'
 import { handleMothershipAddContextEvent } from '@/app/workspace/[workspaceId]/home/components/user-input/mothership-context-event'
 import { useMothershipResize } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-resize'
+import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
 
 /**
@@ -47,6 +50,13 @@ const router: AppRouterInstance = {
   push: () => undefined,
   replace: () => undefined,
   prefetch: () => undefined,
+}
+
+const session: SessionHookResult = {
+  data: null,
+  isPending: false,
+  error: null,
+  refetch: async () => undefined,
 }
 
 type FixtureGlobals = typeof globalThis & { setFixtureTheme?: (theme: 'light' | 'dark') => void }
@@ -161,10 +171,24 @@ const root = document.getElementById('root')
 if (!root) throw new Error('Missing fixture root')
 createRoot(root).render(
   <AppRouterContext.Provider value={router}>
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute='class' defaultTheme='light' enableSystem={false}>
-        <Fixture />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <PathParamsContext.Provider value={{ workspaceId: 'visual-review' }}>
+      <QueryClientProvider client={queryClient}>
+        <SessionContext.Provider value={session}>
+          <FeatureFlagsProvider
+            flags={{
+              dashboards: false,
+              'workflow-tests': false,
+              changelog: false,
+              'mothership-model-selector': false,
+              'mothership-plan-mode': false,
+            }}
+          >
+            <ThemeProvider attribute='class' defaultTheme='light' enableSystem={false}>
+              <Fixture />
+            </ThemeProvider>
+          </FeatureFlagsProvider>
+        </SessionContext.Provider>
+      </QueryClientProvider>
+    </PathParamsContext.Provider>
   </AppRouterContext.Provider>
 )

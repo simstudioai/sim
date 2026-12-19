@@ -21,7 +21,12 @@ import { serveSignedIn } from './session-fixture'
 const FIXTURE = fileURLToPath(
   new URL('../../sim/scripts/fixtures/browser-visual.tsx', import.meta.url)
 )
-/** Server-only modules the composer's resource menus import but never call in the browser. */
+/** Matches Next's browser Buffer polyfill, which application code relies on. */
+const BROWSER_BUFFER = fileURLToPath(new URL('./fixtures/browser-buffer.ts', import.meta.url))
+/**
+ * Server modules the composer's resource menus reach through shared query helpers but never call
+ * in the browser; Next leaves them out of the client bundle, esbuild has to be told.
+ */
 const EMPTY_MODULE = fileURLToPath(new URL('./fixtures/empty-module.cjs', import.meta.url))
 const SCOPE = 'browser-visual-review'
 const PRIMARY = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -111,7 +116,8 @@ interface VisualBrowser {
   act(action: BrowserPanelAction): Promise<void>
   openTab(url: string): Promise<void>
   /** Saves the window, with the native page where it shows, as `visual-<name>.png`. */
-  capture(name: string, crop?: Locator): Promise<void>
+  /** `crop` limits the capture to an element, or to its top `height` pixels. */
+  capture(name: string, crop?: { locator: Locator; height?: number }): Promise<void>
 }
 
 test('browser chrome visual review captures', async ({ desktop }) => {
@@ -120,7 +126,10 @@ test('browser chrome visual review captures', async ({ desktop }) => {
   const held = new Set<{ end(): void }>()
   const { js, css } = await bundleSimFixture(
     { file: FIXTURE },
-    { alias: { 'node:crypto': EMPTY_MODULE } }
+    {
+      inject: [BROWSER_BUFFER],
+      alias: { 'node:crypto': EMPTY_MODULE, '@sim/db/schema': EMPTY_MODULE },
+    }
   )
   const server = await serveSignedIn({
     page: SHELL_PAGE,
@@ -175,8 +184,12 @@ test('browser chrome visual review captures', async ({ desktop }) => {
       },
     })
     const shell = await app.firstWindow()
+    const pageErrors: string[] = []
+    shell.on('pageerror', (error) => pageErrors.push(error.message))
     await focusFirstWindow(app)
-    await expect(shell.locator('[data-ready]')).toBeAttached({ timeout: 30_000 })
+    await expect(shell.locator('[data-ready]'), pageErrors.join('\n')).toBeAttached({
+      timeout: 30_000,
+    })
 
     const browser = visualBrowser(app, shell, server.origin, server.site)
     await setUpTabs(browser, authorizer)
@@ -266,9 +279,13 @@ function visualBrowser(
         )
       }, frames)
       try {
-        const options = { path: test.info().outputPath(`visual-${name}.png`) }
-        if (crop) await crop.screenshot(options)
-        else await shell.screenshot(options)
+        const path = test.info().outputPath(`visual-${name}.png`)
+        const box = crop ? await crop.locator.boundingBox() : null
+        await shell.screenshot(
+          box
+            ? { path, clip: { ...box, height: Math.min(box.height, crop?.height ?? box.height) } }
+            : { path }
+        )
       } finally {
         await shell.evaluate(() => {
           for (const image of document.querySelectorAll('img[data-visual-review-frame]')) {
@@ -377,7 +394,7 @@ async function captureTheme(browser: VisualBrowser, theme: 'light' | 'dark'): Pr
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   await expect(shell.getByRole('button', { name: 'Reload page' })).toBeVisible()
   await browser.capture(`${theme}-chrome-idle`)
-  await browser.capture(`${theme}-tab-strip`, panel)
+  await browser.capture(`${theme}-tab-strip`, { locator: panel, height: 96 })
 
   await test.step('address field with inline completion, an open tab and a search', async () => {
     await address.click()
@@ -421,13 +438,15 @@ async function captureTheme(browser: VisualBrowser, theme: 'light' | 'dark'): Pr
     const composer = shell.locator('#composer')
     await expect(composer).toContainText('Quarterly planning notes')
     await browser.capture(`${theme}-ask-about-page`)
-    await browser.capture(`${theme}-composer-chip`, composer)
+    await browser.capture(`${theme}-composer-chip`, { locator: composer })
     await composer.locator('textarea').focus()
     await shell.keyboard.press(`${PRIMARY}+A`)
     await shell.keyboard.press('Backspace')
   })
 
-  await browser.capture(`${theme}-wait-card`, shell.getByRole('region', { name: 'Chat' }))
+  await browser.capture(`${theme}-wait-card`, {
+    locator: shell.getByRole('region', { name: 'Chat' }),
+  })
 
   await test.step('loading with Stop', async () => {
     await browser.act({ action: 'switch-tab', tabId: await browser.tabId(`${site}/slow`) })
