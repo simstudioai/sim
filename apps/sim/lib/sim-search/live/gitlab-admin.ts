@@ -21,6 +21,7 @@ import {
   readConnectorPermissionGrants,
   readConnectorPermissionMetadata,
 } from '@/lib/knowledge/connectors/permission-store'
+import { recordSearchProviderSignal } from '@/lib/knowledge/search/diagnostics'
 import { searchIntegrationAccessCondition } from '@/lib/knowledge/search/integration-policy'
 import { dateSortDirection, hasDateBounds } from '@/lib/sim-search/live/dates'
 import {
@@ -49,6 +50,7 @@ import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/sim-se
 import {
   ANY_TERM_BUDGET_MS,
   addPartialMatches,
+  allowsPartialMatches,
   rankPartialMatches,
 } from '@/lib/sim-search/live/term-fallback'
 import {
@@ -363,6 +365,64 @@ const GITLAB_DOCUMENT_PREFIXES = {
   wiki: 'wiki',
 } satisfies Record<GitLabSearchKind, string>
 
+/** What a search names each collection by when a source does not serve it. */
+const GITLAB_KIND_LABELS = {
+  code: 'code',
+  commits: 'commits',
+  issues: 'issues',
+  merge_requests: 'merge requests',
+  wiki: 'wiki pages',
+} satisfies Record<GitLabSearchKind, string>
+
+const isGitLabKind = (kind: string | undefined): kind is GitLabSearchKind =>
+  kind !== undefined && Object.hasOwn(GITLAB_KIND_LABELS, kind)
+
+/** The answer to a search naming a collection the source does not serve, rather than an empty page. */
+function kindNotServed(kind: string): NativePage {
+  recordSearchProviderSignal('gitlab.skipped_kind_not_served')
+  return {
+    documents: [],
+    outOfScope: true,
+    message: isGitLabKind(kind)
+      ? `This GitLab connection does not search ${GITLAB_KIND_LABELS[kind]}. Search another kind, or none.`
+      : 'This GitLab connection does not search that kind. Search another kind, or none.',
+  }
+}
+
+/**
+ * The answer to a search naming a project the source does not search. A project the viewer is not
+ * granted is answered the same, so the answer never tells them which projects exist.
+ */
+function projectNotSearched(): NativePage {
+  recordSearchProviderSignal('gitlab.skipped_project_not_covered')
+  return {
+    documents: [],
+    outOfScope: true,
+    message:
+      'No GitLab group or project searched here holds the project named, or it is not available to your account. Name the project by its ID or path, or search without a project.',
+  }
+}
+
+/**
+ * The path or ID a project filter names, without surrounding slashes or a trailing `.git`: from a
+ * project URL on the source's host, its path before any `/-/` part; otherwise the filter itself.
+ */
+function namedProjectPath(named: string, host: string): string {
+  const trimmed = named.trim()
+  let path = trimmed
+  try {
+    const url = new URL(trimmed)
+    // Parsed like the URL, so a default port written in the source's host still matches.
+    const sourceHost = new URL(`${url.protocol}//${host}`).host
+    if (
+      ['https:', 'http:'].includes(url.protocol) &&
+      url.host.toLowerCase() === sourceHost.toLowerCase()
+    )
+      path = url.pathname.split('/-/')[0] ?? ''
+  } catch {}
+  return path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '')
+}
+
 /**
  * The collections a source serves. Commits come with code, except where the source limits code to
  * a path or file types: a commit's message and diff span files outside that limit.
@@ -422,8 +482,21 @@ export async function createAdminGitLabSession(input: GitLabSessionInput) {
       'unavailable',
       'GitLab search requires a verified organization identity.'
     )
-  if (input.source.config.scope === 'group') return createGroupSession(input, own)
-  return createProjectSession(input, own)
+  const session =
+    input.source.config.scope === 'group'
+      ? await createGroupSession(input, own)
+      : await createProjectSession(input, own)
+  return {
+    ...session,
+    async search(search: NativeSearchInput): Promise<NativePage> {
+      const kind = search.native?.kind
+      recordSearchProviderSignal(isGitLabKind(kind) ? `gitlab.kind.${kind}` : 'gitlab.kind.default')
+      if (search.native?.project) recordSearchProviderSignal('gitlab.project_scoped')
+      const page = await session.search(search)
+      recordSearchProviderSignal('gitlab.rows_page', page.documents.length)
+      return page
+    },
+  }
 }
 
 async function createProjectSession(
@@ -614,11 +687,19 @@ async function createProjectSession(
         projectUrl: async (id) => (id === project ? projectUrl : undefined),
       })
     },
-    async search(search: NativeSearchInput) {
-      if (search.native?.project && ![project, projectPath].includes(search.native.project))
-        return { documents: [] }
+    async search(search: NativeSearchInput): Promise<NativePage> {
+      const named = search.native?.project
+      if (named !== undefined) {
+        const path = namedProjectPath(named, normalizeGitLabHost(config.host))
+        // GitLab project paths are case-insensitive.
+        if (path !== project && path.toLowerCase() !== projectPath.toLowerCase())
+          return projectNotSearched()
+        if (named !== project && named !== projectPath)
+          recordSearchProviderSignal('gitlab.project_normalized')
+      }
       const selected = defaultKinds(kinds, search)
-      if (!selected.length) return { documents: [] }
+      if (!selected.length)
+        return search.native?.kind ? kindNotServed(search.native.kind) : { documents: [] }
       const person = await gitLabPerson(client, own, search.involving)
       const request = (kind: GitLabSearchKind) =>
         searchGitLab(
@@ -1013,15 +1094,23 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     kind !== 'issues' ||
     !accessMetadata ||
     (accessMetadata.confidential === false && servesIssue(source.config, accessMetadata))
-  /** One group search of one collection, keeping only projects the viewer is granted. */
+  /**
+   * One group search of one collection, keeping only projects the viewer is granted. The rows it
+   * returns and keeps are counted under the search's own pass: the query as written, or any word.
+   */
   const searchCollection = async (
     client: NativeClient,
     query: NativeSearchInput,
     kind: GitLabSearchKind,
     gaps: PageGaps,
+    pass: 'all_terms' | 'any_term',
     person?: GitLabPerson
   ): Promise<NativePage> => {
     const result = await searchGitLab(client, query, { ...searchScope, person })
+    recordSearchProviderSignal(
+      pass === 'any_term' ? 'gitlab.any_term_rows_returned' : 'gitlab.rows_returned',
+      result.documents.length
+    )
     const byId = new Set(result.documents.map((document) => document.container))
     const candidates = [...byId].flatMap((id) => (id && projectsById.get(id)) || [])
     const permitted = await permittedProjects(candidates)
@@ -1109,6 +1198,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       }
     }
     result.documents = result.documents.filter((document) => placed.has(document))
+    if (pass === 'all_terms')
+      recordSearchProviderSignal('gitlab.rows_granted', result.documents.length)
     for (const document of result.documents) {
       const project = placed.get(document)
       if (!project) continue
@@ -1176,14 +1267,23 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       !query ||
       !answered.has('wiki') ||
       page.documents.length ||
-      (input.emptyRetryUntil ?? 0) - Date.now() < ANY_TERM_RESERVE_MS
+      !allowsPartialMatches(page, search)
     )
       return page
+    if (input.emptyRetryUntil === undefined) {
+      recordSearchProviderSignal('gitlab.any_term_not_allowed')
+      return page
+    }
+    if (input.emptyRetryUntil - Date.now() < ANY_TERM_RESERVE_MS) {
+      recordSearchProviderSignal('gitlab.any_term_skipped_no_time')
+      return page
+    }
     const relevant = holdsHalfTheTerms(search.query)
     let incomplete = false
     const found = await addPartialMatches(
       page,
       async (request) => {
+        recordSearchProviderSignal('gitlab.any_term_ran')
         const budget = request.signal ?? input.signal
         const signal = AbortSignal.any([budget, AbortSignal.timeout(ANY_TERM_SEARCH_MS)])
         const scoped = withRequestSignal(client, signal)
@@ -1195,7 +1295,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
                 scoped,
                 { ...request, native: { provider: 'gitlab', query, kind } },
                 kind,
-                termGaps
+                termGaps,
+                'any_term'
               ),
               signal
             )
@@ -1218,6 +1319,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       search,
       input.signal
     )
+    recordSearchProviderSignal('gitlab.any_term_matches', found.documents.length)
     return incomplete
       ? {
           ...found,
@@ -1316,7 +1418,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       try {
         let result: NativePage
         if (position.mode === 'group') {
-          result = await searchCollection(client, query, kind, gaps, person)
+          result = await searchCollection(client, query, kind, gaps, 'all_terms', person)
           answered.add(kind)
         } else {
           const permitted = await fallbackProjects()
@@ -1334,6 +1436,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
               project: String(project.id),
             },
           })
+          // A project's own search returns only the project it was opened for, once granted.
+          recordSearchProviderSignal('gitlab.rows_returned', result.documents.length)
+          recordSearchProviderSignal('gitlab.rows_granted', result.documents.length)
         }
         partial ||= Boolean(result.partial)
         cursor.capped ||= Boolean(result.hasMore && !result.nextCursor)
@@ -1343,7 +1448,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.cursor = undefined
         } else cursor.positions[index] = null
         searched = true
-        return result.documents.filter(maySee)
+        const visible = result.documents.filter(maySee)
+        recordSearchProviderSignal('gitlab.rows_visible', visible.length)
+        return visible
       } catch (error) {
         input.signal.throwIfAborted()
         if (
@@ -1404,6 +1511,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     if (stopped !== undefined && !documents.length) throw stopped
     // Refused collections had their project searches first; only then is a failure the page's answer.
     if (firstError !== undefined && !searched) throw firstError
+    if (gaps.groups.size) recordSearchProviderSignal('gitlab.groups_left_out', gaps.groups.size)
     const page: NativePage = {
       documents,
       partial:
@@ -1437,6 +1545,17 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       ]),
     }
     return withAnyTermMatches(page, search, answered, gaps)
+  }
+  /**
+   * The catalog's key for the project a search filter names: its ID or path as given, else the
+   * path its URL on the source's host names or its path in another case, when exactly one catalog
+   * path matches; otherwise the filter as given.
+   */
+  const catalogKey = (named: string) => {
+    if (projectsById.has(named) || projectsByPath.has(named)) return named
+    const path = namedProjectPath(named, host).toLowerCase()
+    const matches = [...projectsByPath.keys()].filter((key) => key.toLowerCase() === path)
+    return matches.length === 1 ? (matches[0] ?? named) : named
   }
   /** The sources that grant the project a reference names, in member order. */
   const referencedOwners = async (container?: string) => {
@@ -1482,11 +1601,19 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     },
     async search(search: NativeSearchInput): Promise<NativePage> {
       if (search.native?.project) {
-        const owners = await referencedOwners(search.native.project)
-        return owners.length ? (await openOwned(owners)).search(search) : { documents: [] }
+        const project = catalogKey(search.native.project)
+        const owners = await referencedOwners(project)
+        if (!owners.length) return projectNotSearched()
+        if (project !== search.native.project)
+          recordSearchProviderSignal('gitlab.project_normalized')
+        return (await openOwned(owners)).search({
+          ...search,
+          native: { ...search.native, project },
+        })
       }
       const kinds = defaultKinds(gitLabSourceKinds(source.config), search)
-      if (!kinds.length) return { documents: [] }
+      if (!kinds.length)
+        return search.native?.kind ? kindNotServed(search.native.kind) : { documents: [] }
       const raw = search.native?.cursor
       if (csv && (!raw || raw.startsWith('g1.'))) return searchGroup(search, kinds, raw)
       const projects = await fallbackProjects()

@@ -681,6 +681,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       status: LiveSearchAccountStatus
       /** Each result with the key that identifies its item across this call's queries. */
       results: { key: string; result: WorkspaceKnowledgeSearchResult }[]
+      /** Why the account searched nothing the query names, its page's out-of-scope message. */
+      outOfScope?: string
     }
     const searchQuery = async (
       account: LiveAccount,
@@ -843,11 +845,12 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         }))
       )
       const searched: SearchedQuery = {
+        ...(page.outOfScope && page.message ? { outOfScope: page.message } : {}),
         status: {
           ...status,
           status: degraded ? 'partial' : 'ok',
           message: joinMessages([
-            page.message,
+            page.outOfScope ? undefined : page.message,
             session.servicePartial
               ? 'Service account verification covered a bounded subset of the configured users. Narrow the source user list for complete coverage; external Drive users can only search files also visible to the source administrator.'
               : undefined,
@@ -1045,6 +1048,26 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       ).flat()
     } finally {
       pool.destroy()
+    }
+    /**
+     * A query that names no account reaches each of its provider's, and one that holds nothing it
+     * names says why only when every account the query reached says so, and only once, on the
+     * first: one that searched it, found something or not, already answered it.
+     */
+    const reached = new Map<string, SearchedQuery[]>()
+    for (const entry of searched) {
+      const key = JSON.stringify([entry.status.provider, entry.status.queryIndex ?? null])
+      reached.set(key, [...(reached.get(key) ?? []), entry])
+    }
+    for (const [first, ...rest] of reached.values()) {
+      if (!first || ![first, ...rest].every((entry) => entry.outOfScope)) continue
+      first.status = {
+        ...first.status,
+        message: joinMessages([
+          first.status.message,
+          ...[first, ...rest].map((entry) => entry.outOfScope),
+        ]),
+      }
     }
     /**
      * Reciprocal rank fusion: every result scores 1 / (RRF_K + rank) within its own query, so a
