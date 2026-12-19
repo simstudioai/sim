@@ -119,6 +119,35 @@ async function setLiveWebhookEnabled(isActive: boolean) {
   await db.update(webhook).set({ isActive }).where(eq(webhook.id, liveWebhookId))
 }
 
+/** Replaces the draft with generic webhook blocks of these ids, so each check states its own. */
+async function setDraftTriggers(blockIds: string[]) {
+  await db.delete(workflowBlocks).where(eq(workflowBlocks.workflowId, workflowId))
+  await db.insert(workflowBlocks).values(
+    blockIds.map((id) => ({
+      id,
+      workflowId,
+      type: 'generic_webhook',
+      name: `Webhook ${id}`,
+      positionX: '0',
+      positionY: '0',
+      subBlocks: openWebhookSubBlocks,
+    }))
+  )
+}
+
+/** A refusal leaves the running webhook exactly as it was: same state, still the live version's. */
+async function expectLiveWebhookUntouched(isActive = true) {
+  const [row] = await db
+    .select({
+      isActive: webhook.isActive,
+      deploymentVersionId: webhook.deploymentVersionId,
+      archivedAt: webhook.archivedAt,
+    })
+    .from(webhook)
+    .where(eq(webhook.id, liveWebhookId))
+  expect(row).toEqual({ isActive, deploymentVersionId: liveVersionId, archivedAt: null })
+}
+
 beforeAll(async () => {
   const now = new Date()
   await db.insert(user).values(
@@ -183,17 +212,6 @@ beforeAll(async () => {
     createdAt: now,
     updatedAt: now,
   })
-  await db.insert(workflowBlocks).values(
-    [liveHookId, addedHookId].map((id) => ({
-      id,
-      workflowId,
-      type: 'generic_webhook',
-      name: `Webhook ${id}`,
-      positionX: '0',
-      positionY: '0',
-      subBlocks: openWebhookSubBlocks,
-    }))
-  )
   await db.insert(workflowDeploymentVersion).values([
     {
       id: liveVersionId,
@@ -237,9 +255,11 @@ afterAll(async () => {
 check(
   'a deploy that adds a webhook trigger beside the live one is refused before anything is admitted',
   async () => {
+    await setDraftTriggers([liveHookId, addedHookId])
     await refusal(deploy)
     expect(await versions()).toHaveLength(2)
     expect(await operations()).toEqual([])
+    await expectLiveWebhookUntouched()
   }
 )
 
@@ -253,6 +273,7 @@ check(
           input: { workflowId, version: 2, transition, requestId: generateId() },
         })
       )
+      await expectLiveWebhookUntouched()
     }
     const rows = await versions()
     expect(rows.find((row) => row.id === liveVersionId)?.isActive).toBe(true)
@@ -262,16 +283,18 @@ check(
 )
 
 check('republishing a paused webhook trigger is refused, as resuming it is', async () => {
-  await db.delete(workflowBlocks).where(eq(workflowBlocks.id, addedHookId))
+  await setDraftTriggers([liveHookId])
   await setLiveWebhookEnabled(false)
   try {
     await refusal(deploy)
     expect(await operations()).toEqual([])
+    await expectLiveWebhookUntouched(false)
   } finally {
     await setLiveWebhookEnabled(true)
   }
 })
 
 check('republishing the generic webhook the live deployment already runs deploys', async () => {
+  await setDraftTriggers([liveHookId])
   await expect(deploy()).resolves.toMatchObject({ success: true })
 })
