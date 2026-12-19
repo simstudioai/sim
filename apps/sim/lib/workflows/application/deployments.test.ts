@@ -7,7 +7,13 @@ import {
 } from '@sim/testing/factories/principal.factory'
 import { createEmptyWorkflowLintReport } from '@sim/testing/factories/workflow-lint.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import {
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+  resetPermissionGroupScopeMock,
+} from '@sim/testing/mocks/permission-group-scope.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
+import { triggersMock, triggersMockFns } from '@sim/testing/mocks/triggers.mock'
 import { workflowAuthzMockFns } from '@sim/testing/mocks/workflow-authz.mock'
 import {
   workflowContextMock,
@@ -42,6 +48,10 @@ vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock
 
 vi.mock('@/lib/realtime/notify', () => realtimeNotifyMock)
 
+vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
+
+vi.mock('@/triggers', () => triggersMock)
+
 vi.mock('@/lib/mcp/queries', () => ({
   listLiveWorkflowMcpToolsForWorkflow: mocks.listMcpTools,
 }))
@@ -52,11 +62,14 @@ vi.mock('@/lib/workflows/editing/lint-report', () => ({
   buildWorkflowLintReport: mocks.buildWorkflowLintReport,
 }))
 
+import { PermissionGroupCapabilityError } from '@/lib/core/application'
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import {
   activateWorkflowVersion,
   deployWorkflow,
   undeployWorkflow,
 } from '@/lib/workflows/application/deployments'
+import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
 const mockAssertMutable = workflowAuthzMockFns.mockAssertWorkflowMutable
 const mockActivate = workflowsOrchestrationMockFns.mockPerformActivateVersion
@@ -142,6 +155,7 @@ describe('workflow deployment application use cases', () => {
       edges: [],
     })
     mocks.buildWorkflowLintReport.mockResolvedValue(cleanLint)
+    resetPermissionGroupScopeMock()
   })
 
   it.each(adminPrincipals)(
@@ -408,6 +422,210 @@ describe('workflow deployment application use cases', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+  })
+
+  /**
+   * A group that withholds webhook triggers was enforced only when a paused
+   * webhook was resumed; deploying or activating a graph with one registered
+   * it live. The orchestration mocks honour the admission contract: a refusal
+   * from the gate admits nothing, so the deploy fails before a version exists.
+   */
+  describe('webhook triggers withheld by the permission group', () => {
+    const WEBHOOK_TRIGGER = 'generic_webhook'
+    const REFUSAL =
+      "Creating a webhook trigger is not available under your organization's permission group"
+
+    function triggerBlock(overrides: Partial<BlockState> = {}): BlockState {
+      return {
+        id: 'hook',
+        type: 'generic_webhook',
+        name: 'Webhook',
+        position: { x: 0, y: 0 },
+        enabled: true,
+        triggerMode: true,
+        outputs: {},
+        subBlocks: {
+          selectedTriggerId: { id: 'selectedTriggerId', type: 'dropdown', value: WEBHOOK_TRIGGER },
+        },
+        ...overrides,
+      } as BlockState
+    }
+    const agentBlock = {
+      id: 'agent',
+      type: 'agent',
+      name: 'Agent',
+      position: { x: 0, y: 0 },
+      enabled: true,
+      outputs: {},
+      subBlocks: {},
+    } as BlockState
+
+    let publishedBlocks: Record<string, BlockState>
+
+    function withholdWebhookTriggers() {
+      permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+        disableWebhookTriggers: true,
+      })
+    }
+
+    beforeEach(() => {
+      triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === WEBHOOK_TRIGGER)
+      publishedBlocks = { hook: triggerBlock() }
+      mockDeploy.mockImplementation(
+        async (params: { admitDraft?: (draft: WorkflowState) => Promise<string | null> }) => {
+          const refusal = await params.admitDraft?.({
+            blocks: publishedBlocks,
+            edges: [],
+            loops: {},
+            parallels: {},
+          } as WorkflowState)
+          if (refusal) return { success: false, error: refusal, errorCode: 'conflict' }
+          return { success: true, version: 4, deploymentVersionId: 'version-4', warnings: [] }
+        }
+      )
+      mockActivate.mockImplementation(
+        async (params: {
+          admitVersion?: (version: { blocks: Record<string, BlockState> }) => Promise<string | null>
+        }) => {
+          const refusal = await params.admitVersion?.({ blocks: publishedBlocks })
+          if (refusal) return { success: false, error: refusal, errorCode: 'forbidden' }
+          return { success: true, warnings: [] }
+        }
+      )
+    })
+
+    it.each(adminPrincipals)(
+      'refuses a $principal.kind deploy of a graph with a webhook trigger',
+      async ({ principal, actorUserId }) => {
+        withholdWebhookTriggers()
+
+        const deploying = deployWorkflow.execute({
+          principal,
+          input: { workflowId: 'workflow-1', requestId: 'request-20' },
+        })
+
+        await expect(deploying).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
+        await expect(deploying).rejects.toMatchObject({
+          code: 'forbidden',
+          capability: 'triggers.webhook',
+          detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+          message: REFUSAL,
+        })
+        expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
+          actorUserId,
+          'workspace-1',
+          null
+        )
+        expect(
+          permissionGroupScopeMockFns.mockResolvePermissionGroupConfig
+        ).not.toHaveBeenCalledWith('billing-owner-1', expect.anything(), expect.anything())
+      }
+    )
+
+    it.each(['activate', 'rollback'] as const)(
+      'refuses to %s a version with a webhook trigger',
+      async (transition) => {
+        withholdWebhookTriggers()
+
+        await expect(
+          activateWorkflowVersion.execute({
+            principal: createSessionPrincipal({ userId: 'session-user' }),
+            input: {
+              workflowId: 'workflow-1',
+              ...(transition === 'activate' ? { version: 2 } : {}),
+              transition,
+              requestId: 'request-21',
+            },
+          })
+        ).rejects.toMatchObject({ capability: 'triggers.webhook', message: REFUSAL })
+      }
+    )
+
+    it('refuses even when the caller holds the draft fingerprint it reviewed', async () => {
+      withholdWebhookTriggers()
+
+      await expect(
+        deployWorkflow.execute({
+          principal: createSessionPrincipal({ userId: 'session-user' }),
+          input: {
+            workflowId: 'workflow-1',
+            requestId: 'request-22',
+            expectedDraftFingerprint: 'sf1:any',
+          },
+        })
+      ).rejects.toMatchObject({ capability: 'triggers.webhook' })
+    })
+
+    it('deploys and activates when the group grants webhook triggers', async () => {
+      permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      })
+      const principal = createSessionPrincipal({ userId: 'session-user' })
+
+      await expect(
+        deployWorkflow.execute({
+          principal,
+          input: { workflowId: 'workflow-1', requestId: 'request-23' },
+        })
+      ).resolves.toMatchObject({ success: true, version: 4 })
+      await expect(
+        activateWorkflowVersion.execute({
+          principal,
+          input: { workflowId: 'workflow-1', version: 2, transition: 'activate', requestId: 'r' },
+        })
+      ).resolves.toMatchObject({ success: true, version: 2 })
+    })
+
+    it.each([
+      ['no trigger block', () => ({ agent: agentBlock })],
+      [
+        'a disabled trigger block',
+        () => ({ hook: triggerBlock({ enabled: false }), agent: agentBlock }),
+      ],
+    ])('deploys and activates a graph with %s', async (_label, blocks) => {
+      withholdWebhookTriggers()
+      publishedBlocks = blocks()
+      const principal = createSessionPrincipal({ userId: 'session-user' })
+
+      await expect(
+        deployWorkflow.execute({
+          principal,
+          input: { workflowId: 'workflow-1', requestId: 'request-24' },
+        })
+      ).resolves.toMatchObject({ success: true })
+      await expect(
+        activateWorkflowVersion.execute({
+          principal,
+          input: { workflowId: 'workflow-1', version: 2, transition: 'activate', requestId: 'r' },
+        })
+      ).resolves.toMatchObject({ success: true })
+    })
+
+    it('does not judge a workflow-execution run by the group of whoever triggered it', async () => {
+      withholdWebhookTriggers()
+
+      await expect(
+        deployWorkflow.execute({
+          principal: {
+            kind: 'delegated',
+            serviceId: 'executor',
+            subjectUserId: 'user-1',
+            workspaceId: 'workspace-1',
+            delegationId: 'executor-1',
+            audience: 'sim:workflows',
+            issuedAt: new Date('2026-08-08T00:00:00Z'),
+            expiresAt: new Date('2999-08-08T00:00:00Z'),
+            delegationContext: {
+              kind: 'workflow_execution',
+              workflowId: 'origin-workflow',
+              executionId: 'execution-1',
+            },
+          },
+          input: { workflowId: 'workflow-1', requestId: 'request-25' },
+        })
+      ).resolves.toMatchObject({ success: true })
     })
   })
 })

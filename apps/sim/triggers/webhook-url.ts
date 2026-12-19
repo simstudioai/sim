@@ -55,6 +55,20 @@ export function resolveBlockTriggerId(block: BlockState): string | undefined {
 }
 
 /**
+ * Whether deploying `blocks` registers at least one webhook-table trigger: an enabled block that
+ * resolves to a trigger, inbound and polling alike. The same blocks the deploy's webhook
+ * registration iterates (`lib/webhooks/deploy`), so a gate on this answer covers every row that
+ * registration would write.
+ */
+export function blocksRegisterWebhookTrigger(blocks: Record<string, BlockState>): boolean {
+  return Object.values(blocks).some((block) => {
+    if (!block || block.enabled === false) return false
+    const triggerId = resolveBlockTriggerId(block)
+    return triggerId !== undefined && isTriggerValid(triggerId)
+  })
+}
+
+/**
  * The webhook provider a block's events arrive under, or null when it is not a trigger.
  *
  * This is the identity an inbound request is verified against: a path served by a `slack` webhook

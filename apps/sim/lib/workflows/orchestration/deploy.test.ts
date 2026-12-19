@@ -803,6 +803,43 @@ describe('performActivateVersion workspace event emission', () => {
     expect(mockEmitWorkflowDeployedEvent).not.toHaveBeenCalled()
   })
 
+  it('admits nothing when the version gate refuses it', async () => {
+    const admitVersion = vi.fn().mockResolvedValue('Refused by the version gate')
+
+    const result = await performActivateVersion({
+      workflowId: 'workflow-1',
+      version: 2,
+      userId: 'user-1',
+      admitVersion,
+    })
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Refused by the version gate',
+      errorCode: 'forbidden',
+    })
+    expect(admitVersion).toHaveBeenCalledWith({ blocks: {} })
+    expect(mockPrepareWorkflowVersionActivation).not.toHaveBeenCalled()
+    expect(mockEnqueueWorkflowDeploymentPreparation).not.toHaveBeenCalled()
+  })
+
+  it('does not consult the version gate for a version that is already live', async () => {
+    dbChainMockFns.limit
+      .mockResolvedValueOnce([{ id: 'dv-2', state: { blocks: {} }, isActive: true }])
+      .mockResolvedValueOnce([{ deployedAt: new Date() }])
+    const admitVersion = vi.fn().mockResolvedValue('Refused by the version gate')
+
+    const result = await performActivateVersion({
+      workflowId: 'workflow-1',
+      version: 2,
+      userId: 'user-1',
+      admitVersion,
+    })
+
+    expect(result.success).toBe(true)
+    expect(admitVersion).not.toHaveBeenCalled()
+  })
+
   it('does not emit when the version is already active (no-op activation)', async () => {
     /**
      * Per-chain overrides answer the two selects directly (version row, then

@@ -8,15 +8,17 @@ import {
   v1UndeployWorkflowContract,
 } from '@/lib/api/contracts/v1/workflows'
 import { parseOptionalJsonBody, parseRequest } from '@/lib/api/server'
-import { statusForOrchestrationError } from '@/lib/core/orchestration/types'
+import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { captureServerEvent } from '@/lib/posthog/server'
+import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
 import { performFullDeploy, performFullUndeploy } from '@/lib/workflows/orchestration'
 import { createApiResponse, getUserLimits } from '@/app/api/v1/logs/meta'
 import {
   checkRateLimit,
   createRateLimitResponse,
+  requireRateLimitPrincipal,
   v1ValidationErrorResponse,
 } from '@/app/api/v1/middleware'
 import { resolveV1DeploymentWorkflow } from '@/app/api/v1/workflows/utils'
@@ -60,13 +62,19 @@ export const POST = withRouteHandler(
 
       logger.info(`Deploying workflow ${id} via v1 API`, { userId })
 
-      const result = await performFullDeploy({
-        workflowId: id,
-        userId,
-        versionName: body.data.name,
-        versionDescription: body.data.description ?? undefined,
-        requestId,
-      })
+      const result = await withWebhookTriggerAdmission(
+        requireRateLimitPrincipal(rateLimit),
+        target,
+        (admit) =>
+          performFullDeploy({
+            workflowId: id,
+            userId,
+            versionName: body.data.name,
+            versionDescription: body.data.description ?? undefined,
+            requestId,
+            admitDraft: admit,
+          })
+      )
 
       if (!result.success) {
         return NextResponse.json(
@@ -98,6 +106,12 @@ export const POST = withRouteHandler(
     } catch (error: unknown) {
       if (error instanceof WorkflowLockedError) {
         return NextResponse.json({ error: error.message }, { status: error.status })
+      }
+      if (error instanceof OrchestrationError) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: statusForOrchestrationError(error.code) }
+        )
       }
       const message = getErrorMessage(error, 'Unknown error')
       logger.error('Workflow deploy error', { error: message })

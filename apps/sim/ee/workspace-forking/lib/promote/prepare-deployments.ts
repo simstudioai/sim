@@ -5,8 +5,11 @@ import type { DbOrTx } from '@/lib/db/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { isFolderPathEffectivelyLocked } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
+import { capabilityDeniedBy, capabilityRefusal } from '@/lib/permission-groups/capabilities'
+import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { prepareWorkflowSnapshotDeployment } from '@/lib/workflows/orchestration/deploy'
 import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
+import { blocksRegisterWebhookTrigger } from '@/triggers/webhook-url'
 
 export interface PrepareForkDeploymentsParams {
   childWorkspaceId: string
@@ -45,6 +48,25 @@ export async function prepareForkSyncDeployments(
       )
     )
   const byId = new Map(targets.map((target) => [target.id, target]))
+  /**
+   * permission-group-enforced: triggers.webhook — a sync deploys the copied graph
+   * in the destination exactly as a deploy there would, so a graph that registers
+   * a webhook trigger is refused for a promoter whose destination group withholds
+   * them, as `withDeployAdmission` refuses the deploy itself. The promoter is the
+   * acting person (forking admits no other subject), read on `tx` and only once a
+   * graph registers a trigger. Per workflow, like a locked target: the rest of
+   * the sync still deploys.
+   */
+  let webhookTriggersWithheld: Promise<boolean> | undefined
+  const withholdsWebhookTriggers = () => {
+    webhookTriggersWithheld ??= resolvePermissionGroupConfig(
+      params.userId,
+      params.targetWorkspaceId,
+      undefined,
+      tx
+    ).then((config) => capabilityDeniedBy('triggers.webhook', config))
+    return webhookTriggersWithheld
+  }
   for (const item of [...items].sort((a, b) =>
     compareStrings(a.targetWorkflowId, b.targetWorkflowId)
   )) {
@@ -66,6 +88,14 @@ export async function prepareForkSyncDeployments(
     if (!sourceVersion) throw new Error('A synced workflow is missing its admitted source version')
     const workflowState = await loadWorkflowDeploymentSnapshot(workflowId, tx)
     if (!workflowState) throw new Error('A synced workflow is missing its admitted graph')
+    if (blocksRegisterWebhookTrigger(workflowState.blocks) && (await withholdsWebhookTriggers())) {
+      results.set(workflowId, {
+        success: false,
+        error: capabilityRefusal('triggers.webhook'),
+        errorCode: 'forbidden',
+      })
+      continue
+    }
     const prepared = await prepareWorkflowSnapshotDeployment({
       params: { workflowId, userId: params.userId, requestId: params.requestId },
       actorId: params.userId,

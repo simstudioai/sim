@@ -7,15 +7,17 @@ import {
   v1RollbackWorkflowContract,
 } from '@/lib/api/contracts/v1/workflows'
 import { parseOptionalJsonBody, parseRequest } from '@/lib/api/server'
-import { statusForOrchestrationError } from '@/lib/core/orchestration/types'
+import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
 import { performActivateVersion } from '@/lib/workflows/orchestration'
 import { findPreviousDeploymentVersion } from '@/lib/workflows/persistence/utils'
 import { createApiResponse, getUserLimits } from '@/app/api/v1/logs/meta'
 import {
   checkRateLimit,
   createRateLimitResponse,
+  requireRateLimitPrincipal,
   v1ValidationErrorResponse,
 } from '@/app/api/v1/middleware'
 import { resolveV1DeploymentWorkflow } from '@/app/api/v1/workflows/utils'
@@ -77,12 +79,13 @@ export const POST = withRouteHandler(
 
       logger.info(`Rolling back workflow ${id} to version ${targetVersion} via v1 API`, { userId })
 
-      const result = await performActivateVersion({
-        workflowId: id,
-        version: targetVersion,
-        userId,
-        requestId,
-      })
+      const version = targetVersion
+      const result = await withWebhookTriggerAdmission(
+        requireRateLimitPrincipal(rateLimit),
+        target,
+        (admitVersion) =>
+          performActivateVersion({ workflowId: id, version, userId, requestId, admitVersion })
+      )
 
       if (!result.success) {
         return NextResponse.json(
@@ -112,6 +115,12 @@ export const POST = withRouteHandler(
     } catch (error: unknown) {
       if (error instanceof WorkflowLockedError) {
         return NextResponse.json({ error: error.message }, { status: error.status })
+      }
+      if (error instanceof OrchestrationError) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: statusForOrchestrationError(error.code) }
+        )
       }
       const message = getErrorMessage(error, 'Unknown error')
       logger.error('Workflow rollback error', { error: message })

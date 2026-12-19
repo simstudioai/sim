@@ -671,6 +671,12 @@ export interface PerformActivateVersionParams {
   actorId?: string
   actor?: PrincipalActor
   captureAnalytics?: false
+  /**
+   * Checks the blocks of the version this activation is about to make live, before anything is
+   * admitted: a refusal message refuses the activation (`forbidden`). Not consulted when the
+   * version is already active, since that makes nothing new live.
+   */
+  admitVersion?: (version: { blocks: Record<string, BlockState> }) => Promise<string | null>
 }
 
 export interface PerformActivateVersionResult {
@@ -780,6 +786,9 @@ export async function performActivateVersion(
   if (!blocks || typeof blocks !== 'object') {
     return { success: false, error: 'Invalid deployed state structure', errorCode: 'validation' }
   }
+
+  const refusal = await params.admitVersion?.({ blocks: blocks as Record<string, BlockState> })
+  if (refusal) return { success: false, error: refusal, errorCode: 'forbidden' }
 
   const scheduleValidation = validateWorkflowSchedules(blocks as Record<string, BlockState>)
   if (!scheduleValidation.isValid) {

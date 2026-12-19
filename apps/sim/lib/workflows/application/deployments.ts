@@ -10,6 +10,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { OrchestrationError, type OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { withinDeadline } from '@/lib/core/utils/deadline'
 import { listLiveWorkflowMcpToolsForWorkflow } from '@/lib/mcp/queries'
+import { capabilityRefusalError } from '@/lib/permission-groups/capabilities'
 import { notifyWorkflowReverted } from '@/lib/realtime/notify'
 import { listDeployedWebhookUrls } from '@/lib/webhooks/deployed-urls'
 import { requireWorkflowExecutionUserId } from '@/lib/workflows/application/authorization'
@@ -20,6 +21,7 @@ import { requireMutableWorkflow } from '@/lib/workflows/application/mutability'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { draftSourceFingerprint } from '@/lib/workflows/application/read-workflow-source'
+import { isWebhookTriggerWithheld } from '@/lib/workflows/application/triggers'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
@@ -35,7 +37,8 @@ import {
   loadWorkflowDeploymentVersionState,
   updateDeploymentVersionMetadata,
 } from '@/lib/workflows/persistence/utils'
-import type { WorkflowState } from '@/stores/workflows/workflow/types'
+import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
+import { blocksRegisterWebhookTrigger } from '@/triggers/webhook-url'
 
 const logger = createLogger('WorkflowDeployments')
 
@@ -165,35 +168,100 @@ export class WorkflowDraftChangedError extends OrchestrationError {
   }
 }
 
-/** The draft gate a publish takes: absent when the caller holds no expected fingerprint. */
+/** The draft gate a publish takes. */
 interface DraftAdmission {
-  admitDraft?: (draft: WorkflowState) => Promise<string | null>
+  admitDraft: (draft: WorkflowState) => Promise<string | null>
+}
+
+/** The workspace a publish goes live in, whose permission group governs the acting principal. */
+interface PublishWorkspace {
+  workspaceId: string
+  workspaceOrganizationId?: string | null
+}
+
+/** The blocks of a graph about to go live: a draft snapshot or a stored version. */
+interface PublishedGraph {
+  blocks: Record<string, BlockState>
 }
 
 /**
- * Runs a publish under a draft check: the snapshot it publishes must print with `expected`, the
- * fingerprint of the draft the caller reviewed or wrote. Every path that may publish a draft for a
- * caller holding such a fingerprint (a deploy, a chat write that redeploys) spreads the admission
- * into its publish. Returns the publish's result, and throws {@link WorkflowDraftChangedError}
- * when this check is what refused it. With no `expected`, the publish runs unchecked.
+ * permission-group-enforced: triggers.webhook — a deploy or version activation
+ * registers every trigger in the graph it publishes, which makes the workflow
+ * reachable exactly as enabling a paused webhook would, so it is refused on the
+ * same terms ({@link isWebhookTriggerWithheld}). Keyed to the graph rather than
+ * to what is live now, so republishing a graph whose webhook is already live is
+ * refused too: a member the group restricts cannot renew it.
  */
-export async function withExpectedDraft<R>(
+async function webhookTriggerRefusal(
+  principal: Principal,
+  workspace: PublishWorkspace,
+  graph: PublishedGraph
+): Promise<OrchestrationError | null> {
+  if (!blocksRegisterWebhookTrigger(graph.blocks)) return null
+  return (await isWebhookTriggerWithheld(principal, workspace))
+    ? capabilityRefusalError('triggers.webhook')
+    : null
+}
+
+/**
+ * Runs a publish under a gate the orchestration applies to the exact graph it
+ * is about to make live, so an edit landing between a check and the snapshot
+ * can never go live unchecked. The orchestration reports a refusal only as
+ * text, so the gate's own error is thrown once the publish returns.
+ */
+async function withGraphAdmission<G, R>(
+  gate: (graph: G) => Promise<OrchestrationError | null>,
+  publish: (admit: (graph: G) => Promise<string | null>) => Promise<R>
+): Promise<R> {
+  let refusal: OrchestrationError | null = null
+  const result = await publish(async (graph) => {
+    refusal = await gate(graph)
+    return refusal?.message ?? null
+  })
+  if (refusal) throw refusal
+  return result
+}
+
+/**
+ * Runs a publish under the webhook-trigger gate alone: for a surface that
+ * publishes a stored version, or a draft with no fingerprint to hold it to.
+ */
+export function withWebhookTriggerAdmission<R>(
+  principal: Principal,
+  workspace: PublishWorkspace,
+  publish: (admit: (graph: PublishedGraph) => Promise<string | null>) => Promise<R>
+): Promise<R> {
+  return withGraphAdmission(
+    (graph: PublishedGraph) => webhookTriggerRefusal(principal, workspace, graph),
+    publish
+  )
+}
+
+/**
+ * Runs a draft publish under its gates: the webhook-trigger capability, then,
+ * when the caller holds `expected`, the draft check: the snapshot it publishes
+ * must print with `expected`, the fingerprint of the draft the caller reviewed
+ * or wrote. Every path that publishes a draft for a principal (a deploy, a chat
+ * write that redeploys) spreads the admission into its publish. Returns the
+ * publish's result, and throws the refusal when a gate is what refused it:
+ * the capability refusal, or {@link WorkflowDraftChangedError}.
+ */
+export function withDeployAdmission<R>(
   principal: Principal,
   context: ActiveWorkflowApplicationContext,
   expected: string | undefined,
   publish: (admission: DraftAdmission) => Promise<R>
 ): Promise<R> {
-  if (expected === undefined) return publish({})
-  let refused = false
-  const result = await publish({
-    async admitDraft(draft) {
-      if ((await draftSourceFingerprint(principal, context, draft)) === expected) return null
-      refused = true
-      return new WorkflowDraftChangedError().message
+  return withGraphAdmission(
+    async (draft: WorkflowState) => {
+      const refusal = await webhookTriggerRefusal(principal, context, draft)
+      if (refusal || expected === undefined) return refusal
+      return (await draftSourceFingerprint(principal, context, draft)) === expected
+        ? null
+        : new WorkflowDraftChangedError()
     },
-  })
-  if (refused) throw new WorkflowDraftChangedError()
-  return result
+    (admitDraft) => publish({ admitDraft })
+  )
 }
 
 export const deployWorkflow = defineAuthorizedWorkflowUseCase({
@@ -204,7 +272,7 @@ export const deployWorkflow = defineAuthorizedWorkflowUseCase({
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
-    const result = await withExpectedDraft(
+    const result = await withDeployAdmission(
       principal,
       context,
       input.expectedDraftFingerprint,
@@ -312,24 +380,28 @@ export const activateWorkflowVersion = defineAuthorizedWorkflowUseCase({
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
-    const result = await performActivateVersion({
-      workflowId: context.workflowId,
-      version: targetVersion,
-      userId: attribution.attributedUserId,
-      actorId: attribution.attributedUserId,
-      actor: toPrincipalActor(principal),
-      ...(principal.kind === 'delegated' ? { captureAnalytics: false as const } : {}),
-      requestId: input.requestId,
-      idempotencyKey: input.idempotencyKey,
-      name: input.name,
-      description: input.description,
-    })
+    const version = targetVersion
+    const result = await withWebhookTriggerAdmission(principal, context, (admitVersion) =>
+      performActivateVersion({
+        workflowId: context.workflowId,
+        version,
+        userId: attribution.attributedUserId,
+        actorId: attribution.attributedUserId,
+        actor: toPrincipalActor(principal),
+        ...(principal.kind === 'delegated' ? { captureAnalytics: false as const } : {}),
+        requestId: input.requestId,
+        idempotencyKey: input.idempotencyKey,
+        name: input.name,
+        description: input.description,
+        admitVersion,
+      })
+    )
     if (!result.success) throwDeploymentFailure(result, 'Failed to activate workflow version')
     return {
       ...result,
       workflowId: context.workflowId,
       workspaceId: context.workspaceId,
-      version: targetVersion,
+      version,
     }
   },
 })
