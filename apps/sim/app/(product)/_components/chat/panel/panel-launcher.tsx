@@ -1,10 +1,10 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
-import { Icon, type IconName } from '@sim/emcn/icon'
+import type { IconName } from '@sim/emcn/icon'
 import { ScrollArea } from '@sim/emcn/scroll-area'
+import { SearchField } from '@sim/emcn/search-field'
 import { Section } from '@sim/emcn/section'
 import { workspacePath } from '@/lib/navigation/paths'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
@@ -23,7 +23,6 @@ const WORKSPACE_PAGES: readonly { page: WorkspacePage; title: string; icon: Icon
 
 type Level =
   | { kind: 'start' }
-  | { kind: 'workspaces' }
   | { kind: 'workspace'; id: string }
   /** A workspace page in the tab at `href`, after the addresses Back returns to. */
   | { kind: 'page'; id: string; href: string; history: readonly string[] }
@@ -49,7 +48,7 @@ interface PanelLauncherProps {
   /** The same Recents Home lists, under the bar. */
   recents?: ReactNode
   workspaces: readonly { id: string; name: string }[]
-  /** Opens a terminal, on desktop only; without it the launcher starts at the workspace list. */
+  /** Opens a terminal, on desktop only, from a row above the workspaces. */
   onTerminal?: () => void
   /**
    * A workspace page shown in the tab at `href`, beneath Back; `onNavigate` moves the tab to another
@@ -72,11 +71,10 @@ function Back({ onBack }: { onBack: () => void }) {
 }
 
 /**
- * A new tab (docs/platform-brief.md L547–559), laid out as the sidebar's sections are: Recents on
- * top, under the browser bar on desktop, then the only way to open the panel's modules, as activity
- * rows, all on the tab strip's edge. Desktop offers Terminal and Workspaces; the web goes straight to
- * the workspace list. A workspace lists its pages under a Back, and a chosen page fills the tab
- * beneath Back as it fills its workspace.
+ * A new tab (docs/platform-brief.md L541–559), a start page as Codex's is: one column in the
+ * chat's measure, a search over the workspaces first, then Recents, Terminal on desktop and the
+ * workspaces as rows. Typing narrows the page to the matching workspaces. A workspace lists its
+ * pages under a Back, and a chosen page fills the tab beneath Back as it fills its workspace.
  */
 export function PanelLauncher({
   recents,
@@ -86,7 +84,8 @@ export function PanelLauncher({
   onPageOpen,
 }: PanelLauncherProps) {
   const hrefFor = usePlatformHref()
-  const [level, setLevel] = useState<Level>(onTerminal ? { kind: 'start' } : { kind: 'workspaces' })
+  const [level, setLevel] = useState<Level>({ kind: 'start' })
+  const [query, setQuery] = useState('')
   const workspace = 'id' in level ? workspaces.find((item) => item.id === level.id) : undefined
   if (level.kind === 'page' && page) {
     const previous = level.history.at(-1)
@@ -108,80 +107,85 @@ export function PanelLauncher({
     )
   }
   function destinations(): ReactNode {
-    if (level.kind === 'start')
-      return (
-        <Section label='Open' size='default' empty='Nothing to open'>
-          <ActivityRow
-            leading={<Icon name='I107' />}
-            title='Terminal'
-            detail='Run commands in this session'
-            onOpen={() => onTerminal?.()}
-          />
-          <ActivityRow
-            leading={<Icon name='I025' />}
-            title='Workspaces'
-            detail='Open a workspace'
-            onOpen={() => setLevel({ kind: 'workspaces' })}
-          />
-        </Section>
-      )
-    if (level.kind === 'workspaces') {
-      const list = (
-        <Section label='Workspaces' size='default' empty='No workspaces'>
-          {workspaces.map((item) => (
-            <ActivityRow
-              key={item.id}
-              title={item.name}
-              onOpen={() => setLevel({ kind: 'workspace', id: item.id })}
-            />
-          ))}
-        </Section>
-      )
-      if (!onTerminal) return list
+    if (level.kind === 'workspace') {
+      const { id } = level
       return (
         <div className={styles.level}>
           <Back onBack={() => setLevel({ kind: 'start' })} />
-          {list}
+          <Section label={workspace?.name ?? 'Workspace'} size='default' empty='No pages'>
+            {WORKSPACE_PAGES.map(({ page: section, title, icon }) =>
+              page ? (
+                <Button
+                  key={section}
+                  width='full'
+                  iconLeft={icon}
+                  onClick={() => {
+                    setLevel({ kind: 'page', id, href: workspacePath(id, section), history: [] })
+                    onPageOpen?.()
+                  }}
+                >
+                  {title}
+                </Button>
+              ) : (
+                <Button
+                  key={section}
+                  width='full'
+                  iconLeft={icon}
+                  href={hrefFor(workspacePath(id, section))}
+                >
+                  {title}
+                </Button>
+              )
+            )}
+          </Section>
         </div>
       )
     }
-    if (level.kind !== 'workspace') return null
-    const { id } = level
+    const needle = query.trim().toLowerCase()
+    const matches = needle
+      ? workspaces.filter((item) => item.name.toLowerCase().includes(needle))
+      : workspaces
     return (
-      <div className={styles.level}>
-        <Back onBack={() => setLevel({ kind: 'workspaces' })} />
-        <Section label={workspace?.name ?? 'Workspace'} size='default' empty='No pages'>
-          {WORKSPACE_PAGES.map(({ page: section, title, icon }) =>
-            page ? (
-              <ActivityRow
-                key={section}
-                leading={<Icon name={icon} />}
-                title={title}
-                onOpen={() => {
-                  setLevel({ kind: 'page', id, href: workspacePath(id, section), history: [] })
-                  onPageOpen?.()
-                }}
-              />
-            ) : (
-              <ActivityRow
-                key={section}
-                leading={<Icon name={icon} />}
-                title={title}
-                href={hrefFor(workspacePath(id, section))}
-              />
-            )
+      <>
+        <SearchField
+          label='Search workspaces'
+          placeholder='Search workspaces…'
+          value={query}
+          onValueChange={setQuery}
+        />
+        <div className={styles.sections}>
+          {!needle && recents}
+          {!needle && onTerminal && (
+            <Section label='Open' size='default' empty=''>
+              <Button width='full' iconLeft='I107' onClick={onTerminal}>
+                Terminal
+              </Button>
+            </Section>
           )}
-        </Section>
-      </div>
+          <Section
+            label='Workspaces'
+            size='default'
+            empty={needle ? 'No matching workspaces' : 'No workspaces yet'}
+          >
+            {matches.map((item) => (
+              <Button
+                key={item.id}
+                width='full'
+                iconLeft='I025'
+                onClick={() => setLevel({ kind: 'workspace', id: item.id })}
+              >
+                {item.name}
+              </Button>
+            ))}
+          </Section>
+        </div>
+      </>
     )
   }
   return (
     <div className={styles.start}>
       <ScrollArea label='New tab'>
-        <div className={styles.startBody}>
-          {recents}
-          {destinations()}
-        </div>
+        <div className={styles.startBody}>{destinations()}</div>
       </ScrollArea>
     </div>
   )

@@ -742,7 +742,7 @@ test.describe('Chat (L493–560)', () => {
     const composer = await main(page)
       .getByRole('textbox', { name: 'Ask a follow-up…' })
       .evaluate((field) => {
-        let frame: HTMLElement | null = field
+        let frame: Element | null = field
         while (frame && getComputedStyle(frame).borderTopWidth === '0px')
           frame = frame.parentElement
         if (!frame) throw new Error('The composer draws its border')

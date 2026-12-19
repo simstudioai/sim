@@ -169,7 +169,7 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
     await expect(
       panel.getByRole('button', { name: 'New tab', exact: true, pressed: true })
     ).toBeFocused()
-    await panel.getByRole('button', { name: 'Terminal Run commands in this session' }).click()
+    await panel.getByRole('button', { name: 'Terminal', exact: true }).click()
     await expect(panel.getByRole('button', { name: 'Terminal', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true'

@@ -53,7 +53,8 @@
 .frame[data-expanded="true"] > .conversation {
   display: none;
 }
-/* A launcher fills its tab and scrolls, edge-faded, when its sections outgrow it. */
+/* A launcher fills its tab and scrolls, edge-faded, when its sections outgrow it; it measures
+ * the tab so its column can start a share of the way down. */
 .start {
   display: grid;
   flex: 1;
@@ -62,25 +63,30 @@
   min-inline-size: 0;
   container: panel-start / size;
 }
-/* A new tab is a start page, as a browser's or a chat app's is (L535, decision of 2026-12-18):
- * Recents and what the tab opens, a section gap apart, in one column at a field's measure centered
- * in the tab, padded as the sidebar's sections are so a narrow tab keeps the tab buttons' edge. */
+/* A start page as Codex's is (L541, decision of 2026-12-18): one column in the chat's measure, so a
+ * narrow tab's rows share the tab buttons' edge and a wide one centers them as the chat centers its
+ * thread. It starts a fifth of the way down the tab, whatever the column holds, so typing in the
+ * search never moves it; the search leads a block gap above the sections it narrows. */
 .startBody {
   display: grid;
   box-sizing: border-box;
   grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  gap: var(--gap-section);
-  inline-size: min(var(--width-xl), 100%);
-  min-block-size: 100cqb;
+  align-content: start;
+  gap: var(--gap-block);
+  inline-size: min(var(--size-reading), calc(100% - 2 * var(--padding-control)));
   margin-inline: auto;
-  padding: var(--padding-control);
+  padding-block: max(var(--padding-control), 20cqb) var(--gap-block);
 }
 /* Back sits a header's gap above the section it steps out of. */
 .level {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-icon);
+}
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-section);
 }
 .back {
   display: flex;
