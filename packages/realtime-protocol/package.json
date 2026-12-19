@@ -40,7 +40,7 @@
     }
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
+    "type-check": "bun check",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome check --write --unsafe .",

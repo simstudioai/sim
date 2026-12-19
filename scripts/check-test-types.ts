@@ -5,8 +5,8 @@
  * `apps/sim/tsconfig.json` excludes `*.test.ts(x)`, so `bun run type-check` never sees the ~3.4k
  * test files, and they carry thousands of type errors nobody is asked to fix today. Without a
  * gate, every new test can add more, and a test whose mocks no longer match the code they stand
- * in for type-checks as fine as one that does. This check runs the native compiler (the root
- * `tsc`, which `check:native-typecheck` pins to TypeScript 7) on `apps/sim/tsconfig.tests.json`,
+ * in for type-checks as fine as one that does. This check runs `bun check` (Bun's built-in port of
+ * the native TypeScript 7 compiler) on `apps/sim/tsconfig.tests.json`,
  * the app's config with the tests left in, counts errors per file and TS code, and compares the
  * counts with `scripts/check-test-types.baseline.json` (`{ file: { "TS2322": n } }`).
  *
@@ -20,12 +20,12 @@
  * messages print types (`Type '{ id: string; … }'`) that change when an unrelated source type or
  * the compiler's type printer does, so either would fail pull requests that added no error.
  *
- * It type-checks the whole app (about a minute on a 4 vCPU runner), so it is not one of the
+ * It type-checks the whole app with its tests in one pass, so it is not one of the
  * `check:audits`: CI runs it in its own `test-types` job (.github/workflows/checks.yml). Fixing a
  * finding never needs a local run: the failing step prints each new error.
  *
  * Flags:
- * - `--report <dir>` writes `diagnostics.txt` (the compiler's output), `status.json` (its exit
+ * - `--report <dir>` writes `diagnostics.txt` (the compiler's errors), `status.json` (its exit
  *   code and how many errors it printed, written only once those agree), and `counts.json` (the
  *   counts, in the baseline's shape) to `<dir>`. CI uploads it as the `test-types` artifact when
  *   the job fails.
@@ -46,7 +46,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
-import { localBin } from './local-bin'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_DIR = path.join(ROOT, 'apps/sim')
@@ -75,11 +74,12 @@ interface ParsedOutput {
 
 /** `file(line,col): error TS1234: message`; lazy so a route group's `(name)` stays in the path. */
 const LOCATED_ERROR = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/
-const SUMMARY = /^Found (\d+) errors?\b/
+/** `Found 2,601 errors in 780 files, …`: `bun check` groups digits and prints it to stderr. */
+const SUMMARY = /^Found ([\d,]+) errors?\b/
 const CODE = /^TS\d+$/
 
 /**
- * Parses `tsc --pretty false` output. Paths are resolved against `cwd` (where the compiler ran)
+ * Parses `bun check --no-pretty` (`tsc --pretty false`) output. Paths are resolved against `cwd` (where the compiler ran)
  * and made relative to `root`, so counts match however the compiler printed them. Continuation
  * lines of a multi-line message are indented and belong to the error above them.
  */
@@ -100,7 +100,7 @@ export function parseCompilerOutput(output: string, cwd: string, root: string): 
     }
     const summary = SUMMARY.exec(line)
     if (summary) {
-      reportedTotal = Number(summary[1])
+      reportedTotal = Number(summary[1].replaceAll(',', ''))
       continue
     }
     unplaced.push(line)
@@ -229,13 +229,13 @@ function fail(lines: string[]): never {
 function checkedCounts(parsed: ParsedOutput): Counts {
   if (parsed.unplaced.length) {
     fail([
-      `✗ ${parsed.unplaced.length} line(s) of tsc output are not a located error; fix them first:`,
+      `✗ ${parsed.unplaced.length} line(s) of compiler output are not a located error; fix them first:`,
       ...parsed.unplaced.slice(0, 40).map((line) => `  ${line}`),
     ])
   }
   const counts = countErrors(parsed.errors)
   if (parsed.reportedTotal !== null && parsed.reportedTotal !== total(counts)) {
-    fail([`✗ tsc reported ${parsed.reportedTotal} errors but ${total(counts)} were parsed`])
+    fail([`✗ bun check reported ${parsed.reportedTotal} errors but ${total(counts)} were parsed`])
   }
   return counts
 }
@@ -249,31 +249,41 @@ interface CompileStatus {
 /** Exit 0 means no errors and 1 or 2 means some; any other pairing is a failed or partial run. */
 function checkExitCode(exitCode: number, found: number): void {
   if ((exitCode === 0) !== (found === 0)) {
-    fail([`✗ tsc exited with ${exitCode} but ${found} errors were parsed`])
+    fail([`✗ bun check exited with ${exitCode} but ${found} errors were parsed`])
   }
 }
 
-/** Runs the compiler on the tests config and returns its parsed output. */
+/**
+ * Runs `bun check` on the tests config and returns its parsed output. `GITHUB_ACTIONS` is dropped
+ * because under it every error is printed a second time as an `::error` workflow command, which
+ * the parser cannot place. Errors go to stdout and the `Found N errors` summary to stderr, so only
+ * stdout is saved as `diagnostics.txt` and the summary is checked against it here.
+ */
 function compile(reportDir: string | null): { counts: Counts; errors: ParsedOutput['errors'] } {
-  const result = Bun.spawnSync([localBin('tsc'), '--noEmit', '--pretty', 'false', '-p', TSCONFIG], {
-    cwd: APP_DIR,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
+  const { GITHUB_ACTIONS, ...env } = process.env
+  const result = Bun.spawnSync(
+    [process.execPath, 'check', '--no-script', '--no-pretty', '--all', '-p', TSCONFIG],
+    { cwd: APP_DIR, env, stdout: 'pipe', stderr: 'pipe' }
+  )
   const stdout = result.stdout.toString()
   const stderr = result.stderr.toString()
-  if (reportDir) writeFileSync(path.join(reportDir, 'diagnostics.txt'), `${stdout}${stderr}`)
+  if (reportDir) writeFileSync(path.join(reportDir, 'diagnostics.txt'), stdout)
 
-  // 0: no errors; 1 and 2: errors reported. Anything else, or a signal, is a crash.
+  // 0: no errors; 1 (2 for tsc): errors reported. Anything else, or a signal, is a crash.
   if (result.signalCode || ![0, 1, 2].includes(result.exitCode)) {
     fail([
-      `✗ tsc exited with ${result.signalCode ? `signal ${result.signalCode}` : result.exitCode}:`,
+      `✗ bun check exited with ${result.signalCode ? `signal ${result.signalCode}` : result.exitCode}:`,
       stderr.trim() || stdout.trim().split('\n').slice(-40).join('\n'),
     ])
   }
   const parsed = parseCompilerOutput(stdout, APP_DIR, ROOT)
   const counts = checkedCounts(parsed)
   checkExitCode(result.exitCode, total(counts))
+  const summary = stderr.split(/\r?\n/).find((line) => SUMMARY.test(line))
+  const summaryMatch = summary ? SUMMARY.exec(summary) : null
+  if (summaryMatch && Number(summaryMatch[1].replaceAll(',', '')) !== total(counts)) {
+    fail([`✗ bun check reported ${summaryMatch[1]} errors but ${total(counts)} were parsed`])
+  }
   if (reportDir) {
     const status: CompileStatus = { exitCode: result.exitCode, errorCount: total(counts) }
     writeFileSync(path.join(reportDir, 'status.json'), `${JSON.stringify(status, null, 2)}\n`)

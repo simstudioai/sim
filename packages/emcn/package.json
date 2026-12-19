@@ -33,7 +33,7 @@
     "./components/code/code.css": "./src/components/code/code.css"
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
+    "type-check": "bun check",
     "test": "vitest run",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",

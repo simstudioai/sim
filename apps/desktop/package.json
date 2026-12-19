@@ -23,7 +23,7 @@
     "package:share": "bun run scripts/package-share.ts",
     "install:local": "bun run scripts/install-local.ts",
     "capture-test": "bun run scripts/capture-test/run.ts",
-    "type-check": "tsc --noEmit",
+    "type-check": "bun check",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",
     "format": "biome format --write .",

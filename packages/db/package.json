@@ -87,7 +87,7 @@
     "db:purge-search-projection": "bun --no-env-file ./scripts/purge-search-projection.ts",
     "db:studio": "bunx drizzle-kit studio --config=./drizzle.config.ts",
     "test": "vitest run",
-    "type-check": "tsc --noEmit",
+    "type-check": "bun check",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",
     "format": "biome format --write .",

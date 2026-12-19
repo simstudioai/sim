@@ -1027,9 +1027,9 @@ jobs:
         run: bash .github/actions/docs-content-cache/prune.sh content
 
   # Type errors in apps/sim's unit tests, ratcheted per file and TS code against a committed
-  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files:
-  # lint's uncached apps/sim type-check alone takes ~35 s on this runner, so it gets its own job
-  # beside lint rather than a place in check:audits, which also runs on laptops. Gated like `test`.
+  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files
+  # in one `bun check`, so it gets its own job beside lint rather than a place in check:audits,
+  # which also runs on laptops. Gated like `test`.
   # On failure the compiler output and its exit status are uploaded, so a fix can shrink the
   # existing baseline from them (`--diagnostics <file> --update`) without a local compile; nothing
   # ever raises the baseline.
@@ -1037,9 +1037,9 @@ jobs:
     name: test-types
     needs: changes
     if: needs.changes.outputs.test_app == 'true'
-    # For its memory: compiling every test file at once outgrew the 4 vCPU runner's.
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 8 # p95 4.0 min, slowest 5.2
+    # `bun check` peaks near 4 GB on the app with its tests (tsc needed 13+ GB and an 8 vCPU runner).
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 8
 
     steps:
       - *checkout-mirror

@@ -122,6 +122,11 @@ interface CodeEditorSelection {
   endLine: number
 }
 
+/** `CodeView` hands `onAttach` any editor kind; this view only ever mounts file editors. */
+function isFileEditor(editor: Editor<EditorType>): editor is Editor<'file'> {
+  return editor.type === 'file'
+}
+
 export interface CodeEditorHandle {
   getText(): string
   /** The first selection, or null when nothing is selected. */
@@ -286,14 +291,15 @@ export function CodeEditor({
   )
 
   /* Creation-time options: Pierre reads them once, when it builds the editor. */
-  const [editorOptions] = useState<Omit<EditorOptions<'file', undefined, undefined>, 'onChange'>>(
-    () => ({
-      onAttach: (editor) => {
-        editorRef.current = editor
-        if (autoFocus) editor.focus({ preventScroll: true })
-      },
-    })
-  )
+  const [editorOptions] = useState<
+    Omit<EditorOptions<EditorType, undefined, undefined>, 'onChange'>
+  >(() => ({
+    onAttach: (editor) => {
+      if (!isFileEditor(editor)) return
+      editorRef.current = editor
+      if (autoFocus) editor.focus({ preventScroll: true })
+    },
+  }))
 
   useImperativeHandle(
     ref,

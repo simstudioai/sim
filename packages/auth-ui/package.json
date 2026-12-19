@@ -11,7 +11,7 @@
     "./styles.module.css": "./src/styles.module.css"
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
+    "type-check": "bun check",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",
     "format": "biome format --write .",
