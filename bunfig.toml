@@ -109,6 +109,8 @@ files = ["*.jsonc"]
 options = { trailingComma = "none" }
 
 [lint]
+# oxlint semantics and report format; without an oxlint dependency bun lint would use ESLint's.
+flavor = "oxlint"
 # Built-in rule sets the rules below need (Biome turns on its React/Next/test rules per workspace).
 plugins = ["react", "react-hooks", "jsx-a11y", "nextjs", "vitest", "jest"]
 # Every built-in default is off: each rule below stands in for a rule the repo enforced under
