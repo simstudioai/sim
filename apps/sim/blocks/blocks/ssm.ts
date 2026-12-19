@@ -696,6 +696,7 @@ export const SSMBlock: BlockConfig = {
         { label: 'YAML', id: 'YAML' },
         { label: 'Text', id: 'TEXT' },
       ],
+      fillWhenShown: 'JSON',
       condition: { field: 'operation', value: 'get_document' },
       required: false,
     },

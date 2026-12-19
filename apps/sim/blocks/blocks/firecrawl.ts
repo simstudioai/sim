@@ -486,6 +486,7 @@ Example 2 - Product Data:
         { id: 'basic', label: 'Basic' },
         { id: 'auto', label: 'Auto' },
       ],
+      fillWhenShown: 'basic',
       mode: 'advanced',
       condition: {
         field: 'operation',

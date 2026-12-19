@@ -165,6 +165,7 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       condition: { field: 'operation', value: 'create' },
       dependsOn: ['operation'],
       options: noChangeOptionsUnless(['create'], TASK_STATUS_OPTIONS),
+      fillWhenShown: 'needsAction',
     },
 
     {
@@ -252,6 +253,7 @@ Return ONLY the timestamp - no explanations, no extra text.`,
         { label: 'Yes', id: 'true' },
         { label: 'No', id: 'false' },
       ],
+      fillWhenShown: 'true',
     },
     {
       id: 'showHidden',

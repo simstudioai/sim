@@ -14,6 +14,7 @@ import {
   expandBlockCatalog,
   stableStringify,
 } from '@sim/workflow-code'
+import { mintsFreshValue } from '@sim/workflow-code/catalog/defaults'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/blocks/registry')
@@ -26,6 +27,7 @@ import {
   projectBlockCatalog,
   withNotAddableBlocks,
 } from '@/lib/workflows/code/catalog/build'
+import { probeThunk } from '@/lib/workflows/code/catalog/probe'
 import { registryTrigger } from '@/lib/workflows/code/catalog/registry-sources'
 import { operationOptions } from '@/lib/workflows/code/catalog/sdk-names'
 import { getBlockRegistry } from '@/blocks/registry'
@@ -320,6 +322,21 @@ describe('block catalog projection over the whole registry', () => {
 
   it('passes through the v2 response schema unchanged, so no projected field is stripped', () => {
     expect(v2SourceCatalogSchema.parse(catalog)).toEqual(catalog)
+  })
+
+  it('projects a default scoped to some operations as none, so a source that omits it clears it', () => {
+    const minted: string[] = []
+    for (const config of registryBlocks) {
+      const block = view.blocks[config.type]
+      for (const subBlock of config.subBlocks) {
+        if (typeof subBlock.value !== 'function' || subBlock.valueScope === 'viewer') continue
+        const probe = probeThunk(subBlock.value)
+        if (!probe.ok || !probe.reads.has('operation') || probe.result !== undefined) continue
+        const declared = block?.subBlocks.find((candidate) => candidate.id === subBlock.id)
+        if (declared && mintsFreshValue(declared)) minted.push(`${config.type}.${subBlock.id}`)
+      }
+    }
+    expect(minted).toEqual([])
   })
 
   it('keeps the core shard under its gzip budget', () => {

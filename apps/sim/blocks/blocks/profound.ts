@@ -352,6 +352,7 @@ export const ProfoundBlock: BlockConfig = {
         { label: 'Month', id: 'month' },
         { label: 'Year', id: 'year' },
       ],
+      fillWhenShown: 'day',
       condition: { field: 'operation', value: [...METRICS_REPORT_OPS] },
       mode: 'advanced',
     },

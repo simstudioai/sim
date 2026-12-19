@@ -454,12 +454,21 @@ export interface SubBlockConfig {
   tooltip?: string // Tooltip text displayed via info icon next to the title
   modalId?: string // Registry key when type is 'modal'; see sub-block/components/modal-registry.ts
   /**
-   * Default value. Returning `undefined` (for example when the default depends on an operation
-   * the caller did not pass) defers to the field's own default, such as a dropdown's first option.
-   * The value is stored as returned, so it has the type the field stores: a boolean for a
-   * `switch`, a number for a `slider`, text otherwise.
+   * Default value, evaluated against the block's values. Every surface applies it
+   * (`resolveDeclaredDefault`), the serializer included for a field stored as `null`. Returning
+   * `undefined` leaves the field unset. Scope a default that create and update operations share with
+   * `defaultFor`, so an update does not overwrite the provider's value. The value is stored as
+   * returned, so it has the type the field stores: a boolean for a `switch`, a number for a
+   * `slider`, text otherwise.
    */
   value?: (params: Record<string, any>) => string | number | boolean | undefined
+  /**
+   * The option the editor fills into an empty optional dropdown when it shows the field, ahead of
+   * a static `defaultValue` (which is what creation stores). Only the editor applies it; creation,
+   * the API builder and the serializer never do, so a block nobody opened keeps running as saved.
+   * For existing fields only; a new field declares `value`, which every surface applies.
+   */
+  fillWhenShown?: string | ((values: Record<string, unknown>) => string | undefined)
   /**
    * Where `value()` may run. `'viewer'` marks a default read from the viewer's own environment
    * (the schedule timezone is the person's browser zone): only the editor evaluates it. Server-side

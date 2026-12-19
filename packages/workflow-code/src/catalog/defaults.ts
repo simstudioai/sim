@@ -6,9 +6,9 @@
  *
  * Creation seeds each subBlock id once, from its first declaration: a visible, editable field
  * gets its `value()` thunk's result for a block with no values (`valueDefault.constant`, or a
- * computed thunk's `initial`); a hidden field gets its `defaultValue`; a read-only field gets
- * nothing. A thunk that mints a fresh value per call (a webhook token) has no static default;
- * a block created from source keeps the value `initBlock` minted (`mintsFreshValue`). Every
+ * computed thunk's `initial`), or else, for a dropdown or switch, its `defaultValue`; a hidden
+ * field gets its `defaultValue`; a read-only field gets nothing. A thunk that mints a fresh value
+ * per call (a webhook token) has no static default; a block created from source keeps the value `initBlock` minted (`mintsFreshValue`). Every
  * registry default is a string, number or boolean; anything else is not treated as a default, so
  * it always prints.
  *
@@ -31,13 +31,23 @@ function scalar(value: Json | undefined): EditorDefault | undefined {
     : undefined
 }
 
+/**
+ * Whether creation seeds a field's `defaultValue`: a hidden field's, or a dropdown's or switch's.
+ * Any other visible field's `defaultValue` is display only. Shared with `apps/sim`'s
+ * `resolveDeclaredDefault`, so the catalog and block creation agree.
+ */
+export function seedsDefaultValue(subBlock: { type: string; hidden?: boolean }): boolean {
+  return Boolean(subBlock.hidden) || subBlock.type === 'dropdown' || subBlock.type === 'switch'
+}
+
 /** The value creation seeds through this declaration, if any (`editorDefaults` applies first-wins). */
 export function subBlockEditorDefault(subBlock: CatalogSubBlock): EditorDefault | undefined {
   if (subBlock.hidden) return scalar(subBlock.defaultValue)
   if (subBlock.readOnly) return undefined
   const thunk = subBlock.valueDefault
-  if (!thunk) return undefined
-  return scalar('constant' in thunk ? thunk.constant : thunk.initial)
+  const seeded = thunk ? scalar('constant' in thunk ? thunk.constant : thunk.initial) : undefined
+  if (seeded !== undefined) return seeded
+  return seedsDefaultValue(subBlock) ? scalar(subBlock.defaultValue) : undefined
 }
 
 /**

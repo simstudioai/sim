@@ -1,7 +1,7 @@
 import { GreenhouseIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { mapperOperation } from '@/blocks/utils'
+import { defaultFor, mapperOperation } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 export const GreenhouseBlock: BlockConfig = {
@@ -1968,6 +1968,7 @@ export const GreenhouseV2Block: BlockConfig = {
           ]
         )
       },
+      fillWhenShown: defaultFor(['create_note', 'create_attachment'], 'admin_only'),
       emptyIsValid: false,
       description:
         'List Notes uses admin_only_visible, privately_visible, or publicly_visible. Create Note and Create Attachment use admin_only, private, or public.',
@@ -3046,6 +3047,7 @@ export const GreenhouseV2Block: BlockConfig = {
         { label: 'Activity', id: 'ACTIVITY' },
         { label: 'Note', id: 'NOTE' },
       ],
+      fillWhenShown: 'EMAIL',
     },
     {
       id: 'user_id',

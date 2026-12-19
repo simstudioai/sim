@@ -140,6 +140,7 @@ export const PerplexityBlock: BlockConfig = {
         { label: 'Past Month', id: 'month' },
         { label: 'Past Year', id: 'year' },
       ],
+      fillWhenShown: 'hour',
       condition: { field: 'operation', value: 'perplexity_search' },
     },
     {

@@ -1,5 +1,11 @@
-import { buildCanonicalIndex } from '@sim/workflow-code/catalog/canonical-index'
+import {
+  buildCanonicalIndex,
+  evaluateSubBlockCondition,
+} from '@sim/workflow-code/catalog/canonical-index'
+import { isEqual } from 'es-toolkit'
+import { resolveDeclaredDefault } from '@/lib/workflows/subblocks/defaults'
 import type { SubBlockConfig } from '@/blocks/types'
+import { isNonEmpty } from '@/tools/merge-params'
 
 export interface DependentSubBlock {
   subBlockId: string
@@ -63,4 +69,47 @@ export function getTransitiveSubBlockDependents(
   }
 
   return dependents
+}
+
+interface DependentReset {
+  subBlockId: string
+  value: unknown
+}
+
+/**
+ * What a change to one field writes into the fields that depend on it, given the block's values
+ * after the change. A dependent that holds a value is cleared to `''`: a selection made for the old
+ * value no longer applies. A change of the operation instead resets each dependent to its declared
+ * default for the new operation, or to unset (`null`), so a create default comes back and an
+ * update's field starts unset rather than keeping the last operation's value. Where duplicate ids
+ * declare different defaults, the declaration the new values show decides.
+ */
+export function getDependentResets(
+  allSubBlocks: SubBlockConfig[],
+  changedSubBlockId: string,
+  values: Record<string, unknown>
+): DependentReset[] {
+  const resetsOperation = changedSubBlockId === 'operation'
+  const declarations = new Map<string, SubBlockConfig>()
+  for (const subBlock of getSubBlocksDependingOnChange(allSubBlocks, changedSubBlockId)) {
+    if (!subBlock.id || subBlock.id === changedSubBlockId) continue
+    const chosen = declarations.get(subBlock.id)
+    if (
+      !chosen ||
+      (!evaluateSubBlockCondition(chosen.condition, values) &&
+        evaluateSubBlockCondition(subBlock.condition, values))
+    ) {
+      declarations.set(subBlock.id, subBlock)
+    }
+  }
+
+  const resets: DependentReset[] = []
+  for (const [subBlockId, subBlock] of declarations) {
+    const current = values[subBlockId]
+    const next = resetsOperation ? (resolveDeclaredDefault(subBlock, values) ?? null) : ''
+    if (!isNonEmpty(current) && !isNonEmpty(next)) continue
+    if (isEqual(current, next)) continue
+    resets.push({ subBlockId, value: next })
+  }
+  return resets
 }

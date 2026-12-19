@@ -2,7 +2,12 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { LambdaIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
+import {
+  defaultFor,
+  mapperOperation,
+  noChangeOptionsUnless,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 type ParamKind = 'string' | 'number' | 'boolean' | 'json' | 'array' | 'jsonArray'
 
@@ -776,6 +781,7 @@ export const LambdaBlock: BlockConfig = {
         { label: 'Event (fire and forget)', id: 'Event' },
         { label: 'Dry Run (validate only)', id: 'DryRun' },
       ],
+      fillWhenShown: 'RequestResponse',
       condition: { field: 'operation', value: 'invoke' },
     },
     {
@@ -786,6 +792,7 @@ export const LambdaBlock: BlockConfig = {
         { label: 'None', id: 'None' },
         { label: 'Tail (return last 4 KB of logs)', id: 'Tail' },
       ],
+      fillWhenShown: 'None',
       mode: 'advanced',
       condition: { field: 'operation', value: 'invoke' },
     },
@@ -1039,6 +1046,8 @@ export const LambdaBlock: BlockConfig = {
         { label: 'No', id: 'false' },
         { label: 'Yes', id: 'true' },
       ],
+      fillWhenShown: defaultFor(['create_function'], 'false'),
+      dependsOn: ['operation'],
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_function', 'update_function_code'] },
     },
@@ -1717,6 +1726,7 @@ export const LambdaBlock: BlockConfig = {
           { label: 'NONE (public)', id: 'NONE' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_function_url_config'], 'AWS_IAM'),
       condition: {
         field: 'operation',
         value: ['create_function_url_config', 'update_function_url_config'],
@@ -1876,6 +1886,7 @@ export const LambdaBlock: BlockConfig = {
         { label: 'Terminate (stop after 16 recursions)', id: 'Terminate' },
         { label: 'Allow', id: 'Allow' },
       ],
+      fillWhenShown: 'Terminate',
       condition: { field: 'operation', value: 'put_function_recursion_config' },
       required: { field: 'operation', value: 'put_function_recursion_config' },
     },
@@ -1888,6 +1899,7 @@ export const LambdaBlock: BlockConfig = {
         { label: 'Function Update', id: 'FunctionUpdate' },
         { label: 'Manual', id: 'Manual' },
       ],
+      fillWhenShown: 'Auto',
       condition: { field: 'operation', value: 'put_runtime_management_config' },
       required: { field: 'operation', value: 'put_runtime_management_config' },
     },

@@ -2,6 +2,7 @@ import {
   type CanonicalModeOverrides,
   evaluateSubBlockCondition,
 } from '@sim/workflow-code/catalog/canonical-index'
+import { resolveCreationValue } from '@/lib/workflows/subblocks/defaults'
 import {
   buildCanonicalIndexForSurface,
   isSubBlockFeatureEnabled,
@@ -53,8 +54,7 @@ type CardFieldsConfig = Pick<BlockConfig, 'subBlocks' | 'category' | 'triggers'>
 /**
  * The subblock values a freshly-created block holds.
  *
- * Mirrors `prepareBlockState` in `stores/workflows/utils.ts`: a generator wins,
- * then `defaultValue`, then nothing. Conditions are evaluated against the whole
+ * Uses block creation's rule (`resolveCreationValue`). Conditions are evaluated against the whole
  * seeded map, not just the operation — Response's `builderData` is gated on
  * `dataMode`, which defaults to `structured`, so seeding only the operation
  * makes that field look hidden and its sentence look broken.
@@ -62,17 +62,7 @@ type CardFieldsConfig = Pick<BlockConfig, 'subBlocks' | 'category' | 'triggers'>
 export function getSeededSubBlockValues(config: CardFieldsConfig): Record<string, unknown> {
   const values: Record<string, unknown> = {}
   for (const subBlock of config.subBlocks) {
-    if (typeof subBlock.value === 'function') {
-      try {
-        values[subBlock.id] = subBlock.value({})
-      } catch {
-        values[subBlock.id] = null
-      }
-    } else if (subBlock.defaultValue !== undefined) {
-      values[subBlock.id] = subBlock.defaultValue
-    } else {
-      values[subBlock.id] = null
-    }
+    values[subBlock.id] = resolveCreationValue(subBlock, {}) ?? null
   }
   return values
 }
