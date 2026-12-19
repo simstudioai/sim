@@ -2522,6 +2522,11 @@ export function goForward(contents: WebContents): boolean {
 /** Retries the appropriate recovery path for a failed, crashed, or hung page. */
 export function reloadPage(contents: WebContents): void {
   const tab = tabForContents(contents)
+  // A saved or unloaded tab has nothing to reload yet: load what it holds instead.
+  if (tab?.pendingRestoreUrl && !tab.pageIssue) {
+    promotePendingTabRestore(tab)
+    return
+  }
   prepareExplicitNavigation(contents)
   const issue = tab?.pageIssue
   if (issue?.kind === 'load-error') {
@@ -2543,8 +2548,9 @@ export function reloadPage(contents: WebContents): void {
  * must be restarted, since reloading it in place waits on the hung page.
  */
 function hardReloadPage(contents: WebContents): void {
-  const issue = tabForContents(contents)?.pageIssue
-  if (issue?.kind === 'load-error' || issue?.kind === 'unresponsive') {
+  const tab = tabForContents(contents)
+  const issue = tab?.pageIssue
+  if (issue?.kind === 'load-error' || issue?.kind === 'unresponsive' || tab?.pendingRestoreUrl) {
     reloadPage(contents)
     return
   }
@@ -2982,6 +2988,14 @@ function initializeTabView(
   })
   // Electron turns pinch-to-zoom off; Chrome allows magnifying up to 3x and never below the layout.
   void contents.setVisualZoomLevelLimits(1, 3).catch(() => {})
+  // Pasting from the page menu edits the page without a keystroke.
+  contents.on(
+    'context-menu',
+    bindToBrowserScope(scopeId, (_event, params) => {
+      const tab = tabs.find((entry) => entry.view === view)
+      if (tab && params.isEditable) tab.lastKeyInputAt = Date.now()
+    })
+  )
   // Chromium leaves Control-wheel zoom to the embedder; step the page menu's ladder.
   contents.on(
     'zoom-changed',
@@ -4173,6 +4187,7 @@ export function switchAutomationTab(tabId: string): AgentTab {
   restoreBrowserSession()
   const tab = tabs.find((entry) => entry.id === tabId)
   if (!tab) throw new SessionError(`No tab with id ${tabId} — call browser_list_tabs.`)
+  if (currentScope.automationTabId !== tab.id) noteTabSelected(tab)
   currentScope.automationTabId = tab.id
   applyAutomationTabPolicy()
   events?.onTabsChanged()

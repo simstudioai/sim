@@ -172,6 +172,7 @@ const OVERLAY_WAKE_EVENTS = [
   'transitionend',
   'animationstart',
   'animationend',
+  'visibilitychange',
 ] as const
 
 /**

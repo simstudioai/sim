@@ -1000,6 +1000,8 @@ export function BrowserSession({
       if (document.visibilityState === 'hidden') {
         if (heartbeatTimer !== null) window.clearInterval(heartbeatTimer)
         heartbeatTimer = null
+        // An occlusion handshake still in flight must not report the rect from before the hide.
+        occlusionRequest++
         releaseBounds()
         return
       }
