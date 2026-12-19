@@ -14,7 +14,22 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, asc, count, eq, exists, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import {
   MAX_ACCESS_GRANTS_PER_ORGANIZATION,
   MAX_LISTED_ACCESS_GRANT_MEMBERS,
@@ -817,8 +832,15 @@ export async function findPersonalAccessGrant(
   endsAt: Date | null | undefined,
   fits: (itemKeys: readonly string[]) => boolean
 ): Promise<{ id: string; name: string; itemKeys: string[] } | null> {
+  const scopeAt = (condition: SQL | undefined) =>
+    exists(
+      executor
+        .select({ one: sql`1` })
+        .from(accessGrantScope)
+        .where(and(eq(accessGrantScope.grantId, accessGrant.id), condition))
+    )
   const candidates = await executor
-    .select({ id: accessGrant.id, name: accessGrant.name, memberEndsAt: accessGrantMember.endsAt })
+    .select({ id: accessGrant.id, name: accessGrant.name })
     .from(accessGrant)
     .innerJoin(
       accessGrantMember,
@@ -829,32 +851,37 @@ export async function findPersonalAccessGrant(
         eq(accessGrant.organizationId, organizationId),
         eq(accessGrant.personalUserId, userId),
         isNull(accessGrant.endsAt),
-        eq(accessGrant.appliesEverywhere, workspaceId === null)
+        endsAt === undefined
+          ? undefined
+          : endsAt === null
+            ? isNull(accessGrantMember.endsAt)
+            : eq(accessGrantMember.endsAt, endsAt),
+        workspaceId === null
+          ? and(eq(accessGrant.appliesEverywhere, true), not(scopeAt(undefined)))
+          : and(
+              eq(accessGrant.appliesEverywhere, false),
+              scopeAt(eq(accessGrantScope.workspaceId, workspaceId)),
+              not(scopeAt(ne(accessGrantScope.workspaceId, workspaceId)))
+            )
       )
     )
     .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
-  for (const candidate of candidates) {
-    if (
-      endsAt !== undefined &&
-      (candidate.memberEndsAt?.getTime() ?? null) !== (endsAt?.getTime() ?? null)
+  if (candidates.length === 0) return null
+  const items = await executor
+    .select({ grantId: accessGrantItem.grantId, key: accessGrantItem.targetKey })
+    .from(accessGrantItem)
+    .where(
+      inArray(
+        accessGrantItem.grantId,
+        candidates.map((candidate) => candidate.id)
+      )
     )
-      continue
-    const [scopes, items] = await Promise.all([
-      executor
-        .select({ workspaceId: accessGrantScope.workspaceId })
-        .from(accessGrantScope)
-        .where(eq(accessGrantScope.grantId, candidate.id)),
-      executor
-        .select({ key: accessGrantItem.targetKey })
-        .from(accessGrantItem)
-        .where(eq(accessGrantItem.grantId, candidate.id)),
-    ])
-    const matchesPlace =
-      workspaceId === null
-        ? scopes.length === 0
-        : scopes.length === 1 && scopes[0].workspaceId === workspaceId
-    const itemKeys = items.map((item) => item.key)
-    if (matchesPlace && fits(itemKeys)) return { id: candidate.id, name: candidate.name, itemKeys }
+  const keysByGrant = new Map<string, string[]>()
+  for (const item of items)
+    keysByGrant.set(item.grantId, [...(keysByGrant.get(item.grantId) ?? []), item.key])
+  for (const candidate of candidates) {
+    const itemKeys = keysByGrant.get(candidate.id) ?? []
+    if (fits(itemKeys)) return { id: candidate.id, name: candidate.name, itemKeys }
   }
   return null
 }
