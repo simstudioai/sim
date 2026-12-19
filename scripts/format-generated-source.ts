@@ -30,9 +30,5 @@ export function formatGeneratedSource(source: string, stdinFilePath: string, cwd
     )
   }
 
-  if (source.trim() && !result.stdout.trim()) {
-    throw new Error(`Formatter returned empty output for ${neutralPath}:\n${result.stderr}`)
-  }
-
   return result.stdout
 }
