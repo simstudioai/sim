@@ -44,9 +44,10 @@ function coverageOf({ savedBy, isLearned }: GleanMemoryItem): string {
 }
 
 function documentOf(memory: GleanMemoryItem) {
-  const { title, text, savedBy, isLearned, entryId, updatedAt } = memory
+  const { name, text, savedBy, isLearned, entryId, updatedAt } = memory
   return {
-    title,
+    // Never cut here: the worker cuts it once it is masked, and titles a memory that has none.
+    title: name ?? undefined,
     kind: 'memory',
     // What Glean or another tool concluded is no statement of the person's.
     status: savedBy || isLearned ? ('inference' as const) : ('assertion' as const),
