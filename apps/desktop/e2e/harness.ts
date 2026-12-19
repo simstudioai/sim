@@ -505,7 +505,7 @@ export interface SimFixtureBundle {
  */
 export async function bundleSimFixture(
   entry: { file: string } | { source: string },
-  options: Pick<BuildOptions, 'inject' | 'external'> & {
+  options: Pick<BuildOptions, 'inject' | 'external' | 'alias'> & {
     /** More files whose utility classes the stylesheet must include; a `file` entry is added. */
     sources?: string[]
   } = {}
@@ -520,6 +520,7 @@ export async function bundleSimFixture(
     jsx: 'automatic',
     external: ['node:async_hooks', ...(options.external ?? [])],
     inject: options.inject,
+    alias: options.alias,
     banner: { js: 'var process={env:{NODE_ENV:"development"},browser:true};' },
     format: 'iife',
     platform: 'browser',
