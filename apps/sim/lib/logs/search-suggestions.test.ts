@@ -41,6 +41,37 @@ describe('SearchSuggestions', () => {
     })
   })
 
+  describe('getSuggestions - status alias', () => {
+    it.concurrent('should suggest level values for the status alias', () => {
+      const suggestions = new SearchSuggestions(mockWorkflows, mockFolders, mockTriggers)
+      const result = suggestions.getSuggestions('status:')
+
+      expect(result?.type).toBe('filter-values')
+      expect(result?.filterKey).toBe('status')
+      expect(result?.suggestions.map((s) => [s.label, s.value, s.category])).toEqual([
+        ['Error', 'status:error', 'level'],
+        ['Info', 'status:info', 'level'],
+      ])
+    })
+
+    it.concurrent('should filter status values by partial input', () => {
+      const suggestions = new SearchSuggestions(mockWorkflows, mockFolders, mockTriggers)
+      const result = suggestions.getSuggestions('status:err')
+
+      expect(result?.suggestions.map((s) => s.value)).toEqual(['status:error'])
+    })
+
+    it.concurrent('should keep level suggestions unchanged', () => {
+      const suggestions = new SearchSuggestions(mockWorkflows, mockFolders, mockTriggers)
+      const result = suggestions.getSuggestions('level:')
+
+      expect(result?.suggestions.map((s) => [s.value, s.category])).toEqual([
+        ['level:error', 'level'],
+        ['level:info', 'level'],
+      ])
+    })
+  })
+
   describe('getSuggestions - case insensitivity', () => {
     it.concurrent('should match regardless of case', () => {
       const suggestions = new SearchSuggestions(mockWorkflows, mockFolders, mockTriggers)

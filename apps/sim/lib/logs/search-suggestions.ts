@@ -115,6 +115,12 @@ const FILTER_DEFINITIONS: FilterDefinition[] = [
   },
 ]
 
+/**
+ * Filter keys the query parser reads as another key (`status` is an alias for `level` in
+ * `parseQuery`). Their values are suggested under the key the user typed.
+ */
+const FILTER_KEY_ALIASES: ReadonlyMap<string, string> = new Map([['status', 'level']])
+
 export class SearchSuggestions {
   private workflowsData: WorkflowData[]
   private foldersData: FolderData[]
@@ -246,7 +252,8 @@ export class SearchSuggestions {
    * Get filter values for a specific key
    */
   private getFilterValues(key: string, partial = ''): SuggestionGroup | null {
-    const filterDef = this.filterDefinitions.find((f) => f.key === key)
+    const definitionKey = FILTER_KEY_ALIASES.get(key) ?? key
+    const filterDef = this.filterDefinitions.find((f) => f.key === definitionKey)
 
     if (filterDef) {
       const suggestions: Suggestion[] = filterDef.options
@@ -261,7 +268,7 @@ export class SearchSuggestions {
           value: `${key}:${opt.value}`,
           label: opt.label,
           description: opt.description,
-          category: key as Suggestion['category'],
+          category: filterDef.key as Suggestion['category'],
         }))
 
       // Handle custom date input
