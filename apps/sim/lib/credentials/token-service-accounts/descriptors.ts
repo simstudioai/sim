@@ -244,6 +244,7 @@ export const RESEND_SERVICE_ACCOUNT_PROVIDER_ID = 'resend-service-account' as co
 export const PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID = 'pagerduty-service-account' as const
 export const LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID = 'lemlist-service-account' as const
 export const MONACO_SERVICE_ACCOUNT_PROVIDER_ID = 'monaco-service-account' as const
+export const ROAM_SERVICE_ACCOUNT_PROVIDER_ID = 'roam-service-account' as const
 export const GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID = 'granola-service-account' as const
 export const GRAIN_SERVICE_ACCOUNT_PROVIDER_ID = 'grain-service-account' as const
 export const FATHOM_SERVICE_ACCOUNT_PROVIDER_ID = 'fathom-service-account' as const
@@ -386,6 +387,7 @@ export type TokenServiceAccountProviderId =
   | typeof PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof MONACO_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof ROAM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRAIN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FATHOM_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1938,6 +1940,27 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'Create an API key in Monaco under Settings > API Keys. Monaco shows the key once, so copy it before closing the dialog. The key acts as the user it is tied to, or as the user who created it.',
     invalidCredentialsHelp:
       'Monaco rejected this key. Check that it starts with mks_ and has not been deactivated in Settings > API Keys.',
+  },
+  [ROAM_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: ROAM_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Roam',
+    tokenNoun: 'personal access token',
+    connectNoun: 'personal access token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Personal access token',
+        placeholder: 'rmp-...',
+        secret: true,
+        hintPattern: /^rmp-/,
+        hintMessage: 'Roam personal access tokens start with rmp-.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/roam',
+    helpText:
+      'Create a personal access token in Roam under User Settings > Developer, with the scopes your workflows need: meetings read, chat read, chat send, calendar write, and meeting link write. The token reads and acts as you.',
+    invalidCredentialsHelp:
+      'Roam rejected this token. Check that it starts with rmp- and has not been revoked, and, if your workspace requires admin approval for personal access, that an admin has approved it.',
   },
   [GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID,
