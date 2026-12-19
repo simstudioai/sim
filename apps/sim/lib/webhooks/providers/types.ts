@@ -240,7 +240,11 @@ export interface WebhookProviderHandler {
     renew(ctx: RenewalContext): Promise<boolean>
   }
 
-  /** Activate a prepared subscription only after its provider-managed credentials are durable. */
+  /**
+   * Activate a prepared subscription only after its provider-managed credentials are durable. When
+   * the provider refuses, throw `SubscriptionActivationRefusedError` with its HTTP status, which
+   * decides what the trigger's owner is told to fix.
+   */
   activateSubscription?(ctx: SubscriptionContext): Promise<void>
 
   /** Delete an external webhook subscription during cleanup. Strict outbox cleanup should throw. */

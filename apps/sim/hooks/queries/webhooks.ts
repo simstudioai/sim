@@ -10,11 +10,12 @@ import {
 
 const WEBHOOK_DETAIL_STALE_TIME = 60 * 1000
 
-const webhookKeys = {
+export const webhookKeys = {
   all: ['webhooks'] as const,
   details: () => [...webhookKeys.all, 'detail'] as const,
+  byWorkflow: (workflowId?: string) => [...webhookKeys.details(), workflowId ?? ''] as const,
   byBlock: (workflowId?: string, blockId?: string) =>
-    [...webhookKeys.details(), workflowId ?? '', blockId ?? ''] as const,
+    [...webhookKeys.byWorkflow(workflowId), blockId ?? ''] as const,
 }
 
 export type { WebhookData }

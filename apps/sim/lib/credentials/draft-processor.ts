@@ -15,7 +15,7 @@ import {
   handleReconnectCredential,
 } from '@/lib/credentials/draft-hooks'
 import { completeOrganizationCredentialDraft } from '@/lib/credentials/organization-draft'
-import { resumeConnectorsAfterCredentialReconnect } from '@/lib/knowledge/connectors/credential-recovery'
+import { resumeAfterCredentialReconnect } from '@/lib/credentials/reconnect-recovery'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { clearOAuthRefreshFailure } from '@/lib/oauth/credential-service'
 import { OAUTH_PROVIDERS } from '@/lib/oauth/oauth'
@@ -214,7 +214,7 @@ export async function refuseConflictingCredentialReconnect(
     .where(inArray(schema.account.id, identityAccountIds))
   for (const id of identityAccountIds) {
     await clearOAuthRefreshFailure(id)
-    await resumeConnectorsAfterCredentialReconnect(id, now)
+    await resumeAfterCredentialReconnect(id, userId, now)
   }
 
   await db

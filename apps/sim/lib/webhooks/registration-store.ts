@@ -11,6 +11,7 @@ import type { DbOrTx } from '@sim/workflow-persistence/types'
 import { and, eq, exists, gt, inArray, isNull, lt, lte, notExists, sql } from 'drizzle-orm'
 import type { StoredDigest } from '@/lib/core/security/keyed-digest'
 import { claimWebhookPath, WebhookPathClaimConflictError } from '@/lib/webhooks/path-claims'
+import { mergedProviderConfigSql } from '@/lib/webhooks/provider-config-merge'
 import { projectDesiredWebhookProviderConfig } from '@/lib/webhooks/provider-subscriptions'
 import {
   fingerprintDesiredWebhookRegistration,
@@ -20,6 +21,7 @@ import {
   fingerprintMatches,
   planWebhookRegistrationReconciliation,
 } from '@/lib/webhooks/registration-reconciliation'
+import type { SubscriptionActivationFailure } from '@/lib/webhooks/subscription-activation'
 import { findConflictingWebhookPathOwner } from '@/lib/webhooks/utils.server'
 import { normalizedStringify } from '@/lib/workflows/comparison/normalize'
 import type { DeploymentOperationStatus } from '@/lib/workflows/deployment-lifecycle'
@@ -340,13 +342,16 @@ export async function prepareWebhookRegistrationIntents(input: {
     for (const action of plan.actions) {
       if (action.kind === 'reuse') {
         const currentGeneration = rowRegistrationGeneration(action.existing.row)
+        /**
+         * `updatedAt` stays until cutover: it dates the live deployment's activation attempts, which
+         * a deployment that fails before going live must not restart.
+         */
         const [updated] = await tx
           .update(webhook)
           .set({
             registrationGeneration: input.fence.generation,
             configFingerprint: action.desired.fingerprint,
             preparedAt: now,
-            updatedAt: now,
           })
           .where(
             and(
@@ -575,6 +580,9 @@ export async function activateWebhookRegistrations(
    * blockId) the retired row is vacating, and a single statement offers no
    * ordering guarantee between those two row versions — retire must be fully
    * applied first.
+   *
+   * A repointed row drops the activation failure an earlier deployment recorded,
+   * because this one is about to try again.
    */
   const now = new Date()
   const isCurrentGeneration = sql`${webhook.registrationGeneration} = ${fence.generation}`
@@ -585,6 +593,7 @@ export async function activateWebhookRegistrations(
       deploymentVersionId: sql`CASE WHEN ${isCurrentGeneration} THEN ${fence.deploymentVersionId}::text ELSE ${webhook.deploymentVersionId} END`,
       isActive: sql<boolean>`${isCurrentGeneration}`,
       archivedAt: sql`CASE WHEN ${isCurrentGeneration} THEN NULL ELSE ${now.toISOString()}::timestamp END`,
+      providerConfig: sql`CASE WHEN ${isCurrentGeneration} AND ${webhook.providerConfig}->>'subscriptionActivationFailure' IS NOT NULL THEN ${mergedProviderConfigSql({ subscriptionActivationFailure: undefined })} ELSE ${webhook.providerConfig} END`,
       updatedAt: now,
     })
     .where(
@@ -685,7 +694,9 @@ export async function deleteWebhookRegistrationAfterCleanup(input: {
 
 const WEBHOOK_ACTIVATION_BATCH_SIZE = 50
 
-function liveSubscriptionActivationCondition(fence: WebhookRegistrationOperationFence) {
+function liveSubscriptionActivationCondition(
+  fence: Pick<WebhookRegistrationOperationFence, 'workflowId' | 'deploymentVersionId'>
+) {
   return and(
     eq(webhook.workflowId, fence.workflowId),
     eq(webhook.deploymentVersionId, fence.deploymentVersionId),
@@ -719,6 +730,23 @@ export async function listPendingWebhookSubscriptionActivations(
     .limit(WEBHOOK_ACTIVATION_BATCH_SIZE)
 }
 
+/** Reads every webhook of the live version whose activation is pending, to report its state. */
+export async function listPendingWebhookActivationStates(
+  live: Pick<WebhookRegistrationOperationFence, 'workflowId' | 'deploymentVersionId'>
+) {
+  return db
+    .select({
+      blockId: webhook.blockId,
+      provider: webhook.provider,
+      deploymentVersionId: webhook.deploymentVersionId,
+      providerConfig: webhook.providerConfig,
+      isActive: webhook.isActive,
+      updatedAt: webhook.updatedAt,
+    })
+    .from(webhook)
+    .where(liveSubscriptionActivationCondition(live))
+}
+
 /** Rechecks live ownership immediately before contacting a provider. */
 export async function getPendingWebhookSubscriptionActivation(
   input: WebhookRegistrationOperationFence & { webhookId: string }
@@ -731,38 +759,94 @@ export async function getPendingWebhookSubscriptionActivation(
   return row ?? null
 }
 
-/** Clears pending activation only if the observed subscription still owns the live registration. */
+/**
+ * Clears pending activation only if the observed subscription still owns the live registration.
+ * Returns whether that removed a recorded failure.
+ */
 export async function markWebhookSubscriptionActivated(input: {
   fence: WebhookRegistrationOperationFence
   row: WebhookRegistrationRow
-}): Promise<void> {
+}): Promise<boolean> {
   const generation = input.row.registrationGeneration
-  if (generation === null) return
-  const observed = normalizedStringify(toRecord(input.row.providerConfig))
+  if (generation === null) return false
+  return db.transaction(async (tx) => {
+    const locked = await lockObservedPendingWebhook(tx, input)
+    if (locked?.registrationGeneration !== generation) return false
+    return settlePendingActivation(tx, locked, {
+      subscriptionActivationPending: false,
+      subscriptionActivationFailure: undefined,
+    })
+  })
+}
+
+/**
+ * Records why the provider never confirmed the observed subscription, once the fence's deployment
+ * has no attempt left. The webhook stays pending and keeps accepting deliveries. Nothing is
+ * recorded once a newer deployment went live, even one of the same version, since that deployment
+ * makes its own attempts; one still preparing may yet fail, and its cutover drops the failure.
+ * Returns whether the recorded failure changed.
+ */
+export async function markWebhookSubscriptionActivationFailed(input: {
+  fence: WebhookRegistrationOperationFence
+  row: WebhookRegistrationRow
+  failure: SubscriptionActivationFailure
+}): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const locked = await lockObservedPendingWebhook(tx, input)
+    if (!locked) return false
+    /**
+     * A statement of its own, after the lock: a cutover holds this row until it commits, and a
+     * statement that waited for it would still read operations as they were before.
+     */
+    const [newerLive] = await tx
+      .select({ id: workflowDeploymentOperation.id })
+      .from(workflowDeploymentOperation)
+      .where(
+        and(
+          eq(workflowDeploymentOperation.workflowId, input.fence.workflowId),
+          gt(workflowDeploymentOperation.generation, input.fence.generation),
+          eq(workflowDeploymentOperation.status, 'active')
+        )
+      )
+      .limit(1)
+    if (newerLive) return false
+    return settlePendingActivation(tx, locked, { subscriptionActivationFailure: input.failure })
+  })
+}
+
+/** Locks a pending row and returns it, or null when it is no longer the observed live one. */
+async function lockObservedPendingWebhook(
+  tx: DbOrTx,
+  input: { fence: WebhookRegistrationOperationFence; row: WebhookRegistrationRow }
+): Promise<WebhookRegistrationRow | null> {
+  const [current] = await tx
+    .select()
+    .from(webhook)
+    .where(and(liveSubscriptionActivationCondition(input.fence), eq(webhook.id, input.row.id)))
+    .for('update')
   /**
    * The config is compared as read, not in SQL: a sealed secret is stored under a fresh nonce on
    * every write, so stored bytes never equal the observed plaintext. The row lock holds the config
    * between the comparison and the update.
    */
-  await db.transaction(async (tx) => {
-    const [current] = await tx
-      .select({ providerConfig: webhook.providerConfig })
-      .from(webhook)
-      .where(
-        and(
-          liveSubscriptionActivationCondition(input.fence),
-          eq(webhook.id, input.row.id),
-          eq(webhook.registrationGeneration, generation)
-        )
-      )
-      .for('update')
-    if (!current || normalizedStringify(toRecord(current.providerConfig)) !== observed) return
-    await tx
-      .update(webhook)
-      .set({
-        providerConfig: sql`jsonb_set(${webhook.providerConfig}::jsonb, '{subscriptionActivationPending}', 'false'::jsonb)`,
-        updatedAt: new Date(),
-      })
-      .where(eq(webhook.id, input.row.id))
-  })
+  const observed = normalizedStringify(toRecord(input.row.providerConfig))
+  if (!current || normalizedStringify(toRecord(current.providerConfig)) !== observed) return null
+  return current
+}
+
+/** Merges `updates` into a locked row's config. Returns whether the recorded failure changed. */
+async function settlePendingActivation(
+  tx: DbOrTx,
+  locked: WebhookRegistrationRow,
+  updates: {
+    subscriptionActivationPending?: false
+    subscriptionActivationFailure: SubscriptionActivationFailure | undefined
+  }
+): Promise<boolean> {
+  await tx
+    .update(webhook)
+    .set({ providerConfig: mergedProviderConfigSql(updates), updatedAt: new Date() })
+    .where(eq(webhook.id, locked.id))
+  const recorded = toRecord(locked.providerConfig).subscriptionActivationFailure
+  return recorded !== updates.subscriptionActivationFailure
 }

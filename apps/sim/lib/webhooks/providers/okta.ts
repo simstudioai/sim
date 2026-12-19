@@ -20,7 +20,10 @@ import {
   getProviderConfig,
   getServiceAccountCredential,
 } from '@/lib/webhooks/provider-subscription-utils'
-import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
+import {
+  SubscriptionActivationRefusedError,
+  WebhookDeploymentConfigurationError,
+} from '@/lib/webhooks/providers/errors'
 import type {
   AuthContext,
   DeleteSubscriptionContext,
@@ -378,14 +381,21 @@ export const oktaHandler: WebhookProviderHandler = {
     const externalId = toStringOrNull(config.externalId)
     const connection = await getOktaConnection(config)
     if (!externalId || !connection) {
-      throw new Error('The Okta event hook ID and API token are required to verify it.')
+      throw new WebhookDeploymentConfigurationError(
+        'The Okta event hook ID and API token are required to verify it.'
+      )
     }
     const verified = await callOkta(
       connection,
       'POST',
       eventHookPath(externalId, '/lifecycle/verify')
     )
-    if (!verified.ok) throw new Error(describeFailure('verification', verified))
+    if (!verified.ok) {
+      throw new SubscriptionActivationRefusedError(
+        describeFailure('verification', verified),
+        verified.status
+      )
+    }
     logger.info('Verified Okta event hook', { requestId, externalId })
   },
 

@@ -35,6 +35,7 @@ import {
 } from '@/lib/webhooks/provider-subscriptions'
 import { getProviderHandler } from '@/lib/webhooks/providers'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
+import { readSubscriptionActivationFailure } from '@/lib/webhooks/subscription-activation'
 import { mergeNonUserFields } from '@/lib/webhooks/utils'
 import { findConflictingWebhookPathOwner } from '@/lib/webhooks/utils.server'
 import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
@@ -148,7 +149,19 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       logger.info(
         `Retrieved ${webhooks.length} webhooks for workflow ${workflowId} block ${blockId}`
       )
-      return NextResponse.json({ webhooks }, { status: 200 })
+      const now = new Date()
+      return NextResponse.json(
+        {
+          webhooks: webhooks.map((item) => ({
+            ...item,
+            webhook: {
+              ...item.webhook,
+              subscriptionActivationFailure: readSubscriptionActivationFailure(item.webhook, now),
+            },
+          })),
+        },
+        { status: 200 }
+      )
     }
 
     if (workflowId && !blockId) {
@@ -384,6 +397,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       'userId',
       'previousSubscription',
       'subscriptionActivationPending',
+      'subscriptionActivationFailure',
     ])
     let resolvedProviderConfig = await resolveEnvVarsInObject(
       originalProviderConfig,

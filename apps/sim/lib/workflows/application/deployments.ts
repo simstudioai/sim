@@ -12,6 +12,7 @@ import { withinDeadline } from '@/lib/core/utils/deadline'
 import { listLiveWorkflowMcpToolsForWorkflow } from '@/lib/mcp/queries'
 import { notifyWorkflowReverted } from '@/lib/realtime/notify'
 import { listDeployedWebhookUrls } from '@/lib/webhooks/deployed-urls'
+import { listUnverifiedTriggers } from '@/lib/webhooks/unverified-triggers'
 import { requireWorkflowExecutionUserId } from '@/lib/workflows/application/authorization'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
@@ -345,14 +346,27 @@ export const readWorkflowDeploymentStatus = defineAuthorizedWorkflowUseCase({
       isDeployed && attemptStatus !== 'preparing' && attemptStatus !== 'activating'
         ? await checkNeedsRedeployment(context.workflowId)
         : false
-    const webhooks = isDeployed ? await listDeployedWebhookUrls(context.workflowId) : []
+    const [webhooks, unverifiedTriggers] = deploymentSummary.activeDeployment
+      ? await Promise.all([
+          listDeployedWebhookUrls(context.workflowId),
+          listUnverifiedTriggers(
+            context.workflowId,
+            deploymentSummary.activeDeployment.deploymentVersionId
+          ),
+        ])
+      : [[], []]
     return {
       workflow: context.workflow,
       workspaceId: context.workspaceId,
       isDeployed,
       needsRedeployment,
       webhooks,
+      unverifiedTriggers,
       ...deploymentSummary,
+      warnings: [
+        ...(deploymentSummary.warnings ?? []),
+        ...unverifiedTriggers.map(({ message }) => message),
+      ],
     }
   },
 })

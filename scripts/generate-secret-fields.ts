@@ -58,6 +58,7 @@ const SQL_READ_IDS = new Set([
   'pollSourceFailures',
   'previousSubscription',
   'routes',
+  'subscriptionActivationFailure',
   'subscriptionActivationPending',
   'tableSelector',
   'triggerId',
