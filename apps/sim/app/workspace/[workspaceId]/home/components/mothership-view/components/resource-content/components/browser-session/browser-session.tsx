@@ -33,6 +33,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   MoreHorizontal,
+  OverflowText,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -1392,9 +1393,10 @@ export function BrowserSession({
                           className='size-4 shrink-0 rounded-[3px]'
                           fallback={<Globe className='size-4 shrink-0 text-[var(--text-icon)]' />}
                         />
-                        <span className='min-w-0 flex-1 truncate'>
-                          {suggestion.title || suggestion.hostname}
-                        </span>
+                        <OverflowText
+                          label={suggestion.title || suggestion.hostname}
+                          className='min-w-0 flex-1'
+                        />
                         <span className='shrink-0 text-[var(--text-muted)]'>Switch to tab</span>
                       </>
                     ) : (
