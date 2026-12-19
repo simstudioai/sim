@@ -39,7 +39,8 @@ export interface HeldAccessGrantItem extends ApplicableAccessGrantItem {
 
 /**
  * Every item of the live grants that apply to `userId` in `organizationId` at `place`, in one
- * indexed query.
+ * indexed query: one row per item, so at most `MAX_ACCESS_GRANTS_PER_ORGANIZATION` grants of
+ * `MAX_ACCESS_GRANT_ITEMS` items each, however many workspaces the place names.
  *
  * A grant applies to a person it names by hand until their own end date, and to every active
  * member of its directory group, in both cases only while the person belongs to the organization
@@ -77,7 +78,8 @@ export async function loadHeldAccessGrantItems(
         )
       )
   )
-  const workspaceIds = place.kind === 'workspaces' ? place.workspaceIds : []
+  const placeScope =
+    place.kind === 'workspaces' ? inArray(accessGrantScope.workspaceId, place.workspaceIds) : null
   const rows = await executor
     .select({
       grantId: accessGrant.id,
@@ -87,7 +89,11 @@ export async function loadHeldAccessGrantItems(
       memberEndsAt: accessGrantMember.endsAt,
       viaDirectoryGroup: sql<boolean>`${inDirectoryGroup}`,
       everywhere: sql<boolean>`${everywhere}`,
-      scopeWorkspaceId: accessGrantScope.workspaceId,
+      placeWorkspaceIds: placeScope
+        ? sql<
+            string[] | null
+          >`(select array_agg(${accessGrantScope.workspaceId}) from ${accessGrantScope} where ${accessGrantScope.grantId} = ${accessGrant.id} and ${placeScope})`
+        : sql<null>`null`,
       targetKey: accessGrantItem.targetKey,
       parentKeys: accessGrantItem.parentKeys,
     })
@@ -101,15 +107,6 @@ export async function loadHeldAccessGrantItems(
         or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
       )
     )
-    .leftJoin(
-      accessGrantScope,
-      and(
-        eq(accessGrantScope.grantId, accessGrant.id),
-        place.kind === 'workspaces'
-          ? inArray(accessGrantScope.workspaceId, workspaceIds)
-          : sql`false`
-      )
-    )
     .where(
       and(
         eq(accessGrant.organizationId, organizationId),
@@ -121,33 +118,20 @@ export async function loadHeldAccessGrantItems(
             .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
         ),
         or(sql`${accessGrantMember.id} is not null`, inDirectoryGroup),
-        place.kind === 'workspaces'
-          ? or(everywhere, sql`${accessGrantScope.id} is not null`)
-          : everywhere
+        placeScope ? or(everywhere, exists(scopeRows(placeScope))) : everywhere
       )
     )
     .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id), asc(accessGrantItem.targetKey))
 
-  const held = new Map<string, HeldAccessGrantItem>()
-  for (const row of rows) {
-    const key = `${row.grantId}:${row.targetKey}`
-    const existing = held.get(key)
-    if (existing) {
-      if (existing.workspaceIds && row.scopeWorkspaceId)
-        existing.workspaceIds.push(row.scopeWorkspaceId)
-      continue
-    }
-    held.set(key, {
-      grantId: row.grantId,
-      grantName: row.grantName,
-      reason: row.reason,
-      endsAt: row.viaDirectoryGroup ? row.grantEndsAt : earliest(row.memberEndsAt, row.grantEndsAt),
-      targetKey: row.targetKey,
-      parentKeys: row.parentKeys,
-      workspaceIds: row.everywhere ? null : row.scopeWorkspaceId ? [row.scopeWorkspaceId] : [],
-    })
-  }
-  return [...held.values()]
+  return rows.map((row) => ({
+    grantId: row.grantId,
+    grantName: row.grantName,
+    reason: row.reason,
+    endsAt: row.viaDirectoryGroup ? row.grantEndsAt : earliest(row.memberEndsAt, row.grantEndsAt),
+    targetKey: row.targetKey,
+    parentKeys: row.parentKeys,
+    workspaceIds: row.everywhere ? null : (row.placeWorkspaceIds ?? []),
+  }))
 }
 
 function earliest(left: Date | null, right: Date | null): Date | null {

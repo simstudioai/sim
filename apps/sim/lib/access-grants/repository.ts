@@ -447,21 +447,25 @@ export async function upsertAccessGrantMembers(
     organizationId,
     people.map((person) => person.userId)
   )
-  for (const person of people) {
-    await tx
-      .insert(accessGrantMember)
-      .values({
+  const unique = [...new Map(people.map((person) => [person.userId, person])).values()]
+  if (unique.length === 0) return
+  await tx
+    .insert(accessGrantMember)
+    .values(
+      unique.map((person) => ({
         id: generateId(),
         grantId,
         userId: person.userId,
         endsAt: person.endsAt,
         addedBy: actorUserId(actor),
         createdAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [accessGrantMember.grantId, accessGrantMember.userId],
-        set: { endsAt: person.endsAt },
-      })
+      }))
+    )
+    .onConflictDoUpdate({
+      target: [accessGrantMember.grantId, accessGrantMember.userId],
+      set: { endsAt: sql`excluded.ends_at` },
+    })
+  for (const person of unique)
     await emitOrganizationWebhookEventTx(tx, {
       organizationId,
       type: 'access_grant.member.added',
@@ -472,7 +476,6 @@ export async function upsertAccessGrantMembers(
         changedBy: webhookActor(actor),
       },
     })
-  }
 }
 
 /** Takes a person off a grant. False when they were not on it. */

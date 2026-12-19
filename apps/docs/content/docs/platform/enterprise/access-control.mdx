@@ -141,6 +141,7 @@ Where the list applies:
 
 - Signing in to an app and the Sim Search setup page follow the organization's default group. Set the list there to limit which apps members can connect; with no default group, any app can sign in.
 - A workspace group's list still refuses other apps in its workspaces.
+- Every call into a workspace is also checked against the organization that owns it: its default group, plus the caller's [grants](#grants) when they're a member. An app a member can't sign in with can't call either, and people from outside the organization are held to the default group.
 - The setup page shows only the apps that list allows.
 - The list doesn't cover API keys: a member can still connect any app with a personal API key unless you also restrict **Personal API Keys**. Use that restriction rather than a workspace's **Allow personal API keys** switch, which also blocks OAuth apps in that workspace.
 
@@ -171,9 +172,28 @@ A **workspace API key** acts as the workspace. It has workspace-role and operati
 
 Chat filters restricted blocks from its available block catalog. Generated steps can still reference a restricted MCP tool, custom tool, or skill; execution rejects the restricted operation when reached. After changing a group, verify both the person's available UI and a representative authorized run. For an existing workflow that fails, remove the restricted item or change the governing policy.
 
+## Grants
+
+A grant gives named people items on top of the group that governs them, without changing the group. Give a few people API keys and Search API, or one person a model, while everyone else keeps the group's settings.
+
+A grant has a name, a reason, its items, and its people: organization members added by hand, and optionally one [SCIM](/platform/enterprise/scim) group, whose members follow the directory. It applies everywhere, or only in the workspaces you choose, until an optional end date for the whole grant or for each person.
+
+- A grant lifts only items its people's group marks **Can request**. Items marked **Unavailable**, directly or through a parent, stay unavailable.
+- Each item's parents are added to the grant as items of their own, so a grant for a model also holds its provider.
+- Search API, OAuth apps, and other settings that only apply outside a workspace need a grant that applies everywhere.
+- Grants apply only to organization members. Someone who leaves the organization is taken off every grant.
+- Scheduled, webhook, and workspace API key runs, and public chats, use the group alone: a grant applies only when the person it names is the one acting.
+
+Manage grants with the [API](/api-reference) under `/api/v2/organizations/{organizationId}/access-grants`, or with `sim grants`. To see what decided each of a member's settings, read their effective access at `/api/v2/organizations/{organizationId}/members/{userId}/effective-access`.
+
 ## Access requests
 
-Members can request items marked **Can request** from a locked feature or **Settings → Requests → Browse access**. Administrators review the request and its impact before approving. Approval updates the governing permission group, so it affects everyone governed by that group; it is not a personal exception.
+Members can request items marked **Can request** from a locked feature or **Settings → Requests → Browse access**. Administrators review the request and its impact before approving. Approval applies it one of two ways:
+
+- **Policy** updates the governing permission group, so it affects everyone governed by that group.
+- **Grant** gives only the requester the item through a [grant](#grants): a new one for them in the workspace they asked from, or an existing grant that already holds the item. It changes no group, and can end on a date you choose.
+
+In the API, pass `outcome` to the preview and resolve calls. It defaults to `policy` for now and will default to `grant` in a later release.
 
 An organization **Admin** can pause requests in **Settings → Requests → Review requests**. Requestable features remain discoverable, but new requests and approvals are disabled. The group's saved choices, request history, and cancellation remain available. Changing an item to **Unavailable** also prevents approval of an older pending request for that item or a dependent child. Administrators can still decline those requests.
 

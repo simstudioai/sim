@@ -102,6 +102,8 @@ export interface SearchKnowledgeInput {
    * the principal's own subject decides.
    */
   governedUserId?: string | null
+  /** Whether `governedUserId`'s access grants count; false for a run no person started. */
+  governedSubjectHoldsGrants?: boolean
   /** Honored only for an authenticated executor delegation. */
   skipUsageBilling?: boolean
   resolveBillingAttribution?(workspaceId: string): Promise<BillingAttributionSnapshot>
@@ -294,7 +296,10 @@ interface KnowledgeSearchExecution {
 /** Whether this search may spend a rerank: a Cohere key exists and the searcher's group allows Cohere. */
 async function canRerank(
   principal: Principal,
-  input: Pick<SearchKnowledgeInput, 'rerankerApiKey' | 'governedUserId'>,
+  input: Pick<
+    SearchKnowledgeInput,
+    'rerankerApiKey' | 'governedUserId' | 'governedSubjectHoldsGrants'
+  >,
   context: { workspaceId?: string; organizationId?: string }
 ): Promise<boolean> {
   const [hasCredential, isAllowed] = await Promise.all([
@@ -306,6 +311,7 @@ async function canRerank(
           : input.governedUserId,
       workspaceId: context.workspaceId,
       organizationId: context.organizationId,
+      grants: input.governedUserId === undefined || input.governedSubjectHoldsGrants === true,
     }),
   ])
   return hasCredential && isAllowed
