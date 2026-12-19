@@ -36,6 +36,15 @@ import {
   MAX_LISTED_PERSONAL_ACCESS_GRANTS,
   MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER,
 } from '@/lib/access-grants/constants'
+import {
+  type CursorKey,
+  keysetColumns,
+  keysetPage,
+  listOrderBy,
+  resumeKeyset,
+  searchFilter,
+  textKey,
+} from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import {
@@ -222,6 +231,66 @@ export async function listPersonalAccessGrantsHoldingItem(
     grants: await attachGrantParts(rows.slice(0, MAX_LISTED_PERSONAL_ACCESS_GRANTS), executor),
     truncated,
   }
+}
+
+/** Whether the organization holds this grant. */
+export async function accessGrantExists(
+  executor: DbOrTx,
+  organizationId: string,
+  grantId: string
+): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: accessGrant.id })
+    .from(accessGrant)
+    .where(and(eq(accessGrant.id, grantId), eq(accessGrant.organizationId, organizationId)))
+    .limit(1)
+  return Boolean(row)
+}
+
+export interface AccessGrantMemberPageOptions {
+  search?: string
+  limit?: number
+  cursorKeys?: CursorKey[]
+}
+
+type GrantMemberRow = { userId: string; email: string }
+const GRANT_MEMBER_KEYS = [
+  textKey<GrantMemberRow>(user.email, (row) => row.email),
+  textKey<GrantMemberRow>(accessGrantMember.userId, (row) => row.userId),
+]
+
+/** A grant's hand-added people by email, a page at a time, narrowed by name or email. */
+export async function listAccessGrantMemberRecords(
+  grantId: string,
+  options: AccessGrantMemberPageOptions,
+  executor: DbOrTx = db
+) {
+  const query = executor
+    .select({
+      userId: accessGrantMember.userId,
+      name: user.name,
+      email: user.email,
+      endsAt: accessGrantMember.endsAt,
+      addedBy: accessGrantMember.addedBy,
+      createdAt: accessGrantMember.createdAt,
+    })
+    .from(accessGrantMember)
+    .innerJoin(user, eq(user.id, accessGrantMember.userId))
+    .where(
+      and(
+        eq(accessGrantMember.grantId, grantId),
+        options.search
+          ? or(searchFilter(user.name, options.search), searchFilter(user.email, options.search))
+          : undefined,
+        resumeKeyset(GRANT_MEMBER_KEYS, options.cursorKeys, 'asc')
+      )
+    )
+    .orderBy(...listOrderBy(keysetColumns(GRANT_MEMBER_KEYS), 'asc'))
+  return keysetPage(
+    GRANT_MEMBER_KEYS,
+    await (options.limit === undefined ? query : query.limit(options.limit + 1)),
+    options.limit
+  )
 }
 
 /** One grant of the organization with its hand-added people, or null. */

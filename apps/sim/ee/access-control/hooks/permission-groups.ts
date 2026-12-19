@@ -30,6 +30,7 @@ import {
   updatePermissionGroupContract,
 } from '@/lib/api/contracts/permission-groups'
 import type { ContractJsonResponse } from '@/lib/api/contracts/types'
+import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import {
   PERMISSION_GROUP_MEMBERS_STALE_TIME,
@@ -268,6 +269,7 @@ export function useCreatePermissionGroup() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -296,6 +298,7 @@ export function useUpdatePermissionGroup() {
       // so a single invalidation covers them — including the workspace-keyed userConfig
       // entries a mutation that only knows organizationId cannot target directly.
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -320,6 +323,7 @@ export function useDeletePermissionGroup() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -345,6 +349,7 @@ export function useRemovePermissionGroupMember() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -374,6 +379,7 @@ export function useBulkAddPermissionGroupMembers() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),

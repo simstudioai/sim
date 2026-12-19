@@ -73,7 +73,7 @@ export function AccessRequestReview({
   const grantEndsAtPast = grants && grantEndsAt !== null && hasEnded(grantEndsAt)
 
   const apply = () => {
-    if (!data || !preview.isSuccess || preview.isFetching || preview.isPlaceholderData) return
+    if (!data || !preview.isSuccess || preview.isFetching) return
     resolveRequest.mutate(
       {
         organizationId,
@@ -166,7 +166,7 @@ export function AccessRequestReview({
             {(data.request.status === 'pending' || data.request.status === 'fulfilled') &&
               data.resolutionKind === 'permission' && (
                 <>
-                  {pending && !declining && (
+                  {pending && !declining && data.group && (
                     <ChipModalField
                       type='dropdown'
                       title='Approve as'
@@ -174,12 +174,7 @@ export function AccessRequestReview({
                       onChange={(value) => setOutcome(value === 'policy' ? 'policy' : 'grant')}
                       options={[
                         { value: 'grant', label: 'Grant to this person' },
-                        {
-                          value: 'policy',
-                          label: data.group
-                            ? `Allow for everyone under ${data.group.name}`
-                            : 'Allow for everyone under this group',
-                        },
+                        { value: 'policy', label: `Allow for everyone under ${data.group.name}` },
                       ]}
                       align='start'
                     />
@@ -197,16 +192,20 @@ export function AccessRequestReview({
                         <p className='break-words text-[var(--text-body)] text-sm'>
                           {data.grantPlaces.everywhere
                             ? 'Every workspace whose permission group lets people request this, and outside workspaces.'
-                            : grantPlaces.data
-                              ? grantPlaces.data.map((workspace) => workspace.name).join(', ')
-                              : 'Loading workspaces...'}
+                            : grantPlaces.isError
+                              ? 'Could not load the workspace.'
+                              : !grantPlaces.data
+                                ? 'Loading workspaces...'
+                                : grantPlaces.data.length === 0
+                                  ? 'Workspace no longer available'
+                                  : grantPlaces.data.map((workspace) => workspace.name).join(', ')}
                         </p>
                       </ChipModalField>
                       {!declining && (
                         <ChipModalField
                           type='custom'
                           title='Access ends'
-                          error={grantEndsAtPast ? 'Pick an end date after today.' : undefined}
+                          error={grantEndsAtPast ? 'Pick today or a later date.' : undefined}
                         >
                           <EndDateField value={grantEndsAt} onChange={setGrantEndsAt} />
                         </ChipModalField>
@@ -427,7 +426,6 @@ export function AccessRequestReview({
                 disabled:
                   resolveRequest.isPending ||
                   preview.isFetching ||
-                  preview.isPlaceholderData ||
                   (declining
                     ? !decisionReason.trim()
                     : !data?.canApply || grantEndsAtPast || (raisesCreditLimit && !validLimit)),

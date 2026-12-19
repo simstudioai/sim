@@ -47,6 +47,6 @@ export function describeSetting(
   if (value.length === 0) return { label, value: 'None' }
   return {
     label,
-    value: field.kind === 'allowlist' ? `${value.length} allowed` : `${value.length} listed`,
+    value: field.kind === 'allowlist' ? `${value.length} allowed` : `${value.length} blocked`,
   }
 }

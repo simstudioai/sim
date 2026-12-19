@@ -237,7 +237,7 @@ export function GrantItemPicker({
           className={cn('min-w-0 text-[var(--text-body)] text-sm', blocked && 'opacity-60')}
         />
         {blocked && (
-          <span className='shrink-0 text-[var(--text-muted)] text-caption'>Everywhere only</span>
+          <span className='shrink-0 text-[var(--text-muted)] text-caption'>Needs Everywhere</span>
         )}
         {chosenChildren > 0 && !isExpanded && (
           <span className='shrink-0 text-[var(--text-muted)] text-caption tabular-nums'>

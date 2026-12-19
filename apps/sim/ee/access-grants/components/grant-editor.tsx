@@ -16,24 +16,27 @@ import {
   ChipTextarea,
   toast,
 } from '@sim/emcn'
-import { ArrowLeft, Plus } from '@sim/emcn/icons'
+import { ArrowLeft, Plus, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { ACCESS_GRANT_NAME_MAX_LENGTH, MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   AddMembersModal,
   type OrganizationMemberOption,
@@ -55,12 +58,14 @@ import { useScimConnection, useScimGroupMappings } from '@/ee/scim/hooks/scim'
 import {
   type AccessGrantDetail,
   useAccessGrant,
+  useAccessGrantMembers,
   useAddAccessGrantMembers,
   useCreateAccessGrant,
   useDeleteAccessGrant,
   useRemoveAccessGrantMember,
   useUpdateAccessGrant,
 } from '@/hooks/queries/access-grants'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('AccessGrantEditor')
 
@@ -191,6 +196,9 @@ function GrantForm({
   const deleteGrant = useDeleteAccessGrant()
   const addMembers = useAddAccessGrantMembers()
   const removeMember = useRemoveAccessGrantMember()
+  const [peopleSearch, setPeopleSearch] = useSettingsSearch()
+  const peopleTerm = useSearchFilterValue(peopleSearch, SEARCH_DEBOUNCE_MS).trim()
+  const grantMembers = useAccessGrantMembers(organizationId, grant?.id ?? '', peopleTerm)
 
   const [baseline, setBaseline] = useState<GrantDraft>(() =>
     grant ? draftOf(grant, initialWorkspaces) : NEW_GRANT_DRAFT
@@ -250,8 +258,8 @@ function GrantForm({
       `A grant holds at most ${MAX_ACCESS_GRANT_ITEMS} items, prerequisites included.`,
     ],
     [!draft.everywhere && draft.workspaces.length === 0, 'Choose at least one workspace.'],
-    [everywhereOnly.length > 0, 'Some items work only when the grant applies everywhere.'],
-    [endsAtPast, 'Pick an end date after today.'],
+    [everywhereOnly.length > 0, 'Some items need Everywhere.'],
+    [endsAtPast, 'Pick today or a later date.'],
   ]
   const blocker = blockers.find(([blocked]) => blocked)?.[1] ?? null
   const saving = createGrant.isPending || updateGrant.isPending
@@ -277,9 +285,10 @@ function GrantForm({
         }
       : null)
   const namedCount = grant ? grant.memberCount : staged.length
-  const peopleCount = namedCount + (directoryGroup?.memberCount ?? 0)
   const reach = [
-    formatPeople(peopleCount),
+    directoryGroup
+      ? `${formatPeople(namedCount)} + ${directoryGroup.displayName}`
+      : formatPeople(namedCount),
     plural(planned.length, 'item'),
     draft.everywhere ? 'everywhere' : plural(draft.workspaces.length, 'workspace'),
   ].join(' × ')
@@ -333,7 +342,7 @@ function GrantForm({
 
   const handleAddPeople = async (members: OrganizationMemberOption[]) => {
     if (addPeopleEndsAt && hasEnded(addPeopleEndsAt)) {
-      setAddPeopleError('Pick an end date after today.')
+      setAddPeopleError('Pick today or a later date.')
       return
     }
     setAddPeopleError(null)
@@ -406,7 +415,7 @@ function GrantForm({
     }
   }
 
-  const people: StagedPerson[] = grant ? grant.members : staged
+  const people: StagedPerson[] = grant ? (grantMembers.data?.members ?? []) : staged
   const endDateInvalid = endDateFor?.endsAt ? hasEnded(endDateFor.endsAt) : false
 
   return (
@@ -516,7 +525,7 @@ function GrantForm({
                         parent
                           ? `${description.kind} · Included for ${parent}`
                           : everywhereOnly.includes(item.key)
-                            ? `${description.kind} · Works only everywhere`
+                            ? `${description.kind} · Needs Everywhere`
                             : description.kind
                       }
                       trailing={
@@ -564,8 +573,7 @@ function GrantForm({
               {everywhereOnly.length > 0 && (
                 <p role='alert' className='text-[var(--text-error)] text-caption'>
                   {everywhereOnly.map((key) => describe(key).label).join(', ')}{' '}
-                  {everywhereOnly.length === 1 ? 'works' : 'work'} only when the grant applies
-                  everywhere.
+                  {everywhereOnly.length === 1 ? 'needs' : 'need'} Everywhere.
                 </p>
               )}
             </div>
@@ -609,8 +617,29 @@ function GrantForm({
                 />
               </div>
             )}
-            {people.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No people yet</SettingsEmptyState>
+            {grant && (grant.memberCount > 0 || peopleSearch) && (
+              <ChipInput
+                icon={Search}
+                aria-label='Search people'
+                placeholder='Search people...'
+                value={peopleSearch}
+                onChange={(event) => setPeopleSearch(event.target.value)}
+              />
+            )}
+            {grantMembers.isError && !grantMembers.isFetchNextPageError ? (
+              <SettingsQueryErrorState
+                error={grantMembers.error}
+                fallback='Could not load people'
+                isRetrying={grantMembers.isFetching}
+                onRetry={() => void grantMembers.refetch()}
+                variant='inline'
+              />
+            ) : grant && grantMembers.isPending ? (
+              <SettingsEmptyState variant='inline'>Loading people...</SettingsEmptyState>
+            ) : people.length === 0 ? (
+              <SettingsEmptyState variant='inline'>
+                {peopleSearch ? `No people matching "${peopleSearch}"` : 'No people yet'}
+              </SettingsEmptyState>
             ) : (
               <div className='-mx-2 flex flex-col gap-y-0.5'>
                 {people.map((person) => (
@@ -652,10 +681,8 @@ function GrantForm({
                 ))}
               </div>
             )}
-            {grant && grant.memberCount > grant.members.length && (
-              <span className='text-[var(--text-muted)] text-small'>
-                And {grant.memberCount - grant.members.length} more
-              </span>
+            {grant && (
+              <SettingsListPagination {...grantMembers} fallback='Could not load more people' />
             )}
           </div>
         </SettingsSection>
@@ -683,11 +710,7 @@ function GrantForm({
         isAdding={addMembers.isPending}
         errorMessage={addPeopleError}
       >
-        <ChipModalField
-          type='custom'
-          title='Access ends'
-          hint={grant ? 'Anyone already on the grant gets this end date.' : undefined}
-        >
+        <ChipModalField type='custom' title='Access ends'>
           <EndDateField value={addPeopleEndsAt} onChange={setAddPeopleEndsAt} />
         </ChipModalField>
       </AddMembersModal>
@@ -707,7 +730,7 @@ function GrantForm({
             />
           </ChipModalField>
           <ChipModalError>
-            {endDateInvalid ? 'Pick an end date after today.' : addMembers.error?.message}
+            {endDateInvalid ? 'Pick today or a later date.' : addMembers.error?.message}
           </ChipModalError>
         </ChipModalBody>
         <ChipModalFooter

@@ -33,7 +33,9 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
   const grants = useAccessGrants(organizationId)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
 
-  const show = (view: Partial<typeof params>) =>
+  /** Opens one view; the page search belongs to the view it was typed in, so it is cleared. */
+  const show = (view: Partial<typeof params>) => {
+    setSearchTerm('')
     void setParams({
       grant: null,
       'access-user': null,
@@ -41,6 +43,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
       'access-workspace': null,
       ...view,
     })
+  }
   const backToList = () => void show({})
   const openGrant = (grantId: string) => show({ grant: grantId })
   const viewMember = (userId: string) => show({ 'access-user': userId })

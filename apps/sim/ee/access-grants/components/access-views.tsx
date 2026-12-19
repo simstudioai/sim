@@ -5,6 +5,7 @@ import {
   ChipInput,
   ChipTag,
   Info,
+  OverflowText,
   Table,
   TableBody,
   TableCell,
@@ -12,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
-import { ArrowLeft, Search } from '@sim/emcn/icons'
+import { ArrowLeft, Search, Users } from '@sim/emcn/icons'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
@@ -42,7 +43,7 @@ import {
 } from '@/hooks/queries/access-grants'
 
 const RESOLUTION_LABELS = {
-  'explicit-member': 'Names them',
+  'explicit-member': 'Added directly',
   'all-members': 'Everyone in its workspaces',
   default: 'Organization default',
 } as const
@@ -64,6 +65,19 @@ const OUTCOME_LABELS = {
 
 /** Shown at most per grant before the rest are counted. */
 const LISTED_PEOPLE = 20
+
+/** A directory group a grant applies to, as a row beside the people it names. */
+function DirectoryGroupRow({ name, memberCount }: { name: string; memberCount: number }) {
+  return (
+    <div className='flex min-h-9 items-center gap-2.5 px-2'>
+      <Users className='size-[14px] shrink-0 text-[var(--text-icon)]' aria-hidden />
+      <OverflowText label={name} className='flex-1 text-[var(--text-body)] text-sm' />
+      <span className='shrink-0 text-[var(--text-muted)] text-caption'>
+        Directory group · {formatPeople(memberCount)}
+      </span>
+    </div>
+  )
+}
 
 interface PlaceControlsProps {
   organizationId: string
@@ -221,6 +235,11 @@ export function MemberAccess({
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {rows.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={3}>No matching settings</TableCell>
+                  </TableRow>
+                )}
                 {rows.map((setting) => (
                   <TableRow key={setting.key}>
                     <TableCell className='text-[var(--text-body)]'>{setting.label}</TableCell>
@@ -238,7 +257,7 @@ export function MemberAccess({
                       ) : setting.source === 'group' ? (
                         (data.group?.groupName ?? 'Group')
                       ) : (
-                        'No group'
+                        'Platform default'
                       )}
                     </TableCell>
                   </TableRow>
@@ -269,15 +288,15 @@ export function ItemHolders({
   onOpenGrant,
   onViewMember,
 }: ItemHoldersProps) {
-  const holders = useAccessItemHolders(organizationId, item, workspaceId)
-  const { catalog } = useAccessItemCatalog()
+  const holders = useAccessItemHolders(organizationId, item, workspaceId, LISTED_PEOPLE)
+  const { catalog, blacklistedProviders } = useAccessItemCatalog()
   const label = describeGrantItem(item, catalog).label
   const data = holders.data
 
   return (
     <SettingsPanel
       back={{ text: 'Grants', icon: ArrowLeft, onSelect: onBack }}
-      title={`Who has ${label}`}
+      title={blacklistedProviders.isPending ? 'Who has this' : `Who has ${label}`}
     >
       <div className='flex flex-wrap items-center gap-2'>
         <PlacePicker
@@ -352,14 +371,12 @@ export function ItemHolders({
                     />
                     <div className='flex flex-col gap-y-0.5 pl-4'>
                       {grant.directoryGroup && (
-                        <MemberRow
+                        <DirectoryGroupRow
                           name={grant.directoryGroup.displayName}
-                          email={`${grant.directoryGroup.displayName} directory group`}
-                          image={null}
-                          status={formatPeople(grant.directoryGroup.memberCount)}
+                          memberCount={grant.directoryGroup.memberCount}
                         />
                       )}
-                      {grant.members.slice(0, LISTED_PEOPLE).map((person) => (
+                      {grant.members.map((person) => (
                         <MemberRow
                           key={person.userId}
                           name={person.name || person.email}
@@ -379,10 +396,9 @@ export function ItemHolders({
                           }
                         />
                       ))}
-                      {grant.memberCount > Math.min(grant.members.length, LISTED_PEOPLE) && (
+                      {grant.memberCount > grant.members.length && (
                         <span className='px-2 text-[var(--text-muted)] text-small'>
-                          And {grant.memberCount - Math.min(grant.members.length, LISTED_PEOPLE)}{' '}
-                          more
+                          And {grant.memberCount - grant.members.length} more
                         </span>
                       )}
                     </div>

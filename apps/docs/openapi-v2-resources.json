@@ -20034,6 +20034,18 @@
               "minLength": 1,
               "maxLength": 128
             }
+          },
+          {
+            "name": "memberLimit",
+            "in": "query",
+            "required": false,
+            "description": "Most people to list per grant, up to 500, which is the default. `memberCount` always counts everyone.",
+            "schema": {
+              "description": "Most people to list per grant, up to 500, which is the default. `memberCount` always counts everyone.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
           }
         ],
         "responses": {

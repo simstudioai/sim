@@ -215,6 +215,7 @@ export async function readAccessItemHolders(
     items: { key: string; includedForKey: string | null }[]
   }[],
   personalGrantsTruncated: boolean,
+  memberLimit: number = MAX_LISTED_ACCESS_GRANT_MEMBERS,
   executor: DbOrTx = db,
   now: Date = new Date()
 ): Promise<AccessItemHolders> {
@@ -230,7 +231,7 @@ export async function readAccessItemHolders(
       (!grant.endsAt || grant.endsAt > now) &&
       accessGrantAppliesAt(grant.appliesEverywhere ? null : grant.workspaceIds, workspaceId)
   )
-  /** Each grant lists at most `MAX_LISTED_ACCESS_GRANT_MEMBERS` people; `memberCount` counts all. */
+  /** Each grant lists at most `memberLimit` people; `memberCount` counts all. */
   const ranked = executor
     .select({
       grantId: accessGrantMember.grantId,
@@ -258,7 +259,7 @@ export async function readAccessItemHolders(
     ? await executor
         .select()
         .from(ranked)
-        .where(lte(ranked.rank, MAX_LISTED_ACCESS_GRANT_MEMBERS))
+        .where(lte(ranked.rank, memberLimit))
         .orderBy(asc(ranked.grantId), asc(ranked.rank))
     : []
   return {

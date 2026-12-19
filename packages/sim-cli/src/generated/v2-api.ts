@@ -12652,6 +12652,7 @@ export type ListAccessItemHoldersParams = {
 export type ListAccessItemHoldersQuery = {
   item: string
   workspaceId?: string
+  memberLimit?: number
 }
 
 type ListAccessItemHoldersResponseRef0 = {
@@ -28061,6 +28062,12 @@ export const V2_OPERATIONS = {
       workspaceId: {
         kind: 'string',
         describe: 'Read who has it in this workspace; omit for outside one.',
+      },
+      memberLimit: {
+        kind: 'integer',
+        maximum: 500,
+        describe:
+          'Most people to list per grant, up to 500, which is the default. `memberCount` always counts everyone.',
       },
     },
   },

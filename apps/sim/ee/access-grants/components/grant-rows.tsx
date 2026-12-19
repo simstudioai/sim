@@ -11,7 +11,9 @@ import type { AccessGrant } from '@/hooks/queries/access-grants'
 /** People, items, where and until when, for a grant's list row. */
 function summarizeGrant(grant: AccessGrant): string {
   return [
-    formatPeople(grant.memberCount + (grant.directoryGroup?.memberCount ?? 0)),
+    grant.directoryGroup
+      ? `${formatPeople(grant.memberCount)} + ${grant.directoryGroup.displayName}`
+      : formatPeople(grant.memberCount),
     plural(grant.items.filter((item) => item.includedForKey === null).length, 'item'),
     formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length),
     describeEnd(grant.endsAt, ''),

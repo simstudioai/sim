@@ -612,7 +612,7 @@ export function GroupDetail({
         setAddMembersError(getErrorMessage(error, 'Failed to add members'))
       }
     },
-    [viewingGroup.id, organizationId]
+    [viewingGroup.id, organizationId, bulkAddMembers]
   )
 
   const confirmDelete = useCallback(async () => {
@@ -988,6 +988,11 @@ export function GroupDetail({
                 {...controls}
               />
             </div>
+            {!viewingGroup.isDefault && (
+              <p className='text-[var(--text-muted)] text-small'>
+                Organization-wide settings are in the default group.
+              </p>
+            )}
             {platformCategorySections.length === 0 && !matchesSearchApi && (
               <SettingsEmptyState variant='inline'>
                 No features match your filters.

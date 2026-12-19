@@ -14,11 +14,14 @@ import { expandAccessGrantItems } from '@/lib/access-grants/items'
 import {
   type AccessGrantActor,
   type AccessGrantDetail,
+  type AccessGrantMemberPageOptions,
   type AccessGrantSummary,
+  accessGrantExists,
   countAccessGrantPeople,
   deleteAccessGrantMember,
   deleteAccessGrantRecord,
   insertAccessGrantRecord,
+  listAccessGrantMemberRecords,
   listAccessGrantRecords,
   listPersonalAccessGrantRecords,
   listPersonalAccessGrantsHoldingItem,
@@ -177,6 +180,17 @@ export const getAccessGrant = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireAccessControl,
   async execute({ input }: OrganizationUseCaseContext<GrantInput>): Promise<AccessGrantWithImpact> {
     return presentWithImpact(input.organizationId, input.grantId)
+  },
+})
+
+/** The people a grant names by hand, by email, a page at a time and narrowed by `search`. */
+export const listAccessGrantMembers = defineAuthorizedOrganizationUseCase({
+  operation: accessGrantOperations.read,
+  authorizeResource: requireAccessControl,
+  async execute({ input }: OrganizationUseCaseContext<GrantInput & AccessGrantMemberPageOptions>) {
+    if (!(await accessGrantExists(db, input.organizationId, input.grantId)))
+      throw new OrchestrationError('not_found', 'Grant not found')
+    return listAccessGrantMemberRecords(input.grantId, input)
   },
 })
 
@@ -378,7 +392,7 @@ export const listAccessItemHolders = defineAuthorizedOrganizationUseCase({
     input,
     principal,
   }: OrganizationUseCaseContext<
-    OrganizationInput & { item: string; workspaceId?: string }
+    OrganizationInput & { item: string; workspaceId?: string; memberLimit?: number }
   >): Promise<AccessItemHolders> {
     const actor = actorOf(principal)
     if (input.workspaceId)
@@ -407,7 +421,8 @@ export const listAccessItemHolders = defineAuthorizedOrganizationUseCase({
         ...grants.filter((grant) => grant.items.some((item) => item.key === itemKey)),
         ...personal.grants,
       ],
-      personal.truncated
+      personal.truncated,
+      input.memberLimit
     )
   },
 })

@@ -26,7 +26,7 @@ import type {
 import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/ee/access-requests/lib/constants'
 import type { AccessRequestApplyOutcome } from '@/ee/access-requests/lib/schemas'
-import { accessGrantKeys } from '@/hooks/queries/utils/access-grant-keys'
+import { accessGrantKeys, hasKeyPrefix } from '@/hooks/queries/utils/access-grant-keys'
 import {
   ACCESS_REQUESTS_STALE_TIME,
   accessRequestKeys,
@@ -160,7 +160,7 @@ export function useAccessRequestPreview(
     enabled: Boolean(organizationId && requestId),
     staleTime: ACCESS_REQUESTS_STALE_TIME,
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === organizationId && previousQuery.queryKey[3] === requestId
+      hasKeyPrefix(previousQuery?.queryKey, accessRequestKeys.preview(organizationId, requestId))
         ? previous
         : undefined,
   })

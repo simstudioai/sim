@@ -1,12 +1,19 @@
 'use client'
 
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   addAccessGrantMembersContract,
   createAccessGrantContract,
   deleteAccessGrantContract,
   getAccessGrantContract,
+  listAccessGrantMembersContract,
   listAccessGrantsContract,
   listAccessItemHoldersContract,
   readEffectiveAccessContract,
@@ -14,7 +21,12 @@ import {
   updateAccessGrantContract,
 } from '@/lib/api/contracts/access-grants'
 import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts/types'
-import { ACCESS_GRANTS_STALE_TIME, accessGrantKeys } from '@/hooks/queries/utils/access-grant-keys'
+import {
+  ACCESS_GRANTS_STALE_TIME,
+  accessGrantKeys,
+  hasKeyPrefix,
+  invalidateAccessViews,
+} from '@/hooks/queries/utils/access-grant-keys'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 
@@ -55,6 +67,33 @@ export function useAccessGrant(organizationId: string, grantId: string | null) {
   })
 }
 
+const GRANT_MEMBERS_PAGE_SIZE = 50
+
+/**
+ * The people a grant names by hand, by email, a page at a time and narrowed on the server. A new
+ * search keeps the current rows on screen until it answers.
+ */
+export function useAccessGrantMembers(organizationId: string, grantId: string, search: string) {
+  return useInfiniteQuery({
+    queryKey: accessGrantKeys.members(organizationId, grantId, search),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(listAccessGrantMembersContract, {
+        params: { id: organizationId, grantId },
+        query: { search: search || undefined, limit: GRANT_MEMBERS_PAGE_SIZE, cursor: pageParam },
+        signal,
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    select: (data) => ({ ...data, members: data.pages.flatMap((page) => page.members) }),
+    enabled: Boolean(organizationId) && Boolean(grantId),
+    staleTime: ACCESS_GRANTS_STALE_TIME,
+    placeholderData: (previous, previousQuery) =>
+      hasKeyPrefix(previousQuery?.queryKey, accessGrantKeys.grantMembers(organizationId, grantId))
+        ? previous
+        : undefined,
+  })
+}
+
 /** Every setting a member has at a place (outside workspaces when `workspaceId` is null), and why. */
 export function useEffectiveAccess(
   organizationId: string,
@@ -76,18 +115,22 @@ export function useEffectiveAccess(
   })
 }
 
-/** The groups and grants that decide one item at a place, and who the grants name. */
+/**
+ * The groups and grants that decide one item at a place, and up to `memberLimit` of each grant's
+ * people.
+ */
 export function useAccessItemHolders(
   organizationId: string,
   item: string,
-  workspaceId: string | null
+  workspaceId: string | null,
+  memberLimit: number
 ) {
   return useQuery({
-    queryKey: accessGrantKeys.holders(organizationId, item, workspaceId),
+    queryKey: accessGrantKeys.holders(organizationId, item, workspaceId, memberLimit),
     queryFn: async ({ signal }) => {
       const data = await requestJson(listAccessItemHoldersContract, {
         params: { id: organizationId },
-        query: { item, workspaceId: workspaceId ?? undefined },
+        query: { item, workspaceId: workspaceId ?? undefined, memberLimit },
         signal,
       })
       return data.holders
@@ -105,8 +148,8 @@ function invalidateAfterGrantChange(queryClient: QueryClient, organizationId: st
   void queryClient.invalidateQueries({
     queryKey: accessGrantKeys.organizationLists(organizationId),
   })
-  void queryClient.invalidateQueries({ queryKey: accessGrantKeys.effectiveAccesses() })
-  void queryClient.invalidateQueries({ queryKey: accessGrantKeys.holderLists() })
+  void queryClient.invalidateQueries({ queryKey: accessGrantKeys.memberLists() })
+  invalidateAccessViews(queryClient)
   void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.userConfigs() })
   void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
   void queryClient.invalidateQueries({
