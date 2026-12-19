@@ -158,23 +158,19 @@ describe('scanning for a secret referenced inside a sealed field', () => {
     ['quote an envelope-shaped value', `"${envelopeShaped}`],
   ])('reads a sealed server behind a full cap of headers that %s', async (_, header) => {
     const naming = generateId()
-    const lookalikes = Array.from({ length: 201 }, (_, index) => ({
-      id: generateId(),
+    // Stored as plaintext, as rows written before headers were sealed: a write now seals them.
+    const lookalikeHeaders = JSON.stringify({ Authorization: header })
+    await db.execute(sql`
+      INSERT INTO mcp_servers (id, workspace_id, name, transport, headers)
+      SELECT gen_random_uuid()::text, ${workspaceId}, 'a-' || n, 'http', ${lookalikeHeaders}::text::json
+      FROM generate_series(1, 201) AS n`)
+    await db.insert(mcpServers).values({
+      id: naming,
       workspaceId,
-      name: `a-${index}`,
+      name: 'z-sealed',
       transport: 'http',
-      headers: { Authorization: header },
-    }))
-    await db.insert(mcpServers).values([
-      ...lookalikes,
-      {
-        id: naming,
-        workspaceId,
-        name: 'z-sealed',
-        transport: 'http',
-        headers: { Authorization: sealedHeader('Bearer {{OPENAI_SECRET}}') },
-      },
-    ])
+      headers: { Authorization: sealedHeader('Bearer {{OPENAI_SECRET}}') },
+    })
 
     const scan = await scanSecretReferences({ workspaceId, name: 'OPENAI_SECRET' })
 

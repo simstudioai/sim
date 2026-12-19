@@ -88,7 +88,7 @@ describe('sealing MCP headers and SSO OIDC configs during migrate', () => {
 
   async function insertHeaders(headers: Record<string, string>) {
     const id = generateId()
-    await sql`INSERT INTO mcp_servers (id, headers) VALUES (${id}, ${JSON.stringify(headers)}::json)`
+    await sql`INSERT INTO mcp_servers (id, headers) VALUES (${id}, ${JSON.stringify(headers)}::text::json)`
     return id
   }
 

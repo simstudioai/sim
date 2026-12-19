@@ -223,7 +223,7 @@ describe('sealing targets standing in for key-requiring script migrations', () =
   it('seals literal MCP header values, leaving env-reference-only ones as written', async () => {
     const id = generateId()
     const headers = { Authorization: 'Bearer abc', 'X-Env': '{{MY_KEY}}' }
-    await sql`INSERT INTO mcp_servers (id, headers) VALUES (${id}, ${JSON.stringify(headers)}::json)`
+    await sql`INSERT INTO mcp_servers (id, headers) VALUES (${id}, ${JSON.stringify(headers)}::text::json)`
     const storedHeaders = async () => {
       const [row] = await sql<{ text: string }[]>`
         SELECT headers::text AS text FROM mcp_servers WHERE id = ${id}`
