@@ -26,12 +26,12 @@
  *   bun run scripts/generate-v2-cli-api.ts --check      # fail if it is stale
  */
 
-import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { pascal, schemaToTypeScript } from '../apps/sim/lib/api/contracts/typescript'
+import { formatGeneratedSource } from './format-generated-source'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CONTRACTS_DIR = path.join(ROOT, 'apps/sim/lib/api/contracts/v2')
@@ -660,34 +660,14 @@ export function render(operations: Operation[], docs: Map<string, OperationDoc>)
   return out.join('\n')
 }
 
-/**
- * Runs the emitted source through `bun fmt`, so the pre-commit hook has nothing to rewrite
- * and `--check` never reports drift that did not happen.
- */
-function format(source: string): string {
-  const result = spawnSync(process.execPath, ['fmt', `--stdin-filepath=${OUTPUT}`], {
-    input: source,
-    encoding: 'utf8',
-    cwd: ROOT,
-  })
-
-  if (result.status !== 0 || !result.stdout) {
-    // Fail loudly: silently emitting unformatted output would reintroduce the
-    // exact hook-rewrites-generated-file loop this exists to close.
-    throw new Error(
-      `bun fmt failed to format the generated output (status ${result.status}): ${result.stderr ?? ''}`
-    )
-  }
-
-  return result.stdout
-}
-
 async function main() {
   const args = new Set(process.argv.slice(2))
   const operations = await collectOperations()
 
-  const generated = format(
-    render(operations, await loadSummaries(await loadWorkspaceKeyDenialMarkers()))
+  const generated = formatGeneratedSource(
+    render(operations, await loadSummaries(await loadWorkspaceKeyDenialMarkers())),
+    OUTPUT,
+    ROOT
   )
 
   if (args.has('--check')) {

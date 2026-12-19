@@ -10,6 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatGeneratedSource } from './format-generated-source'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_DIR = path.join(ROOT, 'apps/sim/app')
@@ -55,22 +56,7 @@ ${lines.join('\n')}
 `
 }
 
-/**
- * The table goes through `bun fmt` before it is written or compared, so the pre-commit
- * hook and `bun run format:check` on the checked-in file never disagree with `--check`.
- */
-function formatted(source: string): string {
-  const result = Bun.spawnSync([process.execPath, 'fmt', '--stdin-filepath', OUTPUT], {
-    stdin: Buffer.from(source),
-    cwd: ROOT,
-  })
-  if (result.exitCode !== 0) {
-    throw new Error(`bun fmt failed: ${result.stderr.toString()}`)
-  }
-  return result.stdout.toString()
-}
-
-const content = formatted(render())
+const content = formatGeneratedSource(render(), OUTPUT, ROOT)
 const routeCount = content.split('pattern:').length - 1
 if (process.argv.includes('--check')) {
   const current = fs.existsSync(OUTPUT) ? fs.readFileSync(OUTPUT, 'utf8') : ''

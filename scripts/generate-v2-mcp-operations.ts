@@ -24,10 +24,10 @@
  *   bun run scripts/generate-v2-mcp-operations.ts --check      # fail if it is stale
  */
 
-import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatGeneratedSource } from './format-generated-source'
 import {
   collectOperations,
   docPathKey,
@@ -149,23 +149,6 @@ export function render(operations: readonly McpOperation[]): string {
   return out.join('\n')
 }
 
-/**
- * Runs the emitted source through `bun fmt`, which also sorts the import list:
- * the pre-commit hook applies exactly that to a committed file, so anything less
- * leaves a file the hook rewrites and `--check` then reports as stale.
- */
-function format(source: string): string {
-  const result = spawnSync(process.execPath, ['fmt', `--stdin-filepath=${OUTPUT}`], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    input: source,
-  })
-  if (result.status !== 0 || !result.stdout) {
-    throw new Error(`bun fmt failed on the generated operation table: ${result.stderr ?? ''}`)
-  }
-  return result.stdout
-}
-
 /** `METHOD path` keys of operations whose public reference is not yet published. */
 async function loadUnpublishedOperationKeys(): Promise<Set<string>> {
   const { unpublishedDocumentation } = await import(
@@ -208,7 +191,7 @@ async function main() {
     })
   }
 
-  const generated = format(render(operations))
+  const generated = formatGeneratedSource(render(operations), OUTPUT, ROOT)
   const relative = path.relative(ROOT, OUTPUT)
 
   if (check) {

@@ -18,6 +18,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from '@typescript/typescript6'
+import { formatGeneratedSource } from './format-generated-source'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SCHEMA_PATH = join(ROOT, 'packages/db/schema.ts')
@@ -138,15 +139,7 @@ export const GENERATED_DB_CONSTANTS = ${json(barrelConstants)} as const
 `
 }
 
-const format = Bun.spawnSync([process.execPath, 'fmt', '--stdin-filepath', OUTPUT_PATH], {
-  cwd: ROOT,
-  stdin: new TextEncoder().encode(render()),
-})
-if (format.exitCode !== 0) {
-  console.error(format.stderr.toString())
-  process.exit(1)
-}
-const output = format.stdout.toString()
+const output = formatGeneratedSource(render(), OUTPUT_PATH, ROOT)
 
 if (process.argv.includes('--check')) {
   let current = ''
