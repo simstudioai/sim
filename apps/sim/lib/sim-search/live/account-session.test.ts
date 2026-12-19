@@ -49,6 +49,7 @@ async function adminSession() {
       accessToken: 'admin-token',
       origin: 'https://gitlab.example.com',
       adminSource: { id: 's1', config: {} },
+      combined: undefined,
     } satisfies ResolvedLiveAccount,
     policies: {},
     signal: new AbortController().signal,

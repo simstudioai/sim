@@ -619,7 +619,10 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       measureSearchStage('live.accounts', () => listLiveAccounts(input, userId)),
     ])
     if (queries) {
-      /** Queries naming different sources of one combined account count toward its own limits. */
+      /**
+       * Queries naming different sources of one combined account count toward its own limits; the
+       * renamed queries only check that limit and are not what is searched.
+       */
       const named = queries.map((query) => {
         const { accountId } = query
         const account = accountId
@@ -1452,7 +1455,7 @@ async function readLinkedDocument(
       /** The reader's own location fields, so the ID matches the one a search of the account mints. */
       const { id, container, kind } = read.document
       const reference = {
-        account: account.id,
+        account: read.document.accountId ?? account.id,
         provider: account.provider,
         ...read.reference,
         ...(id ? { id } : {}),

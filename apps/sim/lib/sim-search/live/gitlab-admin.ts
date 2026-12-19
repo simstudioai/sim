@@ -245,7 +245,6 @@ async function sourceSets(
   return sets
 }
 
-/** The items under each key, in the order first seen. */
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>()
   for (const item of items) {
@@ -699,9 +698,10 @@ const ANY_TERM_KINDS: readonly GitLabSearchKind[] = ['issues', 'merge_requests',
 const ANY_TERM_MAX_PROJECTS = 5
 
 /**
- * Projects one page opens, across its collections, to confirm results that carry no current path.
- * Each is one GitLab request after a shared identity read, leaving most of the request budget to
- * the page's searches, group checks and person lookup, and to later reads.
+ * Projects one page opens to confirm results that carry no current path, shared by its
+ * collections and its any-word pass. Each is one GitLab request after a shared identity read,
+ * leaving most of the request budget to the page's searches, group checks and person lookup, and
+ * to later reads.
  */
 const MAX_PROJECT_CHECKS = 5
 
@@ -712,7 +712,7 @@ const MAX_PROJECT_CHECKS = 5
 interface PageGaps {
   groups: Set<string>
   unchecked: boolean
-  opened: Set<number>
+  opened: Set<string>
 }
 
 /** Part of the any-word budget its searches may use, leaving the rest to check what they found. */
@@ -832,7 +832,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const projectsByPath = groupBy(catalog, (project) => project.path)
   /**
    * The candidates the viewer is granted, each through its own source. A project several sources'
-   * catalogs hold is kept once, through the first that grants it.
+   * catalogs hold is kept under every one that grants it, in member order.
    */
   const permittedProjects = async (candidates: GroupProject[]) => {
     if (!csv) return candidates
@@ -850,15 +850,19 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         for (const project of owned) if (grants.has(`project:${project.id}`)) granted.add(project)
       })
     )
-    const kept = new Set<number>()
-    return candidates.filter((project) => {
-      if (!granted.has(project) || kept.has(project.id)) return false
-      kept.add(project.id)
-      return true
-    })
+    return candidates.filter((project) => granted.has(project))
   }
-  let projectGrants: Promise<GroupProject[]> | undefined
-  const fallbackProjects = () => (projectGrants ??= permittedProjects(catalog))
+  let grantedCatalog: Promise<Map<string, GroupProject[]>> | undefined
+  /** Each granted project's sources in member order, by project ID in catalog order. */
+  const ownersById = () =>
+    (grantedCatalog ??= permittedProjects(catalog).then((granted) =>
+      groupBy(granted, (project) => String(project.id))
+    ))
+  /** Each granted project once, under its first granting source, in catalog order. */
+  const fallbackProjects = async () =>
+    [...(await ownersById()).values()].flatMap((owners) => owners.slice(0, 1))
+  const grantedOwners = async (project: GroupProject) =>
+    (await ownersById()).get(String(project.id)) ?? []
   /**
    * Whether the member's group still has its imported ID and path. Among groups searched together,
    * one GitLab no longer finds counts as moved, and a moved one is left out.
@@ -890,10 +894,30 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     })())
   const groupMoved = () =>
     new NativeSearchError('unavailable', 'An admin must refresh the GitLab group connection.')
-  // One group is checked up front; groups searched together are each checked once their
-  // projects are about to be returned or opened.
+  // Combined groups are checked lazily, when their projects are returned or opened.
   if (!combined && !(await groupMatches(first))) throw groupMoved()
-  const sessions = new Map<number, ReturnType<typeof createProjectSession>>()
+  const sessions = new Map<string, ReturnType<typeof createProjectSession>>()
+  const sessionKey = (project: GroupProject) => `${project.member.source.id}:${project.id}`
+  /** A combined account's project session, whose documents name the source they came through. */
+  const owned = (
+    opened: Awaited<ReturnType<typeof createProjectSession>>,
+    member: GroupMember
+  ): Awaited<ReturnType<typeof createProjectSession>> => {
+    const accountId = `${PREFIX}${member.source.id}`
+    return {
+      ...opened,
+      async search(search) {
+        const page = await opened.search(search)
+        return {
+          ...page,
+          documents: page.documents.map((document) => ({ ...document, accountId })),
+        }
+      },
+      async read(reference) {
+        return { ...(await opened.read(reference)), accountId }
+      },
+    }
+  }
   const session = (project: GroupProject) => {
     const { member } = project
     if (!gitLabProjectInGroup(project.path, member.group))
@@ -901,7 +925,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         'unavailable',
         'This project is outside the configured GitLab group.'
       )
-    let result = sessions.get(project.id)
+    let result = sessions.get(sessionKey(project))
     if (!result) {
       result = groupMatches(member).then((matches) => {
         if (!matches) throw groupMoved()
@@ -928,30 +952,56 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
               projectPath: project.path,
             },
           }
-        )
+        ).then((opened) => (combined ? owned(opened, member) : opened))
       })
-      sessions.set(project.id, result)
+      const key = sessionKey(project)
+      const opening = result
+      sessions.set(key, opening)
+      // A combined account opens a project again after a failure GitLab may not repeat.
+      if (combined)
+        opening.catch((error: unknown) => {
+          if (
+            sessions.get(key) === opening &&
+            !isLocalRefusal(error) &&
+            !(error instanceof NativeSearchError && error.httpStatus === 404)
+          )
+            sessions.delete(key)
+        })
     }
     return result
+  }
+  /**
+   * The session of the first of a project's granting sources it still opens under: one whose
+   * group moved, or that no longer holds the project, gives way to the next.
+   */
+  const openOwned = async (owners: readonly GroupProject[]) => {
+    let refusal: unknown
+    for (const project of owners) {
+      try {
+        return await session(project)
+      } catch (error) {
+        if (!isLocalRefusal(error)) throw error
+        refusal = error
+      }
+    }
+    throw refusal
   }
   const searchScope = combined
     ? { instance: true as const, backend: `${input.combined?.accountId}/instance` }
     : { groupId: first.group.id, backend: `${source.id}/${first.group.id}` }
-  /** Issues and merge requests carry their project's current path in their URL. */
-  const carriesPath = (document: NativeDocument) =>
-    document.kind === 'issues' || document.kind === 'merge_requests'
   /**
-   * Whether an issue or merge request found across the instance is still in its source's group,
-   * by the project path its URL carries: a project moved out stays in the catalog until the next
-   * import. Other results are checked by opening their project.
+   * The project's current path an issue or merge request's URL carries, if it carries one: a
+   * project moved out of its group stays in the catalog until the next import. Other results are
+   * checked by opening their project.
    */
-  const stillInGroup = (document: NativeDocument, project: GroupProject) => {
-    if (!carriesPath(document)) return true
+  const urlProjectPath = (document: NativeDocument) => {
+    if (document.kind !== 'issues' && document.kind !== 'merge_requests') return undefined
     const prefix = `https://${host}/`
     const url = document.url ?? ''
     const end = url.indexOf('/-/')
-    if (!url.toLowerCase().startsWith(prefix.toLowerCase()) || end <= prefix.length) return true
-    return gitLabProjectInGroup(url.slice(prefix.length, end), project.member.group)
+    if (!url.toLowerCase().startsWith(prefix.toLowerCase()) || end <= prefix.length)
+      return undefined
+    return url.slice(prefix.length, end)
   }
   /**
    * False for an issue the reader can never see here, known from the result alone: CSV grants
@@ -991,76 +1041,85 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     const matching = new Set(owners.filter((_, index) => matches[index]))
     for (const [index, member] of owners.entries())
       if (!matches[index]) gaps.groups.add(member.source.id)
-    const allowed = new Map(
-      permitted
-        .filter((project) => matching.has(project.member))
-        .map((project) => [String(project.id), project])
+    /** Each project's granting sources whose group still matches, in member order. */
+    const allowed = groupBy(
+      permitted.filter((project) => matching.has(project.member)),
+      (project) => String(project.id)
     )
-    result.documents = result.documents.filter((document) => {
-      const project = allowed.get(document.container ?? '')
-      return project !== undefined && (!combined || stillInGroup(document, project))
-    })
+    /** The source each kept result is placed under: the first that still holds its project. */
+    const placed = new Map<NativeDocument, GroupProject>()
+    for (const document of result.documents) {
+      const path = combined ? urlProjectPath(document) : undefined
+      const owner = allowed
+        .get(document.container ?? '')
+        ?.find((project) => path === undefined || gitLabProjectInGroup(path, project.member.group))
+      if (owner) placed.set(document, owner)
+    }
     if (combined) {
       /**
        * Results without a current path are kept only from projects that still open where they
-       * were imported. One moved away or deleted is dropped silently; one that could not be
-       * checked is dropped and noted, and opened again by a later page or read. A rate limit,
-       * deadline or refused token fails the collection, as its search would.
+       * were imported, under the first granting source that opens them. One moved away or deleted
+       * is dropped silently; one that could not be checked is dropped and noted, and opened again
+       * by a later page or read. A rate limit, deadline or refused token fails the collection, as
+       * its search would.
        */
-      const pathless = result.documents.filter((document) => !carriesPath(document))
-      const projects = [
-        ...new Set(pathless.flatMap((document) => allowed.get(document.container ?? '') ?? [])),
-      ].filter((project) => {
-        if (gaps.opened.has(project.id)) return true
-        if (gaps.opened.size >= MAX_PROJECT_CHECKS) {
-          gaps.unchecked = true
-          return false
-        }
-        gaps.opened.add(project.id)
-        return true
-      })
-      const confirmed = new Set<GroupProject>()
-      await Promise.all(
-        projects.map(async (project) => {
-          let opening: ReturnType<typeof session> | undefined
-          try {
-            opening = session(project)
-            await opening
-            confirmed.add(project)
-          } catch (error) {
-            input.signal.throwIfAborted()
-            if (
-              isLocalRefusal(error) ||
-              (error instanceof NativeSearchError && error.httpStatus === 404)
-            )
-              return
-            if (sessions.get(project.id) === opening) sessions.delete(project.id)
-            if (
-              isTransientGroupError(error) ||
-              (error instanceof NativeSearchError &&
-                error.status === 'reconnect' &&
-                error.httpStatus !== 403)
-            )
-              throw error
+      const pathless = result.documents.filter(
+        (document) => placed.has(document) && urlProjectPath(document) === undefined
+      )
+      const ids = [...new Set(pathless.map((document) => document.container ?? ''))].filter(
+        (id) => {
+          if (gaps.opened.has(id)) return true
+          if (gaps.opened.size >= MAX_PROJECT_CHECKS) {
             gaps.unchecked = true
+            return false
+          }
+          gaps.opened.add(id)
+          return true
+        }
+      )
+      const opened = new Map<string, GroupProject>()
+      await Promise.all(
+        ids.map(async (id) => {
+          for (const project of allowed.get(id) ?? []) {
+            try {
+              await session(project)
+              opened.set(id, project)
+              return
+            } catch (error) {
+              input.signal.throwIfAborted()
+              if (isLocalRefusal(error)) continue
+              if (error instanceof NativeSearchError && error.httpStatus === 404) return
+              if (
+                isTransientGroupError(error) ||
+                (error instanceof NativeSearchError &&
+                  error.status === 'reconnect' &&
+                  error.httpStatus !== 403)
+              )
+                throw error
+              gaps.unchecked = true
+              return
+            }
           }
         })
       )
-      result.documents = result.documents.filter((document) => {
-        const project = allowed.get(document.container ?? '')
-        return carriesPath(document) || (project !== undefined && confirmed.has(project))
-      })
+      for (const document of pathless) {
+        const project = opened.get(document.container ?? '')
+        if (project) placed.set(document, project)
+        else placed.delete(document)
+      }
     }
+    result.documents = result.documents.filter((document) => placed.has(document))
     for (const document of result.documents) {
-      const project = allowed.get(document.container ?? '')
-      if (!document.url && project) {
+      const project = placed.get(document)
+      if (!project) continue
+      if (!document.url)
         document.url = gitLabDocumentUrl(
           `https://${host}/${project.path.split('/').map(segment).join('/')}`,
           kind,
           document.id,
           document.revision
         )
-      }
+      if (combined) document.accountId = `${PREFIX}${project.member.source.id}`
     }
     return result
   }
@@ -1079,9 +1138,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     const readable = new Set<NativeDocument>()
     const check = async (id: string) => {
       const owners = projectsById.get(id) ?? []
-      const project = owners.length > 1 ? (await permittedProjects(owners))[0] : owners[0]
-      if (!project) return
-      const { verify } = await session(project)
+      const granted = owners.length > 1 ? await permittedProjects(owners) : owners
+      if (!granted.length) return
+      const { verify } = await openOwned(granted)
       for (const document of visible)
         if (document.container === id && (await verify(document, document.accessMetadata)))
           readable.add(document)
@@ -1109,7 +1168,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const withAnyTermMatches = async (
     page: NativePage,
     search: NativeSearchInput,
-    answered: ReadonlySet<GitLabSearchKind>
+    answered: ReadonlySet<GitLabSearchKind>,
+    gaps: PageGaps
   ): Promise<NativePage> => {
     const query = gitLabAnyTermQuery(search.query)
     if (
@@ -1127,7 +1187,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         const budget = request.signal ?? input.signal
         const signal = AbortSignal.any([budget, AbortSignal.timeout(ANY_TERM_SEARCH_MS)])
         const scoped = withRequestSignal(client, signal)
-        const gaps: PageGaps = { groups: new Set(), unchecked: false, opened: new Set() }
+        const termGaps: PageGaps = { groups: new Set(), unchecked: false, opened: gaps.opened }
         const { documents, partial } = await collectNativePages(
           ANY_TERM_KINDS.filter((kind) => answered.has(kind)).map((kind) =>
             waitWithAbort(
@@ -1135,14 +1195,14 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
                 scoped,
                 { ...request, native: { provider: 'gitlab', query, kind } },
                 kind,
-                gaps
+                termGaps
               ),
               signal
             )
           ),
           ''
         )
-        incomplete = Boolean(partial) || gaps.groups.size > 0 || gaps.unchecked
+        incomplete = Boolean(partial) || termGaps.groups.size > 0 || termGaps.unchecked
         const ranked = rankPartialMatches(
           documents.filter((document) => relevant(`${document.title}\n${document.content}`)),
           [],
@@ -1265,7 +1325,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
             cursor.positions[index] = null
             return []
           }
-          result = await (await session(project)).search({
+          result = await (await openOwned(await grantedOwners(project))).search({
             ...query,
             native: {
               provider: 'gitlab',
@@ -1376,47 +1436,54 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ...failures,
       ]),
     }
-    return withAnyTermMatches(page, search, answered)
+    return withAnyTermMatches(page, search, answered, gaps)
   }
-  const referencedProject = async (container?: string) => {
+  /** The sources that grant the project a reference names, in member order. */
+  const referencedOwners = async (container?: string) => {
     const owners = container
       ? (projectsById.get(container) ?? projectsByPath.get(container))
       : undefined
-    return owners ? (await permittedProjects(owners))[0] : undefined
+    return owners ? permittedProjects(owners) : []
   }
   return {
     /** The viewer's own contributions to the group's projects; each entry is verified later. */
     async activity(request: NativeActivityInput): Promise<NativeActivityPage> {
       const person = await viewerGitLabPerson(client, own)
-      const urls = new Map(
-        (await fallbackProjects()).map((project) => [
-          String(project.id),
-          `https://${host}/${project.path.split('/').map(segment).join('/')}`,
-        ])
-      )
-      return gitLabActivity(client, request, {
+      const projects = await fallbackProjects()
+      const byId = new Map(projects.map((project) => [String(project.id), project]))
+      const page = await gitLabActivity(client, request, {
         path: `/api/v4/users/${person.id}/events`,
         kinds: new Set(gitLabSourceKinds(source.config)),
-        projectUrl: async (id) => urls.get(id),
+        projectUrl: async (id) => {
+          const project = byId.get(id)
+          return project && `https://${host}/${project.path.split('/').map(segment).join('/')}`
+        },
       })
+      if (combined)
+        for (const { events } of page.streams)
+          for (const { document } of events) {
+            const project = byId.get(document.container ?? '')
+            if (project) document.accountId = `${PREFIX}${project.member.source.id}`
+          }
+      return page
     },
     async verify(reference: Reference, evidence?: Record<string, unknown>) {
-      const project = await referencedProject(reference.container)
-      return project ? (await session(project)).verify(reference, evidence) : false
+      const owners = await referencedOwners(reference.container)
+      return owners.length ? (await openOwned(owners)).verify(reference, evidence) : false
     },
     async read(reference: Reference) {
-      const project = await referencedProject(reference.container)
-      if (!project)
+      const owners = await referencedOwners(reference.container)
+      if (!owners.length)
         throw new NativeSearchError(
           'unavailable',
           'This GitLab document is not available to your account.'
         )
-      return (await session(project)).read(reference)
+      return (await openOwned(owners)).read(reference)
     },
     async search(search: NativeSearchInput): Promise<NativePage> {
       if (search.native?.project) {
-        const project = await referencedProject(search.native.project)
-        return project ? (await session(project)).search(search) : { documents: [] }
+        const owners = await referencedOwners(search.native.project)
+        return owners.length ? (await openOwned(owners)).search(search) : { documents: [] }
       }
       const kinds = defaultKinds(gitLabSourceKinds(source.config), search)
       if (!kinds.length) return { documents: [] }

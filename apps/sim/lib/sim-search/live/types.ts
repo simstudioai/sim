@@ -59,6 +59,11 @@ export interface NativeDocument {
    * as a meeting on each attendee's calendar. Only the first verified copy is kept.
    */
   dedupeKey?: string
+  /**
+   * The account a reference to this document names, when not the account that found it: a source
+   * searched together with others names itself, so the reference outlives the others.
+   */
+  accountId?: string
   id: string
   container?: string
   containerName?: string

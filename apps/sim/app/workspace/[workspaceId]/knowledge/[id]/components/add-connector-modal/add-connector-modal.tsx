@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import {
   Checkbox,
   Chip,
@@ -94,7 +94,6 @@ const CONNECTOR_ENTRIES = Object.entries(CONNECTOR_META_REGISTRY)
 /** Bounds one GitLab group submission, since each group runs its own discovery. */
 const MAX_GITLAB_GROUPS = 100
 
-/** One GitLab group path or numeric ID per line, trimmed and de-duplicated. */
 function parseGitLabGroups(value: string): string[] {
   return Array.from(new Set(value.split('\n').map((line) => line.trim()))).filter(Boolean)
 }
@@ -226,8 +225,16 @@ export function AddConnectorModal({
     isPending: isCreatingConnector,
   } = useCreateConnector()
   const [groupProgress, setGroupProgress] = useState<{ done: number; total: number } | null>(null)
-  /** The running bulk add; closing the dialog stops it before its next group. */
-  const groupRun = useRef<{ stopped: boolean } | null>(null)
+  /** The running bulk add; closing or leaving the dialog stops it before its next group. */
+  const groupRun = useRef<{ stopped: boolean; discovery?: AbortController } | null>(null)
+  /** Stops the running bulk add, cancelling the group read in progress. */
+  const stopGroupRun = () => {
+    if (!groupRun.current) return
+    groupRun.current.stopped = true
+    groupRun.current.discovery?.abort()
+    groupRun.current = null
+  }
+  useEffect(() => stopGroupRun, [])
   const isCreating = isCreatingConnector || groupProgress !== null
 
   const liveSearch = isSearchIndex
@@ -521,9 +528,7 @@ export function AddConnectorModal({
   const closeSetup = (nextOpen: boolean) => {
     if (!nextOpen && setupDraftKey) useConnectorSetupStore.getState().clearDraft(setupDraftKey)
     if (!nextOpen && groupRun.current) {
-      groupRun.current.stopped = true
-      groupRun.current = null
-      gitlabPermissions.discovery?.controller.abort()
+      stopGroupRun()
       setGroupProgress(null)
     }
     if (!nextOpen) {
@@ -598,17 +603,28 @@ export function AddConnectorModal({
       .map((field) => field.canonicalParamId ?? field.id)
   )
 
-  /** Each group becomes its own source, created one at a time; groups not added stay in the field to retry. */
+  /** Sequential, so groups not added stay in the field to retry. */
   const createGroups = async (request: CreateConnectorParams, groups: string[]) => {
-    const run = { stopped: false }
+    const run: NonNullable<typeof groupRun.current> = { stopped: false }
     groupRun.current = run
+    const groupRequest: CreateConnectorParams = {
+      ...request,
+      onDiscovery: (progress) => {
+        if (run.stopped) return
+        run.discovery = progress?.controller
+        request.onDiscovery?.(progress)
+      },
+    }
     const left: string[] = []
     const failures: string[] = []
     for (const [index, group] of groups.entries()) {
       if (run.stopped) return
       setGroupProgress({ done: index, total: groups.length })
       try {
-        await createConnectorAsync({ ...request, sourceConfig: { ...request.sourceConfig, group } })
+        await createConnectorAsync({
+          ...groupRequest,
+          sourceConfig: { ...request.sourceConfig, group },
+        })
       } catch (err) {
         if (run.stopped) return
         if (isAbortError(err)) {
@@ -751,7 +767,7 @@ export function AddConnectorModal({
         onOpenChange={closeSetup}
         srTitle={step === 'select-type' ? 'Add source' : modalTitle}
         size='md'
-        dismissDisabled={isCreatingConnector}
+        dismissDisabled={isCreatingConnector && groupProgress === null}
       >
         <ChipModalHeader onClose={() => closeSetup(false)}>
           {step === 'configure' ? (

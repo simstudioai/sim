@@ -1244,6 +1244,7 @@ describe('adding several GitLab groups at once', () => {
     await openGroupSetup(onOpenChange)
     await enterGroups('group-a\ngroup-b\ngroup-c')
     await click(button('Save connection'))
+    mocks.createPending = true
     await act(async () => pending[0]())
     expect(mocks.createAsync).toHaveBeenCalledTimes(2)
 
@@ -1252,6 +1253,23 @@ describe('adding several GitLab groups at once', () => {
 
     expect(mocks.createAsync).toHaveBeenCalledTimes(2)
     expect(onOpenChange.mock.calls).toEqual([[false]])
+  })
+
+  it('stops adding groups when the dialog is unmounted', async () => {
+    const pending: (() => void)[] = []
+    mocks.createAsync.mockImplementation(
+      () => new Promise<void>((resolve) => pending.push(resolve))
+    )
+    await openGroupSetup()
+    await enterGroups('group-a\ngroup-b\ngroup-c')
+    await click(button('Save connection'))
+    await act(async () => pending[0]())
+
+    await act(async () => root?.unmount())
+    root = null
+    await act(async () => pending[1]())
+
+    expect(mocks.createAsync).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the groups that were added and leaves only the failed ones to retry', async () => {

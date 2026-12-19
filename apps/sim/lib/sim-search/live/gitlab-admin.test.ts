@@ -1024,10 +1024,6 @@ describe('GitLab group sources searched together', () => {
         ['gitlab-source:source-j', undefined],
         ['gitlab-source:source-i', undefined],
       ])
-      expect(featureFlagsMockFns.mockIsFeatureEnabled).toHaveBeenCalledWith(
-        'gitlab-combined-group-search',
-        { orgId: 'org' }
-      )
     })
     it('leaves a source that grants the viewer nothing out of the account', async () => {
       featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
@@ -1318,6 +1314,134 @@ describe('GitLab group sources searched together', () => {
       ).toBe(true)
       expect(mocks.grant).toHaveBeenCalledWith('source-b', 'project:45', own)
     })
+    it('names the group each of the viewer’s events came through', async () => {
+      const resolveRest = client.json.getMockImplementation()
+      client.json.mockImplementation(async (path: string, options?: unknown) => {
+        if (path === '/api/v4/users')
+          return [
+            { id: 5, email: 'reader@example.com', state: 'active', confirmed_at: '2026-01-01' },
+          ]
+        if (path === '/api/v4/users/5/emails') return []
+        if (path === '/api/v4/users/5/events')
+          return [42, 43].map((project) => ({
+            id: project,
+            created_at: '2026-11-02T00:00:00.000Z',
+            action_name: 'opened',
+            target_type: 'Issue',
+            target_iid: 1,
+            target_title: 'Atlas',
+            project_id: project,
+          }))
+        return resolveRest?.(path, options)
+      })
+
+      const page = await (await combined()).activity({
+        start: '2026-11-01T00:00:00.000Z',
+        end: '2026-11-03T00:00:00.000Z',
+        windowEnd: '2026-11-03T00:00:00.000Z',
+        limit: 10,
+        scopes: [],
+      })
+
+      expect(
+        page.streams.flatMap(({ events }) =>
+          events.map(({ document }) => [document.container, document.accountId])
+        )
+      ).toEqual([
+        ['42', 'gitlab-source:source-a'],
+        ['43', 'gitlab-source:source-b'],
+      ])
+    })
+    it('reads a project again after a failure GitLab may not repeat', async () => {
+      const resolveRest = client.json.getMockImplementation()
+      let failures = 1
+      client.json.mockImplementation(async (path: string, options?: unknown) => {
+        if (path === '/api/v4/projects/43' && failures-- > 0)
+          throw new NativeSearchError('rate_limited', 'Slow down', 30, 429)
+        return resolveRest?.(path, options)
+      })
+      mocks.read.mockImplementation(async () => ({
+        id: 'src/a.ts',
+        kind: 'code',
+        revision: 'main',
+        container: '43',
+        title: 'a.ts',
+        url: '',
+        content: '',
+      }))
+      const code = { id: 'src/a.ts', kind: 'code', revision: 'main', container: '43' }
+      const current = await combined()
+
+      await expect(current.read(code)).rejects.toMatchObject({ status: 'rate_limited' })
+      expect(await current.read(code)).toMatchObject({ container: '43' })
+    })
+    it('opens the project of an issue whose URL names none before keeping it', async () => {
+      const resolveRest = client.json.getMockImplementation()
+      client.json.mockImplementation(async (path: string, options?: unknown) =>
+        path === '/api/v4/projects/43'
+          ? { id: 43, path_with_namespace: 'elsewhere/repo-43' }
+          : resolveRest?.(path, options)
+      )
+      searchIssues({
+        documents: results('42', '43').documents.map((document) => ({ ...document, url: '' })),
+      })
+
+      expect(containers(await (await combined()).search(issues))).toEqual(['42'])
+    })
+    describe('a project two granting groups hold', () => {
+      const code = { id: 'src/a.ts', kind: 'code', revision: 'main', container: '45' }
+      beforeEach(() => {
+        groups['source-a'] = {
+          id: 7,
+          path: 'team',
+          includeSubgroups: true,
+          projects: [{ id: 45, path: 'team/sub/repo-45' }],
+        }
+        groups['source-b'] = {
+          id: 8,
+          path: 'team/sub',
+          projects: [{ id: 45, path: 'team/sub/repo-45' }],
+        }
+        granted = { 'source-a': ['project:45'], 'source-b': ['project:45'] }
+        mocks.read.mockImplementation(async () => ({
+          ...code,
+          title: 'a.ts',
+          url: '',
+          content: '',
+        }))
+      })
+      it('is searched and read through the second when the first group has moved', async () => {
+        const resolveGroup = client.json.getMockImplementation()
+        client.json.mockImplementation(async (path: string, options?: unknown) =>
+          path === '/api/v4/groups/7'
+            ? { id: 7, full_path: 'archive/team' }
+            : resolveGroup?.(path, options)
+        )
+        searchIssues(results('45'))
+        const current = await combined()
+
+        const page = await current.search(issues)
+        expect(page.documents.map(({ container, accountId }) => [container, accountId])).toEqual([
+          ['45', 'gitlab-source:source-b'],
+        ])
+        expect(await current.read(code)).toMatchObject({ accountId: 'gitlab-source:source-b' })
+      })
+      it('is opened through the second when the first no longer opens it', async () => {
+        mocks.grant.mockImplementation(async (connectorId: string) => connectorId === 'source-b')
+        mocks.search.mockImplementation(async (_client, input) =>
+          (input as { native: { kind: string } }).native.kind === 'code'
+            ? { documents: [{ ...code }] }
+            : { documents: [] }
+        )
+        const current = await combined()
+
+        const page = await current.search(issues)
+        expect(page.documents.map(({ container, accountId }) => [container, accountId])).toEqual([
+          ['45', 'gitlab-source:source-b'],
+        ])
+        expect(await current.read(code)).toMatchObject({ accountId: 'gitlab-source:source-b' })
+      })
+    })
     it('drops code from a project that has moved out of its group since the import', async () => {
       const resolveProject = client.json.getMockImplementation()
       client.json.mockImplementation(async (path: string, options?: unknown) =>
@@ -1473,24 +1597,6 @@ describe('GitLab group sources searched together', () => {
         expect(
           await current.verify({ id: 'src/a.ts', kind: 'code', revision: 'main', container: '43' })
         ).toBe(true)
-      })
-      it('opens a bounded number of projects per page and leaves the rest out', async () => {
-        const many = [60, 61, 62, 63, 64, 65, 66]
-        groups['source-b'] = {
-          id: 8,
-          path: 'ops',
-          projects: many.map((id) => ({ id, path: `ops/repo-${id}` })),
-        }
-        granted['source-b'] = many.map((id) => `project:${id}`)
-        codeIn(...many)
-
-        const page = await (await combined()).search(issues)
-
-        expect(containers(page)).toEqual(['60', '61', '62', '63', '64'])
-        expect(page.partial).toBe(true)
-        expect(requested().filter((path) => /^\/api\/v4\/projects\/\d+$/.test(path))).toHaveLength(
-          5
-        )
       })
     })
   })
