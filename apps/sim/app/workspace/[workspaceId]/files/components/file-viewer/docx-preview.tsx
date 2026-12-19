@@ -35,7 +35,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
   const releaseShownRef = useRef(() => {})
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
-  const [renderError, setRenderError] = useState<unknown>(null)
+  const [renderError, setRenderError] = useState<Error | null>(null)
   const [shown, setShown] = useState<ShownDocx | null>(null)
   const { scrollRef, contentRef, toolbar } = usePagedView({
     pageCount: shown?.pageCount ?? 0,
@@ -74,7 +74,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
         contentRef.current?.replaceChildren()
         releaseShownRef.current()
         setShown(null)
-        setRenderError(err)
+        setRenderError(toError(err))
       }
     }
 

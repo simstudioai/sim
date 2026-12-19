@@ -1074,7 +1074,7 @@ function useStaleKeyRecoveryState(
  */
 class DocNotReadyError extends FileDisplayError {
   constructor() {
-    super("This preview isn't ready. Reopen the file shortly, or generate it again.")
+    super("This preview isn't ready. Reload the page shortly, or generate the file again.")
     this.name = 'DocNotReadyError'
   }
 }

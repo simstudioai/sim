@@ -43,7 +43,7 @@ export const XlsxPreview = memo(function XlsxPreview({
   const fileData = preview.data
 
   const [activeSheet, setActiveSheet] = useState(0)
-  const [renderError, setRenderError] = useState<unknown>(null)
+  const [renderError, setRenderError] = useState<Error | null>(null)
   /** Grids are kept so returning to a tab does not read it again. */
   const [readSheets, setReadSheets] = useState<ReadSheets | null>(null)
   const sheetsOfFile = readSheets?.source === fileData ? readSheets : null
@@ -68,7 +68,7 @@ export const XlsxPreview = memo(function XlsxPreview({
       } catch (err) {
         if (!cancelled) {
           logger.error('XLSX parse failed', { error: toError(err).message })
-          setRenderError(err)
+          setRenderError(toError(err))
         }
       }
     }

@@ -38,7 +38,7 @@ interface PptxSandboxHostProps {
   buffer: ArrayBuffer
   onRenderStart?: () => void
   onRenderComplete?: () => void
-  onRenderError?: (error: unknown) => void
+  onRenderError?: (error: Error) => void
 }
 
 export const PptxSandboxHost = memo(function PptxSandboxHost({
@@ -125,7 +125,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         if (controller.signal.aborted) return
 
         logger.error('PPTX render failed', { error: toError(error).message })
-        onRenderErrorRef.current?.(error)
+        onRenderErrorRef.current?.(toError(error))
       }
     }
 

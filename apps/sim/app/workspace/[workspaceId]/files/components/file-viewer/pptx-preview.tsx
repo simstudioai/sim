@@ -25,7 +25,7 @@ export const PptxPreview = memo(function PptxPreview({
   const fileData = preview.data
 
   const [hasRendered, setHasRendered] = useState(false)
-  const [renderError, setRenderError] = useState<unknown>(null)
+  const [renderError, setRenderError] = useState<Error | null>(null)
 
   useEffect(() => {
     // Fetched alongside the deck; a failed load is reported by the render that awaits it.

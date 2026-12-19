@@ -178,9 +178,12 @@ export function fetchFailureReason(error: Error): string {
  * The reason for a preview whose bytes could not be fetched, or that failed to render them.
  * Viewers keep the error they caught as is, so the wording is decided here and nowhere else.
  */
-export function resolvePreviewError(fetchError: Error | null, renderError: unknown): string | null {
+export function resolvePreviewError(
+  fetchError: Error | null,
+  renderError: Error | null
+): string | null {
   if (fetchError) return fetchFailureReason(fetchError)
-  return renderError == null ? null : previewFailureReason(renderError)
+  return renderError ? previewFailureReason(renderError) : null
 }
 
 /** Behind an image, so its transparent parts read as such and dark artwork shows on a dark page. */
