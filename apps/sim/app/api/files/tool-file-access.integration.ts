@@ -41,7 +41,7 @@ beforeAll(async () => {
     { id: generateId(), organizationId, userId: colleagueId, role: 'member' },
     { id: generateId(), organizationId, userId: memberId, role: 'member' },
   ])
-  const [, otherWorkspace] = await insertWorkspaceFixture(db, [
+  await insertWorkspaceFixture(db, [
     {
       id: runWorkspaceId,
       ownerId: memberId,
@@ -75,7 +75,6 @@ beforeAll(async () => {
   ])
   await db.insert(workspaceFiles).values({
     id: generateId(),
-    projectId: otherWorkspace.projectId,
     key: otherFileKey,
     userId: colleagueId,
     workspaceId: otherWorkspaceId,
