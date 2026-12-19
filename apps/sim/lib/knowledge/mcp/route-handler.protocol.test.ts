@@ -1,3 +1,8 @@
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv'
+import { Client as LegacyClient } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport as LegacyStreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { McpServer } from '@modelcontextprotocol/server'
 import { member } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
@@ -20,7 +25,10 @@ import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { simSearchConnectorsMock } from '@sim/testing/mocks/sim-search-connectors.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { v2ApiKeyAuthModuleMock, v2RouteMocks } from '@sim/testing/mocks/v2-route.mock'
+import { isRecordLike } from '@sim/utils/object'
+import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 const mocks = vi.hoisted(() => ({ index: vi.fn(), liveSearch: vi.fn() }))
 vi.mock('@/lib/api/server/routes/v2-api-key-auth', () => v2ApiKeyAuthModuleMock)
@@ -65,6 +73,99 @@ const principal = createPersonalApiKeyPrincipal({
   userId: 'person-1',
   scopes: ['search:read', 'assistant:use'],
 })
+
+const SEARCH_MCP_URL = new URL('http://localhost/api/mcp/search/organizations/org-1')
+const CREDENTIAL = { 'x-api-key': 'personal-key', 'x-forwarded-for': '127.0.0.1' }
+const MODERN = '2026-07-28'
+
+/** Answers a client's HTTP exchanges with the real route, recording each JSON-RPC method and status. */
+function routeFetch(log: Array<{ rpc?: string; status: number }>) {
+  return async (input: string | URL | Request, init?: RequestInit) => {
+    queueTableRows(member, [{ role: 'member' }])
+    const request = new NextRequest(input instanceof Request ? input : new Request(input, init))
+    const body = request.method === 'POST' ? await request.clone().json() : undefined
+    const method = request.method as 'GET' | 'POST' | 'DELETE'
+    const response = await handlers[method](
+      request,
+      createRouteContext({ organizationId: 'org-1' })
+    )
+    log.push({ rpc: body?.method, status: response.status })
+    return response
+  }
+}
+
+function modernClient(
+  mode: 'auto' | { pin: string },
+  log: Array<{ rpc?: string; status: number }> = []
+) {
+  const client = new Client(
+    { name: 'modern-test', version: '1.0.0' },
+    { versionNegotiation: { mode } }
+  )
+  const transport = new StreamableHTTPClientTransport(SEARCH_MCP_URL, {
+    fetch: routeFetch(log),
+    requestInit: { headers: CREDENTIAL },
+  })
+  return { client, transport }
+}
+
+function legacyClient() {
+  const client = new LegacyClient({ name: 'legacy-test', version: '1.0.0' })
+  const transport = new LegacyStreamableHTTPClientTransport(SEARCH_MCP_URL, {
+    fetch: routeFetch([]),
+    requestInit: { headers: CREDENTIAL },
+  })
+  return { client, transport }
+}
+
+/** Each era's tools with the schema dialect and task-support declarations set aside. */
+function withoutEraDeclarations(tools: Array<Record<string, unknown>>) {
+  return tools.map(({ execution, inputSchema, outputSchema, ...tool }) => ({
+    ...tool,
+    inputSchema: withoutDialect(inputSchema),
+    ...(outputSchema ? { outputSchema: withoutDialect(outputSchema) } : {}),
+  }))
+}
+
+function withoutDialect(schema: unknown) {
+  if (!isRecordLike(schema)) return schema
+  const { $schema, ...rest } = schema
+  return rest
+}
+
+/** Compiles every tool schema the way a 2026-07-28 client does, choosing the engine by dialect. */
+function compileEverySchema(tools: Array<{ inputSchema: object; outputSchema?: object }>) {
+  const validator = new AjvJsonSchemaValidator()
+  for (const tool of tools) {
+    validator.getValidator(tool.inputSchema)
+    if (tool.outputSchema) validator.getValidator(tool.outputSchema)
+  }
+}
+
+/** What v1 of the SDK listed for a registered schema: its draft-07 conversion. */
+function v1JsonSchema(schema: unknown, io: 'input' | 'output') {
+  if (!(schema instanceof z.ZodType)) throw new Error('Expected a zod schema')
+  return z.toJSONSchema(schema, { target: 'draft-7', io })
+}
+
+/** Each 2025-era listed schema is exactly what v1 of the SDK emitted for the registered schema. */
+function expectV1Schemas(
+  tools: Array<{ name: string; inputSchema: object; outputSchema?: object }>,
+  registerTool: {
+    mock: {
+      calls: Array<[string, { inputSchema?: unknown; outputSchema?: unknown }, ...unknown[]]>
+    }
+  }
+) {
+  const registered = new Map(registerTool.mock.calls.map(([name, config]) => [name, config]))
+  for (const tool of tools) {
+    const config = registered.get(tool.name)
+    expect(tool.inputSchema).toEqual(v1JsonSchema(config?.inputSchema, 'input'))
+    if (config?.outputSchema) {
+      expect(tool.outputSchema).toEqual(v1JsonSchema(config.outputSchema, 'output'))
+    }
+  }
+}
 
 /** Posts one message over the real route, SDK transport, and Search MCP server. */
 function post(body: unknown, headers: Record<string, string> = {}) {
@@ -209,16 +310,41 @@ describe('Search MCP tool arguments with one possible reading', () => {
 })
 
 describe('Search MCP refusals name their reason on the route log line', () => {
-  it('names the SDK refusal and the protocol version a client asked for', async () => {
+  it('names an unsupported protocol revision and the version a client asked for', async () => {
+    const response = await post(
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/list',
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2099-01-01',
+            'io.modelcontextprotocol/clientInfo': { name: 'raw', version: '1.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      },
+      { 'mcp-protocol-version': '2099-01-01', 'mcp-method': 'tools/list' }
+    )
+    expect(response.status).toBe(400)
+    expect(readResponseError(response)).toEqual({
+      errorCode: '-32022',
+      errorReason: 'Bad Request: Unsupported protocol version',
+      errorDetail: '2099-01-01',
+      expected: true,
+    })
+  })
+
+  it('names a 2025-era version header it does not speak as a client error, as before', async () => {
     const response = await post(
       { jsonrpc: '2.0', id: 1, method: 'tools/list' },
-      { 'mcp-protocol-version': '2099-01-01' }
+      { 'mcp-protocol-version': '2024-01-01' }
     )
     expect(response.status).toBe(400)
     expect(readResponseError(response)).toEqual({
       errorCode: '-32000',
       errorReason: 'Bad Request: Unsupported protocol version',
-      errorDetail: '2099-01-01',
+      errorDetail: '2024-01-01',
     })
   })
 
@@ -230,5 +356,51 @@ describe('Search MCP refusals name their reason on the route log line', () => {
       errorField: 'body',
       errorReason: 'invalid_type',
     })
+  })
+})
+
+describe('Search MCP protocol eras', () => {
+  it('serves a negotiating 2026-07-28 client without a refused probe or an initialize', async () => {
+    const log: Array<{ rpc?: string; status: number }> = []
+    const { client, transport } = modernClient('auto', log)
+    await client.connect(transport)
+    try {
+      expect(client.getProtocolEra()).toBe('modern')
+      const result = await client.callTool({ name: 'search', arguments: { query: 'release' } })
+      expect(result.isError).not.toBe(true)
+      expect(searchedInput().query).toBe('release')
+      expect(log).toEqual([
+        { rpc: 'server/discover', status: 200 },
+        { rpc: 'tools/call', status: 200 },
+      ])
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('lists the same tools to both eras, each in its own schema dialect', async () => {
+    const registerTool = vi.spyOn(McpServer.prototype, 'registerTool')
+    const modern = modernClient({ pin: MODERN })
+    const legacy = legacyClient()
+    await modern.client.connect(modern.transport)
+    await legacy.client.connect(legacy.transport)
+    try {
+      const { tools: modernTools } = await modern.client.listTools()
+      const { tools: legacyTools } = await legacy.client.listTools()
+      expect(legacyTools.map((tool) => tool.name)).toContain('search')
+      for (const tool of legacyTools) {
+        expect(tool.inputSchema.$schema).toBe('http://json-schema.org/draft-07/schema#')
+        expect(tool.execution).toEqual({ taskSupport: 'forbidden' })
+      }
+      for (const tool of modernTools) {
+        expect(tool.inputSchema.$schema).toBe('https://json-schema.org/draft/2020-12/schema')
+      }
+      expect(withoutEraDeclarations(modernTools)).toEqual(withoutEraDeclarations(legacyTools))
+      compileEverySchema([...modernTools, ...legacyTools])
+      expectV1Schemas(legacyTools, registerTool)
+    } finally {
+      await modern.client.close()
+      await legacy.client.close()
+    }
   })
 })

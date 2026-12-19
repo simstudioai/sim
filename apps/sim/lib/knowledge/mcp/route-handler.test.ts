@@ -35,7 +35,8 @@ const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
   close: vi.fn(),
 }))
-vi.mock('@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js', () => ({
+vi.mock('@modelcontextprotocol/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@modelcontextprotocol/server')>()),
   WebStandardStreamableHTTPServerTransport: class {
     handleRequest = mocks.handle
   },

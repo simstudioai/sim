@@ -42,6 +42,7 @@
     "test:workflow-pinned-execute:e2e": "bun --no-env-file scripts/test-workflow-pinned-execute-e2e.ts",
     "test:desktop-inbox:e2e": "bun --no-env-file scripts/test-desktop-inbox-e2e.ts",
     "test:cli-run-latency:e2e": "bun --no-env-file scripts/test-cli-run-latency-e2e.ts",
+    "test:mcp-protocol-eras:e2e": "bun --no-env-file scripts/test-mcp-protocol-eras-e2e.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "email:dev": "email dev --dir components/emails",
@@ -131,6 +132,7 @@
     "@linear/sdk": "97.1.0",
     "@marsidev/react-turnstile": "1.6.3",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/server": "2.4.0",
     "@napi-rs/canvas": "0.1.100",
     "@opentelemetry/api": "^1.9.0",
     "@opentelemetry/core": "2.12.0",
@@ -318,6 +320,7 @@
     "@sim/auth-ui": "workspace:*"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
     "@next/env": "16.5.3",
     "@opentelemetry/context-async-hooks": "2.12.0",
     "@playwright/test": "1.64.1",

@@ -1,4 +1,4 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult } from '@modelcontextprotocol/server'
 import {
   createPersonalApiKeyPrincipal,
   createWorkspaceApiKeyPrincipal,
@@ -12,7 +12,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const hoisted = vi.hoisted(() => ({
   tools: new Map<
     string,
-    (input: Record<string, unknown>, extra: { signal: AbortSignal }) => Promise<CallToolResult>
+    (
+      input: Record<string, unknown>,
+      ctx: { mcpReq: { signal: AbortSignal } }
+    ) => Promise<CallToolResult>
   >(),
   configs: new Map<
     string,
@@ -46,14 +49,14 @@ vi.mock('@/lib/core/utils/after-response', () => ({ afterResponse: hoisted.after
 vi.mock('@/lib/knowledge/mcp/activity', () => ({
   recordOrganizationSearchMcpActivity: hoisted.recordActivity,
 }))
-vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
+vi.mock('@modelcontextprotocol/server', () => ({
   McpServer: class {
     registerTool(
       name: string,
       config: { description: string; inputSchema: { parse: (input: unknown) => unknown } },
       run: (
         input: Record<string, unknown>,
-        extra: { signal: AbortSignal }
+        ctx: { mcpReq: { signal: AbortSignal } }
       ) => Promise<CallToolResult>
     ) {
       hoisted.tools.set(name, run)
@@ -108,7 +111,7 @@ function create() {
 function call(tool: string, input: Record<string, unknown>, signal = new AbortController().signal) {
   const run = mocks.tools.get(tool)
   if (!run) throw new Error(`Missing tool ${tool}`)
-  return run(input, { signal })
+  return run(input, { mcpReq: { signal } })
 }
 
 beforeEach(() => {
