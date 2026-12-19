@@ -17,15 +17,18 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
 import { v2WorkflowErrorPolicies } from '@/lib/workflows/api'
 import { activateWorkflowVersion, deployWorkflow } from '@/lib/workflows/application/deployments'
 
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
+vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
 
 const ownerId = generateId()
 const deployerId = generateId()
@@ -34,19 +37,24 @@ const workspaceId = generateId()
 const groupId = generateId()
 const workflowId = generateId()
 const liveVersionId = generateId()
-const webhookVersionId = generateId()
+const otherTriggerVersionId = generateId()
 const liveWebhookId = generateId()
+const liveHookId = generateId()
+const addedHookId = generateId()
+const otherHookId = generateId()
 
 const deployer = createSessionPrincipal({ userId: deployerId })
 
-const triggerBlock = {
-  id: 'hook',
-  type: 'generic_webhook',
-  name: 'Webhook',
-  position: { x: 0, y: 0 },
-  enabled: true,
-  subBlocks: {},
-  outputs: {},
+function triggerBlock(id: string) {
+  return {
+    id,
+    type: 'generic_webhook',
+    name: `Webhook ${id}`,
+    position: { x: 0, y: 0 },
+    enabled: true,
+    subBlocks: {},
+    outputs: {},
+  }
 }
 const emptyState = { blocks: {}, edges: [], loops: {}, parallels: {} }
 
@@ -82,6 +90,13 @@ async function refusal(run: () => Promise<unknown>) {
   expect(v2WorkflowErrorPolicies.concealWorkflowAuthorization.render(error)?.status).toBe(403)
 }
 
+function deploy() {
+  return deployWorkflow.execute({
+    principal: deployer,
+    input: { workflowId, requestId: generateId() },
+  })
+}
+
 async function versions() {
   return db
     .select({ id: workflowDeploymentVersion.id, isActive: workflowDeploymentVersion.isActive })
@@ -96,11 +111,8 @@ async function operations() {
     .where(eq(workflowDeploymentOperation.workflowId, workflowId))
 }
 
-async function webhooks() {
-  return db
-    .select({ id: webhook.id, isActive: webhook.isActive })
-    .from(webhook)
-    .where(eq(webhook.workflowId, workflowId))
+async function setLiveWebhookEnabled(isActive: boolean) {
+  await db.update(webhook).set({ isActive }).where(eq(webhook.id, liveWebhookId))
 }
 
 beforeAll(async () => {
@@ -167,21 +179,29 @@ beforeAll(async () => {
     createdAt: now,
     updatedAt: now,
   })
-  await db.insert(workflowBlocks).values({
-    id: triggerBlock.id,
-    workflowId,
-    type: triggerBlock.type,
-    name: triggerBlock.name,
-    positionX: '0',
-    positionY: '0',
-  })
+  await db.insert(workflowBlocks).values(
+    [liveHookId, addedHookId].map((id) => ({
+      id,
+      workflowId,
+      type: 'generic_webhook',
+      name: `Webhook ${id}`,
+      positionX: '0',
+      positionY: '0',
+    }))
+  )
   await db.insert(workflowDeploymentVersion).values([
-    { id: liveVersionId, workflowId, version: 1, state: emptyState, isActive: true },
     {
-      id: webhookVersionId,
+      id: liveVersionId,
+      workflowId,
+      version: 1,
+      state: { ...emptyState, blocks: { [liveHookId]: triggerBlock(liveHookId) } },
+      isActive: true,
+    },
+    {
+      id: otherTriggerVersionId,
       workflowId,
       version: 2,
-      state: { ...emptyState, blocks: { [triggerBlock.id]: triggerBlock } },
+      state: { ...emptyState, blocks: { [otherHookId]: triggerBlock(otherHookId) } },
       isActive: false,
     },
   ])
@@ -189,8 +209,9 @@ beforeAll(async () => {
     id: liveWebhookId,
     workflowId,
     deploymentVersionId: liveVersionId,
-    blockId: 'existing',
+    blockId: liveHookId,
     provider: 'generic',
+    providerConfig: { triggerId: 'generic_webhook' },
     path: `deploy-webhook-gate-${generateId()}`,
     isActive: true,
     failedCount: 0,
@@ -209,21 +230,16 @@ afterAll(async () => {
 })
 
 check(
-  'a deploy whose draft has a webhook trigger is refused before anything is admitted',
+  'a deploy that adds a webhook trigger beside the live one is refused before anything is admitted',
   async () => {
-    await refusal(() =>
-      deployWorkflow.execute({
-        principal: deployer,
-        input: { workflowId, requestId: generateId() },
-      })
-    )
+    await refusal(deploy)
     expect(await versions()).toHaveLength(2)
     expect(await operations()).toEqual([])
   }
 )
 
 check(
-  'activating a version with a webhook trigger is refused and leaves the live one',
+  'activating a version whose webhook trigger is not live is refused and leaves the live one',
   async () => {
     for (const transition of ['activate', 'rollback'] as const) {
       await refusal(() =>
@@ -235,11 +251,29 @@ check(
     }
     const rows = await versions()
     expect(rows.find((row) => row.id === liveVersionId)?.isActive).toBe(true)
-    expect(rows.find((row) => row.id === webhookVersionId)?.isActive).toBe(false)
+    expect(rows.find((row) => row.id === otherTriggerVersionId)?.isActive).toBe(false)
     expect(await operations()).toEqual([])
   }
 )
 
-check('a refusal leaves a webhook that is already live as it was', async () => {
-  expect(await webhooks()).toEqual([{ id: liveWebhookId, isActive: true }])
+check('republishing a paused webhook trigger is refused, as resuming it is', async () => {
+  await db.delete(workflowBlocks).where(eq(workflowBlocks.id, addedHookId))
+  await setLiveWebhookEnabled(false)
+  try {
+    await refusal(deploy)
+    expect(await operations()).toEqual([])
+  } finally {
+    await setLiveWebhookEnabled(true)
+  }
 })
+
+check(
+  'republishing a webhook trigger the live deployment already runs passes the gate',
+  async () => {
+    const error = await deploy().then(
+      () => null,
+      (caught: unknown) => caught
+    )
+    expect(error).not.toBeInstanceOf(PermissionGroupCapabilityError)
+  }
+)

@@ -129,6 +129,7 @@ export async function reactivateDeployedVersionInTx(
     .where(eq(workflow.id, workflowId))
 
   let outboxEventId: string | undefined
+  // permission-group-exempt: triggers.webhook — undo restores the version that was live before the sync, so it creates no trigger, and a refusal would leave the all-or-nothing undo half applied
   const prepared = await prepareWorkflowVersionActivation({
     workflowId,
     deploymentVersionId: versionRow.id,

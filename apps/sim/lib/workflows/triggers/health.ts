@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { webhook, workflow, workflowDeploymentVersion, workflowSchedule } from '@sim/db/schema'
+import { isPlainRecord } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import {
   and,
@@ -28,6 +29,7 @@ import {
   textKey,
   timestampKey,
 } from '@/lib/api/list-query'
+import type { DbOrTx } from '@/lib/db/types'
 import { resolveDeployedWebhookUrl } from '@/lib/webhooks/deployed-urls'
 import { POLL_BACKOFF_UNTIL_KEY, POLL_SOURCE_FAILURES_KEY } from '@/lib/webhooks/polling/utils'
 import {
@@ -39,6 +41,7 @@ import {
   isPollingWebhookProvider,
   POLLING_PROVIDERS,
 } from '@/triggers/constants'
+import type { WebhookTriggerBlock } from '@/triggers/webhook-url'
 
 /**
  * How a deployed trigger is fired: on a cron (`schedule`), by Sim polling a
@@ -164,6 +167,34 @@ function liveWebhookPredicate(workflowId: string, liveness: TriggerLiveness): SQ
   )
   if (!predicate) throw new Error('Live webhook predicate is empty')
   return predicate
+}
+
+/**
+ * Which of `triggers` would go live as a new webhook trigger rather than keep one that is running.
+ *
+ * A trigger is kept when the live deployment has an enabled row for the same block deploying as
+ * the same trigger: deploy reconciles registrations by block, so that row is what the publish
+ * keeps or re-registers in place. Anything else is new: a block with no live row, one that now
+ * deploys as a different trigger, or one whose live row is disabled, since a publish re-registers
+ * every trigger enabled and so resumes it. A row without its trigger id counts as nothing kept.
+ */
+export async function findNewWebhookTriggers(
+  workflowId: string,
+  triggers: readonly WebhookTriggerBlock[],
+  executor: DbOrTx = db
+): Promise<WebhookTriggerBlock[]> {
+  if (triggers.length === 0) return []
+  const live = await executor
+    .select({ blockId: webhook.blockId, providerConfig: webhook.providerConfig })
+    .from(webhook)
+    .where(and(liveWebhookPredicate(workflowId, 'running'), eq(webhook.isActive, true)))
+  const kept = new Set(
+    live.flatMap((row) => {
+      const triggerId = isPlainRecord(row.providerConfig) ? row.providerConfig.triggerId : undefined
+      return typeof triggerId === 'string' ? [`${row.blockId}:${triggerId}`] : []
+    })
+  )
+  return triggers.filter((trigger) => !kept.has(`${trigger.blockId}:${trigger.triggerId}`))
 }
 
 /**

@@ -82,6 +82,27 @@ export interface DeploymentAttemptResult {
   } | null
 }
 
+/** Why an admission hook refused the graph a publish was about to make live. */
+export interface GraphAdmissionRefusal {
+  message: string
+  code: OrchestrationErrorCode
+}
+
+/**
+ * Checks the graph a publish is about to make live, before anything is admitted: a refusal
+ * refuses the publish with its own message and code. Required on every publish so a new caller
+ * decides its gate rather than skipping it by omission.
+ */
+export type GraphAdmission = (graph: WorkflowState) => Promise<GraphAdmissionRefusal | null>
+
+/**
+ * The admission for a caller no permission group governs, such as the admin API or a test
+ * fixture: it admits every graph. Named so that skipping the application gates is visible.
+ */
+export async function admitAnyGraph(): Promise<null> {
+  return null
+}
+
 export interface PerformFullDeployParams {
   workflowId: string
   userId: string
@@ -109,11 +130,11 @@ export interface PerformFullDeployParams {
   actor?: PrincipalActor
   captureAnalytics?: false
   /**
-   * Checks the draft snapshot this deploy is about to publish, before anything is admitted: a
-   * refusal message refuses the deploy (`conflict`), so a caller publishes exactly the draft it
-   * expects and never one edited since it looked.
+   * The application gates on the exact draft snapshot this deploy publishes (see
+   * {@link GraphAdmission}): the acting principal's capabilities, and the fingerprint of the
+   * draft the caller reviewed. Pass {@link admitAnyGraph} where no principal is governed.
    */
-  admitDraft?: (draft: WorkflowState) => Promise<string | null>
+  admitDraft: GraphAdmission
 }
 
 /**
@@ -200,6 +221,8 @@ export async function prepareWorkflowSnapshotDeployment(params: {
   workspaceOperationId?: string
 }) {
   const workflowState = params.workflowState
+  const refusal = await params.params.admitDraft(workflowState)
+  if (refusal) return { success: false as const, error: refusal.message, errorCode: refusal.code }
   const validation = await validateDeploymentState(workflowState.blocks)
   if (!validation.success) return validation
 
@@ -268,9 +291,6 @@ async function performStableFullDeploy(params: {
       errorCode: 'validation',
     }
   }
-  const refusal = await params.params.admitDraft?.(workflowState)
-  if (refusal) return { success: false, error: refusal, errorCode: 'conflict' }
-
   const prepared = await prepareWorkflowSnapshotDeployment({ ...params, workflowState })
   if (!prepared.success) return prepared
   return finishPreparedWorkflowDeployment(prepared, params.requestId)
@@ -672,11 +692,11 @@ export interface PerformActivateVersionParams {
   actor?: PrincipalActor
   captureAnalytics?: false
   /**
-   * Checks the blocks of the version this activation is about to make live, before anything is
-   * admitted: a refusal message refuses the activation (`forbidden`). Not consulted when the
-   * version is already active, since that makes nothing new live.
+   * The application gates on the stored version this activation makes live (see
+   * {@link GraphAdmission}). Not consulted when the version is already active, since that makes
+   * nothing new live. Pass {@link admitAnyGraph} where no principal is governed.
    */
-  admitVersion?: (version: { blocks: Record<string, BlockState> }) => Promise<string | null>
+  admitVersion: GraphAdmission
 }
 
 export interface PerformActivateVersionResult {
@@ -787,8 +807,8 @@ export async function performActivateVersion(
     return { success: false, error: 'Invalid deployed state structure', errorCode: 'validation' }
   }
 
-  const refusal = await params.admitVersion?.({ blocks: blocks as Record<string, BlockState> })
-  if (refusal) return { success: false, error: refusal, errorCode: 'forbidden' }
+  const refusal = await params.admitVersion(versionRow.state as WorkflowState)
+  if (refusal) return { success: false, error: refusal.message, errorCode: refusal.code }
 
   const scheduleValidation = validateWorkflowSchedules(blocks as Record<string, BlockState>)
   if (!scheduleValidation.isValid) {

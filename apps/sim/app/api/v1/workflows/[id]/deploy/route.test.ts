@@ -40,6 +40,7 @@ vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScop
 vi.mock('@/triggers', () => triggersMock)
 
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import type { GraphAdmission } from '@/lib/workflows/orchestration'
 import { DELETE, POST } from '@/app/api/v1/workflows/[id]/deploy/route'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -125,6 +126,30 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
     expect(mockPerformFullDeploy).not.toHaveBeenCalled()
   })
 
+  const WEBHOOK_GRAPH = {
+    blocks: {
+      hook: {
+        id: 'hook',
+        type: 'generic_webhook',
+        name: 'Webhook',
+        position: { x: 0, y: 0 },
+        enabled: true,
+        triggerMode: true,
+        outputs: {},
+        subBlocks: {
+          selectedTriggerId: {
+            id: 'selectedTriggerId',
+            type: 'dropdown',
+            value: 'generic_webhook',
+          },
+        },
+      },
+    },
+    edges: [],
+    loops: {},
+    parallels: {},
+  } as WorkflowState
+
   /**
    * v1 deploys through the orchestration directly, so the route must hand it
    * the webhook-trigger gate itself; the orchestration mock honours the
@@ -143,35 +168,12 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
       })
       triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === 'generic_webhook')
       v1LogsMetaMockFns.mockCreateApiResponse.mockReturnValue({ body: {}, headers: {} })
-      const success = await mockPerformFullDeploy()
-      mockPerformFullDeploy.mockImplementation(
-        async (params: { admitDraft?: (draft: WorkflowState) => Promise<string | null> }) => {
-          const refusal = await params.admitDraft?.({
-            blocks: {
-              hook: {
-                id: 'hook',
-                type: 'generic_webhook',
-                name: 'Webhook',
-                position: { x: 0, y: 0 },
-                enabled: true,
-                triggerMode: true,
-                outputs: {},
-                subBlocks: {
-                  selectedTriggerId: {
-                    id: 'selectedTriggerId',
-                    type: 'dropdown',
-                    value: 'generic_webhook',
-                  },
-                },
-              },
-            },
-            edges: [],
-            loops: {},
-            parallels: {},
-          } as WorkflowState)
-          return refusal ? { success: false, error: refusal, errorCode: 'conflict' } : success
-        }
-      )
+      mockPerformFullDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
+        const refusal = await params.admitDraft(WEBHOOK_GRAPH)
+        return refusal
+          ? { success: false, error: refusal.message, errorCode: refusal.code }
+          : { success: true, version: 4, activeDeployment: null, latestDeploymentAttempt: null }
+      })
 
       const response = await POST(makeRequest('POST'), makeContext())
 

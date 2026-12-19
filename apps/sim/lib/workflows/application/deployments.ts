@@ -9,8 +9,14 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { OrchestrationError, type OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { withinDeadline } from '@/lib/core/utils/deadline'
+import type { DbOrTx } from '@/lib/db/types'
 import { listLiveWorkflowMcpToolsForWorkflow } from '@/lib/mcp/queries'
-import { capabilityRefusalError } from '@/lib/permission-groups/capabilities'
+import {
+  capabilityDeniedBy,
+  capabilityRefusal,
+  capabilityRefusalError,
+} from '@/lib/permission-groups/capabilities'
+import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { notifyWorkflowReverted } from '@/lib/realtime/notify'
 import { listDeployedWebhookUrls } from '@/lib/webhooks/deployed-urls'
 import { requireWorkflowExecutionUserId } from '@/lib/workflows/application/authorization'
@@ -26,6 +32,7 @@ import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
 import {
+  type GraphAdmission,
   getWorkflowDeploymentSummary,
   performActivateVersion,
   performFullDeploy,
@@ -37,8 +44,9 @@ import {
   loadWorkflowDeploymentVersionState,
   updateDeploymentVersionMetadata,
 } from '@/lib/workflows/persistence/utils'
-import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
-import { blocksRegisterWebhookTrigger } from '@/triggers/webhook-url'
+import { findNewWebhookTriggers } from '@/lib/workflows/triggers/health'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
+import { webhookTriggerBlocks } from '@/triggers/webhook-url'
 
 const logger = createLogger('WorkflowDeployments')
 
@@ -170,53 +178,82 @@ export class WorkflowDraftChangedError extends OrchestrationError {
 
 /** The draft gate a publish takes. */
 interface DraftAdmission {
-  admitDraft: (draft: WorkflowState) => Promise<string | null>
+  admitDraft: GraphAdmission
 }
 
-/** The workspace a publish goes live in, whose permission group governs the acting principal. */
-interface PublishWorkspace {
+/**
+ * Where a publish goes live: the workflow whose running triggers it may keep,
+ * in the workspace whose permission group governs the acting principal.
+ */
+interface PublishTarget {
+  workflowId: string
   workspaceId: string
   workspaceOrganizationId?: string | null
 }
 
-/** The blocks of a graph about to go live: a draft snapshot or a stored version. */
-interface PublishedGraph {
-  blocks: Record<string, BlockState>
-}
-
 /**
  * permission-group-enforced: triggers.webhook — a deploy or version activation
- * registers every trigger in the graph it publishes, which makes the workflow
- * reachable exactly as enabling a paused webhook would, so it is refused on the
- * same terms ({@link isWebhookTriggerWithheld}). Keyed to the graph rather than
- * to what is live now, so republishing a graph whose webhook is already live is
- * refused too: a member the group restricts cannot renew it.
+ * registers every trigger in the graph it publishes, so a trigger that is not
+ * already running makes the workflow reachable exactly as enabling a paused
+ * webhook would, and is refused on the same terms ({@link isWebhookTriggerWithheld}).
+ * A trigger the live deployment already runs, enabled, as the same trigger on
+ * the same block is kept rather than created ({@link findNewWebhookTriggers}),
+ * so a member the group restricts can still republish a workflow that has one.
  */
 async function webhookTriggerRefusal(
   principal: Principal,
-  workspace: PublishWorkspace,
-  graph: PublishedGraph
+  target: PublishTarget,
+  graph: WorkflowState
 ): Promise<OrchestrationError | null> {
-  if (!blocksRegisterWebhookTrigger(graph.blocks)) return null
-  return (await isWebhookTriggerWithheld(principal, workspace))
-    ? capabilityRefusalError('triggers.webhook')
-    : null
+  const triggers = webhookTriggerBlocks(graph.blocks)
+  if (triggers.length === 0 || !(await isWebhookTriggerWithheld(principal, target))) return null
+  const created = await findNewWebhookTriggers(target.workflowId, triggers)
+  return created.length > 0 ? capabilityRefusalError('triggers.webhook') : null
+}
+
+/**
+ * permission-group-enforced: triggers.webhook — the same gate as
+ * {@link webhookTriggerRefusal} for publishes by an acting person already
+ * established, inside the caller's transaction: a fork sync deploys every copied
+ * graph in the destination exactly as a deploy there would. Forking admits only
+ * a person as its subject, so `userId` is the governed principal. The group is
+ * read on `executor`, once per sync, and only when a graph has a trigger.
+ */
+export function webhookTriggerAdmissionForUser(
+  userId: string,
+  workspaceId: string,
+  executor: DbOrTx
+): (workflowId: string) => GraphAdmission {
+  let withheld: Promise<boolean> | undefined
+  return (workflowId) => async (graph) => {
+    const triggers = webhookTriggerBlocks(graph.blocks)
+    if (triggers.length === 0) return null
+    withheld ??= resolvePermissionGroupConfig(userId, workspaceId, undefined, executor).then(
+      (config) => capabilityDeniedBy('triggers.webhook', config)
+    )
+    if (!(await withheld)) return null
+    const created = await findNewWebhookTriggers(workflowId, triggers, executor)
+    return created.length > 0
+      ? { message: capabilityRefusal('triggers.webhook'), code: 'forbidden' }
+      : null
+  }
 }
 
 /**
  * Runs a publish under a gate the orchestration applies to the exact graph it
  * is about to make live, so an edit landing between a check and the snapshot
- * can never go live unchecked. The orchestration reports a refusal only as
- * text, so the gate's own error is thrown once the publish returns.
+ * can never go live unchecked. The gate's own error is thrown once the publish
+ * returns, so a capability refusal keeps its detail code past the
+ * orchestration's result.
  */
-async function withGraphAdmission<G, R>(
-  gate: (graph: G) => Promise<OrchestrationError | null>,
-  publish: (admit: (graph: G) => Promise<string | null>) => Promise<R>
+async function withGraphAdmission<R>(
+  gate: (graph: WorkflowState) => Promise<OrchestrationError | null>,
+  publish: (admit: GraphAdmission) => Promise<R>
 ): Promise<R> {
   let refusal: OrchestrationError | null = null
   const result = await publish(async (graph) => {
     refusal = await gate(graph)
-    return refusal?.message ?? null
+    return refusal ? { message: refusal.message, code: refusal.code } : null
   })
   if (refusal) throw refusal
   return result
@@ -228,13 +265,10 @@ async function withGraphAdmission<G, R>(
  */
 export function withWebhookTriggerAdmission<R>(
   principal: Principal,
-  workspace: PublishWorkspace,
-  publish: (admit: (graph: PublishedGraph) => Promise<string | null>) => Promise<R>
+  target: PublishTarget,
+  publish: (admit: GraphAdmission) => Promise<R>
 ): Promise<R> {
-  return withGraphAdmission(
-    (graph: PublishedGraph) => webhookTriggerRefusal(principal, workspace, graph),
-    publish
-  )
+  return withGraphAdmission((graph) => webhookTriggerRefusal(principal, target, graph), publish)
 }
 
 /**
@@ -253,7 +287,7 @@ export function withDeployAdmission<R>(
   publish: (admission: DraftAdmission) => Promise<R>
 ): Promise<R> {
   return withGraphAdmission(
-    async (draft: WorkflowState) => {
+    async (draft) => {
       const refusal = await webhookTriggerRefusal(principal, context, draft)
       if (refusal || expected === undefined) return refusal
       return (await draftSourceFingerprint(principal, context, draft)) === expected
@@ -360,8 +394,10 @@ export const activateWorkflowVersion = defineAuthorizedWorkflowUseCase({
     }
     await requireMutableWorkflow(context.workflowId)
 
-    let targetVersion = input.version
-    if (targetVersion === undefined) {
+    let version: number
+    if (input.version !== undefined) {
+      version = input.version
+    } else {
       if (input.transition !== 'rollback') {
         throw new OrchestrationError('validation', 'Version is required for activation')
       }
@@ -374,13 +410,12 @@ export const activateWorkflowVersion = defineAuthorizedWorkflowUseCase({
             : 'No previous deployment version to roll back to'
         )
       }
-      targetVersion = previous.version
+      version = previous.version
     }
 
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
-    const version = targetVersion
     const result = await withWebhookTriggerAdmission(principal, context, (admitVersion) =>
       performActivateVersion({
         workflowId: context.workflowId,

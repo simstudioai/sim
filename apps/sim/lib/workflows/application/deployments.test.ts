@@ -1,5 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { WorkflowLockedError } from '@sim/platform-authz/workflow'
+import { queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import {
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
@@ -69,7 +70,8 @@ import {
   deployWorkflow,
   undeployWorkflow,
 } from '@/lib/workflows/application/deployments'
-import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
+import type { GraphAdmission } from '@/lib/workflows/orchestration'
+import type { BlockState } from '@/stores/workflows/workflow/types'
 
 const mockAssertMutable = workflowAuthzMockFns.mockAssertWorkflowMutable
 const mockActivate = workflowsOrchestrationMockFns.mockPerformActivateVersion
@@ -462,6 +464,9 @@ describe('workflow deployment application use cases', () => {
     } as BlockState
 
     let publishedBlocks: Record<string, BlockState>
+    /** The enabled rows the live deployment runs, as the gate reads them. */
+    let liveRows: { blockId: string; providerConfig: unknown }[]
+    const liveHook = { blockId: 'hook', providerConfig: { triggerId: WEBHOOK_TRIGGER } }
 
     function withholdWebhookTriggers() {
       permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
@@ -473,27 +478,22 @@ describe('workflow deployment application use cases', () => {
     beforeEach(() => {
       triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === WEBHOOK_TRIGGER)
       publishedBlocks = { hook: triggerBlock() }
-      mockDeploy.mockImplementation(
-        async (params: { admitDraft?: (draft: WorkflowState) => Promise<string | null> }) => {
-          const refusal = await params.admitDraft?.({
-            blocks: publishedBlocks,
-            edges: [],
-            loops: {},
-            parallels: {},
-          } as WorkflowState)
-          if (refusal) return { success: false, error: refusal, errorCode: 'conflict' }
-          return { success: true, version: 4, deploymentVersionId: 'version-4', warnings: [] }
-        }
-      )
-      mockActivate.mockImplementation(
-        async (params: {
-          admitVersion?: (version: { blocks: Record<string, BlockState> }) => Promise<string | null>
-        }) => {
-          const refusal = await params.admitVersion?.({ blocks: publishedBlocks })
-          if (refusal) return { success: false, error: refusal, errorCode: 'forbidden' }
-          return { success: true, warnings: [] }
-        }
-      )
+      resetDbChainMock()
+      liveRows = []
+      const admit = async (gate: GraphAdmission) => {
+        queueTableRows(schemaMock.webhook, liveRows)
+        return gate({ blocks: publishedBlocks, edges: [], loops: {}, parallels: {} })
+      }
+      mockDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
+        const refusal = await admit(params.admitDraft)
+        if (refusal) return { success: false, error: refusal.message, errorCode: refusal.code }
+        return { success: true, version: 4, deploymentVersionId: 'version-4', warnings: [] }
+      })
+      mockActivate.mockImplementation(async (params: { admitVersion: GraphAdmission }) => {
+        const refusal = await admit(params.admitVersion)
+        if (refusal) return { success: false, error: refusal.message, errorCode: refusal.code }
+        return { success: true, warnings: [] }
+      })
     })
 
     it.each(adminPrincipals)(
@@ -601,6 +601,63 @@ describe('workflow deployment application use cases', () => {
           input: { workflowId: 'workflow-1', version: 2, transition: 'activate', requestId: 'r' },
         })
       ).resolves.toMatchObject({ success: true })
+    })
+
+    it('redeploys and re-activates a graph whose trigger the live deployment already runs', async () => {
+      withholdWebhookTriggers()
+      const principal = createSessionPrincipal({ userId: 'session-user' })
+
+      liveRows = [liveHook]
+      await expect(
+        deployWorkflow.execute({
+          principal,
+          input: { workflowId: 'workflow-1', requestId: 'request-26' },
+        })
+      ).resolves.toMatchObject({ success: true })
+      liveRows = [liveHook]
+      await expect(
+        activateWorkflowVersion.execute({
+          principal,
+          input: { workflowId: 'workflow-1', transition: 'rollback', requestId: 'r' },
+        })
+      ).resolves.toMatchObject({ success: true })
+    })
+
+    it.each([
+      [
+        'a trigger added beside the live one',
+        () => ({ hook: triggerBlock(), second: triggerBlock({ id: 'second' }) }),
+        () => [liveHook],
+      ],
+      [
+        'a block that now deploys as a different trigger',
+        () => ({ hook: triggerBlock() }),
+        () => [{ blockId: 'hook', providerConfig: { triggerId: 'gmail_poller' } }],
+      ],
+      [
+        'a live row that does not name its trigger',
+        () => ({ hook: triggerBlock() }),
+        () => [{ blockId: 'hook', providerConfig: {} }],
+      ],
+    ])('refuses to publish %s', async (_label, blocks, rows) => {
+      withholdWebhookTriggers()
+      publishedBlocks = blocks()
+      const principal = createSessionPrincipal({ userId: 'session-user' })
+
+      liveRows = rows()
+      await expect(
+        deployWorkflow.execute({
+          principal,
+          input: { workflowId: 'workflow-1', requestId: 'request-27' },
+        })
+      ).rejects.toMatchObject({ capability: 'triggers.webhook', message: REFUSAL })
+      liveRows = rows()
+      await expect(
+        activateWorkflowVersion.execute({
+          principal,
+          input: { workflowId: 'workflow-1', version: 2, transition: 'activate', requestId: 'r' },
+        })
+      ).rejects.toMatchObject({ capability: 'triggers.webhook', message: REFUSAL })
     })
 
     it('does not judge a workflow-execution run by the group of whoever triggered it', async () => {

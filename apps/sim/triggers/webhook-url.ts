@@ -54,18 +54,27 @@ export function resolveBlockTriggerId(block: BlockState): string | undefined {
   return undefined
 }
 
+/** A block that deploys as a webhook-table trigger, and the trigger it deploys as. */
+export interface WebhookTriggerBlock {
+  blockId: string
+  triggerId: string
+}
+
 /**
- * Whether deploying `blocks` registers at least one webhook-table trigger: an enabled block that
- * resolves to a trigger, inbound and polling alike. The same blocks the deploy's webhook
- * registration iterates (`lib/webhooks/deploy`), so a gate on this answer covers every row that
- * registration would write.
+ * The webhook-table triggers deploying `blocks` registers: every enabled block that resolves to a
+ * trigger, inbound and polling alike. The same blocks the deploy's webhook registration iterates
+ * (`lib/webhooks/deploy`), so a gate on this answer covers every row that registration writes.
  */
-export function blocksRegisterWebhookTrigger(blocks: Record<string, BlockState>): boolean {
-  return Object.values(blocks).some((block) => {
-    if (!block || block.enabled === false) return false
+export function webhookTriggerBlocks(blocks: Record<string, BlockState>): WebhookTriggerBlock[] {
+  const triggers: WebhookTriggerBlock[] = []
+  for (const block of Object.values(blocks)) {
+    if (!block || block.enabled === false) continue
     const triggerId = resolveBlockTriggerId(block)
-    return triggerId !== undefined && isTriggerValid(triggerId)
-  })
+    if (triggerId !== undefined && isTriggerValid(triggerId)) {
+      triggers.push({ blockId: block.id, triggerId })
+    }
+  }
+  return triggers
 }
 
 /**

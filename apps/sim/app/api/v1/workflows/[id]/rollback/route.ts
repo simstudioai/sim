@@ -64,8 +64,10 @@ export const POST = withRouteHandler(
 
       await assertWorkflowMutable(id)
 
-      let targetVersion = body.data.version
-      if (targetVersion === undefined) {
+      let version: number
+      if (body.data.version !== undefined) {
+        version = body.data.version
+      } else {
         const previous = await findPreviousDeploymentVersion(id)
         if (!previous.ok) {
           const message =
@@ -74,15 +76,14 @@ export const POST = withRouteHandler(
               : 'No previous deployment version to roll back to'
           return NextResponse.json({ error: message }, { status: 400 })
         }
-        targetVersion = previous.version
+        version = previous.version
       }
 
-      logger.info(`Rolling back workflow ${id} to version ${targetVersion} via v1 API`, { userId })
+      logger.info(`Rolling back workflow ${id} to version ${version} via v1 API`, { userId })
 
-      const version = targetVersion
       const result = await withWebhookTriggerAdmission(
         requireRateLimitPrincipal(rateLimit),
-        target,
+        { workflowId: id, workspaceId: target.workspaceId },
         (admitVersion) =>
           performActivateVersion({ workflowId: id, version, userId, requestId, admitVersion })
       )
@@ -101,7 +102,7 @@ export const POST = withRouteHandler(
             id,
             isDeployed: Boolean(result.activeDeployment),
             deployedAt: result.deployedAt?.toISOString() ?? null,
-            version: targetVersion,
+            version,
             warnings: result.warnings ?? [],
             activeDeployment: result.activeDeployment ?? null,
             latestDeploymentAttempt: result.latestDeploymentAttempt ?? null,

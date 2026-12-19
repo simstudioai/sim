@@ -82,6 +82,7 @@ vi.mock('@/lib/workflows/schedules', () => ({
 // Resolves to the global @sim/platform-authz/workflow mock, so instanceof matches.
 import { WorkflowLockedError } from '@sim/platform-authz/workflow'
 import {
+  admitAnyGraph,
   getWorkflowDeploymentSummary,
   performActivateVersion,
   performFullDeploy,
@@ -306,7 +307,12 @@ describe('performFullDeploy workspace event emission', () => {
       { id: 'workflow-1', name: 'My Workflow', workspaceId: 'workspace-1' },
     ])
 
-    const params = { workflowId: 'workflow-1', userId: 'user-1', requestId: 'request-1' }
+    const params = {
+      workflowId: 'workflow-1',
+      userId: 'user-1',
+      requestId: 'request-1',
+      admitDraft: admitAnyGraph,
+    }
     await performFullDeploy(params)
     await performFullDeploy(params)
 
@@ -346,11 +352,13 @@ describe('performFullDeploy workspace event emission', () => {
       idempotencyKey: 'copilot:execution-1:tool-call:call-1',
     }
     await performFullDeploy({
+      admitDraft: admitAnyGraph,
       ...params,
       versionName: 'First wording',
       versionDescription: 'First description',
     })
     await performFullDeploy({
+      admitDraft: admitAnyGraph,
       ...params,
       versionName: 'Retry wording',
       versionDescription: 'Rephrased description',
@@ -415,6 +423,7 @@ describe('performFullDeploy workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performFullDeploy({
+      admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
       userId: 'user-1',
       requestId: 'request-1',
@@ -487,6 +496,7 @@ describe('performFullDeploy workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performFullDeploy({
+      admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
       userId: 'user-1',
       requestId: 'request-2',
@@ -521,6 +531,7 @@ describe('performFullDeploy workspace event emission', () => {
     })
 
     const result = await performFullDeploy({
+      admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
       userId: 'user-1',
     })
@@ -575,6 +586,7 @@ describe('performFullDeploy workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performFullDeploy({
+      admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
       userId: 'user-1',
       requestId: 'request-conflict',
@@ -648,6 +660,7 @@ describe('performActivateVersion workspace event emission', () => {
     })
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -676,6 +689,7 @@ describe('performActivateVersion workspace event emission', () => {
     mockUpdateDeploymentVersionMetadata.mockRejectedValueOnce(new Error('metadata write failed'))
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -719,6 +733,7 @@ describe('performActivateVersion workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -781,6 +796,7 @@ describe('performActivateVersion workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -804,7 +820,9 @@ describe('performActivateVersion workspace event emission', () => {
   })
 
   it('admits nothing when the version gate refuses it', async () => {
-    const admitVersion = vi.fn().mockResolvedValue('Refused by the version gate')
+    const admitVersion = vi
+      .fn()
+      .mockResolvedValue({ message: 'Refused by the version gate', code: 'forbidden' })
 
     const result = await performActivateVersion({
       workflowId: 'workflow-1',
@@ -827,7 +845,9 @@ describe('performActivateVersion workspace event emission', () => {
     dbChainMockFns.limit
       .mockResolvedValueOnce([{ id: 'dv-2', state: { blocks: {} }, isActive: true }])
       .mockResolvedValueOnce([{ deployedAt: new Date() }])
-    const admitVersion = vi.fn().mockResolvedValue('Refused by the version gate')
+    const admitVersion = vi
+      .fn()
+      .mockResolvedValue({ message: 'Refused by the version gate', code: 'forbidden' })
 
     const result = await performActivateVersion({
       workflowId: 'workflow-1',
@@ -851,6 +871,7 @@ describe('performActivateVersion workspace event emission', () => {
       .mockResolvedValueOnce([{ deployedAt: new Date() }])
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -870,11 +891,20 @@ describe('mutation lock on the orchestration entry points', () => {
   })
 
   it.each([
-    ['performFullDeploy', () => performFullDeploy({ workflowId: 'wf-1', userId: 'user-1' })],
+    [
+      'performFullDeploy',
+      () => performFullDeploy({ admitDraft: admitAnyGraph, workflowId: 'wf-1', userId: 'user-1' }),
+    ],
     ['performFullUndeploy', () => performFullUndeploy({ workflowId: 'wf-1', userId: 'user-1' })],
     [
       'performActivateVersion',
-      () => performActivateVersion({ workflowId: 'wf-1', version: 2, userId: 'user-1' }),
+      () =>
+        performActivateVersion({
+          admitVersion: admitAnyGraph,
+          workflowId: 'wf-1',
+          version: 2,
+          userId: 'user-1',
+        }),
     ],
   ])('%s returns a lock denial instead of throwing', async (_name, call) => {
     // Callers like performChatDeploy and the copilot deploy tools consume the

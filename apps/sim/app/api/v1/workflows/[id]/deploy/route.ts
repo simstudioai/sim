@@ -64,7 +64,7 @@ export const POST = withRouteHandler(
 
       const result = await withWebhookTriggerAdmission(
         requireRateLimitPrincipal(rateLimit),
-        target,
+        { workflowId: id, workspaceId: target.workspaceId },
         (admit) =>
           performFullDeploy({
             workflowId: id,

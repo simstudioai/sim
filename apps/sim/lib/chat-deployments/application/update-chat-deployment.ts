@@ -141,8 +141,10 @@ async function redeployWorkflowIfDrifted(
     !deploymentSummary.activeDeployment || (await checkNeedsRedeployment(workflowId))
   if (!needsRedeploy) return
 
-  const deployResult = await withWebhookTriggerAdmission(principal, context, (admit) =>
-    performFullDeploy({ workflowId, userId, admitDraft: admit })
+  const deployResult = await withWebhookTriggerAdmission(
+    principal,
+    { ...context, workflowId },
+    (admit) => performFullDeploy({ workflowId, userId, admitDraft: admit })
   )
   if (!deployResult.success) {
     logger.warn(`Failed to redeploy workflow for chat update: ${deployResult.error}`)
