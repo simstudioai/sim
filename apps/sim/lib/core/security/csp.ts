@@ -1,8 +1,8 @@
 import { resolveTranscribeRegion } from '@sim/deployment-config/aws-region'
 import { chosenSpeechProvider } from '@sim/deployment-config/speech-provider'
 import { TRANSCRIBE_STREAMING_PORT, transcribeStreamingHost } from '@sim/speech-protocol/hosts'
+import { parseBareOrigin } from '@sim/utils/url'
 import { CONSENT_BACKEND_URL } from '../../consent/constants'
-import { getPostHogEdgeOrigin } from '../../posthog/host'
 import { env, envBoolean, getEnv } from '../config/env'
 import { isDev, isHosted, isReactGrabEnabled } from '../config/env-flags'
 
@@ -12,8 +12,7 @@ import { isDev, isHosted, isReactGrabEnabled } from '../config/env-flags'
  * NOTE: This file is loaded by next.config.ts at build time, before @/ path
  * aliases are resolved. Do NOT import from ../utils/urls (which uses @/ imports).
  * Keep URL constants local to this file, or in a leaf module reachable by a
- * relative import that itself pulls in no `@/` paths (../../consent/constants,
- * ../../posthog/host).
+ * relative import that itself pulls in no `@/` paths (../../consent/constants).
  */
 
 /** File responses select CSP at runtime; JSON and error responses retain the main policy. */
@@ -286,7 +285,7 @@ function runtimeCSPDirectives(frameAncestors?: string[]): CSPDirectives {
   )
   // posthog-js sends to the PostHog edge and loads its lazy scripts (session recorder, remote
   // config) from it. Runtime only: the image is built once for every deployment.
-  const postHogEdgeOrigin = getPostHogEdgeOrigin(getEnv('NEXT_PUBLIC_POSTHOG_HOST'))
+  const postHogEdgeOrigin = parseBareOrigin(getEnv('NEXT_PUBLIC_POSTHOG_HOST'))
   const postHogEdgeSources = postHogEdgeOrigin ? [postHogEdgeOrigin] : []
 
   return {

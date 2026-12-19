@@ -4,12 +4,12 @@ import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { isTruthyEnv } from '@sim/utils/coerce'
 import { stripTrailingSlashes } from '@sim/utils/string'
+import { parseBareOrigin } from '@sim/utils/url'
 import type { PostHog, PostHogConfig } from 'posthog-js'
 import { useTrackingConsent } from '@/lib/consent/tracking-consent'
 import { getEnv, publicEnvMissingAtModuleInit } from '@/lib/core/config/env'
 import { setPostHogClient } from '@/lib/posthog/client'
 import { preparePostHogEvent } from '@/lib/posthog/exception-filter'
-import { getPostHogEdgeOrigin } from '@/lib/posthog/host'
 import { surfaceSuperProperties } from '@/lib/posthog/surface'
 
 const logger = createLogger('PostHogProvider')
@@ -63,7 +63,7 @@ function optOutLoadedPostHog(): void {
  */
 function postHogTransport(): Pick<PostHogConfig, 'api_host' | 'rewriteRequestPath'> {
   const edgeHost = getEnv('NEXT_PUBLIC_POSTHOG_HOST')
-  const edgeOrigin = getPostHogEdgeOrigin(edgeHost)
+  const edgeOrigin = parseBareOrigin(edgeHost)
   if (edgeOrigin) return { api_host: edgeOrigin }
   if (edgeHost) logger.warn('NEXT_PUBLIC_POSTHOG_HOST is not an http(s) origin; using /ingest')
   return {
