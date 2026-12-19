@@ -35,6 +35,7 @@ const TOOL_ID_BY_PROVIDER: Record<EmbeddingBlockProvider, string> = {
   gemini: 'embeddings_gemini',
   cohere: 'embeddings_cohere',
   mistral: 'embeddings_mistral',
+  perplexity: 'embeddings_perplexity',
   ollama: 'embeddings_ollama',
   bedrock: 'embeddings_bedrock',
 }
@@ -45,6 +46,7 @@ const PROVIDER_LABELS: Record<EmbeddingBlockProvider, string> = {
   gemini: 'Google Gemini',
   cohere: 'Cohere',
   mistral: 'Mistral',
+  perplexity: 'Perplexity',
   ollama: 'Ollama',
   bedrock: 'AWS Bedrock',
 }
@@ -189,7 +191,7 @@ export const EmbeddingsBlock: BlockConfig = {
   description: 'Generate embeddings',
   authMode: AuthMode.ApiKey,
   longDescription:
-    'Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, and AWS Bedrock embedding models, plus embedding models on a self-hosted Ollama.',
+    'Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, Perplexity, and AWS Bedrock embedding models, plus embedding models on a self-hosted Ollama.',
   category: 'blocks',
   integrationType: IntegrationType.AI,
   docsLink: 'https://docs.sim.ai/integrations/embeddings',
@@ -301,6 +303,7 @@ export const EmbeddingsBlock: BlockConfig = {
       'embeddings_gemini',
       'embeddings_cohere',
       'embeddings_mistral',
+      'embeddings_perplexity',
       'embeddings_ollama',
       'embeddings_bedrock',
     ],

@@ -1696,6 +1696,7 @@ export const TOOL_BLOCK_TYPES: Readonly<Record<string, string>> = {
   embeddings_ollama: 'embeddings',
   embeddings_openai: 'embeddings',
   embeddings_openrouter: 'embeddings',
+  embeddings_perplexity: 'embeddings',
   enrich_check_credits: 'enrich',
   enrich_company_funding: 'enrich',
   enrich_company_lookup: 'enrich',
