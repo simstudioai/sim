@@ -15,6 +15,8 @@ export const accessGrantKeys = {
   memberLists: () => [...accessGrantKeys.all, 'members'] as const,
   grantMembers: (organizationId: string, grantId: string) =>
     [...accessGrantKeys.memberLists(), organizationId, grantId] as const,
+  memberLookup: (organizationId: string, grantId: string, userIds: readonly string[]) =>
+    [...accessGrantKeys.memberLists(), 'lookup', organizationId, grantId, ...userIds] as const,
   members: (organizationId: string, grantId: string, search: string) =>
     [...accessGrantKeys.grantMembers(organizationId, grantId), search] as const,
   effectiveAccesses: () => [...accessGrantKeys.all, 'effective'] as const,

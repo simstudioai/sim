@@ -6,11 +6,15 @@ import {
   ChipInput,
   ChipModal,
   ChipModalBody,
+  ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
   cn,
   OverflowText,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  useScrollEdges,
 } from '@sim/emcn'
 import { ChevronDown, Search } from '@sim/emcn/icons'
 import { accessItemKey } from '@/lib/permission-groups/access-items'
@@ -124,6 +128,8 @@ export function GrantItemPicker({
   const [tab, setTab] = useState<PickerTab>('models')
   const [search, setSearch] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+  const scrollEdges = useScrollEdges(scrollElement)
   const query = search.trim().toLowerCase()
 
   const sectionsByTab = useMemo<Record<PickerTab, PickerSection[]>>(() => {
@@ -268,45 +274,57 @@ export function GrantItemPicker({
     <ChipModal open={open} onOpenChange={onOpenChange} size='md' srTitle='Choose items'>
       <ChipModalHeader onClose={() => onOpenChange(false)}>Choose items</ChipModalHeader>
       <ChipModalBody>
-        <div className='flex flex-col gap-3 px-2'>
-          <ChipModalTabs
-            tabs={TABS}
-            value={tab}
-            onChange={(value) => setTab(value as PickerTab)}
-            aria-label='Item kind'
-          />
-          <ChipInput
-            icon={Search}
-            placeholder='Search items...'
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <div className='flex max-h-[420px] flex-col gap-4 overflow-y-auto'>
-            {sections.length === 0 && (
-              <SettingsEmptyState variant='inline'>No items found</SettingsEmptyState>
-            )}
-            {sections.map((section) => (
-              <div key={section.label} className='flex flex-col gap-0.5'>
-                <span className='px-2 pb-1 text-[var(--text-muted)] text-caption'>
-                  {section.label}
-                </span>
-                {section.items.map((item) => {
-                  const isExpanded =
-                    expanded.has(item.key) ||
-                    (query !== '' &&
-                      !!item.children?.length &&
-                      !item.label.toLowerCase().includes(query))
-                  return (
-                    <div key={item.key} className='flex flex-col gap-0.5'>
-                      {renderRow(item, false, isExpanded)}
-                      {isExpanded && item.children?.map((child) => renderRow(child, true, false))}
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
+        <ChipModalTabs
+          tabs={TABS}
+          value={tab}
+          onChange={(value) => setTab(value as PickerTab)}
+          aria-label='Item kind'
+        />
+        <ChipModalField type='custom' title='Items' submitOnEnter={false}>
+          <div className='flex flex-col gap-3'>
+            <ChipInput
+              icon={Search}
+              aria-label='Search items'
+              placeholder='Search items...'
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <div
+              ref={setScrollElement}
+              role='region'
+              aria-label='Items'
+              className={cn(
+                'scrollbar-none flex max-h-[420px] flex-col gap-4 overflow-y-auto',
+                scrollFadeClass
+              )}
+              {...scrollFadeAttributes(scrollEdges)}
+            >
+              {sections.length === 0 && (
+                <SettingsEmptyState variant='inline'>No items found</SettingsEmptyState>
+              )}
+              {sections.map((section) => (
+                <div key={section.label} className='flex flex-col gap-0.5'>
+                  <span className='px-2 pb-1 text-[var(--text-muted)] text-caption'>
+                    {section.label}
+                  </span>
+                  {section.items.map((item) => {
+                    const isExpanded =
+                      expanded.has(item.key) ||
+                      (query !== '' &&
+                        !!item.children?.length &&
+                        !item.label.toLowerCase().includes(query))
+                    return (
+                      <div key={item.key} className='flex flex-col gap-0.5'>
+                        {renderRow(item, false, isExpanded)}
+                        {isExpanded && item.children?.map((child) => renderRow(child, true, false))}
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        </ChipModalField>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}

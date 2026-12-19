@@ -249,6 +249,7 @@ export async function accessGrantExists(
 
 export interface AccessGrantMemberPageOptions {
   search?: string
+  userIds?: string[]
   limit?: number
   cursorKeys?: CursorKey[]
 }
@@ -279,6 +280,7 @@ export async function listAccessGrantMemberRecords(
     .where(
       and(
         eq(accessGrantMember.grantId, grantId),
+        options.userIds ? inArray(accessGrantMember.userId, options.userIds) : undefined,
         options.search
           ? or(searchFilter(user.name, options.search), searchFilter(user.email, options.search))
           : undefined,

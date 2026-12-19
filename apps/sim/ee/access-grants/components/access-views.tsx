@@ -21,10 +21,7 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
@@ -63,11 +60,16 @@ const OUTCOME_LABELS = {
   deployment_restricted: 'Not offered here',
 } as const
 
-/** Shown at most per grant before the rest are counted. */
+/** People shown per grant; one more is read to know whether others hold it too. */
 const LISTED_PEOPLE = 20
 
 /** A directory group a grant applies to, as a row beside the people it names. */
-function DirectoryGroupRow({ name, memberCount }: { name: string; memberCount: number }) {
+interface DirectoryGroupRowProps {
+  name: string
+  memberCount: number
+}
+
+function DirectoryGroupRow({ name, memberCount }: DirectoryGroupRowProps) {
   return (
     <div className='flex min-h-9 items-center gap-2.5 px-2'>
       <Users className='size-[14px] shrink-0 text-[var(--text-icon)]' aria-hidden />
@@ -120,6 +122,7 @@ export function MemberAccess({
   onOpenGrant,
 }: MemberAccessProps) {
   const access = useEffectiveAccess(organizationId, userId, workspaceId)
+  const { catalog } = useAccessItemCatalog()
   const personalGrants = useAccessGrants(organizationId, userId)
   const [search, setSearch] = useSettingsSearch()
   const data = access.data
@@ -176,42 +179,60 @@ export function MemberAccess({
             {data.grants.length === 0 ? (
               <SettingsEmptyState variant='inline'>No grants apply here</SettingsEmptyState>
             ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {data.grants.map((grant) => {
-                  const outcomes = new Map<string, number>()
-                  for (const item of grant.items) {
-                    const label = OUTCOME_LABELS[item.outcome]
-                    outcomes.set(label, (outcomes.get(label) ?? 0) + 1)
-                  }
-                  return (
+              <div className='flex flex-col gap-4'>
+                {data.grants.map((grant) => (
+                  <div key={grant.grantId} className='flex flex-col gap-0.5'>
                     <SettingsResourceRow
-                      key={grant.grantId}
                       title={grant.grantName}
                       description={grant.reason}
                       badge={
-                        grant.personal ? <ChipTag variant='gray'>Personal</ChipTag> : undefined
-                      }
-                      trailing={
-                        <span className='whitespace-nowrap text-[var(--text-muted)] text-caption tabular-nums'>
-                          {[...outcomes]
-                            .map(([label, count]) => `${count} ${label.toLowerCase()}`)
-                            .join(' · ')}
-                          {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
+                        <span className='flex items-center gap-2'>
+                          {grant.personal && <ChipTag variant='gray'>Personal</ChipTag>}
+                          {grant.endsAt && (
+                            <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                              {describeEnd(grant.endsAt)}
+                            </span>
+                          )}
                         </span>
                       }
                       onClick={() => onOpenGrant(grant.grantId)}
                       clickLabel={`Open ${grant.grantName}`}
                       navigable
                     />
-                  )
-                })}
+                    <div className='flex flex-col gap-y-0.5 pl-4'>
+                      {grant.items.map((item) => (
+                        <div key={item.key} className='flex min-h-7 items-center gap-2.5 px-2'>
+                          <OverflowText
+                            label={describeGrantItem(item.key, catalog).label}
+                            className='flex-1 text-[var(--text-body)] text-sm'
+                          />
+                          <span className='shrink-0 text-[var(--text-muted)] text-caption'>
+                            {OUTCOME_LABELS[item.outcome]}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </SettingsSection>
-          {otherPersonalGrants.length > 0 && (
-            <SettingsSection label={`Other personal grants (${otherPersonalGrants.length})`}>
-              <GrantRows grants={otherPersonalGrants} onOpen={onOpenGrant} />
-            </SettingsSection>
+          {personalGrants.isError ? (
+            <SettingsQueryErrorState
+              error={personalGrants.error}
+              fallback='Failed to load personal grants'
+              isRetrying={personalGrants.isFetching}
+              onRetry={() => void personalGrants.refetch()}
+              variant='inline'
+            />
+          ) : personalGrants.isPending ? (
+            <SettingsEmptyState variant='inline'>Loading personal grants...</SettingsEmptyState>
+          ) : (
+            otherPersonalGrants.length > 0 && (
+              <SettingsSection label={`Other personal grants (${otherPersonalGrants.length})`}>
+                <GrantRows grants={otherPersonalGrants} onOpen={onOpenGrant} />
+              </SettingsSection>
+            )
           )}
           <SettingsSection
             label='Settings'
@@ -288,7 +309,7 @@ export function ItemHolders({
   onOpenGrant,
   onViewMember,
 }: ItemHoldersProps) {
-  const holders = useAccessItemHolders(organizationId, item, workspaceId, LISTED_PEOPLE)
+  const holders = useAccessItemHolders(organizationId, item, workspaceId, LISTED_PEOPLE + 1)
   const { catalog, blacklistedProviders } = useAccessItemCatalog()
   const label = describeGrantItem(item, catalog).label
   const data = holders.data
@@ -360,7 +381,7 @@ export function ItemHolders({
                             ? `${grant.reason} · Included for ${describeGrantItem(grant.includedForKey, catalog).label}`
                             : grant.reason
                         }
-                        trailing={
+                        badge={
                           <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
                             {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
                             {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
@@ -377,7 +398,7 @@ export function ItemHolders({
                             memberCount={grant.directoryGroup.memberCount}
                           />
                         )}
-                        {grant.members.map((person) => (
+                        {grant.members.slice(0, LISTED_PEOPLE).map((person) => (
                           <MemberRow
                             key={person.userId}
                             name={person.name || person.email}
@@ -397,9 +418,9 @@ export function ItemHolders({
                             }
                           />
                         ))}
-                        {grant.memberCount > grant.members.length && (
+                        {grant.members.length > LISTED_PEOPLE && (
                           <span className='px-2 text-[var(--text-muted)] text-small'>
-                            And {grant.memberCount - grant.members.length} more
+                            More people are on this grant.
                           </span>
                         )}
                       </div>

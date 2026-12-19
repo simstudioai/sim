@@ -94,6 +94,37 @@ export function useAccessGrantMembers(organizationId: string, grantId: string, s
   })
 }
 
+/** Most people one lookup names, the route's cap. */
+const MEMBER_LOOKUP_SIZE = 100
+
+/**
+ * Which of `userIds` a grant already names, whatever page or search the editor shows. Adding
+ * someone already on a grant replaces their end date, so the editor checks first.
+ */
+export function useFindAccessGrantMembers(organizationId: string, grantId: string) {
+  const queryClient = useQueryClient()
+  return async (userIds: readonly string[]): Promise<Set<string>> => {
+    const chunks: string[][] = []
+    for (let index = 0; index < userIds.length; index += MEMBER_LOOKUP_SIZE)
+      chunks.push([...userIds.slice(index, index + MEMBER_LOOKUP_SIZE)].sort())
+    const pages = await Promise.all(
+      chunks.map((chunk) =>
+        queryClient.fetchQuery({
+          queryKey: accessGrantKeys.memberLookup(organizationId, grantId, chunk),
+          queryFn: ({ signal }) =>
+            requestJson(listAccessGrantMembersContract, {
+              params: { id: organizationId, grantId },
+              query: { userIds: chunk, limit: MEMBER_LOOKUP_SIZE },
+              signal,
+            }),
+          staleTime: 0,
+        })
+      )
+    )
+    return new Set(pages.flatMap((page) => page.members.map((member) => member.userId)))
+  }
+}
+
 /** Every setting a member has at a place (outside workspaces when `workspaceId` is null), and why. */
 export function useEffectiveAccess(
   organizationId: string,
@@ -205,8 +236,14 @@ export function useDeleteAccessGrant() {
   return useMutation({
     mutationFn: ({ organizationId, grantId }: GrantVariables) =>
       requestJson(deleteAccessGrantContract, { params: { id: organizationId, grantId } }),
-    onSuccess: (_data, { organizationId }) =>
-      invalidateAfterGrantChange(queryClient, organizationId),
+    onSuccess: (_data, { organizationId, grantId }) => {
+      /** Marked stale without a refetch, so the open editor leaves quietly and a revisit asks again. */
+      void queryClient.invalidateQueries({
+        queryKey: accessGrantKeys.detail(organizationId, grantId),
+        refetchType: 'none',
+      })
+      invalidateAfterGrantChange(queryClient, organizationId)
+    },
   })
 }
 

@@ -2,11 +2,11 @@
  * @vitest-environment jsdom
  */
 import { act, type ReactNode, useState } from 'react'
+import { flushMacrotask } from '@sim/testing'
 import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
-import { sleep } from '@sim/utils/helpers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
@@ -62,8 +62,7 @@ async function settle(predicate: () => boolean) {
   for (let attempt = 0; attempt < 200; attempt++) {
     if (predicate()) return
     await act(async () => {
-      await Promise.resolve()
-      await sleep(0)
+      await flushMacrotask()
     })
   }
 }

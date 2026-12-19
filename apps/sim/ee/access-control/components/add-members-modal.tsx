@@ -77,18 +77,26 @@ export function AddMembersModal({
   }
   const term = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
   const roster = useOrganizationRoster(organizationId, term, { enabled: open })
+  /** While a new search settles, the rows on screen belong to the old one, so none are offered. */
+  const waiting = searchTerm.trim() !== term || roster.isPlaceholderData
 
   const filteredMembers = useMemo<OrganizationMemberOption[]>(
     () =>
-      (roster.data?.members ?? [])
-        .filter((m) => m.role !== 'external' && !existingMemberUserIds.has(m.userId))
-        .map((m) => ({ userId: m.userId, user: { name: m.name, email: m.email, image: m.image } })),
-    [roster.data, existingMemberUserIds]
+      waiting
+        ? []
+        : (roster.data?.members ?? [])
+            .filter((m) => m.role !== 'external' && !existingMemberUserIds.has(m.userId))
+            .map((m) => ({
+              userId: m.userId,
+              user: { name: m.name, email: m.email, image: m.image },
+            })),
+    [waiting, roster.data, existingMemberUserIds]
   )
   const rosterFailed = roster.isError && !roster.isFetchNextPageError
   const everyoneAdded =
     !rosterFailed &&
     !term &&
+    !waiting &&
     !roster.isPending &&
     !roster.hasNextPage &&
     filteredMembers.length === 0
@@ -117,7 +125,13 @@ export function AddMembersModal({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} size='sm' srTitle='Add Members'>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissDisabled={isAdding}
+      size='sm'
+      srTitle='Add Members'
+    >
       <ChipModalHeader onClose={() => onOpenChange(false)}>Add Members</ChipModalHeader>
       <ChipModalBody>
         {everyoneAdded ? (
@@ -147,7 +161,7 @@ export function AddMembersModal({
                     onRetry={() => void roster.refetch()}
                     variant='inline'
                   />
-                ) : roster.isPending ? (
+                ) : roster.isPending || waiting ? (
                   <SettingsEmptyState variant='inline'>Loading members…</SettingsEmptyState>
                 ) : filteredMembers.length === 0 && !roster.hasNextPage ? (
                   <SettingsEmptyState variant='inline'>
@@ -181,7 +195,9 @@ export function AddMembersModal({
                     })}
                   </div>
                 )}
-                <SettingsListPagination {...roster} fallback='Could not load more members' />
+                {!waiting && (
+                  <SettingsListPagination {...roster} fallback='Could not load more members' />
+                )}
               </div>
             </div>
           </ChipModalField>

@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
 import { act } from 'react'
+import { flushMacrotask } from '@sim/testing'
 import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
-import { sleep } from '@sim/utils/helpers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -116,7 +116,7 @@ async function settle(predicate: () => boolean) {
   for (let attempt = 0; attempt < 200; attempt++) {
     if (predicate()) return
     await act(async () => {
-      await sleep(0)
+      await flushMacrotask()
     })
   }
   throw new Error('Condition never held')

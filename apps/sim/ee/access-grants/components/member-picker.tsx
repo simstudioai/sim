@@ -50,7 +50,7 @@ export function MemberPicker({
       onOpenChange={setOpen}
       searchPlaceholder='Search members...'
       isLoading={waiting || roster.isPending}
-      hasMore={roster.hasNextPage}
+      hasMore={!waiting && roster.hasNextPage}
       isLoadingMore={roster.isFetchingNextPage}
       onLoadMore={() => void roster.fetchNextPage()}
       error={roster.error?.message}

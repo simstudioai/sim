@@ -371,7 +371,11 @@ export function ModelVendorRow({ vendor, ...controls }: ModelVendorRowProps) {
 }
 
 /** A block's icon on its color, as the group editor and the grant picker show it. */
-export function BlockIcon({ block }: { block: BlockConfig }) {
+interface BlockIconProps {
+  block: BlockConfig
+}
+
+export function BlockIcon({ block }: BlockIconProps) {
   const Icon = block.icon
   return (
     <span

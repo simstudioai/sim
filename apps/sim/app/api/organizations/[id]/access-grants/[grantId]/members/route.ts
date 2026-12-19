@@ -24,9 +24,16 @@ import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 const MEMBER_SORT_BY = 'email'
 const MEMBER_SORT_ORDER = 'asc'
 
-/** A cursor resumes only the grant and search it was minted under. */
-function cursorScope(params: { id: string; grantId: string }, search: string | undefined) {
-  return cursorScopeKey(cursorRoute(listAccessGrantMembersContract, params), { search })
+/** Without a `limit`, a page holds this many people, so a large grant is never read whole. */
+const DEFAULT_MEMBER_PAGE_SIZE = 100
+
+/** A cursor resumes only the grant, search and people it was minted under. */
+function cursorScope(
+  params: { id: string; grantId: string },
+  search: string | undefined,
+  userIds: string[] | undefined
+) {
+  return cursorScopeKey(cursorRoute(listAccessGrantMembersContract, params), { search, userIds })
 }
 
 export const GET = defineInternalJsonRoute({
@@ -39,12 +46,13 @@ export const GET = defineInternalJsonRoute({
     organizationId: params.id,
     grantId: params.grantId,
     search: query.search || undefined,
-    limit: query.limit,
+    userIds: query.userIds,
+    limit: query.limit ?? DEFAULT_MEMBER_PAGE_SIZE,
     cursorKeys: readSortedCursor(
       query.cursor,
       MEMBER_SORT_BY,
       MEMBER_SORT_ORDER,
-      cursorScope(params, query.search || undefined)
+      cursorScope(params, query.search || undefined, query.userIds)
     ),
   }),
   useCase: listAccessGrantMembers,
@@ -58,7 +66,7 @@ export const GET = defineInternalJsonRoute({
       nextCursorKeys,
       MEMBER_SORT_BY,
       MEMBER_SORT_ORDER,
-      cursorScope({ id: input.organizationId, grantId: input.grantId }, input.search)
+      cursorScope({ id: input.organizationId, grantId: input.grantId }, input.search, input.userIds)
     ),
   }),
 })

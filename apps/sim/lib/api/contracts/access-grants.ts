@@ -11,6 +11,7 @@ import {
   noInputSchema,
   nonEmptyIdSchema,
   organizationIdSchema,
+  queryListSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { PERMISSION_GROUP_FIELDS } from '@/lib/permission-groups/fields'
@@ -432,7 +433,16 @@ const listAccessGrantMembersQuerySchema = z
       .max(200, 'search cannot exceed 200 characters')
       .optional()
       .describe('Narrow to people whose name or email contains this.'),
-    limit: z.coerce.number().int().min(1).max(100).optional().describe('People per page.'),
+    userIds: queryListSchema(idSchema, { canonical: true, max: 100 })
+      .optional()
+      .describe('Narrow to these people, to check who is already on the grant.'),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('People per page; 100 when omitted.'),
     cursor: z.string().min(1).optional().describe('The `nextCursor` of the previous page.'),
   })
   .strict()

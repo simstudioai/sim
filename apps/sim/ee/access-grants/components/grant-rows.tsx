@@ -36,7 +36,7 @@ export function GrantRows({ grants, onOpen }: GrantRowsProps) {
           key={grant.id}
           title={grant.name}
           description={grant.reason}
-          trailing={
+          badge={
             <span className='whitespace-nowrap text-[var(--text-muted)] text-caption tabular-nums'>
               {summarizeGrant(grant)}
             </span>

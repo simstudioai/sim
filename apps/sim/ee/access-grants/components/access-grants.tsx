@@ -34,19 +34,26 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
 
   /** Opens one view; the page search belongs to the view it was typed in, so it is cleared. */
-  const show = (view: Partial<typeof params>) => {
+  const show = (view: Partial<typeof params>, options?: { history: 'replace' }) => {
     setSearchTerm('')
-    void setParams({
-      grant: null,
-      'access-user': null,
-      'access-item': null,
-      'access-workspace': null,
-      ...view,
-    })
+    void setParams(
+      {
+        grant: null,
+        'access-user': null,
+        'access-item': null,
+        'access-workspace': null,
+        ...view,
+      },
+      options
+    )
   }
-  const backToList = () => void show({})
+  /** Closing a view replaces it, so Back does not reopen what was just closed. */
+  const backToList = () => show({}, { history: 'replace' })
   const openGrant = (grantId: string) => show({ grant: grantId })
   const viewMember = (userId: string) => show({ 'access-user': userId })
+  /** From "Who has this", a person opens at the place the admin was looking at. */
+  const viewMemberHere = (userId: string) =>
+    show({ 'access-user': userId, 'access-workspace': params['access-workspace'] })
   const viewItem = (item: string) => show({ 'access-item': item })
   const setWorkspace = (workspaceId: string | null) =>
     void setParams({ 'access-workspace': workspaceId }, { history: 'replace' })
@@ -88,7 +95,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
         onWorkspaceChange={setWorkspace}
         onBack={backToList}
         onOpenGrant={openGrant}
-        onViewMember={viewMember}
+        onViewMember={viewMemberHere}
       />
     )
   }

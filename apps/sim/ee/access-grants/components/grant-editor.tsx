@@ -62,6 +62,7 @@ import {
   useAddAccessGrantMembers,
   useCreateAccessGrant,
   useDeleteAccessGrant,
+  useFindAccessGrantMembers,
   useRemoveAccessGrantMember,
   useUpdateAccessGrant,
 } from '@/hooks/queries/access-grants'
@@ -199,6 +200,7 @@ function GrantForm({
   const [peopleSearch, setPeopleSearch] = useSettingsSearch()
   const peopleTerm = useSearchFilterValue(peopleSearch, SEARCH_DEBOUNCE_MS).trim()
   const grantMembers = useAccessGrantMembers(organizationId, grant?.id ?? '', peopleTerm)
+  const findMembers = useFindAccessGrantMembers(organizationId, grant?.id ?? '')
 
   const [baseline, setBaseline] = useState<GrantDraft>(() =>
     grant ? draftOf(grant, initialWorkspaces) : NEW_GRANT_DRAFT
@@ -209,6 +211,7 @@ function GrantForm({
   const [addingPeople, setAddingPeople] = useState(false)
   const [addPeopleEndsAt, setAddPeopleEndsAt] = useState<string | null>(null)
   const [addPeopleError, setAddPeopleError] = useState<string | null>(null)
+  const [checkingPeople, setCheckingPeople] = useState(false)
   const [endDateFor, setEndDateFor] = useState<{ userId: string; endsAt: string | null } | null>(
     null
   )
@@ -358,16 +361,32 @@ function GrantForm({
       setAddingPeople(false)
       return
     }
+    setCheckingPeople(true)
     try {
+      /** Adding someone already on the grant would replace their end date, so they are left out. */
+      const existing = await findMembers(members.map((member) => member.userId))
+      const added = members.filter((member) => !existing.has(member.userId))
+      if (added.length === 0) {
+        setAddPeopleError('Everyone you chose is already on this grant.')
+        return
+      }
       await addMembers.mutateAsync({
         organizationId,
         grantId: grant.id,
-        members: members.map(({ userId }) => ({ userId, endsAt: addPeopleEndsAt })),
+        members: added.map(({ userId }) => ({ userId, endsAt: addPeopleEndsAt })),
       })
       setAddingPeople(false)
+      if (existing.size > 0)
+        toast.success(
+          existing.size === 1
+            ? '1 person already on this grant kept their end date.'
+            : `${existing.size} people already on this grant kept their end dates.`
+        )
     } catch (error) {
       logger.error('Failed to add people to access grant', error)
       setAddPeopleError(getErrorMessage(error, 'Failed to add people'))
+    } finally {
+      setCheckingPeople(false)
     }
   }
 
@@ -711,7 +730,7 @@ function GrantForm({
         existingMemberUserIds={new Set(people.map((person) => person.userId))}
         everyoneAddedLabel='Everyone in the organization is already on this grant.'
         onAdd={(members) => void handleAddPeople(members)}
-        isAdding={addMembers.isPending}
+        isAdding={checkingPeople || addMembers.isPending}
         errorMessage={addPeopleError}
       >
         <ChipModalField type='custom' title='Access ends'>
