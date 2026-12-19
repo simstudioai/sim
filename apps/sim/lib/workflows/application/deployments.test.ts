@@ -36,6 +36,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   listMcpTools: vi.fn(),
   buildWorkflowLintReport: vi.fn(),
+  draftSourceFingerprint: vi.fn(),
 }))
 
 vi.mock('@sim/audit', () => auditMock)
@@ -51,6 +52,10 @@ vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock
 vi.mock('@/lib/realtime/notify', () => realtimeNotifyMock)
 
 vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
+
+vi.mock('@/lib/workflows/application/read-workflow-source', () => ({
+  draftSourceFingerprint: mocks.draftSourceFingerprint,
+}))
 
 vi.mock('@/triggers', () => triggersMock)
 
@@ -484,7 +489,11 @@ describe('workflow deployment application use cases', () => {
       liveRows = []
       const admit = async (gate: GraphAdmission) => {
         queueTableRows(schemaMock.webhook, liveRows)
-        return gate({ blocks: publishedBlocks, edges: [], loops: {}, parallels: {} }, db)
+        const verdict = await gate(
+          { blocks: publishedBlocks, edges: [], loops: {}, parallels: {} },
+          db
+        )
+        return typeof verdict === 'function' ? verdict(db) : verdict
       }
       mockDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
         const refusal = await admit(params.admitDraft)
@@ -547,6 +556,7 @@ describe('workflow deployment application use cases', () => {
 
     it('refuses even when the caller holds the draft fingerprint it reviewed', async () => {
       withholdWebhookTriggers()
+      mocks.draftSourceFingerprint.mockResolvedValue('sf1:any')
 
       await expect(
         deployWorkflow.execute({

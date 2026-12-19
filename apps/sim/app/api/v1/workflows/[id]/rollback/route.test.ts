@@ -159,7 +159,7 @@ describe('POST /api/v1/workflows/[id]/rollback', () => {
     triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === 'generic_webhook')
     mockPerformActivateVersion.mockImplementation(
       async (params: { admitVersion: GraphAdmission }) => {
-        const refusal = await params.admitVersion(
+        const verdict = await params.admitVersion(
           {
             blocks: {
               hook: {
@@ -185,6 +185,7 @@ describe('POST /api/v1/workflows/[id]/rollback', () => {
           } as WorkflowState,
           db
         )
+        const refusal = typeof verdict === 'function' ? await verdict(db) : verdict
         return refusal
           ? { success: false, error: refusal.message, errorCode: refusal.code }
           : { success: true }

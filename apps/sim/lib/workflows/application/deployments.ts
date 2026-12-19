@@ -11,11 +11,7 @@ import { OrchestrationError, type OrchestrationErrorCode } from '@/lib/core/orch
 import { withinDeadline } from '@/lib/core/utils/deadline'
 import type { DbOrTx } from '@/lib/db/types'
 import { listLiveWorkflowMcpToolsForWorkflow } from '@/lib/mcp/queries'
-import {
-  capabilityDeniedBy,
-  capabilityRefusal,
-  capabilityRefusalError,
-} from '@/lib/permission-groups/capabilities'
+import { capabilityDeniedBy, capabilityRefusalError } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { notifyWorkflowReverted } from '@/lib/realtime/notify'
 import { listDeployedWebhookUrls } from '@/lib/webhooks/deployed-urls'
@@ -191,6 +187,23 @@ interface PublishTarget {
   workspaceOrganizationId?: string | null
 }
 
+/** What a gate leaves to decide on the admission's transaction, under the deployment lock. */
+type LockedGate = (tx: DbOrTx) => Promise<OrchestrationError | null>
+
+/**
+ * The refusal a publish of these Generic Webhook triggers gets on `tx` when
+ * any of them is not already running, read once under the deployment lock.
+ */
+function refuseNewWebhookTriggers(
+  workflowId: string,
+  triggers: ReturnType<typeof genericWebhookTriggerBlocks>
+): LockedGate {
+  return async (tx) =>
+    (await findNewWebhookTriggers(workflowId, triggers, tx)).length > 0
+      ? capabilityRefusalError('triggers.webhook')
+      : null
+}
+
 /**
  * permission-group-enforced: triggers.webhook — a deploy or version activation
  * registers every trigger in the graph it publishes, so a Generic Webhook
@@ -199,28 +212,28 @@ interface PublishTarget {
  * ({@link isWebhookTriggerWithheld}). Other triggers are not governed by it. A
  * trigger the live deployment already runs, enabled, as the same trigger on the
  * same block is kept rather than created ({@link findNewWebhookTriggers}), so a
- * member the group restricts can still republish a workflow that has one.
+ * member the group restricts can still republish a workflow that has one. The
+ * capability is decided before the admission transaction; what is live, under
+ * its lock.
  */
-async function webhookTriggerRefusal(
+async function webhookTriggerGate(
   principal: Principal,
   target: PublishTarget,
-  graph: WorkflowState,
-  executor: DbOrTx
-): Promise<OrchestrationError | null> {
+  graph: WorkflowState
+): Promise<LockedGate | null> {
   const triggers = genericWebhookTriggerBlocks(graph.blocks)
   if (triggers.length === 0 || !(await isWebhookTriggerWithheld(principal, target))) return null
-  const created = await findNewWebhookTriggers(target.workflowId, triggers, executor)
-  return created.length > 0 ? capabilityRefusalError('triggers.webhook') : null
+  return refuseNewWebhookTriggers(target.workflowId, triggers)
 }
 
 /**
  * permission-group-enforced: triggers.webhook — the same gate as
- * {@link webhookTriggerRefusal} for publishes by an acting person already
+ * {@link webhookTriggerGate} for publishes by an acting person already
  * established, inside the caller's transaction: a fork sync deploys every copied
  * graph in the destination exactly as a deploy there would. Forking admits only
  * a person as its subject, so `userId` is the governed principal. The group is
- * read on the admission's transaction, once per sync, and only when a graph
- * has a trigger.
+ * read on the caller's transaction, once per sync, and only when a graph has a
+ * trigger.
  */
 export function webhookTriggerAdmissionForUser(
   userId: string,
@@ -234,30 +247,36 @@ export function webhookTriggerAdmissionForUser(
       (config) => capabilityDeniedBy('triggers.webhook', config)
     )
     if (!(await withheld)) return null
-    const created = await findNewWebhookTriggers(workflowId, triggers, executor)
-    return created.length > 0
-      ? { message: capabilityRefusal('triggers.webhook'), code: 'forbidden' }
-      : null
+    const refuse = refuseNewWebhookTriggers(workflowId, triggers)
+    return async (tx) => {
+      const refusal = await refuse(tx)
+      return refusal ? { message: refusal.message, code: refusal.code } : null
+    }
   }
 }
 
 /**
  * Runs a publish under a gate the orchestration applies to the exact graph it
- * is about to make live, inside the admission's transaction and under the
- * workflow's deployment lock, so neither an edit to the draft nor a concurrent
- * deployment changing what is live can slip between the check and the
- * admission. The gate's own error is thrown once the publish
- * returns, so a capability refusal keeps its detail code past the
- * orchestration's result.
+ * is about to make live. What the gate decides from the graph alone runs before
+ * the admission transaction; what it leaves as a {@link LockedGate} runs inside
+ * it, under the workflow's deployment lock, so a concurrent deployment cannot
+ * change what is live between the check and the admission. The gate's own
+ * error is thrown once the publish returns, so a capability refusal keeps its
+ * detail code past the orchestration's result.
  */
 async function withGraphAdmission<R>(
-  gate: (graph: WorkflowState, executor: DbOrTx) => Promise<OrchestrationError | null>,
+  gate: (graph: WorkflowState) => Promise<OrchestrationError | LockedGate | null>,
   publish: (admit: GraphAdmission) => Promise<R>
 ): Promise<R> {
   let refusal: OrchestrationError | null = null
-  const result = await publish(async (graph, executor) => {
-    refusal = await gate(graph, executor)
-    return refusal ? { message: refusal.message, code: refusal.code } : null
+  const settle = (error: OrchestrationError | null) => {
+    refusal = error
+    return error ? { message: error.message, code: error.code } : null
+  }
+  const result = await publish(async (graph) => {
+    const verdict = await gate(graph)
+    if (typeof verdict !== 'function') return settle(verdict)
+    return async (tx) => settle(await verdict(tx))
   })
   if (refusal) throw refusal
   return result
@@ -272,14 +291,11 @@ export function withWebhookTriggerAdmission<R>(
   target: PublishTarget,
   publish: (admit: GraphAdmission) => Promise<R>
 ): Promise<R> {
-  return withGraphAdmission(
-    (graph, executor) => webhookTriggerRefusal(principal, target, graph, executor),
-    publish
-  )
+  return withGraphAdmission((graph) => webhookTriggerGate(principal, target, graph), publish)
 }
 
 /**
- * Runs a draft publish under its gates: the webhook-trigger capability, then,
+ * Runs a draft publish under its gates: the webhook-trigger capability, and,
  * when the caller holds `expected`, the draft check: the snapshot it publishes
  * must print with `expected`, the fingerprint of the draft the caller reviewed
  * or wrote. Every path that publishes a draft for a principal (a deploy, a chat
@@ -294,12 +310,15 @@ export function withDeployAdmission<R>(
   publish: (admission: DraftAdmission) => Promise<R>
 ): Promise<R> {
   return withGraphAdmission(
-    async (draft, executor) => {
-      const refusal = await webhookTriggerRefusal(principal, context, draft, executor)
-      if (refusal || expected === undefined) return refusal
-      return (await draftSourceFingerprint(principal, context, draft)) === expected
-        ? null
-        : new WorkflowDraftChangedError()
+    async (draft) => {
+      const locked = await webhookTriggerGate(principal, context, draft)
+      if (
+        expected !== undefined &&
+        (await draftSourceFingerprint(principal, context, draft)) !== expected
+      ) {
+        return new WorkflowDraftChangedError()
+      }
+      return locked
     },
     (admitDraft) => publish({ admitDraft })
   )

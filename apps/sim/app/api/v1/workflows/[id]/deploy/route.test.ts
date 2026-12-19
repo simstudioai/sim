@@ -173,7 +173,8 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
         headers: {},
       }))
       mockPerformFullDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
-        const refusal = await params.admitDraft(WEBHOOK_GRAPH, db)
+        const verdict = await params.admitDraft(WEBHOOK_GRAPH, db)
+        const refusal = typeof verdict === 'function' ? await verdict(db) : verdict
         return refusal
           ? { success: false, error: refusal.message, errorCode: refusal.code }
           : { success: true, version: 4, activeDeployment: null, latestDeploymentAttempt: null }

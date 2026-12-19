@@ -44,6 +44,11 @@ const otherHookId = generateId()
 
 const deployer = createSessionPrincipal({ userId: deployerId })
 
+/** A generic webhook that deploys without a token: its auth default would otherwise demand one. */
+const openWebhookSubBlocks = {
+  requireAuth: { id: 'requireAuth', type: 'switch', value: false },
+}
+
 function triggerBlock(id: string) {
   return {
     id,
@@ -51,7 +56,7 @@ function triggerBlock(id: string) {
     name: `Webhook ${id}`,
     position: { x: 0, y: 0 },
     enabled: true,
-    subBlocks: {},
+    subBlocks: openWebhookSubBlocks,
     outputs: {},
   }
 }
@@ -186,6 +191,7 @@ beforeAll(async () => {
       name: `Webhook ${id}`,
       positionX: '0',
       positionY: '0',
+      subBlocks: openWebhookSubBlocks,
     }))
   )
   await db.insert(workflowDeploymentVersion).values([

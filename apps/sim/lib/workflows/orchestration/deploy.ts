@@ -82,17 +82,28 @@ export interface DeploymentAttemptResult {
   } | null
 }
 
+/** Why an admission gate refused the graph a publish was about to make live. */
+type GraphAdmissionRefusal = { message: string; code: OrchestrationErrorCode }
+
 /**
- * Checks the graph a publish is about to make live: a refusal refuses the publish with its own
- * message and code. It runs inside the admission's transaction (`executor`), under the workflow's
- * deployment lock and before anything is written, so what it reads about the live deployment
- * cannot change before the publish is admitted. Required on every publish so a new caller decides
- * its gate rather than skipping it by omission.
+ * The part of an admission that must be decided on the admission's own transaction, under the
+ * workflow's deployment lock and before anything is written: whatever it reads about the live
+ * deployment cannot change before the publish is admitted. It reads only through `tx`, since a
+ * query on the global pool inside the transaction would hold a second connection.
+ */
+type LockedGraphAdmission = (tx: DbOrTx) => Promise<GraphAdmissionRefusal | null>
+
+/**
+ * Checks the graph a publish is about to make live, on the exact snapshot, before the admission
+ * transaction opens: it answers a refusal, `null` to admit, or a {@link LockedGraphAdmission} for
+ * what must be decided under the lock. `executor` is the caller's transaction when the publish
+ * runs inside one, otherwise the pool. Required on every publish so a new caller decides its gate
+ * rather than skipping it by omission.
  */
 export type GraphAdmission = (
   graph: WorkflowState,
   executor: DbOrTx
-) => Promise<{ message: string; code: OrchestrationErrorCode } | null>
+) => Promise<GraphAdmissionRefusal | LockedGraphAdmission | null>
 
 /**
  * The admission for a caller no permission group governs, such as the admin API or a test
@@ -220,6 +231,10 @@ export async function prepareWorkflowSnapshotDeployment(params: {
   workspaceOperationId?: string
 }) {
   const workflowState = params.workflowState
+  const admission = await params.params.admitDraft(workflowState, params.tx ?? db)
+  if (admission && typeof admission !== 'function') {
+    return { success: false as const, error: admission.message, errorCode: admission.code }
+  }
   const validation = await validateDeploymentState(workflowState.blocks)
   if (!validation.success) return validation
 
@@ -242,7 +257,7 @@ export async function prepareWorkflowSnapshotDeployment(params: {
     name: params.params.versionName,
     description: params.params.versionDescription,
     readinessComponents: DEPLOYMENT_READINESS_COMPONENTS,
-    admit: (tx) => params.params.admitDraft(workflowState, tx),
+    admit: admission ?? undefined,
     onPrepareTransaction: async (tx, operation) => {
       if (!operation.deploymentVersionId || operation.version === null) {
         throw new Error('Prepared deployment operation is missing its target version')
@@ -808,6 +823,11 @@ export async function performActivateVersion(
     return { success: false, error: 'Invalid deployed state structure', errorCode: 'validation' }
   }
 
+  const admission = await params.admitVersion(versionRow.state as WorkflowState, db)
+  if (admission && typeof admission !== 'function') {
+    return { success: false, error: admission.message, errorCode: admission.code }
+  }
+
   const scheduleValidation = validateWorkflowSchedules(blocks as Record<string, BlockState>)
   if (!scheduleValidation.isValid) {
     return {
@@ -841,7 +861,7 @@ export async function performActivateVersion(
       description: params.description,
       requestId,
       idempotencyKey,
-      admit: (tx) => params.admitVersion(versionRow.state as WorkflowState, tx),
+      admit: admission ?? undefined,
     })
   } catch (error) {
     logger.error('Version activation preparation failed', { requestId, workflowId, version, error })
@@ -865,7 +885,7 @@ async function performStableVersionActivation(params: {
   description?: string | null
   requestId: string
   idempotencyKey: string
-  admit: (tx: DbOrTx) => ReturnType<GraphAdmission>
+  admit?: LockedGraphAdmission
 }): Promise<PerformActivateVersionResult> {
   const requestIdentity = createDeploymentRequestIdentity(
     {

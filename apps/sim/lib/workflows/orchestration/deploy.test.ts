@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import {
   dbChainMock,
   dbChainMockFns,
@@ -523,16 +524,27 @@ describe('performFullDeploy workspace event emission', () => {
     expect(mockEmitWorkflowDeployedEvent).not.toHaveBeenCalled()
   })
 
-  it('decides the draft gate inside the admission transaction and maps its refusal', async () => {
-    const admitDraft = vi
+  /**
+   * The gate's graph checks query the pool (the permission group, the draft
+   * fingerprint), which inside the admission transaction would hold a second
+   * connection, so they run before it opens; only the part it hands back runs
+   * on the transaction, under the lock.
+   */
+  it('runs the draft gate before the admission transaction and its locked part on it', async () => {
+    const locked = vi
       .fn()
       .mockResolvedValue({ message: 'Refused by the draft gate', code: 'forbidden' })
+    const admitDraft = vi.fn().mockResolvedValue(locked)
     mockPrepareWorkflowDeployment.mockImplementation(
       async (input: {
-        admit: (tx: unknown) => Promise<{ message: string; code: string } | null>
+        admit?: (tx: unknown) => Promise<{ message: string; code: string } | null>
       }) => {
-        expect(admitDraft).not.toHaveBeenCalled()
-        const refusal = await input.admit(mockTx)
+        expect(admitDraft).toHaveBeenCalledWith(
+          expect.objectContaining({ blocks: expect.any(Object) }),
+          db
+        )
+        expect(locked).not.toHaveBeenCalled()
+        const refusal = await input.admit?.(mockTx)
         return refusal
           ? {
               success: false,
@@ -555,11 +567,27 @@ describe('performFullDeploy workspace event emission', () => {
       error: 'Refused by the draft gate',
       errorCode: 'forbidden',
     })
-    expect(admitDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ blocks: expect.any(Object) }),
-      mockTx
-    )
+    expect(locked).toHaveBeenCalledWith(mockTx)
     expect(mockEnqueueWorkflowDeploymentPreparation).not.toHaveBeenCalled()
+  })
+
+  it('refuses from the draft gate before opening the admission transaction', async () => {
+    const admitDraft = vi
+      .fn()
+      .mockResolvedValue({ message: 'Refused by the draft gate', code: 'conflict' })
+
+    const result = await performFullDeploy({
+      admitDraft,
+      workflowId: 'workflow-1',
+      userId: 'user-1',
+    })
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Refused by the draft gate',
+      errorCode: 'conflict',
+    })
+    expect(mockPrepareWorkflowDeployment).not.toHaveBeenCalled()
   })
 
   it('surfaces v2 admission failure without falling back to legacy activation', async () => {
@@ -858,22 +886,18 @@ describe('performActivateVersion workspace event emission', () => {
     expect(mockEmitWorkflowDeployedEvent).not.toHaveBeenCalled()
   })
 
-  /**
-   * The gate reads what is live, so it must run inside the admission's own
-   * transaction, under the workflow lock, rather than before it: the
-   * orchestration hands it to the persistence admission and never calls it
-   * first.
-   */
-  it('decides the version gate inside the admission transaction and maps its refusal', async () => {
-    const admitVersion = vi
+  it('runs the version gate before the admission transaction and its locked part on it', async () => {
+    const locked = vi
       .fn()
       .mockResolvedValue({ message: 'Refused by the version gate', code: 'forbidden' })
+    const admitVersion = vi.fn().mockResolvedValue(locked)
     mockPrepareWorkflowVersionActivation.mockImplementation(
       async (input: {
-        admit: (tx: unknown) => Promise<{ message: string; code: string } | null>
+        admit?: (tx: unknown) => Promise<{ message: string; code: string } | null>
       }) => {
-        expect(admitVersion).not.toHaveBeenCalled()
-        const refusal = await input.admit(mockTx)
+        expect(admitVersion).toHaveBeenCalledWith({ blocks: {} }, db)
+        expect(locked).not.toHaveBeenCalled()
+        const refusal = await input.admit?.(mockTx)
         return refusal
           ? {
               success: false,
@@ -897,7 +921,7 @@ describe('performActivateVersion workspace event emission', () => {
       error: 'Refused by the version gate',
       errorCode: 'forbidden',
     })
-    expect(admitVersion).toHaveBeenCalledWith({ blocks: {} }, mockTx)
+    expect(locked).toHaveBeenCalledWith(mockTx)
     expect(mockEnqueueWorkflowDeploymentPreparation).not.toHaveBeenCalled()
   })
 

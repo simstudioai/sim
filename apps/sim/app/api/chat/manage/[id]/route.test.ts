@@ -370,7 +370,7 @@ describe('internal chat deployment routes', () => {
         })
         triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === 'generic_webhook')
         mockPerformFullDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
-          const refusal = await params.admitDraft(
+          const verdict = await params.admitDraft(
             {
               blocks: {
                 hook: {
@@ -396,6 +396,7 @@ describe('internal chat deployment routes', () => {
             } as WorkflowState,
             db
           )
+          const refusal = typeof verdict === 'function' ? await verdict(db) : verdict
           return refusal
             ? { success: false, error: refusal.message, errorCode: refusal.code }
             : { success: true, version: 2, latestDeploymentAttempt: { status: 'active' } }
