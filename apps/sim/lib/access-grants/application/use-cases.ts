@@ -227,20 +227,21 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<GrantInput & { changes: AccessGrantChanges }>) {
     const actor = actorOf(principal)
     const { changes } = input
-    const current = await readAccessGrantRecord(input.organizationId, input.grantId)
-    if (!current) throw new OrchestrationError('not_found', 'Grant not found')
     /** Items are re-expanded whenever they or the places change, so both are checked together. */
-    const items =
-      changes.items || changes.workspaceIds
+    const reexpand = Boolean(changes.items || changes.workspaceIds)
+    const catalog = reexpand ? await loadCatalog(input.organizationId, actor) : null
+    await writeGrant(input.organizationId, async (tx) => {
+      const current = await readAccessGrantRecord(input.organizationId, input.grantId, tx)
+      if (!current) throw new OrchestrationError('not_found', 'Grant not found')
+      const items = catalog
         ? expandAccessGrantItems(
             changes.items ??
               current.items.filter((item) => item.includedForKey === null).map((item) => item.key),
-            await loadCatalog(input.organizationId, actor),
+            catalog,
             { limitedToWorkspaces: (changes.workspaceIds ?? current.workspaceIds).length > 0 }
           )
         : undefined
-    await writeGrant(input.organizationId, (tx) =>
-      updateAccessGrantRecord(tx, input.organizationId, input.grantId, actor, {
+      await updateAccessGrantRecord(tx, input.organizationId, input.grantId, actor, {
         ...(changes.name !== undefined ? { name: changes.name } : {}),
         ...(changes.reason !== undefined ? { reason: changes.reason } : {}),
         ...(changes.endsAt !== undefined ? { endsAt: changes.endsAt } : {}),
@@ -250,7 +251,7 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
           ? { directoryGroupId: changes.directoryGroupId }
           : {}),
       })
-    )
+    })
     return presentWithImpact(input.organizationId, input.grantId)
   },
   projectAudit: ({ input, result }) => ({
