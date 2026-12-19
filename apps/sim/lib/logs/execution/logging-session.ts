@@ -13,6 +13,7 @@ import {
 import { isRetryableInfrastructureError } from '@/lib/core/errors/retryable-infrastructure'
 import { RESERVATION_TTL_BUFFER_MS } from '@/lib/core/execution-limits'
 import type { LargeValueStoreContext } from '@/lib/execution/payloads/store'
+import { PiiMaskMemo } from '@/lib/guardrails/mask-client'
 import { terminalExecutionLogFields } from '@/lib/logs/execution/cancellation'
 import type { SecretSafeBlockLog } from '@/lib/logs/execution/display-types'
 import { executionLogger } from '@/lib/logs/execution/logger'
@@ -484,7 +485,10 @@ export class LoggingSession {
     return !registry?.isComplete() || registry.getActiveMatches().length > 0
   }
 
-  private async projectTraceSpans(traceSpans: TraceSpan[]): Promise<TraceSpan[]> {
+  private async projectTraceSpans(
+    traceSpans: TraceSpan[],
+    piiMaskMemo: PiiMaskMemo
+  ): Promise<TraceSpan[]> {
     const sourceTraceSpans = await executionLogger.loadTraceSpansForProjection({
       executionId: this.executionId,
       workflowId: this.workflowId,
@@ -505,6 +509,7 @@ export class LoggingSession {
       workspaceId: this.environment?.workspaceId ?? null,
       userId: this.actorUserId ?? this.environment?.userId,
       traceSpans: secretSafeTraceSpans,
+      piiMaskMemo,
     })
 
     const invariantSafeTraceSpans: TraceSpan[] = []
@@ -718,6 +723,8 @@ export class LoggingSession {
     completionFailure?: string
     level?: 'info' | 'error'
     status?: 'completed' | 'failed' | 'cancelled' | 'pending'
+    /** The memo the run's trace spans were masked with, if they were. */
+    piiMaskMemo?: PiiMaskMemo
   }): Promise<void> {
     const executionState = this.withResolvedSecretTraceProvenance(
       params.executionState,
@@ -741,6 +748,7 @@ export class LoggingSession {
       status: params.status,
       actorUserId: this.actorUserId,
       billingAttribution: this.billingAttribution,
+      piiMaskMemo: params.piiMaskMemo,
     })
     this.persistedCompletionStatus = completedLog.persistedStatus
     this.recordResolvedSecretUsage(params.finalizationPath)
@@ -967,9 +975,11 @@ export class LoggingSession {
       const endTime = endedAt || new Date().toISOString()
       const duration = totalDurationMs || 0
       const hasErrors = traceSpansIndicateFailure(rawTraceSpans)
-      const traceSpans = await this.projectTraceSpans(rawTraceSpans)
+      const piiMaskMemo = new PiiMaskMemo()
+      const traceSpans = await this.projectTraceSpans(rawTraceSpans, piiMaskMemo)
 
       await this.completeExecutionWithFinalization({
+        piiMaskMemo,
         endedAt: endTime,
         totalDurationMs: duration,
         costSummary,
@@ -1099,9 +1109,14 @@ export class LoggingSession {
           : {}),
       }
 
-      const spans = await this.projectTraceSpans(hasProvidedSpans ? rawTraceSpans : [errorSpan])
+      const piiMaskMemo = new PiiMaskMemo()
+      const spans = await this.projectTraceSpans(
+        hasProvidedSpans ? rawTraceSpans : [errorSpan],
+        piiMaskMemo
+      )
 
       await this.completeExecutionWithFinalization({
+        piiMaskMemo,
         endedAt: endTime.toISOString(),
         totalDurationMs: Math.max(1, durationMs),
         costSummary,
@@ -1180,9 +1195,11 @@ export class LoggingSession {
       // calculateCostSummary handles empty/undefined spans by returning the
       // base-charge summary, so no separate no-spans literal is needed.
       const costSummary = calculateCostSummary(rawTraceSpans, this.costOptions)
-      const traceSpans = await this.projectTraceSpans(rawTraceSpans)
+      const piiMaskMemo = new PiiMaskMemo()
+      const traceSpans = await this.projectTraceSpans(rawTraceSpans, piiMaskMemo)
 
       await this.completeExecutionWithFinalization({
+        piiMaskMemo,
         endedAt: endTime.toISOString(),
         totalDurationMs: Math.max(1, durationMs),
         costSummary,
@@ -1280,9 +1297,11 @@ export class LoggingSession {
       // calculateCostSummary handles empty/undefined spans by returning the
       // base-charge summary, so no separate no-spans literal is needed.
       const costSummary = calculateCostSummary(rawTraceSpans, this.costOptions)
-      const traceSpans = await this.projectTraceSpans(rawTraceSpans)
+      const piiMaskMemo = new PiiMaskMemo()
+      const traceSpans = await this.projectTraceSpans(rawTraceSpans, piiMaskMemo)
 
       await this.completeExecutionWithFinalization({
+        piiMaskMemo,
         endedAt: endTime.toISOString(),
         totalDurationMs: Math.max(1, durationMs),
         costSummary,

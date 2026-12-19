@@ -130,6 +130,7 @@ import {
   type MothershipChatHistory,
   mothershipChatHistoryQueryOptions,
   mothershipChatKeys,
+  refreshMothershipChatLists,
   saveMothershipChatEffort,
   useMothershipChatHistory,
 } from '@/hooks/queries/mothership-chats'
@@ -686,7 +687,6 @@ export interface UseChatOptions {
   apiPath?: string
   stopPath?: string
   workflowId?: string
-  onToolResult?: (toolName: string, success: boolean, result: unknown) => void
   onTitleUpdate?: () => void
   onStreamEnd?: (chatId: string, messages: ChatMessage[]) => void
   initialActiveResourceId?: string | null
@@ -747,7 +747,7 @@ export function getMothershipUseChatOptions(
 export function getWorkflowCopilotUseChatOptions(
   options: Pick<
     UseChatOptions,
-    'workflowId' | 'onToolResult' | 'onTitleUpdate' | 'onStreamEnd' | 'onRequestStarted'
+    'workflowId' | 'onTitleUpdate' | 'onStreamEnd' | 'onRequestStarted'
   > = {}
 ): UseChatOptions {
   return {
@@ -826,8 +826,6 @@ export function useChat(
   heldSendSurfaceRef.current = heldSendSurface
   /** Withdrawn first messages the unmount queued itself, so their handoff is skipped. */
   const withdrawnHeldAtUnmountRef = useRef<Set<string> | null>(null)
-  const onToolResultRef = useRef(options?.onToolResult)
-  onToolResultRef.current = options?.onToolResult
   const onTitleUpdateRef = useRef(options?.onTitleUpdate)
   onTitleUpdateRef.current = options?.onTitleUpdate
   const notificationRouteRef = useRef(options?.notificationRoute)
@@ -1422,11 +1420,7 @@ export function useChat(
         }
       }
       if (options?.invalidateList) {
-        queryClient.invalidateQueries<readonly unknown[]>({
-          queryKey: organizationId
-            ? mothershipChatKeys.organizationList(organizationId)
-            : mothershipChatKeys.list(workspaceId),
-        })
+        refreshMothershipChatLists(queryClient, organizationId ? { organizationId } : workspaceId)
       }
       flushPendingResources(chatId, pendingChatKey)
     },
@@ -1958,11 +1952,10 @@ export function useChat(
             queryClient.invalidateQueries({
               queryKey: mothershipChatKeys.detail(resolvedChatId),
             })
-            queryClient.invalidateQueries<readonly unknown[]>({
-              queryKey: organizationId
-                ? mothershipChatKeys.organizationList(organizationId)
-                : mothershipChatKeys.list(workspaceId),
-            })
+            refreshMothershipChatLists(
+              queryClient,
+              organizationId ? { organizationId } : workspaceId
+            )
           })()
             .catch((error) => {
               if (detachedResolutionController.signal.aborted) return
@@ -2493,7 +2486,6 @@ export function useChat(
         resourcesRef,
         activeResourceIdRef,
         onTitleUpdateRef,
-        onToolResultRef,
         onResourceEventRef,
         previewSessionRef,
         previewSessionsRef,
@@ -3480,11 +3472,7 @@ export function useChat(
           queryKey: mothershipChatKeys.detail(activeChatId),
         })
       }
-      queryClient.invalidateQueries<readonly unknown[]>({
-        queryKey: organizationId
-          ? mothershipChatKeys.organizationList(organizationId)
-          : mothershipChatKeys.list(workspaceId),
-      })
+      refreshMothershipChatLists(queryClient, organizationId ? { organizationId } : workspaceId)
     },
     [workspaceId, organizationId, scopeKey, queryClient]
   )

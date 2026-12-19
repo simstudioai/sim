@@ -250,6 +250,7 @@ describe('provisionScimUser', () => {
       userId: 'u-new',
       organizationId: 'org-1',
       source: 'scim',
+      organizationLock: 'shared',
     })
     expect(mocks.suspend.mock.invocationCallOrder[0]).toBeGreaterThan(
       mocks.insertScimUser.mock.invocationCallOrder[0]

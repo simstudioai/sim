@@ -44,7 +44,6 @@ const mockCheckWorkspaceAccess = vi.fn()
  */
 export const permissionsMockFns = {
   mockWorkspaceExists: vi.fn(),
-  mockGetWorkspaceById: vi.fn(),
   mockGetWorkspaceWithOwner: vi.fn(),
   mockGetEffectiveWorkspacePermission: vi.fn(),
   mockCheckWorkspaceAccess,
@@ -78,7 +77,6 @@ export const permissionsMockFns = {
  */
 export const permissionsMock = {
   workspaceExists: permissionsMockFns.mockWorkspaceExists,
-  getWorkspaceById: permissionsMockFns.mockGetWorkspaceById,
   getWorkspaceWithOwner: permissionsMockFns.mockGetWorkspaceWithOwner,
   getEffectiveWorkspacePermission: permissionsMockFns.mockGetEffectiveWorkspacePermission,
   checkWorkspaceAccess: permissionsMockFns.mockCheckWorkspaceAccess,

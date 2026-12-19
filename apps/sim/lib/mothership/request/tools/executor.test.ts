@@ -77,10 +77,6 @@ vi.mock('@/lib/mothership/request/tools/tables', () => ({
   maybeWriteReadCsvToTable: vi.fn(async (_toolName, _params, result) => result),
 }))
 
-vi.mock('@/lib/mothership/request/tools/workflow-context', () => ({
-  applyCreateWorkflowOutputToContext: vi.fn(),
-}))
-
 vi.mock('@/lib/mothership/chat/delegation', () => ({
   mintDelegationToken: async () => 'local-cli-budget-fixture',
 }))

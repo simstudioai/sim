@@ -121,6 +121,7 @@ import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/too
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
 import { markWorkspaceFileSecretProvenanceUnknown } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import { assertPermissionsAllowed } from '@/ee/access-control/utils/permission-check'
 import { isCustomTool, isMcpTool } from '@/executor/constants'
 import { resolveSkillContent } from '@/executor/handlers/agent/skills-resolver'
@@ -1949,16 +1950,29 @@ async function executeToolImplementation(
       completePendingSecretActivation = resolvedSecretTraceRegistry.beginPendingActivation()
     }
 
+    /**
+     * A call made under an operation context and outside a run (Chat, a direct API call) has no
+     * block for the executor to have judged, so the tool is judged against the blocks that expose
+     * it, and a call with no workspace by its organization's policy.
+     */
+    const callerWithoutBlock = !executionContext && operationContext !== undefined
+    const governingOrganizationId =
+      callerWithoutBlock && !scope.workspaceId ? operationContext?.organizationId : undefined
+    const toolOwnerBlockTypes =
+      callerWithoutBlock && !toolKind ? getBlockTypesByToolName(normalizedToolId) : undefined
+
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
     // denylist is enforced alongside the existing mcp/custom/skill gates.
-    if (scope.userId && scope.workspaceId) {
+    if (scope.userId && (scope.workspaceId || governingOrganizationId)) {
       effectiveSignal?.throwIfAborted()
       try {
         await assertPermissionsAllowed({
           userId: scope.userId,
           workspaceId: scope.workspaceId,
+          organizationId: governingOrganizationId,
           toolId: normalizedToolId,
           toolKind,
+          toolOwnerBlockTypes,
           ctx: executionContext,
           signal: effectiveSignal,
         })

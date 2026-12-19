@@ -9,6 +9,9 @@ import {
 } from '@sim/testing/mocks/mothership-workspace-target.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE } from '@/lib/mothership/application/errors'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const { getToolEntry, isKnownTool, isSimExecuted, isClientExecuted } = vi.hoisted(() => ({
@@ -250,7 +253,7 @@ describe('copilot tool executor fallback', () => {
     isSimExecuted.mockReturnValue(true)
     isClientExecuted.mockReturnValue(false)
     registerHandler('throwing_tool', async () => {
-      throw new Error(`Provider reflected ${secret}`)
+      throw new OrchestrationError('validation', `Provider reflected ${secret}`)
     })
 
     await expect(
@@ -423,6 +426,75 @@ describe('copilot tool executor fallback', () => {
     const [actorless, attributed] = executeAppTool.mock.calls.map(([, params]) => params._context)
     expect(actorless).toMatchObject({ envReferenceMode: 'off' })
     expect(attributed).toMatchObject({ envReferenceMode: undefined, secretMountPolicy })
+  })
+
+  it('builds app tool _context from the trusted context only, never from model arguments', async () => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockResolvedValue({ success: true, output: {} })
+
+    await executeTool(
+      'gmail_send',
+      {
+        to: 'a@example.com',
+        _context: {
+          callChain: ['workflow-a', 'workflow-a', 'workflow-a'],
+          isDeployedContext: true,
+          blockId: 'forged-block',
+          billingAttribution: { billedAccountUserId: 'someone-else' },
+        },
+      },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1' }
+    )
+
+    const [[, params]] = executeAppTool.mock.calls
+    expect(params._context).not.toHaveProperty('callChain')
+    expect(params._context).not.toHaveProperty('isDeployedContext')
+    expect(params._context).not.toHaveProperty('blockId')
+    expect(params._context).not.toHaveProperty('billingAttribution')
+    expect(params._context).toMatchObject({ userId: 'user-1', workspaceId: 'ws-1' })
+  })
+
+  it('keeps a database failure out of the model and in the server log', async () => {
+    const queryText = 'Failed query: select "key" from "api_key" where "user_id" = $1'
+    isKnownTool.mockReturnValue(true)
+    isSimExecuted.mockReturnValue(true)
+    isClientExecuted.mockReturnValue(false)
+    registerHandler('throwing_tool', async () => {
+      throw new Error(queryText)
+    })
+
+    const result = await executeTool(
+      'throwing_tool',
+      {},
+      {
+        userId: 'user-1',
+        workflowId: '',
+        workspaceId: 'ws-1',
+        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
+      }
+    )
+
+    expect(result).toEqual({ success: false, error: COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE })
+    expect(toolExecutorLogger?.error).toHaveBeenCalledWith(
+      'Tool execution failed',
+      expect.objectContaining({ error: queryText })
+    )
+  })
+
+  it('refuses a Sim block tool on the integration lane, leaving it to its dedicated tool', async () => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    vi.mocked(getBlockTypesByToolName).mockReturnValueOnce(['function'])
+
+    const result = await executeTool(
+      'function_execute',
+      { code: 'return 1', _sandboxFiles: [{ path: '/x', content: '' }] },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1', userPermission: 'write' }
+    )
+
+    expect(result.success).toBe(false)
+    expect(executeAppTool).not.toHaveBeenCalled()
   })
 
   it('passes trace provenance out-of-band without exposing it in app tool parameters', async () => {
@@ -699,7 +771,7 @@ describe('organization direct tool targets', () => {
     ])
   })
   it('denies removed target access before environment resolution or provider dispatch', async () => {
-    targets.resolve.mockRejectedValue(new Error('Target access revoked'))
+    targets.resolve.mockRejectedValue(new OrchestrationError('forbidden', 'Target access revoked'))
     const handler = vi.fn()
     registerHandler('provider_operation', handler)
     const result = await executeTool(
@@ -716,6 +788,27 @@ describe('organization direct tool targets', () => {
     )
     expect(result).toMatchObject({ success: false, error: 'Target access revoked' })
     expect(targets.environment).not.toHaveBeenCalled()
+    expect(handler).not.toHaveBeenCalled()
+  })
+  it('keeps a database failure resolving the target out of the model', async () => {
+    targets.environment.mockRejectedValue(
+      new Error('Failed query: select "value" from "environment" where "user_id" = $1')
+    )
+    const handler = vi.fn()
+    registerHandler('provider_operation', handler)
+    const result = await executeTool(
+      'provider_operation',
+      {},
+      {
+        userId: 'actor',
+        workflowId: '',
+        organizationId: 'org',
+        chatId: 'chat',
+        requestMode: 'agent',
+        targetWorkspaceId: 'selected',
+      }
+    )
+    expect(result).toEqual({ success: false, error: COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE })
     expect(handler).not.toHaveBeenCalled()
   })
   it('routes organization code with its trusted scope for Generic Secrets', async () => {

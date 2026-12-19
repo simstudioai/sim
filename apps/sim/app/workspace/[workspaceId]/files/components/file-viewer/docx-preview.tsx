@@ -35,7 +35,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
   const releaseShownRef = useRef(() => {})
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
-  const [renderError, setRenderError] = useState<string | null>(null)
+  const [renderError, setRenderError] = useState<Error | null>(null)
   const [shown, setShown] = useState<ShownDocx | null>(null)
   const { scrollRef, contentRef, toolbar } = usePagedView({
     pageCount: shown?.pageCount ?? 0,
@@ -70,12 +70,11 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
         })
       } catch (err) {
         if (cancelled) return
-        const msg = toError(err).message || 'Failed to render document'
-        logger.error('DOCX render failed', { error: msg })
+        logger.error('DOCX render failed', { error: toError(err).message })
         contentRef.current?.replaceChildren()
         releaseShownRef.current()
         setShown(null)
-        setRenderError(msg)
+        setRenderError(toError(err))
       }
     }
 
@@ -91,7 +90,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--surface-1)]'>
-      {error === null && <PreviewToolbar {...toolbar} />}
+      {shown && error === null && <PreviewToolbar {...toolbar} />}
       {/* Paint containment stops a file's fixed positioning from drawing over the app. */}
       <div
         ref={scrollRef}

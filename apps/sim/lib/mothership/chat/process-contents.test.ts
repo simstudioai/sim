@@ -829,7 +829,7 @@ describe('processContextsServer - logs contexts', () => {
     const serialized = JSON.stringify(summary)
     expect(serialized).not.toContain('do the thing')
     expect(serialized).not.toContain('429 No active subscription')
-    expect(summary.note).toContain('query_logs')
+    expect(summary.note).toContain('logs get exec-1 --trace')
     expect(summary.note).toContain('exec-1')
   })
 
@@ -873,7 +873,7 @@ describe('processContextsServer - logs contexts', () => {
     const summary = JSON.parse(result[0].content)
     expect(summary.overview).toBeUndefined()
     expect(summary.executionId).toBe('exec-1')
-    expect(summary.note).toContain('query_logs')
+    expect(summary.note).toContain('logs get exec-1 --trace')
   })
 
   it('drops a log context when the workflow is outside the current workspace', async () => {

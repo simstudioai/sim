@@ -35,13 +35,6 @@ export interface DeployWorkflowChatInput {
   identifier?: string
   title?: string
   description?: string
-  /**
-   * Optional because only the Copilot surface accepts them: `deploy_as_chat`
-   * requires both and refuses the tool call without them, while neither HTTP
-   * create contract declares a way to send one.
-   */
-  versionDescription?: string
-  versionName?: string
   customizations?: ChatCustomizations
   authType?: ChatAuthType
   password?: string | null
@@ -162,8 +155,6 @@ export const deployWorkflowChat = defineAuthorizedWorkflowUseCase({
       identifier,
       title,
       description,
-      versionDescription: input.versionDescription,
-      versionName: input.versionName,
       customizations,
       authType,
       password: input.password,

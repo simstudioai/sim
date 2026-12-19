@@ -5,6 +5,7 @@
 
 import type { JSZipObject } from 'jszip'
 import { openOfficeArchive } from '@/lib/file-parsers/office-archive'
+import { ZipBombError } from '@/lib/file-parsers/ooxml-limits'
 
 export interface PptxFiles {
   contentTypes: string
@@ -39,7 +40,7 @@ export interface ZipParseLimits {
 }
 
 function throwZipLimitExceeded(reason: string): never {
-  throw new Error(`PPTX zip limit exceeded: ${reason}`)
+  throw new ZipBombError(`PPTX zip limit exceeded: ${reason}`)
 }
 
 function readUncompressedSize(file: JSZipObject): number | undefined {
@@ -77,7 +78,7 @@ export async function parseZip(
 ): Promise<PptxFiles> {
   const maxConcurrency = limits.maxConcurrency ?? 8
   if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1) {
-    throwZipLimitExceeded(`maxConcurrency ${limits.maxConcurrency} must be an integer >= 1`)
+    throw new Error(`maxConcurrency ${limits.maxConcurrency} must be an integer >= 1`)
   }
 
   const zip = await openOfficeArchive(buffer)

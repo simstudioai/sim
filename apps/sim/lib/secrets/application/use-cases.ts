@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { createLogger } from '@sim/logger'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -8,6 +9,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { setRecordValue } from '@/lib/core/utils/records'
 import {
   getPersonalEnvCredentialMetadata,
+  getPersonalEnvKeyRawAccess,
   getWorkspaceEnvKeyAdminAccess,
   hasWorkspaceEnvValue,
 } from '@/lib/credentials/environment'
@@ -18,17 +20,24 @@ import {
 import {
   deletePersonalSecret,
   deleteWorkspaceSecret,
+  deleteWorkspaceSecrets,
   setPersonalSecret,
   setWorkspaceSecret,
+  setWorkspaceSecrets,
   updateWorkspaceSecretMetadata,
 } from '@/lib/credentials/secret-values'
-import { getEffectiveEnvironmentSnapshot } from '@/lib/environment/utils'
+import {
+  getEffectiveEnvironmentSnapshot,
+  getPersonalAndWorkspaceEnv,
+} from '@/lib/environment/utils'
 import { secretOperations } from '@/lib/secrets/application/operations'
 import { scanSecretReferences } from '@/lib/secrets/references/scan'
 import { getSecretUsage } from '@/lib/secrets/usage/queries'
 import { loadActiveWorkspaceContext } from '@/lib/uploads/contexts/workspace'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import { createResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+
+const logger = createLogger('SecretsApplication')
 
 type SecretScope = 'workspace' | 'personal'
 type SecretSortBy = 'name' | 'createdAt' | 'updatedAt'
@@ -651,4 +660,221 @@ export const listSecretReferencesUseCase = defineAuthorizedWorkspaceUseCase({
 
     return scan
   },
+})
+
+export interface WorkspaceEnvironmentInput {
+  workspaceId: string
+}
+
+/**
+ * The Secrets tab's whole view of a workspace's environment: every workspace and personal
+ * secret name, with the values the caller may read and the rest blanked.
+ *
+ * A workspace value shows to a workspace admin, that secret's credential admin, or a caller
+ * allowed to use a secret explicitly marked visible (the snapshot already limits
+ * `workspaceUnredactedKeys` to secrets the caller may use). A personal value shows to its owner
+ * or a credential admin of it.
+ */
+export const readWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCase({
+  operation: secretOperations.list,
+  resolveContext: ({ input }: { input: WorkspaceEnvironmentInput }) =>
+    resolveWorkspaceContext(input.workspaceId),
+  authorizationOptions,
+  async execute({ principal, context }) {
+    const userId = principalUserId(principal)
+    const { workspaceId } = context
+    const [env, workspaceAccess] = await Promise.all([
+      getPersonalAndWorkspaceEnv(userId, workspaceId),
+      checkWorkspaceAccess(workspaceId, userId),
+    ])
+    const { workspaceDecrypted, personalDecrypted, personalOwners, conflicts } = env
+
+    const unredactedKeys = new Set(env.workspaceUnredactedKeys)
+    const [workspaceKeyAccess, personalKeyAccess] = await Promise.all([
+      getWorkspaceEnvKeyAdminAccess({
+        workspaceId,
+        envKeys: Object.keys(workspaceDecrypted),
+        userId,
+      }),
+      getPersonalEnvKeyRawAccess({ workspaceId, personalOwners, userId }),
+    ])
+
+    const workspace = Object.fromEntries(
+      Object.entries(workspaceDecrypted).map(([key, value]) => [
+        key,
+        workspaceAccess.canAdmin || workspaceKeyAccess.adminKeys.has(key) || unredactedKeys.has(key)
+          ? value
+          : '',
+      ])
+    )
+    const personal = Object.fromEntries(
+      Object.entries(personalDecrypted).map(([key, value]) => [
+        key,
+        personalKeyAccess.ownedKeys.has(key) || personalKeyAccess.adminKeys.has(key) ? value : '',
+      ])
+    )
+    return { workspace, personal, conflicts }
+  },
+})
+
+/**
+ * Refuses a batch the caller may not apply in full: an existing secret needs its credential
+ * admin or a workspace admin (the only option for a legacy key with no credential), and a key
+ * the workspace does not hold yet needs workspace write.
+ */
+async function requireWorkspaceEnvBatchAccess(params: {
+  workspaceId: string
+  userId: string
+  keys: string[]
+  action: 'edit' | 'remove'
+}): Promise<void> {
+  const { workspaceId, userId, keys, action } = params
+  const [workspaceAccess, keyAccess] = await Promise.all([
+    checkWorkspaceAccess(workspaceId, userId),
+    getWorkspaceEnvKeyAdminAccess({ workspaceId, envKeys: keys, userId }),
+  ])
+  const forbiddenExisting = keys.filter(
+    (key) =>
+      keyAccess.knownKeys.has(key) && !workspaceAccess.canAdmin && !keyAccess.adminKeys.has(key)
+  )
+  if (forbiddenExisting.length > 0) {
+    logger.warn('Workspace env batch denied', {
+      workspaceId,
+      userId,
+      reason: 'not-secret-admin',
+      keys: forbiddenExisting,
+    })
+    throw new ForbiddenOperationError(
+      'SECRET_ADMIN_ACCESS_REQUIRED',
+      action === 'edit'
+        ? 'You must be an admin of these secrets to edit them'
+        : 'You must be an admin of these secrets to delete them'
+    )
+  }
+  const unknownKeys = keys.filter((key) => !keyAccess.knownKeys.has(key))
+  if (unknownKeys.length > 0 && !workspaceAccess.canWrite) {
+    logger.warn('Workspace env batch denied', {
+      workspaceId,
+      userId,
+      reason: 'write-access-required',
+      keys: unknownKeys,
+    })
+    throw new ForbiddenOperationError(
+      'INSUFFICIENT_WORKSPACE_ROLE',
+      action === 'edit'
+        ? 'Write access is required to add new secrets'
+        : 'Write access is required to remove these secrets'
+    )
+  }
+}
+
+export interface UpsertWorkspaceEnvironmentInput extends WorkspaceEnvironmentInput {
+  variables: Record<string, string>
+}
+
+/** Sets several workspace secrets at once, all or none; an empty batch changes nothing. */
+export const upsertWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCase({
+  operation: secretOperations.set,
+  resolveContext: ({ input }: { input: UpsertWorkspaceEnvironmentInput }) =>
+    resolveWorkspaceContext(input.workspaceId),
+  authorizationOptions,
+  async execute({ principal, input, context }) {
+    const userId = principalUserId(principal)
+    const keys = Object.keys(input.variables)
+    if (keys.length === 0) return { keys, totalKeys: null }
+
+    await requireWorkspaceEnvBatchAccess({
+      workspaceId: context.workspaceId,
+      userId,
+      keys,
+      action: 'edit',
+    })
+    const saved = await setWorkspaceSecrets({
+      workspaceId: context.workspaceId,
+      variables: input.variables,
+      userId,
+    })
+    if ('unwritable' in saved) {
+      logger.warn('Workspace env batch denied', {
+        workspaceId: context.workspaceId,
+        userId,
+        reason: 'not-secret-admin',
+        keys: saved.unwritable,
+      })
+      throw new ForbiddenOperationError(
+        'SECRET_ADMIN_ACCESS_REQUIRED',
+        'You must be an admin of these secrets to edit them'
+      )
+    }
+    return { keys, totalKeys: saved.totalKeys }
+  },
+  projectAudit: ({ context, result }) =>
+    result.totalKeys === null
+      ? []
+      : {
+          action: AuditAction.ENVIRONMENT_UPDATED,
+          resourceType: AuditResourceType.ENVIRONMENT,
+          resourceId: context.workspaceId,
+          description: `Updated ${result.keys.length} workspace environment variable(s)`,
+          metadata: {
+            variableCount: result.keys.length,
+            updatedKeys: result.keys,
+            totalKeysAfterUpdate: result.totalKeys,
+          },
+        },
+})
+
+export interface RemoveWorkspaceEnvironmentInput extends WorkspaceEnvironmentInput {
+  keys: string[]
+}
+
+/** Removes several workspace secrets at once; naming only absent keys changes nothing. */
+export const removeWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCase({
+  operation: secretOperations.delete,
+  resolveContext: ({ input }: { input: RemoveWorkspaceEnvironmentInput }) =>
+    resolveWorkspaceContext(input.workspaceId),
+  authorizationOptions,
+  async execute({ principal, input, context }) {
+    const userId = principalUserId(principal)
+    await requireWorkspaceEnvBatchAccess({
+      workspaceId: context.workspaceId,
+      userId,
+      keys: input.keys,
+      action: 'remove',
+    })
+    const removed = await deleteWorkspaceSecrets({
+      workspaceId: context.workspaceId,
+      names: input.keys,
+      userId,
+    })
+    if (removed && 'unwritable' in removed) {
+      logger.warn('Workspace env batch denied', {
+        workspaceId: context.workspaceId,
+        userId,
+        reason: 'not-secret-admin',
+        keys: removed.unwritable,
+      })
+      throw new ForbiddenOperationError(
+        'SECRET_ADMIN_ACCESS_REQUIRED',
+        'You must be an admin of these secrets to delete them'
+      )
+    }
+    return {
+      keys: removed?.removed ?? [],
+      remainingKeysCount: removed?.remainingKeysCount ?? null,
+    }
+  },
+  projectAudit: ({ context, result }) =>
+    result.remainingKeysCount === null
+      ? []
+      : {
+          action: AuditAction.ENVIRONMENT_DELETED,
+          resourceType: AuditResourceType.ENVIRONMENT,
+          resourceId: context.workspaceId,
+          description: `Removed ${result.keys.length} workspace environment variable(s)`,
+          metadata: {
+            removedKeys: result.keys,
+            remainingKeysCount: result.remainingKeysCount,
+          },
+        },
 })

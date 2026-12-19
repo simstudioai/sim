@@ -36,7 +36,11 @@ import {
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
 import { PreviewPanel } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
-import { PreviewLoadingFrame } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import {
+  FILE_LOAD_FAILED,
+  PreviewError,
+  PreviewLoadingFrame,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { languageOverride } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
 import { assessTextEditorPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor-paste'
 import { useEditableFileContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content'
@@ -339,13 +343,7 @@ export const TextEditor = memo(function TextEditor({
   if (isContentLoading) return <PreviewLoadingFrame className='flex flex-1 flex-col' />
 
   if (hasContentError) {
-    return (
-      <div className='flex flex-1 items-center justify-center'>
-        <p className='text-small text-[var(--text-muted)]'>
-          {contentError ?? 'Failed to load file content'}
-        </p>
-      </div>
-    )
+    return <PreviewError label='file' error={contentError ?? FILE_LOAD_FAILED} />
   }
 
   const closeContextMenu = () => setContextMenu(null)

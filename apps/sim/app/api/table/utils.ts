@@ -1,6 +1,5 @@
 import { createLogger } from '@sim/logger'
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
-import { toError } from '@sim/utils/errors'
 import { NextResponse } from 'next/server'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
 import {
@@ -79,19 +78,6 @@ export function tableFilterError(
 }
 
 const logger = createLogger('TableUtils')
-
-/**
- * Deepest `Error` message in the cause chain. Drizzle wraps DB errors in a
- * `DrizzleQueryError` whose own message is just the failed SQL — substring
- * classification must look at the root cause.
- */
-export function rootErrorMessage(error: unknown): string {
-  let current: unknown = error
-  while (current instanceof Error && current.cause instanceof Error) {
-    current = current.cause
-  }
-  return toError(current).message
-}
 
 /**
  * Maps a classified domain failure to its status, carrying the real message so

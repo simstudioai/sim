@@ -67,18 +67,10 @@ import {
 } from '@/lib/mothership/observability/database'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
-import {
-  isDurableStreamRun,
-  parseRecordedSecretAuthority,
-} from '@/lib/mothership/request/lifecycle/durable-run'
+import { isDurableStreamRun } from '@/lib/mothership/request/lifecycle/durable-run'
 import type { BillingAdmission } from '@/lib/mothership/request/lifecycle/recovery-config'
 import { markSpanForError } from '@/lib/mothership/request/otel'
 import { sealClientToolSettlement } from '@/lib/mothership/request/tools/client-completion-seal.server'
-import {
-  DEFAULT_SECRET_MOUNT_POLICY,
-  NO_SECRET_AUTHORITY,
-  type TurnSecretAuthority,
-} from '@/lib/mothership/secret-mount-policy'
 import {
   isWorkflowToolName,
   WORKFLOW_TOOL_NAMES,
@@ -598,42 +590,6 @@ export async function recordRunBillingAdmission(
       return run ?? null
     }
   )
-}
-
-/**
- * The secret authority a turn was admitted with, for a lane that rebuilds its tool context from
- * the worker's request instead of inheriting the turn's. Headless runs record it at admission; an
- * interactive chat narrows it only in assistant mode, so its saved request decides. Anything
- * else — no run, another user's or chat's run, an unrecorded headless run — mounts nothing.
- */
-export async function getRunSecretAuthority(input: {
-  streamId: string
-  userId: string
-  chatId: string
-}): Promise<TurnSecretAuthority> {
-  const [run] = await db
-    .select({
-      chatId: copilotRuns.chatId,
-      recorded: sql<unknown>`${copilotRuns.requestContext}->'secretAuthority'`,
-      recoveryKind: sql<string | null>`${copilotRuns.requestContext}->'recovery'->>'kind'`,
-      requestMode: sql<
-        string | null
-      >`COALESCE(${copilotRuns.requestContext}->'recovery'->>'requestMode', ${copilotRuns.requestContext}->'recovery'->'request'->>'mode')`,
-    })
-    .from(copilotRuns)
-    .where(and(eq(copilotRuns.streamId, input.streamId), eq(copilotRuns.userId, input.userId)))
-    .limit(1)
-  if (!run || run.chatId !== input.chatId) return NO_SECRET_AUTHORITY
-
-  if (run.recorded !== null)
-    return parseRecordedSecretAuthority(run.recorded) ?? NO_SECRET_AUTHORITY
-  if (run.recoveryKind === 'interactive_stream' && run.requestMode !== 'assistant') {
-    return {
-      secretMountPolicy: { ...DEFAULT_SECRET_MOUNT_POLICY },
-      secretActorUserId: input.userId,
-    }
-  }
-  return NO_SECRET_AUTHORITY
 }
 
 // Un-instrumented: called from a 4 Hz resume poll; per-call spans

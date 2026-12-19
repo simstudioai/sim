@@ -110,13 +110,10 @@ export const isStatusNoticePreviewEnabled = isTruthyEnv(getEnv('NEXT_PUBLIC_STAT
  * safety toggle. With it off nothing is stamped, gated, or persisted, and an
  * approval stamp arriving from the worker is cleared on the way to the client.
  *
- * The gate is a property of the lane, not only of the tool. Sim can hold a call
- * for a decision on the dispatch lane, where a streaming context and a decision
- * row exist. It cannot on the in-band route (`POST /api/copilot/tools/execute`),
- * which the mothership drives for background lanes, so that route refuses a
- * `requiresApproval` tool outright rather than running it ungated — see
- * `toolRequiresApprovalLane`. Any new execution lane has to answer the same
- * question before this flag is turned on.
+ * The gate is a property of the lane, not only of the tool: Sim holds a call for
+ * a decision on the dispatch lane, where a streaming context and a decision row
+ * exist. Any new execution lane has to answer the same question before this flag
+ * is turned on.
  */
 export const isCopilotToolPermissionsEnabled = isTruthyEnv(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
 

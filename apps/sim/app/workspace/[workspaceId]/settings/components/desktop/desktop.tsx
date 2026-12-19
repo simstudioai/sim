@@ -189,13 +189,15 @@ export function Desktop() {
                 onChange={(shortcut) => void setMeetingShortcut(action, shortcut)}
               />
             ))}
-          <PreferenceRow
-            id='desktop-auto-download-updates'
-            label='Automatically download updates'
-            checked={preferences.autoDownloadUpdates}
-            disabled={pendingPreference !== null}
-            onCheckedChange={(checked) => void updatePreference('autoDownloadUpdates', checked)}
-          />
+          {!updateState.disabledByPolicy && (
+            <PreferenceRow
+              id='desktop-auto-download-updates'
+              label='Automatically download updates'
+              checked={preferences.autoDownloadUpdates}
+              disabled={pendingPreference !== null}
+              onCheckedChange={(checked) => void updatePreference('autoDownloadUpdates', checked)}
+            />
+          )}
         </div>
       </SettingsSection>
 

@@ -9,6 +9,8 @@ const FIRST_SOUND_MS = 2_000
 export interface AudioSource {
   /** Stops it, once the last of its sound has been handed on. */
   close(): Promise<void>
+  /** The device it hears. */
+  device: Pick<MediaTrackSettings, 'deviceId' | 'groupId'>
 }
 
 interface AudioSourceEvents {
@@ -31,9 +33,13 @@ function openCallAudio(): Promise<MediaStream> {
   })
 }
 
-/** The microphone, without what this Mac is playing. */
-function openMicrophone(): Promise<MediaStream> {
+/**
+ * The microphone, without what this Mac is playing. With no device named, macOS's default input
+ * as it is now: the stream stays on that device when the default changes later.
+ */
+function openMicrophone(deviceId: string | null): Promise<MediaStream> {
   const audio: MediaTrackConstraints & { echoCancellation: unknown } = {
+    ...(deviceId && { deviceId: { exact: deviceId } }),
     channelCount: 1,
     echoCancellation: 'all',
     noiseSuppression: true,
@@ -63,13 +69,15 @@ async function expectSound(track: MediaStreamTrack): Promise<void> {
 
 /**
  * Opens a track's sound. This is all that knows how sound is captured: another way of hearing the
- * call replaces {@link openCallAudio}. The call's sound needs a user gesture to open.
+ * call replaces {@link openCallAudio}. The call's sound needs a user gesture to open. `microphone`
+ * names the device the person's own sound is heard through; null is this Mac's default.
  */
 export async function openAudioSource(
   track: DesktopMeetingTrack,
-  { onSound, onEnded }: AudioSourceEvents
+  { onSound, onEnded }: AudioSourceEvents,
+  microphone: string | null
 ): Promise<AudioSource> {
-  const stream = await (track === 'me' ? openMicrophone() : openCallAudio())
+  const stream = await (track === 'me' ? openMicrophone(microphone) : openCallAudio())
   const [audio] = stream.getAudioTracks()
   // No speakers: this only listens, and must not follow the Mac from one output to the next.
   const options: AudioContextOptions & { sinkId: { type: 'none' } } = {
@@ -113,7 +121,8 @@ export async function openAudioSource(
     context.createMediaStreamSource(stream).connect(worklet)
     await context.resume()
     audio.onended = () => void close().then(onEnded)
-    return { close }
+    const { deviceId, groupId } = audio.getSettings()
+    return { close, device: { deviceId, groupId } }
   } catch (error) {
     void close()
     throw error

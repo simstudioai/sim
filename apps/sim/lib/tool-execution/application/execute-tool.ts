@@ -473,10 +473,9 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       signal: AbortSignal.timeout((input.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000),
       operationContext: {
         /**
-         * No workflow owns this call. The empty string is what the Copilot
-         * in-band route already passes for the same reason — the field is
-         * required because most in-process tool operations run inside a run,
-         * and a direct API call is one of the few that does not.
+         * No workflow owns this call. The field is required because most
+         * in-process tool operations run inside a run, and a direct API call
+         * is one of the few that does not.
          */
         workflowId: '',
         callerPrincipal: principal,

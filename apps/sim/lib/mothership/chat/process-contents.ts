@@ -62,7 +62,6 @@ import { getCopilotFileOwnerAdapter, isOwnerScopedFile } from '@/lib/mothership/
 import type { ChatFileIngress } from '@/lib/mothership/file-owners/types'
 import { FileOperationOwner } from '@/lib/mothership/generated/file-owner'
 import type { ResourceAddress } from '@/lib/mothership/generated/resources'
-import { QueryLogs } from '@/lib/mothership/generated/tool-catalog-v1'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import {
@@ -918,7 +917,7 @@ async function processExecutionLogFromDb(
       workflowName: log.workflowName || '',
       cost: projectCostTotal(log.costTotal, projection) ?? undefined,
       overview,
-      note: `For a block's input/output/error, or to grep the trace, call ${QueryLogs.id} with executionId: '${log.executionId}' — view: 'full' (scope with blockId or blockName), or pattern to grep.`,
+      note: `For a block's input, output or error, read this run's trace with \`logs get ${log.executionId} --trace\`.`,
     }
 
     if (overview && JSON.stringify(summary).length > MAX_LOG_SUMMARY_BYTES) {

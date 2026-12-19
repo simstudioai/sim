@@ -8,7 +8,7 @@ export interface SecretMountPolicy {
 export const MAX_SECRET_MOUNT_NAMES = 100
 export const MAX_SECRET_MOUNT_NAME_LENGTH = 1024
 
-export const DEFAULT_SECRET_MOUNT_POLICY: SecretMountPolicy = {
+const DEFAULT_SECRET_MOUNT_POLICY: SecretMountPolicy = {
   secretScope: 'all',
   mountedSecrets: [],
 }

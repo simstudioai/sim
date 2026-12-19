@@ -126,7 +126,7 @@ function encodeNdjson(value: unknown): Uint8Array {
 /**
  * The run resource, its bounded fields ahead of `output` and `blockOutputs`: a reader that keeps
  * only the head of an oversized response (an agent's output window) still sees the status, the
- * failing block and its error, and the duration.
+ * failing block and its error, the run's notices, and the duration.
  */
 function presentRun(result: ExecuteWorkflowServiceRun) {
   return {
@@ -134,6 +134,7 @@ function presentRun(result: ExecuteWorkflowServiceRun) {
     workflowId: result.workflowId,
     status: result.status,
     error: presentV2RunError(result.error, result.rerunFromBlockId),
+    ...(result.notices?.length ? { notices: result.notices } : {}),
     startedAt: result.startedAt,
     endedAt: result.endedAt,
     durationMs: result.durationMs,

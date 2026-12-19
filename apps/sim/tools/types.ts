@@ -212,7 +212,7 @@ export interface ToolRetryConfig {
   retryIdempotentOnly?: boolean
 }
 
-/** JSON Schema subset supported for array item definitions in tool parameters. */
+/** JSON Schema subset supported for a tool parameter's array items or full model-facing schema. */
 export interface ToolParameterItemSchema {
   readonly type?: string
   readonly description?: string
@@ -286,6 +286,13 @@ export interface ToolConfig<P = any, R = any> {
       items?: ToolParameterItemSchema
       minItems?: number
       maxItems?: number
+      /**
+       * The JSON Schema the model receives for this param, in place of the one built from `type`,
+       * `items`, `minItems` and `maxItems`; its description is still `description`. For a tool whose
+       * input is already a JSON Schema, so the model sees every enum, bound, format and nested field
+       * the input is validated against.
+       */
+      schema?: ToolParameterItemSchema
     }
   >
   // Output schema - what this tool produces

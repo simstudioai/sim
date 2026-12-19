@@ -134,6 +134,7 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/cron/knowledge-projection/route.ts',
   'apps/sim/app/api/cron/activity-rollup/route.ts',
   'apps/sim/app/api/cron/fold-table-row-changes/route.ts',
+  'apps/sim/app/api/cron/usage-rollup/route.ts',
   'apps/sim/app/api/logs/cleanup/route.ts',
   'apps/sim/app/api/knowledge/connectors/sync/route.ts',
   'apps/sim/app/api/knowledge/connectors/member-sync/route.ts',

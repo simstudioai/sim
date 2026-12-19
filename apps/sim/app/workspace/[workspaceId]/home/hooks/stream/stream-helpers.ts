@@ -2,23 +2,10 @@ import { isRecordLike } from '@sim/utils/object'
 import { isUnsettledToolState } from '@/lib/mothership/chat/persisted-message'
 import {
   CallIntegrationTool,
-  CreateEmptyFile,
-  CreateWorkflow,
-  DeployAsApi,
-  DeployAsChat,
-  DeployAsMcp,
-  EditWorkflow,
   Glob,
   Grep,
-  ManageCredential,
-  ManageCustomTool,
-  ManageMcpConnection,
-  ManageSkill,
   PrepareFileEdit,
   PrepareFileEditOperation,
-  QueryLogs,
-  Redeploy,
-  Rm,
   RunFromBlock,
   RunFunction,
   RunWorkflow,
@@ -40,24 +27,6 @@ import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { getCanvasBlockName } from '@/stores/workflows/workflow/block-names'
 
 export const FILE_SUBAGENT_ID = 'file'
-
-export const DEPLOY_TOOL_NAMES: Set<string> = new Set([
-  DeployAsApi.id,
-  DeployAsChat.id,
-  DeployAsMcp.id,
-  Redeploy.id,
-])
-
-export const FOLDER_TOOL_NAMES: Set<string> = new Set([Rm.id, 'mkdir', 'mv'])
-
-export const WORKFLOW_MUTATION_TOOL_NAMES: Set<string> = new Set([
-  'mv',
-  'cp',
-  Rm.id,
-  // Removed legacy tools, kept while their grace-period executors remain.
-  'move_workflow',
-  'rename_workflow',
-])
 
 /**
  * Settles every unfinished tool row (running, pending, or awaiting approval) at
@@ -257,12 +226,12 @@ export function resolveToolDisplayTitle(
     return 'Running workflow'
   }
 
-  if (name === EditWorkflow.id) {
+  if (name === 'edit_workflow') {
     const workflowName = resolveTargetWorkflowName(args, context)
     return workflowName ? `Editing ${workflowName}` : 'Editing workflow'
   }
 
-  if (name === QueryLogs.id) {
+  if (name === 'query_logs') {
     const workflowName =
       resolveWorkflowNameForDisplay(args?.workflowId, context) ?? stringParam(args?.workflowName)
     if (workflowName) return `Querying logs for ${workflowName}`
@@ -368,19 +337,19 @@ export function resolveStreamingToolDisplayTitle(
     )
   }
 
-  if (name === CreateEmptyFile.id) {
+  if (name === 'create_empty_file') {
     const target =
       matchStreamingStringArg(streamingArgs, 'path') ??
       matchStreamingStringArg(streamingArgs, 'fileName')
     return target ? getToolDisplayTitle(name, { fileName: target }) : undefined
   }
 
-  if (name === CreateWorkflow.id) {
+  if (name === 'create_workflow') {
     const workflowName = matchStreamingStringArg(streamingArgs, 'name')
     return workflowName ? getToolDisplayTitle(name, { name: workflowName }) : undefined
   }
 
-  if (name === EditWorkflow.id) {
+  if (name === 'edit_workflow') {
     const workflowId = matchStreamingStringArg(streamingArgs, 'workflowId')
     return workflowId ? resolveToolDisplayTitle(name, { workflowId }) : undefined
   }
@@ -445,11 +414,11 @@ export function resolveStreamingToolDisplayTitle(
     return url ? `Crawling ${url}` : undefined
   }
 
-  if (name === ManageCustomTool.id) {
+  if (name === 'manage_custom_tool') {
     return resolveStreamingManagedResourceTitle(name, streamingArgs, ['toolTitle', 'title', 'name'])
   }
 
-  if (name === ManageMcpConnection.id) {
+  if (name === 'manage_mcp_connection') {
     return resolveStreamingManagedResourceTitle(name, streamingArgs, [
       'serverName',
       'name',
@@ -457,11 +426,11 @@ export function resolveStreamingToolDisplayTitle(
     ])
   }
 
-  if (name === ManageSkill.id) {
+  if (name === 'manage_skill') {
     return resolveStreamingManagedResourceTitle(name, streamingArgs, ['name', 'skillName', 'title'])
   }
 
-  if (name === ManageCredential.id) {
+  if (name === 'manage_credential') {
     const operation = matchStreamingStringArg(streamingArgs, 'operation')
     if (!operation) return undefined
     return getToolDisplayTitle(name, {

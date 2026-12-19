@@ -36,6 +36,7 @@ import {
   updateWorkspaceFileDimensionsContract,
   workspaceFileFolderStatsContract,
 } from '@/lib/api/contracts/workspace-files'
+import { FileDisplayError } from '@/lib/file-parsers/display-error'
 import { uploadWorkspaceFileSession } from '@/lib/uploads/client/session-upload'
 import {
   type FileSampleKind,
@@ -767,9 +768,9 @@ export function useWorkspaceImageDimensionsAdapter(
  * much and logs it at `info`. Distinguished from a transport failure so {@link useStaleKeyRecovery}
  * can re-resolve the record instead of surfacing a dead end.
  */
-class StaleStorageKeyError extends Error {
+class StaleStorageKeyError extends FileDisplayError {
   constructor() {
-    super('File content is no longer at the requested storage key')
+    super('This file is no longer available.')
     this.name = 'StaleStorageKeyError'
   }
 }
@@ -1071,9 +1072,9 @@ function useStaleKeyRecoveryState(
  * failure so the binary query can keep retrying (and the preview keeps showing
  * its loading state) until the compiled artifact is ready.
  */
-class DocNotReadyError extends Error {
+class DocNotReadyError extends FileDisplayError {
   constructor() {
-    super('Document is still being generated')
+    super("This preview isn't ready. Reload the page shortly, or generate the file again.")
     this.name = 'DocNotReadyError'
   }
 }
@@ -1298,6 +1299,64 @@ export function useUploadWorkspaceFile() {
       }
     },
   })
+}
+
+interface UploadFileBatchParams {
+  workspaceId: string
+  files: readonly File[]
+  folderId?: string | null
+  skipToast?: boolean
+  onProgress?: (event: UploadProgressEvent) => void
+  /** Runs as each upload settles, before the next one starts. */
+  onFileSettled?: (index: number, result: PromiseSettledResult<UploadFileResponse>) => void
+}
+
+/**
+ * Uploads files one at a time and refreshes the workspace's file reads once the batch settles,
+ * failures included (a lost response may follow a stored file). Refreshing per file would
+ * refetch every list, lookup, and folder size once per upload, a burst that trips the read rate
+ * limit on a large batch. Open file browsers, the uploader's included, still see each file
+ * land through the coalesced `workspace-files-changed` broadcast.
+ */
+export function useUploadWorkspaceFileBatch() {
+  const queryClient = useQueryClient()
+  const { mutateAsync: uploadFile } = useUploadWorkspaceFile()
+  return useCallback(
+    async ({
+      workspaceId,
+      files,
+      folderId,
+      skipToast,
+      onProgress,
+      onFileSettled,
+    }: UploadFileBatchParams): Promise<PromiseSettledResult<UploadFileResponse>[]> => {
+      const results: PromiseSettledResult<UploadFileResponse>[] = []
+      try {
+        for (const [index, file] of files.entries()) {
+          let result: PromiseSettledResult<UploadFileResponse>
+          try {
+            const value = await uploadFile({
+              workspaceId,
+              file,
+              folderId,
+              skipToast,
+              skipInvalidation: true,
+              onProgress,
+            })
+            result = { status: 'fulfilled', value }
+          } catch (reason) {
+            result = { status: 'rejected', reason }
+          }
+          results.push(result)
+          onFileSettled?.(index, result)
+        }
+      } finally {
+        if (files.length > 0) void invalidateAfterFileWrite(queryClient, workspaceId)
+      }
+      return results
+    },
+    [queryClient, uploadFile]
+  )
 }
 
 type CreateWorkspaceFileParams = CreateWorkspaceFileBody & {

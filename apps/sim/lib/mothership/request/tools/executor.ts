@@ -44,7 +44,6 @@ import {
 } from '@/lib/mothership/generated/mothership-stream-v1'
 import {
   ApplyFileEdit,
-  CreateWorkflow,
   Ffmpeg,
   GenerateApiKey,
   GenerateAudio,
@@ -106,7 +105,6 @@ import {
   maybeWriteOutputToTable,
   maybeWriteReadCsvToTable,
 } from '@/lib/mothership/request/tools/tables'
-import { applyCreateWorkflowOutputToContext } from '@/lib/mothership/request/tools/workflow-context'
 import {
   type ExecutionContext,
   isTerminalToolCallStatus,
@@ -1130,10 +1128,6 @@ async function executeToolAndReportInner(
         params: toolCall.params,
         runtimeSucceeded: result.success,
       })
-    }
-
-    if (toolCall.name === CreateWorkflow.id && result.success) {
-      applyCreateWorkflowOutputToContext(result.output, execContext)
     }
 
     const terminalStatus = modelSucceeded

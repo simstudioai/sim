@@ -160,7 +160,7 @@ import {
   useCreateWorkspaceFile,
   useDeleteWorkspaceFile,
   useRenameWorkspaceFile,
-  useUploadWorkspaceFile,
+  useUploadWorkspaceFileBatch,
   useWorkspaceFileFolderSizes,
   useWorkspaceFileList,
   useWorkspaceFileRecord,
@@ -334,7 +334,7 @@ function FilesContent() {
     for (const member of members ?? []) map.set(member.userId, member)
     return map
   }, [members])
-  const { mutateAsync: uploadFile } = useUploadWorkspaceFile()
+  const uploadFileBatch = useUploadWorkspaceFileBatch()
   const createWorkspaceFile = useCreateWorkspaceFile()
   const notifyLimit = useLimitUpgradeToast()
   const deleteFile = useDeleteWorkspaceFile()
@@ -962,32 +962,32 @@ function FilesContent() {
       try {
         setUploadProgress({ completed: 0, total: allowedFiles.length, currentPercent: 0 })
 
-        for (let i = 0; i < allowedFiles.length; i++) {
-          try {
-            await uploadFile({
-              workspaceId,
-              file: allowedFiles[i],
-              folderId: targetFolderId,
-              onProgress: ({ percent }) => {
-                setUploadProgress((prev) => ({ ...prev, currentPercent: percent }))
-              },
-            })
-          } catch (err) {
-            logger.error('Error uploading file:', err)
-            const message = getErrorMessage(err)
-            if (/storage limit/i.test(message)) {
-              notifyLimit('storage', message)
-            } else {
-              toast.error(`Failed to upload "${allowedFiles[i].name}"`, { description: message })
+        await uploadFileBatch({
+          workspaceId,
+          files: allowedFiles,
+          folderId: targetFolderId,
+          onProgress: ({ percent }) => {
+            setUploadProgress((prev) => ({ ...prev, currentPercent: percent }))
+          },
+          onFileSettled: (index, result) => {
+            if (result.status === 'rejected') {
+              logger.error('Error uploading file:', result.reason)
+              const message = getErrorMessage(result.reason)
+              if (/storage limit/i.test(message)) {
+                notifyLimit('storage', message)
+              } else {
+                toast.error(`Failed to upload "${allowedFiles[index].name}"`, {
+                  description: message,
+                })
+              }
             }
-          } finally {
             setUploadProgress({
-              completed: i + 1,
+              completed: index + 1,
               total: allowedFiles.length,
               currentPercent: 0,
             })
-          }
-        }
+          },
+        })
       } finally {
         setUploadProgress({ completed: 0, total: 0, currentPercent: 0 })
       }

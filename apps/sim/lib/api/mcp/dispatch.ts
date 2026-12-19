@@ -1,4 +1,4 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult } from '@modelcontextprotocol/server'
 import { createLogger } from '@sim/logger'
 import { CLIENT_INFO_HEADER } from '@sim/utils/client-info'
 import { isPlainRecord } from '@sim/utils/object'

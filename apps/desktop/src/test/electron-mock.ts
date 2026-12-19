@@ -79,6 +79,7 @@ export const systemPreferences = {
   askForMediaAccess: vi.fn(() => Promise.resolve(true)),
   canPromptTouchID: vi.fn(() => false),
   promptTouchID: vi.fn(() => Promise.resolve()),
+  getUserDefault: vi.fn((_key: string, _type: string): unknown => false),
 }
 
 export const nativeTheme = {

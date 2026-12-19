@@ -18977,7 +18977,15 @@
         }
       ],
       "expressions": [],
-      "codeFences": [],
+      "codeFences": [
+        {
+          "lang": "xml",
+          "meta": null,
+          "sha256": "e316767821707c450c4fbce0e516593b55af8ee77113d4996632023fa73693f6",
+          "bytes": 229,
+          "line": 52
+        }
+      ],
       "links": [
         "https://www.sim.ai/api/desktop/update/download",
         "https://github.com/simstudioai/sim/releases",

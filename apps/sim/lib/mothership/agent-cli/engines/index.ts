@@ -1,4 +1,4 @@
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/core/errors/database-query-error'
 import { workflowDepsCommand } from '@/lib/mothership/agent-cli/engines/deps'
 import { docsSearchCommand } from '@/lib/mothership/agent-cli/engines/docs-search'
 import { fileReadCommand } from '@/lib/mothership/agent-cli/engines/file-read'
@@ -36,7 +36,10 @@ export const AUGMENTATION_ENGINES: Readonly<Record<string, AgentCliEngine>> = {
   'workflows tools': workflowToolsCommand,
 }
 
-/** Runs one engine by the worker's name; an engine that throws yields a failed result, never a throw. */
+/**
+ * Runs one engine by the worker's name; an engine that throws yields a failed result, never a
+ * throw. Its stderr reaches the model, so a database failure never carries its query there.
+ */
 export async function runEngine(
   name: string,
   positionals: string[],
@@ -48,6 +51,6 @@ export async function runEngine(
   try {
     return await engine.execute(positionals, runtime, flags)
   } catch (error) {
-    return agentCliFail(getErrorMessage(error))
+    return agentCliFail(getUserFacingErrorMessage(error))
   }
 }

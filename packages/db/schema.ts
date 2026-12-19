@@ -7928,6 +7928,103 @@ export const usageLog = pgTable(
   })
 )
 
+/**
+ * Append-only log of changes to attributed `usage_log` cost, not yet folded into
+ * {@link usageLogDailyCost}. Statement triggers on `usage_log` (migration 0530) write one row per
+ * bucket a statement changes: `+cost` for an insert, `-cost` for a delete, and the difference for
+ * an update, so cascades, top-ups and restamps are logged in the writer's own transaction. Writers
+ * only insert here, so no ledger write waits on a shared row. A bucket's cost is its folded
+ * {@link usageLogDailyCost} row plus its rows here, read in one statement (see
+ * `lib/billing/usage-rollup`).
+ *
+ * This table is on the billing write path: every ledger write inserts here in its own
+ * transaction. Treat it like `usage_log` itself: no DDL that blocks writes (a plain index build,
+ * a column rewrite), and nothing that skips the triggers (`DISABLE TRIGGER`,
+ * `session_replication_role = replica`) without a re-reconcile afterwards (see
+ * {@link usageLogCostRollupState}).
+ */
+export const usageLogCostChanges = pgTable(
+  'usage_log_cost_changes',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    billingEntityType: billingEntityTypeEnum('billing_entity_type').notNull(),
+    billingEntityId: text('billing_entity_id').notNull(),
+    billingPeriodStart: timestamp('billing_period_start').notNull(),
+    billingPeriodEnd: timestamp('billing_period_end').notNull(),
+    /** The UTC day of the rows' `created_at`, in the same `timestamp` domain. */
+    day: timestamp('day').notNull(),
+    cost: decimal('cost').notNull(),
+  },
+  (table) => ({
+    entityDayIdx: index('usage_log_cost_changes_entity_day_idx').on(
+      table.billingEntityType,
+      table.billingEntityId,
+      table.day
+    ),
+  })
+)
+
+/**
+ * Attributed `usage_log` cost per payer, period stamp and UTC day of `created_at`, as folded from
+ * {@link usageLogCostChanges}. Only the fold writes here.
+ */
+export const usageLogDailyCost = pgTable(
+  'usage_log_daily_cost',
+  {
+    billingEntityType: billingEntityTypeEnum('billing_entity_type').notNull(),
+    billingEntityId: text('billing_entity_id').notNull(),
+    billingPeriodStart: timestamp('billing_period_start').notNull(),
+    billingPeriodEnd: timestamp('billing_period_end').notNull(),
+    day: timestamp('day').notNull(),
+    cost: decimal('cost').notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({
+      name: 'usage_log_daily_cost_pk',
+      columns: [
+        table.billingEntityType,
+        table.billingEntityId,
+        table.billingPeriodStart,
+        table.billingPeriodEnd,
+        table.day,
+      ],
+    }),
+    entityDayIdx: index('usage_log_daily_cost_entity_day_idx').on(
+      table.billingEntityType,
+      table.billingEntityId,
+      table.day,
+      table.cost
+    ),
+    /** The payers active on a day, for the drift check and the pre-enable verifier. */
+    dayIdx: index('usage_log_daily_cost_day_idx').on(table.day),
+  })
+)
+
+/**
+ * The usage cost rollup's state, one row (`'usage_log'`). The triggers log every change made after
+ * they were installed; the backfill adds, per payer and period stamp, what the rows already there
+ * held, walking the keys in order from `cursor_*`, and sets `backfill_completed_at` once it has
+ * passed every key. Reads use the rollup only while the backfill is complete AND `reads_enabled`
+ * is set. Only an operator sets `reads_enabled`, after `scripts/verify-usage-rollup.ts` reports no
+ * mismatch; clearing it sends every read back to the ledger at once, and nothing sets it again.
+ *
+ * To re-reconcile (after the triggers were skipped, or drift was reported): clear
+ * `backfill_completed_at` AND every `cursor_*` column. The next passes walk every key again and add
+ * only the difference between the ledger and the rollup, so rows already counted are not added
+ * twice.
+ */
+export const usageLogCostRollupState = pgTable('usage_log_cost_rollup_state', {
+  id: text('id').primaryKey(),
+  cursorEntityType: billingEntityTypeEnum('cursor_entity_type'),
+  cursorEntityId: text('cursor_entity_id'),
+  cursorPeriodStart: timestamp('cursor_period_start'),
+  cursorPeriodEnd: timestamp('cursor_period_end'),
+  backfillCompletedAt: timestamp('backfill_completed_at', { withTimezone: true }),
+  /** Set only by an operator; the backfill never writes it. */
+  readsEnabled: boolean('reads_enabled').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const credentialTypeEnum = pgEnum('credential_type', [
   'oauth',
   'managed_oauth',

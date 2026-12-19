@@ -22,7 +22,15 @@ const hoistedMocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
+  PROJECTION_BATCH_SIZE: 25,
   reconcileUsersProjection: hoistedMocks.reconcile,
+}))
+vi.mock('@/ee/scim/lib/projection/permission-groups', () => ({
+  projectPermissionGroupsTx: vi.fn(),
+}))
+vi.mock('@/ee/scim/lib/projection/deferred', () => ({
+  deferUsersProjectionTx: vi.fn(),
+  projectDeferredUsersNow: vi.fn(),
 }))
 vi.mock('@/ee/scim/lib/projection/auto-map', () => ({
   autoMapPermissionGroupByName: vi.fn(),
@@ -96,7 +104,13 @@ describe('replaceScimGroup', () => {
       scimUserIds.filter((id) => memberIds.delete(id))
     )
     mocks.countMembers.mockImplementation(async () => memberIds.size)
-    mocks.reconcile.mockResolvedValue({ added: [], removed: [], raised: [], stoppedRuns: [] })
+    mocks.reconcile.mockResolvedValue({
+      added: [],
+      removed: [],
+      raised: [],
+      stoppedRuns: [],
+      accessKept: [],
+    })
     mocks.touch.mockImplementation(async () => {
       group = { ...group, updatedAt: new Date('2026-01-02T00:00:00.000Z') }
     })

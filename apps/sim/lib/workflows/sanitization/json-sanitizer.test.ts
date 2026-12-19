@@ -80,7 +80,7 @@ const functionConfig = {
 
 /**
  * Builds a minimal one-block workflow whose knowledge block carries the two
- * subblock keys `edit_workflow` is allowed to write.
+ * subblock keys a workflow edit is allowed to write.
  */
 function makeKnowledgeWorkflow(tagFiltersValue: unknown) {
   return {

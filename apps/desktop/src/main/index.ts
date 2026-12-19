@@ -921,6 +921,8 @@ function main(): void {
       : readSessionOrganizationId(ses, appOrigin())
   }
 
+  /** Builds the app menu again; nothing until it is first installed. */
+  let refreshApplicationMenu = () => {}
   /** Meetings, where this Mac can record them. */
   const meetings: Meetings | undefined = desktopFeatures(process.platform).meetings
     ? createMeetings({
@@ -935,6 +937,7 @@ function main(): void {
         appPages: () => getWindows().map((win) => win.webContents),
         openMainWindow: (route) => void openMainWindowAt(route),
         onTrayChanged: () => tray?.refreshMeeting(),
+        onMenuChanged: () => refreshApplicationMenu(),
         preferences: () => desktopSettings.getPreferences(),
         panelHost,
       })
@@ -1412,7 +1415,7 @@ function main(): void {
         error: getErrorMessage(error),
       })
     })
-    installApplicationMenu({
+    refreshApplicationMenu = installApplicationMenu({
       config,
       getMainWindow,
       isMainWindow: (win) => windows.has(win) && !win.isDestroyed(),
@@ -1434,6 +1437,7 @@ function main(): void {
       checkForUpdates: () =>
         checkForUpdatesInteractive({ getWindow: getMainWindow, events, handle: updater }),
       openDiagnostics: () => shell.showItemInFolder(events.filePath),
+      microphoneMenu: () => meetings?.microphoneMenu() ?? null,
     })
     installDocumentationHelpSearch()
     setTrayEnabled(config.get('trayEnabled') ?? true)

@@ -7,7 +7,7 @@ import {
 } from '@sim/db/schema'
 import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray, sql } from 'drizzle-orm'
-import { v2RunOverridesSchema } from '@/lib/api/contracts/v2/workflows'
+import { v2RunOverridesSchema, type V2WorkflowRunNotice } from '@/lib/api/contracts/v2/workflows'
 import type { WorkflowExecutionStatusResponse } from '@/lib/api/contracts/workflows'
 import { getJobQueue } from '@/lib/core/async-jobs'
 import type { Job } from '@/lib/core/async-jobs/types'
@@ -35,6 +35,7 @@ import {
   readableResumeReason,
   RESUME_FAILED_REASON,
 } from '@/lib/workflows/executor/resume-policy'
+import { collectTracedRunNotices } from '@/lib/workflows/executor/run-notices'
 import type { RunOverrides } from '@/executor/execution/types'
 import type { PauseInputField, PausePoint, ResumeStatus } from '@/executor/types'
 import { TEST_TRIGGER } from '@/stores/logs/filters/types'
@@ -293,6 +294,13 @@ export interface ProjectedWorkflowExecutionStatus {
    * permission-group-enforced: logs.trace_spans
    */
   placeholderBlockIds: string[] | null
+  /**
+   * What the run met that its status and output do not show, read from its recorded trace when
+   * the read loads execution data; null otherwise, or when the viewer's group withholds it.
+   *
+   * permission-group-enforced: logs.trace_spans
+   */
+  notices: V2WorkflowRunNotice[] | null
 }
 
 /**
@@ -327,6 +335,7 @@ export async function getProjectedWorkflowExecutionStatus(
     failedBlock: projection.hideTraceSpans ? null : resolved.failedBlock,
     overrides: projection.hideTraceSpans ? null : resolved.overrides,
     placeholderBlockIds: projection.hideTraceSpans ? null : resolved.placeholderBlockIds,
+    notices: projection.hideTraceSpans ? null : resolved.notices,
   }
 }
 
@@ -398,6 +407,8 @@ interface ResolvedExecutionStatus {
    * null for a test run logged before its block states marked them.
    */
   placeholderBlockIds: string[] | null
+  /** The run's notices, read from its recorded trace when execution data was read. */
+  notices: V2WorkflowRunNotice[] | null
 }
 
 async function readWorkflowExecutionStatus(
@@ -490,6 +501,7 @@ async function readWorkflowExecutionStatus(
         failedBlock: null,
         overrides: null,
         placeholderBlockIds: [],
+        notices: null,
       }
     }
   }
@@ -519,6 +531,7 @@ async function readWorkflowExecutionStatus(
       failedBlock: null,
       overrides: null,
       placeholderBlockIds: [],
+      notices: null,
     }
   }
 
@@ -538,6 +551,7 @@ async function readWorkflowExecutionStatus(
         status.status === 'failed' && run.status.status === 'failed' ? run.failedBlock : null,
       overrides: null,
       placeholderBlockIds: [],
+      notices: null,
     }
   }
 
@@ -628,6 +642,7 @@ async function readWorkflowExecutionStatus(
       failedBlock: null,
       overrides: null,
       placeholderBlockIds: [],
+      notices: null,
     }
   }
 
@@ -667,6 +682,7 @@ async function readWorkflowExecutionStatus(
       logRow.trigger !== TEST_TRIGGER || executionData?.trigger?.data?.placeholdersRecorded === true
         ? [...materialized.placeholderBlockIds]
         : null,
+    notices: collectTracedRunNotices(executionData?.traceSpans),
   }
 }
 

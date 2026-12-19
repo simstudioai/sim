@@ -172,10 +172,18 @@ jobs:
       e2e_provider: ${{ steps.plan.outputs.e2e_provider }}
       e2e_app: ${{ steps.plan.outputs.e2e_app }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run in any job 45 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-source-only
           persist-credentials: false
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-source-only
 
       # e2e_provider is the trigger's list without the app image's inputs. An
       # exclusion is final under some-with-excludes, unlike in the `paths` trigger.

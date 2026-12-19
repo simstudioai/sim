@@ -22,10 +22,6 @@ import { HttpError } from '@/lib/core/utils/http-error'
 import type { DbOrTx } from '@/lib/db/types'
 
 export type { PermissionType }
-export interface WorkspaceBasic {
-  id: string
-}
-
 export interface WorkspaceWithOwner {
   id: string
   name: string
@@ -69,20 +65,6 @@ export async function workspaceExists(
     .limit(1)
 
   return !!ws
-}
-
-/**
- * Get a workspace by ID for existence check
- *
- * @param workspaceId - The workspace ID to look up
- * @returns The workspace if found, null otherwise
- */
-export async function getWorkspaceById(
-  workspaceId: string,
-  options?: { includeArchived?: boolean }
-): Promise<WorkspaceBasic | null> {
-  const exists = await workspaceExists(workspaceId, options)
-  return exists ? { id: workspaceId } : null
 }
 
 /**

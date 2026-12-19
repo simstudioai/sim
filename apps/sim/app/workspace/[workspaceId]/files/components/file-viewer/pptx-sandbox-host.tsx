@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { bindPreviewWheelZoom } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { openSimPptxViewer, type SimPptxViewerHandle } from '@/lib/pptx-renderer/sim-pptx-viewer'
+import type { SimPptxViewerHandle } from '@/lib/pptx-renderer/sim-pptx-viewer'
 import { PreviewToolbar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-toolbar'
 import {
   PREVIEW_ZOOM_MAX,
@@ -16,6 +16,20 @@ import {
 
 const logger = createLogger('PptxSandboxHost')
 
+let rendererLoad: Promise<typeof import('@/lib/pptx-renderer/sim-pptx-viewer')> | null = null
+
+/**
+ * Loads the deck renderer once, on first use, so it is not part of every file view. A deck's
+ * preview starts it while the file downloads; a failed load is retried on the next call.
+ */
+export function loadPptxRenderer() {
+  rendererLoad ??= import('@/lib/pptx-renderer/sim-pptx-viewer').catch((error: unknown) => {
+    rendererLoad = null
+    throw error
+  })
+  return rendererLoad
+}
+
 /** The viewer takes its zoom in percent. */
 const ZOOM_MIN = PREVIEW_ZOOM_MIN * 100
 const ZOOM_MAX = PREVIEW_ZOOM_MAX * 100
@@ -24,7 +38,7 @@ interface PptxSandboxHostProps {
   buffer: ArrayBuffer
   onRenderStart?: () => void
   onRenderComplete?: () => void
-  onRenderError?: (error: string) => void
+  onRenderError?: (error: Error) => void
 }
 
 export const PptxSandboxHost = memo(function PptxSandboxHost({
@@ -70,6 +84,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
 
     async function render() {
       try {
+        const { openSimPptxViewer } = await loadPptxRenderer()
         const handle = await openSimPptxViewer({
           buffer,
           container: nextContainer,
@@ -109,9 +124,8 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         // Aborted means a newer render superseded this one — don't report.
         if (controller.signal.aborted) return
 
-        const message = toError(error).message || 'Failed to render presentation'
-        logger.warn('PPTX render failed', { error: message })
-        onRenderErrorRef.current?.(message)
+        logger.error('PPTX render failed', { error: toError(error).message })
+        onRenderErrorRef.current?.(toError(error))
       }
     }
 

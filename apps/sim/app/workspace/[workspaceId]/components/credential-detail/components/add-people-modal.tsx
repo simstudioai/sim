@@ -12,15 +12,23 @@ import {
 
 interface AddPeopleModalProps {
   credentialId: string
+  kind: 'secret' | 'integration'
+  name: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
 /**
- * "Add people" for a credential: wires the shared modal to credential
+ * Share dialog for a credential: wires the shared modal to credential
  * membership. Active members count as already having access.
  */
-export function AddPeopleModal({ credentialId, open, onOpenChange }: AddPeopleModalProps) {
+export function AddPeopleModal({
+  credentialId,
+  kind,
+  name,
+  open,
+  onOpenChange,
+}: AddPeopleModalProps) {
   const { data: members = [] } = useWorkspaceCredentialMembers(credentialId)
   const { mutateAsync: upsertMemberAsync } = useUpsertWorkspaceCredentialMember()
 
@@ -44,6 +52,8 @@ export function AddPeopleModal({ credentialId, open, onOpenChange }: AddPeopleMo
   return (
     <SharedAddPeopleModal
       open={open}
+      kind={kind}
+      name={name}
       onOpenChange={onOpenChange}
       existingMemberEmails={existingMemberEmails}
       addMember={addMember}

@@ -38,7 +38,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 export type SettingsPlane = 'account' | 'selfhost' | 'workspace'
 
 export type AccountSettingsSection =
-  'general' | 'desktop' | 'billing' | 'api-keys' | 'admin' | 'mothership'
+  'general' | 'desktop' | 'billing' | 'personal-api-keys' | 'admin' | 'mothership'
 
 /**
  * Settings a self-hoster needs from the managed service: their profile, what
@@ -270,7 +270,8 @@ export function getWorkspaceSettingsHref(
 }
 
 export const ACCOUNT_SETTINGS_PATH_ALIASES = {
-  apikeys: 'api-keys',
+  apikeys: 'personal-api-keys',
+  'api-keys': 'personal-api-keys',
 } as const satisfies Readonly<Record<string, AccountSettingsSection>>
 
 export const WORKSPACE_SETTINGS_PATH_ALIASES = {
@@ -584,7 +585,8 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
     planes: {
       account: {
-        id: 'api-keys',
+        id: 'personal-api-keys',
+        label: 'Personal API keys',
         description: 'Create and manage your personal Sim API keys.',
         group: 'developer',
         order: 2,
@@ -977,7 +979,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
   if (id === 'api-keys') {
     return {
       id,
-      label: 'API keys',
+      label: 'Organization API keys',
       description: "Create keys for your organization's automation.",
       icon: TerminalWindow,
       group,
@@ -1256,7 +1258,7 @@ const WORKSPACE_MUTATION_PERMISSION: Record<WorkspaceSettingsSection, Permission
   sandboxes: 'admin',
   'custom-tools': 'write',
   mcp: 'write',
-  'workflow-mcp-servers': 'write',
+  'workflow-mcp-servers': 'admin',
   'api-keys': 'admin',
   inbox: 'admin',
   'recently-deleted': 'write',

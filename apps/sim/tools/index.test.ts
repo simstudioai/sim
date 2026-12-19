@@ -80,6 +80,7 @@ import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 import { projectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { WriteStubPolicy } from '@/lib/workflows/dry-run'
 import { VideoGeneratorV2Block, VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import {
   ANONYMOUS_SECRET_TRACE_REPLACEMENT,
   ResolvedSecretTraceRegistry,
@@ -9162,6 +9163,56 @@ describe('organization scratch internal entrance', () => {
       )
     }
   )
+})
+
+describe('integration allowlist for a call with no block of its own', () => {
+  const assertAllowed = permissionCheckMockFns.mockAssertPermissionsAllowed
+
+  beforeEach(() => {
+    vi.mocked(getBlockTypesByToolName).mockReturnValue(['function'])
+    assertAllowed.mockRejectedValue(new Error('Integration "function" is not allowed'))
+  })
+
+  afterEach(() => {
+    vi.mocked(getBlockTypesByToolName).mockReset()
+    assertAllowed.mockReset()
+  })
+
+  it('refuses a Chat call the allowlist denies by the blocks exposing its tool, before dispatch', async () => {
+    const result = await executeTool(
+      'function_execute',
+      { code: 'return 1', _context: { userId: 'actor' } },
+      {
+        operationContext: {
+          userId: 'actor',
+          organizationId: 'org',
+          workflowId: '',
+          chatId: 'org-chat',
+          requestMode: 'agent',
+          copilotToolExecution: true,
+        },
+        internalSandboxProfile: 'mothership',
+      }
+    )
+
+    expect(result).toMatchObject({ success: false, error: 'Integration "function" is not allowed' })
+    expect(assertAllowed).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: 'org', toolOwnerBlockTypes: ['function'] })
+    )
+    expect(mockExecuteChatFunction).not.toHaveBeenCalled()
+  })
+
+  it('leaves a tool a workflow block runs to the executor block check', async () => {
+    await executeTool(
+      'function_execute',
+      { code: 'return 1' },
+      { executionContext: createToolExecutionContext({ userId: 'user-1' }) }
+    )
+
+    expect(assertAllowed).toHaveBeenCalledWith(
+      expect.objectContaining({ toolOwnerBlockTypes: undefined, organizationId: undefined })
+    )
+  })
 })
 
 describe('Live Search Assistant GitHub OAuth binding', () => {

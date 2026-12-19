@@ -249,6 +249,7 @@ function fakeCapture() {
     halt: vi.fn(async () => {}),
     abort: vi.fn(),
     retry: vi.fn(),
+    switchMicrophone: vi.fn(),
   }
 }
 

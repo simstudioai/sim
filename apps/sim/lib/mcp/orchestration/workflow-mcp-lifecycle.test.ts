@@ -12,9 +12,14 @@ vi.mock('@/lib/mcp/workflow-mcp-sync', () => ({
 }))
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { MAX_MCP_PARAMETER_SCHEMA_BYTES, MAX_MCP_TOOLS_PER_SERVER } from '@/lib/mcp/constants'
+import {
+  MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES,
+  MAX_MCP_PARAMETER_SCHEMA_BYTES,
+  MAX_MCP_TOOLS_PER_SERVER,
+} from '@/lib/mcp/constants'
 import {
   performCreateWorkflowMcpServer,
+  performCreateWorkflowMcpTool,
   performUpdateWorkflowMcpTool,
 } from '@/lib/mcp/orchestration/workflow-mcp-lifecycle'
 import { generateParameterSchemaForWorkflow } from '@/lib/mcp/workflow-mcp-sync'
@@ -42,6 +47,43 @@ describe('workflow MCP lifecycle orchestration', () => {
       errorCode: 'validation',
     })
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+  })
+
+  const tooManyOverrides = Object.fromEntries(
+    Array.from({ length: MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES + 1 }, (_, index) => [
+      `field_${index}`,
+      'described',
+    ])
+  )
+
+  it.each([
+    {
+      name: 'adding',
+      write: () =>
+        performCreateWorkflowMcpTool({
+          serverId: 'server-1',
+          workspaceId: 'workspace-1',
+          userId: 'user-1',
+          workflowId: 'wf-1',
+          parameterDescriptionOverrides: tooManyOverrides,
+        }),
+    },
+    {
+      name: 'updating',
+      write: () =>
+        performUpdateWorkflowMcpTool({
+          serverId: 'server-1',
+          toolId: 'tool-1',
+          workspaceId: 'workspace-1',
+          userId: 'user-1',
+          parameterDescriptionOverrides: tooManyOverrides,
+        }),
+    },
+  ])('refuses $name a tool with more parameter overrides than the limit', async ({ write }) => {
+    const result = await write()
+
+    expect(result).toMatchObject({ success: false, errorCode: 'validation' })
+    expect(dbChainMockFns.select).not.toHaveBeenCalled()
   })
 
   it('rejects duplicate workflow IDs before inserting a server row', async () => {

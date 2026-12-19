@@ -6,8 +6,8 @@
  * trigger field subblocks, which are compared separately — comparing the
  * aggregate too would double-count them.
  *
- * It is also a write guard: `edit_workflow` rejects writes to these ids, which
- * is what stops the copilot resurrecting the modal-era aggregate. Do not remove
+ * It is also a write guard: the workflow edit operations reject writes to these
+ * ids, which is what stops an agent resurrecting the modal-era aggregate. Do not remove
  * an entry here on the grounds that the comparison no longer needs it.
  */
 export const TRIGGER_RUNTIME_SUBBLOCK_IDS: string[] = [
@@ -20,7 +20,7 @@ export const TRIGGER_RUNTIME_SUBBLOCK_IDS: string[] = [
 /**
  * Synthesized read-only field exposing a webhook trigger block's public URL in the
  * copilot's read view of workflow state (see sanitizeForCopilot). The URL is derived
- * at read time — it is never persisted — and edit_workflow rejects writes to it.
+ * at read time — it is never persisted — and the workflow edit operations reject writes to it.
  *
  * Deliberately NOT 'webhookUrl': that id is a real user-editable subblock on some
  * action blocks (e.g. Vercel's create_webhook target URL).

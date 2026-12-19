@@ -1,4 +1,3 @@
-import { getErrorMessage } from '@sim/utils/errors'
 import { vi } from 'vitest'
 
 interface MockOrchestrationFailure {
@@ -71,7 +70,7 @@ function errorResponse(message: string, status: number, details?: unknown): Resp
  * `tableLockErrorResponse` (423 for any `Error` named `TableLockedError`, else `null`),
  * `orchestrationErrorResponse` / `orchestrationOutcomeErrorResponse` (real status map and message
  * rule; an error is "classified" when it or its `cause` chain carries a known orchestration `code`),
- * `rootErrorMessage`, `csvProxyBodyCapResponse`, `multipartErrorResponse`,
+ * `csvProxyBodyCapResponse`, `multipartErrorResponse`,
  * `capabilityGovernedUserId`, `accessError`, `errorResponse`, `badRequestResponse`,
  * `unauthorizedResponse`, `forbiddenResponse`, `notFoundResponse`.
  * `tableFilterError` returns `null` (the filter is valid). `checkAccess` is a bare `vi.fn()`.
@@ -86,11 +85,6 @@ function errorResponse(message: string, status: number, details?: unknown): Resp
 export const tableRouteUtilsMockFns = {
   mockTableLockErrorResponse: vi.fn((error: unknown): Response | null => lockResponse(error)),
   mockTableFilterError: vi.fn((_filter: unknown, _columns: unknown): Response | null => null),
-  mockRootErrorMessage: vi.fn((error: unknown): string => {
-    let current: unknown = error
-    while (current instanceof Error && current.cause instanceof Error) current = current.cause
-    return getErrorMessage(current, String(current))
-  }),
   mockOrchestrationErrorResponse: vi.fn((error: unknown): Response | null => {
     const locked = lockResponse(error)
     if (locked) return locked
@@ -180,7 +174,6 @@ export const tableRouteUtilsMock = {
   CSV_IMPORT_PROXY_BODY_CAP_BYTES: 10 * 1024 * 1024,
   tableLockErrorResponse: tableRouteUtilsMockFns.mockTableLockErrorResponse,
   tableFilterError: tableRouteUtilsMockFns.mockTableFilterError,
-  rootErrorMessage: tableRouteUtilsMockFns.mockRootErrorMessage,
   orchestrationErrorResponse: tableRouteUtilsMockFns.mockOrchestrationErrorResponse,
   orchestrationOutcomeErrorResponse: tableRouteUtilsMockFns.mockOrchestrationOutcomeErrorResponse,
   csvProxyBodyCapResponse: tableRouteUtilsMockFns.mockCsvProxyBodyCapResponse,

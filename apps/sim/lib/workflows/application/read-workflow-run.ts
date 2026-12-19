@@ -96,6 +96,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
         failedBlock,
         overrides,
         placeholderBlockIds,
+        notices,
       } = projected
 
       /**
@@ -199,6 +200,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
         rerunFromBlockId,
         overrides,
         placeholderBlockIds,
+        notices,
         /** Whether the viewer's group withheld `blockOutputs` and `finalOutput`. */
         outputsHidden: projection.hideTraceSpans,
       }

@@ -3,7 +3,7 @@ import { createLogger } from '@sim/logger'
 import { omit, toRecord } from '@sim/utils/object'
 import { hasWorkspaceSandboxAccess } from '@/lib/billing/core/subscription'
 import { ContentRefusedError, observeContentDelivery } from '@/lib/core/application'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   durableSecretProvenanceFromEnvelope,
   mergeDurableSecretProvenance,
@@ -146,7 +146,7 @@ function unmountableNamespaceReason(filePath: string): string | null {
     return 'uploads/ holds chat uploads addressed as "uploads/<name>" with no folders beneath it. Copy the exact "uploads/<name>" path from the upload notice.'
   }
   if (path.startsWith('internal/tool-results/')) {
-    return 'tool-result artifacts are stored by the copilot backend, not in workspace storage, so `outputs get` reaches them but the sandbox cannot. This path is correct — searching for a different one will not find anything. Either read the artifact with `outputs get` and inline the values you need in code, or re-run the tool that produced it with an output path under files/ (run_function: outputs.files[].path, user_table: outputPath) and mount that files/... path.'
+    return 'tool-result artifacts are stored by the copilot backend, not in workspace storage, so `outputs get` reaches them but the sandbox cannot. This path is correct — searching for a different one will not find anything. Either read the artifact with `outputs get` and inline the values you need in code, or re-run the tool that produced it with an output path under files/ (run_function: outputs.files[].path) and mount that files/... path.'
   }
   if (path.startsWith('internal/')) {
     return 'internal/ paths are served by the copilot backend, not from workspace storage, so the sandbox cannot mount them. This path is correct — read it through the CLI and inline the values you need in code instead of mounting it.'
@@ -217,7 +217,8 @@ async function resolveMountableWorkspaceFile(
       })
     } catch (error) {
       if (!(error instanceof OrchestrationError && error.code === 'not_found')) throw error
-      throw new Error(
+      throw new OrchestrationError(
+        'not_found',
         `Input file not found: "${filePath}". Copy the exact "uploads/<name>" path from the upload notice.`
       )
     }
@@ -225,10 +226,18 @@ async function resolveMountableWorkspaceFile(
 
   const unmountable = unmountableNamespaceReason(filePath)
   if (unmountable) {
-    throw new Error(`Cannot mount "${filePath}": ${unmountable}`)
+    throw new OrchestrationError('validation', `Cannot mount "${filePath}": ${unmountable}`)
   }
-  throw new Error(
+  throw new OrchestrationError(
+    'not_found',
     `Input file not found: "${filePath}". Pass the exact path as \`files ls\` / \`files list\` prints it (e.g. "files/Reports/data.csv").`
+  )
+}
+
+function attachmentMountLimitError(): OrchestrationError {
+  return new OrchestrationError(
+    'payload_too_large',
+    'Chat attachment mounts exceed the buffered mount limit'
   )
 }
 
@@ -251,7 +260,8 @@ export async function resolveInputFiles(
   inputDirectories?: unknown[]
 ): Promise<{ files: SandboxFile[]; excluded: ExcludedInput[] }> {
   const workspaceId = context.workspaceId
-  if ((inputFiles?.length ?? 0) > MAX_MOUNTED_FILES) throw new Error('Too many input files')
+  if ((inputFiles?.length ?? 0) > MAX_MOUNTED_FILES)
+    throw new OrchestrationError('validation', 'Too many input files')
   const organizationId = context.chatOrganizationId ?? context.organizationId
   const attachments: SandboxFile[] = []
   if (organizationId && context.chatId && inputFiles?.length) {
@@ -275,9 +285,9 @@ export async function resolveInputFiles(
         remaining.push(fileRef)
         continue
       }
-      if (attachments.length >= MAX_MOUNTED_FILES) throw new Error('Too many input files')
-      if (byteCount >= MAX_INLINE_MOUNT_TOTAL_BYTES)
-        throw new Error('Chat attachment mounts exceed the buffered mount limit')
+      if (attachments.length >= MAX_MOUNTED_FILES)
+        throw new OrchestrationError('validation', 'Too many input files')
+      if (byteCount >= MAX_INLINE_MOUNT_TOTAL_BYTES) throw attachmentMountLimitError()
       const file = await readChatAttachment.execute({
         principal,
         input: {
@@ -288,8 +298,7 @@ export async function resolveInputFiles(
         },
       })
       byteCount += file.buffer.length
-      if (byteCount > MAX_INLINE_MOUNT_TOTAL_BYTES)
-        throw new Error('Chat attachment mounts exceed the buffered mount limit')
+      if (byteCount > MAX_INLINE_MOUNT_TOTAL_BYTES) throw attachmentMountLimitError()
       attachments.push({
         path:
           refField(fileRef, 'sandboxPath') ??
@@ -302,7 +311,10 @@ export async function resolveInputFiles(
   }
   if (!workspaceId) {
     if (inputFiles?.length || inputTables?.length || inputDirectories?.length)
-      throw new Error('An explicit workspace is required for workspace input mounts')
+      throw new OrchestrationError(
+        'validation',
+        'An explicit workspace is required for workspace input mounts'
+      )
     return { files: attachments, excluded: [] }
   }
   const filePrincipal =
@@ -321,10 +333,14 @@ export async function resolveInputFiles(
 
   if (inputFiles?.length && workspaceId) {
     if (!filePrincipal) {
-      throw new Error('Workspace file mounts require a trusted Copilot principal')
+      throw new OrchestrationError(
+        'forbidden',
+        'Workspace file mounts require a trusted Copilot principal'
+      )
     }
     if (inputFiles.length > MAX_MOUNTED_FILES) {
-      throw new Error(
+      throw new OrchestrationError(
+        'validation',
         `Too many input files (${inputFiles.length}). Maximum is ${MAX_MOUNTED_FILES}. Mount fewer files.`
       )
     }
@@ -358,7 +374,10 @@ export async function resolveInputFiles(
 
   if (inputDirectories?.length && workspaceId) {
     if (!filePrincipal) {
-      throw new Error('Workspace directory mounts require a trusted Copilot principal')
+      throw new OrchestrationError(
+        'forbidden',
+        'Workspace directory mounts require a trusted Copilot principal'
+      )
     }
     const { folders } = await listWorkspaceFileFoldersOperation.execute({
       principal: filePrincipal,
@@ -373,7 +392,8 @@ export async function resolveInputFiles(
       const folder = folders.find((candidate) => candidate.path === folderDisplayPath)
       if (!folder) {
         const unmountable = unmountableNamespaceReason(dirPath)
-        throw new Error(
+        throw new OrchestrationError(
+          unmountable ? 'validation' : 'not_found',
           unmountable
             ? `Cannot mount "${dirPath}": ${unmountable}`
             : `Input directory not found: "${dirPath}". Pass a workspace folder path as \`files ls\` prints it (e.g. "files/Reports").`
@@ -399,7 +419,8 @@ export async function resolveInputFiles(
         },
       })
       if (nextKeys) {
-        throw new Error(
+        throw new OrchestrationError(
+          'validation',
           `Input directory contains more than ${MAX_MOUNTED_FILES} files. Mount a smaller directory or individual files.`
         )
       }
@@ -466,8 +487,11 @@ export async function resolveInputFiles(
           continue
         }
         logger.error('Table input mount failed', { error, tableId })
-        throw new Error(
-          messageForCopilotTableError(error, 'Table input could not be read. Retry the mount.')
+        const classified = asOrchestrationError(error)
+        throw new OrchestrationError(
+          classified && classified.code !== 'internal' ? classified.code : 'unavailable',
+          messageForCopilotTableError(error, 'Table input could not be read. Retry the mount.'),
+          { cause: error }
         )
       }
     }
@@ -549,13 +573,13 @@ export async function executeFunctionExecute(
   enrichedParams.timeout = Math.ceil(Math.min(timeoutSeconds, MAX_TIMEOUT_SECONDS) * 1000)
   if (params.sandboxId !== undefined) {
     if (typeof params.sandboxId !== 'string' || !params.sandboxId.trim()) {
-      throw new Error('sandboxId must be a non-empty Sim sandbox id')
+      throw new OrchestrationError('validation', 'sandboxId must be a non-empty Sim sandbox id')
     }
     if (!context.workspaceId) {
-      throw new Error('A workspace is required to select a Sim sandbox')
+      throw new OrchestrationError('validation', 'A workspace is required to select a Sim sandbox')
     }
     if (!(await hasWorkspaceSandboxAccess(context.workspaceId))) {
-      throw new Error(MAX_PLAN_REQUIRED)
+      throw new OrchestrationError('forbidden', MAX_PLAN_REQUIRED)
     }
     enrichedParams.sandboxId = params.sandboxId.trim()
   }

@@ -1345,8 +1345,8 @@ async function buildExecutionContext(
 
 /**
  * The one source of a turn's secret authority: its execution context runs under it, and a
- * headless run records it so a lane that rebuilds its tool context from the worker's request — the
- * in-band tool route — re-derives it instead of defaulting. Assistant mode mounts nothing.
+ * headless run records it so recovery re-derives it instead of defaulting. Assistant mode mounts
+ * nothing.
  */
 function turnSecretAuthority(
   userId: string,

@@ -53,9 +53,16 @@ jobs:
       # it checks out just those (a blobless clone fetches only their contents): about 2 s instead
       # of 14 s for the whole tree, on the path of every other job. Its output on 16 staging commits
       # was identical to a full checkout's.
+      #
+      # About 1 in 150 TLS handshakes with github.com stalls, and git waits out curl's 300 s connect
+      # timeout (git has no shorter setting; TCP keepalive cannot see the stall). Each plain checkout
+      # gets a time limit and one more attempt; a checkout that fails twice still fails the job.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-planner-paths
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -65,6 +72,10 @@ jobs:
             /scripts/
             **/package.json
             **/turbo.json
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-planner-paths
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -84,7 +95,7 @@ jobs:
         env:
           BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
-          git fetch --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
+          .github/scripts/git-fetch.sh 30 --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
           echo "sha=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
       - name: Attribute changes to CI tasks
         id: classify
@@ -190,9 +201,17 @@ jobs:
         name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      # Time limit and second attempt: see the changes job.
       - &checkout-plain
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - &checkout-plain-again
+        name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
       - name: Setup workspace
@@ -329,7 +348,11 @@ jobs:
 
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -499,6 +522,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
 
       - name: Setup workspace
@@ -634,6 +658,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -794,7 +819,16 @@ jobs:
           fetch-depth: 2
       - &checkout-plain-depth-2
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 2
+      - &checkout-plain-depth-2-again
+        name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
@@ -870,14 +904,14 @@ jobs:
         id: audit_base
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --depth=1 origin "${{ github.base_ref }}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "${{ github.base_ref }}"
             echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event_name }}" = "merge_group" ]; then
-            git fetch --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
             echo "ref=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
           elif [ -n "${{ github.event.before }}" ] &&
                [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            git fetch --depth=1 origin "${{ github.event.before }}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "${{ github.event.before }}"
             echo "ref=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
           else
             echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
@@ -942,6 +976,7 @@ jobs:
     steps:
       - *checkout-mirror-depth-2
       - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -972,6 +1007,7 @@ jobs:
     steps:
       - *checkout-mirror-depth-2
       - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1035,6 +1071,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1076,10 +1113,14 @@ jobs:
         with:
           fetch-depth: 2
       - name: Checkout code
+        id: checkout
         if: (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1188,6 +1229,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1246,6 +1288,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1319,9 +1362,16 @@ jobs:
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-gate-paths
           sparse-checkout: .github/scripts
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-gate-paths
       - name: Require every check to pass
         env:
           NEEDS: ${{ toJSON(needs) }}

@@ -4,6 +4,11 @@ import { Component, type ErrorInfo, memo, type ReactNode } from 'react'
 import { cn } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
+import { isApiClientError } from '@/lib/api/client/errors'
+import { FileDisplayError } from '@/lib/file-parsers/display-error'
+import { ZipBombError } from '@/lib/file-parsers/ooxml-limits'
+import { FileTextSizeError } from '@/lib/uploads/client/text-content'
 import { getFileExtension } from '@/lib/uploads/utils/file'
 
 const logger = createLogger('FilePreview')
@@ -61,13 +66,22 @@ export function PreviewNotice({ children }: PreviewNoticeProps) {
   )
 }
 
-/** Shown in place of a preview whose file holds no content. */
-export function PreviewEmpty() {
+interface PreviewEmptyProps {
+  message?: string
+}
+
+/** Shown in place of a preview with nothing to show, such as a sheet with no values. */
+export function PreviewEmpty({ message = 'No data to display' }: PreviewEmptyProps) {
   return (
     <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
-      <p className='text-small text-[var(--text-muted)]'>No data to display</p>
+      <p className='text-small text-[var(--text-muted)]'>{message}</p>
     </div>
   )
+}
+
+/** Shown in place of a preview whose file holds no bytes. */
+export function PreviewEmptyFile() {
+  return <PreviewEmpty message='This file is empty' />
 }
 
 interface PreviewErrorBoundaryProps {
@@ -114,10 +128,7 @@ export class PreviewErrorBoundary extends Component<
   public render() {
     if (this.state.hasError) {
       return (
-        <PreviewError
-          label={this.props.label}
-          error={this.state.error?.message ?? 'An unexpected error occurred'}
-        />
+        <PreviewError label={this.props.label} error={previewFailureReason(this.state.error)} />
       )
     }
 
@@ -125,19 +136,54 @@ export class PreviewErrorBoundary extends Component<
   }
 }
 
+const DAMAGED_FILE = "This file is damaged or can't be displayed."
+
+/** A file whose bytes could not be fetched, for a reason the reader cannot act on. */
+export const FILE_LOAD_FAILED = "Couldn't load this file."
+
+/**
+ * A viewer's own code, or the PDF worker, that failed to download, as after a deploy or on a
+ * flaky network. It says nothing about the file, so it must not be reported as a damaged one.
+ */
+function isCodeLoadFailure(error: unknown): boolean {
+  const { name, message } = toError(error)
+  return (
+    name === 'ChunkLoadError' ||
+    /loading chunk|dynamically imported module|importing a module script failed|fake worker/i.test(
+      message
+    )
+  )
+}
+
+/**
+ * The reason shown under "Failed to preview …" when a viewer could not read or draw a file. Only
+ * a message written for the reader passes through; anything else is a library's internal text,
+ * which the caller logs, so every viewer words the same failure the same way.
+ */
+export function previewFailureReason(error: unknown): string {
+  if (error instanceof FileDisplayError) return error.message
+  if (error instanceof ZipBombError) return 'This file is too large to preview.'
+  if (isCodeLoadFailure(error)) return "Couldn't load the viewer. Reload the page."
+  return DAMAGED_FILE
+}
+
+/** The reason shown for a preview whose bytes could not be fetched. */
+export function fetchFailureReason(error: Error): string {
+  if (error instanceof FileDisplayError || error instanceof FileTextSizeError) return error.message
+  if (isApiClientError(error) && error.status === 404) return 'This file is no longer available.'
+  return FILE_LOAD_FAILED
+}
+
+/**
+ * The reason for a preview whose bytes could not be fetched, or that failed to render them.
+ * Viewers keep the error they caught as is, so the wording is decided here and nowhere else.
+ */
 export function resolvePreviewError(
   fetchError: Error | null,
-  renderError: string | null
+  renderError: Error | null
 ): string | null {
-  // A doc whose compiled artifact never appeared (the binary query exhausted its
-  // "still generating" polls) — usually a source that failed to compile or a
-  // legacy file with no artifact. Give a clear, actionable message instead of a
-  // generic fetch error.
-  if (fetchError?.name === 'DocNotReadyError') {
-    return 'Failed to generate this preview. Generate the file again.'
-  }
-  if (fetchError) return fetchError.message
-  return renderError
+  if (fetchError) return fetchFailureReason(fetchError)
+  return renderError ? previewFailureReason(renderError) : null
 }
 
 /** Behind an image, so its transparent parts read as such and dark artwork shows on a dark page. */

@@ -286,16 +286,17 @@ export function McpDeploy({
   // Explain the greyed Save when the tool name is valid but no server is chosen (and none is saved
   // to remove) — the one disabled state with no inline guidance beside the field.
   const saveDisabledReason = useMemo(() => {
+    if (!canAdmin) return 'Only workspace admins can publish workflows as MCP tools'
     if (!toolName.trim() || toolNameError) return null
     if (selectedServerIdsForForm.length === 0 && selectedServerIds.length === 0) {
       return 'Select a server to save this tool'
     }
     return null
-  }, [toolName, toolNameError, selectedServerIdsForForm, selectedServerIds])
+  }, [canAdmin, toolName, toolNameError, selectedServerIdsForForm, selectedServerIds])
 
   useEffect(() => {
-    onCanSaveChange?.(hasChanges && !!toolName.trim() && !toolNameError)
-  }, [hasChanges, toolName, toolNameError, onCanSaveChange])
+    onCanSaveChange?.(canAdmin && hasChanges && !!toolName.trim() && !toolNameError)
+  }, [canAdmin, hasChanges, toolName, toolNameError, onCanSaveChange])
 
   useEffect(() => {
     onSaveDisabledReasonChange?.(saveDisabledReason)
@@ -306,7 +307,7 @@ export function McpDeploy({
   }, [selectedServerIdsForForm, onActiveServerChange])
 
   const handleSave = async () => {
-    if (!toolName.trim() || toolNameError) return
+    if (!canAdmin || !toolName.trim() || toolNameError) return
 
     const currentIds = new Set(selectedServerIds)
     const nextIds = new Set(selectedServerIdsForForm)
@@ -505,18 +506,24 @@ export function McpDeploy({
       <>
         <div className='flex h-full flex-col items-center justify-center gap-3'>
           <p className='text-small text-[var(--text-muted)]'>
-            Create an MCP server to use your workflows as tools
+            {canAdmin
+              ? 'Create an MCP server to use your workflows as tools'
+              : 'Ask a workspace admin to create an MCP server for your workflows'}
           </p>
-          <Chip variant='primary' onClick={() => setShowCreateModal(true)}>
-            Create MCP server
-          </Chip>
+          {canAdmin && (
+            <Chip variant='primary' onClick={() => setShowCreateModal(true)}>
+              Create MCP server
+            </Chip>
+          )}
         </div>
-        <CreateWorkflowMcpServerModal
-          open={showCreateModal}
-          onOpenChange={setShowCreateModal}
-          workspaceId={workspaceId}
-          canChangeVisibility={canAdmin}
-        />
+        {canAdmin && (
+          <CreateWorkflowMcpServerModal
+            open={showCreateModal}
+            onOpenChange={setShowCreateModal}
+            workspaceId={workspaceId}
+            canChangeVisibility
+          />
+        )}
       </>
     )
   }
@@ -631,7 +638,7 @@ export function McpDeploy({
           placeholder='Select servers...'
           searchable
           searchPlaceholder='Search servers...'
-          disabled={!toolName.trim() || !!toolNameError || isPending}
+          disabled={!canAdmin || !toolName.trim() || !!toolNameError || isPending}
           overlayContent={
             <span className='truncate text-[var(--text-primary)]'>{selectedServersLabel}</span>
           }

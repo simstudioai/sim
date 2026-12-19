@@ -232,6 +232,14 @@ export interface LiveContributionItem {
 }
 export type LiveSearchInput = ResourceOwner & LiveSearchOptions
 
+/**
+ * A live search's result. `retrieval.reason` is `no_connected_sources` when no account was
+ * searched because the caller has none connected here, with `connectUrl` where they connect one.
+ */
+export type LiveKnowledgeSearchData = WorkspaceKnowledgeSearchData & {
+  retrieval: { reason?: 'no_connected_sources'; connectUrl?: string }
+}
+
 export function matchesLiveFilters(
   document: NativeDocument,
   documentId: string,
@@ -538,7 +546,7 @@ function nothingSearchedGuidance(
 const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.search,
   resolveContext: ({ input }: { input: LiveSearchInput }) => resolveKnowledgeOwnerContext(input),
-  async execute({ principal, input }): Promise<WorkspaceKnowledgeSearchData> {
+  async execute({ principal, input }): Promise<LiveKnowledgeSearchData> {
     /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
     const userId = requirePrincipalSubjectUserId(principal)
@@ -1056,12 +1064,14 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       }
     }
     const firstParty = await firstPartySearch
+    let firstPartyMatches = 0
     for (const [index, { source, document }] of (firstParty?.documents ?? []).entries()) {
       const documentId = encodeFirstPartyReference(
         { source, id: document.id, kind: document.kind, position: document.position },
         owner
       )
       if (!matchesLiveFilters(document, documentId, source, filters)) continue
+      firstPartyMatches++
       fused.set(documentId, {
         queries: [],
         result: resultFor(
@@ -1077,6 +1087,11 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     /** A search of one of Sim's own sources reaches no account by design. */
     const nothingSearched =
       noAccountSearched && !(searchedFirstParty && isFirstPartySearchSource(filters?.source ?? ''))
+    /** Connecting a source is the advice only when nothing came back from Sim's own sources either. */
+    const noConnectedSources =
+      allAccounts.length === 0 &&
+      !isFirstPartySearchSource(filters?.source ?? '') &&
+      firstPartyMatches === 0
     /**
      * Similarity only ranks a result within its own account, so every account's first result would
      * tie; a plain query's terms compare results across accounts, and similarity breaks their ties.
@@ -1178,6 +1193,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     annotateSearchDiagnostics({
       resultCount: Math.min(ranked.length, input.topK),
       retrievalStatus,
+      ...(noConnectedSources && !searchedFirstParty
+        ? { retrievalReason: 'no_connected_sources' as const }
+        : {}),
     })
     void recordSearchActivity({
       surface: input.activitySurface,
@@ -1202,6 +1220,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       retrieval: {
         status: retrievalStatus,
         timedOutLegs: [],
+        ...(noConnectedSources
+          ? { reason: 'no_connected_sources' as const, connectUrl: liveIntegrationsUrl(input) }
+          : {}),
       },
       live: {
         backend: 'live',

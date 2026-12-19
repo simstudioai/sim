@@ -1,16 +1,19 @@
 import { db } from '@sim/db'
-import { scimConnection, type ScimConnectionSettings } from '@sim/db/schema'
+import { scimConnection, type ScimConnectionSettings, scimGroup } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 import {
   autoMapPermissionGroupByName,
+  autoMapPermissionGroupByNameIsCurrent,
   settleMappedPermissionGroupsExplicit,
 } from '@/ee/scim/lib/projection/auto-map'
+import { recoverDeadLetteredProjections } from '@/ee/scim/lib/projection/deferred'
 import {
+  findUsersNeedingProjection,
   PROJECTION_BATCH_SIZE,
+  projectionModeFor,
   reconcileUsersProjectionInBatches,
 } from '@/ee/scim/lib/projection/reconcile-user'
 import { listScimGroupsForReconcile } from '@/ee/scim/lib/repository/groups'
@@ -43,6 +46,12 @@ const LEASE_TTL_MS = 15 * 60 * 1000
  */
 const RECONCILE_INTERVAL_MS = 50 * 60 * 1000
 
+/**
+ * Directory users or groups read per page. A page is checked without any lock; only the few that
+ * need a change are then written, a projection batch per locked transaction.
+ */
+const RECONCILE_PAGE_SIZE = 200
+
 export interface ScimReconcileReport {
   connectionId: string
   reconciledUsers: number
@@ -64,7 +73,6 @@ async function acquireLease(connectionId: string, runId: string): Promise<boolea
     .where(
       and(
         eq(scimConnection.id, connectionId),
-        eq(scimConnection.status, 'active'),
         or(
           isNull(scimConnection.reconcileLockToken),
           lt(scimConnection.reconcileLeaseAt, staleBefore)
@@ -80,55 +88,96 @@ async function holdsLease(connectionId: string, runId: string): Promise<boolean>
   const [row] = await db
     .select({ token: scimConnection.reconcileLockToken })
     .from(scimConnection)
-    .where(and(eq(scimConnection.id, connectionId), eq(scimConnection.status, 'active')))
+    .where(eq(scimConnection.id, connectionId))
     .limit(1)
   return row?.token === runId
 }
 
-/** Matches existing groups before projecting users, so enabling matching does not require a directory rename. */
+/**
+ * Matches existing groups before projecting users, so enabling matching does not require a
+ * directory rename. Each page is checked unlocked first; the organization lock is taken only for
+ * the groups whose mapping no longer follows its name, a batch per transaction, and each is
+ * matched again under it by the name it holds then: a rename that commits in between has already
+ * matched the new name, and a group deleted meanwhile is skipped.
+ */
 async function reconcileExistingGroupNames(
   connection: { id: string; organizationId: string },
   runId: string
 ): Promise<boolean> {
   let cursor: string | undefined
   for (;;) {
-    const batch = await db.transaction(async (tx) => {
-      await acquireOrganizationMutationLock(tx, connection.organizationId)
-      const [fresh] = await tx
-        .select({
-          status: scimConnection.status,
-          token: scimConnection.reconcileLockToken,
-          settings: scimConnection.settings,
-        })
-        .from(scimConnection)
-        .where(eq(scimConnection.id, connection.id))
-        .limit(1)
-      if (fresh?.status !== 'active' || fresh.token !== runId) return { stopped: true }
-      if (!fresh.settings.autoMapPermissionGroupsByName) return { stopped: false }
-
-      const groups = await listScimGroupsForReconcile(tx, {
-        connectionId: connection.id,
-        afterOrderKey: cursor,
-        limit: PROJECTION_BATCH_SIZE,
+    const [fresh] = await db
+      .select({
+        status: scimConnection.status,
+        token: scimConnection.reconcileLockToken,
+        settings: scimConnection.settings,
       })
-      for (const group of groups) {
-        const mapped = await autoMapPermissionGroupByName(tx, {
-          organizationId: connection.organizationId,
-          scimGroupId: group.id,
-          displayName: group.displayName,
-        })
-        if (mapped === 'mapped') {
-          await settleMappedPermissionGroupsExplicit(tx, {
+      .from(scimConnection)
+      .where(eq(scimConnection.id, connection.id))
+      .limit(1)
+    if (fresh?.status !== 'active' || fresh.token !== runId) return false
+    if (!fresh.settings.autoMapPermissionGroupsByName) return true
+
+    const groups = await listScimGroupsForReconcile(db, {
+      connectionId: connection.id,
+      afterOrderKey: cursor,
+      limit: RECONCILE_PAGE_SIZE,
+    })
+    const stale: typeof groups = []
+    for (const group of groups) {
+      const current = await autoMapPermissionGroupByNameIsCurrent(db, {
+        organizationId: connection.organizationId,
+        scimGroupId: group.id,
+        displayName: group.displayName,
+      })
+      if (!current) stale.push(group)
+    }
+    for (let start = 0; start < stale.length; start += PROJECTION_BATCH_SIZE) {
+      const chunk = stale.slice(start, start + PROJECTION_BATCH_SIZE)
+      const stopped = await db.transaction(async (tx) => {
+        await acquireOrganizationMutationLock(tx, connection.organizationId)
+        const [locked] = await tx
+          .select({
+            status: scimConnection.status,
+            token: scimConnection.reconcileLockToken,
+            settings: scimConnection.settings,
+          })
+          .from(scimConnection)
+          .where(eq(scimConnection.id, connection.id))
+          .limit(1)
+        if (locked?.status !== 'active' || locked.token !== runId) return true
+        if (!locked.settings.autoMapPermissionGroupsByName) return false
+        const current = await tx
+          .select({ id: scimGroup.id, displayName: scimGroup.displayName })
+          .from(scimGroup)
+          .where(
+            and(
+              eq(scimGroup.connectionId, connection.id),
+              inArray(
+                scimGroup.id,
+                chunk.map((group) => group.id)
+              )
+            )
+          )
+        for (const group of current) {
+          const mapped = await autoMapPermissionGroupByName(tx, {
             organizationId: connection.organizationId,
             scimGroupId: group.id,
+            displayName: group.displayName,
           })
+          if (mapped === 'mapped') {
+            await settleMappedPermissionGroupsExplicit(tx, {
+              organizationId: connection.organizationId,
+              scimGroupId: group.id,
+            })
+          }
         }
-      }
-      return { stopped: false, cursor: groups.at(-1)?.orderKey }
-    })
-    if (batch.stopped) return false
-    if (!batch.cursor) return true
-    cursor = batch.cursor
+        return false
+      })
+      if (stopped) return false
+    }
+    if (groups.length < RECONCILE_PAGE_SIZE) return true
+    cursor = groups[groups.length - 1].orderKey
   }
 }
 
@@ -148,7 +197,10 @@ async function releaseLease(
     .where(and(eq(scimConnection.id, connectionId), eq(scimConnection.reconcileLockToken, runId)))
 }
 
-/** Connections whose last sweep is older than the interval, oldest first. */
+/**
+ * Connections whose last sweep is older than the interval, oldest first, whatever their status:
+ * one switched off is still swept withdraw-only.
+ */
 async function findConnectionsDueForReconcile(limit: number): Promise<
   Array<{
     id: string
@@ -164,12 +216,7 @@ async function findConnectionsDueForReconcile(limit: number): Promise<
       settings: scimConnection.settings,
     })
     .from(scimConnection)
-    .where(
-      and(
-        eq(scimConnection.status, 'active'),
-        or(isNull(scimConnection.reconciledAt), lt(scimConnection.reconciledAt, dueBefore))
-      )
-    )
+    .where(or(isNull(scimConnection.reconciledAt), lt(scimConnection.reconciledAt, dueBefore)))
     .orderBy(sql`${scimConnection.reconciledAt} asc nulls first`)
     .limit(limit)
 }
@@ -180,10 +227,10 @@ export async function reconcileConnection(connection: {
   settings: ScimConnectionSettings
 }): Promise<ScimReconcileReport | null> {
   /**
-   * A lapsed organization's credentials are refused at authentication; its
-   * projection must not keep being re-applied by the scheduler either.
+   * A switched-off connection or a lapsed organization grants nothing more, but everyone its
+   * directory removed must still lose access, so it is swept withdraw-only.
    */
-  if (!(await isScimEntitledForOrganization(connection.organizationId))) return null
+  const mode = await projectionModeFor(connection.id, connection.organizationId)
 
   const runId = generateId()
   if (!(await acquireLease(connection.id, runId))) return null
@@ -200,6 +247,7 @@ export async function reconcileConnection(connection: {
     /** Pruned before the pass, so a connection whose pass keeps failing still keeps its log bounded. */
     await pruneScimRequestLog(connection.id)
     if (
+      mode === 'full' &&
       connection.settings.autoMapPermissionGroupsByName &&
       !(await reconcileExistingGroupNames(connection, runId))
     ) {
@@ -210,7 +258,7 @@ export async function reconcileConnection(connection: {
       const page = await listScimUserIds(db, {
         connectionId: connection.id,
         ...(cursor ? { afterOrderKey: cursor } : {}),
-        limit: PROJECTION_BATCH_SIZE,
+        limit: RECONCILE_PAGE_SIZE,
       })
       if (page.length === 0) break
       if (!(await holdsLease(connection.id, runId))) {
@@ -220,10 +268,18 @@ export async function reconcileConnection(connection: {
         return null
       }
 
-      const delta = await reconcileUsersProjectionInBatches({
+      /** Only users whose projection would change take the organization lock; in a quiet hour, none. */
+      const drifted = await findUsersNeedingProjection({
         connectionId: connection.id,
         organizationId: connection.organizationId,
         scimUserIds: page.map((row) => row.id),
+        mode,
+      })
+      const delta = await reconcileUsersProjectionInBatches({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+        scimUserIds: drifted,
+        mode,
       })
       report.reconciledUsers += page.length
       report.grantsAdded += delta.added.length + delta.raised.length
@@ -246,15 +302,22 @@ export interface ScimReconcileSweep {
   reconciledUsers: number
   grantsAdded: number
   grantsRemoved: number
+  /** Dead-lettered group-write projections put back in the queue. */
+  deadLetters: { requeued: number }
 }
 
 export async function runScimReconcileSweep(maxConnections = 200): Promise<ScimReconcileSweep> {
+  const deadLetters = await recoverDeadLetteredProjections().catch((error: unknown) => {
+    logger.error('Recovering dead-lettered SCIM projections failed', { error })
+    return { requeued: 0 }
+  })
   const due = await findConnectionsDueForReconcile(maxConnections)
   const sweep: ScimReconcileSweep = {
     connections: 0,
     reconciledUsers: 0,
     grantsAdded: 0,
     grantsRemoved: 0,
+    deadLetters,
   }
 
   for (const connection of due) {

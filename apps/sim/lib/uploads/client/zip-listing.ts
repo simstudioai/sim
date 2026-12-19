@@ -3,6 +3,8 @@
  * size is listed without downloading it and nothing is ever decompressed.
  */
 
+import { FileDisplayError } from '@/lib/file-parsers/display-error'
+
 /** The end-of-central-directory record is 22 bytes plus a comment of at most 65,535. */
 const END_RECORD_BYTES = 22
 const MAX_TAIL_BYTES = END_RECORD_BYTES + 0xffff
@@ -30,7 +32,7 @@ export interface ZipListing {
 }
 
 /** Why an archive cannot be listed: a damaged file, or a ZIP64 archive this reader does not parse. */
-export class ZipListingError extends Error {
+export class ZipListingError extends FileDisplayError {
   constructor(message: string) {
     super(message)
     this.name = 'ZipListingError'

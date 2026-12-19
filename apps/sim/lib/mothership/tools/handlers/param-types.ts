@@ -24,7 +24,7 @@ export interface RunWorkflowParams {
 }
 
 export interface CancelWorkflowRunParams {
-  /** The workflow execution ID returned by run_workflow or query_logs. */
+  /** The workflow execution ID returned by run_workflow or `logs list`. */
   executionId: string
 }
 

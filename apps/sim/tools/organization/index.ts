@@ -8,7 +8,12 @@ import {
   type OrganizationToolName,
 } from '@/lib/internal/organization-search/catalog'
 import { documentIdList, presentFields } from '@/tools/organization/utils'
-import type { InternalToolConfig, ToolDefinition, ToolResponse } from '@/tools/types'
+import type {
+  InternalToolConfig,
+  ToolDefinition,
+  ToolParameterItemSchema,
+  ToolResponse,
+} from '@/tools/types'
 
 /** Each tool's output is its Search MCP tool's result, unchanged. */
 interface OrganizationToolResponse extends ToolResponse {
@@ -29,7 +34,11 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
       description:
         'Matching documents: documentId, title, citationUrl, sourceDate, connectorType, author, and a content passage',
     },
-    retrieval: { type: 'json', description: 'Whether retrieval was complete or partial' },
+    retrieval: {
+      type: 'json',
+      description:
+        'Whether retrieval was complete or partial; with reason no_connected_sources and connectUrl when the person running the workflow has no connected source and nothing came back from Sim itself',
+    },
     live: {
       type: 'json',
       description: 'Per-account search status, continuation cursors, and provider query guidance',
@@ -170,39 +179,40 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
   },
 }
 
-interface JsonSchemaProperty {
-  type?: string
-  description?: string
-  items?: { type?: string }
-  minItems?: number
-  maxItems?: number
-}
-
-/** The block params of a tool: its input schema's fields, described as every surface describes them. */
+/**
+ * The block params of a tool: its input schema's fields, described as every surface describes them,
+ * each carrying its full JSON Schema so a model sees the enums, bounds, formats and item fields the
+ * input is validated against.
+ */
 function paramsFromSchema(schema: z.ZodType, hidden: readonly string[] = []): ToolParams {
   const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as {
-    properties?: Record<string, JsonSchemaProperty>
+    properties?: Record<string, ToolParameterItemSchema>
     required?: string[]
   }
   return Object.fromEntries(
     Object.entries(json.properties ?? {})
       .filter(([name]) => !hidden.includes(name))
-      .map(([name, property]) => [
-        name,
-        {
-          type: property.type === 'integer' ? 'number' : (property.type ?? 'string'),
-          required: json.required?.includes(name) ?? false,
-          visibility: 'user-or-llm' as const,
-          description: property.description,
-          ...(property.type === 'array'
-            ? {
-                items: { type: property.items?.type ?? 'string' },
-                ...(property.minItems === undefined ? {} : { minItems: property.minItems }),
-                ...(property.maxItems === undefined ? {} : { maxItems: property.maxItems }),
-              }
-            : {}),
-        },
-      ])
+      .map(([name, { description, ...declared }]) => {
+        // A format already tells the model the shape; Zod's equivalent regex only adds tokens.
+        const { pattern, ...property } = declared
+        return [
+          name,
+          {
+            type: property.type === 'integer' ? 'number' : (property.type ?? 'string'),
+            required: json.required?.includes(name) ?? false,
+            visibility: 'user-or-llm' as const,
+            description,
+            schema: property.format ? property : declared,
+            ...(property.type === 'array'
+              ? {
+                  items: { type: property.items?.type ?? 'string' },
+                  ...(property.minItems === undefined ? {} : { minItems: property.minItems }),
+                  ...(property.maxItems === undefined ? {} : { maxItems: property.maxItems }),
+                }
+              : {}),
+          },
+        ]
+      })
   )
 }
 

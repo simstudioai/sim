@@ -173,12 +173,10 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
     }
     /**
      * A directory pushes a whole organization at once, so admissions hold the organization lock
-     * shared and run side by side; only their seat decisions are ordered. An inactive create
-     * suspends the member, an owner-guarded decision made under the exclusive lock, and a
-     * transaction cannot raise a shared hold to exclusive without deadlocking against the other
-     * admissions, so that rarer create takes the exclusive lock from the start.
+     * shared and run side by side; only their seat decisions are ordered. That includes an
+     * inactive create, which suspends the member: see `suspendMemberTx` for why shared suffices.
      */
-    const organizationLock: OrganizationLockMode = attributes.active ? 'shared' : 'exclusive'
+    const organizationLock: OrganizationLockMode = 'shared'
     try {
       provisioned = await scimTransaction(async (tx) => {
         await acquireOrganizationUserMutationLocks(tx, {
@@ -258,6 +256,7 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
             userId,
             organizationId: context.organizationId,
             source: 'scim',
+            organizationLock,
           })
           stoppedRuns = suspension.stoppedRuns
         }
