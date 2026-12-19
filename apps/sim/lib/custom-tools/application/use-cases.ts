@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { resolvePrincipalAttribution } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalAttribution } from '@sim/auth/principal'
 import type { customTools } from '@sim/db/schema'
 import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
@@ -17,6 +17,7 @@ import {
 import { loadActiveWorkspaceContext } from '@/lib/uploads/contexts/workspace'
 import {
   type CustomToolSortBy,
+  deleteAvailableCustomTool,
   deleteWorkspaceCustomTool,
   getAvailableCustomTool,
   getAvailableCustomToolsByIds,
@@ -316,6 +317,105 @@ export const deleteWorkspaceCustomToolUseCase = defineAuthorizedWorkspaceUseCase
     return { tool: context.tool }
   },
   projectAudit: ({ input, result }) => ({
+    action: AuditAction.CUSTOM_TOOL_DELETED,
+    resourceType: AuditResourceType.CUSTOM_TOOL,
+    resourceId: result.tool.id,
+    resourceName: result.tool.title,
+    description: `Deleted custom tool "${result.tool.title}"`,
+    metadata: { source: input.source },
+  }),
+})
+
+export interface UpsertAvailableCustomToolsInput {
+  workspaceId: string
+  tools: Array<{ id?: string; title: string; schema: unknown; code: string }>
+  source?: CustomToolWriteSource
+}
+
+/**
+ * The editor's batch save, applied as one transaction. Returns the workspace's
+ * tools after the write and, per item, the tool it saved: an id among them was
+ * updated in place, otherwise the item was created (found by title, unique per
+ * workspace), and an id outside them was the caller's own legacy personal tool.
+ */
+export const upsertAvailableCustomToolsUseCase = defineAuthorizedWorkspaceUseCase({
+  operation: customToolOperations.upsert,
+  resolveContext: ({ input }: { input: UpsertAvailableCustomToolsInput }) =>
+    resolveWorkspaceContext(input.workspaceId),
+  authorizationOptions,
+  async execute({ principal, input, context }) {
+    let tools: CustomToolRow[]
+    try {
+      tools = await upsertCustomTools({
+        tools: input.tools,
+        workspaceId: context.workspaceId,
+        userId: requireCustomToolUserId(principal),
+      })
+    } catch (error) {
+      return customToolConflict(error)
+    }
+    const workspaceIds = new Set(tools.map((tool) => tool.id))
+    const idByTitle = new Map(tools.map((tool) => [tool.title, tool.id]))
+    const saved = input.tools.flatMap((item) => {
+      if (item.id && workspaceIds.has(item.id)) {
+        return [{ id: item.id, title: item.title, created: false, personal: false }]
+      }
+      const createdId = idByTitle.get(item.title)
+      if (createdId) return [{ id: createdId, title: item.title, created: true, personal: false }]
+      return item.id ? [{ id: item.id, title: item.title, created: false, personal: true }] : []
+    })
+    return { tools, saved }
+  },
+  projectAudit: ({ input, result }) =>
+    result.saved.map((tool) => ({
+      workspaceId: tool.personal ? null : undefined,
+      action: tool.created ? AuditAction.CUSTOM_TOOL_CREATED : AuditAction.CUSTOM_TOOL_UPDATED,
+      resourceType: AuditResourceType.CUSTOM_TOOL,
+      resourceId: tool.id,
+      resourceName: tool.title,
+      description: `${tool.created ? 'Created' : 'Updated'} custom tool "${tool.title}"`,
+      metadata: { source: input.source },
+    })),
+})
+
+export interface DeleteAvailableCustomToolInput {
+  workspaceId: string
+  toolId: string
+  source?: CustomToolWriteSource
+}
+
+export const deleteAvailableCustomToolUseCase = defineAuthorizedWorkspaceUseCase({
+  operation: customToolOperations.deleteAvailable,
+  resolveContext: async ({
+    principal,
+    input,
+  }: {
+    principal: Principal
+    input: DeleteAvailableCustomToolInput
+  }): Promise<CustomToolContext> => {
+    const workspace = await resolveWorkspaceContext(input.workspaceId)
+    const tool = await getAvailableCustomTool({
+      identifier: input.toolId,
+      userId: requireCustomToolUserId(principal),
+      workspaceId: workspace.workspaceId,
+      lookup: 'id',
+    })
+    if (!tool) throw new OrchestrationError('not_found', 'Custom tool not found')
+    return { ...workspace, tool }
+  },
+  authorizationOptions,
+  async execute({ principal, context }) {
+    const deleted = await deleteAvailableCustomTool({
+      workspaceId: context.workspaceId,
+      userId: requireCustomToolUserId(principal),
+      toolId: context.tool.id,
+    })
+    if (!deleted) throw new OrchestrationError('not_found', 'Custom tool not found')
+    return { tool: context.tool }
+  },
+  projectAudit: ({ input, result }) => ({
+    /** A legacy personal tool belongs to no workspace, so its audit names none. */
+    workspaceId: result.tool.workspaceId === null ? null : undefined,
     action: AuditAction.CUSTOM_TOOL_DELETED,
     resourceType: AuditResourceType.CUSTOM_TOOL,
     resourceId: result.tool.id,

@@ -326,7 +326,7 @@ export function useUpdateCustomTool() {
  * Delete custom tool mutation
  */
 interface DeleteCustomToolParams {
-  workspaceId: string | null
+  workspaceId: string
   toolId: string
 }
 
@@ -338,15 +338,13 @@ export function useDeleteCustomTool() {
       logger.info(`Deleting custom tool: ${toolId}`)
 
       const data = await requestJson(deleteCustomToolContract, {
-        query: { id: toolId, workspaceId: workspaceId ?? undefined },
+        query: { id: toolId, workspaceId },
       })
 
       logger.info(`Deleted custom tool: ${toolId}`)
       return data
     },
     onMutate: async ({ workspaceId, toolId }) => {
-      if (!workspaceId) return
-
       await queryClient.cancelQueries({ queryKey: customToolsKeys.list(workspaceId) })
 
       const previousTools = queryClient.getQueryData<CustomToolDefinition[]>(
@@ -363,14 +361,12 @@ export function useDeleteCustomTool() {
       return { previousTools, workspaceId }
     },
     onError: (_err, _variables, context) => {
-      if (context?.previousTools && context?.workspaceId) {
+      if (context?.previousTools) {
         queryClient.setQueryData(customToolsKeys.list(context.workspaceId), context.previousTools)
       }
     },
     onSettled: (_data, _error, variables) => {
-      if (variables.workspaceId) {
-        queryClient.invalidateQueries({ queryKey: customToolsKeys.list(variables.workspaceId) })
-      }
+      queryClient.invalidateQueries({ queryKey: customToolsKeys.list(variables.workspaceId) })
     },
   })
 }
