@@ -106,12 +106,14 @@ describe('passwords the agent filled', () => {
     expect(secrets.redact('Latest test results')).toBe('Latest [redacted] results')
   })
 
-  it('rewrite only the URL a password was decoded from, leaving the text around it', () => {
+  it('rewrite only the line a password was decoded from, leaving the rest of the text', () => {
     const secrets = new AgentSecrets()
     secrets.remember(SECRET, page().contents, 'https://example.com')
-    expect(secrets.redact(`C++ https://example.com/?p=${SECRET.replace(' ', '+')} a+b`)).toBe(
-      'C++ https://example.com/?p=[redacted] a+b'
+    expect(secrets.redact(`C++\nhttps://example.com/?p=${SECRET.replace(' ', '+')}\na+b`)).toBe(
+      'C++\nhttps://example.com/?p=[redacted]\na+b'
     )
+    // A copy with a literal space in it is still found once its escapes decode.
+    expect(secrets.redact(`said %50@ss word's"x! today`)).not.toContain('word')
   })
 
   it('stay listed for a page while another page with the same password leaves', () => {

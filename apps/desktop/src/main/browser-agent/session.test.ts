@@ -1939,9 +1939,10 @@ describe('browser-agent session', () => {
     it('leaves an app that does not listen for whole pages alone, window and all', async () => {
       const contents = pageWithSelection(Promise.resolve(''))
       // The app reloaded into a version that never says it listens.
-      const navigated = vi
-        .mocked(win.webContents.on)
-        .mock.calls.find(([eventName]) => eventName === 'did-navigate')?.[1] as () => void
+      const listeners: ReadonlyArray<readonly unknown[]> = vi.mocked(win.webContents.on).mock.calls
+      const navigated = listeners.find(
+        ([eventName]) => eventName === 'did-navigate'
+      )?.[1] as () => void
       navigated()
       vi.mocked(win.webContents.focus).mockClear()
 

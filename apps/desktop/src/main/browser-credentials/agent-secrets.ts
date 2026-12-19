@@ -20,11 +20,6 @@ const MAX_DECODES = 2
 const MAX_OPENER_DEPTH = 8
 /** A world of its own, so a page cannot replace the history methods it calls. */
 const ADDRESS_CLEANUP_WORLD_ID = 1_002
-/**
- * A run of text with a percent escape or a plus in it: a URL a script may have encoded.
- * Anchored to the start of the run, so a long run without one costs a single pass.
- */
-const URL_SHAPED = /(?<!\S)\S*[%+]\S*/g
 
 interface Matcher {
   form: string
@@ -224,13 +219,17 @@ export class AgentSecrets {
    */
   redact(text: string): string {
     if (!this.entries.size) return text
-    return this.strike(text).replace(URL_SHAPED, (token) => this.strikeDecoded(token))
+    // Line by line, so decoding rewrites only a line that holds a copy; a password, even one
+    // with spaces in it, stays on one line.
+    return this.strike(text)
+      .split('\n')
+      .map((line) => (/[%+]/.test(line) ? this.strikeDecoded(line) : line))
+      .join('\n')
   }
 
   /**
    * A URL a script assembled can encode the password in ways no fixed form covers; such a match
-   * comes back decoded, with the password struck, until no decoding holds another copy. Only
-   * that URL is rewritten, so the text around it reads as it did.
+   * comes back decoded, with the password struck, until no decoding holds another copy.
    */
   private strikeDecoded(token: string): string {
     let redacted = token

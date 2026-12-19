@@ -224,8 +224,16 @@ function guardAgentFill(field: HTMLInputElement, secret: string): AgentFill {
   return fill
 }
 
-/** The attributes that can show a password or unmask its field; no other change is a copy. */
-const GUARDED_ATTRIBUTES = ['type', 'style', 'placeholder', 'value', 'autocomplete']
+/** The attributes that can show a password, unmask its field, or reveal a field holding a copy. */
+const GUARDED_ATTRIBUTES = [
+  'type',
+  'style',
+  'class',
+  'hidden',
+  'placeholder',
+  'value',
+  'autocomplete',
+]
 
 function observeForCopies(root: Node): void {
   agentGuard?.observe(root, {
