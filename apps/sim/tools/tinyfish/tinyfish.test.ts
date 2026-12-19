@@ -6,6 +6,7 @@ import { getRunTool } from '@/tools/tinyfish/get_run'
 import { TINYFISH_AGENT_STEP_USD } from '@/tools/tinyfish/hosting'
 import { listProfilesTool } from '@/tools/tinyfish/list_profiles'
 import { runTool } from '@/tools/tinyfish/run'
+import { searchTool } from '@/tools/tinyfish/search'
 import { buildAutomationBody, parseJsonSchema, parseList } from '@/tools/tinyfish/utils'
 
 const API_KEY = 'test-key'
@@ -254,6 +255,21 @@ describe('tinyfish_fetch', () => {
     expect(result.output.errors).toEqual([
       { url: 'https://b.com', error: 'Failed to fetch resource' },
     ])
+  })
+})
+
+describe('tinyfish request headers', () => {
+  it('names Sim on Search and Fetch, which take no api_integration field', () => {
+    const headers = searchTool.request.headers as (params: {
+      apiKey: string
+    }) => Record<string, string>
+    expect(headers({ apiKey: API_KEY })).toMatchObject({
+      'X-API-Key': API_KEY,
+      'X-TF-Client-Name': 'sim',
+    })
+
+    const fetchHeaders = fetchUrlsTool.request.headers as typeof headers
+    expect(fetchHeaders({ apiKey: API_KEY })['X-TF-Client-Name']).toBe('sim')
   })
 })
 
