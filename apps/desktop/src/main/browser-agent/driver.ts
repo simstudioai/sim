@@ -2171,6 +2171,7 @@ async function waitForDomQuiet(
   const startedAt = Date.now()
   const until = Math.min(startedAt + maxMs, executionDeadline ?? Number.POSITIVE_INFINITY)
   while (!signal?.aborted && Date.now() + 25 < until) {
+    if (target.isDestroyed()) return
     if ('getURL' in target && session.pageDialogForContents(target)) return
     // Until a navigation's first response arrives, the old document still reads as quiet.
     if ('isWaitingForResponse' in target && target.isWaitingForResponse()) {
@@ -2180,7 +2181,8 @@ async function waitForDomQuiet(
     const probe = await execInPage(target, readDomQuiet, [], false, until).catch(() => null)
     // A failed probe while the tab loads is a document swapping mid-navigation, so keep waiting;
     // one that fails on a loaded tab (a page that cannot be scripted) has nothing to settle.
-    if (probe === null && !('isLoading' in target && target.isLoading())) return
+    if (probe === null && (target.isDestroyed() || !('isLoading' in target && target.isLoading())))
+      return
     const state = toRecord(probe)
     if (probe !== null && typeof state.quietMs !== 'number') return
     const quietMs = typeof state.quietMs === 'number' ? state.quietMs : 0

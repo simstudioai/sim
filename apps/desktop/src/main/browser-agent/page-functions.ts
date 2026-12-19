@@ -447,7 +447,7 @@ export function collectSnapshot(
    */
   const viewportTop = (el: Element): number => {
     let top = el.getBoundingClientRect().top
-    let view = el.ownerDocument.defaultView
+    let view: Window | null = el.ownerDocument.defaultView
     let frame = view?.frameElement ?? null
     while (view && frame) {
       top += frame.getBoundingClientRect().top
