@@ -25,7 +25,6 @@ import { scimOperations } from '@/ee/scim/lib/application/operations'
 import { scimTransaction } from '@/ee/scim/lib/db'
 import { syncAccountIdentityTx } from '@/ee/scim/lib/identity/account-identity'
 import { assertDomainOwned } from '@/ee/scim/lib/identity/resolve-user'
-import { reconcileUserProjection } from '@/ee/scim/lib/projection/reconcile-user'
 import { accountName, primaryEmail } from '@/ee/scim/lib/protocol/canonical'
 import { notFound, ScimError } from '@/ee/scim/lib/protocol/errors'
 import { toUserResource } from '@/ee/scim/lib/protocol/resources'
@@ -60,6 +59,25 @@ interface AppliedUserUpdate {
   stoppedRuns: StoppedRun[]
 }
 
+/**
+ * Applies a real change to one directory user. Runs under the organization lock held shared and
+ * that person's user locks (see {@link loadUserForUpdate}), so a directory re-syncing many people
+ * changes them side by side. Per change:
+ *
+ * - Attributes, name, `userName`: this person's rows only. `userName` and `externalId` are unique
+ *   per connection; a concurrent update to another person racing for the same value loses on the
+ *   unique index, rendered as the same `uniqueness` 409 as the pre-check.
+ * - Email: the account's address is unique across Sim, arbitrated the same way. The owned-domain
+ *   check reads organization state that only an exclusive holder writes.
+ * - Deactivation: suspension refuses the owner, and the owner changes only under the exclusive
+ *   lock, which this transaction's shared hold keeps out; run admission is ordered against the
+ *   suspension by the user row, not the organization lock. Reactivation lifts only a directory
+ *   suspension of this person.
+ *
+ * No projection: a user write changes none of its inputs. Grants follow group membership and
+ * mappings, and deliberately not `active` (see `loadMappingRows`). Projection takes the
+ * organization lock exclusively, which a shared holder must never ask for.
+ */
 async function applyUserUpdate(
   tx: DbTransaction,
   context: ScimUseCaseContext,
@@ -106,6 +124,7 @@ async function applyUserUpdate(
       userId: current.userId,
       organizationId: context.organizationId,
       source: 'scim',
+      organizationLock: 'shared',
     })
     stoppedRuns = suspension.stoppedRuns
   } else if (reactivated) {
@@ -118,20 +137,10 @@ async function applyUserUpdate(
     active: next.active,
   })
 
+  /** Last: every directory write in the organization updates this one row and waits on it until commit. */
   await markScimPeopleChanged(tx, context.organizationId)
 
-  const projection = await reconcileUserProjection(tx, {
-    connectionId: context.connection.id,
-    organizationId: context.organizationId,
-    scimUserId: current.id,
-  })
-
-  return {
-    outcome: { emailChanged, deactivated, reactivated },
-    stoppedRuns: [
-      ...new Map([...stoppedRuns, ...projection.stoppedRuns].map((run) => [run.id, run])).values(),
-    ],
-  }
+  return { outcome: { emailChanged, deactivated, reactivated }, stoppedRuns }
 }
 
 export interface UpdateScimUserResult {
@@ -206,6 +215,7 @@ async function loadUserForUpdate(
   await acquireOrganizationUserMutationLocks(tx, {
     userId: unlocked.userId,
     organizationIds: [context.organizationId],
+    organizationLock: 'shared',
   })
   const current = await findScimUserById(tx, context.connection.id, unlocked.id)
   if (!current) throw notFound('SCIM User not found')
