@@ -29,6 +29,7 @@ export interface ToolCatalogEntry {
     | 'browser_drag'
     | 'browser_extract'
     | 'browser_fill_form'
+    | 'browser_fill_saved_login'
     | 'browser_find'
     | 'browser_go_back'
     | 'browser_go_forward'
@@ -128,6 +129,7 @@ export interface ToolCatalogEntry {
     | 'browser_drag'
     | 'browser_extract'
     | 'browser_fill_form'
+    | 'browser_fill_saved_login'
     | 'browser_find'
     | 'browser_go_back'
     | 'browser_go_forward'
@@ -1059,6 +1061,48 @@ export const BrowserFillForm: ToolCatalogEntry = {
       },
     },
     required: ['completed', 'completedCount', 'results'],
+  },
+  clientExecutable: true,
+}
+
+export const BrowserFillSavedLogin: ToolCatalogEntry = {
+  id: 'browser_fill_saved_login',
+  name: 'browser_fill_saved_login',
+  route: 'client',
+  mode: 'async',
+  parameters: {
+    type: 'object',
+    properties: {
+      elementId: {
+        type: 'number',
+        description:
+          "The username, email, or password field of the sign-in form (from the current tab's most recent browser_snapshot).",
+      },
+      username: {
+        type: 'string',
+        description:
+          'Optional saved account to use, when the user named one. Omit to use the account the user allowed for this site.',
+      },
+    },
+    required: ['elementId'],
+  },
+  resultSchema: {
+    type: 'object',
+    properties: {
+      note: { type: 'string', description: 'What happened and what to do next.' },
+      notices: {
+        type: 'array',
+        description:
+          'JavaScript alert/confirm dialogs handled since the previous successful browser result, and whether each was accepted or dismissed.',
+        items: { type: 'string' },
+      },
+      status: {
+        type: 'string',
+        description: 'filled, no_saved_login, not_allowed, or stale.',
+        enum: ['filled', 'no_saved_login', 'not_allowed', 'stale'],
+      },
+    },
+    required: ['status', 'note'],
   },
   clientExecutable: true,
 }
@@ -5408,6 +5452,7 @@ export const TOOL_CATALOG: Record<string, ToolCatalogEntry> = {
   [BrowserDrag.id]: BrowserDrag,
   [BrowserExtract.id]: BrowserExtract,
   [BrowserFillForm.id]: BrowserFillForm,
+  [BrowserFillSavedLogin.id]: BrowserFillSavedLogin,
   [BrowserFind.id]: BrowserFind,
   [BrowserGoBack.id]: BrowserGoBack,
   [BrowserGoForward.id]: BrowserGoForward,

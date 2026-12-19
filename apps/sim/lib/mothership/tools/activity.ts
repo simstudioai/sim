@@ -179,6 +179,7 @@ const TOOL_ACTIVITIES: Readonly<Record<string, ActivityPhrase | OperationActivit
   browser_drag: 'dragged elements',
   browser_extract: PAGE_READING,
   browser_fill_form: 'filled forms',
+  browser_fill_saved_login: 'filled saved logins',
   browser_find: PAGE_SEARCHING,
   browser_go_back: PAGE_NAVIGATION,
   browser_go_forward: PAGE_NAVIGATION,

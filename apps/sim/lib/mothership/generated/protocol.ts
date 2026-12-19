@@ -112,6 +112,8 @@ export const DesktopContextSchema = z.object({
   localFiles: z.boolean().optional(),
   computerUse: z.boolean().default(false),
   computerUseAppCommands: z.boolean().default(false),
+  /** The desktop runs browser_fill_saved_login; absent from builds that predate it. */
+  browserSavedLogins: z.boolean().optional(),
   browser: z.boolean().default(false),
   /**
    * Sim shows a `wait_for_user` call as its reason with a Done button and settles it on Done, a

@@ -21,6 +21,9 @@ body { font: 16px system-ui; color: #222; background: #fafafa; padding: 60px }
 form { width: 340px; margin: auto } input { display: block; box-sizing: border-box; width: 100%; height: 42px; margin: 8px 0 24px; padding: 8px; border: 1px solid #aaa; border-radius: 6px } button { padding: 10px 16px } h1 { font-size: 24px }
 </style></head><body><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'"><h1>Sign in to your account</h1><label>Email<input id="user" autocomplete="username"></label><label>Password<input id="pass" type="password" autocomplete="current-password"></label><button>Sign in</button></form></body></html>`
 
+/** A sign-in that posts with fetch and replaces the form, leaving the page where it is. */
+const FETCH_LOGIN = `<!doctype html><html><head><title>Account sign in</title></head><body><div id="app"><label>Email<input id="user" autocomplete="username"></label><label>Password<input id="pass" type="password"></label><button id="go" type="button">Sign in</button></div><script>document.getElementById('go').onclick=()=>{document.getElementById('app').innerHTML='<h1>Welcome</h1>'}</script></body></html>`
+
 test.describe('saved password autofill', () => {
   let fixture: FixtureServer
   let app: ElectronApplication
@@ -34,7 +37,9 @@ test.describe('saved password autofill', () => {
       handle: async (request, response, url) => {
         if (await authorizer.handle(request, response, url)) return true
         if (url.pathname !== '/login') return false
-        response.writeHead(200, { 'Content-Type': 'text/html' }).end(LOGIN)
+        response
+          .writeHead(200, { 'Content-Type': 'text/html' })
+          .end(url.searchParams.has('fetch') ? FETCH_LOGIN : LOGIN)
         return true
       },
     })
@@ -129,13 +134,17 @@ test.describe('saved password autofill', () => {
   }
 
   const pickerPage = () => app.windows().find((page) => page.url().includes(PICKER_PAGE))
+  /** The account rows, without the Manage passwords footer. */
+  const accounts = (menu: Page) => menu.getByRole('option')
+  /** The fill list's or prompt's own surface. */
+  const surface = (menu: Page) => menu.locator('#root > div')
   const pickerOpen = () => pickerPage() !== undefined
 
   async function picker(): Promise<Page> {
     await expect.poll(pickerOpen).toBe(true)
     const page = pickerPage()
     if (!page) throw new Error('The picker closed before it could be read')
-    await expect(page.getByRole('menu')).toBeVisible()
+    await expect(surface(page)).toBeVisible()
     return page
   }
 
@@ -145,20 +154,6 @@ test.describe('saved password autofill', () => {
         BrowserWindow.getFocusedWindow()?.webContents.getURL().includes(pickerUrl),
       PICKER_PAGE
     )
-
-  async function pickerKey(keyCode: string) {
-    await app.evaluate(
-      ({ BrowserWindow }, { keyCode, pickerUrl }) => {
-        const picker = BrowserWindow.getAllWindows().find((window) =>
-          window.webContents.getURL().includes(pickerUrl)
-        )
-        if (!picker) throw new Error('The picker is not open')
-        picker.webContents.sendInputEvent({ type: 'keyDown', keyCode })
-        picker.webContents.sendInputEvent({ type: 'keyUp', keyCode })
-      },
-      { keyCode, pickerUrl: PICKER_PAGE }
-    )
-  }
 
   /** Chooses an account; the picker closes under the click, the only error tolerated. */
   async function choose(menu: Page, item: Locator) {
@@ -204,7 +199,7 @@ test.describe('saved password autofill', () => {
   test('uses shared emcn styling, fills a selected account, and never submits', async () => {
     await clickField()
     const menu = await picker()
-    await expect(menu.getByRole('menuitem')).toHaveCount(3)
+    await expect(accounts(menu)).toHaveCount(3)
     const denied = await menu.evaluate(async () => {
       const api = (
         window as Window & { simCredentialPicker?: { select(id: string): Promise<string> } }
@@ -219,16 +214,30 @@ test.describe('saved password autofill', () => {
       await new Promise(requestAnimationFrame)
       await Promise.all(document.getAnimations().map((animation) => animation.finished))
     })
-    const geometry = await menu.getByRole('menu').evaluate((element) => ({
+    const geometry = await surface(menu).evaluate((element) => ({
       x: element.getBoundingClientRect().x,
-      width: element.getBoundingClientRect().width,
+      fillsWindow: Math.abs(element.getBoundingClientRect().width - innerWidth) < 1,
       overflow: element.scrollHeight > element.clientHeight,
       font: getComputedStyle(element).fontFamily,
       weight: getComputedStyle(element).fontWeight,
     }))
-    expect(geometry).toMatchObject({ x: 0, width: 320, overflow: false, weight: '400' })
+    expect(geometry).toMatchObject({ x: 0, fillsWindow: true, overflow: false, weight: '400' })
     expect(geometry.font).toContain('Season Sans')
-    await choose(menu, menu.getByRole('menuitem', { name: 'account2@example.test', exact: true }))
+    // As wide as the field on screen, within the bounds a readable list needs.
+    const fieldWidth = await app.evaluate(async ({ webContents }, site) => {
+      const page = webContents
+        .getAllWebContents()
+        .find((contents) => contents.getURL().startsWith(`${site}/login`))
+      if (!page) throw new Error('Missing fixture page')
+      const width: number = await page.executeJavaScript(
+        'document.getElementById("user").getBoundingClientRect().width'
+      )
+      return width * page.getZoomFactor()
+    }, fixture.site)
+    expect(await menu.evaluate(() => innerWidth)).toBe(
+      Math.round(Math.min(380, Math.max(260, fieldWidth)))
+    )
+    await choose(menu, accounts(menu).filter({ hasText: 'account2@example.test' }))
     await expect
       .poll(() =>
         pageScript(
@@ -238,23 +247,26 @@ test.describe('saved password autofill', () => {
       .toEqual({ user: 'account2@example.test', pass: 'fixture-secret-1', submitted: null })
   })
 
-  test('supports keyboard selection and dismissal without unnecessary scrolling', async () => {
+  test('takes Arrow and Enter from the field without ever moving focus out of the page', async () => {
     await seed(15)
     await clickField()
     const menu = await picker()
+    await expect(accounts(menu)).toHaveCount(15)
     await loginKey('Down')
-    await expect.poll(pickerFocused).toBe(true)
-    await expect(menu.getByRole('menuitem')).toHaveCount(15)
-    await pickerKey('End')
-    await expect(menu.getByRole('menuitem').last()).toBeFocused()
-    await pickerKey('Enter')
+    await expect(accounts(menu).first()).toHaveAttribute('aria-selected', 'true')
+    await loginKey('Up')
+    await expect(accounts(menu).last()).toHaveAttribute('aria-selected', 'true')
+    expect(await pickerFocused()).toBe(false)
+    await loginKey('Enter')
     await expect
       .poll(() => pageScript('document.getElementById("user").value'))
       .toBe('account9@example.test')
     await expect.poll(pickerOpen).toBe(false)
+    // The Enter that filled never reached the form.
+    expect(await pageScript('document.body.dataset.submitted ?? null')).toBeNull()
     await clickField()
     await picker()
-    await pickerKey('Escape')
+    await loginKey('Escape')
     await expect.poll(pickerOpen).toBe(false)
   })
 
@@ -264,7 +276,7 @@ test.describe('saved password autofill', () => {
       await seed(count, prefix)
       await clickField()
       const menu = await picker()
-      await menu.getByRole('menuitem').first().hover()
+      await accounts(menu).first().hover()
       const tooltip = menu.locator('body > [data-native-surface-overlay][aria-hidden="true"]')
       await expect(tooltip).toBeVisible()
       await expect(tooltip).toHaveText(`${prefix}1@example.test`)
@@ -286,16 +298,15 @@ test.describe('saved password autofill', () => {
           .find((window) => window.webContents.getURL().includes(pickerUrl))
           ?.setContentSize(800, 600)
       }, PICKER_PAGE)
-      await menu
-        .getByRole('menuitem')
+      await accounts(menu)
         .first()
-        .hover({ position: { x: 100, y: 14 } })
+        .hover({ position: { x: 100, y: 12 } })
       await expect
         .poll(() =>
           tooltip.evaluate((element) => {
             const rect = element.getBoundingClientRect()
             return (
-              rect.left >= 100 &&
+              rect.left >= 0 &&
               rect.top >= 0 &&
               rect.right <= innerWidth &&
               rect.bottom <= innerHeight
@@ -319,12 +330,12 @@ test.describe('saved password autofill', () => {
     expect(await pageScript('document.getElementById("pass").value')).toBe('')
   })
 
-  test('returns keyboard focus to the login after dismissal and selection', async () => {
+  test('keeps keyboard focus on the login through dismissal and selection', async () => {
     await clickField()
     await picker()
     await loginKey('Down')
-    await expect.poll(pickerFocused).toBe(true)
-    await pickerKey('Escape')
+    await loginKey('Escape')
+    await expect.poll(pickerOpen).toBe(false)
     await expect
       .poll(() =>
         app.evaluate(({ BrowserWindow, webContents }) => ({
@@ -341,7 +352,7 @@ test.describe('saved password autofill', () => {
     })
     await expect.poll(() => pageScript('document.activeElement.id')).toBe('pass')
     const menu = await picker()
-    await choose(menu, menu.getByRole('menuitem').first())
+    await choose(menu, accounts(menu).first())
     await expect
       .poll(() => app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL()))
       .toBe(`${fixture.site}/login`)
@@ -381,9 +392,9 @@ test.describe('saved password autofill', () => {
     }, SCOPE)
     await host.getByRole('button', { name: 'Outside the browser' }).click()
     const menu = await picker()
-    await expect(menu.getByRole('menuitem')).toHaveCount(1)
+    await expect(accounts(menu)).toHaveCount(1)
     await expect.poll(pickerFocused).toBe(true)
-    await choose(menu, menu.getByRole('menuitem'))
+    await choose(menu, accounts(menu).first())
     await expect
       .poll(() => pageScript('document.getElementById("pass").value'))
       .toBe('fixture-secret-0')
@@ -396,10 +407,12 @@ test.describe('saved password autofill', () => {
     await clickField()
     const menu = await picker()
     // A failed fill keeps the picker open to show why.
-    await menu.getByRole('menuitem').first().click()
+    await accounts(menu).first().click()
     await expect(menu.getByRole('alert')).toHaveText(
-      'Could not fill this form. Select the field again.'
+      'Could not fill this form. Try another account.'
     )
+    // One rejected account leaves the others available.
+    await expect(accounts(menu).nth(1)).toBeEnabled()
     expect(await pageScript('document.getElementById("pass").value')).toBe('')
   })
 
@@ -429,7 +442,7 @@ test.describe('saved password autofill', () => {
       page.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, ...point })
     }, fixture.site)
     const menu = await picker()
-    await choose(menu, menu.getByRole('menuitem').first())
+    await choose(menu, accounts(menu).first())
     await expect
       .poll(() =>
         pageScript('document.getElementById("shadow").shadowRoot.getElementById("pass").value')
@@ -437,4 +450,163 @@ test.describe('saved password autofill', () => {
       .toBe('fixture-secret-0')
     expect(await pageScript('document.body.dataset.input')).toBe('yes')
   })
+
+  /** Types into a login field with the page's own trusted input, as a person would. */
+  async function typeInto(id: string, text: string) {
+    await clickField(id)
+    await expect.poll(() => pageScript('document.activeElement.id')).toBe(id)
+    await app.evaluate(
+      ({ webContents }, { site, text }) => {
+        const page = webContents
+          .getAllWebContents()
+          .find((contents) => contents.getURL().startsWith(`${site}/login`))
+        if (!page) throw new Error('Missing fixture page')
+        page.insertText(text)
+      },
+      { site: fixture.site, text }
+    )
+  }
+
+  test('offers to save a login a fetch sign-in submitted, then fills it next time', async () => {
+    await navigate(`${fixture.site}/login?fetch=1`)
+    await typeInto('user', 'new.person@example.test')
+    await typeInto('pass', 'typed-secret')
+    await clickField('go')
+    // The account list closes with the form; the save prompt follows once the page settles.
+    await expect.poll(pickerOpen).toBe(false)
+
+    const prompt = await picker()
+    await expect(prompt.getByRole('dialog', { name: 'Save password?' })).toContainText(
+      new URL(fixture.site).host
+    )
+    await expect(prompt.getByRole('dialog')).toContainText('new.person@example.test')
+    await choose(prompt, prompt.getByRole('button', { name: 'Save', exact: true }))
+
+    await navigate(`${fixture.site}/login`)
+    await clickField()
+    const menu = await picker()
+    await choose(menu, accounts(menu).filter({ hasText: 'new.person@example.test' }))
+    await expect
+      .poll(() => pageScript('document.getElementById("pass").value'))
+      .toBe('typed-secret')
+  })
+
+  test('lets the agent sign in only after the user allows it, without returning the login', async () => {
+    const snapshot = (await authorizer.execute(host, SCOPE, 'browser_snapshot', {})) as {
+      outline?: string
+    }
+    const ref = /"Email"[^\n]*?\[ref=(\d+)\]/.exec(String(snapshot.outline))?.[1]
+    expect(ref, 'snapshot lists the Email field').toBeTruthy()
+    const signIn = authorizer.execute(host, SCOPE, 'browser_fill_saved_login', {
+      elementId: Number(ref),
+    })
+
+    const prompt = await picker()
+    await expect(
+      prompt.getByRole('dialog', { name: `Let Sim sign in to ${new URL(fixture.site).host}?` })
+    ).toContainText('account1@example.test')
+    // A press in the prompt's first moments is taken as aimed at the page beneath it.
+    await prompt.waitForTimeout(1_000)
+    await choose(prompt, prompt.getByRole('button', { name: 'Allow' }))
+    const result = await signIn
+    expect(result).toMatchObject({ status: 'filled' })
+    expect(JSON.stringify(result)).not.toContain('fixture-secret')
+    expect(JSON.stringify(result)).not.toContain('account1@example.test')
+    await expect
+      .poll(() =>
+        pageScript(
+          '({user:document.getElementById("user").value,pass:document.getElementById("pass").value,submitted:document.body.dataset.submitted ?? null})'
+        )
+      )
+      .toEqual({ user: 'account1@example.test', pass: 'fixture-secret-0', submitted: null })
+
+    // Allowed once, the same login fills again without asking.
+    await pageScript('document.getElementById("pass").value = ""')
+    await expect(
+      authorizer.execute(host, SCOPE, 'browser_fill_saved_login', { elementId: Number(ref) })
+    ).resolves.toMatchObject({ status: 'filled' })
+    expect(pickerOpen()).toBe(false)
+  })
+
+  /** Saves the picker or prompt as an artifact for visual review; nothing is compared. */
+  async function capture(page: Page, name: string) {
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise(requestAnimationFrame)
+    })
+    await surface(page).screenshot({ path: test.info().outputPath(`visual-${name}.png`) })
+  }
+
+  /** Shows a picker configuration the e2e fixture cannot reach, such as an https same-site login. */
+  async function showConfiguration(configuration: unknown) {
+    await app.evaluate(
+      ({ BrowserWindow }, { configuration, pickerUrl }) => {
+        BrowserWindow.getAllWindows()
+          .find((window) => window.webContents.getURL().includes(pickerUrl))
+          ?.webContents.send('credential-picker:configuration-changed', configuration)
+      },
+      { configuration, pickerUrl: PICKER_PAGE }
+    )
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`captures the account list and prompts in ${theme} mode for review`, async () => {
+      await host.evaluate((theme) => {
+        document.documentElement.className = theme
+      }, theme)
+
+      await clickField()
+      const list = await picker()
+      await loginKey('Down')
+      await capture(list, `fill-${theme}`)
+      await showConfiguration({
+        kind: 'fill',
+        origin: 'https://www.example.com',
+        domain: 'example.com',
+        canManage: true,
+        accounts: [
+          { id: 'account-0', username: 'ada@example.com' },
+          { id: 'account-1', username: 'grace@example.com' },
+          { id: 'account-2', username: 'ada@example.com', site: 'accounts.example.com' },
+        ],
+      })
+      await expect(accounts(list)).toHaveCount(3)
+      await capture(list, `fill-same-site-${theme}`)
+      await loginKey('Escape')
+      await expect.poll(pickerOpen).toBe(false)
+
+      await navigate(`${fixture.site}/login?fetch=1`)
+      await typeInto('user', 'new.person@example.test')
+      await typeInto('pass', 'typed-secret')
+      await clickField('go')
+      await expect.poll(pickerOpen).toBe(false)
+      const save = await picker()
+      await expect(save.getByRole('dialog', { name: 'Save password?' })).toBeVisible()
+      await capture(save, `save-${theme}`)
+      await showConfiguration({
+        kind: 'save',
+        origin: fixture.site,
+        username: 'new.person@example.test',
+        update: true,
+      })
+      await expect(save.getByRole('dialog', { name: 'Update password?' })).toBeVisible()
+      await capture(save, `update-${theme}`)
+      await choose(save, save.getByRole('button', { name: 'Close' }))
+
+      await navigate(`${fixture.site}/login`)
+      const snapshot = (await authorizer.execute(host, SCOPE, 'browser_snapshot', {})) as {
+        outline?: string
+      }
+      const ref = /"Email"[^\n]*?\[ref=(\d+)\]/.exec(String(snapshot.outline))?.[1]
+      const signIn = authorizer.execute(host, SCOPE, 'browser_fill_saved_login', {
+        elementId: Number(ref),
+      })
+      const consent = await picker()
+      await expect(consent.getByRole('dialog')).toContainText('Let Sim sign in to')
+      await capture(consent, `agent-consent-${theme}`)
+      await consent.waitForTimeout(1_000)
+      await choose(consent, consent.getByRole('button', { name: 'Not now' }))
+      await expect(signIn).resolves.toMatchObject({ status: 'not_allowed' })
+    })
+  }
 })

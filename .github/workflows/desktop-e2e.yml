@@ -176,6 +176,15 @@ jobs:
           path: apps/desktop/test-results
           retention-days: 7
 
+      - name: Upload visual review captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-visual-review-${{ matrix.shard }}
+          path: apps/desktop/test-results/**/visual-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload smoke coverage and timings
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

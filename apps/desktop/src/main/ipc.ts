@@ -82,13 +82,17 @@ import {
   withBrowserScope,
 } from '@/main/browser-agent/session'
 import {
+  allowSaving,
   copyCredential,
   credentialsAvailable,
   fillCoordinator,
   forgetAllCredentials,
   forgetCredential,
+  listAgentSignIns,
   listCredentials,
+  listNeverSaved,
   revealCredential,
+  revokeAgentSignIn,
 } from '@/main/browser-credentials'
 import {
   bringSignInBack,
@@ -117,6 +121,11 @@ import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
 import type { TerminalRegistry } from '@/main/terminal/registry'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
+import {
+  MAX_CREDENTIAL_ORIGIN_LENGTH,
+  MAX_LOGIN_NAME_LENGTH,
+  MAX_SECRET_VALUE_LENGTH,
+} from '@/shared/browser-credentials'
 import { type DesktopFeatures, desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('DesktopIpc')
@@ -1820,15 +1829,27 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       passSender: true,
       handler: (sender, report) => {
         if (!isRecordLike(report)) return
-        const { origin, hasLoginForm, hasPasswordField, targetId, bounds } = report as {
+        const {
+          origin,
+          hasLoginForm,
+          hasPasswordField,
+          targetId,
+          bounds,
+          usernamePrefix,
+          focusedInLogin,
+        } = report as {
           origin?: unknown
           hasLoginForm?: unknown
           hasPasswordField?: unknown
           targetId?: unknown
           bounds?: unknown
+          usernamePrefix?: unknown
+          focusedInLogin?: unknown
         }
         if (
           typeof origin !== 'string' ||
+          (usernamePrefix !== undefined &&
+            (typeof usernamePrefix !== 'string' || usernamePrefix.length > 256)) ||
           typeof hasLoginForm !== 'boolean' ||
           typeof hasPasswordField !== 'boolean' ||
           (targetId !== null && (typeof targetId !== 'string' || !ID_PATTERN.test(targetId))) ||
@@ -1858,7 +1879,34 @@ export function registerIpcHandlers(deps: IpcDeps): void {
                 height: Number(bounds.height),
               }
             : null,
+          ...(usernamePrefix ? { usernamePrefix } : {}),
+          ...(focusedInLogin === true ? { focusedInLogin: true } : {}),
         })
+      },
+    },
+    // A login the user typed and submitted, from the isolated browser preload.
+    // The password stays in main until the user answers the save prompt; the
+    // origin is a claim the coordinator checks against the live page.
+    'browser-credentials:login-submitted': {
+      kind: 'send',
+      gate: 'browser-page',
+      deviationReason:
+        'only the isolated browser preload sees what the user typed into a login; app renderers have no page to report on',
+      requires: 'browser',
+      passSender: true,
+      handler: (sender, capture) => {
+        if (!isRecordLike(capture)) return
+        const { origin, username, password } = capture
+        if (
+          typeof origin !== 'string' ||
+          origin.length > MAX_CREDENTIAL_ORIGIN_LENGTH ||
+          typeof username !== 'string' ||
+          username.length > MAX_LOGIN_NAME_LENGTH ||
+          typeof password !== 'string' ||
+          password.length > MAX_SECRET_VALUE_LENGTH
+        )
+          return
+        fillCoordinator()?.noteLoginSubmitted(sender as WebContents, { origin, username, password })
       },
     },
     // The browser preload's word on whether the page kept the user's find or ask-about-page key.
@@ -1909,7 +1957,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       needsUserActivation: true,
       passSender: true,
       handler: (sender, action) => {
-        if (action !== 'open' && action !== 'focus' && action !== 'dismiss') return
+        if (
+          action !== 'open' &&
+          action !== 'dismiss' &&
+          action !== 'next' &&
+          action !== 'previous' &&
+          action !== 'accept'
+        )
+          return
         void fillCoordinator()
           ?.requestPicker(sender as WebContents, action)
           .catch((error) => {
@@ -1934,6 +1989,48 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requiresAccountData: true,
       denied: [],
       handler: () => listCredentials(),
+    },
+    'browser-credentials:never-saved': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      deviationReason:
+        'password management remains available while the browser surface is disabled',
+      requiresAccountData: true,
+      denied: [],
+      handler: () => listNeverSaved(),
+    },
+    'browser-credentials:allow-saving': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      deviationReason:
+        'password management remains available while the browser surface is disabled',
+      requiresAccountData: true,
+      needsUserActivation: true,
+      denied: [],
+      handler: (origin) => (typeof origin === 'string' ? allowSaving(origin) : listNeverSaved()),
+    },
+    'browser-credentials:agent-sign-ins': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      deviationReason:
+        'password management remains available while the browser surface is disabled',
+      requiresAccountData: true,
+      denied: [],
+      handler: () => listAgentSignIns(),
+    },
+    // Only ever narrows what the agent may do; granting happens in the shell's own prompt.
+    'browser-credentials:revoke-agent-sign-in': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      deviationReason:
+        'users must be able to revoke agent sign-in while the browser surface is disabled',
+      requiresAccountData: true,
+      needsUserActivation: true,
+      denied: [],
+      handler: (origin, credentialId) =>
+        typeof origin === 'string' && typeof credentialId === 'string'
+          ? revokeAgentSignIn({ origin, credentialId })
+          : listAgentSignIns(),
     },
     'browser-credentials:list-fill-options': {
       kind: 'invoke',

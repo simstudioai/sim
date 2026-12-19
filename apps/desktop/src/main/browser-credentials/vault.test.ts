@@ -287,3 +287,104 @@ describe('CredentialVault', () => {
     await expect(readFile(vaultPath, 'utf8')).resolves.toBe(original)
   })
 })
+
+describe('saving typed logins', () => {
+  it('adds a new login, then replaces only its password', async () => {
+    const vault = new CredentialVault(vaultPath, encryption())
+    expect(await vault.loginSaveState('https://example.com', 'ada', 'first')).toBe('new')
+    expect(await vault.saveLogin('https://example.com/login', ' ada ', 'first')).toBe(true)
+    expect(await vault.loginSaveState('https://example.com', 'ada', 'first')).toBe('saved')
+    expect(await vault.loginSaveState('https://example.com', 'ada', 'second')).toBe('update')
+
+    const [saved] = await vault.list()
+    expect(await vault.saveLogin('https://example.com', 'ada', 'second')).toBe(true)
+    const reopened = new CredentialVault(vaultPath, encryption())
+    expect(await reopened.list()).toEqual([expect.objectContaining({ id: saved.id })])
+    expect(await reopened.readForFill(saved.id, 'https://example.com')).toEqual({
+      username: 'ada',
+      password: 'second',
+    })
+  })
+
+  it('never overwrites a vault it cannot read', async () => {
+    const vault = new CredentialVault(vaultPath, encryption())
+    await vault.importCredentials(CANDIDATES, 'keep-existing')
+    const original = await readFile(vaultPath, 'utf8')
+    const provider = encryption()
+    provider.decryptString.mockImplementation(() => {
+      throw new Error('wrong key')
+    })
+
+    const broken = new CredentialVault(vaultPath, provider)
+    expect(await broken.saveLogin('https://example.com', 'grace', 'secret')).toBe(false)
+    await expect(readFile(vaultPath, 'utf8')).resolves.toBe(original)
+  })
+})
+
+function candidate(origin: string, username: string, secret: string) {
+  return { origin, username, password: secret }
+}
+
+describe('same-site logins', () => {
+  it('lists another subdomain apart and fills it only when asked for same-site', async () => {
+    const vault = new CredentialVault(vaultPath, encryption())
+    await vault.importCredentials(
+      [
+        candidate('https://accounts.example.com', 'ada', 'hunter2'),
+        candidate('https://alice.github.io', 'alice', 'tenant'),
+      ],
+      'keep-existing'
+    )
+
+    const matches = await vault.matchesFor('https://example.com')
+    expect(matches.exact).toEqual([])
+    const [sameSite] = matches.sameSite
+    expect(sameSite).toMatchObject({ origin: 'https://accounts.example.com', username: 'ada' })
+    expect(await vault.matchesFor('https://bob.github.io')).toEqual({ exact: [], sameSite: [] })
+
+    expect(await vault.readForFill(sameSite.id, 'https://example.com')).toBeNull()
+    expect(await vault.readForFill(sameSite.id, 'http://example.com', true)).toBeNull()
+    expect(await vault.readForFill(sameSite.id, 'https://example.com', true)).toEqual({
+      username: 'ada',
+      password: 'hunter2',
+    })
+  })
+})
+
+describe('per-site choices', () => {
+  it('keeps never-save sites and agent sign-ins sealed, and drops both on clear', async () => {
+    const provider = encryption()
+    const vault = new CredentialVault(vaultPath, provider)
+    await vault.importCredentials(CANDIDATES, 'keep-existing')
+    const ada = (await vault.list()).find((entry) => entry.username === 'ada')
+    if (!ada) throw new Error('Missing credential')
+
+    expect(await vault.setNeverSave('https://never.test/login', true)).toBe(true)
+    expect(await vault.setAgentSignIn({ origin: ada.origin, credentialId: ada.id }, true)).toBe(
+      true
+    )
+    const sealed = await readFile(vaultPath.replace(/\.json$/, '-sites.json'), 'utf8')
+    expect(sealed).not.toContain('never.test')
+
+    const reopened = new CredentialVault(vaultPath, provider)
+    expect(await reopened.isNeverSave('https://never.test')).toBe(true)
+    expect(await reopened.listAgentSignIns()).toEqual([
+      { origin: 'https://example.com', credentialId: ada.id, username: 'ada' },
+    ])
+
+    await reopened.clear()
+    expect(await reopened.listNeverSave()).toEqual([])
+    expect(await reopened.listAgentSignIns()).toEqual([])
+  })
+
+  it('drops an agent sign-in whose login was deleted or belongs to another site', async () => {
+    const vault = new CredentialVault(vaultPath, encryption())
+    await vault.importCredentials(CANDIDATES, 'keep-existing')
+    const [first, second] = await vault.list()
+    await vault.setAgentSignIn({ origin: first.origin, credentialId: first.id }, true)
+    await vault.setAgentSignIn({ origin: first.origin, credentialId: second.id }, true)
+    await vault.delete(first.id)
+
+    expect(await vault.listAgentSignIns()).toEqual([])
+  })
+})
