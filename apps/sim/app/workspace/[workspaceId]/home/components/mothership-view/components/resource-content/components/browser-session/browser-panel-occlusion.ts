@@ -406,7 +406,7 @@ export function useBrowserPanelOcclusion(
   const reconcileChainRef = useRef<Promise<boolean>>(Promise.resolve(true))
   const mountedRef = useRef(true)
   const getHostRectRef = useRef(getHostRect)
-  const frameObjectUrlsRef = useRef(new Set<string>())
+  const frameObjectUrlsRef = useRef<string[]>([])
   activeTabIdRef.current = activeTabId
   panelVisibleRef.current = panelVisible
   getHostRectRef.current = getHostRect
@@ -416,7 +416,7 @@ export function useBrowserPanelOcclusion(
     const { dataUrl, png, ...frame } = snapshot
     if (png) {
       const src = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
-      frameObjectUrlsRef.current.add(src)
+      frameObjectUrlsRef.current.push(src)
       return { ...frame, src }
     }
     return dataUrl ? { ...frame, src: dataUrl } : null
@@ -424,10 +424,9 @@ export function useBrowserPanelOcclusion(
 
   const releaseFrameUrls = useCallback((keep?: string) => {
     for (const url of frameObjectUrlsRef.current) {
-      if (url === keep) continue
-      URL.revokeObjectURL(url)
-      frameObjectUrlsRef.current.delete(url)
+      if (url !== keep) URL.revokeObjectURL(url)
     }
+    frameObjectUrlsRef.current = keep && frameObjectUrlsRef.current.includes(keep) ? [keep] : []
   }, [])
 
   const updateSnapshotRender = useCallback(

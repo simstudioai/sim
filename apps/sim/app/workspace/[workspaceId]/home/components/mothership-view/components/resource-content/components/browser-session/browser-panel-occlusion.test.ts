@@ -43,6 +43,11 @@ const SNAPSHOT = {
 
 type OcclusionResult = ReturnType<typeof useBrowserPanelOcclusion>
 
+/** A data-URL capture as the hook paints it. */
+function paintedFrame(snapshot: typeof SNAPSHOT) {
+  return { ...omit(snapshot, ['dataUrl']), src: snapshot.dataUrl }
+}
+
 interface HookHarness {
   result: () => OcclusionResult
   setPanelVisible: (visible: boolean) => void
@@ -430,13 +435,13 @@ describe('useBrowserPanelOcclusion modal lifecycle', () => {
     await flushOcclusionLifecycle()
     expect(finishCapture).toBeTypeOf('function')
     expect(nativeVisible).toBe(false)
-    expect(hook.result().snapshot).toEqual(SNAPSHOT)
+    expect(hook.result().snapshot).toEqual(paintedFrame(SNAPSHOT))
 
     const resized = { ...SNAPSHOT, viewportBounds: { ...SNAPSHOT.viewportBounds, width: 600 } }
     finishCapture?.(resized)
     await flushOcclusionLifecycle()
     expect(nativeVisible).toBe(false)
-    expect(hook.result().snapshot).toEqual(resized)
+    expect(hook.result().snapshot).toEqual(paintedFrame(resized))
 
     bounds = new DOMRect(500, 64, 400, 700)
     await flushOcclusionLifecycle()
