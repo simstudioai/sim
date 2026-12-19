@@ -287,6 +287,7 @@ const api: SimDesktopApi = {
   },
   browserAgent: {
     supportsAtomicPanelOcclusion: true,
+    optionalPanelActions: ['stop', 'set-audio-muted', 'ask-about-page'] as const,
     executeTool: (
       toolCallId: string,
       tool: BrowserToolName,

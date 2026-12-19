@@ -274,6 +274,12 @@ export interface SimDesktopBrowserAgentApi {
   /** New shells can atomically force-hide a native page before renderer effects paint. */
   readonly supportsAtomicPanelOcclusion?: true
   /**
+   * Panel actions newer than the original set that this shell handles. Older
+   * shells ignore an unknown action, so the renderer only offers a control
+   * that needs one when the shell lists it here.
+   */
+  readonly optionalPanelActions?: readonly BrowserPanelAction['action'][]
+  /**
    * Confirms that this renderer can present and answer legacy site-origin prompts.
    * Only installed shells with the retired per-task navigation gate expose this.
    */
@@ -434,6 +440,7 @@ export type BrowserToolbarCommand = 'browser-settings' | 'import' | 'passwords'
 
 /** Selected text and live page identity handed from the native browser to Sim. */
 export interface BrowserAddToChatPayload {
+  /** Selected page text; empty when the user attached the whole page (Ask About This Page). */
   text: string
   tabId: string
   /** Current public web address. Omitted for non-http(s) pages. */

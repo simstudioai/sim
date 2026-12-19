@@ -36,7 +36,7 @@ describe('SearchSuggestionService', () => {
       async (_url: string, _init: RequestInit): Promise<Response> =>
         Response.json(['sim studio', ['sim studio ai', 'sim studio workflow']])
     )
-    const service = new SearchSuggestionService(fetcher, () => 1_000)
+    const service = new SearchSuggestionService(fetcher)
 
     await expect(service.suggest(' sim studio ')).resolves.toEqual([
       'sim studio ai',

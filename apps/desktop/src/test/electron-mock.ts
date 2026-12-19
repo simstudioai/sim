@@ -222,6 +222,10 @@ function createWebContentsMock() {
     setIgnoreMenuShortcuts: vi.fn(),
     getZoomFactor: vi.fn(() => 1),
     setZoomFactor: vi.fn(),
+    setVisualZoomLevelLimits: vi.fn(() => Promise.resolve()),
+    isCurrentlyAudible: vi.fn(() => false),
+    isAudioMuted: vi.fn(() => false),
+    setAudioMuted: vi.fn(),
     forcefullyCrashRenderer: vi.fn(),
     copy: vi.fn(),
     paste: vi.fn(),
@@ -236,6 +240,7 @@ function createWebContentsMock() {
       return Promise.resolve(image)
     }),
     executeJavaScript: vi.fn(() => Promise.resolve(undefined)),
+    executeJavaScriptInIsolatedWorld: vi.fn(() => Promise.resolve('')),
     setWindowOpenHandler: vi.fn(),
     navigationHistory: {
       canGoBack: vi.fn(() => false),
