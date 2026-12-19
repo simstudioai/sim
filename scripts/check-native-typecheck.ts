@@ -16,6 +16,9 @@
  * root-only assertion, and slow in exactly the same silent way. So each workspace is resolved the
  * way its own script would.
  *
+ * That `tsc` must also be the TypeScript minor `bun check` embeds (`process.versions.typescript`):
+ * otherwise editors and those callers report errors `bun run type-check` does not, or the reverse.
+ *
  * @see https://github.com/microsoft/typescript-go/issues/4567
  */
 import { spawnSync } from 'node:child_process'
@@ -63,6 +66,10 @@ const workspaceDirs = [
 ].sort()
 
 const failures: string[] = []
+const bunTypeScriptMinor = (process.versions.typescript ?? 'unknown')
+  .split('.')
+  .slice(0, 2)
+  .join('.')
 
 for (const workspace of workspaceDirs) {
   const tsc = resolveTsc(path.join(ROOT, workspace))
@@ -72,7 +79,7 @@ for (const workspace of workspaceDirs) {
   }
   const result = spawnSync(tsc, ['--version'], { encoding: 'utf8' })
   const reported = result.stdout?.trim() ?? ''
-  if (!/^Version 7\./.test(reported)) {
+  if (!reported.startsWith(`Version ${bunTypeScriptMinor}.`)) {
     const detail = reported || result.stderr?.trim() || `exit ${result.status}`
     failures.push(`${workspace}: ${path.relative(ROOT, tsc)} reports "${detail}"`)
   }
@@ -80,15 +87,15 @@ for (const workspace of workspaceDirs) {
 
 if (failures.length > 0) {
   console.error(
-    `Native type-check audit failed — expected TypeScript 7.x everywhere:\n\n${failures
+    `Native type-check audit failed — expected TypeScript ${bunTypeScriptMinor}.x, as bun check embeds, everywhere:\n\n${failures
       .map((failure) => `  ${failure}`)
       .join('\n')}\n\n` +
-      '  Check that `@typescript/native` is still in the root devDependencies, and that no newly\n' +
-      '  added package sorts ahead of it while declaring a `tsc` bin.'
+      '  Check that `@typescript/native` is still in the root devDependencies at that version, and\n' +
+      '  that no newly added package sorts ahead of it while declaring a `tsc` bin.'
   )
   process.exit(1)
 }
 
 console.log(
-  `Native type-check audit passed (bare \`tsc\` is TypeScript 7.x in ${workspaceDirs.length} workspaces).`
+  `Native type-check audit passed (bare \`tsc\` is TypeScript ${bunTypeScriptMinor}.x, as bun check embeds, in ${workspaceDirs.length} workspaces).`
 )

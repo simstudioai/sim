@@ -203,7 +203,7 @@
     "@babel/parser": "7.29.9",
     "@octokit/rest": "^22.0.1",
     "@sim/utils": "workspace:*",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@typescript/typescript6": "^6.0.2",
     "ajv": "8.20.0",
     "commander": "^15.1.0",

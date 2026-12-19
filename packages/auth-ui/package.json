@@ -27,7 +27,6 @@
   "devDependencies": {
     "@sim/tsconfig": "workspace:*",
     "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "typescript": "^7.0.2"
+    "@types/react-dom": "^19"
   }
 }

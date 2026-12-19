@@ -55,7 +55,7 @@ SIM_DESKTOP_ORIGIN=http://localhost:3000 bun run dev   # against local sim
 
 - `bun run test` — vitest unit suite (electron is mocked; runs anywhere).
 - `bun run test:e2e` — Playwright `_electron` smoke suite against a fixture origin (macOS, real Electron window).
-- `bun run type-check` / `lint:check` — standard workspace checks; CI picks these up automatically via `turbo run`.
+- `bun run type-check` — the workspace type-check; CI runs it through `turbo run`. Lint and format run from the repo root (`bun run lint`).
 - `SIM_DESKTOP_USER_DATA=<dir>` isolates settings/partition state (used by e2e).
 
 The main process and two preloads are bundled by esbuild into `dist/main.cjs`, `dist/preload.cjs`, and `dist/browser-preload.cjs`, including `electron-updater` and the `@sim/*` packages. The native `@lydell/node-pty` packages stay external so Electron can load their architecture-specific prebuilds from the packaged runtime `node_modules`; `npmRebuild` remains disabled because those Node-API prebuilds are already ABI-stable. There is no `package-lock.json`.

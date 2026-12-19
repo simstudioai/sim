@@ -44,9 +44,9 @@ RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
 COPY --from=pruner /app/out/full/ ./
 
 # Compiles for the build container's own platform, which buildx sets to the
-# target platform. Bun inlines NODE_ENV at build time.
+# target platform.
 RUN cd apps/sandbox-agent && \
-    NODE_ENV=production bun build --compile --minify src/main.ts --outfile /out/sim-sandbox-agent && \
+    bun build --compile --minify src/main.ts --outfile /out/sim-sandbox-agent && \
     /out/sim-sandbox-agent install /out/verified-copy && \
     rm /out/verified-copy
 
