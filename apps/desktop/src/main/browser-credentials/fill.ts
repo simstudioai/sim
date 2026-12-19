@@ -925,7 +925,13 @@ export class FillCoordinator {
       if (this.agentDeclines.has(declineKey)) return { status: 'not_allowed', reason: 'declined' }
       const host = this.deps.promptHost?.(scopeId)
       if (!host) return { status: 'not_allowed', reason: 'cannot-ask' }
-      if (!candidates.length) return { status: 'no_saved_login' }
+      if (!candidates.length && !hint) return { status: 'no_saved_login' }
+      // A username with no saved login is refused exactly as the user's refusal is, and held as
+      // one, so hints cannot probe which usernames are saved here.
+      if (!candidates.length) {
+        this.agentDeclines.set(declineKey, true)
+        return { status: 'not_allowed', reason: 'declined' }
+      }
       // One account per request, the one this tab last used: the agent names another with a hint.
       const answer = await this.askAgentConsent(
         contents,

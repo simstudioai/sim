@@ -842,13 +842,18 @@ describe('agent sign-in with a saved login', () => {
   it('uses only this exact site and the named account', async () => {
     const context = setup(fakeContents(), fakeVault(), undefined, panelHost)
     const contents = preloadAnswers(context)
+    // A name the user never saved answers as a refusal of a saved one would, so hints cannot probe.
     await expect(
       context.coordinator.signInForAgent(contents, SCOPE, { usernameHint: 'grace' })
-    ).resolves.toEqual({
-      status: 'no_saved_login',
-    })
+    ).resolves.toEqual({ status: 'not_allowed', reason: 'declined' })
+    expect(pickerOptions).not.toHaveBeenCalled()
     expect(context.vault.listForOrigin).toHaveBeenCalledWith(ORIGIN)
     expect(context.vault.readForFill).not.toHaveBeenCalled()
+    // Held like a refusal, so a second guess cannot tell it from one.
+    await expect(
+      context.coordinator.signInForAgent(contents, SCOPE, { usernameHint: 'ada' })
+    ).resolves.toEqual({ status: 'not_allowed', reason: 'declined' })
+    expect(pickerOptions).not.toHaveBeenCalled()
     await expect(context.coordinator.signInForAgent(contents, 'chat-b')).resolves.toEqual({
       status: 'stale',
     })

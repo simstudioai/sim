@@ -44,22 +44,16 @@ const {
   mockCreateUserToolSchema,
   mockDashboardAvailability,
   mockSecretNames,
-  mockComputerUseAvailable,
-  mockSavedLoginAvailable,
+  mockDesktopAvailability,
 } = vi.hoisted(() => ({
   mockDashboardAvailability: vi.fn(async () => false),
-  mockComputerUseAvailable: vi.fn(async () => false),
-  mockSavedLoginAvailable: vi.fn(async () => false),
+  mockDesktopAvailability: vi.fn(async () => ({ computerUse: false, savedLoginSignIn: false })),
   mockCreateUserToolSchema: vi.fn(() => ({ type: 'object', properties: {} })),
   mockSecretNames: vi.fn(async () => ({ names: [] as string[] })),
 }))
 
-vi.mock('@/lib/computer-use/application/availability', () => ({
-  isComputerUseAvailableFor: mockComputerUseAvailable,
-}))
-
-vi.mock('@/lib/browser-agent/application/saved-login-availability', () => ({
-  isSavedLoginSignInAvailableFor: mockSavedLoginAvailable,
+vi.mock('@/lib/desktop/application/availability', () => ({
+  desktopAvailabilityFor: mockDesktopAvailability,
 }))
 
 // The inventory reads nine application worlds; these suites exercise the request shape, not the reads.
@@ -882,7 +876,10 @@ describe('desktop request capabilities', () => {
   it.each([false, true])(
     'rechecks the server rollout for a forged computer capability (enabled=%s)',
     async (enabled) => {
-      mockComputerUseAvailable.mockResolvedValueOnce(enabled)
+      mockDesktopAvailability.mockResolvedValueOnce({
+        computerUse: enabled,
+        savedLoginSignIn: false,
+      })
       const payload = await buildCopilotRequestPayload({
         message: 'Use Notes',
         workspaceId: 'workspace',
@@ -900,7 +897,10 @@ describe('desktop request capabilities', () => {
   it.each([false, true])(
     'offers app commands only where computer use itself is allowed (allowed=%s)',
     async (allowed) => {
-      mockComputerUseAvailable.mockResolvedValueOnce(allowed)
+      mockDesktopAvailability.mockResolvedValueOnce({
+        computerUse: allowed,
+        savedLoginSignIn: false,
+      })
       const payload = await buildCopilotRequestPayload({
         message: 'Add my sprint reminders',
         workspaceId: 'workspace',
@@ -920,7 +920,10 @@ describe('desktop request capabilities', () => {
   it.each([false, true])(
     'offers agent sign-in only where the permission group allows it (allowed=%s)',
     async (allowed) => {
-      mockSavedLoginAvailable.mockResolvedValueOnce(allowed)
+      mockDesktopAvailability.mockResolvedValueOnce({
+        computerUse: false,
+        savedLoginSignIn: allowed,
+      })
       const payload = await buildCopilotRequestPayload({
         message: 'Sign me in to the dashboard',
         workspaceId: 'workspace',
