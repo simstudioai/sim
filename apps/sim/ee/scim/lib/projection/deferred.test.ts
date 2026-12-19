@@ -1,18 +1,13 @@
-import { scimConnection } from '@sim/db/schema'
-import { queueTableRows, resetDbChainMock } from '@sim/testing'
+import { resetDbChainMock } from '@sim/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
   reconcileBatch: vi.fn(),
-  isEntitled: vi.fn(),
 }))
 
 vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
   PROJECTION_BATCH_SIZE: 25,
   reconcileUsersProjectionWithin: hoistedMocks.reconcileBatch,
-}))
-vi.mock('@/ee/scim/lib/entitlement', () => ({
-  isScimEntitledForOrganization: hoistedMocks.isEntitled,
 }))
 
 import type { OutboxEventContext } from '@/lib/core/outbox/service'
@@ -38,8 +33,6 @@ describe('the deferred projection worker', () => {
   beforeEach(() => {
     resetDbChainMock()
     vi.useFakeTimers()
-    queueTableRows(scimConnection, [{ status: 'active' }])
-    hoistedMocks.isEntitled.mockResolvedValue(true)
   })
 
   afterEach(() => {

@@ -1,6 +1,7 @@
 /** Directory provisioning, demotion and remapping, and rolled-back directory writes, stop only committed removals. */
 
 import { authMock } from '@sim/testing/mocks/auth.mock'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 const { inheritedEnv, worker } = await vi.hoisted(async () => {
@@ -34,6 +35,7 @@ const { inheritedEnv, worker } = await vi.hoisted(async () => {
 })
 
 vi.mock('@/lib/auth', () => authMock)
+vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isScimEnabled: true }))
 
 /** Every stream a Stop delivery was started for, recorded when delivery is requested. */
 const requestedDeliveries = vi.hoisted(() => [] as string[])

@@ -31,6 +31,7 @@ import {
   revokeWorkspaceAccessTx,
   stopRunsWithoutWorkspaceAccessTx,
 } from '@/lib/workspaces/access/workspace-access'
+import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
 import {
   type ProjectionGrant,
@@ -90,6 +91,27 @@ function addChanges(total: ProjectionChanges, changes: ProjectionChanges): void 
  * withdrawals still land, so nobody it removed keeps access; nothing new is granted.
  */
 export type ProjectionMode = 'full' | 'withdraw-only'
+
+/**
+ * What projection may do for a connection now: everything while it is active and its organization
+ * entitled, otherwise only withdraw, so a directory that can no longer grant still takes back
+ * what it removed.
+ */
+export async function projectionModeFor(
+  connectionId: string,
+  organizationId: string,
+  executor: DbOrTx = db
+): Promise<ProjectionMode> {
+  const [connection] = await executor
+    .select({ status: scimConnection.status })
+    .from(scimConnection)
+    .where(
+      and(eq(scimConnection.id, connectionId), eq(scimConnection.organizationId, organizationId))
+    )
+    .limit(1)
+  if (connection?.status !== 'active') return 'withdraw-only'
+  return (await isScimEntitledForOrganization(organizationId, executor)) ? 'full' : 'withdraw-only'
+}
 
 /** Users per transaction when projecting outside a request's own transaction; the organization lock is held for the batch. */
 export const PROJECTION_BATCH_SIZE = 25
@@ -610,6 +632,14 @@ async function projectUsersTx(
   let failed: string | null = null
   const bounded = params.maxHoldMs !== undefined
   await acquireOrganizationMutationLock(tx, params.organizationId)
+  /**
+   * Read again under the lock, which switching a connection off also takes, so a batch that
+   * commits after the switch grants nothing, however long ago its caller resolved the mode.
+   */
+  const mode =
+    params.mode === 'withdraw-only'
+      ? params.mode
+      : await projectionModeFor(params.connectionId, params.organizationId, tx)
   if (bounded) await capLockTimeout(tx, PERSON_LOCK_TIMEOUT_MS)
   const startedAt = Date.now()
   for (const scimUserId of params.scimUserIds) {
@@ -620,7 +650,7 @@ async function projectUsersTx(
       connectionId: params.connectionId,
       organizationId: params.organizationId,
       scimUserId,
-      mode: params.mode,
+      mode,
       permissionGroups: 'skip' as const,
     }
     let delta: ProjectionDelta
@@ -654,7 +684,7 @@ async function projectUsersTx(
       connectionId: params.connectionId,
       organizationId: params.organizationId,
       scimUserIds: projected,
-      withdrawOnly: params.mode === 'withdraw-only',
+      withdrawOnly: mode === 'withdraw-only',
       withdrawScimUserIds: projected.filter((scimUserId) => !kept.has(scimUserId)),
     })
     total.added.push(...policies.added)

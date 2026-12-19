@@ -30,11 +30,11 @@ vi.mock('@/ee/scim/lib/repository/groups', () => ({
   listScimGroupsForReconcile: hoistedMocks.listGroups,
 }))
 vi.mock('@/ee/scim/lib/projection/deferred', () => ({
-  projectionModeFor: hoistedMocks.mode,
   recoverDeadLetteredProjections: hoistedMocks.recoverDeadLetters,
 }))
 vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
   PROJECTION_BATCH_SIZE: 25,
+  projectionModeFor: hoistedMocks.mode,
   findUsersNeedingProjection: hoistedMocks.findDrifted,
   reconcileUsersProjectionInBatches: hoistedMocks.reconcileBatch,
 }))

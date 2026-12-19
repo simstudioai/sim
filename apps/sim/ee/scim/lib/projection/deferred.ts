@@ -16,12 +16,13 @@
  * Projection reads committed membership under the lock, so a batch run late, twice, or after a
  * later write to the same people still lands on what the directory says now. The batches run on
  * the main pool, as background work: they must never hold the directory pool's few connections
- * that admissions wait on. A connection switched off, or an organization whose entitlement lapsed,
- * is projected withdraw-only: everyone it removed still loses access; nobody gains any.
+ * that admissions wait on. Each batch reads, under the lock, whether the connection may still grant:
+ * one switched off, or an organization whose entitlement lapsed, is projected withdraw-only, so
+ * everyone it removed still loses access and nobody gains any.
  */
 
 import { db } from '@sim/db'
-import { outboxEvent, scimConnection } from '@sim/db/schema'
+import { outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
@@ -38,11 +39,9 @@ import {
   withOutboxHandlerTimeout,
 } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
 import {
   PROJECTION_BATCH_SIZE,
-  type ProjectionMode,
   reconcileUsersProjectionWithin,
 } from '@/ee/scim/lib/projection/reconcile-user'
 
@@ -101,26 +100,6 @@ const payloadSchema = z.object({
 type DeferredProjection = z.infer<typeof payloadSchema>
 type Progress = Pick<DeferredProjection, 'projected' | 'failedLosing' | 'failedGaining'>
 
-/**
- * What projection may do for a connection now: everything while it is active and its organization
- * entitled, otherwise only withdraw, so a directory that can no longer grant still takes back
- * what it removed.
- */
-export async function projectionModeFor(
-  connectionId: string,
-  organizationId: string
-): Promise<ProjectionMode> {
-  const [connection] = await db
-    .select({ status: scimConnection.status })
-    .from(scimConnection)
-    .where(
-      and(eq(scimConnection.id, connectionId), eq(scimConnection.organizationId, organizationId))
-    )
-    .limit(1)
-  if (connection?.status !== 'active') return 'withdraw-only'
-  return (await isScimEntitledForOrganization(organizationId)) ? 'full' : 'withdraw-only'
-}
-
 interface BatchOutcome {
   /** How many of the batch, from its start, were attempted; the rest keep their place. */
   tried: number
@@ -137,7 +116,7 @@ interface BatchOutcome {
  * so contention cannot run a pass into its hard timeout.
  */
 async function projectBatch(
-  params: { connectionId: string; organizationId: string; mode: ProjectionMode },
+  params: { connectionId: string; organizationId: string },
   scimUserIds: string[],
   stopAt: number
 ): Promise<BatchOutcome> {
@@ -202,7 +181,6 @@ async function runPass(
   }
 ): Promise<PassResult> {
   const { connectionId, organizationId, scimUserIds, losing } = payload
-  const mode = await projectionModeFor(connectionId, organizationId)
   const progress: Progress = {
     projected: payload.projected,
     failedLosing: [...payload.failedLosing],
@@ -224,11 +202,7 @@ async function runPass(
     const start = progress.projected
     const batch = scimUserIds.slice(start, start + PROJECTION_BATCH_SIZE)
     if (start > payload.projected) await sleep(BATCH_YIELD_MS)
-    const outcome = await projectBatch(
-      { connectionId, organizationId, mode },
-      batch,
-      options.stopAt
-    )
+    const outcome = await projectBatch({ connectionId, organizationId }, batch, options.stopAt)
     for (const scimUserId of outcome.failed) {
       if (start + batch.indexOf(scimUserId) < losing) {
         logger.error('A directory user removed from a mapped group still holds its access', {

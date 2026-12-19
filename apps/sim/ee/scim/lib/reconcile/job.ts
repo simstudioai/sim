@@ -1,21 +1,19 @@
 import { db } from '@sim/db'
-import { type ScimConnectionSettings, scimConnection } from '@sim/db/schema'
+import { type ScimConnectionSettings, scimConnection, scimGroup } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import {
   autoMapPermissionGroupByName,
   autoMapPermissionGroupByNameIsCurrent,
   settleMappedPermissionGroupsExplicit,
 } from '@/ee/scim/lib/projection/auto-map'
-import {
-  projectionModeFor,
-  recoverDeadLetteredProjections,
-} from '@/ee/scim/lib/projection/deferred'
+import { recoverDeadLetteredProjections } from '@/ee/scim/lib/projection/deferred'
 import {
   findUsersNeedingProjection,
   PROJECTION_BATCH_SIZE,
+  projectionModeFor,
   reconcileUsersProjectionInBatches,
 } from '@/ee/scim/lib/projection/reconcile-user'
 import { listScimGroupsForReconcile } from '@/ee/scim/lib/repository/groups'
@@ -99,7 +97,8 @@ async function holdsLease(connectionId: string, runId: string): Promise<boolean>
  * Matches existing groups before projecting users, so enabling matching does not require a
  * directory rename. Each page is checked unlocked first; the organization lock is taken only for
  * the groups whose mapping no longer follows its name, a batch per transaction, and each is
- * matched again under it.
+ * matched again under it by the name it holds then: a rename that commits in between has already
+ * matched the new name, and a group deleted meanwhile is skipped.
  */
 async function reconcileExistingGroupNames(
   connection: { id: string; organizationId: string },
@@ -148,7 +147,19 @@ async function reconcileExistingGroupNames(
           .limit(1)
         if (locked?.status !== 'active' || locked.token !== runId) return true
         if (!locked.settings.autoMapPermissionGroupsByName) return false
-        for (const group of chunk) {
+        const current = await tx
+          .select({ id: scimGroup.id, displayName: scimGroup.displayName })
+          .from(scimGroup)
+          .where(
+            and(
+              eq(scimGroup.connectionId, connection.id),
+              inArray(
+                scimGroup.id,
+                chunk.map((group) => group.id)
+              )
+            )
+          )
+        for (const group of current) {
           const mapped = await autoMapPermissionGroupByName(tx, {
             organizationId: connection.organizationId,
             scimGroupId: group.id,

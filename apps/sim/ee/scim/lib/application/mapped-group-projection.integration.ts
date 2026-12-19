@@ -60,6 +60,7 @@ import {
   permissions,
   project,
   scimConnection,
+  scimGroup,
   scimGroupMapping,
   scimGroupMember,
   scimProjectionGrant,
@@ -94,6 +95,7 @@ import {
 } from '@/ee/scim/lib/application/groups/manage-groups'
 import { provisionScimUser } from '@/ee/scim/lib/application/users/provision-user'
 import { patchScimUser, replaceScimUser } from '@/ee/scim/lib/application/users/update-user'
+import { autoMapPermissionGroupByName } from '@/ee/scim/lib/projection/auto-map'
 import { scimProjectionOutboxHandlers } from '@/ee/scim/lib/projection/deferred'
 import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
@@ -538,6 +540,64 @@ async function setConnectionStatus(directory: Directory, status: string) {
     .where(eq(scimConnection.id, directory.connectionId))
 }
 
+/**
+ * Switches the connection off in the same commit that grants this person the mapped workspace, so
+ * every batch after theirs starts with the connection already off.
+ */
+async function switchOffWithGrantTo(directory: Directory, userId: string) {
+  const name = `mapped_switch_off_${generateId().replaceAll('-', '_').toLowerCase()}`
+  await db.execute(
+    sql.raw(`CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        UPDATE scim_connection SET status = 'disabled' WHERE id = '${directory.connectionId}';
+        RETURN NEW;
+      END $$`)
+  )
+  await db.execute(
+    sql.raw(`CREATE TRIGGER ${name} AFTER INSERT ON permissions FOR EACH ROW
+      WHEN (NEW.user_id = '${userId}' AND NEW.entity_id = '${directory.workspaceId}')
+      EXECUTE FUNCTION ${name}()`)
+  )
+  cleanups.push(async () => {
+    await db.execute(sql.raw(`DROP TRIGGER ${name} ON permissions`))
+    await db.execute(sql.raw(`DROP FUNCTION ${name}()`))
+  })
+}
+
+/** Waits until some transaction is queued for the organization lock. */
+async function waitForOrganizationLockWaiter(organizationId: string) {
+  const key = `organization-mutation:${organizationId}`
+  await expect
+    .poll(
+      async () => {
+        const [row] = await db.execute<{ waiting: number }>(sql`
+          SELECT count(*)::int AS waiting FROM pg_locks l
+          WHERE l.locktype = 'advisory' AND NOT l.granted
+            AND l.classid::bigint::numeric * 4294967296 + l.objid::bigint::numeric = (
+              SELECT CASE WHEN h < 0 THEN h + 18446744073709551616 ELSE h END
+              FROM (SELECT hashtextextended(${key}, 0)::numeric AS h) hashed
+            )`)
+        return row?.waiting ?? 0
+      },
+      { timeout: 10_000, interval: 20 }
+    )
+    .toBeGreaterThan(0)
+}
+
+/** The permission groups a directory group maps to. */
+async function mappedPolicies(groupId: string): Promise<string[]> {
+  const rows = await db
+    .select({ permissionGroupId: scimGroupMapping.permissionGroupId })
+    .from(scimGroupMapping)
+    .where(
+      and(
+        eq(scimGroupMapping.groupId, groupId),
+        eq(scimGroupMapping.targetKind, 'permission_group')
+      )
+    )
+  return rows.map((row) => row.permissionGroupId ?? '').sort()
+}
+
 /** A group of `total` people, all already granted the mapped workspace. */
 async function seedProjectedGroup(directory: Directory, total: number) {
   const people = await seedDirectoryMembers(directory, total)
@@ -758,6 +818,24 @@ describe('a large group mapped to a workspace', () => {
     expect(await grantedUsers(directory)).toEqual([])
   }, 300_000)
 
+  it('grants nothing in the batches that run after the connection is switched off mid-pass', async () => {
+    const directory = await seedDirectory()
+    const people = await seedDirectoryMembers(directory, 4 * PROJECTION_BATCH_SIZE)
+    const firstDeferred = people[PROJECTION_BATCH_SIZE]
+    await switchOffWithGrantTo(directory, firstDeferred.userId)
+    inline.skipped = true
+
+    await pushGroup(directory, people)
+    await drainDeferredProjections(directory)
+
+    const granted = await grantedUsers(directory)
+    expect(granted).toEqual(
+      expect.arrayContaining(userIdsOf(people.slice(0, PROJECTION_BATCH_SIZE + 1)))
+    )
+    const later = new Set(userIdsOf(people.slice(2 * PROJECTION_BATCH_SIZE)))
+    expect(granted.filter((userId) => later.has(userId))).toEqual([])
+  }, 300_000)
+
   it('reports and finally withdraws a person whose removal keeps failing, after the connection is switched off', async () => {
     const directory = await seedDirectory()
     const people = await seedProjectedGroup(directory, 100)
@@ -972,6 +1050,57 @@ describe('the scheduled reconcile of a settled directory', () => {
     expect(await grantedUsers(directory)).toEqual(
       userIdsOf(people.filter((person) => person !== removed))
     )
+  }, 120_000)
+
+  it('matches a group by the name it holds once locked, not the one it read before a rename', async () => {
+    const directory = await seedDirectory()
+    await seedPolicy(directory, { name: 'Before rename', mode: 'explicit', workspaceIds: [] })
+    const after = await seedPolicy(directory, {
+      name: 'After rename',
+      mode: 'explicit',
+      workspaceIds: [],
+    })
+    /** Named for a policy it is not mapped to yet, so the pass has a match to make. */
+    await db
+      .update(scimGroup)
+      .set({ displayName: 'Before rename' })
+      .where(eq(scimGroup.id, directory.groupId))
+
+    /** A directory rename holds the organization lock while the pass reads the old name. */
+    let renameMayCommit!: () => void
+    const commitAllowed = new Promise<void>((resolve) => {
+      renameMayCommit = resolve
+    })
+    let lockHeld!: () => void
+    const holding = new Promise<void>((resolve) => {
+      lockHeld = resolve
+    })
+    const rename = db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, directory.organizationId)
+      lockHeld()
+      await commitAllowed
+      await tx
+        .update(scimGroup)
+        .set({ displayName: 'After rename' })
+        .where(eq(scimGroup.id, directory.groupId))
+      await autoMapPermissionGroupByName(tx, {
+        organizationId: directory.organizationId,
+        scimGroupId: directory.groupId,
+        displayName: 'After rename',
+      })
+    })
+    await holding
+    const pass = reconcileConnection({
+      id: directory.connectionId,
+      organizationId: directory.organizationId,
+      settings: { autoMapPermissionGroupsByName: true },
+    })
+    await waitForOrganizationLockWaiter(directory.organizationId)
+    renameMayCommit()
+    await rename
+    await pass
+
+    expect(await mappedPolicies(directory.groupId)).toEqual([after])
   }, 120_000)
 
   it('takes the organization lock only for people whose access drifted', async () => {
