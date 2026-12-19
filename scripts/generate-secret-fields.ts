@@ -97,9 +97,9 @@ export async function buildSecretFields(): Promise<{
   for (const blockType of Object.keys(registry).sort()) {
     const subBlocks = registry[blockType]?.subBlocks ?? []
     const secretIds = sorted(
-      subBlocks
-        .filter((subBlock) => subBlock.password === true)
-        .flatMap((subBlock) => [subBlock.id, subBlock.canonicalParamId ?? subBlock.id])
+      subBlocks.flatMap((subBlock) =>
+        subBlock.password === true ? [subBlock.id, subBlock.canonicalParamId ?? subBlock.id] : []
+      )
     )
     const toolInputIds = sorted(
       subBlocks.filter((subBlock) => subBlock.type === 'tool-input').map((subBlock) => subBlock.id)

@@ -403,12 +403,14 @@ export const ImageGeneratorV2Block: BlockConfig = {
       mediaModelOptions: true,
       restoreDefaultWhenCleared: true,
       options: (params) =>
-        imageModels
-          .filter((model) => !params || model.provider === provider)
-          .flatMap((model) => [
-            { label: model.label, id: model.id },
-            ...(model.aliases ?? []).map((id) => ({ id, label: model.label, hidden: true })),
-          ]),
+        imageModels.flatMap((model) =>
+          !params || model.provider === provider
+            ? [
+                { label: model.label, id: model.id },
+                ...(model.aliases ?? []).map((id) => ({ id, label: model.label, hidden: true })),
+              ]
+            : []
+        ),
       value: () => imageModelDefaults[provider],
       condition: { field: 'provider', value: provider },
       dependsOn: ['provider'],

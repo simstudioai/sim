@@ -341,12 +341,18 @@ function withDirectVideoCatalog(subBlocks: SubBlockConfig[]): SubBlockConfig[] {
             type: 'dropdown',
             searchable: true,
             condition: { field: 'provider', value: provider },
-            options: directVideoModels
-              .filter((model) => model.provider === provider)
-              .flatMap((model) => [
-                { id: model.id, label: model.label },
-                ...(model.aliases ?? []).map((id) => ({ id, label: model.label, hidden: true })),
-              ]),
+            options: directVideoModels.flatMap((model) =>
+              model.provider === provider
+                ? [
+                    { id: model.id, label: model.label },
+                    ...(model.aliases ?? []).map((id) => ({
+                      id,
+                      label: model.label,
+                      hidden: true,
+                    })),
+                  ]
+                : []
+            ),
             value: () => directVideoDefaults[provider],
             dependsOn: ['provider'],
             required: true,
