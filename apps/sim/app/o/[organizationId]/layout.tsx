@@ -66,7 +66,7 @@ export default async function OrganizationLayout({
   if (!context) {
     return <OrganizationAccessDenied />
   }
-  const peopleEnabledLookup = canBrowsePeople(organizationId, context.viewer.role)
+  const peopleEnabledLookup = canBrowsePeople(organizationId, session.user.id, context.viewer.role)
   const simLinksEnabledLookup = isSimLinksEnabled(organizationId)
   if (
     !context.mothershipAvailable &&

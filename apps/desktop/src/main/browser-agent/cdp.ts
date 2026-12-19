@@ -163,6 +163,29 @@ export async function setColorScheme(contents: WebContents, theme: BrowserTheme)
   })
 }
 
+/**
+ * Whether the top-level page listens for `beforeunload`, read the way DevTools lists
+ * listeners: without running any page code or firing the event.
+ */
+export async function hasBeforeUnloadListener(contents: WebContents): Promise<boolean> {
+  const objectGroup = 'sim-before-unload-probe'
+  try {
+    const { result } = await send<{ result: { objectId?: string } }>(contents, 'Runtime.evaluate', {
+      expression: 'window',
+      objectGroup,
+    })
+    if (!result.objectId) return true
+    const { listeners } = await send<{ listeners: Array<{ type: string }> }>(
+      contents,
+      'DOMDebugger.getEventListeners',
+      { objectId: result.objectId }
+    )
+    return listeners.some((listener) => listener.type === 'beforeunload')
+  } finally {
+    void send(contents, 'Runtime.releaseObjectGroup', { objectGroup }).catch(() => {})
+  }
+}
+
 /** Live drag-interception state while a dragPointer call is in flight. */
 interface DragInterception {
   intercepted: boolean

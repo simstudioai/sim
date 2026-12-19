@@ -181,6 +181,7 @@ describe('getWorkspaceCreationPolicy', () => {
     expect(result.blockedReasonCode).toBe('permission-group-denied')
     expect(mockGetEntitledOrganizationPermissionConfig).toHaveBeenCalledWith(
       'org-1',
+      'user-1',
       dbChainMock.db
     )
     // Carried on the policy so creation reuses it instead of re-reading the

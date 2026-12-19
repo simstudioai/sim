@@ -19,7 +19,7 @@ import {
   resolveResourceDisplayName,
   type ToolResourceContext,
 } from '@/lib/mothership/tools/client/resource-display'
-import { getToolDisplayTitle, mvDisplayVerb } from '@/lib/mothership/tools/display'
+import { getToolDisplayTitle } from '@/lib/mothership/tools/display'
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
 import type { ContentBlock } from '@/app/workspace/[workspaceId]/home/types'
 import { ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
@@ -160,9 +160,8 @@ export function resolveIntegrationToolDisplayTitle(tool: {
 }
 
 /**
- * Tools whose subject is one workflow. They accept a `workflowId` (or imply
- * the current workflow), so their titles can only name the workflow once the
- * client resolves the id against the workflow registry.
+ * Tools whose subject is one table. They name it by id and nest their operands
+ * under `args`, so the client resolves the table's name before titling them.
  */
 const TABLE_SCOPED_TOOL_IDS = new Set<string>([
   'table_automations',
@@ -173,6 +172,11 @@ const TABLE_SCOPED_TOOL_IDS = new Set<string>([
   'table_views',
 ])
 
+/**
+ * Tools whose subject is one workflow. They accept a `workflowId` (or imply
+ * the current workflow), so their titles can only name the workflow once the
+ * client resolves the id against the workflow registry.
+ */
 const WORKFLOW_SCOPED_TOOL_IDS = new Set<string>([
   'deploy_as_api',
   'diff_workflows',
@@ -291,31 +295,6 @@ function matchStreamingStringArg(streamingArgs: string, key: string): string | u
   return match?.[1] ? decodeStreamingString(match[1]) : undefined
 }
 
-function resolveStreamingManagedResourceTitle(
-  name: string,
-  streamingArgs: string,
-  targetKeys: string[]
-): string | undefined {
-  const operation = matchStreamingStringArg(streamingArgs, 'operation')
-  if (!operation) return undefined
-  let target: string | undefined
-  for (const key of targetKeys) {
-    target = matchStreamingStringArg(streamingArgs, key)
-    if (target) break
-  }
-  return getToolDisplayTitle(name, {
-    operation,
-    ...(target
-      ? {
-          title: target,
-          name: target,
-          displayName: target,
-          path: target,
-        }
-      : {}),
-  })
-}
-
 export function resolveStreamingToolDisplayTitle(
   name: string,
   streamingArgs: string
@@ -337,23 +316,6 @@ export function resolveStreamingToolDisplayTitle(
     )
   }
 
-  if (name === 'create_empty_file') {
-    const target =
-      matchStreamingStringArg(streamingArgs, 'path') ??
-      matchStreamingStringArg(streamingArgs, 'fileName')
-    return target ? getToolDisplayTitle(name, { fileName: target }) : undefined
-  }
-
-  if (name === 'create_workflow') {
-    const workflowName = matchStreamingStringArg(streamingArgs, 'name')
-    return workflowName ? getToolDisplayTitle(name, { name: workflowName }) : undefined
-  }
-
-  if (name === 'edit_workflow') {
-    const workflowId = matchStreamingStringArg(streamingArgs, 'workflowId')
-    return workflowId ? resolveToolDisplayTitle(name, { workflowId }) : undefined
-  }
-
   if (name === WebSearch.id) {
     const toolTitle = matchStreamingStringArg(streamingArgs, 'toolTitle')
     return toolTitle ? `Searching online for ${toolTitle}` : undefined
@@ -369,41 +331,6 @@ export function resolveStreamingToolDisplayTitle(
     return toolTitle ? `Finding ${toolTitle}` : undefined
   }
 
-  if (name === 'mv') {
-    const toolTitle = matchStreamingStringArg(streamingArgs, 'toolTitle')
-    if (!toolTitle) return undefined
-    // Same rename-vs-move derivation as the settled title: single source with
-    // only the leaf changing reads as a rename.
-    const multiSource = /"sources"\s*:\s*\[\s*"[^"]*"\s*,/.test(streamingArgs)
-    const firstSource = streamingArgs.match(/"sources"\s*:\s*\[\s*"([^"]*)"/m)?.[1]
-    const destination = matchStreamingStringArg(streamingArgs, 'destination')
-    const verb = multiSource
-      ? 'Moving'
-      : mvDisplayVerb(firstSource ? decodeStreamingString(firstSource) : undefined, destination)
-    if (verb === 'Renaming' && firstSource && destination) {
-      return getToolDisplayTitle(name, {
-        sources: [decodeStreamingString(firstSource)],
-        destination,
-      })
-    }
-    return `${verb} ${toolTitle}`
-  }
-
-  if (name === 'cp') {
-    const toolTitle = matchStreamingStringArg(streamingArgs, 'toolTitle')
-    return toolTitle ? `Duplicating ${toolTitle}` : undefined
-  }
-
-  if (name === 'mkdir') {
-    const toolTitle = matchStreamingStringArg(streamingArgs, 'toolTitle')
-    return toolTitle ? `Creating ${toolTitle}` : undefined
-  }
-
-  if (name === 'rm') {
-    const toolTitle = matchStreamingStringArg(streamingArgs, 'toolTitle')
-    return toolTitle ? `Deleting ${toolTitle}` : undefined
-  }
-
   if (name === WebScrape.id) {
     const url = matchStreamingStringArg(streamingArgs, 'url')
     return url ? `Scraping ${url}` : undefined
@@ -412,38 +339,6 @@ export function resolveStreamingToolDisplayTitle(
   if (name === WebCrawl.id) {
     const url = matchStreamingStringArg(streamingArgs, 'url')
     return url ? `Crawling ${url}` : undefined
-  }
-
-  if (name === 'manage_custom_tool') {
-    return resolveStreamingManagedResourceTitle(name, streamingArgs, ['toolTitle', 'title', 'name'])
-  }
-
-  if (name === 'manage_mcp_connection') {
-    return resolveStreamingManagedResourceTitle(name, streamingArgs, [
-      'serverName',
-      'name',
-      'title',
-    ])
-  }
-
-  if (name === 'manage_skill') {
-    return resolveStreamingManagedResourceTitle(name, streamingArgs, ['name', 'skillName', 'title'])
-  }
-
-  if (name === 'manage_credential') {
-    const operation = matchStreamingStringArg(streamingArgs, 'operation')
-    if (!operation) return undefined
-    return getToolDisplayTitle(name, {
-      operation,
-      previousDisplayName:
-        matchStreamingStringArg(streamingArgs, 'previousDisplayName') ??
-        matchStreamingStringArg(streamingArgs, 'oldName') ??
-        matchStreamingStringArg(streamingArgs, 'credentialName'),
-      displayName:
-        matchStreamingStringArg(streamingArgs, 'displayName') ??
-        matchStreamingStringArg(streamingArgs, 'newName') ??
-        matchStreamingStringArg(streamingArgs, 'name'),
-    })
   }
 
   return undefined

@@ -5,6 +5,7 @@ import {
   type BrowserPanelAnchor,
   type BrowserPanelBounds,
   type BrowserPanelSnapshot,
+  type BrowserPanelSnapshotEncoding,
   isBrowserDataKind,
   isBrowserTheme,
   isCurrentBrowserToolName,
@@ -15,6 +16,7 @@ import {
   type ComputerUseToolFailure,
   type DesktopExecutorDevice,
   type DesktopMeetingActionResult,
+  type DesktopMeetingMicrophones,
   type DesktopMeetingPolicy,
   type DesktopMeetingStart,
   type DesktopNotificationPayload,
@@ -42,7 +44,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { PASTE_LIMITS, utf8ByteLength } from '@sim/utils/paste'
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
-import { clipboard, ipcMain, shell } from 'electron'
+import { clipboard, ipcMain } from 'electron'
 import {
   captureAccountDataGeneration,
   isAccountDataGenerationCurrent,
@@ -110,6 +112,7 @@ import type { LocalFilePermissions } from '@/main/local-file-permissions'
 import { executeLocalFileRequest, localFileErrorMessage } from '@/main/local-files'
 import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
 import type { Meetings } from '@/main/meetings/feature'
+import { openCallAudioSettings, openMicrophoneSettings } from '@/main/meetings/privacy-settings'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
@@ -151,34 +154,9 @@ function writeTerminalText(
   return true
 }
 
-const MICROPHONE_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
-  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
-  win32: 'ms-settings:privacy-microphone',
-}
-
-const CALL_AUDIO_SETTINGS_URL =
-  'x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture'
 const UNKNOWN_MEETING_POLICY: DesktopMeetingPolicy = { canRecord: true }
 const MEETING_REFUSED: DesktopMeetingActionResult = { ok: false, reason: 'failed' }
-
-/** Opens the native microphone privacy pane without accepting a renderer-provided URL. */
-async function openMicrophoneSettings(
-  platform: NodeJS.Platform = process.platform
-): Promise<boolean> {
-  const settingsUrl = MICROPHONE_SETTINGS_URLS[platform]
-  if (!settingsUrl) return false
-
-  try {
-    await shell.openExternal(settingsUrl)
-    return true
-  } catch (error) {
-    logger.warn('Could not open microphone privacy settings', {
-      error: getErrorMessage(error),
-      platform,
-    })
-    return false
-  }
-}
+const NO_MICROPHONES: DesktopMeetingMicrophones = { microphones: [], chosen: null }
 
 /**
  * Desktop state is partitioned by the existing chat id. A new-chat view uses
@@ -406,7 +384,11 @@ export interface IpcDeps {
       scopeId: string
     ) => void
     setFocused: (sender: WebContents, focused: boolean, scopeId: string) => void
-    captureSnapshot: (sender: WebContents, scopeId: string) => Promise<BrowserPanelSnapshot | null>
+    captureSnapshot: (
+      sender: WebContents,
+      scopeId: string,
+      encoding: BrowserPanelSnapshotEncoding
+    ) => Promise<BrowserPanelSnapshot | null>
     setOccluded: (
       sender: WebContents,
       occluded: boolean,
@@ -1045,11 +1027,34 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       platformFeature: 'meetings',
       requiresAccountData: true,
       denied: false,
-      handler: () =>
-        shell.openExternal(CALL_AUDIO_SETTINGS_URL).then(
-          () => true,
-          () => false
-        ),
+      handler: () => openCallAudioSettings(),
+    },
+    'meetings:open-microphone-settings': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: false,
+      handler: () => openMicrophoneSettings(),
+    },
+    'meetings:get-microphones': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: NO_MICROPHONES,
+      handler: () => deps.meetings?.microphones() ?? NO_MICROPHONES,
+    },
+    'meetings:choose-microphone': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: (deviceId) => {
+        if (deviceId === null || typeof deviceId === 'string')
+          deps.meetings?.chooseMicrophone(deviceId)
+      },
     },
     'desktop:settings:get': {
       kind: 'invoke',
@@ -1582,10 +1587,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requires: 'browser',
       passSender: true,
       denied: null,
-      handler: (sender, rawScope) => {
+      handler: (sender, rawScope, rawEncoding) => {
         const contents = sender as WebContents
         const scope = activeRendererScope(browserScopeBySender, contents, rawScope)
-        return scope ? deps.browserPanel.captureSnapshot(contents, scope) : null
+        const encoding = rawEncoding === 'png' ? 'png' : 'data-url'
+        return scope ? deps.browserPanel.captureSnapshot(contents, scope, encoding) : null
       },
     },
     'browser-agent:set-panel-occluded': {

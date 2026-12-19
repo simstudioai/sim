@@ -1,5 +1,6 @@
 import {
   type DesktopMeetingActionResult,
+  type DesktopMeetingMicrophones,
   type DesktopMeetingRecording,
   type DesktopMeetingTranscriptEvent,
   type DesktopPreferences,
@@ -20,6 +21,7 @@ import { askConsent } from '@/main/meetings/consent'
 import { MeetingNotifier } from '@/main/meetings/notifier'
 import type { Organization } from '@/main/meetings/organizations'
 import { MeetingPill } from '@/main/meetings/pill'
+import { openCallAudioSettings, openMicrophoneSettings } from '@/main/meetings/privacy-settings'
 import { createMeetingService } from '@/main/meetings/service'
 import { SummaryWatch } from '@/main/meetings/summary-watch'
 import { MeetingWindow } from '@/main/meetings/window'
@@ -115,8 +117,8 @@ export function createMeetings(deps: MeetingsDeps) {
       const chosen = config.get('meetingMicrophone')
       const named = found.filter(({ label }) => label === chosen?.label)
       const missing = chosen && !found.some(({ deviceId }) => deviceId === chosen.deviceId)
-      if (missing && named.length === 1) chooseMicrophone(named[0])
-      else if (changed) deps.onMenuChanged()
+      if (missing && named.length === 1) chooseMicrophone(named[0].deviceId)
+      else if (changed) microphonesChanged()
     },
     onAccess: (access) => {
       stopWatchingCalls?.()
@@ -145,11 +147,16 @@ export function createMeetings(deps: MeetingsDeps) {
     isRecording: () => service.isRecording(),
     simPids: () => new Set(app.getAppMetrics().map((process) => process.pid)),
     onCall: (name) => {
+      if (config.get('meetingCallPrompt') === false) return
+      if (config.get('meetingCallPromptMuted')?.includes(name)) return
       notified = null
       notifier.show({
         title: "Looks like you're in a call. Record?",
         body: name,
-        action: { label: 'Record', run: () => void record() },
+        actions: [
+          { label: 'Record', run: () => void record() },
+          { label: `Don't ask for ${name}`, run: () => muteCallPrompt(name) },
+        ],
       })
     },
     onCallEnded: () => void service.stop('call_ended'),
@@ -236,7 +243,7 @@ export function createMeetings(deps: MeetingsDeps) {
     summaryNotifier.show({
       title,
       body: meetingTitle,
-      action: { label: 'Open', run: () => deps.openMainWindow(meetingRoute(meeting)) },
+      actions: [{ label: 'Open meeting', run: () => deps.openMainWindow(meetingRoute(meeting)) }],
     })
   }
 
@@ -252,7 +259,7 @@ export function createMeetings(deps: MeetingsDeps) {
     if (prompt === 'still_recording') {
       notifier.show({
         title: 'Still recording?',
-        action: { label: 'Keep recording', run: keepRecording },
+        actions: [{ label: 'Keep recording', run: keepRecording }],
       })
     } else if (prompt === 'stopping_soon') {
       notifier.show({ title: 'Recording stops in 10 minutes' })
@@ -280,7 +287,7 @@ export function createMeetings(deps: MeetingsDeps) {
       meetingWindow.visible || (pillHidden && (deps.isTrayShown() || !service.isRecording()))
     const shown = recording && !over && !hidden ? pillView(recording, hasAnswer) : null
     // The pill asks "Still recording?" itself while it shows the question; nothing else does.
-    const pillAsks = shown?.message?.action?.command === 'keep-recording'
+    const pillAsks = shown?.message?.actions.some(({ command }) => command === 'keep-recording')
     notifyPrompt(pillAsks ? null : (recording?.prompt ?? null))
     if (!shown) {
       pill.hide()
@@ -320,6 +327,12 @@ export function createMeetings(deps: MeetingsDeps) {
       case 'sign-in':
         deps.openMainWindow()
         break
+      case 'microphone-settings':
+        void openMicrophoneSettings()
+        break
+      case 'call-audio-settings':
+        void openCallAudioSettings()
+        break
     }
   }
 
@@ -348,8 +361,9 @@ export function createMeetings(deps: MeetingsDeps) {
     if (result.ok) return
     if (result.reason !== 'recording_elsewhere') return explain(result)
     const { response } = await showShellDialog({
-      message: "You're recording on another Mac.",
-      buttons: ['Stop that one and start here', 'Cancel'],
+      message: "You're recording on another Mac",
+      detail: 'Recording here ends that one.',
+      buttons: ['Record here', 'Cancel'],
       defaultId: 0,
       cancelId: 1,
       floating: true,
@@ -366,12 +380,55 @@ export function createMeetings(deps: MeetingsDeps) {
     if (message) await showShellDialog({ message, buttons: ['OK'], floating: true })
   }
 
-  /** Hears the person through this microphone from now on; null is this Mac's default. */
-  function chooseMicrophone(microphone: Microphone | null): void {
+  /**
+   * The microphones to choose from. A chosen one that is unplugged stays listed: it is heard
+   * through again once it is back.
+   */
+  function listMicrophones(): DesktopMeetingMicrophones {
+    const chosen = config.get('meetingMicrophone') ?? null
+    const listed =
+      chosen && !microphones.some(({ deviceId }) => deviceId === chosen.deviceId)
+        ? [...microphones, chosen]
+        : microphones
+    return { microphones: listed, chosen: chosen?.deviceId ?? null }
+  }
+
+  /** Hears the person through this listed microphone from now on; null is this Mac's default. */
+  function chooseMicrophone(deviceId: string | null): void {
+    const microphone = listMicrophones().microphones.find((each) => each.deviceId === deviceId)
+    if (deviceId !== null && !microphone) return
     // Picked again, it is tried again, as one that would not open may now.
-    service.switchMicrophone(microphone?.deviceId ?? null)
-    if (microphone?.deviceId === config.get('meetingMicrophone')?.deviceId) return
-    config.set('meetingMicrophone', microphone ?? undefined)
+    service.switchMicrophone(deviceId)
+    if (deviceId === (config.get('meetingMicrophone')?.deviceId ?? null)) return
+    config.set('meetingMicrophone', microphone)
+    microphonesChanged()
+  }
+
+  function microphonesChanged(): void {
+    deps.onMenuChanged()
+    const choice = listMicrophones()
+    for (const page of pages()) page.send('meetings:microphones', choice)
+  }
+
+  /** Never offers to record this app's calls again, until it is unmuted. */
+  function muteCallPrompt(app: string): void {
+    const muted = config.get('meetingCallPromptMuted') ?? []
+    if (muted.includes(app)) return
+    config.set('meetingCallPromptMuted', [...muted, app])
+    deps.onMenuChanged()
+  }
+
+  function unmuteCallPrompt(app: string): void {
+    const muted = config.get('meetingCallPromptMuted') ?? []
+    config.set(
+      'meetingCallPromptMuted',
+      muted.filter((each) => each !== app)
+    )
+    deps.onMenuChanged()
+  }
+
+  function setCallPrompt(on: boolean): void {
+    config.set('meetingCallPrompt', on)
     deps.onMenuChanged()
   }
 
@@ -425,32 +482,50 @@ export function createMeetings(deps: MeetingsDeps) {
         ? [{ label: 'Resume Recording', click: () => void resume() }, start]
         : [start]
     },
-    /**
-     * The app menu's Microphone submenu, while this person can record. A chosen microphone that is
-     * unplugged stays listed: it is heard through again once it is back.
-     */
-    microphoneMenu(): MenuItemConstructorOptions | null {
+    microphones: listMicrophones,
+    chooseMicrophone,
+    /** The app menu's Meetings submenu, while this person can record. */
+    meetingsMenu(): MenuItemConstructorOptions | null {
       if (!service.access()) return null
-      const chosen = config.get('meetingMicrophone') ?? null
-      const listed =
-        chosen && !microphones.some(({ deviceId }) => deviceId === chosen.deviceId)
-          ? [...microphones, chosen]
-          : microphones
-      const item = (label: string, microphone: Microphone | null): MenuItemConstructorOptions => ({
+      const { microphones: listed, chosen } = listMicrophones()
+      const muted = config.get('meetingCallPromptMuted') ?? []
+      const item = (label: string, deviceId: string | null): MenuItemConstructorOptions => ({
         label,
         type: 'radio',
-        checked: microphone?.deviceId === chosen?.deviceId,
-        click: () => chooseMicrophone(microphone),
+        checked: deviceId === chosen,
+        click: () => chooseMicrophone(deviceId),
       })
       return {
-        label: 'Microphone',
+        label: 'Meetings',
         submenu: [
-          item('System Default', null),
-          ...listed.map((microphone) => item(microphone.label, microphone)),
-          ...(microphones.length === 0
+          {
+            label: 'Microphone',
+            submenu: [
+              item('System Default', null),
+              ...listed.map(({ deviceId, label }) => item(label, deviceId)),
+              ...(microphones.length === 0
+                ? [
+                    { type: 'separator' as const },
+                    { label: 'Other Microphones Appear While Recording', enabled: false },
+                  ]
+                : []),
+            ],
+          },
+          {
+            label: 'Ask to Record Calls',
+            type: 'checkbox',
+            checked: config.get('meetingCallPrompt') !== false,
+            click: (menuItem) => setCallPrompt(menuItem.checked),
+          },
+          ...(muted.length > 0
             ? [
-                { type: 'separator' as const },
-                { label: 'Other Microphones Appear While Recording', enabled: false },
+                {
+                  label: 'Muted Apps',
+                  submenu: muted.map((app) => ({
+                    label: `Ask Again in ${app}`,
+                    click: () => unmuteCallPrompt(app),
+                  })),
+                },
               ]
             : []),
         ],

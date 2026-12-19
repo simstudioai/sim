@@ -21,6 +21,10 @@ const targetIdSchema = z
   .describe('Identifier returned by access discovery.')
 const fingerprintSchema = z.string().min(1, 'A current preview is required').max(128)
 
+/** How an approved permission request is applied. */
+export const ACCESS_REQUEST_OUTCOMES = ['grant', 'policy'] as const
+export type AccessRequestApplyOutcome = (typeof ACCESS_REQUEST_OUTCOMES)[number]
+
 export const workspacePermissionSchema = z.enum(['admin', 'write', 'read'])
 
 /** The targets discovery lists and the request API accepts. */
@@ -236,6 +240,29 @@ export const storedAccessRequestDecisionSchema = z.object({
     .nullable()
     .default(null)
     .describe('The workspace credit budget a budget approval set; null for other requests.'),
+  outcome: z
+    .enum(ACCESS_REQUEST_OUTCOMES)
+    .nullable()
+    .default(null)
+    .describe(
+      'How a permission request is applied: `grant` gives the requester an access grant, `policy` changes the governing group for everyone it governs. Null for other requests and for permission requests approved before grants existed, which changed the group.'
+    ),
+  grant: z
+    .object({
+      id: z.string().min(1).max(128).describe('Access grant identifier.'),
+      name: z.string().describe('Access grant name.'),
+      change: z
+        .enum(['created', 'items_added', 'member_added'])
+        .optional()
+        .describe(
+          'What approval did: created the requester’s personal grant, added the item to it, or added the requester to a chosen grant. Absent in a preview.'
+        ),
+    })
+    .nullable()
+    .default(null)
+    .describe(
+      'The access grant a `grant` outcome uses: the requester’s personal grant, or the chosen grant it added them to. Null otherwise, and in a preview that uses the personal grant.'
+    ),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>
 

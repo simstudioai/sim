@@ -114,7 +114,10 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
-import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
+import {
+  governedSubjectHoldsGrants,
+  governedSubjectUserId,
+} from '@/lib/permission-groups/governed-subject'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
 import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
@@ -253,12 +256,14 @@ function resolveToolScope(
 function createInternalToolOperationContext(
   context: ExecutionContext
 ): InternalToolOperationContext {
+  const governed = governedSubjectUserId(context.userId, context)
   return {
     workflowId: context.workflowId,
     workspaceId: context.workspaceId,
     executionId: context.executionId,
     userId: context.userId,
-    governedUserId: governedSubjectUserId(context.userId, context) ?? null,
+    governedUserId: governed ?? null,
+    governedSubjectHoldsGrants: governed ? governedSubjectHoldsGrants(governed, context) : false,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,

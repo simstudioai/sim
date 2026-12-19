@@ -22,6 +22,7 @@ export default async function OrganizationPage({
   if (context.mothershipAvailable && context.canBuild) redirect(routes.home)
   if (context.searchAccess.memberScoped) redirect(routes.search)
   if (context.meetingsAvailable) redirect(routes.meetings)
-  if (await canBrowsePeople(organizationId, context.viewer.role)) redirect(routes.people)
+  if (await canBrowsePeople(organizationId, session.user.id, context.viewer.role))
+    redirect(routes.people)
   redirect((await isSimLinksEnabled(organizationId)) ? routes.simLinks : WORKSPACE_SETTINGS_PATH)
 }

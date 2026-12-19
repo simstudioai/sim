@@ -1,10 +1,7 @@
+import { formatElapsed } from '@sim/utils/formatting'
 import { generateShortId } from '@sim/utils/id'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import { formatOffset } from '@/lib/meetings/offset'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
-
-/** Sim's interface has no language setting, so the language of the app is English for everyone. */
-const APP_LANGUAGE = 'English'
 
 /** Far longer than any page of notes someone types. */
 const CONTEXT_MAX_CHARS = 40_000
@@ -40,10 +37,11 @@ export interface SummaryInput {
 }
 
 const CONTENT = `What to write:
-- Write in ${APP_LANGUAGE}, whatever language was spoken. Keep names, product names and quoted words as they are.
+- Write in the language most of the meeting was spoken in. Keep names, product names and quoted words as they are.
 - title: what the meeting was about, as its owner would name it to find it again: 3 to 8 words, in sentence case, with the names that tell it apart from other meetings. No date, no quotes, and not "Meeting about". Keep the given title when it already says this.
 - gist: one sentence of at most 200 characters with what the meeting was about and its main outcome.
 - topics: what was discussed, in order, each with a short heading and the points that matter: decisions, reasons, numbers, disagreements and open questions. Use details under a point only when they add something. Leave out greetings, small talk and anything said only to test the call. A short meeting may have one topic.
+- nextStepsHeading and fromNotesLabel: "Next steps" and "from notes", in the language you write in.
 - nextSteps: each thing someone agreed or was asked to do, once. Do not turn ideas into next steps. owner is the person as named in the meeting; leave it empty when nobody was named. task is a short phrase starting with a verb, with its deadline if one was given. line is the number of the transcript line where it was agreed, or null when it is only in the owner's notes.
 - Write plain sentences: no Markdown, links or HTML.
 - Dates are absolute ("Thu, Dec 11"), worked out from when the meeting took place, never relative ("tomorrow").
@@ -81,8 +79,8 @@ function speaker(line: SummaryLine, ownerName: string): string {
 }
 
 export function formatLine(line: SummaryLine, ownerName: string): string {
-  const start = formatOffset(line.startMs)
-  if (line.kind === 'gap') return `(audio lost from ${start} to ${formatOffset(line.endMs)})`
+  const start = formatElapsed(line.startMs)
+  if (line.kind === 'gap') return `(audio lost from ${start} to ${formatElapsed(line.endMs)})`
   return `[${line.seq}] ${start} ${singleLine(speaker(line, ownerName))}: ${singleLine(line.text)}`
 }
 
@@ -124,7 +122,7 @@ function about(input: SummaryInput): string {
   ]
   if (input.transcriptFullAtMs !== null)
     sections.push(
-      `The transcript is incomplete: it reached its size limit ${formatOffset(input.transcriptFullAtMs)} into the meeting, and nothing said after that is known. Say so in the gist, and do not present the last thing in it as how the meeting ended.`
+      `The transcript is incomplete: it reached its size limit ${formatElapsed(input.transcriptFullAtMs)} into the meeting, and nothing said after that is known. Say so in the gist, and do not present the last thing in it as how the meeting ended.`
     )
   if (input.description) sections.push(block('calendar-invite', input.description))
   if (input.attendees.length > 0)

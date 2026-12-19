@@ -424,7 +424,11 @@ export async function rotateOAuthRefreshToken(
     /** permission-group-enforced: oauth_apps.use, oauth_apps.client — serialize the current policy with admin updates before consuming the token. */
     if (organizationId && permissionRegimeActive) {
       await acquirePermissionGroupOrgLock(tx, organizationId, { lockTimeoutAlreadyBounded: true })
-      const config = await getEntitledOrganizationPermissionConfig(organizationId, tx)
+      const config = await getEntitledOrganizationPermissionConfig(
+        organizationId,
+        provisionalToken.userId,
+        tx
+      )
       if (capabilityDeniedBy('oauth_apps.use', config)) {
         return protocolError('invalid_grant', capabilityRefusal('oauth_apps.use'))
       }

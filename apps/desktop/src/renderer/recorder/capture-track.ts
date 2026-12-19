@@ -89,9 +89,16 @@ export class CaptureTrack {
     await this.closing
     const { source } = this
     this.source = null
-    await source?.close()
+    if (source) await this.close(source)
     this.reportGap()
     return this.speech
+  }
+
+  /** Lets go of a source; one that fails to close has nothing more to hand on. */
+  private async close(source: AudioSource): Promise<void> {
+    try {
+      await source.close()
+    } catch {}
   }
 
   /** Brings the sound in line with the facts, one run at a time. */
@@ -115,7 +122,7 @@ export class CaptureTrack {
           this.silentFromMs ??= this.clock.now()
           // A switch that does not open is tried again for a while, as lost sound is.
           this.retries ??= { since: performance.now(), count: 0 }
-          this.closing = source.close()
+          this.closing = this.close(source)
           await this.closing
           this.closing = null
           if (this.over) return

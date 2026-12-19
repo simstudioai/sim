@@ -8866,6 +8866,151 @@ export const permissionGroupMember = pgTable(
   })
 )
 
+/**
+ * Named access given to people on top of the permission group that governs them (SIM-1719).
+ *
+ * A grant only adds: each of its items lifts a setting the governing group marks as requestable,
+ * never one the group withholds from requests. It applies to its hand-added people and to the
+ * members of its directory group, only while they belong to the organization, and only until
+ * `ends_at`. Named `access_grant` so it never reads as SCIM's projection grants.
+ */
+export const accessGrant = pgTable(
+  'access_grant',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    reason: text('reason').notNull(),
+    /**
+     * Whether the grant applies everywhere in the organization: every workspace, and outside any
+     * workspace. Otherwise it applies only in its `access_grant_scope` workspaces, and in none once
+     * they are gone, so losing its last workspace never widens it.
+     */
+    appliesEverywhere: boolean('applies_everywhere').notNull(),
+    /**
+     * Set on a personal grant, which access-request approval creates for one requester at one
+     * place and reuses for their later approvals there. It names only that person, and does not
+     * count toward the organization's grant cap.
+     */
+    personalUserId: text('personal_user_id').references(() => user.id, { onDelete: 'cascade' }),
+    /** When the whole grant stops applying; each person may also end earlier. Null never ends. */
+    endsAt: timestamp('ends_at'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationNameUnique: uniqueIndex('access_grant_organization_name_unique').on(
+      table.organizationId,
+      table.name
+    ),
+    personalUserIdx: index('access_grant_personal_user_idx')
+      .on(table.organizationId, table.personalUserId)
+      .where(sql`personal_user_id is not null`),
+  })
+)
+
+/**
+ * One item an `access_grant` gives, by its access-request catalog key (`feature:hideApiKeysTab`,
+ * `model:gpt-5`, `api:search`, `oauth_app:claude`).
+ *
+ * Resolution applies exactly the stored items. An item's prerequisites are stored as items of
+ * their own when the grant is written, with `included_for_key` naming the item that needed them,
+ * and `parent_keys` lists every prerequisite of this item so resolution can refuse to lift it
+ * under a prerequisite the group withholds from requests.
+ */
+export const accessGrantItem = pgTable(
+  'access_grant_item',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id')
+      .notNull()
+      .references(() => accessGrant.id, { onDelete: 'cascade' }),
+    targetKey: text('target_key').notNull(),
+    includedForKey: text('included_for_key'),
+    parentKeys: text('parent_keys')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    grantTargetUnique: uniqueIndex('access_grant_item_grant_target_unique').on(
+      table.grantId,
+      table.targetKey
+    ),
+  })
+)
+
+/** The workspaces an `access_grant` that does not apply everywhere applies in. */
+export const accessGrantScope = pgTable(
+  'access_grant_scope',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id')
+      .notNull()
+      .references(() => accessGrant.id, { onDelete: 'cascade' }),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    grantWorkspaceUnique: uniqueIndex('access_grant_scope_grant_workspace_unique').on(
+      table.grantId,
+      table.workspaceId
+    ),
+    workspaceIdx: index('access_grant_scope_workspace_idx').on(table.workspaceId),
+  })
+)
+
+/** A person an `access_grant` names by hand, until `ends_at` when set. */
+export const accessGrantMember = pgTable(
+  'access_grant_member',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id')
+      .notNull()
+      .references(() => accessGrant.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    endsAt: timestamp('ends_at'),
+    addedBy: text('added_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    grantUserUnique: uniqueIndex('access_grant_member_grant_user_unique').on(
+      table.grantId,
+      table.userId
+    ),
+    userIdx: index('access_grant_member_user_idx').on(table.userId),
+  })
+)
+
+/**
+ * The directory group whose members an `access_grant` also applies to, at most one per grant.
+ * Membership is read live from `scim_group_member`, so nobody edits it by hand.
+ */
+export const accessGrantDirectoryGroup = pgTable(
+  'access_grant_directory_group',
+  {
+    grantId: text('grant_id')
+      .primaryKey()
+      .references(() => accessGrant.id, { onDelete: 'cascade' }),
+    scimGroupId: text('scim_group_id')
+      .notNull()
+      .references(() => scimGroup.id, { onDelete: 'cascade' }),
+    addedBy: text('added_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    scimGroupIdx: index('access_grant_directory_group_scim_group_idx').on(table.scimGroupId),
+  })
+)
+
 /** Versioned statement policy attached to one canonical workspace or organization resource. */
 export const resourcePolicy = pgTable(
   'resource_policy',

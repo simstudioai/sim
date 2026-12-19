@@ -35,9 +35,16 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/tools', () => toolsMock)
 
 import { observeContentDelivery } from '@/lib/core/application'
+import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { SandboxFile } from '@/lib/execution/remote-sandbox/types'
+import { COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE } from '@/lib/mothership/application/errors'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
 import { inspectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
+import {
+  clearHandlers,
+  executeTool,
+  registerHandler,
+} from '@/lib/mothership/tool-executor/executor'
 import type { ToolExecutionContext } from '@/lib/mothership/tool-executor/types'
 import {
   executeFunctionExecute,
@@ -525,5 +532,54 @@ describe('organization-owned upload mounts', () => {
       )
     ).rejects.toThrow('Attachment not found')
     expect(mocks.find).not.toHaveBeenCalled()
+  })
+})
+
+describe('run_function tells the model which file mount is over a size limit', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    pinFileManagerHelpers()
+    resetDbChainMock()
+    mocks.context.mockResolvedValue({
+      workspaceId: 'workspace',
+      fileId: 'file',
+      workspaceOrganizationId: null,
+      allowPersonalApiKeys: true,
+      billedAccountUserId: 'owner',
+    })
+    mocks.permission.mockResolvedValue('read')
+    clearHandlers()
+    registerHandler('run_function', executeFunctionExecute)
+  })
+
+  it.each([
+    { name: 'inline file', cloud: false, size: 11 * 1024 * 1024, type: 'text/plain' },
+    { name: 'signed-URL file', cloud: true, size: 3 * 1024 * 1024 * 1024, type: 'text/plain' },
+    { name: 'rendered document', cloud: true, size: 1, type: 'text/x-docxjs' },
+  ])('names the $name instead of asking for a retry', async ({ cloud, size, type }) => {
+    const oversized = { ...file, size, type }
+    mocks.file.mockResolvedValue(oversized)
+    mocks.find.mockResolvedValue({ files: new Map([['file', oversized]]) })
+    mocks.cloud.mockReturnValue(cloud)
+    mocks.render.mockRejectedValue(
+      new PayloadSizeLimitError({ label: 'Rendered document', maxBytes: 1 })
+    )
+    queueProvenance('exact')
+
+    const result = await executeTool(
+      'run_function',
+      {
+        code: 'print(1)',
+        language: 'python',
+        inputs: { files: [{ path: 'file', sandboxPath: '/tmp/source.txt' }] },
+      },
+      { ...context, userPermission: 'write' }
+    )
+
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('"/tmp/source.txt"')
+    expect(result.error).toContain('mount limit')
+    expect(result.error).not.toBe(COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE)
+    expect(toolsMockFns.mockExecuteTool).not.toHaveBeenCalled()
   })
 })

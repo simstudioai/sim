@@ -1,11 +1,12 @@
-import type {
-  DesktopMeetingActionResult,
-  DesktopMeetingNotice,
-  DesktopMeetingRecording,
-  DesktopMeetingRefusal,
-  DesktopMeetingStart,
-  DesktopMeetingTrack,
-  DesktopMeetingTranscriptEvent,
+import {
+  type DesktopMeetingActionResult,
+  type DesktopMeetingNotice,
+  type DesktopMeetingRecording,
+  type DesktopMeetingRefusal,
+  type DesktopMeetingStart,
+  type DesktopMeetingTrack,
+  type DesktopMeetingTranscriptEvent,
+  isLivePhase,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import type { SpeechSession } from '@sim/speech-protocol'
@@ -409,7 +410,7 @@ export class MeetingRecorder {
 
   private live(): Meeting | null {
     const { meeting } = this
-    return meeting && (meeting.phase === 'recording' || meeting.phase === 'paused') ? meeting : null
+    return meeting && isLivePhase(meeting.phase) ? meeting : null
   }
 
   private changed(): void {

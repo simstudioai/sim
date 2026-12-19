@@ -125,7 +125,8 @@ const PAGED_LISTS = [
  * - A knowledge base has a fixed number of tag slots, so neither its tag
  *   vocabulary nor the usage counts derived from it can grow past them.
  * - A table's saved views and its dispatchable groups are capped per table.
- * - An organization registers at most ten webhook endpoints.
+ * - An organization registers at most ten webhook endpoints, and holds at most
+ *   `MAX_ACCESS_GRANTS_PER_ORGANIZATION` access grants.
  * - A table's ACTIVE run dispatches are capped by the dispatcher itself: it
  *   keeps at most a handful in flight per table and cancels the rest, so the
  *   set cannot grow with a workspace's size. Settled dispatches are read by id,
@@ -146,6 +147,7 @@ const FULL_SET_LISTS = [
   'GET /api/v2/tables/folders',
   'GET /api/v2/workflows/folders',
   'GET /api/v2/workflows/[workflowId]/triggers',
+  'GET /api/v2/organizations/[organizationId]/access-grants',
   'GET /api/v2/organizations/[organizationId]/webhooks',
 ] as const
 

@@ -24,6 +24,7 @@ import type {
   BrowserPanelAnchor,
   BrowserPanelBounds,
   BrowserPanelSnapshot,
+  BrowserPanelSnapshotEncoding,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -337,7 +338,10 @@ export interface SimDesktopBrowserAgentApi {
     scopeId: string
   ): void
   /** Capture the current page before opening renderer-owned UI above it. */
-  capturePanelSnapshot(scopeId: string): Promise<BrowserPanelSnapshot | null>
+  capturePanelSnapshot(
+    scopeId: string,
+    encoding?: BrowserPanelSnapshotEncoding
+  ): Promise<BrowserPanelSnapshot | null>
   /** Hide/reveal the native page after its replacement frame has painted. */
   setPanelOccluded(occluded: boolean, scopeId: string, force?: boolean): Promise<boolean>
   /** Report whether renderer-owned browser chrome owns the user's interaction context. */
@@ -1438,7 +1442,10 @@ export type DesktopMeetingActionResult =
         id: string
         title: string
         startedAt: string
-        /** Sent by the server; acted on only by apps before 0.9.84, which then ask to take over. */
+        /**
+         * Sent by the server. Apps from 0.9.84 take over a recording on their own Mac without
+         * asking; older ones pass it to the page, which asks.
+         */
         onThisDevice?: boolean
       }
     }
@@ -1470,6 +1477,14 @@ export type DesktopMeetingTranscriptEvent = { meetingId: string } & (
   /** Who spoke a line already sent. */
   | { type: 'speaker'; seq: number; speakerLabel: string }
 )
+
+/** The microphones a meeting can hear the person through, as the app menu lists them. */
+export interface DesktopMeetingMicrophones {
+  /** What the recorder last found, and the chosen one though it is unplugged. */
+  microphones: { deviceId: string; label: string }[]
+  /** The chosen one's `deviceId`; null is this Mac's default. */
+  chosen: string | null
+}
 
 /** What an organization says about recording its meetings. */
 export interface DesktopMeetingPolicy {
@@ -1508,6 +1523,13 @@ interface SimDesktopMeetingsApi {
   openWindow(): Promise<void>
   /** Opens the macOS settings where Sim is allowed to hear the call. */
   openCallAudioSettings(): Promise<boolean>
+  /** Opens the macOS settings where Sim is allowed to use the microphone. Absent on older apps. */
+  openMicrophoneSettings?(): Promise<boolean>
+  /** Absent on apps that offer the choice only in their menu. */
+  getMicrophones?(): Promise<DesktopMeetingMicrophones>
+  /** Hears the person through this microphone from now on; null is this Mac's default. */
+  chooseMicrophone?(deviceId: string | null): Promise<void>
+  onMicrophones?(callback: (microphones: DesktopMeetingMicrophones) => void): () => void
   onRecording(callback: (recording: DesktopMeetingRecording | null) => void): () => void
   onTranscript(callback: (event: DesktopMeetingTranscriptEvent) => void): () => void
 }
@@ -1616,6 +1638,7 @@ export {
 } from './local-files'
 export {
   describeRecording,
+  isLivePhase,
   MEETING_REFUSALS,
   type MeetingMessage,
   type MeetingRemedy,

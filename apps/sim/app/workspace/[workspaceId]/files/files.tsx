@@ -218,6 +218,9 @@ const FOLDER_TYPE_LABEL = 'Folder' as const
  */
 const FILES_SEARCH_DEBOUNCE_MS = 200 as const
 
+/** Failed uploads a batch's error toast names before summing up the rest. */
+const MAX_LISTED_UPLOAD_FAILURES = 3
+
 const COLUMNS: ResourceColumn[] = [
   { id: 'name', header: 'Name', widthMultiplier: 1.15 },
   { id: 'size', header: 'Size', widthMultiplier: 0.85 },
@@ -962,25 +965,14 @@ function FilesContent() {
       try {
         setUploadProgress({ completed: 0, total: allowedFiles.length, currentPercent: 0 })
 
-        await uploadFileBatch({
+        const results = await uploadFileBatch({
           workspaceId,
           files: allowedFiles,
           folderId: targetFolderId,
           onProgress: ({ percent }) => {
             setUploadProgress((prev) => ({ ...prev, currentPercent: percent }))
           },
-          onFileSettled: (index, result) => {
-            if (result.status === 'rejected') {
-              logger.error('Error uploading file:', result.reason)
-              const message = getErrorMessage(result.reason)
-              if (/storage limit/i.test(message)) {
-                notifyLimit('storage', message)
-              } else {
-                toast.error(`Failed to upload "${allowedFiles[index].name}"`, {
-                  description: message,
-                })
-              }
-            }
+          onFileSettled: (index) => {
             setUploadProgress({
               completed: index + 1,
               total: allowedFiles.length,
@@ -988,6 +980,45 @@ function FilesContent() {
             })
           },
         })
+
+        const failures: { name: string; message: string }[] = []
+        let storageLimitMessage: string | null = null
+        for (const [index, result] of results.entries()) {
+          if (result.status === 'fulfilled') continue
+          const { name } = allowedFiles[index]
+          const message = getErrorMessage(result.reason)
+          logger.error('Error uploading file', { fileName: name, error: message })
+          if (/storage limit/i.test(message)) storageLimitMessage ??= message
+          else failures.push({ name, message })
+        }
+        if (storageLimitMessage) notifyLimit('storage', storageLimitMessage)
+        const uploadedCount = results.filter((result) => result.status === 'fulfilled').length
+        if (failures.length > 0) {
+          const listed = failures
+            .slice(0, MAX_LISTED_UPLOAD_FAILURES)
+            .map(({ name, message }) => `${name}: ${message}`)
+            .join('; ')
+          const unlisted = failures.length - MAX_LISTED_UPLOAD_FAILURES
+          const description = unlisted > 0 ? `${listed}; and ${unlisted} more` : listed
+          const title =
+            uploadedCount > 0
+              ? `Uploaded ${uploadedCount} of ${results.length} files`
+              : failures.length === 1
+                ? `Failed to upload "${failures[0].name}"`
+                : `Failed to upload ${failures.length} files`
+          toast.error(title, {
+            description:
+              uploadedCount === 0 && failures.length === 1 ? failures[0].message : description,
+          })
+        } else if (uploadedCount === results.length) {
+          toast.success(
+            uploadedCount === 1
+              ? `Uploaded "${allowedFiles[0].name}"`
+              : `Uploaded ${uploadedCount} files`
+          )
+        } else if (uploadedCount > 0) {
+          toast.success(`Uploaded ${uploadedCount} of ${results.length} files`)
+        }
       } finally {
         setUploadProgress({ completed: 0, total: 0, currentPercent: 0 })
       }

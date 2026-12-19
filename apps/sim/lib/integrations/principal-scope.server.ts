@@ -1,4 +1,8 @@
-import { isUserCredentialPrincipal, type Principal } from '@sim/auth/principal'
+import {
+  isUserCredentialPrincipal,
+  type Principal,
+  resolvePrincipalSubjectUserId,
+} from '@sim/auth/principal'
 import { getAllowedIntegrationsFromEnv } from '@/lib/core/config/env-flags'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { intersectAccessControlAllowlists } from '@/lib/permission-groups/integration-allowlist'
@@ -61,11 +65,18 @@ export async function allowedIntegrationTypes(
   )
 }
 
-/** Organization catalogs apply the organization's policy without resolving any workspace. */
+/**
+ * Organization catalogs apply the caller's account-level policy without resolving any workspace.
+ * A principal with no user reads the organization's default group alone.
+ */
 export async function allowedOrganizationIntegrationTypes(
+  principal: Principal,
   organizationId: string
 ): Promise<ReadonlySet<string> | null> {
-  const config = await getUserPermissionConfigForOrganization(organizationId)
+  const config = await getUserPermissionConfigForOrganization(
+    organizationId,
+    resolvePrincipalSubjectUserId(principal) ?? null
+  )
   return intersectAccessControlAllowlists(
     config?.allowedIntegrations ?? null,
     getAllowedIntegrationsFromEnv()

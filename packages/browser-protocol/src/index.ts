@@ -248,12 +248,21 @@ export interface BrowserPanelAnchor {
 }
 
 /**
+ * How the shell returns a snapshot's pixels. A shell that predates `png`
+ * ignores the request and returns `dataUrl`.
+ */
+export type BrowserPanelSnapshotEncoding = 'data-url' | 'png'
+
+/**
  * Pixel-exact browser frame displayed during a renderer-owned toolbar menu.
  * The native page stays visible until this frame has painted, then the shell
  * hides it without changing its bounds or compositor attachment.
  */
 export interface BrowserPanelSnapshot {
-  dataUrl: string
+  /** The frame as a data URL; absent when `png` carries it. */
+  dataUrl?: string
+  /** The frame's lossless PNG bytes, when the caller asked for `png` encoding. */
+  png?: Uint8Array<ArrayBuffer>
   tabId: string
   zoomPercent: number
   /** Chat scope that owns the captured tab. */

@@ -10,7 +10,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { PermissionType } from '@sim/platform-authz/workspace'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
 import {
@@ -594,6 +594,8 @@ export async function reconcileUserProjection(
 
 /** How long a bounded batch waits for one person's own locks before leaving them for later. */
 const PERSON_LOCK_TIMEOUT_MS = 250
+/** PostgreSQL's lock-not-available code, raised when a capped lock wait times out. */
+const PG_LOCK_NOT_AVAILABLE = '55P03'
 /** How long a bounded batch waits for the permission-group lock its closing policy pass takes. */
 const POLICY_LOCK_TIMEOUT_MS = 2_000
 
@@ -626,10 +628,16 @@ async function projectUsersTx(
     permissionGroups?: 'skip'
     maxHoldMs?: number
   }
-): Promise<{ delta: ProjectionDelta; projected: string[]; failed: string | null }> {
+): Promise<{
+  delta: ProjectionDelta
+  projected: string[]
+  failed: string | null
+  failedOnLockWait: boolean
+}> {
   const total = emptyDelta()
   const projected: string[] = []
   let failed: string | null = null
+  let failedOnLockWait = false
   const bounded = params.maxHoldMs !== undefined
   await acquireOrganizationMutationLock(tx, params.organizationId)
   /**
@@ -666,6 +674,7 @@ async function projectUsersTx(
           error: getErrorMessage(error),
         })
         failed = scimUserId
+        failedOnLockWait = getPostgresErrorCode(error) === PG_LOCK_NOT_AVAILABLE
         break
       }
     }
@@ -690,7 +699,7 @@ async function projectUsersTx(
     total.added.push(...policies.added)
     total.removed.push(...policies.removed)
   }
-  return { delta: total, projected, failed }
+  return { delta: total, projected, failed, failedOnLockWait }
 }
 
 /** Reconciles several users, in a stable order so concurrent syncs cannot deadlock. */
@@ -714,8 +723,9 @@ export async function reconcileUsersProjection(
 /**
  * Projects users in the order given, in one bounded transaction (see `projectUsersTx`), so its
  * hold on the organization lock does not grow with load or with one person's lock waits. Returns
- * how many of `scimUserIds`, from the start, it projected, and the person after them it had to
- * leave, if any; their stopped runs are delivered once it commits.
+ * how many of `scimUserIds`, from the start, it projected, the person after them it had to
+ * leave, if any, and whether a capped lock wait is what left them; their stopped runs are
+ * delivered once it commits.
  */
 export async function reconcileUsersProjectionWithin(params: {
   connectionId: string
@@ -723,10 +733,12 @@ export async function reconcileUsersProjectionWithin(params: {
   scimUserIds: string[]
   mode?: ProjectionMode
   maxHoldMs: number
-}): Promise<{ projected: number; failed: string | null }> {
-  const { delta, projected, failed } = await db.transaction((tx) => projectUsersTx(tx, params))
+}): Promise<{ projected: number; failed: string | null; failedOnLockWait: boolean }> {
+  const { delta, projected, failed, failedOnLockWait } = await db.transaction((tx) =>
+    projectUsersTx(tx, params)
+  )
   deliverRunStops(delta.stoppedRuns)
-  return { projected: projected.length, failed }
+  return { projected: projected.length, failed, failedOnLockWait }
 }
 
 /**

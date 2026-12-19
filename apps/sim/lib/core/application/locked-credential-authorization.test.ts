@@ -95,6 +95,8 @@ function queueScope(scope: AccessRequestScope) {
       { id: 'workspace', organizationId: 'org', allowPersonalApiKeys: true },
     ])
     queueTableRows(permissions, [{ id: 'grant' }])
+    /** An OAuth caller's membership in the organization that owns the workspace. */
+    queueTableRows(member, [{ role: 'admin' }])
   } else {
     queueTableRows(member, [{ role: 'admin' }])
   }
@@ -122,10 +124,12 @@ describe('locked credential reauthorization', () => {
         const updated = { ...DEFAULT_PERMISSION_GROUP_CONFIG, [field]: true }
         mocks.lock.mockImplementation(async () => {
           mocks.workspaceConfig.mockResolvedValue({ config: updated })
-          mocks.organizationConfig.mockImplementation(async (_organizationId, executor) => {
-            expect(executor).toBe(db)
-            return updated
-          })
+          mocks.organizationConfig.mockImplementation(
+            async (_organizationId, _userId, executor) => {
+              expect(executor).toBe(db)
+              return updated
+            }
+          )
         })
         const execute = vi.fn()
         const projectAudit = vi.fn().mockReturnValue([])
@@ -203,6 +207,6 @@ describe('locked credential reauthorization', () => {
         { executor: db, forUpdate: true }
       )
     ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
-    expect(mocks.organizationConfig).toHaveBeenLastCalledWith('org', db)
+    expect(mocks.organizationConfig).toHaveBeenLastCalledWith('org', 'person', db)
   })
 })

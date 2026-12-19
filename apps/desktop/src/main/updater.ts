@@ -12,12 +12,15 @@ import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import type { BrowserWindow } from 'electron'
-import { app, autoUpdater as squirrelUpdater, dialog, net, systemPreferences } from 'electron'
+import { app, autoUpdater as squirrelUpdater, dialog, net } from 'electron'
 import { readFileWithinLimitSync, writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
+import { channelForOrigin, DEFAULT_ORIGIN } from '@/main/config'
 import { showShellDialog } from '@/main/dialogs'
+import { readManagedBoolean } from '@/main/managed-preferences'
 import { isSafeExternalUrl, openExternalSafe } from '@/main/navigation'
 import type { EventRecorder } from '@/main/observability'
 import { showShellDialogOver } from '@/main/visible-dialog'
+import { CHANNEL_IDENTITIES } from '@/shared/channel-identity'
 
 const logger = createLogger('DesktopUpdater')
 
@@ -370,17 +373,20 @@ const NOOP_UPDATER_HANDLE: UpdaterHandle = {
 
 /**
  * Shell state when an organization deploys and updates Sim itself: a
- * configuration profile sets `disableAutoUpdates` in the app's `ai.sim.desktop`
- * preference domain, the key Claude Desktop also uses. Sim then never checks
- * for, downloads, or offers an update.
+ * configuration profile sets `disableAutoUpdates` in the app's preference domain
+ * (its bundle ID, `ai.sim.desktop` for production), the key Claude Desktop also
+ * uses. Sim then never checks for, downloads, or offers an update.
  */
 const POLICY_DISABLED_UPDATER_HANDLE: UpdaterHandle = {
   ...NOOP_UPDATER_HANDLE,
   getState: () => ({ status: 'idle', disabledByPolicy: true }),
 }
 
+/** Reads only the profile-installed value, so a user cannot opt out with `defaults write`. */
 function updatesDisabledByPolicy(platform: NodeJS.Platform): boolean {
-  return platform === 'darwin' && systemPreferences.getUserDefault('disableAutoUpdates', 'boolean')
+  if (platform !== 'darwin') return false
+  const bundleId = CHANNEL_IDENTITIES[channelForOrigin(DEFAULT_ORIGIN)].appId
+  return readManagedBoolean(bundleId, 'disableAutoUpdates') === true
 }
 
 /** True when candidate is strictly newer than current. */

@@ -143,6 +143,7 @@ export function useAccessRequestPreview(organizationId: string, requestId: strin
     queryFn: ({ signal }) =>
       requestJson(previewAccessRequestContract, {
         params: { id: organizationId, requestId },
+        query: {},
         signal,
       }),
     enabled: Boolean(organizationId && requestId),

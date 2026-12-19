@@ -96,18 +96,22 @@ export async function openAudioSource(
   const close = async () => {
     const port = worklet?.port
     worklet = null
-    if (port) {
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, FLUSH_MS)
-        flushed = () => {
-          clearTimeout(timer)
-          resolve()
-        }
-        port.postMessage('flush')
-      })
+    try {
+      if (port) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, FLUSH_MS)
+          flushed = () => {
+            clearTimeout(timer)
+            resolve()
+          }
+          port.postMessage('flush')
+        })
+      }
+    } finally {
+      // The device is let go of even when handing on the last sound fails.
+      for (const each of stream.getTracks()) each.stop()
+      if (context.state !== 'closed') void context.close()
     }
-    for (const each of stream.getTracks()) each.stop()
-    if (context.state !== 'closed') void context.close()
   }
   try {
     if (!audio) throw new Error('The request was granted without sound')

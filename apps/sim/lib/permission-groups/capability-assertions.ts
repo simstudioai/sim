@@ -56,7 +56,9 @@ export async function isWorkspaceCapabilityWithheld(
 }
 
 /**
- * The organization-scoped counterpart of {@link isWorkspaceCapabilityWithheld}.
+ * The organization-scoped counterpart of {@link isWorkspaceCapabilityWithheld}, decided by
+ * `userId`'s account-level config: the default group plus their grants that apply everywhere.
+ * `null` asks about the organization with no person behind the act: the default group alone.
  *
  * Outside the per-request memo on purpose. That memo is keyed by user and
  * workspace, and this decision is keyed by organization alone, so sharing it
@@ -67,11 +69,12 @@ export async function isWorkspaceCapabilityWithheld(
  */
 export async function isOrganizationCapabilityWithheld(
   organizationId: string,
+  userId: string | null,
   capability: StaticPermissionGroupCapability
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await getUserPermissionConfigForOrganization(organizationId)
+    await getUserPermissionConfigForOrganization(organizationId, userId)
   )
 }
 
@@ -83,11 +86,12 @@ export async function isOrganizationCapabilityWithheld(
  */
 export async function isEntitledOrganizationCapabilityWithheld(
   organizationId: string,
+  userId: string | null,
   capability: StaticPermissionGroupCapability,
   executor: DbOrTx
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await getEntitledOrganizationPermissionConfig(organizationId, executor)
+    await getEntitledOrganizationPermissionConfig(organizationId, userId, executor)
   )
 }

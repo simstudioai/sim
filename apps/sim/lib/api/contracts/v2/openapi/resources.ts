@@ -32,6 +32,7 @@ import {
   v2UpdateMcpServerContract,
 } from '@/lib/api/contracts/v2/mcp-servers'
 import { v2GetMetaContract } from '@/lib/api/contracts/v2/meta'
+import { accessGrantOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/access-grants'
 import { accessRequestOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/access-requests'
 import { credentialMemberOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/credential-members'
 import { organizationUsageOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organization-usage'
@@ -2568,6 +2569,7 @@ const declaredRoutes = [
   ...workspaceInvitationOpenApiRoutes,
   ...organizationUsageOpenApiRoutes,
   ...accessRequestOpenApiRoutes,
+  ...accessGrantOpenApiRoutes,
   ...sourceCatalogOpenApiRoutes,
 ] as const
 
@@ -2592,6 +2594,11 @@ export const resourcesOpenApiDocument = defineOpenApiDocument({
   },
   servers: [{ url: 'https://www.sim.ai', description: 'Production' }],
   tags: [
+    {
+      name: 'Access Grants',
+      description:
+        'Give named members items on top of their permission group, and read what decided each member’s access.',
+    },
     {
       name: 'Access Requests',
       description:

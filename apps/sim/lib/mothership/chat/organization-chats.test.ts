@@ -229,7 +229,7 @@ describe('organization Build admission', () => {
         }
       }
       if (!allowed) expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-      expect(permissionConfig).toHaveBeenCalledWith('org-1')
+      expect(permissionConfig).toHaveBeenCalledWith('org-1', 'member-1')
     }
   )
   it('keeps Search and saved-history reads available without Build permission', async () => {

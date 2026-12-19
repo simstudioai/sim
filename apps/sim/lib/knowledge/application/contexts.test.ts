@@ -258,7 +258,7 @@ describe('knowledge application contexts', () => {
         ).resolves.toBe('authorized')
         expect(
           permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
-        ).toHaveBeenLastCalledWith(organizationId)
+        ).toHaveBeenLastCalledWith(organizationId, principal.userId)
       }
       expect(execute).toHaveBeenCalledTimes(2)
       vi.clearAllMocks()

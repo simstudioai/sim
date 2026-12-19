@@ -1305,7 +1305,6 @@ interface UploadFileBatchParams {
   workspaceId: string
   files: readonly File[]
   folderId?: string | null
-  skipToast?: boolean
   onProgress?: (event: UploadProgressEvent) => void
   /** Runs as each upload settles, before the next one starts. */
   onFileSettled?: (index: number, result: PromiseSettledResult<UploadFileResponse>) => void
@@ -1316,7 +1315,8 @@ interface UploadFileBatchParams {
  * failures included (a lost response may follow a stored file). Refreshing per file would
  * refetch every list, lookup, and folder size once per upload, a burst that trips the read rate
  * limit on a large batch. Open file browsers, the uploader's included, still see each file
- * land through the coalesced `workspace-files-changed` broadcast.
+ * land through the coalesced `workspace-files-changed` broadcast. It shows no toast per file:
+ * the caller reports the batch once from the returned results.
  */
 export function useUploadWorkspaceFileBatch() {
   const queryClient = useQueryClient()
@@ -1326,7 +1326,6 @@ export function useUploadWorkspaceFileBatch() {
       workspaceId,
       files,
       folderId,
-      skipToast,
       onProgress,
       onFileSettled,
     }: UploadFileBatchParams): Promise<PromiseSettledResult<UploadFileResponse>[]> => {
@@ -1339,7 +1338,7 @@ export function useUploadWorkspaceFileBatch() {
               workspaceId,
               file,
               folderId,
-              skipToast,
+              skipToast: true,
               skipInvalidation: true,
               onProgress,
             })

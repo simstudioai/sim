@@ -617,7 +617,7 @@ export async function listCredentialProviderCatalog(
     'organizationId' in context ? context.organizationId : context.workspaceOrganizationId
   const [allowedIntegrations, blockVisibility, keylessAvailable] = await Promise.all([
     'organizationId' in context
-      ? allowedOrganizationIntegrationTypes(context.organizationId)
+      ? allowedOrganizationIntegrationTypes(principal, context.organizationId)
       : allowedIntegrationTypes(principal, context.workspaceId),
     getBlockVisibility({
       ...(userId ? { userId } : {}),

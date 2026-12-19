@@ -635,7 +635,7 @@ async function handleExecutePost(
       }
 
       try {
-        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId)
+        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId, { grants: false })
       } catch (err) {
         if (err instanceof PublicApiNotAllowedError) {
           return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: 401 })

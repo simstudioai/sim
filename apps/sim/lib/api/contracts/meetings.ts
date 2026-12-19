@@ -228,11 +228,21 @@ const meetingDetailSchema = z.object({
   timeZone: z.string(),
   owner: ownerSchema,
   isOwner: z.boolean(),
-  summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
+  summary: z
+    .object({
+      gist: z.string(),
+      body: z.string(),
+      /**
+       * Whether its owner changed it, so that writing it again would replace their edits. Defaults
+       * for servers that predate it.
+       */
+      edited: z.boolean().default(false),
+    })
+    .nullable(),
   /** Why its summary failed, when its owner can have it fixed; null otherwise, and for everyone else. */
   summaryFailure: z.enum(['out_of_usage', 'model_unavailable']).nullable(),
-  /** @deprecated Read `summaryFailure`; kept while pages loaded before it still read this. */
-  outOfUsage: z.boolean(),
+  /** @deprecated Read `summaryFailure`; kept for pages and desktop windows opened on 0.9.85. */
+  outOfUsage: z.boolean().optional(),
   /** The product it was imported from; null for one recorded in Sim. */
   importSource: z.enum(IMPORT_SOURCES).nullable(),
   /** Its owner's private notes; null when there are none, and always for everyone else. */

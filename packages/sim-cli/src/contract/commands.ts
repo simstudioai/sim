@@ -8,6 +8,11 @@ const PERMISSION_GROUP_MEMBER_FLAGS = {
   groupId: { name: 'group', describe: 'Permission group identifier' },
 } as const
 
+const ACCESS_GRANT_FLAGS = {
+  ...ORGANIZATION_FLAG,
+  grantId: { name: 'grant', describe: 'Access grant identifier' },
+} as const
+
 const DEFAULT_FLAG = {
   isDefault: { name: 'default', boolean: true, negatable: true },
 } as const
@@ -1754,6 +1759,58 @@ blocks you add from it.`,
   },
   updateTableView: {
     flags: { isDefault: { ...DEFAULT_FLAG.isDefault, renamedFrom: ['is-default'] } },
+  },
+  listAccessGrants: {
+    command: 'grants list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'people', path: 'memberCount' },
+      { header: 'ends', path: 'endsAt', format: 'timestamp' },
+    ],
+  },
+  getAccessGrant: {
+    command: 'grants get',
+    pathFlags: ACCESS_GRANT_FLAGS,
+  },
+  createAccessGrant: {
+    command: 'grants create',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  updateAccessGrant: {
+    command: 'grants update',
+    pathFlags: ACCESS_GRANT_FLAGS,
+    // `appliesEverywhere` is `z.literal(true)`, so a generated `--no-applies-everywhere`
+    // would send a false the route rejects. `boolean` suppresses the negation.
+    flags: { appliesEverywhere: { boolean: true } },
+  },
+  deleteAccessGrant: {
+    command: 'grants delete',
+    pathFlags: ACCESS_GRANT_FLAGS,
+    confirm:
+      'This permanently deletes the grant; its people lose what it gave at their next request.',
+  },
+  addAccessGrantMembers: {
+    command: 'grants members add',
+    pathFlags: ACCESS_GRANT_FLAGS,
+  },
+  removeAccessGrantMember: {
+    command: 'grants members remove',
+    pathFlags: ACCESS_GRANT_FLAGS,
+    confirm: 'This takes the person off the grant; they lose what it gave at their next request.',
+  },
+  listAccessItemHolders: {
+    command: 'grants holders',
+    pathFlags: ORGANIZATION_FLAG,
+    /** `--all-workspaces` reads the account-level answer, outside any workspace. */
+    allWorkspaces: true,
+  },
+  getMemberEffectiveAccess: {
+    command: 'organizations members effective-access',
+    pathFlags: ORGANIZATION_FLAG,
+    /** `--all-workspaces` reads the account-level answer, outside any workspace. */
+    allWorkspaces: true,
   },
   listPermissionGroups: {
     command: 'permission-groups list',

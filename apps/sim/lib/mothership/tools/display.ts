@@ -536,7 +536,7 @@ function setGlobalWorkflowVariablesTitle(args: ToolArgs): string {
  * are decoded so an encoded source compares correctly against a plain-text
  * destination leaf.
  */
-export function mvDisplayVerb(
+function mvDisplayVerb(
   source: string | undefined,
   destination: string | undefined
 ): 'Renaming' | 'Moving' {

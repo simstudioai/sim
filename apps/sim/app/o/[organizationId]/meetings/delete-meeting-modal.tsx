@@ -27,7 +27,7 @@ export function DeleteMeetingModal({
       title='Delete meeting'
       text={[
         { text: meeting.title, bold: true },
-        ' will move to Recently deleted, and people you shared it with will lose access.',
+        ' will move to Recently deleted, where you can restore it. People you shared it with will lose access.',
       ]}
       confirm={{
         label: 'Delete',

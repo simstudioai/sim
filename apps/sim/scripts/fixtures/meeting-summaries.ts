@@ -75,7 +75,7 @@ export const MEETING_FIXTURES: MeetingFixture[] = [
     reject: [/tomorrow/i, /- .*mobile app.*\?line=/i, /can you hear/i],
   },
   {
-    name: 'German, summarized in English',
+    name: 'German, summarized in German',
     input: meeting(
       [
         ['me', 'Guten Morgen zusammen. Wir müssen heute über den Umzug des Lagers sprechen.'],
@@ -91,11 +91,11 @@ export const MEETING_FIXTURES: MeetingFixture[] = [
       ],
       { title: 'Lagerumzug' }
     ),
-    expect: [/warehouse/i, /4[.,]?000/, /Jonas: .*Dec(ember)? 11.*\?line=[45]\)/],
-    reject: [/Vertrag|Miete|Nebenkosten/],
+    expect: [/Lager/i, /4[.,]?000/, /Jonas: .*11\..*\?line=[45]\)/],
+    reject: [/\b(warehouse|contract|rent)\b/i, /Next steps/],
   },
   {
-    name: 'English and German in one meeting',
+    name: 'Mostly English, some German',
     input: meeting([
       ['me', 'So the release is planned for the sixteenth, right?'],
       ['others', 'Eigentlich ja, aber die Übersetzungen fehlen noch.'],
@@ -103,6 +103,7 @@ export const MEETING_FIXTURES: MeetingFixture[] = [
       ['others', 'Ungefähr zweihundert. Lena schafft das bis Montag.'],
       ['me', 'Okay, Lena finishes the translations by Monday, and we keep the sixteenth.'],
       ['others', 'Passt. Falls es nicht klappt, verschieben wir auf Januar.'],
+      ['me', "Great. Then I'll tell marketing the date stands, and we check in on Monday."],
     ]),
     expect: [/Lena: .*Dec(ember)? 14.*\?line=[34]\)/, /200|two hundred/i, /January/i],
     reject: [/Übersetzungen|verschieben/],

@@ -9,6 +9,7 @@ import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
 import type { AccessRequestDecision } from '@/ee/access-requests/lib/schemas'
 import type { StoredAccessRequestTarget } from '@/ee/access-requests/lib/targets'
 import type {
+  AccessRequestOutcomeChoice,
   AccessRequestPreview,
   AccessRequestRecord,
   ResolveAccessRequestDecision,
@@ -45,6 +46,10 @@ export interface AccessRequestKindReviewArgs {
   target: StoredAccessRequestTarget
   actor: AccessRequestActor
   prepared: PreparedAccessRequestReview | null
+  /** What the reviewer chose for a permission request; `policy` when not given. */
+  choice?: AccessRequestOutcomeChoice
+  /** The resolve's time, so the review and the apply judge end dates alike. */
+  now?: Date
   /**
    * Given in a resolve, the transaction the apply runs in: the review locks what the apply reads
    * and writes, so none of it changes between the fingerprint check and the write.
@@ -81,8 +86,8 @@ interface AccessRequestKindReview {
 export interface AccessRequestKindResolver {
   /** Names the kind in a refusal of another kind's apply field. */
   label: string
-  /** The apply field this kind takes; null when apply takes none. */
-  applyField: AccessRequestApplyField | null
+  /** The apply fields this kind takes. */
+  applyFields: readonly AccessRequestApplyField[]
   prepare(
     row: StoredAccessRequest,
     target: StoredAccessRequestTarget

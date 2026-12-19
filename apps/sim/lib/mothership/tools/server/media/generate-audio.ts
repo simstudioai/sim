@@ -97,7 +97,13 @@ export const generateAudioServerTool: BaseServerTool<GenerateAudioArgs, Generate
         message: `Audio generation is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include falai.`,
       }
     }
-    if (!(await isModelVendorAllowed('falai', { userId: context.userId, workspaceId }))) {
+    if (
+      !(await isModelVendorAllowed('falai', {
+        userId: context.userId,
+        workspaceId,
+        grants: context.userHoldsGrants === true,
+      }))
+    ) {
       return {
         success: false,
         message: `Audio generation is not available under your organization's permission group.`,

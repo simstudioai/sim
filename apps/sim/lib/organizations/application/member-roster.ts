@@ -375,7 +375,11 @@ export const readOrganizationRoster: OperationUseCase<
     const isAdmin = isOrgAdminRole(callerMembership.role)
     if (
       !isAdmin &&
-      (await isOrganizationCapabilityWithheld(organizationId, 'organization.member_directory'))
+      (await isOrganizationCapabilityWithheld(
+        organizationId,
+        callerMembership.userId,
+        'organization.member_directory'
+      ))
     )
       throw new OrchestrationError('forbidden', capabilityRefusal('organization.member_directory'))
 
