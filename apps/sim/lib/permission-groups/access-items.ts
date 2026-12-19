@@ -13,7 +13,6 @@ import {
   isOAuthAppId,
   isOAuthAppOrigin,
 } from '@/lib/permission-groups/oauth-apps'
-import { findProviderFromModel } from '@/providers/models'
 
 /**
  * One setting a permission group restricts, as an access request asks for it or a grant gives it:
@@ -103,19 +102,12 @@ function allowlistOmits(allowed: readonly string[] | null, member: string): bool
 }
 
 /**
- * Whether denied-model entry `denied` covers `model`: the same id in any case, or the `ollama/`
- * id of a denied bare id that is itself an Ollama model, so both name the same model. A bare id
- * of another provider's model (`gpt-4o` for `ollama/gpt-4o`) is a different model, and lifting
- * one must never lift the other.
+ * Whether denied-model entry `denied` names `model`: the same id in any case, as the server's
+ * model gate compares them. A bare id never covers an `ollama/` id, or the reverse, since lifting
+ * one must never lift a different model.
  */
 function deniedModelCovers(denied: string, model: string): boolean {
-  const normalized = model.toLowerCase()
-  const entry = denied.toLowerCase()
-  if (entry === normalized) return true
-  if (!normalized.startsWith('ollama/') || entry !== normalized.slice('ollama/'.length))
-    return false
-  const provider = findProviderFromModel(entry)
-  return provider === null || provider === 'ollama'
+  return denied.toLowerCase() === model.toLowerCase()
 }
 
 /** Whether `config` withholds `item` itself, its prerequisites aside. */
@@ -162,7 +154,7 @@ function allowMember<T extends string>(allowed: T[] | null, member: T): T[] | nu
 
 /**
  * Lifts exactly `item`'s own restriction in `config`, in place: a feature turns its restriction
- * off, an allowlist gains the item (`null` already allows everything), every denylist entry covering it goes.
+ * off, an allowlist gains the item (`null` already allows everything), a denylist loses it.
  * Prerequisites are never lifted here; callers lift each as an item of its own.
  */
 export function liftAccessItem(config: PermissionGroupConfig, item: AccessItem): void {
