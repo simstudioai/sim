@@ -1,8 +1,8 @@
 /**
  * `printWorkflow`: a canonical workflow → one TypeScript source file plus optional function-code
  * files. Output is deterministic: the same input
- * prints byte-identical text, a one-param change touches one line, and the file is a Biome fixed
- * point. This module prints the blocks and the file around them; `scope.ts`, `params.ts`,
+ * prints byte-identical text, a one-param change touches one line, and the file is a `bun fmt`
+ * fixed point. This module prints the blocks and the file around them; `scope.ts`, `params.ts`,
  * `tools.ts` and `edges.ts` print the parts.
  */
 
@@ -362,7 +362,7 @@ function printSource(ctx: PrintContext): PrintResult {
   const footer = ctx.comments.take(anchors.footer)
   ctx.comments.dropRemaining()
 
-  // compareStrings is the order Biome's organizeImports keeps import specifiers in.
+  // For the SDK's lowercase export names, compareStrings is the order `bun fmt` sorts specifiers to.
   const importNames = [...ctx.imports].sort(compareStrings)
   const importLine = group([
     'import {',

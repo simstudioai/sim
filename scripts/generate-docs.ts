@@ -1476,7 +1476,7 @@ function compareCatalogNames(a: string, b: string): number {
  * `'\n'` is deliberate and load-bearing: a line-leading `/` is treated as opening a regex.
  * A newline is recorded as the previous significant character rather than skipped, so this
  * entry — not the `(` before it — is what decides a wrapped `value.match(` newline `/re/`.
- * Prettier and Biome both emit a binary `/` at end-of-line, never at the start of the next
+ * `bun fmt` (like Prettier) emits a binary `/` at end-of-line, never at the start of the next
  * one, so in this repo's formatted sources every line-leading `/` really is a regex, without
  * exception — `blocks/table.ts` and `blocks/table_v2.ts` both wrap a `.match(` argument this
  * way, and removing `'\n'` makes them lex as division and silently mis-scan. It is a
@@ -2221,10 +2221,8 @@ export const INTEGRATION_TOTALS = ${JSON.stringify(totals)} as const
     )
 
     const jsonPath = path.join(INTEGRATIONS_CATALOG_PATH, 'integrations.json')
-    // `JSON.stringify` always expands every array across multiple lines, but Biome's
-    // JSON formatter inlines short arrays of primitive strings. Pre-collapse those
-    // arrays here so the emitted file is already in Biome's canonical shape and
-    // `bun run check` does not churn it on every commit.
+    // `JSON.stringify` expands every array across lines; short string arrays stay inline
+    // to keep the committed catalog compact.
     const serialize = (value: unknown) =>
       JSON.stringify(value, null, 2).replace(
         /\[\n(\s+"[^"\n]*"(?:,\n\s+"[^"\n]*")*)\n\s+\]/g,

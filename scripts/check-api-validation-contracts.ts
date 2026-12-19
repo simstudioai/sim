@@ -207,7 +207,7 @@ const DOUBLE_CAST_PATTERN = /\bas unknown as\b/g
  * the request body without going through `parseRequest(...)` / a contract
  * and count toward the `rawJsonReads` ratchet.
  *
- * `\s` is multi-line (handles common Prettier/Biome formatting where the
+ * `\s` is multi-line (handles `bun fmt` formatting where the
  * `.clone()` and `.json()` calls land on separate lines).
  */
 const RAW_JSON_READ_PATTERN =

@@ -8,8 +8,8 @@
  * - `commented-out-code`: a run of `//` lines whose text parses as TypeScript. Git is the
  *   history; dead code left in a comment rots, misleads readers and agents into thinking it
  *   is a live option, and survives every refactor of the code around it.
- * - `biome-directive`: a `biome-ignore` comment. The repo lints with `bun lint` and nothing runs
- *   Biome's linter, so the directive suppresses nothing; it only misleads a reader into thinking a
+ * - `biome-directive`: a `biome-ignore` comment. Nothing runs Biome, so the directive suppresses
+ *   nothing; it only misleads a reader into thinking a
  *   rule is enforced and deliberately waived here. `bun lint`'s form is
  *   `// eslint-disable-next-line <rule> -- <reason>`.
  *
@@ -24,8 +24,7 @@
  * A legitimate exception (a code sample that must stay a line comment) takes
  * `// comment-hygiene-allow: <reason>` anywhere in the same comment group.
  *
- * The tree was swept clean when each rule landed (236 banners, 9 commented-out blocks, and every
- * `biome-ignore` converted when Biome's linter was removed), so there is no baseline: every hit fails.
+ * The tree was swept clean when each rule landed, so there is no baseline: every hit fails.
  *
  * Run: `bun run check:comment-hygiene`
  */
