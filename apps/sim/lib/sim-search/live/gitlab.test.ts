@@ -736,3 +736,66 @@ describe('GitLab group code search', () => {
     expect(gitlabGroup.takeMostInFlight()).toBe(1)
   })
 })
+
+describe('GitLab instance-wide search', () => {
+  const instanceSearch = (kind: 'code' | 'issues'): NativeSearchInput => ({
+    query: 'cache',
+    limit: 10,
+    scopes: [],
+    native: { provider: 'gitlab', query: 'cache', kind },
+  })
+
+  it('searches every project at once, archived projects and forks included', async () => {
+    const { client, requests } = gitlab({
+      '/api/v4/search': (query) =>
+        query?.scope === 'blobs' &&
+        query.include_archived === 'true' &&
+        query.exclude_forks === 'false'
+          ? [{ basename: 'a.ts', path: 'a.ts', data: 'cache', project_id: 42, ref: 'main' }]
+          : [],
+    })
+    const page = await searchGitLab(client, instanceSearch('code'), {
+      instance: true,
+      backend: 'source-a/instance',
+    })
+    expect(page.documents.map((document) => [document.container, document.title])).toEqual([
+      ['42', 'a.ts'],
+    ])
+    expect(requests).toEqual(['/api/v4/search'])
+  })
+
+  it('finds a person’s issues in every project, not only the token’s own', async () => {
+    const { client } = gitlab({
+      '/api/v4/issues': (query) =>
+        query?.author_id === '7' && query.scope === 'all' && query.non_archived === 'false'
+          ? [{ iid: 1, project_id: 42, title: 'Archived', updated_at: '2026-11-01T00:00:00Z' }]
+          : [],
+    })
+    const page = await searchGitLab(client, instanceSearch('issues'), {
+      instance: true,
+      person: { id: 7, emails: ['ada@example.com'] },
+    })
+    expect(page.documents.map((document) => document.title)).toEqual(['Archived'])
+  })
+
+  it('lists dated issues across the instance, archived projects included', async () => {
+    const { client, requests } = gitlab({
+      '/api/v4/issues': (query) =>
+        query?.scope === 'all' &&
+        query.non_archived === 'false' &&
+        query.include_archived === undefined &&
+        query.search === 'cache' &&
+        query.updated_after === '2026-11-01T00:00:00.000Z' &&
+        query.order_by === 'updated_at'
+          ? [{ iid: 1, project_id: 42, title: 'Dated', updated_at: '2026-11-02T00:00:00Z' }]
+          : [],
+    })
+    const page = await searchGitLab(
+      client,
+      { ...instanceSearch('issues'), filters: { startDate: '2026-11-01T00:00:00Z' } },
+      { instance: true }
+    )
+    expect(page.documents.map((document) => document.title)).toEqual(['Dated'])
+    expect(requests).toEqual(['/api/v4/issues'])
+  })
+})

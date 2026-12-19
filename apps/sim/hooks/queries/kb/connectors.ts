@@ -387,7 +387,8 @@ async function discoverGroup(
   }
 }
 
-type CreateConnectorParams = CreateConnectorBody & DiscoveryOptions & { knowledgeBaseId: string }
+export type CreateConnectorParams = CreateConnectorBody &
+  DiscoveryOptions & { knowledgeBaseId: string }
 
 async function createConnector(
   client: QueryClient,

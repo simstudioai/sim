@@ -488,6 +488,108 @@ describe('authorized live retrieval', () => {
     expect(mocks.read).not.toHaveBeenCalled()
     expect(mocks.adminRead).not.toHaveBeenCalled()
   })
+  it('searches a GitLab source named by its own account through the account now searching it', async () => {
+    const gitlab = {
+      ...account,
+      id: 'gitlab-source:a',
+      provider: 'gitlab',
+      type: 'admin_source',
+      memberAccountIds: ['gitlab-source:a', 'gitlab-source:b'],
+    }
+    mocks.accounts.mockResolvedValue([gitlab])
+    mocks.resolveAccount.mockResolvedValue({
+      account: gitlab,
+      accessToken: 'admin-secret',
+      origin: 'https://gitlab.company.com',
+      adminSource: { id: 'a', config: {} },
+    })
+    const result = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        nativeQueries: [{ provider: 'gitlab', accountId: 'gitlab-source:b', query: 'launch' }],
+      },
+    })
+    expect(mocks.adminSearch).toHaveBeenCalled()
+    expect(result.results).toHaveLength(1)
+  })
+  it('counts queries naming different sources of one GitLab account against that one account', async () => {
+    const gitlab = {
+      ...account,
+      id: 'gitlab-source:a',
+      provider: 'gitlab',
+      type: 'admin_source',
+      memberAccountIds: ['gitlab-source:a', 'gitlab-source:b'],
+    }
+    mocks.accounts.mockResolvedValue([gitlab])
+    const named = (accountId: string) => ({
+      provider: 'gitlab' as const,
+      accountId,
+      query: 'launch',
+    })
+
+    await expect(
+      searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, nativeQueries: [named('gitlab-source:a'), named('gitlab-source:b')] },
+      })
+    ).rejects.toMatchObject({ code: 'validation', message: 'Duplicate native query.' })
+    expect(mocks.adminSearch).not.toHaveBeenCalled()
+  })
+  it('names the GitLab source a combined account found a document through, so it reads after that account changes', async () => {
+    const combined = (id: string, members: string[]) => ({
+      ...account,
+      id,
+      provider: 'gitlab',
+      type: 'admin_source',
+      memberAccountIds: members,
+    })
+    const before = combined('gitlab-source:a', ['gitlab-source:a', 'gitlab-source:b'])
+    mocks.accounts.mockResolvedValue([before])
+    mocks.resolveAccount.mockImplementation(async () => ({
+      account: before,
+      accessToken: 'admin-secret',
+      origin: 'https://gitlab.company.com',
+      adminSource: { id: 'a', config: {} },
+    }))
+    const found = { ...document, id: 'src/a.ts', container: '42', kind: 'code' }
+    mocks.adminSearch.mockResolvedValue({
+      documents: [{ ...found, accountId: 'gitlab-source:b' }],
+    })
+    const searched = await searchLiveKnowledge.execute({ principal, input })
+    const { documentId } = searched.results[0]
+    expect(decodeLiveReference(documentId).account).toBe('gitlab-source:b')
+
+    const after = combined('gitlab-source:b', ['gitlab-source:b', 'gitlab-source:c'])
+    mocks.resolveAccount.mockImplementation(async (_owner, _userId, accountId: string) => {
+      if (accountId !== 'gitlab-source:b') throw new Error('No such account')
+      return {
+        account: after,
+        accessToken: 'admin-secret',
+        origin: 'https://gitlab.company.com',
+        adminSource: { id: 'b', config: {} },
+      }
+    })
+    mocks.adminRead.mockResolvedValue(found)
+    await readLiveDocument.execute({
+      principal,
+      input: {
+        workspaceId: 'workspace',
+        documentId,
+        limit: 1,
+        resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+      },
+    })
+    expect(mocks.resolveAccount).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'reader',
+      'gitlab-source:b',
+      expect.anything()
+    )
+    expect(mocks.adminRead).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'src/a.ts', container: '42', kind: 'code' })
+    )
+  })
   it('does not fall back to unrestricted GitLab search when permission discovery fails', async () => {
     const gitlab = {
       ...account,

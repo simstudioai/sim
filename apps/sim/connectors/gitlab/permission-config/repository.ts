@@ -20,6 +20,7 @@ import {
   GITLAB_CSV_MAX_ROWS,
   type GitLabPermissionInput,
   type GitLabPermissionSummary,
+  gitLabCsvFilesOptional,
   setGitLabCsvContext,
 } from '@/connectors/gitlab/permission-config/types'
 
@@ -60,10 +61,11 @@ export function readGitLabPermissionMetadata(value: unknown) {
   return result
 }
 
+/** A CSV source stores both file summaries, or neither until its first permission import. */
 function validateSummaries(result: Omit<GitLabPermissionSummary, 'revision'>) {
   if (
     result.mode === 'csv'
-      ? !result.userMapping || !result.projectPermissions
+      ? !result.userMapping !== !result.projectPermissions
       : result.userMapping !== null || result.projectPermissions !== null
   )
     return invalidSnapshot()
@@ -96,10 +98,10 @@ export async function loadGitLabPermissionSnapshot(connectorId: string): Promise
   const userMappingRows = readRows(row.payload.userMappingRows)
   const projectPermissionRows = readRows(row.payload.projectPermissionRows)
   if (
-    metadata.mode === 'csv'
+    metadata.mode === 'csv' && metadata.userMapping
       ? !userMappingRows ||
         !projectPermissionRows ||
-        metadata.userMapping?.rowCount !== userMappingRows.length ||
+        metadata.userMapping.rowCount !== userMappingRows.length ||
         metadata.projectPermissions?.rowCount !== projectPermissionRows.length
       : userMappingRows !== null || projectPermissionRows !== null
   )
@@ -199,7 +201,13 @@ export function prepareGitLabPermissions(
   const userMapping = input.mode === 'csv' ? file('userMapping') : null
   const projectPermissions = input.mode === 'csv' ? file('projectPermissions') : null
   if (input.mode === 'csv' && (!userMapping || !projectPermissions)) {
-    throw new OrchestrationError('validation', 'Non-admin token mode requires both CSV files.')
+    if ((replacing && !existing) || !gitLabCsvFilesOptional(existing))
+      throw new OrchestrationError('validation', 'Non-admin token mode requires both CSV files.')
+    if (userMapping || projectPermissions)
+      throw new OrchestrationError(
+        'validation',
+        'Attach both CSV files, or neither to add permissions later.'
+      )
   }
   if ('group' in project && userMapping && projectPermissions) {
     const paths = new Set(project.projects.map((entry) => entry.path))

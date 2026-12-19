@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   oauthReturn: vi.fn(),
   features: { knowledgeMemberAccess: true, knowledgeSourceMirroredAccess: true },
   create: vi.fn(),
+  createAsync: vi.fn(),
   update: vi.fn(),
   applyAccess: vi.fn(),
   updateSearchIntegration: vi.fn(),
@@ -203,6 +204,7 @@ connectorQueries.mockUseSearchIndex.mockImplementation(
 )
 connectorQueries.mockUseCreateConnector.mockImplementation(() => ({
   mutate: mocks.create,
+  mutateAsync: mocks.createAsync,
   isPending: mocks.createPending,
 }))
 connectorQueries.mockUseUpdateConnector.mockImplementation(() => ({
@@ -1153,5 +1155,209 @@ describe('resuming Search source setup', () => {
     expect(button('Sync frequency')).toHaveTextContent('Daily')
     await click(menuItem('Manual only'))
     expect(button('Sync frequency')).toHaveTextContent('Manual only')
+  })
+})
+
+describe('adding several GitLab groups at once', () => {
+  const GROUPS_PLACEHOLDER = 'group/subgroup or numeric ID, one per line'
+
+  async function openGroupSetup(onOpenChange = vi.fn()) {
+    await render(
+      <AddConnectorModal
+        open
+        onOpenChange={onOpenChange}
+        knowledgeBaseId='kb-search'
+        scope={{ kind: 'organization', organizationId: 'org-1' }}
+        isSearchIndex
+        initialConnectorType='gitlab'
+        initialAccessMode='admin'
+        lockConnectorType
+        lockedAccessMode='admin'
+      />
+    )
+    await fill('Enter your GitLab PAT', 'admin-pat')
+    await fill('gitlab.example.com', 'gitlab.example.test')
+    await chooseCombo('Project', 'Group')
+  }
+
+  function groupsField() {
+    const field = document.querySelector<HTMLTextAreaElement>(
+      `textarea[placeholder="${GROUPS_PLACEHOLDER}"]`
+    )
+    expect(field, 'Groups field').not.toBeNull()
+    return field as HTMLTextAreaElement
+  }
+
+  async function enterGroups(value: string) {
+    const field = groupsField()
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+        field,
+        value
+      )
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  it('creates one source per distinct group, one at a time, with the same settings', async () => {
+    const pending: (() => void)[] = []
+    mocks.createAsync.mockImplementation(
+      () => new Promise<void>((resolve) => pending.push(resolve))
+    )
+    const onOpenChange = vi.fn()
+    await openGroupSetup(onOpenChange)
+    await enterGroups('group-a\n\n  group-b  \ngroup-a\n12\n')
+    await click(button('Save connection'))
+
+    for (let created = 1; created <= 3; created++) {
+      expect(mocks.createAsync).toHaveBeenCalledTimes(created)
+      await act(async () => pending[created - 1]())
+    }
+    expect(mocks.create).not.toHaveBeenCalled()
+    const requests = mocks.createAsync.mock.calls.map(([request]) => request)
+    expect(requests.map((request) => request.sourceConfig.group)).toEqual([
+      'group-a',
+      'group-b',
+      '12',
+    ])
+    const { sourceConfig: firstConfig, ...first } = requests[0]
+    for (const { sourceConfig, ...request } of requests) {
+      expect(request).toEqual(first)
+      expect({ ...sourceConfig, group: undefined }).toEqual({ ...firstConfig, group: undefined })
+    }
+    expect(requests[0]).toMatchObject({
+      connectorType: 'gitlab',
+      accessMode: 'admin',
+      apiKey: 'admin-pat',
+      organizationId: 'org-1',
+      sourceConfig: { host: 'gitlab.example.test', scope: 'group' },
+    })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('stops adding groups when the dialog is closed', async () => {
+    const pending: (() => void)[] = []
+    mocks.createAsync.mockImplementation(
+      () => new Promise<void>((resolve) => pending.push(resolve))
+    )
+    const onOpenChange = vi.fn()
+    await openGroupSetup(onOpenChange)
+    await enterGroups('group-a\ngroup-b\ngroup-c')
+    await click(button('Save connection'))
+    mocks.createPending = true
+    await act(async () => pending[0]())
+    expect(mocks.createAsync).toHaveBeenCalledTimes(2)
+
+    await click(button('Cancel'))
+    await act(async () => pending[1]())
+
+    expect(mocks.createAsync).toHaveBeenCalledTimes(2)
+    expect(onOpenChange.mock.calls).toEqual([[false]])
+  })
+
+  it('stops adding groups when the dialog is unmounted', async () => {
+    const pending: (() => void)[] = []
+    mocks.createAsync.mockImplementation(
+      () => new Promise<void>((resolve) => pending.push(resolve))
+    )
+    await openGroupSetup()
+    await enterGroups('group-a\ngroup-b\ngroup-c')
+    await click(button('Save connection'))
+    await act(async () => pending[0]())
+
+    await act(async () => root?.unmount())
+    root = null
+    await act(async () => pending[1]())
+
+    expect(mocks.createAsync).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the groups that were added and leaves only the failed ones to retry', async () => {
+    mocks.createAsync.mockImplementation(async ({ sourceConfig }) => {
+      if (sourceConfig.group === 'group-b') throw new Error('Group not found')
+    })
+    const onOpenChange = vi.fn()
+    await openGroupSetup(onOpenChange)
+    await enterGroups('group-a\ngroup-b\ngroup-c')
+    await click(button('Save connection'))
+
+    expect(mocks.createAsync).toHaveBeenCalledTimes(3)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(groupsField().value).toBe('group-b')
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'group-b: Group not found'
+    )
+
+    mocks.createAsync.mockClear()
+    mocks.createAsync.mockResolvedValue(undefined)
+    await enterGroups('group-b\ngroup-d')
+    await click(button('Save connection'))
+    expect(mocks.createAsync.mock.calls.map(([request]) => request.sourceConfig.group)).toEqual([
+      'group-b',
+      'group-d',
+    ])
+  })
+
+  it('sends a single group through the existing create request', async () => {
+    await openGroupSetup()
+    await enterGroups('  group-a  \n')
+    await click(button('Save connection'))
+
+    expect(mocks.createAsync).not.toHaveBeenCalled()
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(mocks.create.mock.calls[0][0].sourceConfig.group).toBe('group-a')
+  })
+
+  it('refuses more than 100 groups in one submission', async () => {
+    await openGroupSetup()
+    await enterGroups(Array.from({ length: 101 }, (_, index) => `group-${index}`).join('\n'))
+    await click(button('Save connection'))
+
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.createAsync).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('100 groups')
+  })
+
+  async function attachCsv(title: string, content: string) {
+    const input = document.querySelector<HTMLInputElement>(
+      `input[type="file"][aria-label="${title}"]`
+    )
+    expect(input, `File input ${title}`).not.toBeNull()
+    const file = Object.assign(new File([content], `${title}.csv`), {
+      arrayBuffer: async () => new TextEncoder().encode(content).buffer,
+    })
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    await act(async () => {
+      input?.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  }
+
+  it('adds several groups in CSV mode without files, each waiting for its permission import', async () => {
+    mocks.createAsync.mockResolvedValue(undefined)
+    await openGroupSetup()
+    await click(button('Non-admin token'))
+    await enterGroups('group-a\ngroup-b')
+    await click(button('Save connection'))
+
+    const requests = mocks.createAsync.mock.calls.map(([request]) => request)
+    expect(requests.map((request) => request.sourceConfig.group)).toEqual(['group-a', 'group-b'])
+    for (const request of requests) {
+      expect(request.permissionConfig).toEqual({ provider: 'gitlab', mode: 'csv' })
+    }
+  })
+
+  it('refuses CSV files when adding several groups', async () => {
+    await openGroupSetup()
+    await click(button('Non-admin token'))
+    await attachCsv('User mapping', '1,a@example.test')
+    await attachCsv('Project permissions', 'group-a/project,1')
+    await enterGroups('group-a\ngroup-b')
+    await click(button('Save connection'))
+
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.createAsync).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'Attach CSV files only when adding one group'
+    )
   })
 })

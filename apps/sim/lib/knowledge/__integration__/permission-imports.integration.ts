@@ -34,6 +34,7 @@ import {
   gitLabPermissionData,
   loadGitLabPermissionSnapshot,
   prepareGitLabPermissions,
+  readGitLabPermissionSummaries,
 } from '@/connectors/gitlab/permission-config/repository'
 
 describe('permission import persistence and access', () => {
@@ -349,6 +350,64 @@ describe('permission import persistence and access', () => {
     },
     300_000
   )
+
+  it('creates a CSV source without files that grants nobody until its first import publishes', async () => {
+    const connectorId = await source()
+    const alice = `u:${owners[0].aliceId}@fixture.test`
+    const scope = { host: metadata.host, group: metadata.group, projects: metadata.projects }
+    const created = prepareGitLabPermissions({ mode: 'csv' }, scope, null, false)
+    await locked(connectorId, (tx) =>
+      writeConnectorPermissions(tx, connectorId, {
+        ...gitLabPermissionData(created),
+        expectedRevision: created.expectedRevision,
+      })
+    )
+    expect((await readGitLabPermissionSummaries([connectorId])).get(connectorId)).toEqual({
+      mode: 'csv',
+      revision: 1,
+      userMapping: null,
+      projectPermissions: null,
+    })
+    const stored = await loadGitLabPermissionSnapshot(connectorId)
+    expect(stored).toMatchObject({ mode: 'csv', userMappingRows: null, revision: 1 })
+    expect(await connectorsGrantingSubject([connectorId], alice)).toEqual(new Set())
+    expect(
+      await loadConnectorPermissionGroupTokens(alice, {
+        kind: 'workspace',
+        workspaceId: owners[0].workspaceId,
+      })
+    ).toEqual([])
+
+    const id = await createImport(connectorId, 1)
+    /** Import creation records the source's current metadata, which has no file summaries yet. */
+    await db
+      .update(imports)
+      .set({ metadata: gitLabPermissionData(created).metadata })
+      .where(eq(imports.id, id))
+    await append(connectorId, id, {
+      partNumber: 0,
+      field: 'userMapping',
+      content: `1,${owners[0].aliceId}@fixture.test\n`,
+    })
+    await append(connectorId, id, {
+      partNumber: 1,
+      field: 'projectPermissions',
+      content: 'engineering/allowed,1\n',
+    })
+    const record = await loadPermissionImport(id, connectorId)
+    if (!record || !stored) throw new Error('Missing import or source permissions')
+    await validatePermissionImportScope(record, stored)
+    const revision = await publish(connectorId, id, 1)
+    expect(
+      await readConnectorPermissionGrants(
+        connectorId,
+        revision,
+        ['project:11', 'project:12'],
+        alice
+      )
+    ).toEqual(new Set(['project:11']))
+    expect((await loadGitLabPermissionSnapshot(connectorId))?.importId).toBe(id)
+  })
 
   it('authorizes only the current completed generation while preserving owner, revision and rewrite gates', async () => {
     const connectorId = await source()
