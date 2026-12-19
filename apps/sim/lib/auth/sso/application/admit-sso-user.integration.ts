@@ -126,9 +126,9 @@ describe('SSO admission with a hosted SCIM directory in PostgreSQL', () => {
     await db.delete(schema.user).where(inArray(schema.user.id, [ownerId, userId]))
   })
 
-  async function admit() {
+  async function admit(sessionId = generateId()) {
     return runtime.admitSsoUser.execute({
-      principal: { kind: 'session', userId, sessionId: generateId() },
+      principal: { kind: 'session', userId, sessionId },
       input: { providerId },
     })
   }
@@ -224,6 +224,109 @@ describe('SSO admission with a hosted SCIM directory in PostgreSQL', () => {
 
     await expect(admit()).resolves.toEqual({ kind: 'already-member', organizationId, memberId })
     expect(await emailVerified()).toBe(true)
+  })
+
+  /** An unverified account with a password, open in another browser when this sign-in arrives. */
+  async function signInToUsedAccount() {
+    const { db, schema, eq } = runtime
+    const now = new Date()
+    const sessionId = generateId()
+    await db.update(schema.user).set({ emailVerified: false }).where(eq(schema.user.id, userId))
+    await db.insert(schema.account).values({
+      id: generateId(),
+      accountId: userId,
+      providerId: 'credential',
+      userId,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.insert(schema.session).values(
+      [sessionId, generateId()].map((id) => ({
+        id,
+        token: id,
+        userId,
+        expiresAt: new Date(now.getTime() + 86_400_000),
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await admit(sessionId)
+    const [sessions, methods] = await Promise.all([
+      db
+        .select({ id: schema.session.id })
+        .from(schema.session)
+        .where(eq(schema.session.userId, userId)),
+      db
+        .select({ providerId: schema.account.providerId })
+        .from(schema.account)
+        .where(eq(schema.account.userId, userId)),
+    ])
+    expect(await emailVerified()).toBe(true)
+    return {
+      keptOnlyThisSession: sessions.length === 1 && sessions[0].id === sessionId,
+      hasPassword: methods.some((method) => method.providerId === 'credential'),
+      keptProvider: methods.some((method) => method.providerId === providerId),
+    }
+  }
+
+  it('ends what came before the first sign-in through the provider, except that sign-in', async () => {
+    expect(await signInToUsedAccount()).toEqual({
+      keptOnlyThisSession: true,
+      hasPassword: false,
+      keptProvider: true,
+    })
+  })
+
+  it('keeps the password of someone the provider signed in before their address changed', async () => {
+    const { db, schema, eq } = runtime
+    await db
+      .update(schema.account)
+      .set({ createdAt: new Date(Date.now() - 86_400_000) })
+      .where(eq(schema.account.userId, userId))
+
+    expect(await signInToUsedAccount()).toEqual({
+      keptOnlyThisSession: true,
+      hasPassword: true,
+      keptProvider: true,
+    })
+  })
+
+  it('leaves the address unverified when it changes while the sign-in is admitted', async () => {
+    const { db, schema, eq, sql } = runtime
+    await db.update(schema.user).set({ emailVerified: false }).where(eq(schema.user.id, userId))
+    const renamed = `${generateId()}@scim-sso.test`
+    const changing = createDeferred<number>()
+    const commit = createDeferred<void>()
+    const rename = db.transaction(async (tx) => {
+      await tx
+        .update(schema.user)
+        .set({ email: renamed, normalizedEmail: renamed })
+        .where(eq(schema.user.id, userId))
+      const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      changing.resolve(connection.pid)
+      await commit.promise
+    })
+    const renamingPid = await changing.promise
+    const admission = admit()
+    try {
+      await vi.waitFor(
+        async () => {
+          const [waiting] = await db.execute<{ pid: number }>(sql`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND ${renamingPid}::int = ANY(pg_blocking_pids(pid))
+          `)
+          expect(waiting).toBeDefined()
+        },
+        { timeout: 5_000, interval: 25 }
+      )
+    } finally {
+      commit.resolve()
+      await rename
+    }
+
+    await admission
+    expect(await emailVerified()).toBe(false)
   })
 
   it('leaves an address outside the provider domain unverified', async () => {

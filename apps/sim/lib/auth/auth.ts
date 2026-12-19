@@ -54,6 +54,7 @@ import {
 } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
+import { firstVerificationPlugin, readBrowserProof } from '@/lib/auth/first-verification'
 import {
   type AuthenticationSecurityAuditSnapshot,
   captureAuthenticationSecurityAudit,
@@ -893,6 +894,10 @@ export const auth = betterAuth({
     accountLinking: {
       enabled: true,
       allowDifferentEmails: true,
+      /**
+       * A provider that proves the address may link to an account nobody has verified yet. Doing so
+       * verifies the account, which ends the access it gave until then (`first-verification.ts`).
+       */
       requireLocalEmailVerified: false,
       /**
        * Only providers that verify email ownership may auto-link to an existing
@@ -1429,7 +1434,12 @@ export const auth = betterAuth({
             userId: newSession.user.id,
             sessionId: newSession.session.id,
           },
-          input: { providerId },
+          input: {
+            providerId,
+            heldSignInMethods: newSession.user.emailVerified
+              ? []
+              : (await readBrowserProof(ctx, newSession.user.id, db)).methods,
+          },
         })
 
         if (admission.kind === 'denied') {
@@ -1608,6 +1618,7 @@ export const auth = betterAuth({
       expiresIn: 15 * 60, // 15 minutes in seconds
       overrideDefaultEmailVerification: true,
     }),
+    firstVerificationPlugin(),
     genericOAuth({
       config: buildConnectorProviders().map(withConnectDraftOutboundScope),
     }),

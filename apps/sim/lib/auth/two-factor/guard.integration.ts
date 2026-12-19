@@ -258,9 +258,10 @@ describe('two-factor authentication in PostgreSQL', () => {
 
   it('sends a redirecting sign-in to the two-factor page instead of signing in', async () => {
     const fixture = await createUser()
-    await enroll(fixture.email)
-    await db.delete(session).where(eq(session.userId, fixture.id))
+    const { cookie } = await enroll(fixture.email)
     await db.update(user).set({ emailVerified: false }).where(eq(user.id, fixture.id))
+    /** Signed out in the browser that then follows the link, which keeps its second factor. */
+    const signedOut = await auth.handler(request('/sign-out', {}, cookie))
     const token = await createEmailVerificationToken(
       process.env.BETTER_AUTH_SECRET ?? '',
       fixture.email
@@ -269,7 +270,7 @@ describe('two-factor authentication in PostgreSQL', () => {
     const response = await auth.handler(
       new Request(
         `http://localhost:3000/api/auth/verify-email?token=${token}&callbackURL=%2Fworkspace%3Ftab%3D1`,
-        { headers: { origin: 'http://localhost:3000' } }
+        { headers: { origin: 'http://localhost:3000', cookie: cookieHeader(signedOut, cookie) } }
       )
     )
 
@@ -668,11 +669,17 @@ describe('two-factor authentication in PostgreSQL', () => {
 
   it('keeps a handed-over desktop session from counting as a fresh sign-in', async () => {
     const fixture = await createUser()
+    await signInWithPassword(fixture.email)
+    const [browserSession] = await db
+      .select({ id: session.id })
+      .from(session)
+      .where(eq(session.userId, fixture.id))
     await db.delete(account).where(eq(account.userId, fixture.id))
     const signedInLongAgo = new Date(Date.now() - 60 * 60 * 1000)
 
     const token = await createDesktopHandoffToken({
       userId: fixture.id,
+      sessionId: browserSession.id,
       createdAt: signedInLongAgo,
     })
     const redeemed = await auth.handler(request('/one-time-token/verify', { token }))

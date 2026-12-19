@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   account,
@@ -16,6 +17,14 @@ import { createLogger } from '@sim/logger'
 import { isEmailInSSODomain } from '@sim/utils/sso-domain'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, gt, isNull, sql } from 'drizzle-orm'
+import {
+  endAccessFromBeforeVerification,
+  type EndedAccess,
+  type HeldSignInMethods,
+  lockUnverifiedEmail,
+  rememberEndedAccess,
+  withProvingAccount,
+} from '@/lib/auth/first-verification'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { ssoJitAdmissionOperation } from '@/lib/auth/sso/application/operations'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
@@ -33,6 +42,8 @@ const logger = createLogger('SsoJitAdmission')
 
 export interface SsoJitAdmissionInput {
   providerId: string
+  /** The account's sign-in methods this browser holds, which a first verification keeps. */
+  heldSignInMethods?: HeldSignInMethods
 }
 
 export type SsoJitAdmissionResult =
@@ -70,11 +81,12 @@ interface SuccessfulAdmission {
   /** The class a provisioned member joined with. */
   seatClass?: MemberSeatClass
   organizationSubscriptionId?: string
+  endedAccess?: EndedAccess
 }
 
 async function runAdmissionTransaction(
-  userId: string,
-  providerId: string
+  { userId, sessionId }: SessionPrincipal,
+  { providerId, heldSignInMethods = [] }: SsoJitAdmissionInput
 ): Promise<SuccessfulAdmission> {
   return db.transaction(async (tx) => {
     const [scope] = await tx
@@ -150,16 +162,27 @@ async function runAdmissionTransaction(
      * `trustEmailVerified` stays off, so Better Auth always stores an SSO user as
      * unverified. Signing in through a linked provider on a DNS-verified domain
      * that matches the address is the ownership proof, and without it SSO- and
-     * SCIM-created users can never connect accounts.
+     * SCIM-created users can never connect accounts. The first such proof ends the
+     * access the account gave before it, except the session this sign-in created.
      */
-    if (!userRow.emailVerified) {
+    let endedAccess: EndedAccess | undefined
+    if (!userRow.emailVerified && (await lockUnverifiedEmail(tx, userId)) === userRow.email) {
       await tx
         .update(user)
         .set({ emailVerified: true, updatedAt: new Date() })
-        .where(and(eq(user.id, userId), eq(user.email, userRow.email)))
+        .where(eq(user.id, userId))
+      endedAccess = await endAccessFromBeforeVerification(tx, userId, {
+        methods: await withProvingAccount(tx, linkedAccount.id, heldSignInMethods),
+        sessionId,
+      })
     }
 
-    const attribution = { providerId, userName: userRow.name, userEmail: userRow.email }
+    const attribution = {
+      providerId,
+      userName: userRow.name,
+      userEmail: userRow.email,
+      endedAccess,
+    }
     if (!provider.organizationId) {
       return {
         ...attribution,
@@ -406,7 +429,8 @@ export const admitSsoUser: OperationUseCase<
   operation: ssoJitAdmissionOperation,
   async execute({ principal, input }) {
     assertOperationPrincipal(principal, ssoJitAdmissionOperation)
-    const admission = await runAdmissionTransaction(principal.userId, input.providerId)
+    const admission = await runAdmissionTransaction(principal, input)
+    if (admission.endedAccess) await rememberEndedAccess(admission.endedAccess)
     await runProvisioningPostCommitEffects(principal.userId, admission)
     return admission.result
   },

@@ -67,6 +67,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
     const result = await performCreatePersonalApiKey({
       userId,
+      sessionId: session.session.id,
       name,
       scopes,
       expiresAt,

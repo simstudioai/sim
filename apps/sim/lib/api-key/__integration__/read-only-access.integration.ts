@@ -13,6 +13,7 @@ import {
   knowledgeBase,
   knowledgeBaseTagDefinitions,
   permissions,
+  session,
   user,
   userTableDefinitions,
   workflow,
@@ -50,6 +51,7 @@ import { POST as createWorkspaceKey } from '@/app/api/workspaces/[id]/api-keys/r
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const userId = generateId()
+const sessionId = generateId()
 const workspaceId = generateId()
 const workflowId = generateId()
 const mcpServerId = generateId()
@@ -84,6 +86,15 @@ describe('read-only and expiring API keys in PostgreSQL', () => {
       name: 'Read-only key fixture',
       email: `${userId}@read-only-key.test`,
       emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    /** The session a key is created from, which has to be open. */
+    await db.insert(session).values({
+      id: sessionId,
+      token: sessionId,
+      userId,
+      expiresAt: new Date(now.getTime() + 86_400_000),
       createdAt: now,
       updatedAt: now,
     })
@@ -150,7 +161,7 @@ describe('read-only and expiring API keys in PostgreSQL', () => {
     ])
     authMockFns.mockGetSession.mockResolvedValue({
       user: { id: userId, name: 'Read-only key fixture', email: `${userId}@read-only-key.test` },
-      session: { id: 'fixture-session' },
+      session: { id: sessionId },
     })
   })
 

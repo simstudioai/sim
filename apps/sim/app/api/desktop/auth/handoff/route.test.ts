@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 
+/** The browser session is still open when the desktop one is created. */
+vi.mock('@/lib/auth/session-liveness', () => ({ isSessionActive: async () => true }))
+
 vi.mock('next/headers', () => ({
   headers: vi.fn(async () => new Headers()),
 }))
@@ -27,7 +30,7 @@ describe('POST /api/desktop/auth/handoff', () => {
     mockEnforceIpRateLimit.mockResolvedValue(null)
     mockGetSession.mockResolvedValue({
       user: { id: 'user-1' },
-      session: { token: BROWSER_SESSION_TOKEN, createdAt: BROWSER_SIGNED_IN_AT },
+      session: { id: 'session-1', token: BROWSER_SESSION_TOKEN, createdAt: BROWSER_SIGNED_IN_AT },
     })
     mockCreateSession.mockResolvedValue({ id: 'session-2', token: DESKTOP_SESSION_TOKEN })
   })

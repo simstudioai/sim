@@ -31,6 +31,8 @@ interface ApprovalRecord {
   challenge: string
   /** Always taken from the approving user's session, never from a request body. */
   userId: string
+  /** The approving session: no key is minted once it has ended. Absent on older records. */
+  sessionId?: string
   /**
    * Which key space to mint from, fixed at approval time. Recording it here
    * rather than reading it from the poll body is what makes the browser consent
@@ -52,6 +54,7 @@ interface ApprovalRecord {
 
 export interface ApprovalGrant {
   userId: string
+  sessionId?: string
   scope: CliAuthScope
   workspaceId: string | null
   workspaceBound: boolean
@@ -87,6 +90,7 @@ export async function createApproval(
     workspaceBound?: boolean
     access?: ApiKeyAccess
     expiresInDays?: number
+    sessionId?: string
   } = {
     scope: 'copilot',
   }
@@ -101,6 +105,7 @@ export async function createApproval(
       : {}),
     ...(grant.access ? { access: grant.access } : {}),
     ...(grant.expiresInDays ? { expiresInDays: grant.expiresInDays } : {}),
+    ...(grant.sessionId ? { sessionId: grant.sessionId } : {}),
     createdAt: Date.now(),
   }
   await redis.set(approvalKey(requestId), JSON.stringify(record), 'PX', APPROVAL_TTL_MS)
@@ -138,6 +143,7 @@ export async function pollApproval(requestId: string, pollSecret: string): Promi
   return {
     status: 'approved',
     userId: record.userId,
+    sessionId: record.sessionId,
     scope: record.scope ?? 'copilot',
     workspaceId: record.workspaceId ?? null,
     workspaceBound: record.workspaceBound === true,

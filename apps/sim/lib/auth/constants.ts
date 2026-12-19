@@ -12,7 +12,7 @@
  * session for the matching existing user. SSO uses a separate `/sign-in/sso`
  * endpoint and is unaffected by this list.
  */
-const SIGN_IN_PROVIDER_IDS = ['google', 'github', 'microsoft'] as const
+export const SIGN_IN_PROVIDER_IDS = ['google', 'github', 'microsoft'] as const
 
 const signInProviderIdSet: ReadonlySet<string> = new Set(SIGN_IN_PROVIDER_IDS)
 
@@ -171,3 +171,9 @@ export const DISPOSABLE_EMAIL_ERROR_CODE = 'DISPOSABLE_EMAIL'
 
 export const DISPOSABLE_EMAIL_MESSAGE =
   'Sign-ups from temporary email addresses aren’t supported. Use an account with a permanent email address.'
+
+/**
+ * The field of an accepted email code's answer that says no way to sign in is left on the account,
+ * so the verify page can tell the person to set a new password.
+ */
+export const NEW_PASSWORD_NEEDED_FIELD = 'newPasswordNeeded'

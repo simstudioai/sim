@@ -263,3 +263,28 @@ describe('a right code whose new session is refused', () => {
     expect(result.current.errorMessage).toBe(refusal.message)
   })
 })
+
+describe('a code that leaves the account with no way to sign in again', () => {
+  it('keeps the person on the page until they continue', async () => {
+    mocks.verify.mockResolvedValue({ data: { status: true, newPasswordNeeded: true } })
+    const result = renderVerification()
+    act(() => result.current.handleOtpChange('123456'))
+    await act(async () => result.current.verifyCode())
+
+    expect(result.current.status).toBe('verified')
+    expect(result.current.continueTo).toBe(DEFAULT_POST_AUTH_ROUTE)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('goes on by itself when the account can still be signed in to', async () => {
+    mocks.verify.mockResolvedValue({ data: { status: true } })
+    const result = renderVerification()
+    act(() => result.current.handleOtpChange('123456'))
+    await act(async () => result.current.verifyCode())
+
+    expect(result.current.status).toBe('verified')
+    expect(result.current.continueTo).toBeNull()
+    /** The redirect to the destination, which jsdom cannot follow, is what is left to run. */
+    expect(vi.getTimerCount()).toBe(1)
+  })
+})

@@ -16,11 +16,12 @@ import { hashApiKey } from '@/lib/api-key/crypto'
 import { DELEGATION_KEY_NAME_PREFIX } from '@/lib/api-key/reserved-names'
 import { DAY_MS } from '@/lib/api/contracts/api-keys'
 import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
+import { isSessionActive } from '@/lib/auth/session-liveness'
 import { PlatformEvents } from '@/lib/core/telemetry'
 
 const logger = createLogger('ApiKeyOrchestration')
 
-export type ApiKeyOrchestrationErrorCode = 'validation' | 'conflict' | 'internal'
+export type ApiKeyOrchestrationErrorCode = 'validation' | 'conflict' | 'session_ended' | 'internal'
 
 interface CreatedApiKey {
   id: string
@@ -37,7 +38,27 @@ interface CreatedApiKey {
 export function apiKeyCreationErrorStatus(code: ApiKeyOrchestrationErrorCode | undefined): number {
   if (code === 'validation') return 400
   if (code === 'conflict') return 409
+  if (code === 'session_ended') return 401
   return 500
+}
+
+const SESSION_ENDED = {
+  success: false,
+  errorCode: 'session_ended',
+  error: 'Your session ended. Sign in again to create an API key.',
+} as const
+
+/**
+ * Deletes a key just created for a session that has ended since it asked. Checked after the insert,
+ * so nothing that ends the session and removes its keys can miss this one.
+ */
+async function withdrawnForEndedSession(
+  keyId: string,
+  { userId, sessionId }: { userId: string; sessionId?: string }
+): Promise<boolean> {
+  if (!sessionId || (await isSessionActive({ kind: 'session', userId, sessionId }))) return false
+  await db.delete(apiKey).where(eq(apiKey.id, keyId))
+  return true
 }
 
 /** The longest lifetime a key may be created with: a year, with a day of slack for clock skew. */
@@ -91,6 +112,8 @@ function resolveIssueSettings(
 export interface PerformCreateWorkspaceApiKeyParams extends ApiKeyIssueSettings {
   workspaceId: string
   userId: string
+  /** The session that asks for the key, which gets none if that session has ended. */
+  sessionId?: string
   name: string
   source?: string
   actorName?: string | null
@@ -112,6 +135,8 @@ export interface PerformCreatePersonalApiKeyParams extends ApiKeyIssueSettings {
   /** Already checked against what the owner may grant. Omitted, the General API at `access`. */
   scopes?: PersonalApiKeyScope[]
   userId: string
+  /** The session that asks for the key, which gets none if that session has ended. */
+  sessionId?: string
   name: string
   source?: string
   actorName?: string | null
@@ -194,6 +219,8 @@ export async function performCreatePersonalApiKey(
         expiresAt: apiKey.expiresAt,
       })
 
+    if (await withdrawnForEndedSession(created.id, params)) return SESSION_ENDED
+
     const organization = await memberOrganizationMetadata(params.userId)
     recordAudit({
       workspaceId: null,
@@ -241,6 +268,7 @@ export async function performCreateWorkspaceApiKey(
       access,
       expiresAt,
     })
+    if (await withdrawnForEndedSession(key.id, params)) return SESSION_ENDED
 
     if (params.captureAnalytics !== false) {
       try {

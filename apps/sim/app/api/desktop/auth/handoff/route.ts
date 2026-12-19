@@ -45,6 +45,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
   try {
     const token = await createDesktopHandoffToken({
       userId: session.user.id,
+      sessionId: session.session.id,
       createdAt: new Date(session.session.createdAt),
     })
     return NextResponse.json({ token })

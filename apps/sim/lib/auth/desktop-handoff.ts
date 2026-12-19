@@ -1,6 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { generateShortId } from '@sim/utils/id'
+import { APIError } from 'better-auth/api'
 import { auth } from '@/lib/auth'
+import { isSessionActive } from '@/lib/auth/session-liveness'
 
 const logger = createLogger('DesktopHandoff')
 
@@ -37,6 +39,7 @@ const DESKTOP_SESSION_USER_AGENT = 'Sim Desktop'
 /** The browser session authorizing a desktop sign-in. */
 interface AuthorizingSession {
   userId: string
+  sessionId: string
   /** When that session's user signed in. */
   createdAt: Date
 }
@@ -60,9 +63,13 @@ interface AuthorizingSession {
  * A session per device is what Better Auth's own device authorization grant
  * does, and what RFC 8252 assumes of a native app: sign-out, revocation, and
  * expiry apply to one surface at a time.
+ *
+ * The authorizing session is checked again once the desktop one exists. Whatever
+ * ended it meanwhile ended every session it saw, and did not see this one.
  */
 export async function createDesktopHandoffToken({
   userId,
+  sessionId,
   createdAt,
 }: AuthorizingSession): Promise<string> {
   const ctx = await auth.$context
@@ -73,6 +80,10 @@ export async function createDesktopHandoffToken({
     { userAgent: DESKTOP_SESSION_USER_AGENT, createdAt },
     true
   )
+  if (!(await isSessionActive({ kind: 'session', userId, sessionId }))) {
+    await ctx.internalAdapter.deleteSession(desktopSession.token)
+    throw new APIError('FORBIDDEN', { message: 'Your session ended. Sign in again.' })
+  }
 
   const token = generateShortId(HANDOFF_TOKEN_LENGTH)
   await ctx.internalAdapter.createVerificationValue({

@@ -12,6 +12,7 @@ type TwoFactorAuditEvent =
   | 'disabled'
   | 'backup_codes_regenerated'
   | 'reset'
+  | 'removed'
   | 'locked'
   | 'sign_in_succeeded'
   | 'sign_in_failed'
@@ -36,6 +37,10 @@ const EVENTS: Record<TwoFactorAuditEvent, { action: AuditActionType; description
   reset: {
     action: AuditAction.AUTH_TWO_FACTOR_RESET,
     description: 'Administrator reset two-factor authentication',
+  },
+  removed: {
+    action: AuditAction.AUTH_TWO_FACTOR_RESET,
+    description: 'Two-factor authentication set up before the email was verified was removed',
   },
   locked: {
     action: AuditAction.AUTH_TWO_FACTOR_LOCKED,

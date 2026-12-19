@@ -61,6 +61,16 @@ DISABLE_MICROSOFT_AUTH=true
 
 Google and Microsoft share their client credentials with integrations. Register their login callback alongside the integration callbacks on the same client; see [Integrations and Sim Search](/platform/self-hosting/integrations-oauth).
 
+### When an email is verified for the first time [#first-verification]
+
+An account's email starts out unverified when it signs up with a password while email verification is off, when it signs in with a Microsoft account that doesn't confirm the address, and when SSO or SCIM creates it. It is verified the first time the address is confirmed: by a Google or GitHub sign-in, a Microsoft sign-in that confirms the address, an SSO sign-in, or an emailed code. From then on, only the person who confirmed it has access:
+
+- They stay signed in. Every other session on the account ends, the desktop app and an administrator's impersonation included.
+- The account's password and other logins stop working, unless the browser that confirms the address was already using them: it is still signed in, it signed out of the account within the last day, or within the last day it used them and was asked for an emailed code before it got in. A wrong password or a cancelled sign-in doesn't count. So someone who signs out and back in with Google keeps their password. Anyone else sets a new one with **Forgot password**, which needs [a mail provider](#email). A SAML sign-in can't be matched to a browser, so its password has to be set again, unless the account was first linked to that SAML provider more than an hour earlier.
+- When a password or login was removed, the Sim CLI, MCP clients, and connected apps have to sign in again, and two-factor authentication is turned off. If your organization requires it, the person sets it up again. Personal and Chat API keys keep working, unless your deployment verifies email.
+
+Nothing the account owns changes. Accounts whose email is already verified keep everything when they add another way to sign in.
+
 ## Control registration and sign-in [#controlling-who-can-sign-up]
 
 `REGISTRATION_MODE` decides who can create an account and whether email/password and email OTP work at all. Sign-up is open until you set it, so create your own account first, then close it (on Compose, see [Create your account and close sign-up](/platform/self-hosting/docker#close-sign-up)):

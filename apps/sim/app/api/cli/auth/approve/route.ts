@@ -95,6 +95,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     workspaceBound: bindKeyToWorkspace,
     access,
     expiresInDays,
+    sessionId: session.session.id,
   })
   logger.info('Recorded CLI authorization approval', {
     userId: session.user.id,

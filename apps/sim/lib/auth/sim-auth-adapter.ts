@@ -1,9 +1,22 @@
 import * as schema from '@sim/db/schema'
+import { toRecord } from '@sim/utils/object'
 import type { BetterAuthOptions } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, setShouldSkipSessionRefresh } from 'better-auth/api'
 import { and, eq } from 'drizzle-orm'
 import { getAuthPool, runWithAuthDatabase } from '@/lib/auth/database-context'
+import {
+  assertNotVerifiedMeanwhile,
+  endAccessFromBeforeVerification,
+  lockUnverifiedEmail,
+  readRequestProof,
+  rememberEndedAccess,
+  rememberProvenUser,
+  rememberSignedInAccount,
+  rememberSignedInIdentity,
+  rememberUnverifiedUser,
+  startedUnverified,
+} from '@/lib/auth/first-verification'
 import {
   type AuthDatabase,
   guardOAuthProviderWrites,
@@ -14,6 +27,8 @@ import type { DbTransaction } from '@/lib/db/types'
 
 type BetterAuthAdapter = ReturnType<ReturnType<typeof drizzleAdapter>>
 type TransactionAdapter = Omit<BetterAuthAdapter, 'transaction'>
+type CreateInput = Parameters<BetterAuthAdapter['create']>[0]
+type UpdateInput = Parameters<BetterAuthAdapter['update']>[0]
 
 /**
  * The least time between two slides of one session's expiry. Better Auth slides a session on any
@@ -51,6 +66,58 @@ function throttleSessionSlides(adapter: BetterAuthAdapter): BetterAuthAdapter {
   }
 }
 
+/**
+ * Notes how a request signs in, for the first verification of the account's email. Better Auth reads
+ * the account, alone or joined to a provider account or session, before it lets anyone in. It stores
+ * a provider account's tokens, on a new row or the existing one, before it marks the address the
+ * provider vouched for verified.
+ */
+function rememberSignIn(adapter: BetterAuthAdapter): BetterAuthAdapter {
+  /** Better Auth finds a provider's person by the account's provider and id, before anything else. */
+  const rememberIdentity = async (input: Parameters<BetterAuthAdapter['findOne']>[0]) => {
+    if (input.model !== 'account') return
+    const value = (field: string) => input.where.find((clause) => clause.field === field)?.value
+    const providerId = value('providerId')
+    const accountId = value('accountId')
+    if (typeof providerId === 'string' && typeof accountId === 'string') {
+      await rememberSignedInIdentity({ providerId, accountId })
+    }
+  }
+  const rememberUser = async <R>(model: string, read: Promise<R>): Promise<R> => {
+    const row = await read
+    const found = toRecord(model === 'user' ? row : toRecord(row).user)
+    if (found.emailVerified === false && typeof found.id === 'string') {
+      await rememberUnverifiedUser(found.id)
+    }
+    return row
+  }
+  const rememberAccount = async <R>(model: string, write: Promise<R>): Promise<R> => {
+    const row = await write
+    const { id } = toRecord(row)
+    if (model === 'account' && typeof id === 'string') await rememberSignedInAccount(id)
+    return row
+  }
+  return {
+    ...adapter,
+    findOne: async (input) => {
+      await rememberIdentity(input)
+      return rememberUser(input.model, adapter.findOne(input))
+    },
+    create: (input) =>
+      rememberUser(input.model, rememberAccount(input.model, adapter.create(input))),
+    update: (input) => rememberAccount(input.model, adapter.update(input)),
+  }
+}
+
+function marksEmailVerified(input: UpdateInput): boolean {
+  return input.model === 'user' && input.update.emailVerified === true
+}
+
+/** Whether a write opens a session for a sign-in that a first verification may have overtaken. */
+async function opensUnprovenSession(input: CreateInput): Promise<boolean> {
+  return input.model === 'session' && (await startedUnverified(input.data.userId))
+}
+
 function createGuardedAdapter(options: BetterAuthOptions, database: AuthDatabase) {
   const base = drizzleAdapter(database, {
     provider: 'pg',
@@ -58,7 +125,7 @@ function createGuardedAdapter(options: BetterAuthOptions, database: AuthDatabase
     transaction: false,
   })(options)
   return throttleSessionSlides(
-    guardSubscriptionPlanWrites(guardOAuthProviderWrites(base, database))
+    rememberSignIn(guardSubscriptionPlanWrites(guardOAuthProviderWrites(base, database)))
   )
 }
 
@@ -71,6 +138,9 @@ function createTransactionAdapter(
   return {
     ...surface,
     create: async (input) => {
+      if (await opensUnprovenSession(input)) {
+        await assertNotVerifiedMeanwhile(tx, input.data.userId)
+      }
       if (input.model === 'account' && typeof input.data.providerId === 'string') {
         const [provider] = await tx
           .select({ id: schema.ssoProvider.id })
@@ -94,6 +164,18 @@ function createTransactionAdapter(
       }
       return guarded.create(input)
     },
+    update: async <T>(input: UpdateInput) => {
+      if (!marksEmailVerified(input)) return guarded.update<T>(input)
+      const target = await guarded.findOne<{ id: string }>({ model: 'user', where: input.where })
+      const firstTime = target !== null && (await lockUnverifiedEmail(tx, target.id)) !== null
+      const updated = await guarded.update<T>(input)
+      if (firstTime) {
+        const proof = await readRequestProof(tx, target.id)
+        await rememberEndedAccess(await endAccessFromBeforeVerification(tx, target.id, proof))
+      }
+      if (target) await rememberProvenUser(target.id)
+      return updated
+    },
   }
 }
 
@@ -113,8 +195,12 @@ export function createSimAuthAdapter(
     })
   return {
     ...guarded,
-    create: (input) =>
-      input.model === 'account' ? transaction((tx) => tx.create(input)) : guarded.create(input),
+    create: async (input) =>
+      input.model === 'account' || (await opensUnprovenSession(input))
+        ? transaction((tx) => tx.create(input))
+        : guarded.create(input),
+    update: (input) =>
+      marksEmailVerified(input) ? transaction((tx) => tx.update(input)) : guarded.update(input),
     transaction,
   }
 }

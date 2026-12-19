@@ -270,8 +270,8 @@ function requestOf(ctx: AuthMiddlewareContext) {
  * factor changed hands cannot keep skipping the challenge. The plugin itself only forgets the
  * device the request came from.
  */
-async function forgetTrustedDevices(userId: string): Promise<void> {
-  await db
+export async function forgetTrustedDevices(userId: string, executor: DbOrTx = db): Promise<void> {
+  await executor
     .delete(verification)
     .where(and(eq(verification.value, userId), like(verification.identifier, 'trust-device-%')))
 }

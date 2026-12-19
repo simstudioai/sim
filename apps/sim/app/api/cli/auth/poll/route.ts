@@ -15,7 +15,8 @@ import { cliHandoffRefusal } from '@/lib/cli-auth/authorization'
 import { enforceIpRateLimit } from '@/lib/core/rate-limiter'
 import type { TokenBucketConfig } from '@/lib/core/rate-limiter/storage'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { CopilotApiKeyError, generateCopilotApiKey } from '@/lib/mothership/server/api-keys'
+import { CopilotApiKeyError } from '@/lib/mothership/server/api-keys'
+import { generateCopilotApiKeyForSession } from '@/lib/mothership/server/session-api-keys'
 
 const logger = createLogger('CliAuthPollAPI')
 
@@ -80,7 +81,13 @@ async function mintForGrant(
 
   if (grant.scope === 'copilot') {
     try {
-      const key = await generateCopilotApiKey(grant.userId, name, { source: 'cli', request })
+      const key = await generateCopilotApiKeyForSession(grant, name, {
+        source: 'cli',
+        request,
+      })
+      if (!key) {
+        return { ok: false, status: 401, message: 'The session that approved this login has ended' }
+      }
       return { ok: true, key: { id: key.id, apiKey: key.apiKey, name } }
     } catch (error) {
       const status = error instanceof CopilotApiKeyError ? error.upstreamStatus : undefined
@@ -98,6 +105,7 @@ async function mintForGrant(
       ? await performCreateWorkspaceApiKey({
           workspaceId: grant.workspaceId,
           userId: grant.userId,
+          sessionId: grant.sessionId,
           name,
           source: 'cli',
           request,
@@ -105,6 +113,7 @@ async function mintForGrant(
         })
       : await performCreatePersonalApiKey({
           userId: grant.userId,
+          sessionId: grant.sessionId,
           name,
           source: 'cli',
           request,

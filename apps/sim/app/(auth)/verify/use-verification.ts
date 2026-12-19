@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import { toRecord } from '@sim/utils/object'
 import { normalizeEmail } from '@sim/utils/string'
 import { useSearchParams } from 'next/navigation'
 import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { client, useSession } from '@/lib/auth/client'
-import { SSO_REQUIRED_ERROR_CODE } from '@/lib/auth/constants'
+import { NEW_PASSWORD_NEEDED_FIELD, SSO_REQUIRED_ERROR_CODE } from '@/lib/auth/constants'
 import {
   type AppSession,
   extractSessionDataFromAuthClientResult,
@@ -89,6 +90,11 @@ interface UseVerificationReturn {
   /** Seconds until another code may be requested; 0 when it may be now. */
   resendCountdown: number
   errorMessage: string
+  /**
+   * Where a verified person goes once they have read that they need a new password to sign in again.
+   * `null` when they do not need one.
+   */
+  continueTo: string | null
   isOtpComplete: boolean
   hasEmailService: boolean
   isProduction: boolean
@@ -113,6 +119,7 @@ export function useVerification({
   const [isResending, setIsResending] = useState(false)
   const [resendCountdown, setResendCountdown] = useState(0)
   const [errorMessage, setErrorMessage] = useState('')
+  const [continueTo, setContinueTo] = useState<string | null>(null)
 
   useEffect(() => {
     const storedEmail = sessionStorage.getItem('verificationEmail')
@@ -189,6 +196,11 @@ export function useVerification({
         }
 
         const destination = takeDestination(normalizedEmail)
+
+        if (toRecord(response.data)[NEW_PASSWORD_NEEDED_FIELD] === true) {
+          setContinueTo(destination)
+          return
+        }
 
         setTimeout(() => {
           window.location.href = destination
@@ -348,6 +360,7 @@ export function useVerification({
     isResending,
     resendCountdown,
     errorMessage,
+    continueTo,
     isOtpComplete,
     hasEmailService,
     isProduction,

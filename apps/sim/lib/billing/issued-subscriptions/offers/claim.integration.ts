@@ -34,6 +34,7 @@ import {
   outboxEvent,
   permissions,
   project,
+  session,
   subscription,
   user,
   workspace,
@@ -658,16 +659,43 @@ describe('proving the inbox', () => {
     expect(await accept(verified, open.id, null)).toMatchObject({ success: true })
   })
 
-  it('verifies an unverified account that claims with the link', async () => {
+  it('verifies an unverified account that claims with the link, ending its other sessions', async () => {
     const recipient = await createUser({ verified: false })
     const issued = await offer(teamTerms(recipient.email))
+    const now = new Date()
+    const [claiming, other] = [generateId(), generateId()]
+    await db.insert(session).values(
+      [claiming, other].map((id) => ({
+        id,
+        token: id,
+        userId: recipient.id,
+        expiresAt: new Date(now.getTime() + DAY_MS),
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
 
-    expect(await accept(recipient, issued.id, issued.token)).toMatchObject({ success: true })
+    const accepted = await acceptSubscriptionOffer({
+      offerId: issued.id,
+      token: issued.token,
+      userId: recipient.id,
+      sessionId: claiming,
+      userEmail: recipient.email,
+      userName: recipient.name,
+      workspaceIds: [],
+    })
+
+    expect(accepted).toMatchObject({ success: true })
     const [row] = await db
       .select({ emailVerified: user.emailVerified })
       .from(user)
       .where(eq(user.id, recipient.id))
     expect(row?.emailVerified).toBe(true)
+    const open = await db
+      .select({ id: session.id })
+      .from(session)
+      .where(eq(session.userId, recipient.id))
+    expect(open).toEqual([{ id: claiming }])
   })
 })
 

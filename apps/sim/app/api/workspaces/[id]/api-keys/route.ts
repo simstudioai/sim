@@ -102,6 +102,7 @@ export const POST = withRouteHandler(
       const result = await performCreateWorkspaceApiKey({
         workspaceId,
         userId,
+        sessionId: session.session.id,
         name,
         source,
         access,

@@ -1,6 +1,6 @@
 'use client'
 
-import { AuthCodeEntry } from '@sim/auth-ui'
+import { AuthCodeEntry, AuthLinkButton } from '@sim/auth-ui'
 import { POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthNavPrompt } from '@/app/(auth)/components'
 import { useVerification } from '@/app/(auth)/verify/use-verification'
@@ -24,6 +24,7 @@ export function VerifyContent({
     resendCountdown,
     errorMessage,
     hasAccount,
+    continueTo,
     verifyCode,
     resendCode,
     handleOtpChange,
@@ -37,7 +38,9 @@ export function VerifyContent({
         title={isVerified ? 'Email verified' : 'Verify your email'}
         description={
           isVerified
-            ? 'Redirecting...'
+            ? continueTo
+              ? 'The password or login set up before this email was verified no longer works. To sign in next time, choose “Forgot password?” on the sign-in page and set a new password.'
+              : 'Redirecting...'
             : !isEmailVerificationEnabled
               ? 'Email verification is disabled. Redirecting...'
               : hasEmailService
@@ -47,6 +50,12 @@ export function VerifyContent({
                   : 'Email verification is enabled, but no email service is configured.'
         }
       />
+
+      {continueTo && (
+        <AuthLinkButton href={continueTo} variant='primary' fullWidth>
+          Continue
+        </AuthLinkButton>
+      )}
 
       {!isVerified && isEmailVerificationEnabled && (
         <div className='au:space-y-[var(--auth-group-gap)]'>

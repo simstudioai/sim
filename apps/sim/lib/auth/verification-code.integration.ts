@@ -69,11 +69,17 @@ describe('email verification codes', () => {
     return email
   }
 
-  function post(path: string, body: object) {
+  /** Sends the cookies `previous` set, as the browser that received them would. */
+  function post(path: string, body: object, previous?: Response) {
+    const cookie = previous?.headers.getSetCookie().map((value) => value.split(';')[0])
     return auth.handler(
       new Request(`http://localhost:3000/api/auth${path}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost:3000',
+          cookie: cookie?.join('; ') ?? '',
+        },
         body: JSON.stringify(body),
       })
     )
@@ -96,7 +102,8 @@ describe('email verification codes', () => {
 
     const codes = codesSentTo(email)
     expect(codes).toHaveLength(1)
-    expect((await post('/email-otp/verify-email', { email, otp: codes[0] })).status).toBe(200)
+    const verified = await post('/email-otp/verify-email', { email, otp: codes[0] }, refused)
+    expect(verified.status).toBe(200)
     expect((await post('/sign-in/email', { email, password: PASSWORD })).status).toBe(200)
     expect(codesSentTo(email)).toHaveLength(1)
   })

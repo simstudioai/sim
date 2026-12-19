@@ -63,12 +63,19 @@ const chatId = generateId()
 const identifier = `sso-${chatId}`
 const fileId = generateId()
 const token = generateId()
+/** The session the visitor's browser holds. */
+let openSessionId: string
 
+/** Sends the visitor's cookies, once they are signed in, as their browser would. */
 function authRequest(path: string, body: object) {
   return auth.handler(
     new Request(`http://localhost:3000/api/auth${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:3000',
+        cookie: requestHeaders.current.get('cookie') ?? '',
+      },
       body: JSON.stringify(body),
     })
   )
@@ -229,6 +236,11 @@ beforeAll(async () => {
       .map((value) => value.split(';')[0])
       .join('; '),
   })
+  const [open] = await db
+    .select({ id: session.id })
+    .from(session)
+    .where(eq(session.userId, visitorId))
+  openSessionId = open.id
 }, 90_000)
 
 beforeEach(async () => {
@@ -338,7 +350,8 @@ describe('SSO access for a signed-in visitor on the allow-list', () => {
         )
       )
       expect((await read.json()).user).toMatchObject({ email: visitorEmail, emailVerified: true })
-      expect(await openSessions()).toEqual(before)
+      /** The first verification ends any other session, and no new one was created. */
+      expect(await openSessions()).toEqual(before.filter(({ id }) => id === openSessionId))
       expect(await chatAccess()).toMatchObject({ authorized: true })
     } finally {
       await db.delete(organization).where(eq(organization.id, organizationId))

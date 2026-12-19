@@ -21,8 +21,8 @@ export interface RevokeSessionsResult {
  * Deletes a user's sessions. Every session read checks the session row, so the
  * next request on a deleted session is refused.
  *
- * Impersonation sessions are spared: they are platform support tooling, not the
- * member's own access.
+ * Impersonation sessions are spared unless `includeImpersonation` is set: they are platform
+ * support tooling, not the member's own access.
  */
 export async function revokeUserSessionsTx(
   tx: DbOrTx,
@@ -30,6 +30,7 @@ export async function revokeUserSessionsTx(
     userId: string
     spareSessionToken?: string
     spareSessionId?: string
+    includeImpersonation?: boolean
   }
 ): Promise<RevokeSessionsResult> {
   const deleted = await tx
@@ -37,7 +38,7 @@ export async function revokeUserSessionsTx(
     .where(
       and(
         eq(sessionTable.userId, params.userId),
-        isNull(sessionTable.impersonatedBy),
+        ...(params.includeImpersonation ? [] : [isNull(sessionTable.impersonatedBy)]),
         ...(params.spareSessionToken ? [ne(sessionTable.token, params.spareSessionToken)] : []),
         ...(params.spareSessionId ? [ne(sessionTable.id, params.spareSessionId)] : [])
       )

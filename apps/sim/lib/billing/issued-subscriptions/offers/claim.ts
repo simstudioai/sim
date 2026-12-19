@@ -7,6 +7,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import type { AdminSubscriptionOffer } from '@/lib/api/contracts/v1/admin/subscription-offers'
+import { endAccessFromBeforeVerification, lockUnverifiedEmail } from '@/lib/auth/first-verification'
 import { CREDIT_MULTIPLIER } from '@/lib/billing/credits/conversion'
 import {
   finishEnterpriseProvisioningIssue,
@@ -71,6 +72,8 @@ export interface SubscriptionOfferClaimant {
   /** From the email link. Without one, the claimant's verified email stands in (the banner path). */
   token: string | null
   userId: string
+  /** The session claiming the offer, which a first verification of the email keeps. */
+  sessionId?: string
   userEmail: string
   userName: string | null | undefined
 }
@@ -502,12 +505,23 @@ export async function acceptSubscriptionOffer(
         )
       }
 
+      /**
+       * The link's token proves the inbox. A first verification also ends the access the account
+       * gave before it; the claimant is signed in, so what they sign in with stays.
+       */
+      const firstVerification = (await lockUnverifiedEmail(tx, claimant.userId)) !== null
       const [verifiedOwner] = await tx
         .update(user)
         .set({ emailVerified: true, updatedAt: now })
         .where(and(eq(user.id, claimant.userId), eq(foldedEmail(user.email), row.recipientEmail)))
         .returning({ id: user.id })
       if (!verifiedOwner) return failure('email-mismatch')
+      if (firstVerification) {
+        await endAccessFromBeforeVerification(tx, claimant.userId, {
+          methods: 'all',
+          sessionId: claimant.sessionId,
+        })
+      }
 
       let selectedWorkspaceIds = workspaceIds
       let createdWorkspace: { id: string; name: string } | null = null

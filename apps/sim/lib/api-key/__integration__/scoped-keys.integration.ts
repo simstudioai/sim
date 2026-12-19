@@ -27,6 +27,7 @@ import {
   permissionGroup,
   permissionGroupWorkspace,
   permissions,
+  session,
   user,
   userTableDefinitions,
   workflow,
@@ -123,6 +124,7 @@ import { searchOrganizationSources } from '@/ee/sim-search/application/organizat
 import { getSearchMcpUrl } from '@/ee/sim-search/lib/mcp/urls'
 
 const userId = generateId()
+const sessionId = generateId()
 const colleagueId = generateId()
 const outsiderId = generateId()
 const organizationId = generateId()
@@ -537,6 +539,15 @@ describe('personal API key scopes in PostgreSQL', () => {
         updatedAt: now,
       }))
     )
+    /** The session a key is created from, which has to be open. */
+    await db.insert(session).values({
+      id: sessionId,
+      token: sessionId,
+      userId,
+      expiresAt: new Date(now.getTime() + 86_400_000),
+      createdAt: now,
+      updatedAt: now,
+    })
     await db.insert(organization).values(
       [organizationId, otherOrganizationId].map((id) => ({
         id,
@@ -612,7 +623,7 @@ describe('personal API key scopes in PostgreSQL', () => {
   beforeEach(() => {
     authMockFns.mockGetSession.mockResolvedValue({
       user: { id: userId, name: 'Scoped key fixture', email: `${userId}@scoped-key.test` },
-      session: { id: 'fixture-session' },
+      session: { id: sessionId },
     })
     mothershipHeadlessLifecycleMockFns.mockRunHeadlessCopilotLifecycle.mockResolvedValue({
       success: true,
@@ -1353,7 +1364,7 @@ describe('personal API key scopes in PostgreSQL', () => {
           section: 'apikeys',
         })
         const { managesPersonalApiKeys } = await readUserPermissionConfig.execute({
-          principal: { kind: 'session', userId, sessionId: 'fixture-session' },
+          principal: { kind: 'session', userId, sessionId: sessionId },
           input: { workspaceId },
         })
         expect(page.allowed).toBe(managesPersonalApiKeys)
