@@ -26,6 +26,7 @@ const everSubscribed = new Set<string>()
 const CHAT_STATUS_TYPES = [
   'started',
   'completed',
+  'waiting',
   'created',
   'deleted',
   'renamed',
@@ -199,6 +200,34 @@ function chatRoute(owner: MothershipChatOwner, chatId: string): string {
 }
 
 /**
+ * Tells the user a chat of theirs waits on them in the browser. The desktop app holds the
+ * notification back only while the focused window shows that chat, so this covers a chat on
+ * screen in an unfocused window and one the user navigated away from alike.
+ */
+function announceWaitForUser(
+  queryClient: Pick<QueryClient, 'invalidateQueries'>,
+  owner: MothershipChatOwner,
+  payload: ChatStatusEventPayload,
+  announce: boolean
+): void {
+  if (payload.ownChat !== true || !payload.chatId) return
+  queryClient.invalidateQueries({ queryKey: desktopActivityKeys.lists() })
+  if (!announce) return
+  void getDesktopBridge()
+    ?.settings?.notify({
+      title: 'Waiting for you',
+      body: 'Finish in the browser to continue.',
+      route: chatRoute(owner, payload.chatId),
+      background: true,
+    })
+    .catch((error) =>
+      logger.warn('Could not show a waiting-for-you notification', {
+        error: getErrorMessage(error),
+      })
+    )
+}
+
+/**
  * Reflects a turn starting or ending in the chats that run in the background: the desktop
  * activity list changes and, with `announceCompletions`, a chat of the user's own that their
  * desktop was running and that they are not looking at is announced when its turn finishes. The desktop app decides whether to show that notification
@@ -212,6 +241,10 @@ export function reflectBackgroundChatStatus(
   announceCompletions: boolean
 ): void {
   const payload = parseChatStatusEventPayload(data)
+  if (payload?.type === 'waiting') {
+    announceWaitForUser(queryClient, owner, payload, announceCompletions)
+    return
+  }
   if (payload?.type !== 'started' && payload?.type !== 'completed') return
   // A teammate's turn never runs on this user's desktop, so it changes nothing here.
   if (payload.ownChat === false) return

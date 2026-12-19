@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic'
 import {
   getOrganizationSettingsHref,
+  isOrganizationSettingsSectionAvailable,
   ORGANIZATION_SETTINGS_ITEMS,
   type OrganizationSettingsSection,
 } from '@/components/settings/navigation'
@@ -58,6 +59,9 @@ const Billing = dynamic(() =>
 const AccessControl = dynamic(() =>
   import('@/ee/access-control/components/access-control').then((m) => m.AccessControl)
 )
+const AccessGrants = dynamic(() =>
+  import('@/ee/access-grants/components/access-grants').then((m) => m.AccessGrants)
+)
 const AccessRequestsSettings = dynamic(() =>
   import('@/ee/access-requests/components/access-requests-settings').then(
     (m) => m.AccessRequestsSettings
@@ -102,8 +106,10 @@ interface OrganizationSettingsProps {
 }
 
 export function OrganizationSettings({ section }: OrganizationSettingsProps) {
-  const { organization, viewer } = useOrganizationContext()
+  const { organization, viewer, settingsFeatures } = useOrganizationContext()
   const organizationId = organization.id
+  const canViewMemberAccess =
+    viewer.isAdmin && isOrganizationSettingsSectionAvailable('grants', settingsFeatures)
   const meta = ORGANIZATION_SETTINGS_ITEMS.find(({ id }) => id === section)
 
   return (
@@ -124,6 +130,16 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
           canInviteMembers={viewer.canInviteMembers}
           billingHref={getOrganizationSettingsHref(organizationId, 'billing')}
           canOpenMemberWorkspaces={organization.hasActiveMemberWorkspaces}
+          memberAccessHref={
+            canViewMemberAccess
+              ? (userId) =>
+                  getOrganizationSettingsHref(
+                    organizationId,
+                    'grants',
+                    new URLSearchParams({ 'access-user': userId })
+                  )
+              : undefined
+          }
         />
       )}
       {section === 'workspaces' && <OrganizationWorkspaces organizationId={organizationId} />}
@@ -135,6 +151,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
           requestsHref={getOrganizationSettingsHref(organizationId, 'requests')}
         />
       )}
+      {section === 'grants' && <AccessGrants organizationId={organizationId} />}
       {section === 'requests' && (
         <AccessRequestsSettings
           scope={{ kind: 'organization', organizationId }}

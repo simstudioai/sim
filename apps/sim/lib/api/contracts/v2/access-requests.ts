@@ -144,7 +144,7 @@ export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests.'
       ),
     outcome: resolveAccessRequestBodySchema.options[0].shape.outcome.describe(
-      'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly.'
+      'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.'
     ),
     grantId: resolveAccessRequestBodySchema.options[0].shape.grantId,
     endsAt: resolveAccessRequestBodySchema.options[0].shape.endsAt,
@@ -248,7 +248,7 @@ export const v2PreviewOrganizationAccessRequestContract = defineRouteContract({
   params: v2OrganizationAccessRequestDetailParamsSchema,
   query: previewAccessRequestQuerySchema.extend({
     outcome: previewAccessRequestQuerySchema.shape.outcome.describe(
-      'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy` for now; the default becomes `grant` in a later release.'
+      'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy`.'
     ),
   }),
   response: { mode: 'json', schema: v2DataResponse(v2AccessRequestPreviewSchema) },

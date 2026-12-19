@@ -56,8 +56,6 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
 
   beforeEach(async () => {
     vi.stubEnv('ENCRYPTION_KEY', KEY_HEX)
-    vi.stubEnv('ENCRYPT_ACCOUNT_TOKENS', undefined)
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
     await sql.unsafe(`TRUNCATE ${TABLES.join(', ')}`)
     await sql`DROP TABLE IF EXISTS script_migrations`
     await sql`CREATE TABLE script_migrations (
@@ -141,7 +139,6 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
     await insertAccount('google', 'token-y')
 
     const result = await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, {
-      mode: 'seal',
       key: KEY,
       batchSize: 1,
       deadline: 0,
@@ -150,9 +147,9 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
     expect(result).toMatchObject({ scanned: 1, done: false })
   })
 
-  it('stays pending without sealing while ENCRYPT_ACCOUNT_TOKENS opts out', async () => {
+  it('stays pending without sealing while ENCRYPTION_KEY is not a usable key', async () => {
     await readerReleaseMigrated('2 hours')
-    vi.stubEnv('ENCRYPT_ACCOUNT_TOKENS', 'false')
+    vi.stubEnv('ENCRYPTION_KEY', 'z'.repeat(64))
     const id = await insertAccount('google', 'header.claims.signature')
 
     await runScriptMigrations(sql, [sealIdTokensAndInboxSecretsMigration])
@@ -161,42 +158,38 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
     expect(await recorded(sealIdTokensAndInboxSecretsMigration.name)).toBe(false)
   })
 
-  it('unseals id tokens back to plaintext, skips another key, and lets a concurrent writer win', async () => {
-    const sealedHere = await insertAccount('google', 'token-a')
+  it('skips an id token sealed under another key, and lets a concurrent writer win', async () => {
+    const plain = await insertAccount('google', 'token-a')
     const foreign = seal('token-b', OTHER_KEY, 'account.id_token')
     const sealedElsewhere = await insertAccount('google', foreign)
-    await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { mode: 'seal', key: KEY })
 
-    const unsealed = await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, {
-      mode: 'unseal',
-      key: KEY,
-    })
-    expect(unsealed).toMatchObject({ updated: 1, foreignKey: 1 })
-    expect((await accountRow(sealedHere)).id_token).toBe('token-a')
+    const sealed = await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { key: KEY })
+    expect(sealed).toMatchObject({ updated: 1, foreignKey: 1 })
+    expect(unseal((await accountRow(plain)).id_token as string, KEY, 'account.id_token')).toBe(
+      'token-a'
+    )
     expect((await accountRow(sealedElsewhere)).id_token).toBe(foreign)
 
+    const rotating = await insertAccount('google', 'token-c')
     const racing = new Proxy(sql, {
       get(target, property, receiver) {
         if (property !== 'begin') return Reflect.get(target, property, receiver)
         return async (...args: Parameters<Sql['begin']>) => {
-          await target`UPDATE account SET id_token = 'rotated' WHERE id = ${sealedHere}`
+          await target`UPDATE account SET id_token = 'rotated' WHERE id = ${rotating}`
           return Reflect.apply(target.begin, target, args)
         }
       },
     })
-    const raced = await backfillSealedTextColumn(racing, ID_TOKEN_COLUMN, {
-      mode: 'seal',
-      key: KEY,
-    })
+    const raced = await backfillSealedTextColumn(racing, ID_TOKEN_COLUMN, { key: KEY })
     expect(raced.updated).toBe(0)
-    expect((await accountRow(sealedHere)).id_token).toBe('rotated')
+    expect((await accountRow(rotating)).id_token).toBe('rotated')
   })
 
   it('seals an envelope that does not open for its column instead of keeping it', async () => {
     const moved = seal('access-token', KEY, 'account.access_token')
     const id = await insertAccount('google', moved)
 
-    await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { mode: 'seal', key: KEY })
+    await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { key: KEY })
 
     const stored = (await accountRow(id)).id_token as string
     expect(stored).not.toBe(moved)
@@ -291,9 +284,9 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
       expect(await recorded(sealWebhookConfigsMigration.name)).toBe(true)
     })
 
-    it('stays pending while ENCRYPT_WORKFLOW_SECRETS opts out', async () => {
+    it('stays pending while ENCRYPTION_KEY is not a usable key', async () => {
       await readerReleaseMigrated('2 hours')
-      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
+      vi.stubEnv('ENCRYPTION_KEY', 'z'.repeat(64))
       const id = await insertWebhook({ botToken: '123:ABCdef' })
 
       await runScriptMigrations(sql, [sealWebhookConfigsMigration])

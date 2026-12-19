@@ -63,6 +63,7 @@ import {
 } from '@/lib/mothership/constants'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import type { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
 import {
   isTerminalStreamStatus,
@@ -93,6 +94,7 @@ import {
 import { executeTerminalToolOnClient } from '@/lib/mothership/tools/client/terminal-tool-execution'
 import { setCurrentChatTraceparent } from '@/lib/mothership/tools/client/trace-context'
 import { isNativeFileTool, isUserLocalVfsToolCall } from '@/lib/mothership/tools/local-filesystem'
+import { answerWaitForUser } from '@/lib/mothership/tools/wait-for-user'
 import { initTerminalTransport } from '@/lib/terminal/transport'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
@@ -123,6 +125,7 @@ import { useChatPlanRequired } from '@/app/workspace/[workspaceId]/home/hooks/us
 import { useNativeActiveTabIds } from '@/app/workspace/[workspaceId]/home/hooks/use-desktop-tab-resources'
 import { useMothershipChatOlderMessages } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
 import { resolveEffectiveResourceId } from '@/app/workspace/[workspaceId]/home/resource-view-policy'
+import { ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import {
   fetchMothershipChatActiveStreamId,
@@ -4452,6 +4455,27 @@ export function useChat(
           return
         }
         queueStore.setEditing(activeChatKey, null)
+      }
+
+      // While the agent waits on the user, a message answers that wait instead of queueing.
+      const waitingCall =
+        sendingRef.current && !fileAttachments?.length && !contexts?.length
+          ? streamingBlocksRef.current.find(
+              (block) =>
+                block.toolCall?.name === WAIT_FOR_USER_TOOL &&
+                block.toolCall.status === ToolCallStatus.executing
+            )?.toolCall
+          : undefined
+      if (waitingCall) {
+        try {
+          await answerWaitForUser(waitingCall.id, { answer: 'message', message: message.trim() })
+          return
+        } catch (error) {
+          logger.warn('Failed to answer the wait for the user; queueing the message instead', {
+            toolCallId: waitingCall.id,
+            error: toError(error).message,
+          })
+        }
       }
 
       options = { ...options, requestMode: options?.requestMode ?? requestModeRef.current }

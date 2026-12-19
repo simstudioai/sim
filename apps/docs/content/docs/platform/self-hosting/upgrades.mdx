@@ -35,6 +35,14 @@ Pin the chart with `--version`. Each chart version installs its `appVersion` rel
 
 Read every entry between your current release and the target. Chart-only value changes are in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md); read every chart version you cross.
 
+### v0.9.86
+
+| Change | What to do |
+| --- | --- |
+| MCP server header values and SSO OIDC configs (which hold the client secret) are sealed with `ENCRYPTION_KEY` on write, and `migrate` seals existing rows when the migrations container has the key. It waits until an hour after v0.9.84's `migrate` sealed webhook configs, so an upgrade that skips v0.9.84 seals them on a later deploy. Header values made only of `{{ENV}}` references stay as written. Releases before v0.9.84 cannot read them. | If you run a release older than v0.9.84, upgrade to v0.9.84 first and let every app, realtime, and worker pod run it, or stop old pods before starting new ones. Never roll back below v0.9.84 afterwards. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
+| `ENCRYPT_ACCOUNT_TOKENS` and `ENCRYPT_WORKFLOW_SECRETS` are no longer read: sealing is always on with a 64-hex `ENCRYPTION_KEY`. If you set either to `false`, new writes are sealed after the upgrade and `migrate` seals what was stored unsealed. Sealed and unsealed values both stay readable. The startup lines `Account token sealing` and `Workflow secret sealing` are replaced by one `Secret sealing` line. | Remove both variables. Take the key id for `db:seal-workflow-secrets` from the `Secret sealing: enabled` line. |
+| `db:seal-workflow-secrets` no longer has `--unseal` or needs `WORKFLOW_SECRET_SEALING_ACK`, and `db:seal-account-tokens` is gone: account tokens are its `account_tokens` target. | Run `bun run db:seal-workflow-secrets --target <target> --expect-key-id <key id>`. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
+
 ### v0.9.85
 
 | Change | What to do |
@@ -47,13 +55,13 @@ Read every entry between your current release and the target. Chart-only value c
 
 | Change | What to do |
 | --- | --- |
-| Secrets typed into workflow fields and webhook configs are sealed with `ENCRYPTION_KEY` (follows `ENCRYPT_WORKFLOW_SECRETS`), so are id tokens and inbox signing secrets (follow `ENCRYPT_ACCOUNT_TOKENS`). Realtime opens them with the app's key: without it, realtime starts but cannot open sealed values. Releases before v0.9.82 cannot read them. | Upgrade to v0.9.82 first and let every app, realtime, and worker pod run it, give realtime the app's `ENCRYPTION_KEY`, then upgrade. Never roll back below v0.9.82 afterwards. To keep writing them unsealed, set `ENCRYPT_WORKFLOW_SECRETS=false` (and `ENCRYPT_ACCOUNT_TOKENS=false` for id tokens and inbox secrets) everywhere. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
+| Secrets typed into workflow fields and webhook configs are sealed with `ENCRYPTION_KEY`, so are id tokens and inbox signing secrets. Realtime opens them with the app's key: without it, realtime starts but cannot open sealed values. Releases before v0.9.82 cannot read them. | Upgrade to v0.9.82 first and let every app, realtime, and worker pod run it, give realtime the app's `ENCRYPTION_KEY`, then upgrade. Never roll back below v0.9.82 afterwards. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
 
 ### v0.9.81
 
 | Change | What to do |
 | --- | --- |
-| Sealing the same account token twice now stores two different values. Releases from v0.9.33 up to, but not including, v0.9.80 can read them but cannot save a refreshed token over one, so some connected accounts would have to be reconnected. | If you run a release older than v0.9.80, upgrade to v0.9.80 first, stop old pods before starting new ones, or set `ENCRYPT_ACCOUNT_TOKENS=false` until every pod runs the new release. Do not roll back below v0.9.80 afterwards. See [Account token sealing](/platform/self-hosting/security#account-token-sealing). |
+| Sealing the same account token twice now stores two different values. Releases from v0.9.33 up to, but not including, v0.9.80 can read them but cannot save a refreshed token over one, so some connected accounts would have to be reconnected. | If you run a release older than v0.9.80, upgrade to v0.9.80 first, or stop old pods before starting new ones. Do not roll back below v0.9.80 afterwards. See [Account token sealing](/platform/self-hosting/security#account-token-sealing). |
 
 ### v0.9.80
 
@@ -108,7 +116,7 @@ Use the old password if you set one; it defaulted to `postgres`. Ollama is no lo
 
 ### v0.9.33
 
-Connected-account tokens are sealed with `ENCRYPTION_KEY` once a release at or after v0.9.33 runs. Releases before it cannot read them, so never roll back below v0.9.33 afterwards. A rolling upgrade from an earlier release leaves old pods unable to read tokens the new ones seal; upgrade to v0.9.33 first, stop old pods before starting new ones, or set `ENCRYPT_ACCOUNT_TOKENS=false` until every pod runs the new release. See [Account token sealing](/platform/self-hosting/security#account-token-sealing).
+Connected-account tokens are sealed with `ENCRYPTION_KEY` once a release at or after v0.9.33 runs. Releases before it cannot read them, so never roll back below v0.9.33 afterwards. A rolling upgrade from an earlier release leaves old pods unable to read tokens the new ones seal; upgrade to v0.9.33 first, or stop old pods before starting new ones. See [Account token sealing](/platform/self-hosting/security#account-token-sealing).
 
 ## Back up [#back-up]
 
@@ -256,6 +264,6 @@ Every app pod on Helm, and the one-shot `migrations` service on Compose, runs th
 | Variable | Set on the migrator |
 | --- | --- |
 | `MIGRATION_DATABASE_URL` | A direct, non-pooled database URL. Falls back to `DATABASE_URL`. Required behind a transaction pooler, where session advisory locks do not hold |
-| `ENCRYPTION_KEY`, `ENCRYPT_ACCOUNT_TOKENS` | Let the migrator seal tokens stored before sealing was on. Both deployments pass the app's values |
+| `ENCRYPTION_KEY` | Lets the migrator seal secrets stored before sealing was on. Both deployments pass the app's value |
 
 `app.env` and `.env` do not reach the migrator. On Helm, put `MIGRATION_DATABASE_URL` in the database Secret you supply through `postgresql.auth.existingSecret` or `externalDatabase.existingSecret`. On Compose, add it to the `migrations` service's `environment:` in an overlay.

@@ -24,6 +24,7 @@ import {
   Sprout,
   TerminalWindow,
   Trash,
+  Unlock,
   Upload,
   Users,
   Workspaces,
@@ -58,6 +59,7 @@ export type OrganizationSettingsSection =
   | 'billing'
   | 'usage'
   | 'access-control'
+  | 'grants'
   | 'requests'
   | 'audit-logs'
   | 'sso'
@@ -907,6 +909,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     'api-keys': 'organization',
     'audit-logs': 'governance',
     'access-control': 'governance',
+    grants: 'governance',
     sso: 'governance',
     security: 'governance',
     'data-retention': 'governance',
@@ -973,6 +976,15 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       label: 'Workspaces',
       description: "Find and open your organization's workspaces.",
       icon: Workspaces,
+      group,
+    }
+  }
+  if (id === 'grants') {
+    return {
+      id,
+      label: 'Grants',
+      description: 'Give people access beyond their permission group.',
+      icon: Unlock,
       group,
     }
   }
@@ -1089,8 +1101,9 @@ export interface OrganizationSettingsFeatures {
   hasEnterprisePlan: boolean
   /**
    * Whether the organization's permission-group regime is in force, which outlives the plan gate
-   * through a failing payment — see `isOrganizationGovernanceActive`. Only Access Control reads
-   * it, because only that section edits something that keeps applying while the gate is closed.
+   * through a failing payment — see `isOrganizationGovernanceActive`. Only Access Control and
+   * Grants read it, because only those sections edit something that keeps applying while the gate
+   * is closed.
    */
   governanceActive: boolean
   hosted: boolean
@@ -1112,6 +1125,7 @@ export function getOrganizationSettingsFeatures(
     selfHosted: {
       'connected-accounts': true,
       'access-control': features.accessControl,
+      grants: features.accessControl,
       'audit-logs': features.auditLogs,
       sso: features.sso,
       security: true,
@@ -1147,11 +1161,12 @@ export function isOrganizationSettingsSectionAvailable(
   if (section === 'integrations' || section === 'search-slack')
     return !features.hosted || features.hasEnterprisePlan
   /**
-   * Access Control follows governance rather than the plan gate: its restrictions keep applying
-   * through a failing payment, so hiding the page that edits them would leave an organization
-   * governed by rules it cannot see or loosen until the invoice clears.
+   * Access Control and its grants follow governance rather than the plan gate: its restrictions
+   * keep applying through a failing payment, so hiding the page that edits them would leave an
+   * organization governed by rules it cannot see or loosen until the invoice clears.
    */
-  if (section === 'access-control' && features.hosted) return features.governanceActive
+  if ((section === 'access-control' || section === 'grants') && features.hosted)
+    return features.governanceActive
   if (features.hosted) return features.hasEnterprisePlan
   return features.selfHosted[section] ?? false
 }

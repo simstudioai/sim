@@ -5329,9 +5329,9 @@ const USER_TAKEOVER_IDLE_MS = 4_000
 /** The longest an action waits for the user to finish; past it, the action does not run. */
 const USER_TAKEOVER_MAX_WAIT_MS = 30_000
 const USER_KEPT_WORKING =
-  'Not run: the user kept working in this page, so this browser action never started and nothing was sent to the page. Ask the user whether they are done before acting in this page again.'
+  'Not run: the user kept working in this page, so this browser action never started and nothing was sent to the page. Tell the user in chat that you stopped because they were using this page, and ask whether they are done or what they want next. When you continue, take a fresh look at the page first.'
 const USER_TOOK_OVER_MID_ACTION =
-  'Stopped: the user started working in this page, so this browser action stopped before sending its next input. Earlier steps may have taken effect; inspect the page before continuing.'
+  'Stopped: the user started working in this page, so this browser action stopped before sending its next input. Earlier steps may have taken effect. Tell the user in chat that you stopped because they started using this page, then take a fresh look at the page before continuing, or ask what they want if their change conflicts with the task.'
 
 function isUserWorkingInPage(): boolean {
   const since = session.msSinceUserIntervention()
@@ -5365,23 +5365,12 @@ async function yieldToUser(
   logger.info('Browser automation resumed after the user stopped', { toolCallId })
 }
 
-/** How a browser call reached the driver. */
-interface BrowserToolExecutionOptions {
-  /**
-   * Run by the background executor while the user may be working in the same page, so it yields
-   * the page to them. A call from the chat view the user is watching never does: there the user
-   * steers the agent directly, as they always have.
-   */
-  background?: boolean
-}
-
 export async function executeTool(
   scopeId: string,
   tool: BrowserToolName,
   params: Record<string, unknown>,
   toolCallId?: string,
-  authorizationBoundary?: BrowserToolQueueBoundary,
-  options: BrowserToolExecutionOptions = {}
+  authorizationBoundary?: BrowserToolQueueBoundary
 ): Promise<{ ok: boolean; result?: unknown; error?: string }> {
   const resolvedScopeId = resolveDriverScopeId(scopeId)
   if (authorizationBoundary) {
@@ -5467,6 +5456,8 @@ export async function executeTool(
           reject(new ToolError('This browser action was cancelled.'))
         }
       })
+      // A cancel while the action still waits for the user rejects this before anything races it.
+      cancellation.catch(() => {})
       state.activeToolCancel = cancelActiveExecution
       return await session.withBrowserScope(resolvedScopeId, async () => {
         logger.info('Executing browser tool', {
@@ -5480,11 +5471,9 @@ export async function executeTool(
           session.setAutomationActive(true)
         }
         try {
-          // Only a background call acting on the page yields; reading it cannot collide with the user.
+          // Only an action yields to the user working in the page; reading it cannot collide.
           const yieldsToUser =
-            options.background === true &&
-            tool !== 'browser_request_takeover' &&
-            !BROWSER_TOOL_OBSERVES_ONLY[tool]
+            tool !== 'browser_request_takeover' && !BROWSER_TOOL_OBSERVES_ONLY[tool]
           const watchdogMs = browserToolWatchdogMs(tool, params)
           // The waits for the user and for a first page spend the action's own budget: the client
           // times the call as queue plus watchdog, so time spent before acting cannot be extra.

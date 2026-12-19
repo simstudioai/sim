@@ -113,6 +113,12 @@ export const DesktopContextSchema = z.object({
   computerUse: z.boolean().default(false),
   computerUseAppCommands: z.boolean().default(false),
   browser: z.boolean().default(false),
+  /**
+   * Sim shows a `wait_for_user` call as its reason with a Done button and settles it on Done, a
+   * chat message or its timeout. Absent from Sims that cannot, which keep the agent ending its
+   * turn to wait instead.
+   */
+  waitForUser: z.boolean().default(false),
   terminal: z.boolean().default(false),
   terminals: z
     .array(
@@ -344,6 +350,34 @@ export type StreamToolDeadline = z.infer<typeof StreamToolDeadlineSchema>;
  * grace plus the time its result takes to reach the worker.
  */
 export const TOOL_DEADLINE_SETTLE_MARGIN_MS = 90_000;
+
+/**
+ * The tool the agent calls when it is truly blocked on the user in the desktop browser (signing
+ * in, a second factor, a captcha). The run parks until Sim settles it: Done, a chat message or
+ * the call's timeout. Offered only when {@link DesktopContext.waitForUser} is set.
+ */
+export const WAIT_FOR_USER_TOOL = "wait_for_user";
+/** How long a `wait_for_user` call waits when the agent names no timeout, in seconds. */
+export const WAIT_FOR_USER_DEFAULT_SECONDS = 300;
+export const WAIT_FOR_USER_MAX_SECONDS = 900;
+
+export const WaitForUserInputSchema = z.strictObject({
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .describe(
+      'One short line shown to the user above a Done button, saying what they need to do, e.g. "Sign in to Acme to continue".',
+    ),
+  timeoutSeconds: z
+    .number()
+    .int()
+    .min(30)
+    .max(WAIT_FOR_USER_MAX_SECONDS)
+    .optional()
+    .describe(`How long to wait for the user, in seconds. Default ${WAIT_FOR_USER_DEFAULT_SECONDS}.`),
+});
 
 /** The `clientCapabilities` token a Sim sends when it honors `StreamToolDeadline`. */
 export const TOOL_DEADLINE_CAPABILITY = "tool-deadline";

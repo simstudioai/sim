@@ -8942,6 +8942,10 @@ export type GetMemberEffectiveAccessQuery = {
 
 type GetMemberEffectiveAccessResponseRef0 = {
   userId: string
+  member: {
+    name: string | null
+    email: string
+  }
   workspaceId: string | null
   group: {
     permissionGroupId: string
@@ -12563,6 +12567,7 @@ export type ListAccessItemHoldersParams = {
 export type ListAccessItemHoldersQuery = {
   item: string
   workspaceId?: string
+  memberLimit?: number
 }
 
 type ListAccessItemHoldersResponseRef0 = {
@@ -27906,6 +27911,12 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe: 'Read who has it in this workspace; omit for outside one.',
       },
+      memberLimit: {
+        kind: 'integer',
+        maximum: 500,
+        describe:
+          'Most people to list per grant, up to 500, which is the default. `memberCount` always counts everyone.',
+      },
     },
   },
   listAuditLogs: {
@@ -31121,7 +31132,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['grant', 'policy'] as const,
         describe:
-          'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy` for now; the default becomes `grant` in a later release.',
+          'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy`.',
       },
       grantId: {
         kind: 'string',
@@ -31948,7 +31959,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['grant', 'policy'] as const,
         describe:
-          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly. Available when action is apply.',
+          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
       },
       grantId: {
         kind: 'string',
@@ -32004,7 +32015,7 @@ export const V2_OPERATIONS = {
             kind: 'enum',
             values: ['grant', 'policy'] as const,
             describe:
-              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly.',
+              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
           },
           grantId: {
             kind: 'string',

@@ -6975,8 +6975,8 @@ export const mcpServers = pgTable(
      */
     oauthClientId: text('oauth_client_id'),
     oauthClientSecret: text('oauth_client_secret'),
-    /** Reads open sealed values; writes stay as given until every reader can open them. */
-    headers: sealedJson('headers', { dataType: 'json' }).default('{}'),
+    /** Header values are sealed at rest; `{{ENV}}`-only values stay as written. */
+    headers: sealedJson('headers', { dataType: 'json', shape: 'mcpHeaders' }).default('{}'),
     timeout: integer('timeout').default(30000),
     retries: integer('retries').default(3),
 
@@ -7101,10 +7101,9 @@ export const ssoProvider = pgTable(
     issuer: text('issuer').notNull(),
     domain: text('domain').notNull(),
     /**
-     * Better Auth's OIDC settings as JSON text, including the client secret. Reads open sealed
-     * values; writes stay plaintext until every reader can open them.
+     * Better Auth's OIDC settings as JSON text, sealed at rest since it holds the client secret.
      */
-    oidcConfig: sealedText('sso_provider', 'oidc_config', { sealWrites: false }),
+    oidcConfig: sealedText('sso_provider', 'oidc_config'),
     samlConfig: text('saml_config'),
     userId: text('user_id')
       .notNull()

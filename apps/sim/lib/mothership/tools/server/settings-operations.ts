@@ -283,8 +283,8 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       }
     ),
   },
+  'organization/grants': accessGrantSettingsActions,
   'organization/access-control': {
-    ...accessGrantSettingsActions,
     list_groups: settingsOperation('read', settingsPageSchema, readSettingsGroups),
     list_group_workspaces: settingsOperation(
       'read',

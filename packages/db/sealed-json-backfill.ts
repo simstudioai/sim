@@ -3,7 +3,7 @@ import { sealingKeyId } from '@sim/security/encryption'
 import { getPostgresCancellationReason, isPostgresBatchTimeout } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
-import { openStoredJsonForShape, sealStoredJson } from './sealed-json'
+import { sealStoredJson } from './sealed-json'
 import { quoteIdentifier } from './sealed-text-backfill'
 import type { SecretLeafShape } from './secret-leaves'
 
@@ -24,7 +24,6 @@ export interface SealedJsonColumn {
 }
 
 export interface SealedJsonBackfillOptions {
-  mode: 'seal' | 'unseal'
   /** The key to seal with, which the caller has checked against the fleet's key id. */
   key: Buffer
   /** Counts the rows that would change without writing any. */
@@ -105,19 +104,18 @@ export function takeWithinBytes(
 }
 
 /**
- * Rewrites one sealed JSON column into the sealed form (`seal`) or back to what its readers see
- * (`unseal`, the rollback). Idempotent and resumable: a row already in the target form is
+ * Seals the literal secrets of one sealed JSON column stored before its writes were sealed.
+ * Idempotent and resumable: a row already in the target form is
  * skipped, and a pass stopped by its deadline (or, with `stopOnTimeout`, a timeout) returns the id
  * to resume after. Batches are capped by stored bytes so one large row is read alone. Each row is
  * rewritten only while its stored JSON is still what this pass read, so a concurrent writer wins.
  * A value sealed under another key is left as it is (and its row counted); the rest of the row is
- * still sealed, or opened on `unseal`.
+ * still sealed.
  */
 export async function backfillSealedJsonColumn(
   sql: Sql,
   target: SealedJsonColumn,
   {
-    mode,
     key,
     dryRun = false,
     batchSize = 200,
@@ -169,12 +167,8 @@ export async function backfillSealedJsonColumn(
     const changes: { id: string; stored: string; next: string }[] = []
     for (const row of rows) {
       if (holdsForeignEnvelope(row.stored, keyId)) result.foreignKey += 1
-      if (mode === 'unseal' && !row.stored.includes('enc:v1:')) continue
       const value: unknown = JSON.parse(row.stored)
-      const next =
-        mode === 'seal'
-          ? sealStoredJson(value, target.shape, key, row.block_type ?? undefined)
-          : openStoredJsonForShape(value, target.shape)
+      const next = sealStoredJson(value, target.shape, key, row.block_type ?? undefined)
       if (next === value) continue
       changes.push({ id: row.id, stored: row.stored, next: JSON.stringify(next) })
     }
@@ -210,7 +204,6 @@ export async function backfillSealedJsonColumn(
     logger.info('Sealed JSON batch processed', {
       table: target.table,
       column: target.column,
-      mode,
       dryRun,
       batchRows: ids.length,
       ...result,
@@ -227,7 +220,7 @@ export async function backfillSealedJsonColumn(
 
 /**
  * Every sealed JSON column a backfill pass may target, keyed by the name operators pass. Webhook
- * configs are sealed during `migrate`; the rest are large and run as a manual, resumable pass
+ * configs and MCP headers are sealed during `migrate`; the rest are large and run as a manual, resumable pass
  * (the `seal-workflow-secrets` task, or `db:seal-workflow-secrets`). Live paused runs come first.
  */
 export const WORKFLOW_SECRET_TARGETS = {
@@ -236,6 +229,12 @@ export const WORKFLOW_SECRET_TARGETS = {
     column: 'provider_config',
     dataType: 'json',
     shape: 'webhookConfig',
+  },
+  mcp_headers: {
+    table: 'mcp_servers',
+    column: 'headers',
+    dataType: 'json',
+    shape: 'mcpHeaders',
   },
   workflow_blocks: {
     table: 'workflow_blocks',

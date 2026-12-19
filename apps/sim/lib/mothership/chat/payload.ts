@@ -560,6 +560,8 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
           desktop: {
             ...(params.desktopLocalFiles ? { localFiles: true } : {}),
             browser: params.browser === true,
+            // This Sim shows a wait for the user as its reason and a Done button, and settles it.
+            waitForUser: params.browser === true,
             terminal: params.terminalCapable === true,
             computerUse,
             ...(params.desktopPlatform ? { platform: params.desktopPlatform } : {}),

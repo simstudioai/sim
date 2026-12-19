@@ -53,6 +53,8 @@ interface TeamManagementProps {
   billingHref: string
   /** Offers "Open member workspace" on member rows; only the organization surface knows. */
   canOpenMemberWorkspaces?: boolean
+  /** Where a member's effective access opens, when the viewer can see it. */
+  memberAccessHref?: (userId: string) => string
 }
 
 export function TeamManagement({
@@ -60,6 +62,7 @@ export function TeamManagement({
   billingHref,
   canInviteMembers,
   canOpenMemberWorkspaces = false,
+  memberAccessHref,
 }: TeamManagementProps) {
   const { data: session } = useSession()
   const { billingEnabled } = useDeploymentShape()
@@ -471,6 +474,7 @@ export function TeamManagement({
           <OrganizationMemberLists
             canManage={adminOrOwner}
             canOpenMemberWorkspaces={canOpenMemberWorkspaces}
+            memberAccessHref={memberAccessHref}
             organizationId={displayOrganization.id}
             roster={roster ?? null}
             pagination={rosterQuery}
