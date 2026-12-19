@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { credential, credentialMember, environment, workspaceEnvironment } from '@sim/db/schema'
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import { setRecordValue } from '@/lib/core/utils/records'
 import {
@@ -52,9 +53,10 @@ export interface MaterializedCopilotCodeSecrets {
   catalogEntries: ResolvedSecretTraceCatalogEntry[]
 }
 
-export class CopilotCodeSecretAccessError extends Error {
+/** A secret mount the caller asked for and may not have; its message is written for the model. */
+export class CopilotCodeSecretAccessError extends OrchestrationError {
   constructor(message: string) {
-    super(message)
+    super('forbidden', message)
     this.name = 'CopilotCodeSecretAccessError'
   }
 }

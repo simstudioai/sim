@@ -5,6 +5,7 @@ import { openResourceInputSchema } from '@/lib/api/contracts/mothership-resource
 import { observeContentDelivery } from '@/lib/core/application'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASSISTANT_TOOLS, isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
 import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
@@ -163,7 +164,14 @@ export async function executeTool(
         )
       }
     } catch (error) {
-      return { success: false, error: toError(error).message }
+      logger.error('Workspace-targeted tool execution failed', {
+        toolId,
+        error: projectToolErrorMessageForCopilot(
+          toError(error).message,
+          context.resolvedSecretTraceRegistry
+        ),
+      })
+      return { success: false, error: messageForCopilotApplicationError(error) }
     }
   }
   return executeBoundTool(toolId, params, context)
@@ -300,13 +308,15 @@ async function executeGatedTool(
       const { activity: _activity, ...executionParams } = params
       return await handler(executionParams, context)
     } catch (error) {
-      const message = toError(error).message
       logger.error('Tool execution failed', {
         toolId,
-        error: projectToolErrorMessageForCopilot(message, context.resolvedSecretTraceRegistry),
+        error: projectToolErrorMessageForCopilot(
+          toError(error).message,
+          context.resolvedSecretTraceRegistry
+        ),
         abortSignalAborted: context.abortSignal?.aborted ?? false,
       })
-      return { success: false, error: message }
+      return { success: false, error: messageForCopilotApplicationError(error) }
     }
   })
 }
