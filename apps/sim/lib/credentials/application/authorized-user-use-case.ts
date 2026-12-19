@@ -78,7 +78,8 @@ function recordCredentialUserAudit(
  * operation passes through.
  *
  * The user's own OAuth connections belong to no workspace, so this resolves the
- * organization's default group — the same resolution personal API keys and
+ * user's account-level config: the organization's default group plus their
+ * grants that apply everywhere, the same resolution personal API keys and
  * invitations use for an organization-level action. A no-op when the user is in
  * no organization or no group governs them, which is the personal-workspace and
  * non-enterprise case.

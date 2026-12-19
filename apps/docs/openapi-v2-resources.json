@@ -18557,7 +18557,8 @@
                         "newLimitCredits": null,
                         "outcome": "policy",
                         "grant": null,
-                        "grantPlaces": null
+                        "grantPlaces": null,
+                        "alreadyAvailable": false
                       }
                     }
                   }
@@ -18979,7 +18980,7 @@
       "get": {
         "operationId": "listAccessGrants",
         "summary": "List access grants",
-        "description": "List the organization's access grants, oldest first, with their items, workspaces, and how many people each names. Returns one page; `nextCursor` is always null. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "List the organization's shared access grants, oldest first, with their items, workspaces, and how many people each names. Pass `personalUserId` to list one member's personal grants instead, which approving their requests made. Returns one page; `nextCursor` is always null. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_grants.list",
         "x-oauth-scope": "api:read",
         "tags": ["Access Grants"],
@@ -19001,6 +19002,18 @@
               "type": "string",
               "minLength": 1,
               "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "personalUserId",
+            "in": "query",
+            "required": false,
+            "description": "List this member’s personal grants, which approving their requests made, instead of the shared grants.",
+            "schema": {
+              "description": "List this member’s personal grants, which approving their requests made, instead of the shared grants.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -20065,6 +20078,7 @@
                             "appliesEverywhere": true,
                             "workspaceIds": [],
                             "includedForKey": null,
+                            "memberCount": 1,
                             "members": [
                               {
                                 "userId": "user-123",
@@ -20075,7 +20089,8 @@
                             ],
                             "directoryGroup": null
                           }
-                        ]
+                        ],
+                        "personalGrantsTruncated": false
                       }
                     }
                   }
@@ -40213,7 +40228,7 @@
           },
           "grant": {
             "default": null,
-            "description": "The access grant a `grant` outcome uses: the one it created, or the existing one it added the requester to. Null otherwise, and in a preview that would create one.",
+            "description": "The access grant a `grant` outcome uses: the requester’s personal grant, or the chosen grant it added them to. Null otherwise, and in a preview that uses the personal grant.",
             "anyOf": [
               {
                 "type": "object",
@@ -40228,9 +40243,10 @@
                     "type": "string",
                     "description": "Access grant name."
                   },
-                  "created": {
-                    "description": "Whether approval created this grant, rather than adding the requester to it.",
-                    "type": "boolean"
+                  "change": {
+                    "description": "What approval did: created the requester’s personal grant, added the item to it, or added the requester to a chosen grant. Absent in a preview.",
+                    "type": "string",
+                    "enum": ["created", "items_added", "member_added"]
                   }
                 },
                 "required": ["id", "name"],
@@ -40266,6 +40282,10 @@
               }
             ],
             "description": "Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request."
+          },
+          "alreadyAvailable": {
+            "type": "boolean",
+            "description": "For a `grant` outcome: true when the requester can already use the item and its prerequisites where they asked, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise."
           }
         },
         "required": [
@@ -40281,7 +40301,8 @@
           "currentLimitCredits",
           "outcome",
           "grant",
-          "grantPlaces"
+          "grantPlaces",
+          "alreadyAvailable"
         ],
         "additionalProperties": false
       },
@@ -42568,7 +42589,8 @@
               "newLimitCredits": null,
               "outcome": "policy",
               "grant": null,
-              "grantPlaces": null
+              "grantPlaces": null,
+              "alreadyAvailable": false
             }
           }
         ]
@@ -42907,7 +42929,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere."
+            "description": "Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere: read `appliesEverywhere` to tell them apart. A write never takes an empty list."
           },
           "memberCount": {
             "type": "integer",
@@ -42984,7 +43006,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page. Send it back as `cursor`; `null` means there are no more pages. Do not construct a cursor yourself."
+            "description": "Always `null`. This list has no `cursor` or `limit` parameters; see the operation for inventory limits."
           }
         },
         "required": ["data", "nextCursor"],
@@ -43137,7 +43159,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere."
+                "description": "Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere: read `appliesEverywhere` to tell them apart. A write never takes an empty list."
               },
               "memberCount": {
                 "type": "integer",
@@ -43383,6 +43405,7 @@
             "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
           },
           "workspaceIds": {
+            "minItems": 1,
             "maxItems": 100,
             "type": "array",
             "items": {
@@ -43390,7 +43413,7 @@
               "minLength": 1,
               "maxLength": 128
             },
-            "description": "Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere."
+            "description": "Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere."
           },
           "endsAt": {
             "description": "When the whole grant ends. Omit or null for no end.",
@@ -43612,6 +43635,7 @@
             "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
           },
           "workspaceIds": {
+            "minItems": 1,
             "maxItems": 100,
             "type": "array",
             "items": {
@@ -43619,7 +43643,12 @@
               "minLength": 1,
               "maxLength": 128
             },
-            "description": "Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere."
+            "description": "Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere."
+          },
+          "appliesEverywhere": {
+            "description": "Make the grant apply everywhere, in place of its workspaces.",
+            "type": "boolean",
+            "const": true
           },
           "endsAt": {
             "description": "When the whole grant ends; null removes the end date.",
@@ -44001,7 +44030,13 @@
                     "required": ["userId", "name", "email", "endsAt"],
                     "additionalProperties": false
                   },
-                  "description": "People named by hand whose access has not ended, at most 500."
+                  "description": "People named by hand whose access has not ended, at most 500 per grant; `memberCount` counts everyone named."
+                },
+                "memberCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "People named on the grant by hand."
                 },
                 "directoryGroup": {
                   "anyOf": [
@@ -44042,14 +44077,19 @@
                 "workspaceIds",
                 "includedForKey",
                 "members",
+                "memberCount",
                 "directoryGroup"
               ],
               "additionalProperties": false
             },
             "description": "Live grants that hold the item and apply there."
+          },
+          "personalGrantsTruncated": {
+            "type": "boolean",
+            "description": "True when more than 500 personal grants give the item there, so `grants` lists only the oldest 500; list one member’s personal grants with `personalUserId` on the grants list."
           }
         },
-        "required": ["item", "groups", "grants"],
+        "required": ["item", "groups", "grants", "personalGrantsTruncated"],
         "additionalProperties": false,
         "title": "Access item holders",
         "description": "Who has an item at a place, and why."
@@ -44087,6 +44127,7 @@
                   "appliesEverywhere": true,
                   "workspaceIds": [],
                   "includedForKey": null,
+                  "memberCount": 1,
                   "members": [
                     {
                       "userId": "user-123",
@@ -44097,7 +44138,8 @@
                   ],
                   "directoryGroup": null
                 }
-              ]
+              ],
+              "personalGrantsTruncated": false
             }
           }
         ]
@@ -44335,9 +44377,10 @@
                           "already_allowed",
                           "unavailable",
                           "parent_unavailable",
-                          "unknown_item"
+                          "unknown_item",
+                          "deployment_restricted"
                         ],
-                        "description": "`lifted` when the grant gave it; `already_allowed` when the group allows it anyway; `unavailable` or `parent_unavailable` when the group withholds it, or a prerequisite, from requests."
+                        "description": "`lifted` when the grant gave it; `already_allowed` when the group allows it anyway; `unavailable` or `parent_unavailable` when the group withholds it, or a prerequisite, from requests; `deployment_restricted` when the deployment does not allow it at all."
                       }
                     },
                     "required": ["key", "outcome"],

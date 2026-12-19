@@ -176,7 +176,7 @@ Chat filters restricted blocks from its available block catalog. Generated steps
 
 A grant gives named people items on top of the group that governs them, without changing the group. Give a few people API keys and Search API, or one person a model, while everyone else keeps the group's settings.
 
-A grant has a name, a reason, its items, and its people: organization members added by hand, and optionally one [SCIM](/platform/enterprise/scim) group, whose members follow the directory. It applies everywhere, or only in the workspaces you choose, until an optional end date for the whole grant or for each person.
+A grant has a name, a reason, its items, and its people: organization members added by hand, and optionally one [SCIM](/platform/enterprise/scim) group, whose members follow the directory. It applies everywhere, or only in the workspaces you choose, until an optional end date for the whole grant or for each person. Through the API, omit `workspaceIds` to apply a new grant everywhere, and send `appliesEverywhere: true` to widen an existing one; an empty list is refused, since a grant whose workspaces were all removed applies nowhere. A personal grant takes no directory group.
 
 - A grant lifts only items its people's group marks **Can request**. Items marked **Unavailable**, directly or through a parent, stay unavailable.
 - Each item's parents are added to the grant as items of their own, so a grant for a model also holds its provider.
@@ -192,7 +192,7 @@ Manage grants with the [API](/api-reference) under `/api/v2/organizations/{organ
 Members can request items marked **Can request** from a locked feature or **Settings → Requests → Browse access**. Administrators review the request and its impact before approving. Approval applies it one of two ways:
 
 - **Policy** updates the governing permission group, so it affects everyone governed by that group.
-- **Grant** gives only the requester the item through a [grant](#grants) and changes no group. It goes on the requester's personal grant for the workspace they asked from, which later approvals for them there reuse, or onto an existing grant that gives exactly that item, in exactly that workspace. A request made outside any workspace is granted everywhere: in every workspace whose group lets the item be requested, and outside workspaces. It can end on a date you choose.
+- **Grant** gives only the requester the item through a [grant](#grants) and changes no group. It goes on the requester's personal grant for the workspace they asked from, which later approvals for them there reuse and which names no one else, or onto an existing grant that gives exactly that item, in exactly that workspace. A request made outside any workspace is granted everywhere: in every workspace whose group lets the item be requested, and outside workspaces. It can end on a date you choose. When the requester can already use the item there, through their group or another grant, the preview says so (`alreadyAvailable`) and approving only marks the request fulfilled. The grants list shows shared grants; pass a member to it to see their personal grants.
 
 In the API, pass `outcome` to the preview and resolve calls. It defaults to `policy` for now and will default to `grant` in a later release.
 

@@ -251,15 +251,17 @@ export const storedAccessRequestDecisionSchema = z.object({
     .object({
       id: z.string().min(1).max(128).describe('Access grant identifier.'),
       name: z.string().describe('Access grant name.'),
-      created: z
-        .boolean()
+      change: z
+        .enum(['created', 'items_added', 'member_added'])
         .optional()
-        .describe('Whether approval created this grant, rather than adding the requester to it.'),
+        .describe(
+          'What approval did: created the requester’s personal grant, added the item to it, or added the requester to a chosen grant. Absent in a preview.'
+        ),
     })
     .nullable()
     .default(null)
     .describe(
-      'The access grant a `grant` outcome uses: the one it created, or the existing one it added the requester to. Null otherwise, and in a preview that would create one.'
+      'The access grant a `grant` outcome uses: the requester’s personal grant, or the chosen grant it added them to. Null otherwise, and in a preview that uses the personal grant.'
     ),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>

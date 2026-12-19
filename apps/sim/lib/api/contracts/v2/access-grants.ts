@@ -9,6 +9,7 @@ import {
   createAccessGrantBodySchema,
   effectiveAccessQuerySchema,
   effectiveAccessSchema,
+  listAccessGrantsQuerySchema,
   updateAccessGrantBodySchema,
 } from '@/lib/api/contracts/access-grants'
 import {
@@ -57,8 +58,11 @@ export const v2ListAccessGrantsContract = defineRouteContract({
   method: 'GET',
   path: '/api/v2/organizations/[organizationId]/access-grants',
   params: v2AccessGrantOrganizationParamsSchema,
-  query: noInputSchema,
-  response: { mode: 'json', schema: v2CursorListResponse(v2AccessGrantSchema) },
+  query: listAccessGrantsQuerySchema,
+  response: {
+    mode: 'json',
+    schema: v2CursorListResponse(v2AccessGrantSchema, { paged: false }),
+  },
 })
 
 export const v2CreateAccessGrantContract = defineRouteContract({

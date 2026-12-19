@@ -2127,7 +2127,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2ListAccessGrantsContract,
     summary: 'List access grants',
     description:
-      "List the organization's access grants, oldest first, with their items, workspaces, and how many people each names. Returns one page; `nextCursor` is always null. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+      "List the organization's shared access grants, oldest first, with their items, workspaces, and how many people each names. Pass `personalUserId` to list one member's personal grants instead, which approving their requests made. Returns one page; `nextCursor` is always null. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/access-grants/route').then(

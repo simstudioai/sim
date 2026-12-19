@@ -8,7 +8,12 @@ import {
   toAccessControlAllowlist,
 } from '@/lib/permission-groups/integration-allowlist'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
-import { isOAuthAppId, isOAuthAppOrigin } from '@/lib/permission-groups/oauth-apps'
+import {
+  isCommandLineAppId,
+  isOAuthAppId,
+  isOAuthAppOrigin,
+} from '@/lib/permission-groups/oauth-apps'
+import { findProviderFromModel } from '@/providers/models'
 
 /**
  * One setting a permission group restricts, as an access request asks for it or a grant gives it:
@@ -97,6 +102,22 @@ function allowlistOmits(allowed: readonly string[] | null, member: string): bool
   return allowed !== null && !allowed.includes(member)
 }
 
+/**
+ * Whether denied-model entry `denied` covers `model`: the same id in any case, or the `ollama/`
+ * id of a denied bare id that is itself an Ollama model, so both name the same model. A bare id
+ * of another provider's model (`gpt-4o` for `ollama/gpt-4o`) is a different model, and lifting
+ * one must never lift the other.
+ */
+function deniedModelCovers(denied: string, model: string): boolean {
+  const normalized = model.toLowerCase()
+  const entry = denied.toLowerCase()
+  if (entry === normalized) return true
+  if (!normalized.startsWith('ollama/') || entry !== normalized.slice('ollama/'.length))
+    return false
+  const provider = findProviderFromModel(entry)
+  return provider === null || provider === 'ollama'
+}
+
 /** Whether `config` withholds `item` itself, its prerequisites aside. */
 export function isAccessItemRestricted(item: AccessItem, config: PermissionGroupConfig): boolean {
   switch (item.kind) {
@@ -115,7 +136,7 @@ export function isAccessItemRestricted(item: AccessItem, config: PermissionGroup
       return allowlistOmits(config.allowedModelProviders, item.id)
     }
     case 'model':
-      return config.deniedModels.some((id) => id.toLowerCase() === item.id.toLowerCase())
+      return config.deniedModels.some((id) => deniedModelCovers(id, item.id))
     case 'tool':
       return config.deniedTools.includes(item.id)
     case 'knowledge_connector':
@@ -127,7 +148,11 @@ export function isAccessItemRestricted(item: AccessItem, config: PermissionGroup
     case 'api':
       return !config.allowSearchApi
     case 'oauth_app':
-      return allowlistOmits(config.allowedOAuthApps, item.id)
+      /** `command-line` allows every command-line app, as the client check reads it. */
+      return (
+        allowlistOmits(config.allowedOAuthApps, item.id) &&
+        !(isCommandLineAppId(item.id) && config.allowedOAuthApps?.includes('command-line'))
+      )
   }
 }
 
@@ -137,7 +162,7 @@ function allowMember<T extends string>(allowed: T[] | null, member: T): T[] | nu
 
 /**
  * Lifts exactly `item`'s own restriction in `config`, in place: a feature turns its restriction
- * off, an allowlist gains the item (`null` already allows everything), a denylist loses it.
+ * off, an allowlist gains the item (`null` already allows everything), every denylist entry covering it goes.
  * Prerequisites are never lifted here; callers lift each as an item of its own.
  */
 export function liftAccessItem(config: PermissionGroupConfig, item: AccessItem): void {
@@ -160,9 +185,7 @@ export function liftAccessItem(config: PermissionGroupConfig, item: AccessItem):
       return
     }
     case 'model':
-      config.deniedModels = config.deniedModels.filter(
-        (id) => id.toLowerCase() !== item.id.toLowerCase()
-      )
+      config.deniedModels = config.deniedModels.filter((id) => !deniedModelCovers(id, item.id))
       return
     case 'tool':
       config.deniedTools = config.deniedTools.filter((id) => id !== item.id)

@@ -14,10 +14,12 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, asc, count, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, exists, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import {
   MAX_ACCESS_GRANTS_PER_ORGANIZATION,
   MAX_LISTED_ACCESS_GRANT_MEMBERS,
+  MAX_LISTED_PERSONAL_ACCESS_GRANTS,
+  MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER,
 } from '@/lib/access-grants/constants'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
@@ -102,7 +104,11 @@ function webhookActor(actor: AccessGrantActor) {
   return actor ? { kind: actor.kind, id: actor.id } : null
 }
 
-/** Every grant of the organization, oldest first, with what it gives and to how many. */
+/**
+ * The organization's shared grants, oldest first, with what each gives and to how many: at most
+ * `MAX_ACCESS_GRANTS_PER_ORGANIZATION`. Personal grants, which approvals make one per requester,
+ * place and end date, are read per person instead ({@link listPersonalAccessGrantRecords}).
+ */
 export async function listAccessGrantRecords(
   organizationId: string,
   executor: DbOrTx = db
@@ -110,9 +116,97 @@ export async function listAccessGrantRecords(
   const grants = await executor
     .select(GRANT_COLUMNS)
     .from(accessGrant)
-    .where(eq(accessGrant.organizationId, organizationId))
+    .where(and(eq(accessGrant.organizationId, organizationId), isNull(accessGrant.personalUserId)))
     .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
   return attachGrantParts(grants, executor)
+}
+
+/**
+ * One member's personal grants, oldest first: at most `MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER`,
+ * which {@link insertAccessGrantRecord} enforces, so the list is always whole.
+ */
+export async function listPersonalAccessGrantRecords(
+  organizationId: string,
+  userId: string,
+  executor: DbOrTx = db
+): Promise<AccessGrantSummary[]> {
+  const grants = await executor
+    .select(GRANT_COLUMNS)
+    .from(accessGrant)
+    .where(
+      and(eq(accessGrant.organizationId, organizationId), eq(accessGrant.personalUserId, userId))
+    )
+    .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
+  return attachGrantParts(grants, executor)
+}
+
+/**
+ * The personal grants that give `itemKey` at `workspaceId` (outside any workspace when null)
+ * right now: not ended, applying there, and naming a person whose access has not ended. Oldest
+ * first, at most `MAX_LISTED_PERSONAL_ACCESS_GRANTS`; `truncated` says more match.
+ */
+export async function listPersonalAccessGrantsHoldingItem(
+  organizationId: string,
+  itemKey: string,
+  workspaceId: string | null,
+  executor: DbOrTx = db,
+  now: Date = new Date()
+): Promise<{ grants: AccessGrantSummary[]; truncated: boolean }> {
+  const rows = await executor
+    .select(GRANT_COLUMNS)
+    .from(accessGrant)
+    .where(
+      and(
+        eq(accessGrant.organizationId, organizationId),
+        isNotNull(accessGrant.personalUserId),
+        or(isNull(accessGrant.endsAt), gt(accessGrant.endsAt, now)),
+        exists(
+          executor
+            .select({ one: sql`1` })
+            .from(accessGrantItem)
+            .where(
+              and(
+                eq(accessGrantItem.grantId, accessGrant.id),
+                eq(accessGrantItem.targetKey, itemKey)
+              )
+            )
+        ),
+        exists(
+          executor
+            .select({ one: sql`1` })
+            .from(accessGrantMember)
+            .where(
+              and(
+                eq(accessGrantMember.grantId, accessGrant.id),
+                or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
+              )
+            )
+        ),
+        workspaceId === null
+          ? eq(accessGrant.appliesEverywhere, true)
+          : or(
+              eq(accessGrant.appliesEverywhere, true),
+              exists(
+                executor
+                  .select({ one: sql`1` })
+                  .from(accessGrantScope)
+                  .where(
+                    and(
+                      eq(accessGrantScope.grantId, accessGrant.id),
+                      eq(accessGrantScope.workspaceId, workspaceId)
+                    )
+                  )
+              )
+            )
+      )
+    )
+    .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
+    .limit(MAX_LISTED_PERSONAL_ACCESS_GRANTS + 1)
+  const truncated = rows.length > MAX_LISTED_PERSONAL_ACCESS_GRANTS
+  return {
+    grants: await attachGrantParts(rows.slice(0, MAX_LISTED_PERSONAL_ACCESS_GRANTS), executor),
+    truncated,
+  }
 }
 
 /** One grant of the organization with its hand-added people, or null. */
@@ -348,7 +442,22 @@ export async function insertAccessGrantRecord(
   write: AccessGrantWrite,
   now: Date = new Date()
 ): Promise<string> {
-  if (!write.personalUserId) {
+  if (write.personalUserId) {
+    const [{ total }] = await tx
+      .select({ total: count() })
+      .from(accessGrant)
+      .where(
+        and(
+          eq(accessGrant.organizationId, organizationId),
+          eq(accessGrant.personalUserId, write.personalUserId)
+        )
+      )
+    if (total >= MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER)
+      throw new OrchestrationError(
+        'conflict',
+        `A member can hold at most ${MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER} personal grants; approve into an existing grant, or delete one of theirs`
+      )
+  } else {
     const [{ total }] = await tx
       .select({ total: count() })
       .from(accessGrant)
@@ -361,6 +470,7 @@ export async function insertAccessGrantRecord(
         `An organization can hold at most ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants; add people to an existing grant instead`
       )
   }
+  if (write.personalUserId && write.directoryGroupId) throw personalDirectoryGroupError()
   await requireOrganizationWorkspaces(tx, organizationId, write.workspaceIds)
   if (write.directoryGroupId)
     await requireOrganizationDirectoryGroup(tx, organizationId, write.directoryGroupId)
@@ -403,7 +513,8 @@ export async function updateAccessGrantRecord(
   changes: Partial<AccessGrantWrite>,
   now: Date = new Date()
 ): Promise<void> {
-  await requireGrantForUpdate(tx, organizationId, grantId)
+  const { personalUserId } = await requireGrantForUpdate(tx, organizationId, grantId)
+  if (personalUserId && changes.directoryGroupId) throw personalDirectoryGroupError()
   if (changes.workspaceIds)
     await requireOrganizationWorkspaces(tx, organizationId, changes.workspaceIds)
   if (changes.directoryGroupId)
@@ -465,7 +576,12 @@ export async function upsertAccessGrantMembers(
   people: readonly { userId: string; endsAt: Date | null }[],
   now: Date = new Date()
 ): Promise<void> {
-  await requireGrantForUpdate(tx, organizationId, grantId)
+  const { personalUserId } = await requireGrantForUpdate(tx, organizationId, grantId)
+  if (personalUserId && people.some((person) => person.userId !== personalUserId))
+    throw new OrchestrationError(
+      'validation',
+      'A personal grant names only the person it was made for; use a shared grant for others'
+    )
   await requireOrganizationMembers(
     tx,
     organizationId,
@@ -587,18 +703,26 @@ export async function removeWorkspaceFromAccessGrants(
 }
 
 /** Locks the grant row so concurrent writes to one grant apply one after the other. */
+function personalDirectoryGroupError(): OrchestrationError {
+  return new OrchestrationError(
+    'validation',
+    'A personal grant names only the person it was made for; use a shared grant for a directory group'
+  )
+}
+
 async function requireGrantForUpdate(
   tx: DbOrTx,
   organizationId: string,
   grantId: string
-): Promise<void> {
+): Promise<{ personalUserId: string | null }> {
   const [grant] = await tx
-    .select({ id: accessGrant.id })
+    .select({ id: accessGrant.id, personalUserId: accessGrant.personalUserId })
     .from(accessGrant)
     .where(and(eq(accessGrant.id, grantId), eq(accessGrant.organizationId, organizationId)))
     .for('update')
     .limit(1)
   if (!grant) throw new OrchestrationError('not_found', 'Grant not found')
+  return grant
 }
 
 async function replaceGrantItems(
@@ -640,14 +764,16 @@ async function replaceGrantScope(
 /**
  * The personal grant approval reuses for `userId` at a place: created for them alone, applying
  * exactly there (everywhere for `workspaceId` null), with their access through it ending at
- * `endsAt`, so items approved later end when theirs do. Null when there is none yet.
+ * `endsAt`, so items approved later end when theirs do, and with room for what `fits` asks.
+ * Null when there is none yet, or every one is full.
  */
 export async function findPersonalAccessGrant(
   executor: DbOrTx,
   organizationId: string,
   userId: string,
   workspaceId: string | null,
-  endsAt: Date | null
+  endsAt: Date | null,
+  fits: (itemKeys: readonly string[]) => boolean
 ): Promise<{ id: string; name: string; itemKeys: string[] } | null> {
   const candidates = await executor
     .select({ id: accessGrant.id, name: accessGrant.name, memberEndsAt: accessGrantMember.endsAt })
@@ -681,8 +807,8 @@ export async function findPersonalAccessGrant(
       workspaceId === null
         ? scopes.length === 0
         : scopes.length === 1 && scopes[0].workspaceId === workspaceId
-    if (matchesPlace)
-      return { id: candidate.id, name: candidate.name, itemKeys: items.map((item) => item.key) }
+    const itemKeys = items.map((item) => item.key)
+    if (matchesPlace && fits(itemKeys)) return { id: candidate.id, name: candidate.name, itemKeys }
   }
   return null
 }
@@ -722,10 +848,12 @@ export async function addPersonalAccessGrantItems(
 /** How many people a grant reaches: hand-added people still on it, and its directory group. */
 export async function countAccessGrantPeople(
   executor: DbOrTx,
-  grantId: string,
-  directoryGroupId: string | null,
+  grant: { id: string; endsAt: Date | null; directoryGroupId: string | null },
   now: Date = new Date()
 ): Promise<{ memberCount: number; directoryMemberCount: number }> {
+  if (grant.endsAt && grant.endsAt <= now) return { memberCount: 0, directoryMemberCount: 0 }
+  const grantId = grant.id
+  const directoryGroupId = grant.directoryGroupId
   const [[members], directoryMemberCount] = await Promise.all([
     executor
       .select({ total: count() })

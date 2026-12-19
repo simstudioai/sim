@@ -70,7 +70,7 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.list,
       operationId: 'listAccessGrants',
       summary: 'List access grants',
-      description: `List the organization's access grants, oldest first, with their items, workspaces, and how many people each names. ${FULL_SET_LIST} ${AUTHORITY('read')}`,
+      description: `List the organization's shared access grants, oldest first, with their items, workspaces, and how many people each names. Pass \`personalUserId\` to list one member's personal grants instead, which approving their requests made. ${FULL_SET_LIST} ${AUTHORITY('read')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -85,7 +85,12 @@ export const accessGrantOpenApiRoutes = [
         'Organization parameters',
         'Organization identifier.'
       ),
-      query: v2ListAccessGrantsContract.query,
+      query: documentedSchema(
+        v2ListAccessGrantsContract.query,
+        'ListAccessGrantsQuery',
+        'Access grant list query',
+        'Optionally, the member whose personal grants to list.'
+      ),
       response: documentedSchema(
         v2ListAccessGrantsContract.response.schema,
         'ListAccessGrantsResponse',
@@ -347,6 +352,7 @@ export const accessGrantOpenApiRoutes = [
                   appliesEverywhere: true,
                   workspaceIds: [],
                   includedForKey: null,
+                  memberCount: 1,
                   members: [
                     {
                       userId: 'user-123',
@@ -358,6 +364,7 @@ export const accessGrantOpenApiRoutes = [
                   directoryGroup: null,
                 },
               ],
+              personalGrantsTruncated: false,
             },
           },
         ]

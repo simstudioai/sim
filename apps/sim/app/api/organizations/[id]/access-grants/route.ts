@@ -23,7 +23,7 @@ export const GET = defineInternalJsonRoute({
   operation: accessGrantOperations.list,
   rateLimit: internalAccessGrantReadLimit,
   errorPolicy: internalPermissionGroupErrorPolicy,
-  mapInput: ({ params }) => ({ organizationId: params.id }),
+  mapInput: ({ params, query }) => ({ organizationId: params.id, ...query }),
   useCase: listAccessGrants,
   present: (grants) => ({ grants: grants.map(presentAccessGrant) }),
 })

@@ -24,6 +24,7 @@ sim grants list [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
+| `--personal-user-id <value>` | No | List this member’s personal grants, which approving their requests made, instead of the shared grants. |
 
 </CommandTable>
 
@@ -68,7 +69,7 @@ sim grants create [options]
 | `--name <value>` | Yes | Grant name, unique in the organization. |
 | `--reason <value>` | Yes | Why these people have these items, shown wherever the grant decides a setting. |
 | `--items <json\|@file>` | Yes | Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own. (JSON, or @path / @- to read a file or stdin). |
-| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
+| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
 | `--ends-at <value>` | No | When the whole grant ends. Omit or null for no end. (--ends-at null sends the word, not JSON null). |
 | `--members <json\|@file>` | No | Organization members to name on the grant. (JSON, or @path / @- to read a file or stdin). |
 | `--directory-group-id <value>` | No | A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them. |
@@ -118,7 +119,9 @@ sim grants update [options]
 | `--name <value>` | No | Grant name, unique in the organization. |
 | `--reason <value>` | No | Why these people have these items, shown wherever the grant decides a setting. |
 | `--items <json\|@file>` | No | Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own. (JSON, or @path / @- to read a file or stdin). |
-| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
+| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
+| `--applies-everywhere` | No | Make the grant apply everywhere, in place of its workspaces. |
+| `--no-applies-everywhere` | No | Send --applies-everywhere as false. |
 | `--ends-at <value>` | No | When the whole grant ends; null removes the end date. (--ends-at null sends the word, not JSON null). |
 | `--directory-group-id <value>` | No | The directory group the grant also applies to; null removes it. (--directory-group-id null sends the word, not JSON null). |
 
@@ -184,36 +187,6 @@ sim grants members remove <userId> [options]
 
 API request and response schemas: [removeAccessGrantMember](/api-reference/access-grants/removeAccessGrantMember).
 
-## Get member effective access
-
-OAuth login or personal API key required.
-
-```bash
-sim grants effective-access <userId> [options]
-```
-
-**Arguments**
-
-<CommandTable>
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `userId` | Yes | User identifier of the organization member. |
-
-</CommandTable>
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-
-</CommandTable>
-
-API request and response schemas: [getMemberEffectiveAccess](/api-reference/access-grants/getMemberEffectiveAccess).
-
 ## List access item holders
 
 OAuth login or personal API key required.
@@ -230,6 +203,7 @@ sim grants holders [options]
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--item <value>` | Yes | An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin. |
+| `--all-workspaces` | No | Do not filter to the configured workspace (OAuth login or personal API key required for account-wide access). |
 
 </CommandTable>
 

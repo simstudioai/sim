@@ -15,6 +15,7 @@ import {
   addAccessGrantMembersBodySchema,
   createAccessGrantBodySchema,
   effectiveAccessQuerySchema,
+  listAccessGrantsQuerySchema,
   updateAccessGrantBodySchema,
 } from '@/lib/api/contracts/access-grants'
 import {
@@ -34,10 +35,10 @@ const grantTarget = { grantId: z.string().min(1).max(200) }
 
 /** Admin role, item validation, the lock, audit and webhooks stay in the use cases. */
 export const accessGrantSettingsActions = {
-  list_grants: settingsOperation('read', z.strictObject({}), async (context) => {
+  list_grants: settingsOperation('read', listAccessGrantsQuerySchema, async (context, input) => {
     const grants = await listAccessGrants.execute({
       principal: context.principal,
-      input: { organizationId: settingsOrganizationId(context) },
+      input: { ...input, organizationId: settingsOrganizationId(context) },
     })
     return { grants: grants.map(presentAccessGrant) }
   }),

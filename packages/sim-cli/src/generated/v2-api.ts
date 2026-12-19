@@ -9073,7 +9073,13 @@ type GetMemberEffectiveAccessResponseRef0 = {
     personal: boolean
     items: Array<{
       key: string
-      outcome: 'lifted' | 'already_allowed' | 'unavailable' | 'parent_unavailable' | 'unknown_item'
+      outcome:
+        | 'lifted'
+        | 'already_allowed'
+        | 'unavailable'
+        | 'parent_unavailable'
+        | 'unknown_item'
+        | 'deployment_restricted'
     }>
   }>
 }
@@ -12586,7 +12592,9 @@ export type ListAccessGrantsParams = {
   organizationId: string
 }
 
-export type ListAccessGrantsQuery = Record<string, never>
+export type ListAccessGrantsQuery = {
+  personalUserId?: string
+}
 
 type ListAccessGrantsResponseRef0 = {
   id: string
@@ -12650,12 +12658,14 @@ type ListAccessItemHoldersResponseRef0 = {
       email: string
       endsAt: string | null
     }>
+    memberCount: number
     directoryGroup: {
       scimGroupId: string
       displayName: string
       memberCount: number
     } | null
   }>
+  personalGrantsTruncated: boolean
 }
 
 export type ListAccessItemHoldersResponse = {
@@ -17277,12 +17287,13 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
   grant: {
     id: string
     name: string
-    created?: boolean
+    change?: 'created' | 'items_added' | 'member_added'
   } | null
   grantPlaces: {
     everywhere: boolean
     workspaceIds: Array<string>
   } | null
+  alreadyAvailable: boolean
 }
 
 type PreviewOrganizationAccessRequestResponseRef1 = {
@@ -21261,6 +21272,7 @@ export type UpdateAccessGrantBody = {
   reason?: string
   items?: Array<string>
   workspaceIds?: Array<string>
+  appliesEverywhere?: true
   endsAt?: string | null
   directoryGroupId?: string | null
 }
@@ -24266,7 +24278,7 @@ export const V2_OPERATIONS = {
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
+          'Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
       },
       endsAt: { kind: 'string', describe: 'When the whole grant ends. Omit or null for no end.' },
       members: { kind: 'array', describe: 'Organization members to name on the grant.' },
@@ -28003,6 +28015,13 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'List access grants',
     workspaceKeyUnsupported: true,
+    query: {
+      personalUserId: {
+        kind: 'string',
+        describe:
+          'List this member’s personal grants, which approving their requests made, instead of the shared grants.',
+      },
+    },
   },
   listAccessItemHolders: {
     method: 'GET',
@@ -33253,7 +33272,11 @@ export const V2_OPERATIONS = {
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
+          'Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.',
+      },
+      appliesEverywhere: {
+        kind: 'boolean',
+        describe: 'Make the grant apply everywhere, in place of its workspaces.',
       },
       endsAt: { kind: 'string', describe: 'When the whole grant ends; null removes the end date.' },
       directoryGroupId: {

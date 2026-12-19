@@ -11,13 +11,13 @@ interface ModelVendorSubject {
   workspaceId?: string | null
   organizationId?: string | null
   /** Whether the person's access grants count; false for a run no person started. */
-  grants?: boolean
+  grants: boolean
 }
 
 /** Whether the acting person's group lets a surface outside the tool executor call a model vendor. */
 export async function isModelVendorAllowed(
   vendor: ModelVendorId,
-  { userId, workspaceId, organizationId, grants = true }: ModelVendorSubject
+  { userId, workspaceId, organizationId, grants }: ModelVendorSubject
 ): Promise<boolean> {
   if (!userId) return true
   const config = workspaceId

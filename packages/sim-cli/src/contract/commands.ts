@@ -1800,10 +1800,14 @@ blocks you add from it.`,
   listAccessItemHolders: {
     command: 'grants holders',
     pathFlags: ORGANIZATION_FLAG,
+    /** `--all-workspaces` reads the account-level answer, outside any workspace. */
+    allWorkspaces: true,
   },
   getMemberEffectiveAccess: {
-    command: 'grants effective-access',
+    command: 'organizations members effective-access',
     pathFlags: ORGANIZATION_FLAG,
+    /** `--all-workspaces` reads the account-level answer, outside any workspace. */
+    allWorkspaces: true,
   },
   listPermissionGroups: {
     command: 'permission-groups list',

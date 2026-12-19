@@ -348,6 +348,37 @@ sim organizations members remove <userId> [options]
 
 API request and response schemas: [removeOrganizationMember](/api-reference/organizations/removeOrganizationMember).
 
+### Get member effective access
+
+OAuth login or personal API key required.
+
+```bash
+sim organizations members effective-access <userId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `userId` | Yes | User identifier of the organization member. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--all-workspaces` | No | Do not filter to the configured workspace (OAuth login or personal API key required for account-wide access). |
+
+</CommandTable>
+
+API request and response schemas: [getMemberEffectiveAccess](/api-reference/access-grants/getMemberEffectiveAccess).
+
 ## Search source permissions
 
 ### Get search source permission revision

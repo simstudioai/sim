@@ -47,10 +47,10 @@ function outcomeOf(
   config: PermissionGroupConfig
 ): AccessGrantItemOutcome {
   if (!item) return 'unknown_item'
-  if (!isAccessItemRestricted(item, config)) return 'already_allowed'
-  if (isWithheldFromRequests(item, config)) return 'unavailable'
+  const restricted = isAccessItemRestricted(item, config)
+  if (restricted && isWithheldFromRequests(item, config)) return 'unavailable'
   if (grantItem.parentKeys.some((key) => isUnavailable(key, config))) return 'parent_unavailable'
-  return 'lifted'
+  return restricted ? 'lifted' : 'already_allowed'
 }
 
 /**
@@ -60,13 +60,22 @@ function outcomeOf(
  * through a prerequisite. Every item is judged against the group's own config, so the order of
  * `items` never matters, and only the stored items are lifted: prerequisites are items of their own.
  *
- * `null`, no governing group, allows everything already, so it is returned as it is.
+ * `null`, no governing group, allows everything already, so it is returned as it is, with every
+ * item reported as already allowed.
  */
 export function applyAccessGrants(
   config: PermissionGroupConfig | null,
   items: readonly ApplicableAccessGrantItem[]
 ): AppliedAccessGrants {
-  if (!config || items.length === 0) return { config, outcomes: [] }
+  if (items.length === 0) return { config, outcomes: [] }
+  if (!config)
+    return {
+      config,
+      outcomes: items.map((item) => ({
+        item,
+        outcome: parseAccessItemKey(item.targetKey) ? 'already_allowed' : 'unknown_item',
+      })),
+    }
   const next = structuredClone(config)
   const outcomes = items.map((grantItem) => {
     const item = parseAccessItemKey(grantItem.targetKey)

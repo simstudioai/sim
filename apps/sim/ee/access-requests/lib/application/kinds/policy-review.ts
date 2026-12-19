@@ -8,7 +8,10 @@ import {
 } from '@/lib/access-grants/repository'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
+import { isAccessItemRestricted, parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import { fingerprintOf } from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindReviewArgs } from '@/ee/access-requests/lib/application/kinds/types'
@@ -96,6 +99,30 @@ export interface GrantOutcomePlan {
 }
 
 /**
+ * Whether the requester can already use every item at the request's place, through their group or
+ * grants there: the workspace they asked from, or their account-level access for a request made
+ * outside any workspace.
+ */
+async function isAvailableToRequester(
+  executor: DbOrTx,
+  row: StoredAccessRequest,
+  items: readonly ExpandedAccessGrantItem[]
+): Promise<boolean> {
+  const [group, held] = await loadGroupAndGrants(
+    row.requesterId,
+    row.organizationId,
+    row.workspaceId,
+    executor
+  )
+  const config = applyAccessGrants(group?.config ?? null, held).config
+  if (!config) return true
+  return items.every((entry) => {
+    const item = parseAccessItemKey(entry.key)
+    return item !== null && !isAccessItemRestricted(item, config)
+  })
+}
+
+/**
  * What approving with the `grant` outcome would do. Without a chosen grant, the requester's
  * personal grant gives them the item and its prerequisites, in the request's workspace, or for a
  * request outside any workspace everywhere: in every workspace whose group marks the item
@@ -148,8 +175,9 @@ async function planGrantOutcome(
     row.workspaceId === null
       ? grant.appliesEverywhere
       : !grant.appliesEverywhere && workspaceIds.length === 1 && workspaceIds[0] === row.workspaceId
-  const problem =
-    given.length !== 1 || given[0] !== items[0].key
+  const problem = grant.personalUserId
+    ? 'The chosen grant is personal to someone; choose a shared grant.'
+    : given.length !== 1 || given[0] !== items[0].key
       ? 'The chosen grant must give exactly the requested item.'
       : grant.endsAt && grant.endsAt <= now
         ? 'The chosen grant has ended.'
@@ -245,6 +273,10 @@ export async function loadPolicyReview({
     grantOutcome && target.kind !== 'usage_limit' && target.kind !== 'workspace_usage_limit'
       ? await planGrantOutcome(executor, row, target, catalog, outcomeChoice.grantId, now)
       : null
+  const alreadyAvailable =
+    grantPlan !== null &&
+    !grantPlan.problem &&
+    (await isAvailableToRequester(executor, row, grantPlan.items))
   const audience =
     policy.group && !grantOutcome
       ? await loadAccessRequestGroupImpact(
@@ -290,13 +322,14 @@ export async function loadPolicyReview({
       enabled,
       unavailableReason,
       choice: grantOutcome ? outcomeChoice : null,
-      grantFingerprint: grantPlan?.fingerprint ?? null,
+      grantFingerprint: grantPlan ? { plan: grantPlan.fingerprint, alreadyAvailable } : null,
     })
   )
   const common = {
     newLimitCredits: null,
     request,
-    changes: policy.delta?.changes ?? [],
+    /** A `grant` outcome changes no group, so it proposes and records no group changes. */
+    changes: grantOutcome ? [] : (policy.delta?.changes ?? []),
     impact: audience.impact,
     fingerprint,
     canApply: !unavailableReason,
@@ -320,6 +353,7 @@ export async function loadPolicyReview({
           outcome: outcomeChoice?.outcome ?? 'policy',
           grant: grantPlan?.grant ?? null,
           grantPlaces: grantPlan?.places ?? null,
+          alreadyAvailable,
         }
   return { preview, policy, grantPlan }
 }

@@ -1,4 +1,8 @@
-import { isUserCredentialPrincipal, type Principal } from '@sim/auth/principal'
+import {
+  isUserCredentialPrincipal,
+  type Principal,
+  resolvePrincipalSubjectUserId,
+} from '@sim/auth/principal'
 import { getAllowedIntegrationsFromEnv } from '@/lib/core/config/env-flags'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { intersectAccessControlAllowlists } from '@/lib/permission-groups/integration-allowlist'
@@ -71,7 +75,7 @@ export async function allowedOrganizationIntegrationTypes(
 ): Promise<ReadonlySet<string> | null> {
   const config = await getUserPermissionConfigForOrganization(
     organizationId,
-    principalUserId(principal) ?? null
+    resolvePrincipalSubjectUserId(principal) ?? null
   )
   return intersectAccessControlAllowlists(
     config?.allowedIntegrations ?? null,

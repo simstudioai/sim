@@ -377,6 +377,11 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
       .describe(
         'Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request.'
       ),
+    alreadyAvailable: z
+      .boolean()
+      .describe(
+        'For a `grant` outcome: true when the requester can already use the item and its prerequisites where they asked, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise.'
+      ),
   }),
   z.object({
     ...previewShape,

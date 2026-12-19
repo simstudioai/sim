@@ -41,7 +41,10 @@ export const workspaceComputerUseAvailability = defineAuthorizedWorkspaceUseCase
     )),
 })
 
-/** Whether this organization's default permission group lets its chats use computer use. */
+/**
+ * Whether the member's account-level access in this organization (its default permission group,
+ * plus their grants that apply everywhere) lets their chats use computer use.
+ */
 export const organizationComputerUseAvailability = defineAuthorizedOrganizationUseCase({
   operation: organizationAvailabilityOperation,
   execute: async ({
@@ -63,8 +66,9 @@ export const organizationComputerUseAvailability = defineAuthorizedOrganizationU
 type ComputerUseOwner = { workspaceId: string } | { organizationId: string }
 
 /**
- * Whether the chat owner's permission group allows computer use: an organization chat follows
- * its organization's default group, a workspace chat the group governing that workspace.
+ * Whether the chat owner's access allows computer use: an organization chat follows their
+ * account-level access (the default group plus grants that apply everywhere), a workspace chat
+ * the group governing that workspace plus their grants there.
  */
 export function isComputerUseAvailableFor(
   principal: Principal,

@@ -33,6 +33,7 @@ import {
   createAccessGrant,
   deleteAccessGrant,
   listAccessGrants,
+  listAccessItemHolders,
   readMemberEffectiveAccess,
   updateAccessGrant,
 } from '@/lib/access-grants/application/use-cases'
@@ -455,12 +456,18 @@ describe('access grants', () => {
       },
     })
 
-    expect(decision).toMatchObject({ outcome: 'grant', grant: { created: true } })
+    expect(decision).toMatchObject({ outcome: 'grant', grant: { change: 'created' } })
     expect(await readDefaultConfig()).toMatchObject({ hideTablesTab: true })
     expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(false)
     expect((await workspaceConfig(granteeId, otherWorkspaceId))?.hideTablesTab).toBe(true)
     expect((await workspaceConfig(bystanderId))?.hideTablesTab).toBe(true)
-    const grants = await listAccessGrants.execute({ principal: admin, input: { organizationId } })
+    expect(await listAccessGrants.execute({ principal: admin, input: { organizationId } })).toEqual(
+      [expect.objectContaining({ id: existing.id, memberCount: 1, personalUserId: null })]
+    )
+    const grants = await listAccessGrants.execute({
+      principal: admin,
+      input: { organizationId, personalUserId: granteeId },
+    })
     expect(grants.find((entry) => entry.id === decision?.grant?.id)).toMatchObject({
       workspaceIds: [workspaceId],
       memberCount: 1,
@@ -568,8 +575,14 @@ describe('access grants', () => {
     const first = await approve('hideTablesTab')
     const second = await approve('hideFilesTab')
 
-    expect(second.decision?.grant).toMatchObject({ id: first.decision?.grant?.id, created: false })
-    const grants = await listAccessGrants.execute({ principal: admin, input: { organizationId } })
+    expect(second.decision?.grant).toMatchObject({
+      id: first.decision?.grant?.id,
+      change: 'items_added',
+    })
+    const grants = await listAccessGrants.execute({
+      principal: admin,
+      input: { organizationId, personalUserId: granteeId },
+    })
     expect(grants).toEqual([
       expect.objectContaining({
         personalUserId: granteeId,
@@ -582,6 +595,111 @@ describe('access grants', () => {
       'feature:hideTablesTab',
     ])
     expect((await workspaceConfig(bystanderId))?.hideFilesTab).toBe(true)
+  })
+
+  it('never adds anyone else to a personal grant, by hand or by approval', async () => {
+    const request = await fileTablesRequest(granteeId)
+    const preview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: request.id, outcome: 'grant' },
+    })
+    const approved = await resolveAccessRequest.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        requestId: request.id,
+        decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
+      },
+    })
+    const personalId = approved.decision?.grant?.id
+    if (!personalId) throw new Error('Expected a personal grant')
+
+    await expect(
+      addAccessGrantMembers.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          grantId: personalId,
+          members: [{ userId: bystanderId, endsAt: null }],
+        },
+      })
+    ).rejects.toThrow('A personal grant names only the person it was made for')
+
+    const other = await fileTablesRequest(bystanderId)
+    const preview2 = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: other.id, outcome: 'grant', grantId: personalId },
+    })
+    expect(preview2).toMatchObject({
+      canApply: false,
+      unavailableReason: 'The chosen grant is personal to someone; choose a shared grant.',
+    })
+    expect((await workspaceConfig(bystanderId))?.hideTablesTab).toBe(true)
+    await expect(
+      updateAccessGrant.execute({
+        principal: admin,
+        input: { organizationId, grantId: personalId, changes: { directoryGroupId: generateId() } },
+      })
+    ).rejects.toThrow('use a shared grant for a directory group')
+  })
+
+  it('fulfills a grant approval without a grant when the requester already has the item', async () => {
+    const request = await fileTablesRequest(granteeId)
+    await grant({ items: ['feature:hideTablesTab'], workspaceIds: [workspaceId] })
+
+    const preview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: request.id, outcome: 'grant' },
+    })
+    expect(preview).toMatchObject({ canApply: true, alreadyAvailable: true, changes: [] })
+    const { decision } = await resolveAccessRequest.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        requestId: request.id,
+        decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
+      },
+    })
+
+    expect(decision).toMatchObject({ outcome: 'grant', grant: null })
+    expect(
+      await listAccessGrants.execute({
+        principal: admin,
+        input: { organizationId, personalUserId: granteeId },
+      })
+    ).toEqual([])
+  })
+
+  it('lists who holds an item through a personal grant only where it applies', async () => {
+    const request = await fileTablesRequest(granteeId)
+    const preview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { organizationId, requestId: request.id, outcome: 'grant' },
+    })
+    const { decision } = await resolveAccessRequest.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        requestId: request.id,
+        decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
+      },
+    })
+    const holders = (place: string | undefined) =>
+      listAccessItemHolders.execute({
+        principal: admin,
+        input: { organizationId, item: 'feature:hideTablesTab', workspaceId: place },
+      })
+
+    const here = await holders(workspaceId)
+    expect(here.personalGrantsTruncated).toBe(false)
+    expect(here.grants).toEqual([
+      expect.objectContaining({
+        grantId: decision?.grant?.id,
+        members: [expect.objectContaining({ userId: granteeId })],
+      }),
+    ])
+    expect((await holders(otherWorkspaceId)).grants).toEqual([])
+    expect((await holders(undefined)).grants).toEqual([])
   })
 
   it('never counts the billed account’s grants for an anonymous public call', async () => {

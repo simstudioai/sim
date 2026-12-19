@@ -150,6 +150,11 @@ export type AccessRequestPreview = Omit<
         grant: AccessRequestDecision['grant']
         /** Where a `grant` outcome applies; null for `policy` and for a fulfilled request. */
         grantPlaces: { everywhere: boolean; workspaceIds: string[] } | null
+        /**
+         * For a `grant` outcome: the requester can already use the item and its prerequisites at the
+         * request's place, so approving fulfills the request without writing a grant.
+         */
+        alreadyAvailable: boolean
       }
     | {
         resolutionKind: 'usage_limit'

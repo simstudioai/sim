@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { accessGrantMember, user } from '@sim/db/schema'
-import { and, asc, eq, gt, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { MAX_LISTED_ACCESS_GRANT_MEMBERS } from '@/lib/access-grants/constants'
 import type { AccessGrantDirectoryGroupRef } from '@/lib/access-grants/repository'
 import type { DbOrTx } from '@/lib/db/types'
@@ -9,7 +9,11 @@ import {
   applyAccessGrants,
 } from '@/lib/permission-groups/access-grants'
 import { accessGrantAppliesAt } from '@/lib/permission-groups/access-grants.server'
-import { accessItemConfigKey, parseAccessItemKey } from '@/lib/permission-groups/access-items'
+import {
+  accessItemConfigKey,
+  isAccessItemRestricted,
+  parseAccessItemKey,
+} from '@/lib/permission-groups/access-items'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
@@ -57,7 +61,7 @@ export interface EffectiveAccess {
     endsAt: Date | null
     /** The member's personal grant, which approving their own requests made. */
     personal: boolean
-    items: { key: string; outcome: AccessGrantItemOutcome }[]
+    items: { key: string; outcome: AccessGrantItemOutcome | 'deployment_restricted' }[]
   }[]
 }
 
@@ -75,8 +79,16 @@ export async function readEffectiveAccess(
 ): Promise<EffectiveAccess> {
   const [group, items] = await loadGroupAndGrants(userId, organizationId, workspaceId, executor)
   const applied = applyAccessGrants(group?.config ?? null, items)
+  const config = mergeEnvAllowlist(applied.config)
+  /** The deployment's `ALLOWED_INTEGRATIONS` still applies after a grant, as at the gates. */
+  const outcomes = applied.outcomes.map(({ item, outcome }) => {
+    const parsed = parseAccessItemKey(item.targetKey)
+    return outcome === 'lifted' && config && parsed && isAccessItemRestricted(parsed, config)
+      ? { item, outcome: 'deployment_restricted' as const }
+      : { item, outcome }
+  })
   const grants = new Map<string, EffectiveAccess['grants'][number]>()
-  for (const { item, outcome } of applied.outcomes) {
+  for (const { item, outcome } of outcomes) {
     const entry = grants.get(item.grantId) ?? {
       grantId: item.grantId,
       grantName: item.grantName,
@@ -88,7 +100,7 @@ export async function readEffectiveAccess(
     entry.items.push({ key: item.targetKey, outcome })
     grants.set(item.grantId, entry)
   }
-  const lifted = applied.outcomes.filter(({ outcome }) => outcome === 'lifted')
+  const lifted = outcomes.filter(({ outcome }) => outcome === 'lifted')
   return {
     userId,
     workspaceId,
@@ -101,7 +113,7 @@ export async function readEffectiveAccess(
       : null,
     grants: [...grants.values()],
     settings: settingsOf(
-      mergeEnvAllowlist(applied.config) ?? DEFAULT_PERMISSION_GROUP_CONFIG,
+      config ?? DEFAULT_PERMISSION_GROUP_CONFIG,
       group ? 'group' : 'none',
       lifted.map(({ item }) => item)
     ),
@@ -165,9 +177,14 @@ export interface AccessItemHolders {
     appliesEverywhere: boolean
     workspaceIds: string[]
     includedForKey: string | null
+    /** Everyone named by hand, counting those whose access has ended. */
+    memberCount: number
+    /** People named by hand whose access has not ended, at most 500 per grant. */
     members: { userId: string; name: string | null; email: string; endsAt: Date | null }[]
     directoryGroup: AccessGrantDirectoryGroupRef | null
   }[]
+  /** Whether more personal grants hold the item there than `grants` lists. */
+  personalGrantsTruncated: boolean
 }
 
 /**
@@ -188,14 +205,16 @@ export async function readAccessItemHolders(
     endsAt: Date | null
     appliesEverywhere: boolean
     workspaceIds: string[]
+    memberCount: number
     directoryGroup: AccessGrantDirectoryGroupRef | null
     items: { key: string; includedForKey: string | null }[]
   }[],
+  personalGrantsTruncated: boolean,
   executor: DbOrTx = db,
   now: Date = new Date()
 ): Promise<AccessItemHolders> {
   const item = parseAccessItemKey(itemKey)
-  if (!item) return { item: itemKey, groups: [], grants: [] }
+  if (!item) return { item: itemKey, groups: [], grants: [], personalGrantsTruncated }
   const groups = workspaceId
     ? await resolveWorkspaceGroups(organizationId, workspaceId, executor)
     : [await resolveDefaultGroup(organizationId, executor)].filter(
@@ -206,31 +225,40 @@ export async function readAccessItemHolders(
       (!grant.endsAt || grant.endsAt > now) &&
       accessGrantAppliesAt(grant.appliesEverywhere ? null : grant.workspaceIds, workspaceId)
   )
+  /** Each grant lists at most `MAX_LISTED_ACCESS_GRANT_MEMBERS` people; `memberCount` counts all. */
+  const ranked = executor
+    .select({
+      grantId: accessGrantMember.grantId,
+      userId: accessGrantMember.userId,
+      name: user.name,
+      email: user.email,
+      endsAt: accessGrantMember.endsAt,
+      rank: sql<number>`row_number() over (partition by ${accessGrantMember.grantId} order by ${user.email}, ${accessGrantMember.userId})`.as(
+        'rank'
+      ),
+    })
+    .from(accessGrantMember)
+    .innerJoin(user, eq(user.id, accessGrantMember.userId))
+    .where(
+      and(
+        inArray(
+          accessGrantMember.grantId,
+          applying.map((grant) => grant.id)
+        ),
+        or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
+      )
+    )
+    .as('ranked')
   const members = applying.length
     ? await executor
-        .select({
-          grantId: accessGrantMember.grantId,
-          userId: accessGrantMember.userId,
-          name: user.name,
-          email: user.email,
-          endsAt: accessGrantMember.endsAt,
-        })
-        .from(accessGrantMember)
-        .innerJoin(user, eq(user.id, accessGrantMember.userId))
-        .where(
-          and(
-            inArray(
-              accessGrantMember.grantId,
-              applying.map((grant) => grant.id)
-            ),
-            or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
-          )
-        )
-        .orderBy(asc(user.email), asc(accessGrantMember.userId))
-        .limit(MAX_LISTED_ACCESS_GRANT_MEMBERS)
+        .select()
+        .from(ranked)
+        .where(lte(ranked.rank, MAX_LISTED_ACCESS_GRANT_MEMBERS))
+        .orderBy(asc(ranked.grantId), asc(ranked.rank))
     : []
   return {
     item: itemKey,
+    personalGrantsTruncated,
     groups: groups.map((group) => ({
       permissionGroupId: group.permissionGroupId,
       groupName: group.groupName,
@@ -245,6 +273,7 @@ export async function readAccessItemHolders(
       appliesEverywhere: grant.appliesEverywhere,
       workspaceIds: grant.workspaceIds,
       includedForKey: grant.items.find((entry) => entry.key === itemKey)?.includedForKey ?? null,
+      memberCount: grant.memberCount,
       members: members
         .filter((row) => row.grantId === grant.id)
         .map(({ userId, name, email, endsAt }) => ({ userId, name, email, endsAt })),

@@ -21,6 +21,8 @@ import {
   insertAccessGrantRecord,
   isOrganizationMember,
   listAccessGrantRecords,
+  listPersonalAccessGrantRecords,
+  listPersonalAccessGrantsHoldingItem,
   readAccessGrantRecord,
   requireOrganizationWorkspaces,
   updateAccessGrantRecord,
@@ -60,8 +62,10 @@ export interface AccessGrantChanges {
   endsAt?: Date | null
   /** Item keys to give; prerequisites are added as items of their own. Replaces the list. */
   items?: string[]
-  /** Workspaces the grant applies in; empty applies it everywhere. Replaces the list. */
+  /** Workspaces the grant applies in, replacing the list. */
   workspaceIds?: string[]
+  /** Applies the grant everywhere, in place of its workspaces. */
+  appliesEverywhere?: true
   /** The directory group whose members it also applies to; null removes it. */
   directoryGroupId?: string | null
 }
@@ -139,11 +143,11 @@ async function presentWithImpact(
 ): Promise<AccessGrantWithImpact> {
   const grant = await readAccessGrantRecord(organizationId, grantId)
   if (!grant) throw new OrchestrationError('not_found', 'Grant not found')
-  const people = await countAccessGrantPeople(
-    db,
-    grant.id,
-    grant.directoryGroup?.scimGroupId ?? null
-  )
+  const people = await countAccessGrantPeople(db, {
+    id: grant.id,
+    endsAt: grant.endsAt,
+    directoryGroupId: grant.directoryGroup?.scimGroupId ?? null,
+  })
   return {
     grant,
     impact: {
@@ -157,10 +161,15 @@ async function presentWithImpact(
 export const listAccessGrants = defineAuthorizedOrganizationUseCase({
   operation: accessGrantOperations.list,
   authorizeResource: requireAccessControl,
+  /** The shared grants, or with `personalUserId` that member's personal grants. */
   execute: ({
     input,
-  }: OrganizationUseCaseContext<OrganizationInput>): Promise<AccessGrantSummary[]> =>
-    listAccessGrantRecords(input.organizationId),
+  }: OrganizationUseCaseContext<OrganizationInput & { personalUserId?: string }>): Promise<
+    AccessGrantSummary[]
+  > =>
+    input.personalUserId
+      ? listPersonalAccessGrantRecords(input.organizationId, input.personalUserId)
+      : listAccessGrantRecords(input.organizationId),
 })
 
 export const getAccessGrant = defineAuthorizedOrganizationUseCase({
@@ -222,7 +231,9 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
     principal,
   }: OrganizationUseCaseContext<GrantInput & { changes: AccessGrantChanges }>) {
     const actor = actorOf(principal)
-    const { changes } = input
+    const { appliesEverywhere, ...requested } = input.changes
+    /** The record's own form: no workspaces applies a grant everywhere. */
+    const changes = appliesEverywhere ? { ...requested, workspaceIds: [] } : requested
     /** Items are re-expanded whenever they or the places change, so both are checked together. */
     const reexpand = Boolean(changes.items || changes.workspaceIds)
     const catalog = reexpand ? await loadCatalog(input.organizationId, actor) : null
@@ -375,12 +386,22 @@ export const listAccessItemHolders = defineAuthorizedOrganizationUseCase({
     if (!canonical)
       throw new OrchestrationError('validation', `${input.item}: not an item a grant can give`)
     const itemKey = accessItemKey(canonical)
+    const workspaceId = input.workspaceId ?? null
+    const personal = await listPersonalAccessGrantsHoldingItem(
+      input.organizationId,
+      itemKey,
+      workspaceId
+    )
     return readAccessItemHolders(
       input.organizationId,
       itemKey,
-      input.workspaceId ?? null,
+      workspaceId,
       catalog,
-      grants.filter((grant) => grant.items.some((item) => item.key === itemKey))
+      [
+        ...grants.filter((grant) => grant.items.some((item) => item.key === itemKey)),
+        ...personal.grants,
+      ],
+      personal.truncated
     )
   },
 })

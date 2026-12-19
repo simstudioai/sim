@@ -512,6 +512,7 @@ export const accessRequestOpenApiRoutes = [
               outcome: 'policy',
               grant: null,
               grantPlaces: null,
+              alreadyAvailable: false,
             },
           },
         ]

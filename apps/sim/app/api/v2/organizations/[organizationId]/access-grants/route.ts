@@ -19,7 +19,7 @@ export const GET = defineV2JsonRoute({
   operation: accessGrantOperations.list,
   rateLimit: v2RateLimits.publicApi,
   errorPolicy: v2PermissionGroupErrorPolicy,
-  mapInput: ({ params }) => params,
+  mapInput: ({ params, query }) => ({ ...params, ...query }),
   useCase: listAccessGrants,
   present: (grants) => ({ data: grants.map(presentAccessGrant), nextCursor: null }),
 })

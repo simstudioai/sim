@@ -1,5 +1,12 @@
-/** Most grants one organization may hold, which bounds every per-person grant read. */
+/** Most shared grants one organization may hold; personal grants count separately. */
 export const MAX_ACCESS_GRANTS_PER_ORGANIZATION = 200
+/**
+ * Most personal grants one member may hold (one per place and end date). With the shared cap, it
+ * bounds every per-person grant read.
+ */
+export const MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER = 200
+/** Most personal grants an item-holders read lists; it says when more match. */
+export const MAX_LISTED_PERSONAL_ACCESS_GRANTS = 500
 /** Most items one grant may hold, prerequisites included. */
 export const MAX_ACCESS_GRANT_ITEMS = 100
 /** Most workspaces one grant may name. */

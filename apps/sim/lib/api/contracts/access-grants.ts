@@ -20,6 +20,7 @@ const ACCESS_GRANT_ITEM_OUTCOMES = [
   'unavailable',
   'parent_unavailable',
   'unknown_item',
+  'deployment_restricted',
 ] as const
 
 const idSchema = nonEmptyIdSchema.max(MAX_ID_LENGTH)
@@ -59,9 +60,10 @@ const accessGrantReasonSchema = z
   .describe('Why these people have these items, shown wherever the grant decides a setting.')
 const accessGrantWorkspaceIdsSchema = z
   .array(idSchema)
+  .min(1, 'workspaceIds cannot be empty; omit it, or send appliesEverywhere, to apply everywhere')
   .max(MAX_ACCESS_GRANT_WORKSPACES)
   .describe(
-    'Workspaces the grant applies in. Empty applies it everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.'
+    'Workspaces the grant applies in, at least one. A grant without workspaces applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.'
   )
 const accessGrantItemsSchema = z
   .array(accessGrantItemKeySchema)
@@ -99,6 +101,10 @@ export const updateAccessGrantBodySchema = z
     reason: accessGrantReasonSchema.optional(),
     items: accessGrantItemsSchema.optional(),
     workspaceIds: accessGrantWorkspaceIdsSchema.optional(),
+    appliesEverywhere: z
+      .literal(true)
+      .optional()
+      .describe('Make the grant apply everywhere, in place of its workspaces.'),
     endsAt: endsAtInputSchema
       .nullable()
       .optional()
@@ -111,6 +117,9 @@ export const updateAccessGrantBodySchema = z
   .strict()
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'At least one grant field is required',
+  })
+  .refine((body) => !(body.workspaceIds && body.appliesEverywhere), {
+    message: 'Send workspaceIds or appliesEverywhere, not both',
   })
 
 export const addAccessGrantMembersBodySchema = z
@@ -191,7 +200,7 @@ export const accessGrantSchema = z.object({
   workspaceIds: z
     .array(z.string())
     .describe(
-      'Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere.'
+      'Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere: read `appliesEverywhere` to tell them apart. A write never takes an empty list.'
     ),
   memberCount: z.number().int().nonnegative().describe('People named on the grant by hand.'),
   directoryGroup: accessGrantDirectoryGroupSchema,
@@ -296,7 +305,7 @@ export const effectiveAccessSchema = z.object({
               outcome: z
                 .enum(ACCESS_GRANT_ITEM_OUTCOMES)
                 .describe(
-                  '`lifted` when the grant gave it; `already_allowed` when the group allows it anyway; `unavailable` or `parent_unavailable` when the group withholds it, or a prerequisite, from requests.'
+                  '`lifted` when the grant gave it; `already_allowed` when the group allows it anyway; `unavailable` or `parent_unavailable` when the group withholds it, or a prerequisite, from requests; `deployment_restricted` when the deployment does not allow it at all.'
                 ),
             })
           )
@@ -348,11 +357,19 @@ export const accessItemHoldersSchema = z.object({
               endsAt: grantEndsAtSchema,
             })
           )
-          .describe('People named by hand whose access has not ended, at most 500.'),
+          .describe(
+            'People named by hand whose access has not ended, at most 500 per grant; `memberCount` counts everyone named.'
+          ),
+        memberCount: z.number().int().nonnegative().describe('People named on the grant by hand.'),
         directoryGroup: accessGrantDirectoryGroupSchema,
       })
     )
     .describe('Live grants that hold the item and apply there.'),
+  personalGrantsTruncated: z
+    .boolean()
+    .describe(
+      'True when more than 500 personal grants give the item there, so `grants` lists only the oldest 500; list one member’s personal grants with `personalUserId` on the grants list.'
+    ),
 })
 
 const organizationParamsSchema = z.object({ id: organizationIdSchema })
@@ -363,6 +380,16 @@ const grantWithImpactResponseSchema = z.object({
   grant: accessGrantDetailSchema.describe('The grant, with the people it names by hand.'),
   impact: accessGrantImpactSchema,
 })
+
+export const listAccessGrantsQuerySchema = z
+  .object({
+    personalUserId: idSchema
+      .optional()
+      .describe(
+        'List this member’s personal grants, which approving their requests made, instead of the shared grants.'
+      ),
+  })
+  .strict()
 
 export const effectiveAccessQuerySchema = z
   .object({
@@ -386,7 +413,7 @@ export const listAccessGrantsContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/access-grants',
   params: organizationParamsSchema,
-  query: noInputSchema,
+  query: listAccessGrantsQuerySchema,
   response: { mode: 'json', schema: z.object({ grants: z.array(accessGrantSchema) }) },
 })
 

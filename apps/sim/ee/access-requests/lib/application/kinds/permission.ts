@@ -73,6 +73,9 @@ export const permissionKind: AccessRequestKindResolver = {
         const endsAt = decision.endsAt ? new Date(decision.endsAt) : null
         if (endsAt && endsAt <= now)
           throw new OrchestrationError('validation', 'The end date must be in the future')
+        /** The requester can already use it there, so approving only fulfills the request. */
+        if (preview.alreadyAvailable)
+          return { decision: decisionFromPreview(preview, { grant: null }) }
         const actor = grantActor(source.actor)
         const member = { userId: row.requesterId, endsAt }
         if (preview.grant) {
@@ -85,31 +88,35 @@ export const permissionKind: AccessRequestKindResolver = {
             now
           )
           return {
-            decision: decisionFromPreview(preview, { grant: { ...preview.grant, created: false } }),
+            decision: decisionFromPreview(preview, {
+              grant: { ...preview.grant, change: 'member_added' },
+            }),
           }
         }
         if (!grantPlan)
           throw new OrchestrationError('internal', 'The grant outcome was not reviewed')
+        const added = (itemKeys: readonly string[]) =>
+          grantPlan.items.filter((item) => !itemKeys.includes(item.key))
         const personal = await findPersonalAccessGrant(
           executor,
           row.organizationId,
           row.requesterId,
           row.workspaceId,
-          endsAt
+          endsAt,
+          (itemKeys) => itemKeys.length + added(itemKeys).length <= MAX_ACCESS_GRANT_ITEMS
         )
-        const added = grantPlan.items.filter((item) => !personal?.itemKeys.includes(item.key))
-        if (personal && personal.itemKeys.length + added.length <= MAX_ACCESS_GRANT_ITEMS) {
+        if (personal) {
           await addPersonalAccessGrantItems(
             executor,
             row.organizationId,
             personal.id,
             actor,
-            added,
+            added(personal.itemKeys),
             now
           )
           return {
             decision: decisionFromPreview(preview, {
-              grant: { id: personal.id, name: personal.name, created: false },
+              grant: { id: personal.id, name: personal.name, change: 'items_added' },
             }),
           }
         }
@@ -135,7 +142,9 @@ export const permissionKind: AccessRequestKindResolver = {
         )
         await upsertAccessGrantMembers(executor, row.organizationId, grantId, actor, [member], now)
         return {
-          decision: decisionFromPreview(preview, { grant: { id: grantId, name, created: true } }),
+          decision: decisionFromPreview(preview, {
+            grant: { id: grantId, name, change: 'created' },
+          }),
         }
       },
     }
@@ -148,6 +157,7 @@ export const permissionKind: AccessRequestKindResolver = {
     outcome: decision.outcome ?? 'policy',
     grant: decision.grant,
     grantPlaces: null,
+    alreadyAvailable: false,
   }),
   projectAudit: (decision, request): WorkspaceUseCaseAuditEntry[] => {
     if (decision.outcome === 'grant' && decision.grant) {
@@ -157,12 +167,17 @@ export const permissionKind: AccessRequestKindResolver = {
         resourceName: decision.grant.name,
         metadata: { requestId: request.id, userId: request.requester.id },
       }
-      return decision.grant.created
-        ? [
+      switch (decision.grant.change) {
+        case 'created':
+          return [
             { ...entry, action: AuditAction.ACCESS_GRANT_CREATED },
             { ...entry, action: AuditAction.ACCESS_GRANT_MEMBER_ADDED },
           ]
-        : [{ ...entry, action: AuditAction.ACCESS_GRANT_MEMBER_ADDED }]
+        case 'items_added':
+          return [{ ...entry, action: AuditAction.ACCESS_GRANT_UPDATED }]
+        default:
+          return [{ ...entry, action: AuditAction.ACCESS_GRANT_MEMBER_ADDED }]
+      }
     }
     return decision.group && decision.changes.length
       ? [
