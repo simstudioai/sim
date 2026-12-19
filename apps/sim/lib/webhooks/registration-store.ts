@@ -721,13 +721,30 @@ function liveSubscriptionActivationCondition(
 
 /** Selects one bounded batch from the actual live version, even when a newer version is preparing. */
 export async function listPendingWebhookSubscriptionActivations(
-  fence: Pick<WebhookRegistrationOperationFence, 'workflowId' | 'deploymentVersionId'>
+  fence: WebhookRegistrationOperationFence
 ): Promise<WebhookRegistrationRow[]> {
   return db
     .select()
     .from(webhook)
     .where(liveSubscriptionActivationCondition(fence))
     .limit(WEBHOOK_ACTIVATION_BATCH_SIZE)
+}
+
+/** Reads every webhook of the live version whose activation is pending, to report its state. */
+export async function listPendingWebhookActivationStates(
+  live: Pick<WebhookRegistrationOperationFence, 'workflowId' | 'deploymentVersionId'>
+) {
+  return db
+    .select({
+      blockId: webhook.blockId,
+      provider: webhook.provider,
+      deploymentVersionId: webhook.deploymentVersionId,
+      providerConfig: webhook.providerConfig,
+      isActive: webhook.isActive,
+      updatedAt: webhook.updatedAt,
+    })
+    .from(webhook)
+    .where(liveSubscriptionActivationCondition(live))
 }
 
 /** Rechecks live ownership immediately before contacting a provider. */

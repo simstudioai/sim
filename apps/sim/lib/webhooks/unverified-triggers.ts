@@ -3,7 +3,7 @@ import { workflowBlocks } from '@sim/db/schema'
 import { compareStrings } from '@sim/utils/string'
 import { inArray } from 'drizzle-orm'
 import type { UnverifiedTrigger } from '@/lib/api/contracts/deployments'
-import { listPendingWebhookSubscriptionActivations } from '@/lib/webhooks/registration-store'
+import { listPendingWebhookActivationStates } from '@/lib/webhooks/registration-store'
 import {
   describeSubscriptionActivationFailure,
   readSubscriptionActivationFailure,
@@ -19,10 +19,7 @@ export async function listUnverifiedTriggers(
   deploymentVersionId: string
 ): Promise<UnverifiedTrigger[]> {
   const now = new Date()
-  const pending = await listPendingWebhookSubscriptionActivations({
-    workflowId,
-    deploymentVersionId,
-  })
+  const pending = await listPendingWebhookActivationStates({ workflowId, deploymentVersionId })
   const unverified = pending.flatMap((row) => {
     const failure = readSubscriptionActivationFailure(row, now)
     return failure && row.blockId && row.provider
