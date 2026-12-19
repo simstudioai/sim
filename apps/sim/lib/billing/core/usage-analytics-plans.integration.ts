@@ -62,14 +62,17 @@ async function seedLedger() {
     FROM generate_series(1, 86400) AS n
     RETURNING 1)
     SELECT pg_current_xact_id()::text AS seeded FROM inserted LIMIT 1`)
-  await awaitSnapshotsAfter(seeded)
+  const holders = await awaitSnapshotsAfter(seeded)
   // A plain VACUUM leaves two kinds of page unmarked: one another process has pinned at that moment
   // (FREEZE waits for it instead), and one still holding rows earlier files deleted, because with
   // under 2% of pages affected it skips index cleanup (INDEX_CLEANUP ON forces it).
   await db.execute(sql`VACUUM (FREEZE, INDEX_CLEANUP ON, ANALYZE) ${usageLog}`)
   const [pages] = await db.execute<{ relpages: number; relallvisible: number }>(sql`
     SELECT relpages, relallvisible FROM pg_class WHERE oid = ${getTableName(usageLog)}::regclass`)
-  expect(pages.relallvisible, 'VACUUM left usage_log pages not all-visible').toBe(pages.relpages)
+  expect(
+    pages.relallvisible,
+    `VACUUM left usage_log pages not all-visible; sessions at or before the seed: ${JSON.stringify(holders)}`
+  ).toBe(pages.relpages)
 }
 
 /**
@@ -77,7 +80,8 @@ async function seedLedger() {
  * while a session in this database holds a snapshot whose xmin is at or before the seed.
  * Autovacuum's ANALYZE of another table holds one while it runs. A new snapshot's xmin is the
  * oldest transaction running in any database, so wait until no snapshot here and no transaction
- * anywhere is that old; after that none can be. One that outlives the wait is a leak, named.
+ * anywhere is that old; after that none can be. Gives up after 10 s and returns who is left, since
+ * autovacuum's own VACUUM shows an old xmin that VACUUM ignores; the all-visible check decides.
  */
 async function awaitSnapshotsAfter(xid: string) {
   const deadline = Date.now() + 10_000
@@ -89,10 +93,7 @@ async function awaitSnapshotsAfter(xid: string) {
       WHERE pid <> pg_backend_pid() AND (
         (datname = current_database() AND age(backend_xmin) >= age(xid(${xid}::xid8)))
         OR age(backend_xid) >= age(xid(${xid}::xid8)))`)
-    if (holders.length === 0) return
-    if (Date.now() > deadline) {
-      throw new Error(`Snapshots older than the seed outlived 10 s: ${JSON.stringify(holders)}`)
-    }
+    if (holders.length === 0 || Date.now() > deadline) return holders
     await sleep(50)
   }
 }
