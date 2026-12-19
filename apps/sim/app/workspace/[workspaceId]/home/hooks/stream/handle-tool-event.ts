@@ -6,7 +6,6 @@ import {
   MothershipStreamV1ToolPhase,
   MothershipStreamV1ToolStatus,
 } from '@/lib/mothership/generated/mothership-stream-v1'
-import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import {
   ApplyFileEdit,
   ConnectSlackBot,
@@ -25,7 +24,6 @@ import {
   isBackgroundDesktopToolCall,
   isDesktopToolCall,
 } from '@/lib/mothership/tools/desktop-tools'
-import { waitForUserReason } from '@/lib/mothership/tools/wait-for-user'
 import { invalidateResourceQueries } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import type { StreamLoopContext } from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-context'
 import { FILE_SUBAGENT_ID } from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-helpers'
@@ -175,14 +173,15 @@ export function handleToolEvent(ctx: StreamLoopContext, parsed: ToolEvent): void
   // tools to it: its answer could only be an error, and that error would beat the real result.
   // A turn a desktop's background executor runs belongs to that desktop: this view only shows it.
   const isDesktopCall = isDesktopToolCall(name, args)
-  const isLiveCall =
-    !isPartial && node?.kind === 'tool' && node.status === 'running' && !node.result
   const shouldStartClientTool =
     isClientExecutedToolCall(name, args) &&
     (isDesktopApp() || !isDesktopCall) &&
     !(isBackgroundDesktopToolCall(name, args) && deps.options.desktopToolsOnDevice) &&
+    !isPartial &&
     !deps.options.suppressedWorkflowToolStartIds?.has(rawId) &&
-    isLiveCall
+    node?.kind === 'tool' &&
+    node.status === 'running' &&
+    !node.result
   if (shouldStartClientTool) {
     if (isWorkflowToolName(name)) {
       deps.startClientWorkflowTool(rawId, name, args ?? {})
@@ -195,9 +194,6 @@ export function handleToolEvent(ctx: StreamLoopContext, parsed: ToolEvent): void
     } else {
       deps.startClientLocalFilesystemTool(rawId, name, args ?? {})
     }
-  }
-  if (name === WAIT_FOR_USER_TOOL && isLiveCall && !replay) {
-    deps.onWaitForUser?.(waitForUserReason(args))
   }
   ops.flush()
 }

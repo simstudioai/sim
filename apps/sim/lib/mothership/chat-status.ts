@@ -21,7 +21,8 @@ type ChatStatusOwner =
 
 export type ChatStatusEvent = ChatStatusOwner & {
   chatId: string
-  type: 'started' | 'completed' | 'created' | 'deleted' | 'renamed' | 'updated'
+  /** `waiting`: the chat's turn waits on the user to finish a step in the browser. */
+  type: 'started' | 'completed' | 'waiting' | 'created' | 'deleted' | 'renamed' | 'updated'
   streamId?: string
 }
 

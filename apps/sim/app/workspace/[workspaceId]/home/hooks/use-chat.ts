@@ -2389,22 +2389,6 @@ export function useChat(
     updateCompletedTurn,
   ])
 
-  /** A desktop notification that opens `chatId`; the desktop app holds it back while that chat is on screen. */
-  const notifyAboutChat = useCallback(
-    (chatId: string, title: string, body: string) => {
-      void getDesktopBridge()?.settings?.notify({
-        title,
-        body,
-        route:
-          notificationRouteRef.current ??
-          (organizationId
-            ? `/o/${organizationId}/chat/${chatId}`
-            : `/workspace/${workspaceId}/chat/${chatId}`),
-      })
-    },
-    [organizationId, workspaceId]
-  )
-
   const processSSEStream = useCallback(
     async (
       reader: ReadableStreamDefaultReader<Uint8Array>,
@@ -2484,16 +2468,6 @@ export function useChat(
         },
         startClientBrowserTool: startClientBrowserToolForStream,
         startClientTerminalTool: startClientTerminalToolForStream,
-        onWaitForUser: (reason) => {
-          const chatId = chatIdRef.current
-          if (chatId) {
-            notifyAboutChat(
-              chatId,
-              'Waiting for you',
-              reason || 'Finish in the browser to continue.'
-            )
-          }
-        },
         startBrowserAgentRun: startBrowserAgentRunForStream,
         endBrowserAgentRun: endBrowserAgentRunForStream,
         clearBrowserAgentRuns: clearStreamResourceActivity,
@@ -2629,7 +2603,6 @@ export function useChat(
       startClientWorkflowTool,
       startClientLocalFilesystemTool,
       startClientTerminalTool,
-      notifyAboutChat,
       getResourceActivityTracker,
       clearResourceActivity,
       adoptResolvedChatId,
@@ -3611,7 +3584,15 @@ export function useChat(
       const hasQueuedFollowUp = !isError && (queue?.length ?? 0) > 0
       const completedChatId = options?.targetChatId ?? chatIdRef.current
       if (!isError && !hasQueuedFollowUp && completedChatId) {
-        notifyAboutChat(completedChatId, 'Task complete', 'Sim finished responding.')
+        void getDesktopBridge()?.settings?.notify({
+          title: 'Task complete',
+          body: 'Sim finished responding.',
+          route:
+            notificationRouteRef.current ??
+            (organizationId
+              ? `/o/${organizationId}/chat/${completedChatId}`
+              : `/workspace/${workspaceId}/chat/${completedChatId}`),
+        })
       }
       reconcileTerminalPreviewSessions()
       const completedActivityTracker = resourceActivityTrackerRef.current
@@ -3671,13 +3652,13 @@ export function useChat(
       clearResourceActivity,
       clearActiveTurn,
       invalidateChatQueries,
-      notifyAboutChat,
       notifyTurnEnded,
       reconcileTerminalPreviewSessions,
       setTransportIdle,
       updateCompletedTurn,
       upsertChatHistory,
       queryClient,
+      workspaceId,
     ]
   )
   finalizeRef.current = finalize

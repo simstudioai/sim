@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { Chip, OverflowText, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { answerWaitForUser, readWaitForUserOutcome } from '@/lib/mothership/tools/wait-for-user'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
@@ -25,8 +25,9 @@ interface WaitForUserCardProps {
 }
 
 /**
- * The agent's reason for waiting on the user, with the Done button that ends the wait. Sending
- * any chat message ends it too (see `useChat`), so the button is the only control here.
+ * The agent's reason for waiting on the user, with the Done button that ends the wait. A plain
+ * chat message (no attachments or mentions) ends it too (see `useChat`), so the button is the
+ * only control here.
  */
 export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitForUserCardProps) {
   const [sending, setSending] = useState(false)
@@ -52,7 +53,7 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
             Done
           </Chip>
         ) : settled ? (
-          <span className='max-w-[50%] truncate text-[var(--text-muted)] text-sm'>{settled}</span>
+          <OverflowText label={settled} className='max-w-[50%] text-[var(--text-muted)] text-sm' />
         ) : null
       }
     >

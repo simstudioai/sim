@@ -1219,6 +1219,16 @@ async function dispatchToolExecution(
           completion = settledClientCompletion(toolCall)
         } else if (toolName === WAIT_FOR_USER_TOOL) {
           completion = await waitForUserAnswer({
+            ...(execContext.chatId
+              ? {
+                  chat: {
+                    chatId: execContext.chatId,
+                    userId: execContext.userId,
+                    workspaceId: execContext.workspaceId,
+                    organizationId: execContext.organizationId,
+                  },
+                }
+              : {}),
             toolCallId,
             runId: context.runId,
             userId: execContext.userId,

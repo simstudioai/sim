@@ -138,8 +138,6 @@ export interface StreamLoopDeps {
     args: Record<string, unknown>,
     ts?: string
   ) => void
-  /** The agent started waiting on the user (`wait_for_user`), with its reason. */
-  onWaitForUser?: (reason: string) => void
   startBrowserAgentRun: (runId: string) => void
   endBrowserAgentRun: (runId: string) => void
   clearBrowserAgentRuns: () => void

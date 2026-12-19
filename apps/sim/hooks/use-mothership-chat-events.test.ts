@@ -438,6 +438,41 @@ describe('reflectBackgroundChatStatus', () => {
     expect(shown).toEqual([])
   })
 
+  it('tells the user a chat of theirs waits on them, even one they are looking at', () => {
+    showing('/workspace/ws-1/chat/chat-b')
+
+    reflectBackgroundChatStatus(
+      queryClient,
+      'ws-1',
+      JSON.stringify({ chatId: 'chat-b', type: 'waiting', ownChat: true }),
+      true
+    )
+
+    // The desktop app holds it back only while its focused window shows that chat.
+    expect(shown).toEqual([
+      {
+        title: 'Waiting for you',
+        body: 'Finish in the browser to continue.',
+        route: '/workspace/ws-1/chat/chat-b',
+        background: true,
+      },
+    ])
+    expect(activityStale()).toBe(true)
+  })
+
+  it("never tells the user a teammate's chat is waiting", () => {
+    showing('/workspace/ws-1/chat/chat-c')
+
+    reflectBackgroundChatStatus(
+      queryClient,
+      'ws-1',
+      JSON.stringify({ chatId: 'teammate-chat', type: 'waiting', ownChat: false }),
+      true
+    )
+
+    expect(shown).toEqual([])
+  })
+
   it('stays silent for a later turn the chat view ran in a chat a desktop ran before', () => {
     showing('/workspace/ws-1/chat/chat-c')
 

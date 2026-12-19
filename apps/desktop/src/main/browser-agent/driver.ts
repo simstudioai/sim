@@ -5456,6 +5456,8 @@ export async function executeTool(
           reject(new ToolError('This browser action was cancelled.'))
         }
       })
+      // A cancel while the action still waits for the user rejects this before anything races it.
+      cancellation.catch(() => {})
       state.activeToolCancel = cancelActiveExecution
       return await session.withBrowserScope(resolvedScopeId, async () => {
         logger.info('Executing browser tool', {

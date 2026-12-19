@@ -1,9 +1,12 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import {
   ASYNC_TOOL_CONFIRMATION_STATUS,
   type AsyncTerminalCompletionSnapshot,
 } from '@/lib/mothership/async-runs/lifecycle'
 import { getAsyncToolCall } from '@/lib/mothership/async-runs/repository'
+import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { waitForClientToolCompletion } from '@/lib/mothership/request/tools/client'
 import { sealClientToolSettlement } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import { settleClientToolCall } from '@/lib/mothership/request/tools/client-settlement.server'
@@ -15,8 +18,17 @@ import {
 } from '@/lib/mothership/tools/wait-for-user'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
+const logger = createLogger('WaitForUser')
+
 /** Long enough to read an answer that landed as the wait ran out. */
 const LATE_ANSWER_READ_MS = 5_000
+
+/** "N minutes" for whole minutes, "N seconds" otherwise, so the agent reads how long it was. */
+function waitDuration(seconds: number): string {
+  if (seconds % 60 !== 0) return `${seconds} second${seconds === 1 ? '' : 's'}`
+  const minutes = seconds / 60
+  return `${minutes} minute${minutes === 1 ? '' : 's'}`
+}
 
 /** The agent-facing result for an answer, or for a wait that ran out after `seconds`. */
 function waitForUserOutcome(
@@ -24,10 +36,9 @@ function waitForUserOutcome(
   seconds: number
 ): WaitForUserOutcome {
   if (answer === 'timeout') {
-    const minutes = Math.max(1, Math.round(seconds / 60))
     return {
       outcome: 'timeout',
-      instruction: `The user did not respond within ${minutes} minute${minutes === 1 ? '' : 's'}. Don't wait for this blocker again in this turn. Finish any work that doesn't need it, then end your turn saying exactly what is blocked and that the user can finish it and reply to continue.`,
+      instruction: `The user did not respond within ${waitDuration(seconds)}. Don't wait for this blocker again in this turn. Finish any work that doesn't need it, then end your turn saying exactly what is blocked and that the user can finish it and reply to continue.`,
     }
   }
   if (answer.answer === 'message') return { outcome: 'message', userMessage: answer.message }
@@ -59,7 +70,31 @@ function answered(
   return { status: completion.status, message: outcome.outcome, data: outcome }
 }
 
+/** The chat the wait belongs to, so the user's other windows and chats hear it is waiting. */
+interface WaitingChat {
+  chatId: string
+  userId: string
+  workspaceId?: string
+  organizationId?: string
+}
+
+function announceWaiting({ chatId, userId, workspaceId, organizationId }: WaitingChat): void {
+  try {
+    publishChatStatusChanged(
+      organizationId ? { organizationId, userId } : { workspaceId, userId },
+      { chatId, type: 'waiting' }
+    )
+  } catch (error) {
+    logger.warn('Could not announce the wait for the user', {
+      chatId,
+      error: getErrorMessage(error),
+    })
+  }
+}
+
 interface WaitForUserAnswerOptions {
+  /** Announced to the user's chat event streams when the wait starts. */
+  chat?: WaitingChat
   toolCallId: string
   runId?: string
   userId: string
@@ -77,11 +112,14 @@ interface WaitForUserAnswerOptions {
  * the wait costs no model tokens. Null when the wait was aborted.
  */
 export async function waitForUserAnswer({
+  chat,
   args,
   timeoutMs,
   ...wait
 }: WaitForUserAnswerOptions): Promise<AsyncTerminalCompletionSnapshot | null> {
   const seconds = waitForUserSeconds(args)
+  if (chat) announceWaiting(chat)
+  const startedAt = Date.now()
   const completion = await waitForClientToolCompletion({
     ...wait,
     timeoutMs: Math.min(timeoutMs, seconds * 1000),
@@ -89,7 +127,9 @@ export async function waitForUserAnswer({
   if (completion) return answered(completion, seconds)
   if (wait.abortSignal?.aborted) return null
 
-  const timedOut = waitForUserOutcome('timeout', seconds)
+  // The call's deadline can end the wait early (a takeover re-hands it late): say how long it was.
+  const waited = Math.min(seconds, Math.round((Date.now() - startedAt) / 1000))
+  const timedOut = waitForUserOutcome('timeout', waited)
   const { toolCallId, runId, userId } = wait
   // Stored the way the chat's own answer is, so a takeover that re-reads the call can restore it.
   const stored = runId

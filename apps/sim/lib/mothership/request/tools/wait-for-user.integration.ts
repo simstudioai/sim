@@ -177,7 +177,8 @@ describe('waiting for the user', () => {
       status: 'success',
       data: {
         outcome: 'timeout',
-        instruction: expect.stringContaining('did not respond within 2 minutes'),
+        // The test's short deadline ends the wait, so the agent is told how long it really was.
+        instruction: expect.stringMatching(/did not respond within \d+ seconds?\./),
       },
     })
     expect(await storedStatus(toolCallId)).toBe('completed')
