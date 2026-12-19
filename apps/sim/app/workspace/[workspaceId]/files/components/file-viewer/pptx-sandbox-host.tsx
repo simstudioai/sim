@@ -124,7 +124,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         // Aborted means a newer render superseded this one — don't report.
         if (controller.signal.aborted) return
 
-        logger.warn('PPTX render failed', { error: toError(error).message })
+        logger.error('PPTX render failed', { error: toError(error).message })
         onRenderErrorRef.current?.(error)
       }
     }
