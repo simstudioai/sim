@@ -940,11 +940,10 @@ describe('setupWorkspaceFileDocHandlers', () => {
     async (permission) => {
       mockFetchFileDocSeed.mockResolvedValue(seedResult('# Private', 'doc-private'))
       const memberships = new Set<string>()
-      let pending: ReturnType<typeof setup>
       const { io } = createIo(({ target, event, payload }) => {
         if (memberships.has(target)) pending.socket.emit(event, payload)
       })
-      pending = setup('socket-pending-authorization', io, {
+      const pending = setup('socket-pending-authorization', io, {
         join: vi.fn((name: string) => {
           memberships.add(name)
         }),
