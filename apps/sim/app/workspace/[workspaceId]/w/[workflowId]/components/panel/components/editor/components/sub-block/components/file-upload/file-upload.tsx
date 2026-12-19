@@ -702,7 +702,6 @@ export function FileUpload({
       workspaceId,
       files: validFiles,
       folderId: uploadTargetFolderId,
-      skipToast: true,
     })
     for (const [index, result] of results.entries()) {
       if (result.status === 'fulfilled') {

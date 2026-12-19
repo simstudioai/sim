@@ -105,6 +105,8 @@ interface BatchOutcome {
   tried: number
   succeeded: number
   failed: string[]
+  /** Those of `failed` left because a capped lock wait timed out, not a real failure. */
+  lockWaits: Set<string>
 }
 
 /**
@@ -130,6 +132,7 @@ async function projectBatch(
       tried: batch.projected + (batch.failed ? 1 : 0),
       succeeded: batch.projected,
       failed: batch.failed ? [batch.failed] : [],
+      lockWaits: new Set(batch.failed && batch.failedOnLockWait ? [batch.failed] : []),
     }
   } catch (batchError) {
     logger.warn('Deferred SCIM projection batch failed; projecting it one person at a time', {
@@ -137,7 +140,7 @@ async function projectBatch(
       error: getErrorMessage(batchError),
     })
   }
-  const outcome: BatchOutcome = { tried: 0, succeeded: 0, failed: [] }
+  const outcome: BatchOutcome = { tried: 0, succeeded: 0, failed: [], lockWaits: new Set() }
   for (const scimUserId of scimUserIds) {
     if (Date.now() >= stopAt) break
     outcome.tried++
@@ -147,7 +150,10 @@ async function projectBatch(
         scimUserIds: [scimUserId],
         maxHoldMs: BATCH_MAX_HOLD_MS,
       })
-      if (single.failed) throw new Error('The directory user could not be projected')
+      if (single.failed) {
+        if (single.failedOnLockWait) outcome.lockWaits.add(scimUserId)
+        throw new Error('The directory user could not be projected')
+      }
       outcome.succeeded++
     } catch (error) {
       logger.warn('Deferred SCIM projection failed for a directory user', {
@@ -205,10 +211,11 @@ async function runPass(
     const outcome = await projectBatch({ connectionId, organizationId }, batch, options.stopAt)
     for (const scimUserId of outcome.failed) {
       if (start + batch.indexOf(scimUserId) < losing) {
-        logger.error('A directory user removed from a mapped group still holds its access', {
-          organizationId,
-          scimUserId,
-        })
+        const message = 'A directory user removed from a mapped group still holds its access'
+        const fields = { organizationId, scimUserId, pass: payload.pass }
+        // A first pass that waited out busy locks is routine contention; the retry withdraws it.
+        if (payload.pass === 0 && outcome.lockWaits.has(scimUserId)) logger.warn(message, fields)
+        else logger.error(message, fields)
         progress.failedLosing.push(scimUserId)
       } else {
         progress.failedGaining.push(scimUserId)
