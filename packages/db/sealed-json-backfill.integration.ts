@@ -152,11 +152,16 @@ describe('backfilling sealed JSON columns', () => {
   it('does not overwrite a row a concurrent writer changed after the pass read it', async () => {
     const id = await insertLegacyBlock('agent', agentDraft())
     const edited = { ...agentDraft(), systemPrompt: { id: 'systemPrompt', value: 'Edited.' } }
+    // A batch opens one transaction to read and a second to write; the edit lands between them.
+    let transactions = 0
     const racing = new Proxy(sql, {
       get(target, property, receiver) {
         if (property !== 'begin') return Reflect.get(target, property, receiver)
         return async (...args: Parameters<Sql['begin']>) => {
-          await target`UPDATE workflow_blocks SET sub_blocks = ${JSON.stringify(edited)}::jsonb WHERE id = ${id}`
+          transactions += 1
+          if (transactions === 2) {
+            await target`UPDATE workflow_blocks SET sub_blocks = ${JSON.stringify(edited)}::jsonb WHERE id = ${id}`
+          }
           return Reflect.apply(target.begin, target, args)
         }
       },
