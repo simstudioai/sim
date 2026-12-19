@@ -67,6 +67,7 @@ export const ResponseReceiptSchema = z.object({
 const InventoryNamed = z.object({ id: z.string(), name: z.string() });
 const WorkspaceInventorySchema = z.object({
   workspaceName: z.string().optional(),
+  organizationName: z.string().optional(),
   workflows: z.array(
     z.object({ id: z.string(), name: z.string(), folder: z.string().optional(), deployed: z.boolean() }),
   ),
@@ -472,6 +473,8 @@ export interface ChatRequest extends StreamResponseReceipt {
 
 export interface WorkspaceInventory {
   workspaceName?: string | undefined;
+  /** The workspace's organization, when it has one and the person belongs to it. */
+  organizationName?: string | undefined;
   workflows: { id: string; name: string; folder?: string | undefined; deployed: boolean }[];
   tables: { id: string; name: string }[];
   knowledgeBases: { id: string; name: string }[];

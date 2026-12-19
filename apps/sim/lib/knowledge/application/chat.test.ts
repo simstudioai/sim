@@ -172,7 +172,10 @@ describe('organization Search Assistant chat', () => {
   })
 
   it('withholds the answer when organization membership is revoked during execution', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([{ role: 'member' }]).mockResolvedValueOnce([])
+    mocks.lifecycle.mockImplementationOnce(async () => {
+      dbChainMockFns.limit.mockResolvedValue([])
+      return createResult()
+    })
     await expect(execute()).rejects.toThrow('Organization not found')
     expect(mocks.lifecycle).toHaveBeenCalledOnce()
     expect(persistTurn).not.toHaveBeenCalled()
