@@ -809,8 +809,12 @@ describe('executeTool', () => {
       })
     )
 
+    vi.mocked(win.webContents.send).mockClear()
     await driver.handlePanelAction('chat-test', { action: 'ask-about-page' })
-    expect(contents.executeJavaScriptInIsolatedWorld).toHaveBeenCalledTimes(1)
+    expect(win.webContents.send).toHaveBeenCalledWith(
+      'browser-agent:add-page-to-chat',
+      expect.objectContaining({ tabId: tab.id, scopeId: 'chat-test' })
+    )
   })
 
   it('keeps target-blank initiation user-owned while automation is active', async () => {

@@ -28,9 +28,8 @@ const TERMINAL_SELECTION_LINE_MAX = 10_000_000
  */
 function sanitizeBrowserSelectionUrl(value: unknown): unknown {
   if (typeof value !== 'string') return value
-  return value.length > CHAT_SELECTION_SOURCE_URL_MAX_LENGTH
-    ? undefined
-    : safeBrowserSelectionUrl(value)
+  const safe = safeBrowserSelectionUrl(value)
+  return safe && safe.length <= CHAT_SELECTION_SOURCE_URL_MAX_LENGTH ? safe : undefined
 }
 
 const BrowserTextSelectionSchema = z

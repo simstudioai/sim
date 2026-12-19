@@ -625,7 +625,10 @@ export function BrowserSession({
   useEffect(
     () =>
       onBrowserAddToChat(
-        (payload) => addMothershipContext(browserSelectionContext(payload)),
+        // A selection is never empty; a stray empty one would fail the chat's contract.
+        (payload) => {
+          if (payload.text.trim()) addMothershipContext(browserSelectionContext(payload))
+        },
         scopeId
       ),
     [scopeId]

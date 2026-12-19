@@ -88,7 +88,6 @@ async function sendInput(
   method: string,
   params: Record<string, unknown>
 ): Promise<void> {
-  await undoPinchZoom(contents)
   agentInputDepthByContents.set(contents, (agentInputDepthByContents.get(contents) ?? 0) + 1)
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
@@ -98,7 +97,10 @@ async function sendInput(
     )
   })
   try {
-    await Promise.race([send(contents, method, params), timeout])
+    await Promise.race([
+      undoPinchZoom(contents).then(() => send(contents, method, params)),
+      timeout,
+    ])
   } finally {
     clearTimeout(timer)
     const nextDepth = (agentInputDepthByContents.get(contents) ?? 1) - 1
@@ -114,8 +116,11 @@ async function sendInput(
  * the last reset pays for the command.
  */
 async function undoPinchZoom(contents: WebContents): Promise<void> {
-  if (!pinchZoomedContents.delete(contents)) return
-  await send(contents, 'Emulation.resetPageScaleFactor').catch(() => {})
+  if (!pinchZoomedContents.has(contents)) return
+  try {
+    await send(contents, 'Emulation.resetPageScaleFactor')
+    pinchZoomedContents.delete(contents)
+  } catch {}
 }
 
 /** Distinguishes user input from CDP input when Electron mirrors it as an event. */
