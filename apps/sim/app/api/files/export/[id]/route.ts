@@ -1,35 +1,33 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { createLogger } from '@sim/logger'
-import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { toError } from '@sim/utils/errors'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { fileExportContract } from '@/lib/api/contracts/storage-transfer'
 import { parseRequest } from '@/lib/api/server'
-import { AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
+import {
+  authenticateOptionalInternalSession,
+  concealCrossTenantResourceError,
+} from '@/lib/api/server/routes'
 import { recordContentUse } from '@/lib/content-use/record'
-import { MATERIALIZE_CONCURRENCY } from '@/lib/core/utils/concurrency'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { captureServerEvent } from '@/lib/posthog/server'
-import type { StorageContext } from '@/lib/uploads/config'
 import { getServeStoragePrefix } from '@/lib/uploads/config'
+import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace/file-manager'
 import { downloadFile } from '@/lib/uploads/core/storage-service'
 import { encodeFilenameForHeader } from '@/lib/uploads/server/delivery'
 import { extractEmbeddedFileRefs } from '@/lib/uploads/server/embedded-image-refs'
 import {
   createMarkdownExport,
-  type MarkdownExportAsset,
   type MarkdownExportResult,
   MarkdownExportSizeError,
   MAX_EXPORT_MARKDOWN_PARSE_BYTES,
   MAX_EXPORT_TOTAL_BYTES,
 } from '@/lib/uploads/server/markdown-export'
-import { getFileMetadataById } from '@/lib/uploads/server/metadata'
-import { getWorkspaceFileSize } from '@/lib/uploads/shared/types'
-import { storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
 import { formatFileSize } from '@/lib/uploads/utils/file'
-import { verifyFileAccess } from '@/app/api/files/authorization'
+import { resolveMarkdownExportAssets } from '@/lib/workspace-files/application/markdown-export-assets'
+import { downloadWorkspaceFileRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
 
 const logger = createLogger('FilesExportAPI')
 
@@ -49,25 +47,24 @@ export const GET = withRouteHandler(
 
     const { id } = parsed.data.params
 
-    const authResult = await checkSessionOrInternalAuth(request, { requireWorkflowId: false })
-    if (!authResult.success || !authResult.userId) {
+    // Only a person exports from the Files UI, so only an interactive session is accepted.
+    const principal = await authenticateOptionalInternalSession()
+    if (!principal) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
-    const userId = authResult.userId
+    const userId = principal.userId
 
-    const record = await getFileMetadataById(id)
-    if (!record) {
-      logger.warn('File not found by ID', { id })
-      return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    }
-
-    const knowledgeAccess = authResult.authType === AuthType.SESSION ? 'user' : undefined
-    const hasAccess = await verifyFileAccess(record.key, userId, undefined, undefined, {
-      knowledgeAccess,
-    })
-    if (!hasAccess) {
-      logger.warn('Unauthorized file export attempt', { id, userId })
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    let record: WorkspaceFileRecord
+    try {
+      record = (
+        await downloadWorkspaceFileRecord.execute({ principal, input: { fileId: id }, request })
+      ).file
+    } catch (error) {
+      const refused = orchestrationFailureResponse(
+        concealCrossTenantResourceError(error, 'File not found')
+      )
+      if (!refused) throw error
+      return refused
     }
 
     /**
@@ -77,17 +74,17 @@ export const GET = withRouteHandler(
      */
     const auditExport = (format: 'file' | 'markdown' | 'zip', assetCount: number) => {
       recordAudit({
-        workspaceId: record.workspaceId ?? null,
+        workspaceId: record.workspaceId,
         actorId: userId,
         action: AuditAction.FILE_DOWNLOADED,
         resourceType: AuditResourceType.FILE,
         resourceId: record.id,
-        resourceName: record.originalName,
-        description: `Exported file "${record.originalName}"`,
+        resourceName: record.name,
+        description: `Exported file "${record.name}"`,
         metadata: {
           fileId: record.id,
-          fileName: record.originalName,
-          bytes: getWorkspaceFileSize(record),
+          fileName: record.name,
+          bytes: record.size,
           format,
           assetCount,
         },
@@ -96,16 +93,12 @@ export const GET = withRouteHandler(
       captureServerEvent(
         userId,
         'file_downloaded',
-        {
-          ...(record.workspaceId ? { workspace_id: record.workspaceId } : {}),
-          is_bulk: assetCount > 0,
-          file_count: 1 + assetCount,
-        },
-        record.workspaceId ? { groups: { workspace: record.workspaceId } } : undefined
+        { workspace_id: record.workspaceId, is_bulk: assetCount > 0, file_count: 1 + assetCount },
+        { groups: { workspace: record.workspaceId } }
       )
     }
 
-    if (!isMarkdown(record.originalName, record.contentType)) {
+    if (!isMarkdown(record.name, record.type)) {
       const storagePrefix = getServeStoragePrefix()
       const servePath = `/api/files/serve/${storagePrefix}/${encodeURIComponent(record.key)}`
       auditExport('file', 0)
@@ -120,7 +113,7 @@ export const GET = withRouteHandler(
     try {
       mdBuffer = await downloadFile({
         key: record.key,
-        context: record.context as StorageContext,
+        context: record.storageContext ?? 'workspace',
         maxBytes: MAX_EXPORT_TOTAL_BYTES,
       })
     } catch (error) {
@@ -141,43 +134,15 @@ export const GET = withRouteHandler(
 
     logger.info('Exporting markdown', { id, imageCount: imageIds.length })
 
-    // Metadata first: declared sizes bound the download before a byte is read, and the
-    // authorization check costs nothing to run here.
-    const assetTargets = (
-      await mapWithConcurrency(imageIds, MATERIALIZE_CONCURRENCY, async (imageId) => {
-        try {
-          const imgRecord = await getFileMetadataById(storedFileId(imageId))
-          if (!imgRecord) return null
-          if (
-            !(await verifyFileAccess(imgRecord.key, userId, undefined, undefined, {
-              knowledgeAccess,
-            }))
-          ) {
-            return null
-          }
-          return {
-            imageId,
-            key: imgRecord.key,
-            context: imgRecord.context as StorageContext,
-            originalName: imgRecord.originalName,
-            size: getWorkspaceFileSize(imgRecord),
-          } satisfies MarkdownExportAsset
-        } catch (error) {
-          logger.warn('Failed to resolve asset for export', {
-            imageId,
-            error: toError(error).message,
-          })
-          return null
-        }
-      })
-    ).filter((target): target is NonNullable<typeof target> => target !== null)
+    // Metadata first: declared sizes bound the download before a byte is read.
+    const assets = await resolveMarkdownExportAssets(principal, record.workspaceId, imageIds)
 
     let exported: MarkdownExportResult
     try {
       exported = await createMarkdownExport({
         content: mdBuffer,
-        fileName: record.originalName,
-        assets: assetTargets,
+        fileName: record.name,
+        assets,
       })
     } catch (error) {
       if (!(error instanceof MarkdownExportSizeError)) throw error
@@ -185,10 +150,8 @@ export const GET = withRouteHandler(
     }
 
     auditExport(exported.format, exported.assetCount)
-    // A person's export is a use of the document and every embedded file it carries; an internal
-    // token may be processing it.
-    if (authResult.authType === AuthType.SESSION)
-      recordContentUse({ fileIds: [record.id, ...exported.includedAssetIds] })
+    // A person's export is a use of the document and every embedded file it carries.
+    recordContentUse({ fileIds: [record.id, ...exported.includedAssetIds] })
     return new NextResponse(new Uint8Array(exported.buffer), {
       status: 200,
       headers: {
