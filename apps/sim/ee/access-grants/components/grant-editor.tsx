@@ -322,7 +322,11 @@ function GrantForm({
           ...(changed.reason ? { reason } : {}),
           ...(changed.endsAt ? { endsAt: draft.endsAt } : {}),
           ...(changed.items ? { items: draft.items } : {}),
-          ...(changed.where ? { workspaceIds: draft.everywhere ? [] : workspaceIds } : {}),
+          ...(changed.where
+            ? draft.everywhere
+              ? { appliesEverywhere: true as const }
+              : { workspaceIds }
+            : {}),
           ...(changed.directoryGroupId ? { directoryGroupId: draft.directoryGroupId } : {}),
         },
       })

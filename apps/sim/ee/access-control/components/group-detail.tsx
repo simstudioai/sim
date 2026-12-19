@@ -612,7 +612,7 @@ export function GroupDetail({
         setAddMembersError(getErrorMessage(error, 'Failed to add members'))
       }
     },
-    [viewingGroup.id, organizationId, bulkAddMembers]
+    [viewingGroup.id, organizationId]
   )
 
   const confirmDelete = useCallback(async () => {

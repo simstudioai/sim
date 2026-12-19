@@ -36,7 +36,7 @@ const REQUEST = {
   context: null,
 }
 
-function permissionPreview(outcome: 'grant' | 'policy') {
+function permissionPreview(outcome: 'grant' | 'policy', alreadyAvailable = false) {
   return {
     resolutionKind: 'permission',
     request: { ...REQUEST, target: { kind: 'integration', id: 'slack' } },
@@ -54,6 +54,7 @@ function permissionPreview(outcome: 'grant' | 'policy') {
     outcome,
     grant: null,
     grantPlaces: outcome === 'grant' ? { everywhere: true, workspaceIds: [] } : null,
+    alreadyAvailable,
   }
 }
 
@@ -218,6 +219,18 @@ describe('AccessRequestReview approval', () => {
     expect(resolveBodies()[1]).toMatchObject({ outcome: 'policy' })
     expect(resolveBodies()[1]).not.toHaveProperty('endsAt')
     vi.useRealTimers()
+  })
+
+  it('marks a grant request fulfilled, with no end date, when the person already has the item', async () => {
+    serve((outcome) => permissionPreview(outcome, outcome === 'grant'))
+    await render()
+    await settle(() => hasButton('Mark fulfilled'))
+
+    await act(async () => button('Mark fulfilled').click())
+    await settle(() => resolveBodies().length === 1)
+
+    expect(resolveBodies()[0]).toMatchObject({ outcome: 'grant', expectedFingerprint: 'fp-grant' })
+    expect(resolveBodies()[0]).not.toHaveProperty('endsAt')
   })
 
   it('sends no outcome or end date for a request that is not a permission', async () => {

@@ -63,9 +63,13 @@ export function AccessRequestReview({
   const pending = preview.isSuccess && data?.request.status === 'pending'
   const permission = data?.resolutionKind === 'permission' ? data : null
   const grants = permission?.outcome === 'grant'
-  /** A grant preview lists no group changes, so only the group preview can say nothing changes. */
+  /**
+   * Nothing to give: a grant preview says so itself, a group preview by changing nothing. Approving
+   * then fulfills the request without writing a grant or changing the group.
+   */
   const alreadyAvailable =
-    permission?.outcome === 'policy' && permission.canApply && permission.changes.length === 0
+    permission?.canApply === true &&
+    (permission.outcome === 'grant' ? permission.alreadyAvailable : permission.changes.length === 0)
   const grantPlaces = useOrganizationWorkspacesByIds(
     organizationId,
     permission?.grantPlaces?.workspaceIds ?? []
@@ -186,7 +190,7 @@ export function AccessRequestReview({
                       </p>
                     </ChipModalField>
                   )}
-                  {pending && grants && data.grantPlaces && (
+                  {pending && grants && !alreadyAvailable && data.grantPlaces && (
                     <>
                       <ChipModalField type='custom' title='Applies in'>
                         <p className='break-words text-[var(--text-body)] text-sm'>

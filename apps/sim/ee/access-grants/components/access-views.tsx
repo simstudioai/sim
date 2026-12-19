@@ -346,66 +346,73 @@ export function ItemHolders({
             )}
           </SettingsSection>
           <SettingsSection label={`Grants (${data.grants.length})`}>
-            {data.grants.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No grant gives it here</SettingsEmptyState>
-            ) : (
-              <div className='flex flex-col gap-4'>
-                {data.grants.map((grant) => (
-                  <div key={grant.grantId} className='flex flex-col gap-0.5'>
-                    <SettingsResourceRow
-                      title={grant.grantName}
-                      description={
-                        grant.includedForKey
-                          ? `${grant.reason} · Included for ${describeGrantItem(grant.includedForKey, catalog).label}`
-                          : grant.reason
-                      }
-                      trailing={
-                        <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
-                          {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
-                          {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
-                        </span>
-                      }
-                      onClick={() => onOpenGrant(grant.grantId)}
-                      clickLabel={`Open ${grant.grantName}`}
-                      navigable
-                    />
-                    <div className='flex flex-col gap-y-0.5 pl-4'>
-                      {grant.directoryGroup && (
-                        <DirectoryGroupRow
-                          name={grant.directoryGroup.displayName}
-                          memberCount={grant.directoryGroup.memberCount}
-                        />
-                      )}
-                      {grant.members.map((person) => (
-                        <MemberRow
-                          key={person.userId}
-                          name={person.name || person.email}
-                          email={person.email}
-                          image={null}
-                          status={describeEnd(person.endsAt, '')}
-                          menu={
-                            <RowActionsMenu
-                              label='Person actions'
-                              actions={[
-                                {
-                                  label: 'View access',
-                                  onSelect: () => onViewMember(person.userId),
-                                },
-                              ]}
-                            />
-                          }
-                        />
-                      ))}
-                      {grant.memberCount > grant.members.length && (
-                        <span className='px-2 text-[var(--text-muted)] text-small'>
-                          And {grant.memberCount - grant.members.length} more
-                        </span>
-                      )}
+            <div className='flex flex-col gap-3'>
+              {data.grants.length === 0 ? (
+                <SettingsEmptyState variant='inline'>No grant gives it here</SettingsEmptyState>
+              ) : (
+                <div className='flex flex-col gap-4'>
+                  {data.grants.map((grant) => (
+                    <div key={grant.grantId} className='flex flex-col gap-0.5'>
+                      <SettingsResourceRow
+                        title={grant.grantName}
+                        description={
+                          grant.includedForKey
+                            ? `${grant.reason} · Included for ${describeGrantItem(grant.includedForKey, catalog).label}`
+                            : grant.reason
+                        }
+                        trailing={
+                          <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                            {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
+                            {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
+                          </span>
+                        }
+                        onClick={() => onOpenGrant(grant.grantId)}
+                        clickLabel={`Open ${grant.grantName}`}
+                        navigable
+                      />
+                      <div className='flex flex-col gap-y-0.5 pl-4'>
+                        {grant.directoryGroup && (
+                          <DirectoryGroupRow
+                            name={grant.directoryGroup.displayName}
+                            memberCount={grant.directoryGroup.memberCount}
+                          />
+                        )}
+                        {grant.members.map((person) => (
+                          <MemberRow
+                            key={person.userId}
+                            name={person.name || person.email}
+                            email={person.email}
+                            image={null}
+                            status={describeEnd(person.endsAt, '')}
+                            menu={
+                              <RowActionsMenu
+                                label='Person actions'
+                                actions={[
+                                  {
+                                    label: 'View access',
+                                    onSelect: () => onViewMember(person.userId),
+                                  },
+                                ]}
+                              />
+                            }
+                          />
+                        ))}
+                        {grant.memberCount > grant.members.length && (
+                          <span className='px-2 text-[var(--text-muted)] text-small'>
+                            And {grant.memberCount - grant.members.length} more
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+              {data.personalGrantsTruncated && (
+                <p className='text-[var(--text-muted)] text-small'>
+                  More personal grants hold this than are shown.
+                </p>
+              )}
+            </div>
           </SettingsSection>
         </>
       )}
