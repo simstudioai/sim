@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   BrowserPermissionModal,
+  browserSelectionContext,
   claimPermissionResponse,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
 
@@ -90,5 +91,22 @@ describe('browser permission prompt', () => {
       'respond-media-permission',
       true
     )
+  })
+})
+
+describe('browser selection sent to chat', () => {
+  const page = { tabId: 'tab-1', url: 'https://example.com/a', title: 'Example' }
+
+  it.each(['', '   ', '\n\t'])('drops a blank selection (%j)', (text) => {
+    expect(browserSelectionContext({ ...page, text })).toBeNull()
+  })
+
+  it('quotes a selection with its page', () => {
+    expect(browserSelectionContext({ ...page, text: 'Quarterly goals' })).toEqual({
+      kind: 'browser_tab',
+      tabId: 'tab-1',
+      label: 'Browser',
+      selection: { text: 'Quarterly goals', url: 'https://example.com/a', title: 'Example' },
+    })
   })
 })

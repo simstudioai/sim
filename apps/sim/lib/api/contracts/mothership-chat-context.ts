@@ -15,6 +15,7 @@ import {
   MAX_TABLE_SELECTION_COLUMNS,
   MAX_TABLE_SELECTION_ROWS,
   safeBrowserSelectionUrl,
+  truncateSelectionTitle,
 } from '@/lib/mothership/chat/selection-context'
 import { FileOperationOwner } from '@/lib/mothership/generated/file-owner'
 
@@ -32,6 +33,14 @@ function sanitizeBrowserSelectionUrl(value: unknown): unknown {
   return safe && safe.length <= CHAT_SELECTION_SOURCE_URL_MAX_LENGTH ? safe : undefined
 }
 
+/**
+ * Installed desktop shells send the page title uncapped, so an overlong one is shortened to fit
+ * rather than failing the whole message.
+ */
+function truncateBrowserSelectionTitle(value: unknown): unknown {
+  return typeof value === 'string' ? truncateSelectionTitle(value) : value
+}
+
 const BrowserTextSelectionSchema = z
   .object({
     text: z.string().min(1).max(CHAT_SELECTION_TEXT_MAX_LENGTH),
@@ -39,7 +48,10 @@ const BrowserTextSelectionSchema = z
       sanitizeBrowserSelectionUrl,
       z.string().max(CHAT_SELECTION_SOURCE_URL_MAX_LENGTH).optional()
     ),
-    title: z.string().max(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH).optional(),
+    title: z.preprocess(
+      truncateBrowserSelectionTitle,
+      z.string().max(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH).optional()
+    ),
   })
   .strict()
   .transform(({ text, title, url }) => ({

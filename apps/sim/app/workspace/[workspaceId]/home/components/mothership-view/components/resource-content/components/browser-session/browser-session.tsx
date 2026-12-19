@@ -159,13 +159,17 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   )
 }
 
-/** Converts a native page selection into the browser-tab mention shown in chat. */
-function browserSelectionContext({
+/**
+ * Converts a native page selection into the browser-tab mention shown in chat. A blank selection
+ * has nothing to quote and would fail the chat's contract, so it becomes nothing.
+ */
+export function browserSelectionContext({
   text,
   tabId,
   url,
   title,
-}: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> {
+}: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> | null {
+  if (!text.trim()) return null
   return {
     kind: 'browser_tab',
     tabId,
@@ -623,13 +627,10 @@ export function BrowserSession({
 
   useEffect(
     () =>
-      onBrowserAddToChat(
-        // A selection is never empty; a stray empty one would fail the chat's contract.
-        (payload) => {
-          if (payload.text.trim()) addMothershipContext(browserSelectionContext(payload))
-        },
-        scopeId
-      ),
+      onBrowserAddToChat((payload) => {
+        const context = browserSelectionContext(payload)
+        if (context) addMothershipContext(context)
+      }, scopeId),
     [scopeId]
   )
 

@@ -726,6 +726,20 @@ describe('processContextsServer - browser and terminal selections', () => {
     expect(unsafe.content).not.toContain('file:///')
   })
 
+  it('names only the metadata a tab has, and quotes its title as data', async () => {
+    const args = [undefined, undefined, undefined, undefined, undefined, 'agent'] as const
+    const [noAddress] = await processContextsServer(
+      [{ kind: 'browser_tab', tabId: 'tab-1', label: 'Say "hi"\nnow' }],
+      'user-1',
+      ...args,
+      false
+    )
+
+    expect(noAddress.content).not.toContain('address')
+    expect(noAddress.content).toContain("work from the tab's title and any content")
+    expect(noAddress.content).toContain('"Say \\"hi\\"\\nnow"')
+  })
+
   it('omits unsafe browser source metadata without dropping the selected text', async () => {
     const result = await processContextsServer(
       [
