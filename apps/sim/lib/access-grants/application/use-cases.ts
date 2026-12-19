@@ -1,9 +1,8 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { workspace } from '@sim/db/schema'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
-import { and, eq, isNull } from 'drizzle-orm'
+import { filterUndefined } from '@sim/utils/object'
 import { accessGrantOperations } from '@/lib/access-grants/application/operations'
 import {
   type AccessItemHolders,
@@ -23,6 +22,7 @@ import {
   isOrganizationMember,
   listAccessGrantRecords,
   readAccessGrantRecord,
+  requireOrganizationWorkspaces,
   updateAccessGrantRecord,
   upsertAccessGrantMembers,
 } from '@/lib/access-grants/repository'
@@ -32,9 +32,9 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbTransaction } from '@/lib/db/types'
-import { PermissionGroupBusyError } from '@/lib/permission-groups/errors'
-import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import type { DbOrTx } from '@/lib/db/types'
+import { rethrowPermissionGroupWriteError } from '@/lib/permission-groups/errors'
+import { withPermissionGroupMutation } from '@/lib/permission-groups/mutation'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import { loadAccessRequestCatalog } from '@/ee/access-requests/lib/catalog'
 
@@ -75,7 +75,7 @@ interface AccessGrantImpact {
   memberCount: number
   directoryMemberCount: number
   itemCount: number
-  /** Zero when the grant applies everywhere. */
+  /** Workspaces it applies in; zero for a grant that applies everywhere, or nowhere any longer. */
   workspaceCount: number
 }
 
@@ -106,27 +106,21 @@ async function requireAccessControl<I extends OrganizationInput>({
 }
 
 function rethrowAccessGrantWriteError(error: unknown): never {
-  if (getPostgresErrorCode(error) === '55P03') throw new PermissionGroupBusyError()
   if (
     getPostgresErrorCode(error) === '23505' &&
     getPostgresConstraintName(error) === ACCESS_GRANT_NAME_CONSTRAINT
   )
     throw new OrchestrationError('conflict', 'A grant with this name already exists')
-  throw error
+  rethrowPermissionGroupWriteError(error)
 }
 
 /**
- * Runs a grant write in one transaction under the organization's permission-group lock, the lock
- * invitation approval and access-request apply read policy under, so neither decides on a grant
- * that is half written. It is a leaf lock: nothing here takes another lock after it.
+ * Runs a grant write the way permission-group writes run: the organization mutation lock, then
+ * the permission-group lock that invitation approval and access-request apply read policy under,
+ * so neither decides on a grant that is half written, with the Enterprise regime rechecked there.
  */
-function writeGrant<R>(organizationId: string, write: (tx: DbTransaction) => Promise<R>) {
-  return db
-    .transaction(async (tx) => {
-      await acquirePermissionGroupOrgLock(tx, organizationId)
-      return write(tx)
-    })
-    .catch(rethrowAccessGrantWriteError)
+function writeGrant<R>(organizationId: string, write: (tx: DbOrTx) => Promise<R>) {
+  return withPermissionGroupMutation(organizationId, write).catch(rethrowAccessGrantWriteError)
 }
 
 async function loadCatalog(organizationId: string, actor: AccessGrantActor) {
@@ -238,19 +232,20 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
             changes.items ??
               current.items.filter((item) => item.includedForKey === null).map((item) => item.key),
             catalog,
-            { limitedToWorkspaces: (changes.workspaceIds ?? current.workspaceIds).length > 0 }
+            {
+              limitedToWorkspaces: changes.workspaceIds
+                ? changes.workspaceIds.length > 0
+                : !current.appliesEverywhere,
+            }
           )
         : undefined
-      await updateAccessGrantRecord(tx, input.organizationId, input.grantId, actor, {
-        ...(changes.name !== undefined ? { name: changes.name } : {}),
-        ...(changes.reason !== undefined ? { reason: changes.reason } : {}),
-        ...(changes.endsAt !== undefined ? { endsAt: changes.endsAt } : {}),
-        ...(items ? { items } : {}),
-        ...(changes.workspaceIds ? { workspaceIds: changes.workspaceIds } : {}),
-        ...(changes.directoryGroupId !== undefined
-          ? { directoryGroupId: changes.directoryGroupId }
-          : {}),
-      })
+      await updateAccessGrantRecord(
+        tx,
+        input.organizationId,
+        input.grantId,
+        actor,
+        filterUndefined({ ...changes, items })
+      )
     })
     return presentWithImpact(input.organizationId, input.grantId)
   },
@@ -341,22 +336,6 @@ export const removeAccessGrantMember = defineAuthorizedOrganizationUseCase({
   }),
 })
 
-/** Refuses a workspace that is not an active workspace of the organization. */
-async function requireWorkspaceOfOrganization(organizationId: string, workspaceId: string) {
-  const [row] = await db
-    .select({ id: workspace.id })
-    .from(workspace)
-    .where(
-      and(
-        eq(workspace.id, workspaceId),
-        eq(workspace.organizationId, organizationId),
-        isNull(workspace.archivedAt)
-      )
-    )
-    .limit(1)
-  if (!row) throw new OrchestrationError('not_found', 'Workspace not found')
-}
-
 export const readMemberEffectiveAccess = defineAuthorizedOrganizationUseCase({
   operation: accessGrantOperations.readEffectiveAccess,
   authorizeResource: requireAccessControl,
@@ -368,7 +347,7 @@ export const readMemberEffectiveAccess = defineAuthorizedOrganizationUseCase({
     if (!(await isOrganizationMember(db, input.organizationId, input.userId)))
       throw new OrchestrationError('not_found', 'Member not found')
     if (input.workspaceId)
-      await requireWorkspaceOfOrganization(input.organizationId, input.workspaceId)
+      await requireOrganizationWorkspaces(db, input.organizationId, [input.workspaceId])
     return readEffectiveAccess(input.organizationId, input.userId, input.workspaceId ?? null)
   },
 })
@@ -384,7 +363,7 @@ export const listAccessItemHolders = defineAuthorizedOrganizationUseCase({
   >): Promise<AccessItemHolders> {
     const actor = actorOf(principal)
     if (input.workspaceId)
-      await requireWorkspaceOfOrganization(input.organizationId, input.workspaceId)
+      await requireOrganizationWorkspaces(db, input.organizationId, [input.workspaceId])
     const [catalog, grants] = await Promise.all([
       loadCatalog(input.organizationId, actor),
       listAccessGrantRecords(input.organizationId),

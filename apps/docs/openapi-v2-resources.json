@@ -19048,6 +19048,7 @@
                               "parentKeys": []
                             }
                           ],
+                          "appliesEverywhere": true,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null
@@ -19182,6 +19183,7 @@
                               "parentKeys": []
                             }
                           ],
+                          "appliesEverywhere": true,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -19328,6 +19330,7 @@
                               "parentKeys": []
                             }
                           ],
+                          "appliesEverywhere": true,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -19482,6 +19485,7 @@
                               "parentKeys": []
                             }
                           ],
+                          "appliesEverywhere": true,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -19748,6 +19752,7 @@
                               "parentKeys": []
                             }
                           ],
+                          "appliesEverywhere": true,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -19906,6 +19911,7 @@
                               "parentKeys": []
                             }
                           ],
+                          "appliesEverywhere": true,
                           "workspaceIds": [],
                           "memberCount": 1,
                           "directoryGroup": null,
@@ -20049,6 +20055,7 @@
                             "grantName": "API key creators",
                             "reason": "Build integrations against the Sim API",
                             "endsAt": null,
+                            "appliesEverywhere": true,
                             "workspaceIds": [],
                             "includedForKey": null,
                             "members": [
@@ -42844,12 +42851,16 @@
             },
             "description": "What the grant gives, prerequisites included."
           },
+          "appliesEverywhere": {
+            "type": "boolean",
+            "description": "Whether the grant applies everywhere in the organization: every workspace, and outside any workspace."
+          },
           "workspaceIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Workspaces the grant applies in; empty when it applies everywhere."
+            "description": "Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere."
           },
           "memberCount": {
             "type": "integer",
@@ -42897,6 +42908,7 @@
           "createdAt",
           "updatedAt",
           "items",
+          "appliesEverywhere",
           "workspaceIds",
           "memberCount",
           "directoryGroup"
@@ -42955,6 +42967,7 @@
                     "parentKeys": []
                   }
                 ],
+                "appliesEverywhere": true,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null
@@ -43055,12 +43068,16 @@
                 },
                 "description": "What the grant gives, prerequisites included."
               },
+              "appliesEverywhere": {
+                "type": "boolean",
+                "description": "Whether the grant applies everywhere in the organization: every workspace, and outside any workspace."
+              },
               "workspaceIds": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 },
-                "description": "Workspaces the grant applies in; empty when it applies everywhere."
+                "description": "Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere."
               },
               "memberCount": {
                 "type": "integer",
@@ -43168,6 +43185,7 @@
               "createdAt",
               "updatedAt",
               "items",
+              "appliesEverywhere",
               "workspaceIds",
               "memberCount",
               "directoryGroup",
@@ -43250,6 +43268,7 @@
                     "parentKeys": []
                   }
                 ],
+                "appliesEverywhere": true,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43415,6 +43434,7 @@
                     "parentKeys": []
                   }
                 ],
+                "appliesEverywhere": true,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43475,6 +43495,7 @@
                     "parentKeys": []
                   }
                 ],
+                "appliesEverywhere": true,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43648,6 +43669,7 @@
                     "parentKeys": []
                   }
                 ],
+                "appliesEverywhere": true,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43759,6 +43781,7 @@
                     "parentKeys": []
                   }
                 ],
+                "appliesEverywhere": true,
                 "workspaceIds": [],
                 "memberCount": 1,
                 "directoryGroup": null,
@@ -43849,12 +43872,16 @@
                   ],
                   "description": "When the access ends; null when it does not."
                 },
+                "appliesEverywhere": {
+                  "type": "boolean",
+                  "description": "Whether the grant applies everywhere."
+                },
                 "workspaceIds": {
                   "type": "array",
                   "items": {
                     "type": "string"
                   },
-                  "description": "Workspaces the grant applies in; empty when it applies everywhere."
+                  "description": "Workspaces a grant that does not apply everywhere applies in."
                 },
                 "includedForKey": {
                   "anyOf": [
@@ -43945,6 +43972,7 @@
                 "grantName",
                 "reason",
                 "endsAt",
+                "appliesEverywhere",
                 "workspaceIds",
                 "includedForKey",
                 "members",
@@ -43990,6 +44018,7 @@
                   "grantName": "API key creators",
                   "reason": "Build integrations against the Sim API",
                   "endsAt": null,
+                  "appliesEverywhere": true,
                   "workspaceIds": [],
                   "includedForKey": null,
                   "members": [

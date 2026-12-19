@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  ACCESS_GRANT_NAME_MAX_LENGTH,
   MAX_ACCESS_GRANT_ITEMS,
   MAX_ACCESS_GRANT_MEMBERS_PER_CALL,
   MAX_ACCESS_GRANT_WORKSPACES,
@@ -48,7 +49,7 @@ const accessGrantNameSchema = z
   .string()
   .trim()
   .min(1)
-  .max(100)
+  .max(ACCESS_GRANT_NAME_MAX_LENGTH)
   .describe('Grant name, unique in the organization.')
 const accessGrantReasonSchema = z
   .string()
@@ -176,9 +177,16 @@ export const accessGrantSchema = z.object({
   createdAt: timestampSchema.describe('When the grant was created.'),
   updatedAt: timestampSchema.describe('When the grant last changed.'),
   items: z.array(accessGrantItemSchema).describe('What the grant gives, prerequisites included.'),
+  appliesEverywhere: z
+    .boolean()
+    .describe(
+      'Whether the grant applies everywhere in the organization: every workspace, and outside any workspace.'
+    ),
   workspaceIds: z
     .array(z.string())
-    .describe('Workspaces the grant applies in; empty when it applies everywhere.'),
+    .describe(
+      'Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere.'
+    ),
   memberCount: z.number().int().nonnegative().describe('People named on the grant by hand.'),
   directoryGroup: accessGrantDirectoryGroupSchema,
 })
@@ -310,9 +318,10 @@ export const accessItemHoldersSchema = z.object({
         grantName: grantNameSchema,
         reason: grantReasonSchema,
         endsAt: grantEndsAtSchema,
+        appliesEverywhere: z.boolean().describe('Whether the grant applies everywhere.'),
         workspaceIds: z
           .array(z.string())
-          .describe('Workspaces the grant applies in; empty when it applies everywhere.'),
+          .describe('Workspaces a grant that does not apply everywhere applies in.'),
         includedForKey: z
           .string()
           .nullable()

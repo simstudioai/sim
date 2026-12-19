@@ -35,6 +35,7 @@ const GRANT = {
   createdAt: TIMESTAMP,
   updatedAt: TIMESTAMP,
   items: ITEMS,
+  appliesEverywhere: true,
   workspaceIds: [],
   memberCount: 1,
   directoryGroup: null,
@@ -342,6 +343,7 @@ export const accessGrantOpenApiRoutes = [
                   grantName: 'API key creators',
                   reason: 'Build integrations against the Sim API',
                   endsAt: null,
+                  appliesEverywhere: true,
                   workspaceIds: [],
                   includedForKey: null,
                   members: [

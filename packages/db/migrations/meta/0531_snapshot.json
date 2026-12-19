@@ -1,5 +1,5 @@
 {
-  "id": "a9295724-93a2-43dc-8569-1bd41f4bfa03",
+  "id": "3fdfb64d-bff2-4a85-a7fc-0e5436313fd0",
   "prevId": "c27aec81-3cc8-4f58-a27e-9778d5ab2fc8",
   "version": "7",
   "dialect": "postgresql",
@@ -29,6 +29,12 @@
         "reason": {
           "name": "reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "applies_everywhere": {
+          "name": "applies_everywhere",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true
         },

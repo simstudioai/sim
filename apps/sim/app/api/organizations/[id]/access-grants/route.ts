@@ -10,21 +10,18 @@ import {
   readAccessGrantChanges,
   readAccessGrantPeople,
 } from '@/lib/api/server/access-grant-presenters'
+import { defineInternalJsonRoute, internalSessionAuth } from '@/lib/api/server/routes'
 import {
-  defineInternalJsonRoute,
-  internalRateLimits,
-  internalSessionAuth,
-} from '@/lib/api/server/routes'
+  internalAccessGrantReadLimit,
+  internalAccessGrantWriteLimit,
+} from '@/lib/api/server/routes/access-grants'
 import { internalPermissionGroupErrorPolicy } from '@/lib/api/server/routes/permission-groups'
 
 export const GET = defineInternalJsonRoute({
   contract: listAccessGrantsContract,
   auth: internalSessionAuth,
   operation: accessGrantOperations.list,
-  rateLimit: internalRateLimits.user({
-    bucketName: 'access-grants:read',
-    config: { maxTokens: 120, refillRate: 60, refillIntervalMs: 60000 },
-  }),
+  rateLimit: internalAccessGrantReadLimit,
   errorPolicy: internalPermissionGroupErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),
   useCase: listAccessGrants,
@@ -35,10 +32,7 @@ export const POST = defineInternalJsonRoute({
   contract: createAccessGrantContract,
   auth: internalSessionAuth,
   operation: accessGrantOperations.create,
-  rateLimit: internalRateLimits.user({
-    bucketName: 'access-grants:write',
-    config: { maxTokens: 30, refillRate: 10, refillIntervalMs: 60000 },
-  }),
+  rateLimit: internalAccessGrantWriteLimit,
   errorPolicy: internalPermissionGroupErrorPolicy,
   mapInput: ({ params, body }) => ({
     organizationId: params.id,

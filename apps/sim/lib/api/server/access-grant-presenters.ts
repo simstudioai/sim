@@ -4,14 +4,14 @@ import type {
   AccessGrantWithImpact,
 } from '@/lib/access-grants/application/use-cases'
 import type { AccessItemHolders, EffectiveAccess } from '@/lib/access-grants/effective-access'
-import type { AccessGrantDetail, AccessGrantSummary } from '@/lib/access-grants/repository'
+import type { AccessGrantSummary } from '@/lib/access-grants/repository'
 
 function iso(date: Date | null): string | null {
   return date?.toISOString() ?? null
 }
 
-function readDate(value: string | null | undefined): Date | null | undefined {
-  return value === undefined || value === null ? value : new Date(value)
+function readDate(value: string | null | undefined): Date | null {
+  return value ? new Date(value) : null
 }
 
 /** Reads wire people into grant members, with their end dates as dates. */
@@ -20,7 +20,7 @@ export function readAccessGrantPeople(
 ): AccessGrantPersonInput[] {
   return people.map((person) => ({
     userId: person.userId,
-    endsAt: readDate(person.endsAt) ?? null,
+    endsAt: readDate(person.endsAt),
   }))
 }
 
@@ -29,7 +29,7 @@ export function readAccessGrantChanges<B extends { endsAt?: string | null }>(
   body: B
 ): Omit<B, 'endsAt'> & Pick<AccessGrantChanges, 'endsAt'> {
   const { endsAt, ...rest } = body
-  return endsAt === undefined ? rest : { ...rest, endsAt: readDate(endsAt) ?? null }
+  return endsAt === undefined ? rest : { ...rest, endsAt: readDate(endsAt) }
 }
 
 export function presentAccessGrant(grant: AccessGrantSummary) {
@@ -45,7 +45,7 @@ export function presentAccessGrantWithImpact({ grant, impact }: AccessGrantWithI
   return {
     grant: {
       ...presentAccessGrant(grant),
-      members: grant.members.map((person: AccessGrantDetail['members'][number]) => ({
+      members: grant.members.map((person) => ({
         ...person,
         endsAt: iso(person.endsAt),
         createdAt: person.createdAt.toISOString(),

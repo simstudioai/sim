@@ -255,6 +255,7 @@ type AddAccessGrantMembersResponseRef0 = {
       includedForKey: string | null
       parentKeys: Array<string>
     }>
+    appliesEverywhere: boolean
     workspaceIds: Array<string>
     memberCount: number
     directoryGroup: {
@@ -3286,6 +3287,7 @@ type CreateAccessGrantResponseRef0 = {
       includedForKey: string | null
       parentKeys: Array<string>
     }>
+    appliesEverywhere: boolean
     workspaceIds: Array<string>
     memberCount: number
     directoryGroup: {
@@ -8021,6 +8023,7 @@ type GetAccessGrantResponseRef0 = {
       includedForKey: string | null
       parentKeys: Array<string>
     }>
+    appliesEverywhere: boolean
     workspaceIds: Array<string>
     memberCount: number
     directoryGroup: {
@@ -12595,6 +12598,7 @@ type ListAccessGrantsResponseRef0 = {
     includedForKey: string | null
     parentKeys: Array<string>
   }>
+  appliesEverywhere: boolean
   workspaceIds: Array<string>
   memberCount: number
   directoryGroup: {
@@ -12632,6 +12636,7 @@ type ListAccessItemHoldersResponseRef0 = {
     grantName: string
     reason: string
     endsAt: string | null
+    appliesEverywhere: boolean
     workspaceIds: Array<string>
     includedForKey: string | null
     members: Array<{
@@ -19104,6 +19109,7 @@ type RemoveAccessGrantMemberResponseRef0 = {
       includedForKey: string | null
       parentKeys: Array<string>
     }>
+    appliesEverywhere: boolean
     workspaceIds: Array<string>
     memberCount: number
     directoryGroup: {
@@ -21264,6 +21270,7 @@ type UpdateAccessGrantResponseRef0 = {
       includedForKey: string | null
       parentKeys: Array<string>
     }>
+    appliesEverywhere: boolean
     workspaceIds: Array<string>
     memberCount: number
     directoryGroup: {

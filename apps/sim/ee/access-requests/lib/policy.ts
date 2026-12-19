@@ -9,8 +9,7 @@ import {
 import { isAccessControlEnabled, isHosted } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
-import { loadHeldAccessGrantItems } from '@/lib/permission-groups/access-grants.server'
-import { resolveDefaultGroup, resolveWorkspaceGroup } from '@/lib/permission-groups/resolve.server'
+import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import type { AccessRequestContext } from '@/ee/access-requests/lib/application/authorization'
 import { getAccessRequestDeploymentUnavailableReason } from '@/ee/access-requests/lib/catalog'
 import type { AccessRequestScope, AccessRequestTarget } from '@/ee/access-requests/lib/targets'
@@ -58,19 +57,7 @@ export async function loadAccessRequestPolicy(
       : isAccessControlEnabled)
   const [group, grantItems] = !entitled
     ? [null, []]
-    : await Promise.all([
-        context.workspaceId
-          ? resolveWorkspaceGroup(userId, organizationId, context.workspaceId, executor)
-          : resolveDefaultGroup(organizationId, executor),
-        loadHeldAccessGrantItems(
-          userId,
-          organizationId,
-          context.workspaceId
-            ? { kind: 'workspaces', workspaceIds: [context.workspaceId] }
-            : { kind: 'account' },
-          executor
-        ),
-      ])
+    : await loadGroupAndGrants(userId, organizationId, context.workspaceId, executor)
   const limit = isHosted ? await loadMemberLimit(executor, organizationId, userId) : null
   return { entitled, group, grantItems, limit }
 }

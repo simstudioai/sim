@@ -136,11 +136,12 @@ export const listPublicWorkspaces: OperationUseCase<
     }
 
     const candidates = await listPersonalKeyWorkspaceCandidates(principal.userId)
-    const configs = await resolveCandidateConfigs(principal.userId, candidates)
-    const accountConfigs =
+    const [configs, accountConfigs] = await Promise.all([
+      resolveCandidateConfigs(principal.userId, candidates),
       principal.kind === 'oauth_access_token'
-        ? await resolveOwningOrganizationConfigs(principal.userId, candidates)
-        : new Map<string, PermissionGroupConfig | null>()
+        ? resolveOwningOrganizationConfigs(principal.userId, candidates)
+        : new Map<string, PermissionGroupConfig | null>(),
+    ])
     /** Read once, and only when some workspace's group or owning organization restricts OAuth apps. */
     const client =
       principal.kind === 'oauth_access_token' &&

@@ -1,8 +1,13 @@
 import { workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
-import { isOrganizationMember, readAccessGrantRecord } from '@/lib/access-grants/repository'
+import {
+  isAccessGrantMember,
+  isOrganizationMember,
+  readAccessGrantRecord,
+} from '@/lib/access-grants/repository'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { accessGrantAppliesAt } from '@/lib/permission-groups/access-grants.server'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import { fingerprintOf } from '@/ee/access-requests/lib/application/kinds/shared'
@@ -77,8 +82,9 @@ function policyFingerprintInputs(state: {
 /**
  * The existing grant a `grant` outcome would add the requester to, and why it cannot when it
  * cannot. Approval never adds an item to a grant, so the grant must already give exactly the
- * requested item, and apply where the request was made: in its workspace, or for a request made
- * outside any workspace, everywhere.
+ * requested item, still apply, and apply where the request was made: in its workspace, or for a
+ * request made outside any workspace, everywhere. Approval never changes an existing person's end
+ * date on it either, so a requester already on the grant is refused.
  */
 async function readChosenGrant(
   executor: DbOrTx,
@@ -89,15 +95,16 @@ async function readChosenGrant(
   const grant = await readAccessGrantRecord(row.organizationId, grantId, executor)
   if (!grant) return { grant: null, problem: 'The chosen grant no longer exists.' }
   const ref = { id: grant.id, name: grant.name }
-  if (!grant.items.some((item) => item.key === targetKey))
-    return { grant: ref, problem: 'The chosen grant does not give the requested item.' }
-  const appliesHere =
-    grant.workspaceIds.length === 0 ||
-    (row.workspaceId !== null && grant.workspaceIds.includes(row.workspaceId))
-  return {
-    grant: ref,
-    problem: appliesHere ? null : 'The chosen grant does not apply where this request was made.',
-  }
+  const problem = !grant.items.some((item) => item.key === targetKey)
+    ? 'The chosen grant does not give the requested item.'
+    : grant.endsAt && grant.endsAt <= new Date()
+      ? 'The chosen grant has ended.'
+      : !accessGrantAppliesAt(grant.appliesEverywhere ? null : grant.workspaceIds, row.workspaceId)
+        ? 'The chosen grant does not apply where this request was made.'
+        : (await isAccessGrantMember(executor, grant.id, row.requesterId))
+          ? 'The requester is already on the chosen grant.'
+          : null
+  return { grant: ref, problem }
 }
 
 /**
@@ -183,17 +190,8 @@ export async function loadPolicyReview({
             outcomeChoice.grantId
           )
         : { grant: null, problem: null }
-  const audience = grantOutcome
-    ? {
-        impact: {
-          memberCount: 1,
-          workspaceCount: row.workspaceId ? 1 : 0,
-          workspaceNames: [],
-          truncated: false,
-        },
-        revision: '',
-      }
-    : policy.group
+  const audience =
+    policy.group && !grantOutcome
       ? await loadAccessRequestGroupImpact(
           executor,
           row.organizationId,

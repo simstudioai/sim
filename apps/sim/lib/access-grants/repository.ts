@@ -20,7 +20,7 @@ import {
   MAX_LISTED_ACCESS_GRANT_MEMBERS,
 } from '@/lib/access-grants/constants'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { DbOrTx } from '@/lib/db/types'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
 
 /** Who changed a grant, as its audit and webhook events name them; null when Sim did. */
@@ -30,11 +30,24 @@ export type AccessGrantActor =
   | null
 
 /** One item a grant holds, as stored. */
-interface StoredAccessGrantItem {
+/** One item a grant holds, as stored and as written. */
+export interface AccessGrantItemWrite {
   key: string
   /** The item this one was added as a prerequisite of; null when it was given directly. */
   includedForKey: string | null
   parentKeys: string[]
+}
+
+const GRANT_COLUMNS = {
+  id: accessGrant.id,
+  organizationId: accessGrant.organizationId,
+  name: accessGrant.name,
+  reason: accessGrant.reason,
+  endsAt: accessGrant.endsAt,
+  appliesEverywhere: accessGrant.appliesEverywhere,
+  createdBy: accessGrant.createdBy,
+  createdAt: accessGrant.createdAt,
+  updatedAt: accessGrant.updatedAt,
 }
 
 export interface AccessGrantDirectoryGroupRef {
@@ -52,8 +65,10 @@ export interface AccessGrantSummary {
   createdBy: string | null
   createdAt: Date
   updatedAt: Date
-  items: StoredAccessGrantItem[]
-  /** Empty when the grant applies everywhere in the organization. */
+  items: AccessGrantItemWrite[]
+  /** Whether the grant applies everywhere in the organization, rather than in `workspaceIds`. */
+  appliesEverywhere: boolean
+  /** The workspaces a grant that does not apply everywhere applies in. */
   workspaceIds: string[]
   memberCount: number
   directoryGroup: AccessGrantDirectoryGroupRef | null
@@ -73,13 +88,6 @@ export interface AccessGrantDetail extends AccessGrantSummary {
   members: AccessGrantMemberRecord[]
 }
 
-/** The items a grant gives, as the use case expanded and validated them. */
-export interface AccessGrantItemWrite {
-  key: string
-  includedForKey: string | null
-  parentKeys: string[]
-}
-
 function actorUserId(actor: AccessGrantActor): string | null {
   return actor?.kind === 'user' ? actor.id : null
 }
@@ -94,16 +102,7 @@ export async function listAccessGrantRecords(
   executor: DbOrTx = db
 ): Promise<AccessGrantSummary[]> {
   const grants = await executor
-    .select({
-      id: accessGrant.id,
-      organizationId: accessGrant.organizationId,
-      name: accessGrant.name,
-      reason: accessGrant.reason,
-      endsAt: accessGrant.endsAt,
-      createdBy: accessGrant.createdBy,
-      createdAt: accessGrant.createdAt,
-      updatedAt: accessGrant.updatedAt,
-    })
+    .select(GRANT_COLUMNS)
     .from(accessGrant)
     .where(eq(accessGrant.organizationId, organizationId))
     .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
@@ -117,16 +116,7 @@ export async function readAccessGrantRecord(
   executor: DbOrTx = db
 ): Promise<AccessGrantDetail | null> {
   const [grant] = await executor
-    .select({
-      id: accessGrant.id,
-      organizationId: accessGrant.organizationId,
-      name: accessGrant.name,
-      reason: accessGrant.reason,
-      endsAt: accessGrant.endsAt,
-      createdBy: accessGrant.createdBy,
-      createdAt: accessGrant.createdAt,
-      updatedAt: accessGrant.updatedAt,
-    })
+    .select(GRANT_COLUMNS)
     .from(accessGrant)
     .where(and(eq(accessGrant.id, grantId), eq(accessGrant.organizationId, organizationId)))
     .limit(1)
@@ -185,7 +175,9 @@ async function attachGrantParts(
         displayName: scimGroup.displayName,
         memberCount: sql<number>`(
           select count(*)::int from ${scimGroupMember}
+          inner join ${scimUser} on ${scimUser.id} = ${scimGroupMember.scimUserId}
           where ${scimGroupMember.groupId} = ${accessGrantDirectoryGroup.scimGroupId}
+            and ${scimUser.active}
         )`,
       })
       .from(accessGrantDirectoryGroup)
@@ -200,11 +192,7 @@ async function attachGrantParts(
     const directoryGroup = directoryGroupByGrant.get(grant.id)
     return {
       ...grant,
-      items: (itemsByGrant.get(grant.id) ?? []).map(({ key, includedForKey, parentKeys }) => ({
-        key,
-        includedForKey,
-        parentKeys,
-      })),
+      items: (itemsByGrant.get(grant.id) ?? []).map(({ grantId, ...item }) => item),
       workspaceIds: (scopesByGrant.get(grant.id) ?? []).map((scope) => scope.workspaceId),
       memberCount: memberCountByGrant.get(grant.id) ?? 0,
       directoryGroup: directoryGroup
@@ -230,7 +218,7 @@ function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, 
 }
 
 /** Refuses a workspace that is not an active workspace of the organization. */
-async function requireOrganizationWorkspaces(
+export async function requireOrganizationWorkspaces(
   executor: DbOrTx,
   organizationId: string,
   workspaceIds: readonly string[]
@@ -263,6 +251,20 @@ export async function isOrganizationMember(
     .select({ id: member.id })
     .from(member)
     .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .limit(1)
+  return Boolean(row)
+}
+
+/** Whether `userId` is named on the grant by hand, whether or not their access has ended. */
+export async function isAccessGrantMember(
+  executor: DbOrTx,
+  grantId: string,
+  userId: string
+): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: accessGrantMember.id })
+    .from(accessGrantMember)
+    .where(and(eq(accessGrantMember.grantId, grantId), eq(accessGrantMember.userId, userId)))
     .limit(1)
   return Boolean(row)
 }
@@ -325,7 +327,7 @@ export interface AccessGrantWrite {
 
 /** Inserts a grant with its items, workspaces and directory group, and announces it. */
 export async function insertAccessGrantRecord(
-  tx: DbTransaction,
+  tx: DbOrTx,
   organizationId: string,
   actor: AccessGrantActor,
   write: AccessGrantWrite,
@@ -350,6 +352,7 @@ export async function insertAccessGrantRecord(
     name: write.name,
     reason: write.reason,
     endsAt: write.endsAt,
+    appliesEverywhere: write.workspaceIds.length === 0,
     createdBy: actorUserId(actor),
     createdAt: now,
     updatedAt: now,
@@ -373,7 +376,7 @@ export async function insertAccessGrantRecord(
 
 /** Changes the named parts of a grant, and announces the change when there is one. */
 export async function updateAccessGrantRecord(
-  tx: DbTransaction,
+  tx: DbOrTx,
   organizationId: string,
   grantId: string,
   actor: AccessGrantActor,
@@ -391,6 +394,7 @@ export async function updateAccessGrantRecord(
       ...(changes.name !== undefined ? { name: changes.name } : {}),
       ...(changes.reason !== undefined ? { reason: changes.reason } : {}),
       ...(changes.endsAt !== undefined ? { endsAt: changes.endsAt } : {}),
+      ...(changes.workspaceIds ? { appliesEverywhere: changes.workspaceIds.length === 0 } : {}),
       updatedAt: now,
     })
     .where(eq(accessGrant.id, grantId))
@@ -415,7 +419,7 @@ export async function updateAccessGrantRecord(
 
 /** Deletes a grant and announces it; its people lose what it gave at their next request. */
 export async function deleteAccessGrantRecord(
-  tx: DbTransaction,
+  tx: DbOrTx,
   organizationId: string,
   grantId: string,
   actor: AccessGrantActor
@@ -434,7 +438,7 @@ export async function deleteAccessGrantRecord(
  * date. Every person must belong to the organization.
  */
 export async function upsertAccessGrantMembers(
-  tx: DbTransaction,
+  tx: DbOrTx,
   organizationId: string,
   grantId: string,
   actor: AccessGrantActor,
@@ -480,7 +484,7 @@ export async function upsertAccessGrantMembers(
 
 /** Takes a person off a grant. False when they were not on it. */
 export async function deleteAccessGrantMember(
-  tx: DbTransaction,
+  tx: DbOrTx,
   organizationId: string,
   grantId: string,
   userId: string,
@@ -506,7 +510,7 @@ export async function deleteAccessGrantMember(
  * keeps a rejoining member from silently regaining them.
  */
 export async function removeOrganizationMemberFromAccessGrants(
-  tx: DbTransaction,
+  tx: DbOrTx,
   organizationId: string,
   userId: string
 ): Promise<void> {
@@ -560,7 +564,7 @@ export async function removeWorkspaceFromAccessGrants(
 
 /** Locks the grant row so concurrent writes to one grant apply one after the other. */
 async function requireGrantForUpdate(
-  tx: DbTransaction,
+  tx: DbOrTx,
   organizationId: string,
   grantId: string
 ): Promise<void> {
@@ -574,7 +578,7 @@ async function requireGrantForUpdate(
 }
 
 async function replaceGrantItems(
-  tx: DbTransaction,
+  tx: DbOrTx,
   grantId: string,
   items: readonly AccessGrantItemWrite[],
   now: Date
@@ -594,7 +598,7 @@ async function replaceGrantItems(
 }
 
 async function replaceGrantScope(
-  tx: DbTransaction,
+  tx: DbOrTx,
   grantId: string,
   workspaceIds: readonly string[],
   now: Date

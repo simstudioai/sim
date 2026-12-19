@@ -2,12 +2,9 @@ import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
-import { loadHeldAccessGrantItems } from '@/lib/permission-groups/access-grants.server'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
-import {
-  isOrganizationPermissionRegimeActive,
-  resolveWorkspaceGroup,
-} from '@/lib/permission-groups/resolve.server'
+import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
+import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import {
@@ -32,13 +29,7 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
       : [false, false]
     const [resolved, grantItems] =
       organizationId && entitled
-        ? await Promise.all([
-            resolveWorkspaceGroup(userId, organizationId, context.workspaceId),
-            loadHeldAccessGrantItems(userId, organizationId, {
-              kind: 'workspaces',
-              workspaceIds: [context.workspaceId],
-            }),
-          ])
+        ? await loadGroupAndGrants(userId, organizationId, context.workspaceId)
         : [null, []]
     const config = applyAccessGrants(resolved?.config ?? null, grantItems).config
 

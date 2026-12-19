@@ -3,6 +3,7 @@ CREATE TABLE "access_grant" (
 	"organization_id" text NOT NULL,
 	"name" text NOT NULL,
 	"reason" text NOT NULL,
+	"applies_everywhere" boolean NOT NULL,
 	"ends_at" timestamp,
 	"created_by" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,

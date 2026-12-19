@@ -36,6 +36,7 @@ import {
   readMemberEffectiveAccess,
   updateAccessGrant,
 } from '@/lib/access-grants/application/use-cases'
+import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { requireUserCredentialCapabilities } from '@/lib/core/application/workspace-authorization'
 import {
@@ -303,6 +304,17 @@ describe('access grants', () => {
     await expect(
       grant({ items: ['api:search'], workspaceIds: [workspaceId] })
     ).rejects.toMatchObject({ code: 'validation' })
+  })
+
+  it('applies nowhere, rather than everywhere, once its last workspace is gone', async () => {
+    const created = await grant({ items: ['feature:hideTablesTab'], workspaceIds: [workspaceId] })
+
+    await db.transaction((tx) => removeWorkspaceFromAccessGrants(tx, organizationId, workspaceId))
+
+    expect((await workspaceConfig(granteeId, otherWorkspaceId))?.hideTablesTab).toBe(true)
+    expect((await accountConfig(granteeId))?.hideTablesTab).toBe(true)
+    const [stored] = await listAccessGrants.execute({ principal: admin, input: { organizationId } })
+    expect(stored).toMatchObject({ id: created.id, appliesEverywhere: false, workspaceIds: [] })
   })
 
   it('stops applying when a member’s access or the whole grant ends', async () => {

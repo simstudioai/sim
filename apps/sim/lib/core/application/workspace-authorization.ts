@@ -30,6 +30,7 @@ import {
   capabilityDeniedBy,
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
@@ -306,6 +307,9 @@ export async function requireUserCredentialCapabilities(
     await requirePersonalApiKeysAllowed(principal.userId, context, executor)
     return
   }
+  /** Started now, so it reads while the workspace checks below run; awaited after them. */
+  const accountConfig = loadOwningOrganizationConfig(principal, context, executor)
+  accountConfig?.catch(() => {})
   /** permission-group-enforced: oauth_apps.use — applies to every OAuth principal after the role check. */
   if (context.workspaceOrganizationId !== null) {
     await assertWorkspaceCapability(
@@ -318,7 +322,24 @@ export async function requireUserCredentialCapabilities(
   }
   await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
   await requireOAuthClientAllowed(principal, context, executor)
-  await requireOwningOrganizationAllowsApp(principal, context, executor)
+  if (accountConfig)
+    await requireOwningOrganizationAllowsApp(principal, await accountConfig, executor)
+}
+
+/** The owning organization's account-level config for the caller; null outside an organization. */
+function loadOwningOrganizationConfig(
+  principal: OAuthAccessTokenPrincipal,
+  context: WorkspaceAuthorizationContext,
+  executor?: DbOrTx
+) {
+  if (context.workspaceOrganizationId === null) return null
+  return executor
+    ? getUserPermissionConfigForOrganization(
+        context.workspaceOrganizationId,
+        principal.userId,
+        executor
+      )
+    : getUserPermissionConfigForOrganization(context.workspaceOrganizationId, principal.userId)
 }
 
 /**
@@ -333,20 +354,9 @@ export async function requireUserCredentialCapabilities(
  */
 async function requireOwningOrganizationAllowsApp(
   principal: OAuthAccessTokenPrincipal,
-  context: WorkspaceAuthorizationContext,
+  config: PermissionGroupConfig | null,
   executor?: DbOrTx
 ): Promise<void> {
-  if (context.workspaceOrganizationId === null) return
-  const config = executor
-    ? await getUserPermissionConfigForOrganization(
-        context.workspaceOrganizationId,
-        principal.userId,
-        executor
-      )
-    : await getUserPermissionConfigForOrganization(
-        context.workspaceOrganizationId,
-        principal.userId
-      )
   if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
   if (principal.clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
     refuseCapability('cli.use')

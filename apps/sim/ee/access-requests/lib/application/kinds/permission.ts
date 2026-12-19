@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { permissionGroup } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
+import { ACCESS_GRANT_NAME_MAX_LENGTH } from '@/lib/access-grants/constants'
 import { expandAccessGrantItems } from '@/lib/access-grants/items'
 import {
   type AccessGrantActor,
@@ -89,7 +90,10 @@ export const permissionKind: AccessRequestKindResolver = {
         if (!args.prepared?.policy)
           throw new OrchestrationError('internal', 'Request preview preparation is missing')
         const requester = preview.request.requester
-        const name = `${preview.request.targetLabel} for ${requester.name || requester.email} (${row.id.slice(0, 8)})`
+        const suffix = ` (${row.id.slice(0, 8)})`
+        const name = `${preview.request.targetLabel} for ${requester.name || requester.email}`
+          .slice(0, ACCESS_GRANT_NAME_MAX_LENGTH - suffix.length)
+          .concat(suffix)
         const grantId = await insertAccessGrantRecord(
           executor,
           row.organizationId,

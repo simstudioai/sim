@@ -8,18 +8,18 @@ import {
   type AccessGrantItemOutcome,
   applyAccessGrants,
 } from '@/lib/permission-groups/access-grants'
-import { loadHeldAccessGrantItems } from '@/lib/permission-groups/access-grants.server'
+import { accessGrantAppliesAt } from '@/lib/permission-groups/access-grants.server'
 import { accessItemConfigKey, parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
   type PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
+import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import {
   mergeEnvAllowlist,
   type ResolvedPermissionGroup,
   resolveDefaultGroup,
-  resolveWorkspaceGroup,
   resolveWorkspaceGroups,
 } from '@/lib/permission-groups/resolve.server'
 import {
@@ -71,17 +71,7 @@ export async function readEffectiveAccess(
   workspaceId: string | null,
   executor: DbOrTx = db
 ): Promise<EffectiveAccess> {
-  const [group, items] = await Promise.all([
-    workspaceId
-      ? resolveWorkspaceGroup(userId, organizationId, workspaceId, executor)
-      : resolveDefaultGroup(organizationId, executor),
-    loadHeldAccessGrantItems(
-      userId,
-      organizationId,
-      workspaceId ? { kind: 'workspaces', workspaceIds: [workspaceId] } : { kind: 'account' },
-      executor
-    ),
-  ])
+  const [group, items] = await loadGroupAndGrants(userId, organizationId, workspaceId, executor)
   const applied = applyAccessGrants(group?.config ?? null, items)
   const grants = new Map<string, EffectiveAccess['grants'][number]>()
   for (const { item, outcome } of applied.outcomes) {
@@ -169,6 +159,7 @@ export interface AccessItemHolders {
     grantName: string
     reason: string
     endsAt: Date | null
+    appliesEverywhere: boolean
     workspaceIds: string[]
     includedForKey: string | null
     members: { userId: string; name: string | null; email: string; endsAt: Date | null }[]
@@ -192,6 +183,7 @@ export async function readAccessItemHolders(
     name: string
     reason: string
     endsAt: Date | null
+    appliesEverywhere: boolean
     workspaceIds: string[]
     directoryGroup: AccessGrantDirectoryGroupRef | null
     items: { key: string; includedForKey: string | null }[]
@@ -209,8 +201,7 @@ export async function readAccessItemHolders(
   const applying = grantsHoldingItem.filter(
     (grant) =>
       (!grant.endsAt || grant.endsAt > now) &&
-      (grant.workspaceIds.length === 0 ||
-        (workspaceId !== null && grant.workspaceIds.includes(workspaceId)))
+      accessGrantAppliesAt(grant.appliesEverywhere ? null : grant.workspaceIds, workspaceId)
   )
   const members = applying.length
     ? await executor
@@ -248,6 +239,7 @@ export async function readAccessItemHolders(
       grantName: grant.name,
       reason: grant.reason,
       endsAt: grant.endsAt,
+      appliesEverywhere: grant.appliesEverywhere,
       workspaceIds: grant.workspaceIds,
       includedForKey: grant.items.find((entry) => entry.key === itemKey)?.includedForKey ?? null,
       members: members

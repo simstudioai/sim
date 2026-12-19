@@ -9,19 +9,7 @@ import {
   scimGroupMember,
   scimUser,
 } from '@sim/db/schema'
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  gt,
-  inArray,
-  isNull,
-  notExists,
-  or,
-  type SQL,
-  sql,
-} from 'drizzle-orm'
+import { and, asc, eq, exists, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import type { ApplicableAccessGrantItem } from '@/lib/permission-groups/access-grants'
 
@@ -60,7 +48,7 @@ export async function loadHeldAccessGrantItems(
       .select({ one: sql`1` })
       .from(accessGrantScope)
       .where(and(eq(accessGrantScope.grantId, accessGrant.id), filter))
-  const everywhere = notExists(scopeRows())
+  const everywhere = eq(accessGrant.appliesEverywhere, true)
   const inDirectoryGroup = exists(
     executor
       .select({ one: sql`1` })
@@ -88,7 +76,7 @@ export async function loadHeldAccessGrantItems(
       grantEndsAt: accessGrant.endsAt,
       memberEndsAt: accessGrantMember.endsAt,
       viaDirectoryGroup: sql<boolean>`${inDirectoryGroup}`,
-      everywhere: sql<boolean>`${everywhere}`,
+      everywhere: accessGrant.appliesEverywhere,
       placeWorkspaceIds: placeScope
         ? sql<
             string[] | null
@@ -140,10 +128,21 @@ function earliest(left: Date | null, right: Date | null): Date | null {
   return left < right ? left : right
 }
 
+/**
+ * Whether a grant applies at `workspaceId`: one that applies everywhere (`workspaceIds` null)
+ * always does; otherwise only in its workspaces, and never outside any workspace (`null`).
+ */
+export function accessGrantAppliesAt(
+  workspaceIds: readonly string[] | null,
+  workspaceId: string | null
+): boolean {
+  return workspaceIds === null || (workspaceId !== null && workspaceIds.includes(workspaceId))
+}
+
 /** The held items that apply in `workspaceId`. */
 export function accessGrantItemsForWorkspace(
   items: readonly HeldAccessGrantItem[],
   workspaceId: string
 ): HeldAccessGrantItem[] {
-  return items.filter((item) => !item.workspaceIds || item.workspaceIds.includes(workspaceId))
+  return items.filter((item) => accessGrantAppliesAt(item.workspaceIds, workspaceId))
 }

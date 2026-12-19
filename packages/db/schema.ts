@@ -8874,6 +8874,12 @@ export const accessGrant = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     reason: text('reason').notNull(),
+    /**
+     * Whether the grant applies everywhere in the organization: every workspace, and outside any
+     * workspace. Otherwise it applies only in its `access_grant_scope` workspaces, and in none once
+     * they are gone, so losing its last workspace never widens it.
+     */
+    appliesEverywhere: boolean('applies_everywhere').notNull(),
     /** When the whole grant stops applying; each person may also end earlier. Null never ends. */
     endsAt: timestamp('ends_at'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
@@ -8917,10 +8923,7 @@ export const accessGrantItem = pgTable(
   })
 )
 
-/**
- * The workspaces an `access_grant` applies in. A grant with no rows applies everywhere in its
- * organization: in every workspace, and outside any workspace.
- */
+/** The workspaces an `access_grant` that does not apply everywhere applies in. */
 export const accessGrantScope = pgTable(
   'access_grant_scope',
   {
