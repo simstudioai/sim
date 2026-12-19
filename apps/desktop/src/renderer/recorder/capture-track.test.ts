@@ -335,7 +335,7 @@ it('switches, and lets go, though a source fails to close', async () => {
   expect(asked()).toEqual([HEADSET.deviceId])
   await answer('grant', HEADSET)
   devices.sources[1].failsToClose = true
-  await expect(release()).resolves.toBeNull()
+  await expect(release()).resolves.toBeInstanceOf(SpeechTrack)
 })
 
 it('keeps trying a switch that does not open at once, and tells of the gap it leaves', async () => {

@@ -1,14 +1,10 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
-import { createLogger } from '@sim/logger'
 import { connectSpeech } from '@sim/speech-protocol'
-import { getErrorMessage } from '@sim/utils/errors'
 import { type AudioSource, openAudioSource } from '@/renderer/recorder/audio-source'
 import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
 import { type CapturePageApi, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 import type { MeetingClock } from '@/shared/meeting-clock'
-
-const logger = createLogger('CaptureTrack')
 
 /** How long to keep trying for sound that stopped, as it does while a headset is swapped. */
 const GIVE_UP_MS = 15_000
@@ -102,12 +98,7 @@ export class CaptureTrack {
   private async close(source: AudioSource): Promise<void> {
     try {
       await source.close()
-    } catch (error) {
-      logger.warn('Could not close an audio source', {
-        track: this.track,
-        error: getErrorMessage(error),
-      })
-    }
+    } catch {}
   }
 
   /** Brings the sound in line with the facts, one run at a time. */
