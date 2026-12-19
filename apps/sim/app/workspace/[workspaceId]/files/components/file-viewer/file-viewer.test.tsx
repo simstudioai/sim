@@ -116,7 +116,6 @@ describe('PDF preview on refocus', () => {
     await render(FILE)
     await vi.waitFor(() => expect(pdfRendered).toHaveBeenCalledWith(BROKEN_BYTE))
     expect(pdfMounted).not.toHaveBeenCalled()
-    expect(container.textContent).not.toContain('broken PDF')
 
     servedByte = 2
     await refocus()

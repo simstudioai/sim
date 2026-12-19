@@ -66,8 +66,12 @@ export function PreviewNotice({ children }: PreviewNoticeProps) {
   )
 }
 
+interface PreviewEmptyProps {
+  message?: string
+}
+
 /** Shown in place of a preview with nothing to show, such as a sheet with no values. */
-export function PreviewEmpty({ message = 'No data to display' }: { message?: string }) {
+export function PreviewEmpty({ message = 'No data to display' }: PreviewEmptyProps) {
   return (
     <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
       <p className='text-[var(--text-muted)] text-small'>{message}</p>

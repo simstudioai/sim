@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@sim/emcn'
+import { createLogger } from '@sim/logger'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
 import {
@@ -106,6 +107,8 @@ export const PreviewPanel = memo(function PreviewPanel({
 
   return null
 })
+
+const logger = createLogger('PreviewPanel')
 
 const HTML_PREVIEW_BASE_URL = 'about:srcdoc'
 
@@ -475,6 +478,10 @@ const CsvPreview = memo(function CsvPreview({
     try {
       return { records: readCsvPreviewRecords(parse, content), error: null }
     } catch (err) {
+      // The parser's code, not its message: the message quotes the file's contents.
+      logger.warn('CSV preview parse failed', {
+        code: err instanceof Error && 'code' in err ? err.code : undefined,
+      })
       return { records: [], error: previewFailureReason(err) }
     }
   }, [parse, content])
