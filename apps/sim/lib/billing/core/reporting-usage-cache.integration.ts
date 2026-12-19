@@ -777,7 +777,10 @@ describe('shared reporting member usage read', () => {
     await vi.waitFor(() => expect(summedMemberUsers).toContain(undefined))
     await redis.set(payerEpochKey(payer), 'topped-up')
 
+    // The held transaction is the whole-window sum's, so `second` must resolve its prefix,
+    // and call its own sum, before the release lets that sum settle and leave `pending`.
     const second = readSoftMemberUsage(payer, period)
+    await vi.waitFor(() => expect(summedMemberPeriods).toHaveLength(3))
     release()
     const exact = await exactByUser()
     await expect(first).resolves.toEqual(exact)
