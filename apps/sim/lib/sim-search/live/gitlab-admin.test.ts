@@ -4,8 +4,13 @@ import {
   knowledgeAccessScopeMock,
   knowledgeAccessScopeMockFns,
 } from '@sim/testing/mocks/knowledge-access-scope.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { groupToken } from '@/lib/knowledge/access/tokens'
+import {
+  withSearchDiagnostics,
+  withSearchProviderDiagnostics,
+} from '@/lib/knowledge/search/diagnostics'
 import {
   createAdminGitLabSession,
   listAdminGitLabAccounts,
@@ -79,6 +84,18 @@ const session = (
     signal,
     emptyRetryUntil,
   })
+/** The fixed event counts a GitLab search reports on its provider summary. */
+const signalsOf = async <T>(run: () => Promise<T>) => {
+  const diagnostics = getMockLogger('KnowledgeSearchDiagnostics')
+  diagnostics.info.mockClear()
+  const result = await withSearchDiagnostics({ surface: 'copilot' }, () =>
+    withSearchProviderDiagnostics({ provider: 'gitlab' }, run)
+  )
+  const summary = diagnostics.info.mock.calls.find(
+    ([message]) => message === 'Live search provider completed'
+  )?.[1] as { signals?: Record<string, number> } | undefined
+  return { result, signals: summary?.signals ?? {} }
+}
 const file = { id: 'src/a.ts', container: '42', kind: 'code', revision: 'main' }
 
 beforeEach(() => {
@@ -158,10 +175,51 @@ describe('administrator-managed live GitLab authorization', () => {
         scopes: [],
         native: { provider: 'gitlab', query: 'secret', project: 'other/private', kind: 'code' },
       })
-    ).toEqual({ documents: [] })
+    ).toEqual({
+      documents: [],
+      outOfScope: true,
+      message: expect.stringContaining('No GitLab group or project searched here'),
+    })
     expect(await current.verify({ ...file, container: '99' })).toBe(false)
     expect(mocks.search).not.toHaveBeenCalled()
     expect(mocks.acl).not.toHaveBeenCalled()
+  })
+  it.each([
+    ['TEAM/Repo', true],
+    ['/team/repo.git/', true],
+    ['https://gitlab.example.com:8443/team/repo/-/issues', true],
+    ['team/repo', false],
+    ['42', false],
+  ])(
+    'searches the configured project when a native query names it as %s',
+    async (named, normalized) => {
+      mocks.search.mockResolvedValue({ documents: [{ ...file }] })
+      const { result, signals } = await signalsOf(async () =>
+        (await session()).search({
+          query: 'secret',
+          limit: 10,
+          scopes: [],
+          native: { provider: 'gitlab', query: 'secret', project: named, kind: 'code' },
+        })
+      )
+      expect(result.documents).toHaveLength(1)
+      expect(mocks.search.mock.calls[0]?.[1].native.project).toBe('42')
+      expect(signals['gitlab.project_normalized']).toBe(normalized ? 1 : undefined)
+    }
+  )
+  it('says it does not search a collection the source does not serve', async () => {
+    const page = await (await session({ ...source.config, contentTypes: 'wiki' })).search({
+      query: 'secret',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'secret', kind: 'merge_requests' },
+    })
+    expect(page).toEqual({
+      documents: [],
+      outOfScope: true,
+      message: expect.stringContaining('does not search merge requests'),
+    })
+    expect(mocks.search).not.toHaveBeenCalled()
   })
   it('gets current confidential issue and author metadata before invoking the canonical ACL evaluator', async () => {
     const current = await session()
@@ -455,6 +513,79 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     (await session(groupConfig)).search({ query: 'atlas', limit: 10, scopes: [] })
   const kindOf = (input: unknown) => (input as { native: { kind: string } }).native.kind
   const hit = (kind: string) => ({ documents: [{ id: `${kind}-1`, container: '42', kind }] })
+  describe('a search naming a project', () => {
+    const named = async (project: string, config: Record<string, unknown> = groupConfig) =>
+      signalsOf(async () =>
+        (await session(config)).search({
+          query: 'atlas',
+          limit: 10,
+          scopes: [],
+          native: { provider: 'gitlab', query: 'atlas', project, kind: 'issues' },
+        })
+      )
+    it.each([
+      'team/repo',
+      'Team/REPO',
+      'https://gitlab.example.com:8443/team/repo',
+      'https://GITLAB.example.com:8443/Team/Repo/-/issues/3',
+      'team/repo.git/',
+    ])('searches the group’s project it names as %s', async (project) => {
+      mocks.search.mockResolvedValue(hit('issues'))
+      const { result, signals } = await named(project)
+      expect(result.documents).toHaveLength(1)
+      expect(mocks.search.mock.calls[0]?.[1].native.project).toBe('42')
+      expect(signals).toMatchObject({ 'gitlab.project_scoped': 1, 'gitlab.kind.issues': 1 })
+    })
+    it('matches a project URL without the default port written in the source host', async () => {
+      mocks.search.mockResolvedValue(hit('issues'))
+      const [listed] = await mocks.metadata()
+      mocks.metadata.mockResolvedValue([
+        { ...listed, metadata: { ...listed.metadata, host: 'gitlab.example.com:443' } },
+      ])
+      const { result } = await named('https://gitlab.example.com/team/repo', {
+        ...groupConfig,
+        host: 'gitlab.example.com:443',
+      })
+      expect(result.documents).toHaveLength(1)
+    })
+    it.each([
+      ['a project the group does not hold', 'team/other'],
+      ['a URL on another host', 'https://gitlab.other.example/team/repo'],
+    ])('says why it found nothing for %s, searching nothing', async (_case, project) => {
+      const { result, signals } = await named(project)
+      expect(result).toEqual({
+        documents: [],
+        outOfScope: true,
+        message: expect.stringContaining('No GitLab group or project searched here'),
+      })
+      expect(mocks.search).not.toHaveBeenCalled()
+      expect(signals).toMatchObject({ 'gitlab.skipped_project_not_covered': 1 })
+    })
+    it('answers a project the viewer is not granted as one the group does not hold', async () => {
+      mocks.grants.mockResolvedValue(new Set())
+      const denied = await named('team/repo')
+      const absent = await named('team/other')
+      expect(denied.result).toEqual(absent.result)
+      expect(mocks.search).not.toHaveBeenCalled()
+    })
+  })
+  it('says it does not search a collection the group source does not serve', async () => {
+    const { result, signals } = await signalsOf(async () =>
+      (await session({ ...groupConfig, contentTypes: 'both' })).search({
+        query: 'atlas',
+        limit: 10,
+        scopes: [],
+        native: { provider: 'gitlab', query: 'atlas', kind: 'code' },
+      })
+    )
+    expect(result).toEqual({
+      documents: [],
+      outOfScope: true,
+      message: expect.stringContaining('does not search code'),
+    })
+    expect(mocks.search).not.toHaveBeenCalled()
+    expect(signals).toMatchObject({ 'gitlab.skipped_kind_not_served': 1, 'gitlab.kind.code': 1 })
+  })
   it('searches every collection on the first page, even when the first one has results', async () => {
     mocks.search.mockImplementation(async (_client, input) => hit(kindOf(input)))
     const page = await groupSearch()
@@ -863,6 +994,62 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       const { relaxed } = await gitlab()
       await ask(question, groupConfig, Date.now() + left)
       expect(relaxed()).toHaveLength(searches)
+    })
+    describe('reports whether it looked again', () => {
+      const anyTermSignals = (signals: Record<string, number>) =>
+        Object.keys(signals).filter((key) => key.startsWith('gitlab.any_term'))
+      it('counts each step when it looks again', async () => {
+        await gitlab()
+        const { result, signals } = await signalsOf(() => ask(question))
+        expect(found(result)).toEqual(['issues:1', 'wiki:ops.md'])
+        expect(signals).toMatchObject({
+          'gitlab.kind.default': 1,
+          'gitlab.rows_returned': 0,
+          'gitlab.rows_granted': 0,
+          'gitlab.rows_visible': 0,
+          'gitlab.any_term_ran': 1,
+          'gitlab.any_term_rows_returned': 4,
+          'gitlab.any_term_matches': 2,
+          'gitlab.rows_page': 2,
+        })
+      })
+      it.each([
+        ['the caller allows none', undefined, 'gitlab.any_term_not_allowed'],
+        ['too little time is left', 2500, 'gitlab.any_term_skipped_no_time'],
+      ])('says it did not when %s', async (_case, left, signal) => {
+        const { relaxed } = await gitlab()
+        const { signals } = await signalsOf(async () =>
+          (await session(groupConfig, left === undefined ? undefined : Date.now() + left)).search({
+            query: question,
+            limit: 10,
+            scopes: [],
+          })
+        )
+        expect(relaxed()).toEqual([])
+        expect(anyTermSignals(signals)).toEqual([signal])
+      })
+      const cursorPage = {
+        strict: Array.from({ length: 10 }, (_, n) => issue(n + 1, { project_id: 99 })),
+      }
+      it.each([
+        ['a page with a cursor', cursorPage, undefined, undefined],
+        ['a page with a cursor', cursorPage, undefined, 2500],
+        ['a page with a cursor', cursorPage, undefined, 20_000],
+        ['a native query', {}, { provider: 'gitlab' as const, query: question }, undefined],
+        ['a native query', {}, { provider: 'gitlab' as const, query: question }, 2500],
+      ])(
+        'reports nothing for %s, which is never searched again (%#)',
+        async (_case, options, native, left) => {
+          const { relaxed } = await gitlab(options)
+          const { signals } = await signalsOf(async () =>
+            (await session(groupConfig, left === undefined ? undefined : Date.now() + left)).search(
+              { query: question, limit: 10, scopes: [], native }
+            )
+          )
+          expect(relaxed()).toEqual([])
+          expect(anyTermSignals(signals)).toEqual([])
+        }
+      )
     })
     it('looks again only when the caller allows it', async () => {
       const { relaxed } = await gitlab()
