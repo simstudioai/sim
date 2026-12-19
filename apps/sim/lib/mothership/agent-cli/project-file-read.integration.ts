@@ -355,7 +355,7 @@ check('sim_cli for a callerless run holds only the read API scopes', async () =>
   const f = await fixture()
   const name = `capped-${generateId()}`
   const ownerFallback = { ...f.context, workflowId: '', secretActorUserId: null }
-  // In-band calls carry no `userPermission`, only the run's recorded callerless authority.
+  // A callerless run's calls may carry no `userPermission`, only its recorded authority.
   const contexts: ToolExecutionContext[] = [
     { ...ownerFallback, userPermission: 'read' },
     ownerFallback,

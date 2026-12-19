@@ -4,5 +4,4 @@ export {
   getToolEntry,
   isSimExecuted,
   toolRequiresApproval,
-  toolRequiresApprovalLane,
 } from './router'
