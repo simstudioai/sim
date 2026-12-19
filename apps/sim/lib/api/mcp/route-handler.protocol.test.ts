@@ -327,6 +327,15 @@ describe('Sim MCP protocol eras', () => {
     )
   })
 
+  it('keeps the 2026-07-28 answer for a header that disagrees with the message, which the client corrects', async () => {
+    const response = await handlers.POST(
+      modernRpc('tools/list', {}, { headers: { ...HEADERS, 'mcp-method': 'tools/call' } }),
+      undefined
+    )
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: { code: -32020 } })
+  })
+
   it('points an unauthenticated 2026-07-28 probe at the protected-resource metadata', async () => {
     v2RouteMocks.authenticate.mockRejectedValue(new MockV2ApiKeyUnauthenticatedError())
     const response = await handlers.POST(

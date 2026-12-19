@@ -74,8 +74,8 @@ export async function serveStatelessMcp(
  * The SDK's per-request handler closes its transport once the answer is
  * delivered, so a streamed answer is never cut short; the 2025-era transport
  * answers as JSON, so its server closes as soon as the answer is built. A
- * 2026-07-28 message the handler refuses for anything but version negotiation
- * is answered by the 2025-era transport instead (see {@link isRefusedEnvelope}).
+ * 2026-07-28 message whose envelope the handler cannot read is answered by the
+ * 2025-era transport instead (see {@link isRefusedEnvelope}).
  */
 async function dispatchMcpMessage(
   server: McpServer,
@@ -115,10 +115,12 @@ async function dispatchMcpMessage(
 }
 
 /**
- * Whether the 2026-07-28 handler refused a message before serving it for anything but version
- * negotiation, such as an envelope it could not read. Such a message is answered as a 2025-era
- * server answers it, so the client falls back to the handshake it used before this server spoke
- * 2026-07-28 rather than losing the connection.
+ * Whether the 2026-07-28 handler refused a message because it could not read its per-request
+ * envelope: an invalid-params 400, or a 400 with no readable JSON-RPC error. Such a message is
+ * answered as a 2025-era server answers it, so the client falls back to the handshake it used
+ * before this server spoke 2026-07-28 rather than losing the connection. Every other refusal keeps
+ * its 2026-07-28 answer: version negotiation and header mismatches are answers the client acts
+ * on, and a refusal raised once serving began must never be served a second time.
  */
 async function isRefusedEnvelope(response: Response): Promise<boolean> {
   if (response.status !== 400) return false
@@ -126,8 +128,8 @@ async function isRefusedEnvelope(response: Response): Promise<boolean> {
     .clone()
     .json()
     .catch(() => undefined)
-  const code = isRecordLike(body) && isRecordLike(body.error) ? body.error.code : undefined
-  return code !== ProtocolErrorCode.UnsupportedProtocolVersion
+  if (!isRecordLike(body) || !isRecordLike(body.error)) return true
+  return body.error.code === ProtocolErrorCode.InvalidParams
 }
 
 function isUnknownToolCall(server: McpServer, message: Record<string, unknown>): boolean {
