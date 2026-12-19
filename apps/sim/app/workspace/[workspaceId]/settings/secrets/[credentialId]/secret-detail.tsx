@@ -304,6 +304,8 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
       {!isPersonal && (
         <AddPeopleModal
           credentialId={credential.id}
+          kind='secret'
+          name={credential.displayName}
           open={isShareModalOpen}
           onOpenChange={setIsShareModalOpen}
         />

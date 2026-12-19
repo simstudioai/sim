@@ -1,18 +1,12 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import {
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-} from '@sim/emcn'
+import { ChipModalField } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
+import { ShareDialog, ShareDialogAddPeople, type ShareDialogKind } from '@/components/share-dialog'
 import {
   existingAccessError,
   partitionSettledFailures,
@@ -30,6 +24,9 @@ export interface AddPeopleTarget {
 
 interface AddPeopleModalProps {
   open: boolean
+  kind: Extract<ShareDialogKind, 'secret' | 'integration' | 'skill'>
+  /** The shared resource's name. */
+  name: string
   onOpenChange: (open: boolean) => void
   /** Lowercased emails that already have access — rejected as duplicates. */
   existingMemberEmails: Set<string>
@@ -43,7 +40,7 @@ interface AddPeopleModalProps {
 }
 
 /**
- * Shared "Add people" modal for member-managed resources (credentials, skills):
+ * Share dialog for member-managed resources (credentials, skills):
  * grants existing workspace members access, optionally with a chosen role.
  * Each email is checked against current membership as it is typed, and against the workspace
  * roster on submit, which is read only then; each add is an idempotent upsert, and emails that
@@ -51,6 +48,8 @@ interface AddPeopleModalProps {
  */
 export function AddPeopleModal({
   open,
+  kind,
+  name,
   onOpenChange,
   existingMemberEmails,
   addMember,
@@ -125,46 +124,38 @@ export function AddPeopleModal({
   }
 
   return (
-    <ChipModal
+    <ShareDialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) handleClose()
+      onClose={handleClose}
+      kind={kind}
+      name={name}
+      error={submitError}
+      primaryAction={{
+        label: isAdding ? 'Adding...' : 'Add',
+        onClick: handleAddPeople,
+        disabled: emailsToAdd.length === 0 || isAdding,
       }}
-      srTitle='Add people'
     >
-      <ChipModalHeader onClose={handleClose}>Add people</ChipModalHeader>
-      <ChipModalBody>
+      <ShareDialogAddPeople
+        type='emails'
+        value={emailsToAdd}
+        onChange={setEmailsToAdd}
+        validate={validateAddEmail}
+        placeholder='Enter emails'
+        disabled={isAdding}
+      />
+      {!hideRole && (
         <ChipModalField
-          type='emails'
-          title='Emails'
-          value={emailsToAdd}
-          onChange={setEmailsToAdd}
-          validate={validateAddEmail}
-          placeholder='Enter emails'
+          type='dropdown'
+          title='Role'
+          options={MEMBER_ROLE_OPTIONS}
+          value={roleToAdd}
+          placeholder='Select role'
+          align='start'
+          onChange={(role) => setRoleToAdd(role as MemberRole)}
           disabled={isAdding}
         />
-        {!hideRole && (
-          <ChipModalField
-            type='dropdown'
-            title='Role'
-            options={MEMBER_ROLE_OPTIONS}
-            value={roleToAdd}
-            placeholder='Select role'
-            align='start'
-            onChange={(role) => setRoleToAdd(role as MemberRole)}
-            disabled={isAdding}
-          />
-        )}
-        <ChipModalError>{submitError}</ChipModalError>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={handleClose}
-        primaryAction={{
-          label: isAdding ? 'Adding...' : 'Add',
-          onClick: handleAddPeople,
-          disabled: emailsToAdd.length === 0 || isAdding,
-        }}
-      />
-    </ChipModal>
+      )}
+    </ShareDialog>
   )
 }

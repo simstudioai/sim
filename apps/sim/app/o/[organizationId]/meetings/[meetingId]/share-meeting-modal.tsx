@@ -1,21 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { Avatar, Chip, ChipCombobox, type ComboboxOption, toast } from '@sim/emcn'
 import {
-  Avatar,
-  Chip,
-  ChipCombobox,
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-  type ComboboxOption,
-  OverflowText,
-  toast,
-} from '@sim/emcn'
-import { Send } from '@sim/emcn/icons'
+  ShareDialog,
+  ShareDialogAddPeople,
+  ShareDialogPeople,
+  ShareDialogPerson,
+} from '@/components/share-dialog'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -61,13 +53,11 @@ function SharedPersonRow({
     })
 
   return (
-    <li className='flex flex-col gap-1'>
-      <div className='flex items-center gap-2.5'>
-        <Avatar size='sm' name={person.name} src={person.image} aria-hidden />
-        <div className='flex min-w-0 flex-1 flex-col'>
-          <OverflowText label={person.name} className='text-[var(--text-body)] text-sm' />
-          <OverflowText label={person.email} className='text-[var(--text-muted)] text-caption' />
-        </div>
+    <ShareDialogPerson
+      name={person.name}
+      email={person.email}
+      image={person.image}
+      actions={
         <Chip
           disabled={unshare.isPending}
           aria-label={`Remove ${person.name}`}
@@ -77,7 +67,8 @@ function SharedPersonRow({
         >
           {unshare.isPending ? 'Removing...' : 'Remove'}
         </Chip>
-      </div>
+      }
+    >
       {emailFailed && (
         <div role='status' className='flex flex-wrap items-center gap-1 pl-6'>
           <p className='mr-auto text-[var(--text-error)] text-caption'>
@@ -91,7 +82,7 @@ function SharedPersonRow({
           </div>
         </div>
       )}
-    </li>
+    </ShareDialogPerson>
   )
 }
 
@@ -171,92 +162,75 @@ export function ShareMeetingModal({
     })
 
   return (
-    <ChipModal
+    <ShareDialog
       open={open}
-      onOpenChange={(next) => !next && close()}
-      size='sm'
-      dismissDisabled={share.isPending}
-      srTitle={`Share ${meeting.title}`}
+      onClose={close}
+      kind='meeting'
+      name={meeting.title}
+      pending={share.isPending}
+      error={share.error?.message ?? shares.error?.message}
+      primaryAction={{
+        label: share.isPending ? 'Sharing...' : 'Share',
+        disabled: selected.length === 0 || tooMany || share.isPending,
+        onClick: add,
+      }}
     >
-      <ChipModalHeader icon={Send} onClose={close}>
-        Share meeting
-      </ChipModalHeader>
-      <ChipModalBody>
-        <ChipModalField
-          type='custom'
-          title='Add people'
-          submitOnEnter={false}
-          error={tooMany && `You can add up to ${MEETING_SHARE_BATCH_MAX} people at a time.`}
-          hint='The summary may include points from your private notes.'
-        >
-          {() => (
-            <ChipCombobox
-              aria-label='Add people'
-              multiSelect
-              searchable
-              options={options}
-              multiSelectValues={selected}
-              onMultiSelectChange={(next) => {
-                setSelectedPeople((current) =>
-                  next.flatMap((userId) => {
-                    const person =
-                      current.find((each) => each.userId === userId) ??
-                      candidates.find((each) => each.userId === userId)
-                    return person ? [person] : []
-                  })
-                )
-                if (share.isError) share.reset()
-              }}
-              overlayContent={selectedNames || undefined}
-              overlayLabel={selectedNames || undefined}
-              placeholder='Add people in your organization'
-              searchPlaceholder='Search people...'
-              searchMode='server'
-              searchMaxLength={200}
-              onSearchChange={setSearch}
-              emptyMessage={term ? 'No people found' : 'No one to add'}
-              hasMore={roster.hasNextPage && !waiting}
-              isLoadingMore={roster.isFetchingNextPage}
-              onLoadMore={() => void roster.fetchNextPage()}
-              isLoading={
-                waiting || (roster.isFetching && !roster.isFetchingNextPage) || shares.isLoading
-              }
-              error={roster.error?.message}
-              disabled={share.isPending}
-              className='w-full'
-            />
-          )}
-        </ChipModalField>
-        {(shares.isLoading || people.length > 0) && (
-          <ChipModalField type='custom' title='People with access'>
-            {shares.isLoading ? (
-              <p className='text-[var(--text-muted)] text-sm'>Loading…</p>
-            ) : (
-              <ul className='flex flex-col gap-2'>
-                {people.map((person) => (
-                  <SharedPersonRow
-                    key={person.userId}
-                    organizationId={organizationId}
-                    meetingId={meeting.id}
-                    person={person}
-                    emailFailed={emailFailedFor.has(person.userId)}
-                    onEmailSent={() => markSent(person.userId)}
-                  />
-                ))}
-              </ul>
-            )}
-          </ChipModalField>
+      <ShareDialogAddPeople
+        type='custom'
+        submitOnEnter={false}
+        error={tooMany && `You can add up to ${MEETING_SHARE_BATCH_MAX} people at a time.`}
+        hint='The summary may include points from your private notes.'
+      >
+        {() => (
+          <ChipCombobox
+            aria-label='Add people'
+            multiSelect
+            searchable
+            options={options}
+            multiSelectValues={selected}
+            onMultiSelectChange={(next) => {
+              setSelectedPeople((current) =>
+                next.flatMap((userId) => {
+                  const person =
+                    current.find((each) => each.userId === userId) ??
+                    candidates.find((each) => each.userId === userId)
+                  return person ? [person] : []
+                })
+              )
+              if (share.isError) share.reset()
+            }}
+            overlayContent={selectedNames || undefined}
+            overlayLabel={selectedNames || undefined}
+            placeholder='Add people in your organization'
+            searchPlaceholder='Search people...'
+            searchMode='server'
+            searchMaxLength={200}
+            onSearchChange={setSearch}
+            emptyMessage={term ? 'No people found' : 'No one to add'}
+            hasMore={roster.hasNextPage && !waiting}
+            isLoadingMore={roster.isFetchingNextPage}
+            onLoadMore={() => void roster.fetchNextPage()}
+            isLoading={
+              waiting || (roster.isFetching && !roster.isFetchingNextPage) || shares.isLoading
+            }
+            error={roster.error?.message}
+            disabled={share.isPending}
+            className='w-full'
+          />
         )}
-        <ChipModalError>{share.error?.message ?? shares.error?.message}</ChipModalError>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={close}
-        primaryAction={{
-          label: share.isPending ? 'Sharing...' : 'Share',
-          disabled: selected.length === 0 || tooMany || share.isPending,
-          onClick: add,
-        }}
-      />
-    </ChipModal>
+      </ShareDialogAddPeople>
+      <ShareDialogPeople loading={shares.isLoading}>
+        {people.map((person) => (
+          <SharedPersonRow
+            key={person.userId}
+            organizationId={organizationId}
+            meetingId={meeting.id}
+            person={person}
+            emailFailed={emailFailedFor.has(person.userId)}
+            onEmailSent={() => markSent(person.userId)}
+          />
+        ))}
+      </ShareDialogPeople>
+    </ShareDialog>
   )
 }
