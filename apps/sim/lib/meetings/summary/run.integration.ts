@@ -289,6 +289,8 @@ const draft = (overrides: Partial<SummaryAnswer> = {}): SummaryAnswer => ({
   gist: 'The team agreed the launch date.',
   topics: [{ heading: 'Launch', points: [{ text: 'It moves to Friday.', details: [] }] }],
   nextSteps: [],
+  nextStepsHeading: 'Next steps',
+  fromNotesLabel: 'from notes',
   ...overrides,
 })
 const answer = (content: unknown) => ({
@@ -511,6 +513,18 @@ describe('writing a summary', () => {
       billingEntityType: 'organization',
       billingEntityId: organizationId,
     })
+  })
+
+  it('heads the next steps in the language the summary is written in', async () => {
+    const id = await stopped()
+    answers(
+      draft({
+        nextSteps: [{ owner: 'Jonas', task: 'Den Vertrag unterschreiben', line: 2 }],
+        nextStepsHeading: 'Nächste Schritte',
+      })
+    )
+    await run(id)
+    expect((await summary(id)).body).toContain('### Nächste Schritte')
   })
 
   it('charges nothing to an organization whose plan includes meetings', async () => {
@@ -1250,12 +1264,28 @@ describe('a summary its owner asks for again', () => {
     expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page' })
 
     await retry(id, owner, true)
-    answersAfter(() => ownerEdits(id), draft({ gist: 'Written again.' }))
+    answers(draft({ gist: 'Written again.' }))
     await run(id)
     expect(await summary(id)).toMatchObject({ gist: 'Written again.', editedByOwnerAt: null })
   })
 
-  it('still asks before a retry replaces what its owner edited, after a replacing run failed', async () => {
+  it('keeps an edit its owner saved after asking for it to be written over', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await ownerEdits(id)
+    await retry(id, owner, true)
+    const editor = editorOf({ userId: owner, organizationId }, id, 'summary')
+    answersAfter(() => editor.save('Mine, later\n\nStill mine'), draft({ gist: 'Written again.' }))
+
+    await run(id)
+
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'Mine, later' })
+    expect((await summary(id)).editedByOwnerAt).toBeInstanceOf(Date)
+  })
+
+  it('keeps what its owner edited when a failed one is retried, unless they said to replace it', async () => {
     const id = await stopped()
     answers(draft())
     await run(id)
@@ -1265,8 +1295,11 @@ describe('a summary its owner asks for again', () => {
     await run(id, true)
     expect((await state(id)).status).toBe('failed')
 
-    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
-    expect((await state(id)).status).toBe('failed')
+    expect(await retry(id)).toMatchObject({ status: 'processing' })
+    await run(id)
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page' })
+
     await retry(id, owner, true)
     answers(draft({ gist: 'Written again.' }))
     await run(id)

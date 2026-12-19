@@ -597,10 +597,13 @@ describe('calls', () => {
       call(FACETIME)
       notifications[1].press("Don't ask for FaceTime")
       const muted = () => meetingsItem('Muted Apps')?.submenu as MenuItemConstructorOptions[]
-      expect(muted().map(({ label }) => label)).toEqual(['Ask in Zoom', 'Ask in FaceTime'])
+      expect(muted().map(({ label }) => label)).toEqual([
+        'Ask Again in Zoom',
+        'Ask Again in FaceTime',
+      ])
 
       muted()[0].click?.({} as never, undefined, {} as never)
-      expect(muted().map(({ label }) => label)).toEqual(['Ask in FaceTime'])
+      expect(muted().map(({ label }) => label)).toEqual(['Ask Again in FaceTime'])
       call(FACETIME)
       expect(notifications).toHaveLength(2)
       call(ZOOM)

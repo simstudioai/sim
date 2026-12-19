@@ -1,5 +1,5 @@
 import { meeting as meetings } from '@sim/db/schema'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, isNull, or } from 'drizzle-orm'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -17,8 +17,9 @@ type RetryContext = OrganizationUseCaseContext<MeetingInput & { replaceEdits: bo
 
 /**
  * Writes a meeting's summary again, for the person who recorded it: one that failed, or one that is
- * ready. A summary they edited is written over only when they say so, never quietly kept. Not while
- * the meeting is being recorded or summarized, and never one that was imported.
+ * ready. With `replaceEdits` it writes over a summary they edited; without, a failed one keeps their
+ * edits and a ready one they edited is refused, as nothing would change. Not while the meeting is
+ * being recorded or summarized, and never one that was imported.
  */
 export const retryMeetingSummary = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.retrySummary,
@@ -30,15 +31,17 @@ export const retryMeetingSummary = defineAuthorizedOrganizationUseCase({
         eq(meetings.id, meetingId),
         isNull(meetings.importSource),
         ownedMeetings(context),
-        inArray(meetings.status, ['ready', 'failed']),
-        replaceEdits ? undefined : withoutOwnerEdits()
+        or(
+          eq(meetings.status, 'failed'),
+          and(eq(meetings.status, 'ready'), replaceEdits ? undefined : withoutOwnerEdits())
+        )
       ),
       { replacesEdits: replaceEdits }
     )
     const meeting = await getMeeting(reader, meetingId)
     if (!retried) {
       if (!meeting.isOwner) throw new MeetingNotFoundError()
-      if (meeting.editedByOwnerAt && (meeting.status === 'ready' || meeting.status === 'failed'))
+      if (meeting.status === 'ready' && meeting.editedByOwnerAt)
         throw new OrchestrationError(
           'conflict',
           'You edited this summary. Try again to replace your edits.'

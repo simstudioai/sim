@@ -16,15 +16,13 @@ export interface ShellDialogConfiguration {
   primaryVariant: 'primary' | 'destructive'
   /** The button that leaves the dialog open, and what it then says. */
   staysOpen?: { button: number; pressedLabel: string }
-  /** A checkbox under the text, unchecked to begin with. */
-  checkboxLabel?: string
 }
 
 /** Narrow bridge for bundled dialogs and server settings, isolated from app and browser sessions. */
 export interface ShellWindowApi {
   resizeContent(height: number): void
   getDialogConfiguration(): Promise<ShellDialogConfiguration>
-  respond(response: number, checked: boolean): void
+  respond(response: number): void
   server: {
     getConfiguration(): Promise<DesktopServerConfiguration>
     setOrigin(origin: string): Promise<DesktopServerChangeResult>

@@ -367,7 +367,7 @@ describe('a past meeting comes over', () => {
   ])('with a summary kept whole when it has %s', async (_, summary) => {
     const { id } = await imported({ summary })
 
-    expect((await page(id)).summary).toEqual({ gist: '', body: summary })
+    expect((await page(id)).summary).toEqual({ gist: '', body: summary, edited: false })
   })
 
   it('with a first paragraph that reads as plain text in a list, and the rest as it was', async () => {

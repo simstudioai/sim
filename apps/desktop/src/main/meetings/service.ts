@@ -31,7 +31,6 @@ import {
   MeetingRequestError,
   type MeetingTarget,
 } from '@/main/meetings/client'
-import type { ConsentAnswer } from '@/main/meetings/consent'
 import type { Organization } from '@/main/meetings/organizations'
 import {
   createMeetingOutbox,
@@ -61,13 +60,10 @@ interface MeetingServiceDeps {
   /** The organizations the person belongs to; none when they cannot be read. */
   readOrganizations(): Promise<Organization[]>
   /**
-   * Reminds the person to tell the others. Names the organization the meeting will be kept in,
-   * when there is more than one it could be.
+   * Reminds the person to tell the others; whether they chose to continue. Names the organization
+   * the meeting will be kept in, when there is more than one it could be.
    */
-  askConsent(signal: AbortSignal, organization: string | null): Promise<ConsentAnswer>
-  /** Whether this person asked not to be reminded again in this organization, on this Mac. */
-  consentRemembered(userId: string, organizationId: string): boolean
-  rememberConsent(userId: string, organizationId: string): void
+  askConsent(signal: AbortSignal, organization: string | null): Promise<boolean>
   onRecording(recording: DesktopMeetingRecording | null): void
   /** Sim has all of a meeting that is over, so its summary is on the way. */
   onSettled(meeting: MeetingTarget): void
@@ -287,11 +283,11 @@ export function createMeetingService(deps: MeetingServiceDeps) {
 
   /** Runs `begin` once the person has answered the consent reminder, if there is one to answer. */
   async function withConsent(
-    owner: Account,
+    recorder: MeetingRecorder,
     organizationId: string,
     begin: () => Promise<DesktopMeetingActionResult>
   ): Promise<DesktopMeetingActionResult> {
-    if (asking || owner.recorder.isRecording()) return { ok: false, reason: 'already_recording' }
+    if (asking || recorder.isRecording()) return { ok: false, reason: 'already_recording' }
     const reminder = new AbortController()
     asking = reminder
     try {
@@ -299,15 +295,15 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       if (!held) {
         const { canRecord, consentReminder } = await readPolicy(organizationId)
         if (!canRecord) return { ok: false, reason: 'access_removed' }
-        if (consentReminder && !deps.consentRemembered(owner.userId, organizationId)) {
+        if (consentReminder) {
           const organizations = await deps.readOrganizations()
           const name =
             organizations.length > 1
               ? (organizations.find(({ id }) => id === organizationId)?.name ?? null)
               : null
-          const { continued, remember } = await deps.askConsent(reminder.signal, name)
-          if (!continued) return { ok: false, reason: 'cancelled' }
-          if (remember) deps.rememberConsent(owner.userId, organizationId)
+          if (!(await deps.askConsent(reminder.signal, name))) {
+            return { ok: false, reason: 'cancelled' }
+          }
         }
         consent = { organizationId, until: Date.now() + CONSENT_HOLDS_MS }
       }
@@ -315,7 +311,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       if (asking === reminder) asking = null
     }
     // Signed out, or someone else in, while it was being asked.
-    if (account !== owner) return { ok: false, reason: 'cancelled' }
+    if (account?.recorder !== recorder) return { ok: false, reason: 'cancelled' }
     const result = await begin()
     if (result.ok) consent = null
     return result
@@ -342,18 +338,18 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       await refreshAccount()
       if (account && !account.recorder.isSignedOut()) {
         const { recorder } = account
-        return withConsent(account, input.organizationId, () => recorder.start(input))
+        return withConsent(recorder, input.organizationId, () => recorder.start(input))
       }
       const session = await probeSession(deps.appSession(), deps.origin())
       return { ok: false, reason: session === 'invalid' ? 'signed_out' : 'offline' }
     },
     async resume(): Promise<DesktopMeetingActionResult> {
-      const owner = account
-      const recording = owner?.recorder.state()
-      if (!owner || !recording) return { ok: false, reason: 'not_resumable' }
-      if (recording.phase !== 'stopped') return owner.recorder.resume()
+      const recorder = account?.recorder
+      const recording = recorder?.state()
+      if (!recorder || !recording) return { ok: false, reason: 'not_resumable' }
+      if (recording.phase !== 'stopped') return recorder.resume()
       if (!recording.resumableUntil) return { ok: false, reason: 'not_resumable' }
-      return withConsent(owner, recording.organizationId, () => owner.recorder.resume())
+      return withConsent(recorder, recording.organizationId, () => recorder.resume())
     },
     pause: () => account?.recorder.pause(),
     stop: (notice: DesktopMeetingNotice | null = null) => account?.recorder.stop(notice),

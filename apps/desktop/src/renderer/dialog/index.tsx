@@ -1,13 +1,11 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import {
-  Checkbox,
   ChipModalBody,
   ChipModalDescription,
   ChipModalFooter,
   ChipModalHeader,
   ChipModalSurface,
   cn,
-  Label,
 } from '@sim/emcn'
 import { createRoot } from 'react-dom/client'
 import {
@@ -25,12 +23,10 @@ interface ShellDialogProps {
 }
 
 function ShellDialog({ configuration }: ShellDialogProps) {
-  const { text, buttons, defaultId, cancelId, staysOpen, checkboxLabel } = configuration
+  const { text, buttons, defaultId, cancelId, staysOpen } = configuration
   const [pressed, setPressed] = useState(false)
-  const [checked, setChecked] = useState(false)
-  const checkboxId = useId()
   const primaryId = buttons.length === 1 ? 0 : buttons.findIndex((_, index) => index !== cancelId)
-  const respond = (response: number) => shellWindow?.respond(response, checked)
+  const respond = (response: number) => shellWindow?.respond(response)
   const close = () => respond(cancelId)
 
   return (
@@ -51,16 +47,6 @@ function ShellDialog({ configuration }: ShellDialogProps) {
       </ChipModalHeader>
       <ChipModalBody>
         {text ? <ChipModalDescription id='dialog-message'>{text}</ChipModalDescription> : null}
-        {checkboxLabel && (
-          <div className='flex items-center gap-2'>
-            <Checkbox
-              id={checkboxId}
-              checked={checked}
-              onCheckedChange={(next) => setChecked(next === true)}
-            />
-            <Label htmlFor={checkboxId}>{checkboxLabel}</Label>
-          </div>
-        )}
       </ChipModalBody>
       <ChipModalFooter
         defaultAction={defaultId === primaryId ? 'primary' : 'dismiss'}

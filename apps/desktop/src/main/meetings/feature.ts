@@ -21,12 +21,12 @@ import { askConsent } from '@/main/meetings/consent'
 import { MeetingNotifier } from '@/main/meetings/notifier'
 import type { Organization } from '@/main/meetings/organizations'
 import { MeetingPill } from '@/main/meetings/pill'
+import { openCallAudioSettings, openMicrophoneSettings } from '@/main/meetings/privacy-settings'
 import { createMeetingService } from '@/main/meetings/service'
 import { SummaryWatch } from '@/main/meetings/summary-watch'
 import { MeetingWindow } from '@/main/meetings/window'
 import { pillView } from '@/main/meetings/wording'
 import { isAppOrigin } from '@/main/navigation'
-import { openCallAudioSettings, openMicrophoneSettings } from '@/main/privacy-settings'
 import type { Microphone } from '@/shared/meeting-capture'
 import type { PillCommand } from '@/shared/meeting-pill'
 
@@ -98,13 +98,6 @@ export function createMeetings(deps: MeetingsDeps) {
     readOrganizationId: deps.readOrganizationId,
     readOrganizations: deps.readOrganizations,
     askConsent,
-    consentRemembered: (userId, organizationId) =>
-      config.get('meetingConsentRemembered')?.includes(`${userId}:${organizationId}`) ?? false,
-    rememberConsent: (userId, organizationId) =>
-      config.set('meetingConsentRemembered', [
-        ...(config.get('meetingConsentRemembered') ?? []),
-        `${userId}:${organizationId}`,
-      ]),
     onRecording: showRecording,
     onSettled: (meeting) => summaries.start(meeting),
     onTranscript: (event: DesktopMeetingTranscriptEvent) => {
@@ -529,7 +522,7 @@ export function createMeetings(deps: MeetingsDeps) {
                 {
                   label: 'Muted Apps',
                   submenu: muted.map((app) => ({
-                    label: `Ask in ${app}`,
+                    label: `Ask Again in ${app}`,
                     click: () => unmuteCallPrompt(app),
                   })),
                 },

@@ -106,7 +106,9 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const contextMenu = useContextMenu()
   const [menuMeetingId, setMenuMeetingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<MeetingListItem | null>(null)
-  const [sharing, setSharing] = useState<MeetingListItem | null>(null)
+  /** The meeting last shared here, kept mounted so an email that failed is offered again. */
+  const [shared, setShared] = useState<MeetingListItem | null>(null)
+  const [sharing, setSharing] = useState(false)
 
   const pages = isRefused(meetings.error) ? undefined : meetings.data?.pages
   const meetingsById = useMemo(
@@ -221,16 +223,24 @@ export function Meetings({ organizationId }: MeetingsProps) {
           onClose={contextMenu.closeMenu}
           onOpen={() => router.push(menuPath)}
           onCopyLink={() => void copyMeetingLink(organizationId, menuMeeting.id)}
-          onShare={canManageMenuMeeting ? () => setSharing(menuMeeting) : undefined}
+          onShare={
+            canManageMenuMeeting
+              ? () => {
+                  setShared(menuMeeting)
+                  setSharing(true)
+                }
+              : undefined
+          }
           onDelete={canManageMenuMeeting ? () => setDeleting(menuMeeting) : undefined}
         />
       )}
-      {sharing && (
+      {shared && (
         <ShareMeetingModal
+          key={shared.id}
           organizationId={organizationId}
-          meeting={sharing}
-          open
-          onClose={() => setSharing(null)}
+          meeting={shared}
+          open={sharing}
+          onClose={() => setSharing(false)}
         />
       )}
       {deleting && (

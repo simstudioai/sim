@@ -1,10 +1,14 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import { createLogger } from '@sim/logger'
 import { connectSpeech } from '@sim/speech-protocol'
+import { getErrorMessage } from '@sim/utils/errors'
 import { type AudioSource, openAudioSource } from '@/renderer/recorder/audio-source'
 import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
 import { type CapturePageApi, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 import type { MeetingClock } from '@/shared/meeting-clock'
+
+const logger = createLogger('CaptureTrack')
 
 /** How long to keep trying for sound that stopped, as it does while a headset is swapped. */
 const GIVE_UP_MS = 15_000
@@ -89,9 +93,21 @@ export class CaptureTrack {
     await this.closing
     const { source } = this
     this.source = null
-    await source?.close()
+    if (source) await this.close(source)
     this.reportGap()
     return this.speech
+  }
+
+  /** Lets go of a source; one that fails to close has nothing more to hand on. */
+  private async close(source: AudioSource): Promise<void> {
+    try {
+      await source.close()
+    } catch (error) {
+      logger.warn('Could not close an audio source', {
+        track: this.track,
+        error: getErrorMessage(error),
+      })
+    }
   }
 
   /** Brings the sound in line with the facts, one run at a time. */
@@ -115,7 +131,7 @@ export class CaptureTrack {
           this.silentFromMs ??= this.clock.now()
           // A switch that does not open is tried again for a while, as lost sound is.
           this.retries ??= { since: performance.now(), count: 0 }
-          this.closing = source.close()
+          this.closing = this.close(source)
           await this.closing
           this.closing = null
           if (this.over) return

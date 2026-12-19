@@ -41,6 +41,7 @@ const CONTENT = `What to write:
 - title: what the meeting was about, as its owner would name it to find it again: 3 to 8 words, in sentence case, with the names that tell it apart from other meetings. No date, no quotes, and not "Meeting about". Keep the given title when it already says this.
 - gist: one sentence of at most 200 characters with what the meeting was about and its main outcome.
 - topics: what was discussed, in order, each with a short heading and the points that matter: decisions, reasons, numbers, disagreements and open questions. Use details under a point only when they add something. Leave out greetings, small talk and anything said only to test the call. A short meeting may have one topic.
+- nextStepsHeading and fromNotesLabel: "Next steps" and "from notes", in the language you write in.
 - nextSteps: each thing someone agreed or was asked to do, once. Do not turn ideas into next steps. owner is the person as named in the meeting; leave it empty when nobody was named. task is a short phrase starting with a verb, with its deadline if one was given. line is the number of the transcript line where it was agreed, or null when it is only in the owner's notes.
 - Write plain sentences: no Markdown, links or HTML.
 - Dates are absolute ("Thu, Dec 11"), worked out from when the meeting took place, never relative ("tomorrow").

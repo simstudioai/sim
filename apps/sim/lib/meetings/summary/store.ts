@@ -8,7 +8,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, asc, count, eq, gt, inArray, isNull, lt, max, notExists, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, isNull, lt, max, notExists, or, sql } from 'drizzle-orm'
 import { INFLIGHT_OUTBOX_STATUSES } from '@/lib/core/outbox/service'
 import { runDetached } from '@/lib/core/utils/background'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
@@ -118,6 +118,7 @@ export async function loadSummarySource(request: SummaryRequest) {
       /** Null when there are none. */
       notesVersion: meetingNote.version,
       editedByOwnerAt: meetingSummary.editedByOwnerAt,
+      summaryVersion: meetingSummary.version,
     })
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
@@ -139,7 +140,7 @@ export async function loadSummarySource(request: SummaryRequest) {
     request,
     transcript,
     lines:
-      transcript.expired || (row.editedByOwnerAt && !request.replacesEdits)
+      transcript.expired || (row.editedByOwnerAt && row.summaryVersion !== request.replacesVersion)
         ? []
         : await loadLines(row.id),
   }
@@ -161,8 +162,9 @@ async function notesVersion(tx: DbTransaction, meetingId: string): Promise<numbe
  * moved on since `source` was loaded: resumed, deleted, finished by another run, or given what the
  * summary would be missing: more lines or its end (`transcript_changed`), a calendar event linked
  * or unlinked (`event_changed`), or other notes (`notes_changed`, the first time only). A page its
- * owner has edited stays as they left it, and a transcript that has expired is summarized no more.
- * A meeting nobody has named takes the summary's title.
+ * owner has edited stays as they left it, unless they asked for it to be written over and have not
+ * edited it since. A transcript that has expired is summarized no more. A meeting nobody has named
+ * takes the summary's title.
  */
 export async function saveSummary(
   source: SummarySource,
@@ -215,11 +217,15 @@ export async function saveSummary(
               ...page,
               version: sql`${meetingSummary.version} + 1`,
               generatedAt: now,
-              ...(source.request.replacesEdits ? { editedByOwnerAt: null } : {}),
+              editedByOwnerAt: null,
             },
-            setWhere: source.request.replacesEdits
-              ? undefined
-              : isNull(meetingSummary.editedByOwnerAt),
+            // An edit is written over only when the owner asked for that, and made none since.
+            setWhere: or(
+              isNull(meetingSummary.editedByOwnerAt),
+              source.request.replacesVersion === undefined
+                ? undefined
+                : eq(meetingSummary.version, source.request.replacesVersion)
+            ),
           })
           .returning({ version: meetingSummary.version })
         if (written) liveDocEvent = await reconcileMeetingDoc(tx, source.id, 'summary')

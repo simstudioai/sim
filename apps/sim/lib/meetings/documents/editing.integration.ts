@@ -264,6 +264,8 @@ describe('editing the summary', () => {
           { owner: 'Ann', task: 'Send the draft', line: 3 },
           { owner: '', task: 'Book a room', line: null },
         ],
+        nextStepsHeading: 'Next steps',
+        fromNotesLabel: 'from notes',
       },
       {
         title: 'Weekly',

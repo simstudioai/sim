@@ -310,15 +310,6 @@ export function useKeepMeetingEdit(organizationId: string, meetingId: string) {
   }
 }
 
-/** Marks the shown summary as its owner's own the moment they write in it, before it is saved. */
-export function useMarkSummaryEdited(organizationId: string, meetingId: string) {
-  const client = useQueryClient()
-  return () =>
-    client.setQueryData<Meeting>(meetingKeys.meeting(organizationId, meetingId), (meeting) =>
-      meeting?.summary ? { ...meeting, summary: { ...meeting.summary, edited: true } } : meeting
-    )
-}
-
 /** Reads a meeting again, after something said it may have changed. */
 export function useRefreshMeeting(organizationId: string, meetingId: string) {
   const client = useQueryClient()

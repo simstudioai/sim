@@ -113,8 +113,6 @@ export interface DesktopSettings {
   meetingCallPrompt?: boolean
   /** The apps, by name, whose calls never bring that offer. */
   meetingCallPromptMuted?: string[]
-  /** Who said not to be reminded to tell the others, as `userId:organizationId`. */
-  meetingConsentRemembered?: string[]
   /** Native app access is opt-in and cleared when the signed-in account changes. */
   computerUseEnabled?: boolean
   /** Ask before operating an app for the first time; by default every unprotected app is allowed. */

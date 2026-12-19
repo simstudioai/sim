@@ -92,7 +92,7 @@ export const MEETING_FIXTURES: MeetingFixture[] = [
       { title: 'Lagerumzug' }
     ),
     expect: [/Lager/i, /4[.,]?000/, /Jonas: .*11\..*\?line=[45]\)/],
-    reject: [/\b(warehouse|contract|rent)\b/i],
+    reject: [/\b(warehouse|contract|rent)\b/i, /Next steps/],
   },
   {
     name: 'Mostly English, some German',

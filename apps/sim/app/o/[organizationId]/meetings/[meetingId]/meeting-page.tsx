@@ -143,7 +143,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
     !stopped && (localPhase === 'saving' || localPhase === 'stopped') ? 'saving' : meeting.status
   const description = describeMeeting(meeting)
   const canRegenerate =
-    meeting.status === 'ready' &&
+    (meeting.status === 'ready' || meeting.status === 'failed') &&
     meeting.summary !== null &&
     meeting.transcriptUnavailable === null &&
     meeting.importSource === null &&
@@ -190,6 +190,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                           label: 'Regenerate summary',
                           icon: RefreshCw,
                           onClick: regenerate.start,
+                          disabled: regenerate.isPending,
                         },
                       ]
                     : []),

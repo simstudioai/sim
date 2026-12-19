@@ -28,6 +28,11 @@ interface RequestOptions {
   /** See {@link SummaryRequest}. */
   isNotesRerun?: boolean
   /** See {@link SummaryRequest}. */
+  replacesVersion?: number
+}
+
+interface AgainOptions extends RequestOptions {
+  /** Writes over the summary as it stands now, its owner's edits included. */
   replacesEdits?: boolean
 }
 
@@ -39,7 +44,7 @@ interface RequestOptions {
 export async function requestSummary(
   tx: DbTransaction,
   { id: meetingId, capture, endedAt }: EndedMeeting,
-  { delayMs = 0, isNotesRerun, replacesEdits }: RequestOptions = {}
+  { delayMs = 0, isNotesRerun, replacesVersion }: RequestOptions = {}
 ): Promise<void> {
   if (!endedAt) throw new Error('Only a meeting that has ended can be summarized')
   await tx
@@ -59,7 +64,7 @@ export async function requestSummary(
     capture,
     endedAt: endedAt.toISOString(),
     ...(isNotesRerun ? { isNotesRerun } : {}),
-    ...(replacesEdits ? { replacesEdits } : {}),
+    ...(replacesVersion === undefined ? {} : { replacesVersion }),
   }
   await enqueueOutboxEvent(tx, MEETING_SUMMARY_EVENT, request, {
     id,
@@ -72,7 +77,7 @@ export async function requestSummary(
 async function summarizeAgainTx(
   tx: DbTransaction,
   where: SQL | undefined,
-  options?: RequestOptions
+  { replacesEdits, ...options }: AgainOptions = {}
 ): Promise<boolean> {
   const [requested] = await tx
     .update(meeting)
@@ -80,6 +85,14 @@ async function summarizeAgainTx(
     .where(and(where, isNull(meeting.deletedAt)))
     .returning({ id: meeting.id, capture: meeting.capture, endedAt: meeting.endedAt })
   if (!requested) return false
+  if (replacesEdits) {
+    // Read under the meeting's lock, which every edit takes, so no edit falls between.
+    const [current] = await tx
+      .select({ version: meetingSummary.version })
+      .from(meetingSummary)
+      .where(eq(meetingSummary.meetingId, requested.id))
+    options.replacesVersion = current?.version
+  }
   await requestSummary(tx, requested, options)
   return true
 }
@@ -97,7 +110,7 @@ export function withoutOwnerEdits(): SQL {
 }
 
 /** {@link summarizeAgainTx} on its own. */
-export function summarizeAgain(where: SQL | undefined, options?: RequestOptions): Promise<boolean> {
+export function summarizeAgain(where: SQL | undefined, options?: AgainOptions): Promise<boolean> {
   return db.transaction((tx) => summarizeAgainTx(tx, where, options))
 }
 
@@ -125,6 +138,6 @@ export async function summarizeNewMaterial(
   await summarizeAgain(awaitingSummary(request), {
     delayMs: SETTLE_MS,
     isNotesRerun: request.isNotesRerun || reason === 'notes_changed',
-    replacesEdits: request.replacesEdits,
+    replacesVersion: request.replacesVersion,
   })
 }

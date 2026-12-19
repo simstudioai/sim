@@ -18,7 +18,10 @@ export const summaryRequestSchema = z.object({
    * the notes do, or someone who goes on writing would have the meeting summarized without end.
    */
   isNotesRerun: z.boolean().optional(),
-  /** The owner asked for it in place of the summary they edited, which it writes over. */
-  replacesEdits: z.boolean().optional(),
+  /**
+   * The version of the summary its owner asked to have written over, edits and all. An edit saved
+   * after the request makes a newer version, which is kept.
+   */
+  replacesVersion: z.number().int().optional(),
 })
 export type SummaryRequest = z.output<typeof summaryRequestSchema>

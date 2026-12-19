@@ -9,6 +9,7 @@ interface Source {
   hear(samples: Int16Array): void
   /** Sound it has taken in and not yet handed on, which it hands on as it closes. */
   holding: Int16Array | null
+  failsToClose?: boolean
 }
 
 interface Device {
@@ -58,6 +59,7 @@ vi.mock('@/renderer/recorder/audio-source', () => ({
             close: async () => {
               // What the audio thread hands on comes in its own time.
               await sleep(20)
+              if (source.failsToClose) throw new Error('InvalidStateError')
               if (source.holding) onSound(source.holding)
               source.open = false
             },
@@ -323,6 +325,17 @@ it('switches at once to a microphone chosen while it is heard', async () => {
   await answer('grant', HEADSET)
   expect(openSources()).toHaveLength(1)
   expect(gaps()).toEqual([])
+})
+
+it('switches, and lets go, though a source fails to close', async () => {
+  await hearMe(null)
+  devices.sources[0].failsToClose = true
+  track.switchMicrophone(HEADSET.deviceId)
+  await vi.advanceTimersByTimeAsync(50)
+  expect(asked()).toEqual([HEADSET.deviceId])
+  await answer('grant', HEADSET)
+  devices.sources[1].failsToClose = true
+  await expect(release()).resolves.toBeNull()
 })
 
 it('keeps trying a switch that does not open at once, and tells of the gap it leaves', async () => {

@@ -26,7 +26,7 @@ interface SummaryOfMeetingProps {
 
 /**
  * Writes the summary again for its owner, asking first when that would replace their edits. Render
- * `modal` once wherever `start` is offered.
+ * `modal` once beside where `start` is offered.
  */
 export function useSummarizeAgain(organizationId: string, meeting: Meeting) {
   const mutation = useRetryMeetingSummary(organizationId, meeting.id)
@@ -57,15 +57,17 @@ export function useSummarizeAgain(organizationId: string, meeting: Meeting) {
   }
 }
 
+/** Tries a failed summary again. Edits the owner made stay; replacing them is Regenerate's. */
 function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
-  const { start, isPending, modal } = useSummarizeAgain(organizationId, meeting)
+  const { mutate: retry, isPending } = useRetryMeetingSummary(organizationId, meeting.id)
   return (
-    <>
-      <Chip variant='border' disabled={isPending} onClick={start}>
-        {isPending ? 'Retrying...' : 'Retry'}
-      </Chip>
-      {modal}
-    </>
+    <Chip
+      variant='border'
+      disabled={isPending}
+      onClick={() => retry(false, { onError: (error) => toast.error(error.message) })}
+    >
+      {isPending ? 'Retrying...' : 'Retry'}
+    </Chip>
   )
 }
 
