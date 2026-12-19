@@ -203,12 +203,9 @@ function paramsFromSchema(schema: z.ZodType, hidden: readonly string[] = []): To
             visibility: 'user-or-llm' as const,
             description,
             schema: property.format ? property : declared,
+            // `schema` alone shapes the model's view; the tool catalog projects only `items`.
             ...(property.type === 'array'
-              ? {
-                  items: { type: property.items?.type ?? 'string' },
-                  ...(property.minItems === undefined ? {} : { minItems: property.minItems }),
-                  ...(property.maxItems === undefined ? {} : { maxItems: property.maxItems }),
-                }
+              ? { items: { type: property.items?.type ?? 'string' } }
               : {}),
           },
         ]

@@ -110,6 +110,19 @@ describe('GET /api/chat/manage/[id]/password', () => {
     expect(encryptionMockFns.mockDecryptSecret).not.toHaveBeenCalled()
   })
 
+  it('tells an admin the chat has no password, without auditing a reveal', async () => {
+    mocks.getChatDeploymentWithWorkspace.mockResolvedValue({
+      chat: { ...passwordChat, authType: 'public', password: null },
+      workspaceId: WORKSPACE_ID,
+    })
+
+    const response = await reveal()
+
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toBe('This chat does not have a password set')
+    expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
+  })
+
   it('answers a decryption failure with 500 without echoing the cause or auditing', async () => {
     encryptionMockFns.mockDecryptSecret.mockRejectedValue(
       new Error('Invalid encrypted value format. Expected "iv:encrypted:authTag"')

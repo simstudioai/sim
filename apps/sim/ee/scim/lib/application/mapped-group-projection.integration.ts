@@ -1899,7 +1899,7 @@ describe('a bounded deferred batch', () => {
 
     expect(batch).toEqual({
       status: 'fulfilled',
-      value: { projected: 5, failed: blocked.scimUserId },
+      value: { projected: 5, failed: blocked.scimUserId, failedOnLockWait: true },
     })
     expect(batchMs).toBeLessThan(1_500)
     expect(rejectionsOf(admissions)).toEqual([])
@@ -2017,7 +2017,7 @@ describe('a bounded person’s lock waits', () => {
     })
     await holder
 
-    expect(batch).toEqual({ projected: people.length, failed: null })
+    expect(batch).toEqual({ projected: people.length, failed: null, failedOnLockWait: false })
     expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
     expect(await governedBy(policy)).toEqual(userIdsOf(people))
   }, 60_000)
@@ -2090,7 +2090,7 @@ describe('a bounded person’s lock waits', () => {
     const batchMs = Date.now() - startedAt
     await holder
 
-    expect(batch).toEqual({ projected: 0, failed: promoted.scimUserId })
+    expect(batch).toEqual({ projected: 0, failed: promoted.scimUserId, failedOnLockWait: true })
     expect(batchMs).toBeLessThan(1_000)
   }, 60_000)
 })

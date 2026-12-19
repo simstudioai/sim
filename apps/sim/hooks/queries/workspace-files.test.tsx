@@ -15,6 +15,7 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
+import { emcnMock, emcnMockFns } from '@sim/testing/mocks/emcn.mock'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -55,6 +56,7 @@ const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 const { mockUploadSession } = vi.hoisted(() => ({ mockUploadSession: vi.fn() }))
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
+vi.mock('@sim/emcn', () => emcnMock)
 vi.mock('@/lib/uploads/client/session-upload', () => ({
   uploadWorkspaceFileSession: mockUploadSession,
 }))
@@ -1016,7 +1018,6 @@ describe('useUploadWorkspaceFileBatch', () => {
         hook.result().uploadBatch({
           workspaceId: 'ws-1',
           files: ['a.txt', 'b.txt', 'c.txt'].map((name) => new File(['x'], name)),
-          skipToast: true,
           onFileSettled: (index) => {
             if (index === 1) readsBeforeLastUpload = folderSizeReads
           },
@@ -1029,6 +1030,32 @@ describe('useUploadWorkspaceFileBatch', () => {
       expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled', 'rejected'])
       expect(readsBeforeLastUpload).toBe(readsBeforeBatch)
       expect(folderSizeReads).toBe(readsBeforeBatch + 1)
+    } finally {
+      hook.unmount()
+    }
+  })
+
+  it('leaves reporting a batch to its caller, with no toast per file', async () => {
+    mockUploadSession.mockImplementation(async ({ file }: { file: File }) => {
+      if (file.name === 'b.txt') throw new Error('Upload failed')
+      return { id: `id-${file.name}`, name: file.name, key: file.name, size: 1, type: 'text/plain' }
+    })
+    const { mockToast } = emcnMockFns
+    mockToast.success.mockClear()
+    mockToast.error.mockClear()
+    const hook = mountHook(() => useUploadWorkspaceFileBatch())
+    try {
+      const results = await act(() =>
+        hook.result()({
+          workspaceId: 'ws-1',
+          files: ['a.txt', 'b.txt'].map((name) => new File(['x'], name)),
+        })
+      )
+      await flushMacrotask()
+
+      expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected'])
+      expect(mockToast.success).not.toHaveBeenCalled()
+      expect(mockToast.error).not.toHaveBeenCalled()
     } finally {
       hook.unmount()
     }

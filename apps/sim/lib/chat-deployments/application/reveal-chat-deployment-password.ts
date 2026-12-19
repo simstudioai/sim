@@ -17,8 +17,10 @@ export const revealChatDeploymentPassword = defineAuthorizedWorkspaceUseCase({
   authorizationOptions: {},
   async execute({ context }) {
     const { authType, password } = context.chatDeployment
+    // The caller already administers this chat, so saying it has no password reveals nothing;
+    // a `not_found` would be rewritten into the concealed "not found or access denied".
     if (authType !== 'password' || !password) {
-      throw new OrchestrationError('not_found', 'This chat does not have a password set')
+      throw new OrchestrationError('conflict', 'This chat does not have a password set')
     }
     const { decrypted } = await decryptSecret(password)
     return { password: decrypted }

@@ -2,6 +2,7 @@ import type { DesktopUpdateState } from '@sim/desktop-bridge'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
+vi.mock('@/main/managed-preferences', () => ({ readManagedBoolean: vi.fn(() => null) }))
 
 let updaterChannel = ''
 const autoUpdaterMock = {
@@ -38,6 +39,8 @@ function downloadToken(call: number): CancellationTokenMock {
 }
 
 import { app, dialog, shell, autoUpdater as squirrelUpdater, systemPreferences } from 'electron'
+import { channelForOrigin, DEFAULT_ORIGIN } from '@/main/config'
+import { readManagedBoolean } from '@/main/managed-preferences'
 import {
   checkForUpdatesInteractive,
   feedUrlForOrigin,
@@ -48,6 +51,7 @@ import {
   resolveUpdateChannel,
   type UpdaterHandle,
 } from '@/main/updater'
+import { CHANNEL_IDENTITIES } from '@/shared/channel-identity'
 
 describe('resolveUpdateChannel', () => {
   it('maps stable versions to latest', () => {
@@ -1157,16 +1161,35 @@ describe('initUpdater manual mode (no Developer ID signature)', () => {
     expect(shell.openExternal).not.toHaveBeenCalled()
   })
 
+  it('ignores a disableAutoUpdates the user wrote to their own defaults', async () => {
+    vi.mocked(systemPreferences.getUserDefault).mockImplementation(
+      (key: string) => key === 'disableAutoUpdates'
+    )
+    const fetchManifest = vi.fn(async () => manifest('9.9.9'))
+    try {
+      const { handle } = await createManualUpdater(fetchManifest)
+
+      handle.check()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(fetchManifest).toHaveBeenCalled()
+      expect(handle.getState()).not.toMatchObject({ disabledByPolicy: true })
+    } finally {
+      vi.mocked(systemPreferences.getUserDefault).mockImplementation(() => false)
+    }
+  })
+
   describe('when IT sets the disableAutoUpdates managed preference', () => {
     beforeEach(() => {
-      vi.mocked(systemPreferences.getUserDefault).mockImplementation(
-        (key: string) => key === 'disableAutoUpdates'
+      const bundleId = CHANNEL_IDENTITIES[channelForOrigin(DEFAULT_ORIGIN)].appId
+      vi.mocked(readManagedBoolean).mockImplementation(
+        (domain: string, key: string) => domain === bundleId && key === 'disableAutoUpdates'
       )
       vi.mocked(dialog.showMessageBox).mockClear()
     })
 
     afterEach(() => {
-      vi.mocked(systemPreferences.getUserDefault).mockImplementation(() => false)
+      vi.mocked(readManagedBoolean).mockImplementation(() => null)
       ;(app as unknown as { isPackaged: boolean }).isPackaged = false
     })
 
