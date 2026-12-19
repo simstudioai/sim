@@ -353,7 +353,7 @@ export async function executeWorkflowGroupCellJob(
       const hasQueuedMarker = nextExec?.status === 'pending' && nextExec.executionId == null
       if (!hasQueuedMarker) break
       currentPayload = {
-        ...currentPayload,
+        ...payload,
         groupId: next.id,
         workflowId: next.workflowId,
         // Re-derive so a workflow group after an enrichment group doesn't keep a stale enrichmentId.
