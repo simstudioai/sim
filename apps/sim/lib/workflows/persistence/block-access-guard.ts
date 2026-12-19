@@ -1,5 +1,6 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import {
   resolveAccessControlBlockType,
@@ -121,4 +122,19 @@ export async function assertNoWithheldBlockType(
   if (withheldBlockType) {
     throw new OrchestrationError('forbidden', withheldBlockTypeMessage(withheldBlockType))
   }
+}
+
+/**
+ * Whether the writer's group withholds `custom_tools.use`, so a graph write may not add to or
+ * change the workspace custom tool library. Saves and imports copy a graph's inline tools into
+ * the library, and an inline tool naming an existing tool's id overwrites its code.
+ *
+ * permission-group-enforced: custom_tools.use — graph writes add library tools off the funnel
+ */
+export async function isCustomToolLibraryWithheld(
+  governance: WorkflowPersistGovernance
+): Promise<boolean> {
+  const { workspaceId, subjectUserId } = governance
+  if (!workspaceId || !subjectUserId) return false
+  return isWorkspaceCapabilityWithheld(subjectUserId, workspaceId, 'custom_tools.use')
 }

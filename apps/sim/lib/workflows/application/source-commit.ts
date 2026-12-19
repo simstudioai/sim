@@ -411,7 +411,7 @@ export async function commitSourceCreate(args: {
 
   const toolWarnings = await persistCustomToolsAfterCommit(
     prepared.state,
-    workspaceId,
+    { workspaceId, subjectUserId },
     subjectUserId,
     { workflowId: scope.workflowId }
   )

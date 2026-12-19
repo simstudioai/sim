@@ -428,7 +428,7 @@ async function executeImportWorkflowIntoWorkspace(
   try {
     const { saved, errors: toolErrors } = await extractAndPersistCustomTools(
       workflowState,
-      workspaceId,
+      { workspaceId, subjectUserId: capabilityUserId },
       userId
     )
     if (saved > 0 || toolErrors.length > 0) {

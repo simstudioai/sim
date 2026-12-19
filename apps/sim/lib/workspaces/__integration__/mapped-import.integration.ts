@@ -1,7 +1,11 @@
 import { db } from '@sim/db'
 import {
   customTools,
+  member,
+  organization,
   outboxEvent,
+  permissionGroup,
+  permissionGroupWorkspace,
   permissions,
   user,
   workflow,
@@ -13,7 +17,7 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { importWorkflow } from '@/lib/workflows/application/import-export'
 import { previewWorkflowImport } from '@/lib/workflows/application/mapped-import'
@@ -26,6 +30,8 @@ const userId = generateId()
 const workspaceId = generateId()
 const sandboxId = generateId()
 const permissionId = generateId()
+const organizationId = generateId()
+const governedWorkspaceId = generateId()
 const principal = {
   kind: 'personal_api_key',
   userId,
@@ -33,7 +39,7 @@ const principal = {
   access: 'write',
 } as const
 
-function input(name: string) {
+function input(name: string, { inlineTool = true } = {}) {
   const state: WorkflowState = {
     blocks: {
       fn: {
@@ -60,17 +66,24 @@ function input(name: string) {
           tools: {
             id: 'tools',
             type: 'tool-input',
-            value: JSON.stringify([
-              {
-                type: 'custom-tool',
-                title: name,
-                code: 'return 42',
-                schema: {
-                  type: 'function',
-                  function: { name: 'answer', parameters: { type: 'object', properties: {} } },
-                },
-              },
-            ]),
+            value: JSON.stringify(
+              inlineTool
+                ? [
+                    {
+                      type: 'custom-tool',
+                      title: name,
+                      code: 'return 42',
+                      schema: {
+                        type: 'function',
+                        function: {
+                          name: 'answer',
+                          parameters: { type: 'object', properties: {} },
+                        },
+                      },
+                    },
+                  ]
+                : []
+            ),
           },
         },
       },
@@ -123,6 +136,43 @@ describe('authorized mapped imports against PostgreSQL', () => {
       entityId: workspaceId,
       permissionType: 'admin',
     })
+    await db
+      .insert(organization)
+      .values({ id: organizationId, name: 'Import fixture', slug: organizationId, createdAt: now })
+    await db
+      .insert(member)
+      .values({ id: generateId(), organizationId, userId, role: 'member', createdAt: now })
+    await insertWorkspaceFixture(db, {
+      id: governedWorkspaceId,
+      organizationId,
+      workspaceMode: 'organization',
+      name: 'Mapped import governed fixture',
+      ownerId: userId,
+      billedAccountUserId: userId,
+      allowPersonalApiKeys: true,
+    })
+    await db.insert(permissions).values({
+      id: generateId(),
+      userId,
+      entityType: 'workspace',
+      entityId: governedWorkspaceId,
+      permissionType: 'admin',
+    })
+    const groupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: groupId,
+      organizationId,
+      createdBy: userId,
+      name: 'No custom tools',
+      config: { disableCustomTools: true },
+      membershipMode: 'inherit',
+    })
+    await db.insert(permissionGroupWorkspace).values({
+      id: generateId(),
+      permissionGroupId: groupId,
+      workspaceId: governedWorkspaceId,
+      organizationId,
+    })
     await db.insert(workspaceSandbox).values({
       id: sandboxId,
       workspaceId,
@@ -133,7 +183,8 @@ describe('authorized mapped imports against PostgreSQL', () => {
     })
   })
   afterAll(async () => {
-    await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
+    await deleteWorkspaceFixture(db, inArray(workspace.id, [workspaceId, governedWorkspaceId]))
+    await db.delete(organization).where(eq(organization.id, organizationId))
     await db.delete(user).where(eq(user.id, userId))
     await db.$client.end()
   })
@@ -281,6 +332,32 @@ describe('authorized mapped imports against PostgreSQL', () => {
       })
     ).rejects.toThrow('configuration')
     expect(await countImports(name)).toHaveLength(0)
+  })
+
+  it('refuses inline custom tools when the importer’s group withholds custom tools', async () => {
+    await expect(
+      previewWorkflowImport.execute({
+        principal,
+        input: {
+          ...input(`governed-${generateId()}`),
+          workspaceId: governedWorkspaceId,
+          mappings: [],
+        },
+      })
+    ).rejects.toThrow('Calling custom tools is not available')
+  })
+
+  it('still previews a graph without inline tools for that importer', async () => {
+    await expect(
+      previewWorkflowImport.execute({
+        principal,
+        input: {
+          ...input(`governed-plain-${generateId()}`, { inlineTool: false }),
+          workspaceId: governedWorkspaceId,
+          mappings: [],
+        },
+      })
+    ).resolves.toMatchObject({ ready: false })
   })
 
   it('refuses a resource injected as a dependent value', async () => {

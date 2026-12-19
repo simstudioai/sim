@@ -10,7 +10,10 @@ import { preserveProtectedWorkflowBlocks } from '@sim/workflow-types/workflow'
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { assertNoWithheldBlockType } from '@/lib/workflows/persistence/block-access-guard'
+import {
+  assertNoWithheldBlockType,
+  type WorkflowPersistGovernance,
+} from '@/lib/workflows/persistence/block-access-guard'
 import { extractAndPersistCustomTools } from '@/lib/workflows/persistence/custom-tools-persistence'
 import {
   type PreparedWorkflowState,
@@ -238,12 +241,12 @@ export const CUSTOM_TOOLS_NOT_SAVED_WARNING =
  */
 export async function persistCustomToolsAfterCommit(
   state: unknown,
-  workspaceId: string,
+  governance: WorkflowPersistGovernance,
   userId: string,
   logContext: { requestId?: string; workflowId: string }
 ): Promise<string[]> {
   try {
-    const { saved, errors } = await extractAndPersistCustomTools(state, workspaceId, userId)
+    const { saved, errors } = await extractAndPersistCustomTools(state, governance, userId)
     if (saved > 0) logger.info(`Persisted ${saved} custom tool(s) to database`, logContext)
     if (errors.length === 0) return []
     logger.warn('Some custom tools failed to persist', { ...logContext, errors })
@@ -392,10 +395,12 @@ export async function replaceWorkflowNormalizedState(
 
   if (workspaceId) {
     warnings.push(
-      ...(await persistCustomToolsAfterCommit(workflowState, workspaceId, attributedUserId, {
-        requestId,
-        workflowId,
-      }))
+      ...(await persistCustomToolsAfterCommit(
+        workflowState,
+        { workspaceId, subjectUserId },
+        attributedUserId,
+        { requestId, workflowId }
+      ))
     )
   } else {
     logger.warn('Workflow has no workspaceId, skipping custom tools persistence', {
