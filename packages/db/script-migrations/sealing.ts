@@ -8,6 +8,12 @@ import type { Sql } from 'postgres'
 export const SEALED_READER_RELEASE_MIGRATION = '0039_encrypt_legacy_deployment_passwords'
 
 /**
+ * Recorded only by releases whose processes read sealed MCP headers and SSO OIDC configs (every
+ * published release from v0.9.84, SIM-1562).
+ */
+export const SEALED_MCP_SSO_READER_RELEASE_MIGRATION = '0041_seal_webhook_configs'
+
+/**
  * How long after an upgrade from a release that cannot read these sealed values the backfills
  * wait, so a rolling deploy has replaced every such process before values are sealed.
  */
@@ -21,12 +27,16 @@ export const MIGRATE_TIME_BUDGET_MS = 60_000
 
 /**
  * Defers within the rollout grace after an upgrade from a release that cannot read sealed values,
- * and while that release's migration has not run here at all (it deferred, so readers may lag).
+ * and while that release's migration (`readerMigration`) has not run here at all (it deferred, so
+ * readers may lag).
  */
-export async function deferDuringReaderRollout(sql: Sql): Promise<void> {
+export async function deferDuringReaderRollout(
+  sql: Sql,
+  readerMigration: string = SEALED_READER_RELEASE_MIGRATION
+): Promise<void> {
   const [marker] = await sql<{ recent: boolean }[]>`
     SELECT applied_at > now() - ${SEALED_READER_ROLLOUT_GRACE}::interval AS recent
-    FROM script_migrations WHERE name = ${SEALED_READER_RELEASE_MIGRATION}
+    FROM script_migrations WHERE name = ${readerMigration}
   `
   if (!marker || marker.recent) {
     throw new ScriptMigrationDeferred(

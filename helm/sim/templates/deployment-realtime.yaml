@@ -74,16 +74,6 @@ spec:
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: "service.name=sim-realtime,service.version={{ .Chart.AppVersion }},deployment.environment={{ $nodeEnv }}"
             {{- end }}
-            {{- /*
-              Realtime writes workflow fields, so it follows the app's workflow secret sealing
-              opt-out wherever the app sets it inline (app.env inlining, app.envDefaults,
-              extraEnvVars). A realtime-level override still wins: it is rendered after this.
-            */}}
-            {{- range (include "sim.envOverrides" (dict "root" . "component" "app") | fromYamlArray) }}
-            {{- if eq (toString .name) "ENCRYPT_WORKFLOW_SECRETS" }}
-            - {{ toYaml . | nindent 14 | trim }}
-            {{- end }}
-            {{- end }}
             {{- /* Operator overrides last, so they win over the defaults above and over envFrom. */}}
             {{- with include "sim.envOverrides" (dict "root" . "component" "realtime") | trim }}
             {{- . | nindent 12 }}

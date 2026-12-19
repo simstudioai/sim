@@ -70,7 +70,6 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
   await db.delete(webhook).where(eq(webhook.workflowId, workflowId))
   await db
     .delete(workflowDeploymentOperation)

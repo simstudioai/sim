@@ -113,7 +113,6 @@ describe('backfilling sealed JSON columns', () => {
 
   const sealBlocks = (overrides = {}) =>
     backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
       ...overrides,
@@ -164,7 +163,6 @@ describe('backfilling sealed JSON columns', () => {
     })
 
     const result = await backfillSealedJsonColumn(racing, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })
@@ -203,22 +201,6 @@ describe('backfilling sealed JSON columns', () => {
     expect(await storedBlock(ids[1])).not.toContain(OPENAI_KEY)
   })
 
-  it('unseals back to what readers see, and seals again from there', async () => {
-    const id = await insertLegacyBlock('agent', agentDraft())
-    await sealBlocks()
-
-    const unsealed = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
-      mode: 'unseal',
-      key: KEY,
-      pauseMs: 0,
-    })
-
-    expect(unsealed).toMatchObject({ updated: 1 })
-    expect(JSON.parse(await storedBlock(id))).toEqual(agentDraft())
-    expect((await sealBlocks()).updated).toBe(1)
-    expect(await readBlock(id)).toEqual(agentDraft())
-  })
-
   it('seals a deployment version state (json) by each block type', async () => {
     const id = generateId()
     const state = {
@@ -232,7 +214,6 @@ describe('backfilling sealed JSON columns', () => {
       VALUES (${id}, 'wf', 1, ${JSON.stringify(state)}::text::json)`
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.deployment_versions, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })
@@ -272,7 +253,6 @@ describe('backfilling sealed JSON columns', () => {
       )[0].text as string
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.live_paused_executions, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })
@@ -280,7 +260,6 @@ describe('backfilling sealed JSON columns', () => {
     expect(await stored(done)).toContain('done-key-456')
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.paused_executions, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })
@@ -300,7 +279,6 @@ describe('backfilling sealed JSON columns', () => {
     }
 
     const result = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.checkpoints, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
       batchSize: 2,
@@ -373,7 +351,6 @@ describe('backfilling sealed JSON columns', () => {
       VALUES (${id}, 'wf', 'h', ${JSON.stringify(state)}::text::jsonb)`
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.execution_snapshots, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })

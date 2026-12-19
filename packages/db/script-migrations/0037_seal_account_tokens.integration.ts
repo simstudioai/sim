@@ -82,7 +82,6 @@ describe('sealing stored account tokens in PostgreSQL', () => {
 
     expect(
       await sealAccountTokens(sql, {
-        mode: 'seal',
         expectedKeyId: KEY_ID,
         batchSize: 2,
         pauseMs: 0,
@@ -112,18 +111,15 @@ describe('sealing stored account tokens in PostgreSQL', () => {
 
   it('finds nothing left to do on a rerun or a dry run after a completed pass', async () => {
     await insertAccount('access', 'refresh')
-    await sealAccountTokens(sql, { mode: 'seal', expectedKeyId: KEY_ID, pauseMs: 0 })
+    await sealAccountTokens(sql, { expectedKeyId: KEY_ID, pauseMs: 0 })
     const sealed = await storedRows()
 
-    expect(
-      await sealAccountTokens(sql, { mode: 'seal', expectedKeyId: KEY_ID, pauseMs: 0 })
-    ).toMatchObject({
+    expect(await sealAccountTokens(sql, { expectedKeyId: KEY_ID, pauseMs: 0 })).toMatchObject({
       pending: 0,
       updated: 0,
     })
     expect(
       await sealAccountTokens(sql, {
-        mode: 'seal',
         expectedKeyId: KEY_ID,
         dryRun: true,
         pauseMs: 0,
@@ -140,7 +136,6 @@ describe('sealing stored account tokens in PostgreSQL', () => {
 
     expect(
       await sealAccountTokens(sql, {
-        mode: 'seal',
         expectedKeyId: KEY_ID,
         dryRun: true,
         pauseMs: 0,
@@ -155,30 +150,16 @@ describe('sealing stored account tokens in PostgreSQL', () => {
     expect(await storedRows()).toEqual(before)
   })
 
-  it('restores the exact plaintext when unsealing for a rollback', async () => {
-    await insertAccount('ya29.access:with:colons', 'refresh')
-    await insertAccount(null, 'refresh-only')
-    const plaintext = await storedRows()
-    await sealAccountTokens(sql, { mode: 'seal', expectedKeyId: KEY_ID, pauseMs: 0 })
-
-    expect(
-      await sealAccountTokens(sql, { mode: 'unseal', expectedKeyId: KEY_ID, pauseMs: 0 })
-    ).toMatchObject({
-      updated: 2,
-    })
-    expect(await storedRows()).toEqual(plaintext)
-  })
-
   it('refuses to start under a key the fleet does not use, before touching any row', async () => {
     await insertAccount('access', 'refresh')
     const before = await storedRows()
 
     for (const dryRun of [false, true]) {
       await expect(
-        sealAccountTokens(sql, { mode: 'seal', expectedKeyId: 'ffffffff', dryRun, pauseMs: 0 })
+        sealAccountTokens(sql, { expectedKeyId: 'ffffffff', dryRun, pauseMs: 0 })
       ).rejects.toThrow(KEY_ID)
     }
-    await expect(sealAccountTokens(sql, { mode: 'seal', pauseMs: 0 })).rejects.toThrow()
+    await expect(sealAccountTokens(sql, { pauseMs: 0 })).rejects.toThrow()
     expect(await storedRows()).toEqual(before)
   })
 
@@ -187,20 +168,20 @@ describe('sealing stored account tokens in PostgreSQL', () => {
     const foreignAccess = seal('foreign-access', otherKey, ACCESS_CONTEXT)
     const foreign = await insertAccount(foreignAccess, 'foreign-refresh')
     await insertAccount('own-access', 'own-refresh')
-    await sealAccountTokens(sql, { mode: 'seal', expectedKeyId: KEY_ID, pauseMs: 0 })
 
-    expect(
-      await sealAccountTokens(sql, { mode: 'unseal', expectedKeyId: KEY_ID, pauseMs: 0 })
-    ).toMatchObject({ scanned: 2, updated: 1, foreignKey: 1 })
+    expect(await sealAccountTokens(sql, { expectedKeyId: KEY_ID, pauseMs: 0 })).toMatchObject({
+      scanned: 2,
+      updated: 1,
+      foreignKey: 1,
+    })
     const rows = await storedRows()
     expect(rows.find((row) => row.id === foreign)).toMatchObject({
       access_token: foreignAccess,
       refresh_token: 'foreign-refresh',
     })
-    expect(rows.find((row) => row.id !== foreign)).toMatchObject({
-      access_token: 'own-access',
-      refresh_token: 'own-refresh',
-    })
+    const own = rows.find((row) => row.id !== foreign)
+    expect(openText(own?.access_token ?? '', ACCESS_CONTEXT)).toBe('own-access')
+    expect(own?.refresh_token).toMatch(/^enc:v1:/)
   })
 
   describe('during migrate', () => {
@@ -268,33 +249,23 @@ describe('sealing stored account tokens in PostgreSQL', () => {
       expect(await isRecorded()).toBe(true)
     })
 
-    it.each([
-      { name: 'sealing is opted out with false', env: { ENCRYPT_ACCOUNT_TOKENS: 'false' } },
-      { name: 'sealing is opted out with 0', env: { ENCRYPT_ACCOUNT_TOKENS: '0' } },
-      {
-        name: 'ENCRYPTION_KEY is not hex',
-        env: { ENCRYPTION_KEY: 'z'.repeat(64) },
-      },
-    ])(
-      'stays pending without touching a token while $name, and runs once sealing is on',
-      async ({ env }) => {
-        await insertAccount('plain-access', 'plain-refresh')
-        const before = await storedRows()
-        for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+    it('stays pending without touching a token while ENCRYPTION_KEY is not hex, and runs once it is', async () => {
+      await insertAccount('plain-access', 'plain-refresh')
+      const before = await storedRows()
+      vi.stubEnv('ENCRYPTION_KEY', 'z'.repeat(64))
 
-        await migrate()
-        await migrate()
+      await migrate()
+      await migrate()
 
-        expect(await storedRows()).toEqual(before)
-        expect(await isRecorded()).toBe(false)
+      expect(await storedRows()).toEqual(before)
+      expect(await isRecorded()).toBe(false)
 
-        vi.unstubAllEnvs()
-        await migrate()
+      vi.unstubAllEnvs()
+      await migrate()
 
-        expect((await storedRows())[0].access_token).toMatch(/^enc:v1:/)
-        expect(await isRecorded()).toBe(true)
-      }
-    )
+      expect((await storedRows())[0].access_token).toMatch(/^enc:v1:/)
+      expect(await isRecorded()).toBe(true)
+    })
 
     it('waits out the rollout after an upgrade from a release that cannot read sealed tokens', async () => {
       await insertAccount('plain-access', 'plain-refresh')

@@ -51,7 +51,6 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
   await db.delete(workflowBlocks).where(eq(workflowBlocks.workflowId, workflowId))
   await db.delete(mcpServers).where(eq(mcpServers.workspaceId, workspaceId))
 })

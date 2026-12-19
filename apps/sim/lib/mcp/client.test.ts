@@ -404,6 +404,39 @@ describe('McpClient notification handler', () => {
       'requestInit'
     )
   })
+
+  it('refuses a header that is still sealed before building any transport', () => {
+    const transportsBefore = vi.mocked(StreamableHTTPClientTransport).mock.calls.length
+    const fetchesBefore = vi.mocked(createGuardedMcpFetch).mock.calls.length
+    const sealed = `enc:v1:00000000:${'0'.repeat(24)}::${'0'.repeat(32)}`
+
+    expect(
+      () =>
+        new McpClient({
+          config: {
+            ...createConfig(),
+            authType: 'headers',
+            headers: { 'X-Trace': 'plain', Authorization: sealed },
+          },
+        })
+    ).toThrow('An MCP server header could not be decrypted')
+    expect(vi.mocked(StreamableHTTPClientTransport).mock.calls).toHaveLength(transportsBefore)
+    expect(vi.mocked(createGuardedMcpFetch).mock.calls).toHaveLength(fetchesBefore)
+  })
+
+  it('sends a header that only resembles an envelope', () => {
+    new McpClient({
+      config: {
+        ...createConfig(),
+        authType: 'headers',
+        headers: { Authorization: 'Bearer enc:v1:not-an-envelope' },
+      },
+    })
+
+    expect(vi.mocked(StreamableHTTPClientTransport).mock.calls.at(-1)?.[1]).toMatchObject({
+      requestInit: { headers: { Authorization: 'Bearer enc:v1:not-an-envelope' } },
+    })
+  })
 })
 
 describe('McpClient outbound scope', () => {

@@ -56,7 +56,7 @@ export interface StoredDigestBackfillResult {
 
 /**
  * Rewrites each stored webhook registration fingerprint into the form this process writes
- * (`storedDigest`: keyed while workflow secrets are sealed, unkeyed otherwise). A fingerprint is
+ * (`storedDigest`: keyed under a usable `ENCRYPTION_KEY`, unkeyed without one). A fingerprint is
  * rewritten only when it equals the other form of the digest recomputed from the row, so the new
  * value names exactly the registration the old one did and the next deploy reuses the row instead
  * of re-registering it; a row whose fingerprint changed meanwhile is left as it is.

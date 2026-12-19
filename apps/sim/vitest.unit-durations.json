@@ -677,7 +677,6 @@
   "apps/sim/background/resume-execution.test.ts": 0.12,
   "apps/sim/background/resume-governed-subject.test.ts": 0.07,
   "apps/sim/background/schedule-execution.test.ts": 3.96,
-  "apps/sim/background/seal-account-tokens.test.ts": 0.24,
   "apps/sim/background/webhook-execution.test.ts": 0.18,
   "apps/sim/background/workflow-column-execution.test.ts": 0.99,
   "apps/sim/background/workflow-group-governed-subject.test.ts": 0.4,
