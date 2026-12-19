@@ -419,8 +419,7 @@ export function ItemHolders({
                         ))}
                         {grant.members.length > LISTED_PEOPLE && (
                           <span className='px-2 text-small text-[var(--text-muted)]'>
-                            {formatPeople(grant.memberCount - LISTED_PEOPLE)} more named on this
-                            grant.
+                            More people are on this grant.
                           </span>
                         )}
                       </div>

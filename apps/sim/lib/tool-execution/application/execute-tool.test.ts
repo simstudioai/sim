@@ -384,6 +384,7 @@ describe('executeToolForCaller', () => {
       'no secret actor resolves no reference',
       {
         secretActorUserId: null,
+        userIsActing: false,
         secretMountPolicy: { secretScope: 'all' as const, mountedSecrets: [] },
       },
       'off',
@@ -393,6 +394,7 @@ describe('executeToolForCaller', () => {
       'a selected mount policy bounds every reference',
       {
         secretActorUserId: 'user-1',
+        userIsActing: true,
         secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['MOUNTED'] },
       },
       'explicit',

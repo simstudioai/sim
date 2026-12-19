@@ -374,6 +374,12 @@ const grantResponseSchema = z.object({
   grant: accessGrantDetailSchema.describe('The grant, with the people it names by hand.'),
 })
 
+export const addedAccessGrantMembersSchema = z
+  .array(z.string())
+  .describe(
+    'The people this call named. Anyone else sent was already on the grant and kept their end date.'
+  )
+
 export const listAccessGrantsQuerySchema = z
   .object({
     personalUserId: idSchema
@@ -474,7 +480,10 @@ export const addAccessGrantMembersContract = defineRouteContract({
   path: '/api/organizations/[id]/access-grants/[grantId]/members',
   params: grantParamsSchema,
   body: addAccessGrantMembersBodySchema,
-  response: { mode: 'json', schema: grantResponseSchema },
+  response: {
+    mode: 'json',
+    schema: grantResponseSchema.extend({ addedUserIds: addedAccessGrantMembersSchema }),
+  },
 })
 
 /** The people a grant names by hand, by email, a page at a time. */

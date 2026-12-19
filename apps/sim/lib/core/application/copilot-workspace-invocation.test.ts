@@ -62,6 +62,7 @@ describe('nested workspace operation binding', () => {
     )
     const authority = {
       secretActorUserId: 'actor',
+      userIsActing: true,
       secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['MOUNTED'] },
     }
     markCopilotWorkspaceInvocation(caller, authority)

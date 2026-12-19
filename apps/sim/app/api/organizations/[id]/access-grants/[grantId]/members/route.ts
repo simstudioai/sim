@@ -78,5 +78,8 @@ export const POST = defineInternalJsonRoute({
     members: readAccessGrantPeople(body.members),
   }),
   useCase: addAccessGrantMembers,
-  present: ({ grant }) => ({ grant: presentAccessGrantDetail(grant) }),
+  present: ({ grant, added }) => ({
+    grant: presentAccessGrantDetail(grant),
+    addedUserIds: added,
+  }),
 })

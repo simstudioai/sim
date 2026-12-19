@@ -310,6 +310,7 @@ async function recoverStreamRun(context: StreamRunContext, admission?: AbortSign
           ? {
               secretMountPolicy: secretAuthority.secretMountPolicy,
               secretActorUserId: secretAuthority.secretActorUserId,
+              userIsActing: secretAuthority.userIsActing,
             }
           : {}),
         recovery: {

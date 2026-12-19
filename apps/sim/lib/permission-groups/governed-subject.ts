@@ -1,4 +1,5 @@
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
 import type { ExecutionContext } from '@/executor/types'
 
 /**
@@ -27,13 +28,18 @@ export function governedSubjectUserId(
 /**
  * Whether `principal` is the person `subjectUserId`, so that person's access grants count. A
  * principal with no person behind it (a schedule, webhook, workspace API key, public chat or
- * organization API key) never holds grants, whoever it is billed to or runs as.
+ * organization API key) never holds grants, whoever it is billed to or runs as, and nor does a
+ * Chat invocation whose turn runs for a stand-in.
  */
 export function principalHoldsGrants(
   principal: Principal | undefined,
   subjectUserId: string
 ): boolean {
-  return Boolean(principal && resolvePrincipalSubjectUserId(principal) === subjectUserId)
+  return Boolean(
+    principal &&
+    resolvePrincipalSubjectUserId(principal) === subjectUserId &&
+    copilotInvocationSecretAuthority(principal)?.userIsActing !== false
+  )
 }
 
 /**

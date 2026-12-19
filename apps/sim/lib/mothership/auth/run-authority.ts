@@ -7,35 +7,28 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 
 /**
- * The secret authority a run's tool context grants. A context that names no secret actor acts for
- * its own user, as {@link TurnSecretAuthority} defaults it everywhere else.
+ * The authority a run's tool context grants. A context that names no secret actor acts for its own
+ * user, as {@link TurnSecretAuthority} defaults it everywhere else; one that does not say whether
+ * its user is acting counts them as acting exactly when they are its secret actor.
  */
 export function runSecretAuthority(context: {
   userId: string
   secretActorUserId?: string | null
   secretMountPolicy?: SecretMountPolicy
+  userIsActing?: boolean
 }): TurnSecretAuthority {
+  const secretActorUserId =
+    context.secretActorUserId === undefined ? context.userId : context.secretActorUserId
   return {
-    secretActorUserId:
-      context.secretActorUserId === undefined ? context.userId : context.secretActorUserId,
+    secretActorUserId,
     secretMountPolicy: normalizeSecretMountPolicy(context.secretMountPolicy),
+    userIsActing: context.userIsActing ?? secretActorUserId === context.userId,
   }
 }
 
-/**
- * Whether the run's user is the person acting, so their access grants count. A run with a stand-in
- * user (an unattributed inbox message, a workflow block started by a schedule, webhook or API key)
- * never counts them, whoever the run is billed to.
- */
-export function runHoldsGrants(context: {
-  userId: string
-  secretActorUserId?: string | null
-  userIsActing?: boolean
-}): boolean {
-  return (
-    context.userIsActing !== false &&
-    runSecretAuthority(context).secretActorUserId === context.userId
-  )
+/** Whether the run's user's access grants count: they are the person acting, not a stand-in. */
+export function runHoldsGrants(context: Parameters<typeof runSecretAuthority>[0]): boolean {
+  return runSecretAuthority(context).userIsActing
 }
 
 /**

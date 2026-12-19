@@ -511,8 +511,7 @@ export async function runCopilotLifecycle(
     execContext.messageId = payloadMsgId
     execContext.secretMountPolicy = secretAuthority.secretMountPolicy
     execContext.secretActorUserId = secretAuthority.secretActorUserId
-    if (lifecycleOptions.userIsActing !== undefined)
-      execContext.userIsActing = lifecycleOptions.userIsActing
+    execContext.userIsActing = secretAuthority.userIsActing
     execContext.benchmark = options.benchmark
     execContext.chatPolicy = chatPolicy
     if (lifecycleOptions.copilotResourceAdmission)
@@ -1357,16 +1356,20 @@ function turnSecretAuthority(
   requestMode: string | undefined,
   options: CopilotLifecycleOptions
 ): TurnSecretAuthority {
-  if (requestMode === 'assistant') return NO_SECRET_AUTHORITY
-  const secretActorUserId =
+  const declared =
     options.secretActorUserId !== undefined
       ? options.secretActorUserId
       : options.executionContext?.secretActorUserId
+  const secretActorUserId = declared === undefined ? userId : declared
+  const userIsActing =
+    options.userIsActing ?? options.executionContext?.userIsActing ?? secretActorUserId === userId
+  if (requestMode === 'assistant') return { ...NO_SECRET_AUTHORITY, userIsActing }
   return {
     secretMountPolicy: normalizeSecretMountPolicy(
       options.secretMountPolicy ?? options.executionContext?.secretMountPolicy
     ),
-    secretActorUserId: secretActorUserId === undefined ? userId : secretActorUserId,
+    secretActorUserId,
+    userIsActing,
   }
 }
 

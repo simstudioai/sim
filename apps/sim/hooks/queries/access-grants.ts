@@ -164,7 +164,10 @@ function invalidateAfterGrantChange(queryClient: QueryClient, organizationId: st
  */
 function grantWritten(queryClient: QueryClient) {
   return (data: AccessGrantResponse, { organizationId }: { organizationId: string }) => {
-    queryClient.setQueryData(accessGrantKeys.detail(organizationId, data.grant.id), data)
+    queryClient.setQueryData<AccessGrantResponse>(
+      accessGrantKeys.detail(organizationId, data.grant.id),
+      { grant: data.grant }
+    )
     invalidateAfterGrantChange(queryClient, organizationId)
   }
 }

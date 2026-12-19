@@ -273,8 +273,13 @@ type AddAccessGrantMembersResponseRef0 = {
   }>
 }
 
+type AddAccessGrantMembersResponseRef1 = {
+  grant: AddAccessGrantMembersResponseRef0
+  addedUserIds: Array<string>
+}
+
 export type AddAccessGrantMembersResponse = {
-  data: AddAccessGrantMembersResponseRef0
+  data: AddAccessGrantMembersResponseRef1
 }
 
 /** `POST /api/v2/organizations/[organizationId]/domains` */

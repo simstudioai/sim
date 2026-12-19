@@ -666,7 +666,7 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
     modelVendor,
     ctx,
     signal,
-    grants = false,
+    grants,
   } = req
   const userId = governedSubjectUserId(req.userId, ctx)
 

@@ -93,7 +93,7 @@ export const accessGrantSettingsActions = {
     'write',
     addAccessGrantMembersBodySchema.extend(grantTarget).strict(),
     async (context, input) => {
-      const { grant } = await addAccessGrantMembers.execute({
+      const { grant, added } = await addAccessGrantMembers.execute({
         principal: context.principal,
         input: {
           organizationId: settingsOrganizationId(context),
@@ -101,7 +101,7 @@ export const accessGrantSettingsActions = {
           members: readAccessGrantPeople(input.members),
         },
       })
-      return { grant: presentAccessGrantDetail(grant) }
+      return { grant: presentAccessGrantDetail(grant), addedUserIds: added }
     }
   ),
   update_grant_member: settingsOperation(

@@ -380,12 +380,19 @@ function GrantForm({
       return
     }
     try {
-      await addMembers.mutateAsync({
+      const { addedUserIds } = await addMembers.mutateAsync({
         organizationId,
         grantId: grant.id,
         members: members.map(({ userId }) => ({ userId, endsAt: addPeopleEndsAt })),
       })
       setAddingPeople(false)
+      const kept = members.length - addedUserIds.length
+      if (kept > 0)
+        toast.info(
+          kept === 1
+            ? '1 person was already on this grant and kept their end date.'
+            : `${kept} people were already on this grant and kept their end dates.`
+        )
     } catch (error) {
       logger.error('Failed to add people to access grant', error)
       setAddPeopleError(getErrorMessage(error, 'Failed to add people'))

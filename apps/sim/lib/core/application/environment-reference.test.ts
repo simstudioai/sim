@@ -12,6 +12,7 @@ const WORKSPACE_ID = 'workspace-1'
 
 const RUN_AUTHORITY: TurnSecretAuthority = {
   secretActorUserId: 'user-1',
+  userIsActing: true,
   secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
 }
 
@@ -61,12 +62,17 @@ describe('resolveCopilotSecretReference', () => {
   it.each([
     [
       'a run with no secret actor',
-      { secretActorUserId: null, secretMountPolicy: RUN_AUTHORITY.secretMountPolicy },
+      {
+        secretActorUserId: null,
+        secretMountPolicy: RUN_AUTHORITY.secretMountPolicy,
+        userIsActing: false,
+      },
     ],
     [
       'a name outside the run mount policy',
       {
         secretActorUserId: 'user-1',
+        userIsActing: true,
         secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['OTHER'] },
       },
     ],
@@ -87,6 +93,7 @@ describe('resolveCopilotSecretReference', () => {
     environment({ CHAT_PW: 'value' })
     const authority = {
       secretActorUserId: 'user-1',
+      userIsActing: true,
       secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['CHAT_PW'] },
     }
     await expect(

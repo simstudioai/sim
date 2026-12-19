@@ -5,6 +5,7 @@ import {
   accessItemHoldersQuerySchema,
   accessItemHoldersSchema,
   addAccessGrantMembersBodySchema,
+  addedAccessGrantMembersSchema,
   createAccessGrantBodySchema,
   effectiveAccessQuerySchema,
   effectiveAccessSchema,
@@ -123,7 +124,18 @@ export const v2AddAccessGrantMembersContract = defineRouteContract({
   params: v2AccessGrantParamsSchema,
   query: noInputSchema,
   body: addAccessGrantMembersBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessGrantDetailSchema) },
+  response: {
+    mode: 'json',
+    schema: v2DataResponse(
+      z
+        .object({ grant: v2AccessGrantDetailSchema, addedUserIds: addedAccessGrantMembersSchema })
+        .meta({
+          id: 'V2AccessGrantMembersAdded',
+          title: 'Access grant members added',
+          description: 'The grant, and the people the call named.',
+        })
+    ),
+  },
 })
 
 export const v2UpdateAccessGrantMemberContract = defineRouteContract({

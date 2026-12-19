@@ -16,5 +16,7 @@ export const POST = defineV2JsonRoute({
   errorPolicy: v2PermissionGroupErrorPolicy,
   mapInput: ({ params, body }) => ({ ...params, members: readAccessGrantPeople(body.members) }),
   useCase: addAccessGrantMembers,
-  present: ({ grant }) => ({ data: presentAccessGrantDetail(grant) }),
+  present: ({ grant, added }) => ({
+    data: { grant: presentAccessGrantDetail(grant), addedUserIds: added },
+  }),
 })

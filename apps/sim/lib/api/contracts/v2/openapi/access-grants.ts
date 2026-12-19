@@ -244,7 +244,10 @@ export const accessGrantOpenApiRoutes = [
       description: `Name organization members on an access grant, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_CONFLICT_ERRORS,
-      success: { description: 'The grant.', headers: RATE_LIMIT_HEADERS },
+      success: {
+        description: 'The grant, and the people the call named.',
+        headers: RATE_LIMIT_HEADERS,
+      },
     },
     {
       params: documentedSchema(
@@ -265,8 +268,8 @@ export const accessGrantOpenApiRoutes = [
         v2AddAccessGrantMembersContract.response.schema,
         'AddAccessGrantMembersResponse',
         'Add access grant members response',
-        'The grant.',
-        [{ data: GRANT_DETAIL }]
+        'The grant, and the people the call named.',
+        [{ data: { grant: GRANT_DETAIL, addedUserIds: ['user-123'] } }]
       ),
     }
   ),

@@ -19696,7 +19696,7 @@
         },
         "responses": {
           "200": {
-            "description": "The grant.",
+            "description": "The grant, and the people the call named.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -19718,41 +19718,44 @@
                     "summary": "Response example 1",
                     "value": {
                       "data": {
-                        "id": "grant-123",
-                        "organizationId": "org-123",
-                        "name": "API key creators",
-                        "reason": "Build integrations against the Sim API",
-                        "endsAt": null,
-                        "createdBy": "admin-123",
-                        "createdAt": "2026-06-01T09:00:00.000Z",
-                        "updatedAt": "2026-06-01T09:00:00.000Z",
-                        "items": [
-                          {
-                            "key": "feature:hideApiKeysTab",
-                            "includedForKey": null,
-                            "parentKeys": []
-                          },
-                          {
-                            "key": "api:search",
-                            "includedForKey": null,
-                            "parentKeys": []
-                          }
-                        ],
-                        "appliesEverywhere": true,
-                        "personalUserId": null,
-                        "workspaceIds": [],
-                        "memberCount": 1,
-                        "directoryGroup": null,
-                        "members": [
-                          {
-                            "userId": "user-123",
-                            "name": "Example Member",
-                            "email": "member@example.com",
-                            "endsAt": null,
-                            "addedBy": "admin-123",
-                            "createdAt": "2026-06-01T09:00:00.000Z"
-                          }
-                        ]
+                        "grant": {
+                          "id": "grant-123",
+                          "organizationId": "org-123",
+                          "name": "API key creators",
+                          "reason": "Build integrations against the Sim API",
+                          "endsAt": null,
+                          "createdBy": "admin-123",
+                          "createdAt": "2026-06-01T09:00:00.000Z",
+                          "updatedAt": "2026-06-01T09:00:00.000Z",
+                          "items": [
+                            {
+                              "key": "feature:hideApiKeysTab",
+                              "includedForKey": null,
+                              "parentKeys": []
+                            },
+                            {
+                              "key": "api:search",
+                              "includedForKey": null,
+                              "parentKeys": []
+                            }
+                          ],
+                          "appliesEverywhere": true,
+                          "personalUserId": null,
+                          "workspaceIds": [],
+                          "memberCount": 1,
+                          "directoryGroup": null,
+                          "members": [
+                            {
+                              "userId": "user-123",
+                              "name": "Example Member",
+                              "email": "member@example.com",
+                              "endsAt": null,
+                              "addedBy": "admin-123",
+                              "createdAt": "2026-06-01T09:00:00.000Z"
+                            }
+                          ]
+                        },
+                        "addedUserIds": ["user-123"]
                       }
                     }
                   }
@@ -40400,7 +40403,7 @@
           },
           "grant": {
             "default": null,
-            "description": "The requester’s personal grant a `grant` outcome used. Null otherwise, and in a preview.",
+            "description": "The access grant a `grant` outcome used: the requester’s personal grant, or a shared grant they were added to. Null otherwise, and in a preview.",
             "anyOf": [
               {
                 "type": "object",
@@ -40416,7 +40419,7 @@
                     "description": "Access grant name."
                   },
                   "change": {
-                    "description": "What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview.",
+                    "description": "What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview, and when approval added the requester to a shared grant.",
                     "type": "string",
                     "enum": ["created", "items_added"]
                   }
@@ -43838,56 +43841,78 @@
           }
         ]
       },
+      "V2AccessGrantMembersAdded": {
+        "type": "object",
+        "properties": {
+          "grant": {
+            "$ref": "#/components/schemas/V2AccessGrantDetail"
+          },
+          "addedUserIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The people this call named. Anyone else sent was already on the grant and kept their end date."
+          }
+        },
+        "required": ["grant", "addedUserIds"],
+        "additionalProperties": false,
+        "title": "Access grant members added",
+        "description": "The grant, and the people the call named."
+      },
       "AddAccessGrantMembersResponse": {
         "type": "object",
         "properties": {
           "data": {
             "description": "Response data.",
-            "$ref": "#/components/schemas/V2AccessGrantDetail"
+            "$ref": "#/components/schemas/V2AccessGrantMembersAdded"
           }
         },
         "required": ["data"],
         "additionalProperties": false,
         "title": "Add access grant members response",
-        "description": "The grant.",
+        "description": "The grant, and the people the call named.",
         "examples": [
           {
             "data": {
-              "id": "grant-123",
-              "organizationId": "org-123",
-              "name": "API key creators",
-              "reason": "Build integrations against the Sim API",
-              "endsAt": null,
-              "createdBy": "admin-123",
-              "createdAt": "2026-06-01T09:00:00.000Z",
-              "updatedAt": "2026-06-01T09:00:00.000Z",
-              "items": [
-                {
-                  "key": "feature:hideApiKeysTab",
-                  "includedForKey": null,
-                  "parentKeys": []
-                },
-                {
-                  "key": "api:search",
-                  "includedForKey": null,
-                  "parentKeys": []
-                }
-              ],
-              "appliesEverywhere": true,
-              "personalUserId": null,
-              "workspaceIds": [],
-              "memberCount": 1,
-              "directoryGroup": null,
-              "members": [
-                {
-                  "userId": "user-123",
-                  "name": "Example Member",
-                  "email": "member@example.com",
-                  "endsAt": null,
-                  "addedBy": "admin-123",
-                  "createdAt": "2026-06-01T09:00:00.000Z"
-                }
-              ]
+              "grant": {
+                "id": "grant-123",
+                "organizationId": "org-123",
+                "name": "API key creators",
+                "reason": "Build integrations against the Sim API",
+                "endsAt": null,
+                "createdBy": "admin-123",
+                "createdAt": "2026-06-01T09:00:00.000Z",
+                "updatedAt": "2026-06-01T09:00:00.000Z",
+                "items": [
+                  {
+                    "key": "feature:hideApiKeysTab",
+                    "includedForKey": null,
+                    "parentKeys": []
+                  },
+                  {
+                    "key": "api:search",
+                    "includedForKey": null,
+                    "parentKeys": []
+                  }
+                ],
+                "appliesEverywhere": true,
+                "personalUserId": null,
+                "workspaceIds": [],
+                "memberCount": 1,
+                "directoryGroup": null,
+                "members": [
+                  {
+                    "userId": "user-123",
+                    "name": "Example Member",
+                    "email": "member@example.com",
+                    "endsAt": null,
+                    "addedBy": "admin-123",
+                    "createdAt": "2026-06-01T09:00:00.000Z"
+                  }
+                ]
+              },
+              "addedUserIds": ["user-123"]
             }
           }
         ]

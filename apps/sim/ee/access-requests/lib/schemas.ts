@@ -257,13 +257,13 @@ export const storedAccessRequestDecisionSchema = z.object({
         .optional()
         .catch(undefined)
         .describe(
-          'What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview.'
+          'What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview, and when approval added the requester to a shared grant.'
         ),
     })
     .nullable()
     .default(null)
     .describe(
-      'The requester’s personal grant a `grant` outcome used. Null otherwise, and in a preview.'
+      'The access grant a `grant` outcome used: the requester’s personal grant, or a shared grant they were added to. Null otherwise, and in a preview.'
     ),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>

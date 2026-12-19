@@ -152,6 +152,7 @@ export async function startUnattendedTurn(
         clientToolPickupExpected: false,
         secretMountPolicy: input.secretAuthority.secretMountPolicy,
         secretActorUserId: input.secretAuthority.secretActorUserId,
+        userIsActing: input.secretAuthority.userIsActing,
         ...(input.onBillingAdmission ? { onBillingAdmission: input.onBillingAdmission } : {}),
         onComplete: buildOnComplete(completion),
         onError: buildOnError(completion),

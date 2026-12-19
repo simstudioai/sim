@@ -76,6 +76,7 @@ function copilotPrincipal() {
   )
   markCopilotWorkspaceInvocation(copilot, {
     secretActorUserId: 'user-1',
+    userIsActing: true,
     secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
   })
   return copilot

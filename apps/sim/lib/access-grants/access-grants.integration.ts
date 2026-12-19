@@ -41,7 +41,11 @@ import {
 import { MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER } from '@/lib/access-grants/constants'
 import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { requireUserCredentialCapabilities } from '@/lib/core/application/workspace-authorization'
+import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   getUserPermissionConfig,
   getUserPermissionConfigForOrganization,
@@ -58,6 +62,7 @@ import {
   resolveAccessRequest,
 } from '@/ee/access-requests/lib/application/review'
 import type { ExecutionContext } from '@/executor/types'
+import { executeTool } from '@/tools'
 
 const organizationId = generateId()
 const otherOrganizationId = generateId()
@@ -660,6 +665,64 @@ describe('access grants', () => {
     await expect(
       assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp', grants: true })
     ).resolves.toBeUndefined()
+  })
+
+  it('admits a call outside a run by the person a grant names, and refuses one for a stand-in', async () => {
+    await db
+      .update(permissionGroup)
+      .set({ config: { ...DEFAULT_CONFIG, deniedTools: ['slack_message'] } })
+      .where(eq(permissionGroup.id, defaultGroupId))
+    try {
+      await grant({ items: ['tool:slack_message'] })
+      const call = (governedSubjectHoldsGrants: boolean) =>
+        executeTool(
+          'slack_message',
+          { channel: 'C0', text: 'hi', _context: { userId: granteeId, workspaceId } },
+          {
+            operationContext: {
+              workflowId: '',
+              userId: granteeId,
+              workspaceId,
+              governedUserId: granteeId,
+              governedSubjectHoldsGrants,
+            },
+          }
+        )
+      const refusal = 'Tool "slack_message" is not allowed'
+
+      expect((await call(false)).error).toContain(refusal)
+      expect((await call(true)).error ?? '').not.toContain(refusal)
+    } finally {
+      await db
+        .update(permissionGroup)
+        .set({ config: DEFAULT_CONFIG })
+        .where(eq(permissionGroup.id, defaultGroupId))
+    }
+  })
+
+  it('never counts grants for a Chat invocation whose turn runs for a stand-in', async () => {
+    await grant({ items: ['feature:disableMcpTools'] })
+    const invocation = (userIsActing: boolean) => {
+      const principal = createCopilotChatPrincipal(
+        { userId: granteeId, workspaceId, chatId: generateId() },
+        'sim:test'
+      )
+      markCopilotWorkspaceInvocation(
+        principal,
+        runSecretAuthority({ userId: granteeId, userIsActing })
+      )
+      return principal
+    }
+    const assertMcp = (userIsActing: boolean) =>
+      assertPermissionsAllowed({
+        userId: granteeId,
+        workspaceId,
+        toolKind: 'mcp',
+        grants: principalHoldsGrants(invocation(userIsActing), granteeId),
+      })
+
+    await expect(assertMcp(true)).resolves.toBeUndefined()
+    await expect(assertMcp(false)).rejects.toThrow('MCP tools are not allowed')
   })
 
   it('approving with the policy outcome changes the group as before', async () => {
