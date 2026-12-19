@@ -7,12 +7,15 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   deleteCustomToolContract,
   listCustomToolsContract,
   upsertCustomToolsContract,
 } from '@/lib/api/contracts/tools/custom'
+import { createCapabilityGate } from '@/lib/permission-groups/capabilities'
+import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { customToolsKeys } from '@/hooks/queries/utils/custom-tool-keys'
 
 const logger = createLogger('CustomToolsQueries')
@@ -176,17 +179,26 @@ export function customToolsQueryOptions(workspaceId: string) {
     queryKey: customToolsKeys.list(workspaceId),
     queryFn: ({ signal }) => fetchCustomTools(workspaceId, signal),
     staleTime: CUSTOM_TOOL_LIST_STALE_TIME,
+    /** A 403 is the permission group withholding custom tools; asking again cannot change it. */
+    retry: (failureCount, error) =>
+      failureCount < 1 && !(isApiClientError(error) && error.status === 403),
     retryOnMount: true,
   })
 }
 
 /**
- * Hook to fetch custom tools
+ * Hook to fetch custom tools. Skips the request when the viewer's permission
+ * group withholds `custom_tools.use`, which the server would refuse; it waits
+ * for the group config to settle, and fails open if that config cannot load.
  */
 export function useCustomTools(workspaceId: string) {
+  const permission = useUserPermissionConfig(workspaceId || undefined)
+  const canUseCustomTools =
+    permission.isError ||
+    (permission.isSuccess && createCapabilityGate(permission.data.config)('custom_tools.use'))
   return useQuery({
     ...customToolsQueryOptions(workspaceId),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && canUseCustomTools,
     placeholderData: keepPreviousData,
   })
 }
