@@ -73,7 +73,7 @@ assert(Number.isInteger(idpPort) && idpPort > 0, 'SSO_OIDC_E2E_IDP_PORT must be 
 const reportPath = requiredEnvironment('SSO_OIDC_E2E_REPORT_PATH')
 
 const sql = postgres(databaseUrl.toString(), { max: 2 })
-const suffix = generateShortId().toLowerCase()
+const suffix = generateShortId(21, 'abcdefghijklmnopqrstuvwxyz0123456789')
 const fixture = {
   orgId: generateId(),
   adminId: generateId(),
@@ -111,7 +111,7 @@ async function check(name: string, run: () => Promise<string>) {
       durationMs: Math.round(performance.now() - started),
       detail: scrub(detail),
     })
-    logger.info(`PASS ${name}`)
+    logger.info('Check passed', { name })
   } catch (error) {
     checks.push({
       name,
@@ -620,7 +620,7 @@ async function run() {
 try {
   await run()
 } catch (error) {
-  logger.error(scrub(getErrorMessage(error)))
+  logger.error('SSO OIDC e2e failed', { error: scrub(getErrorMessage(error)) })
   process.exitCode = 1
 } finally {
   idpServer.close()
@@ -630,7 +630,7 @@ try {
       return 'deleted'
     })
   } catch (error) {
-    logger.error(scrub(getErrorMessage(error)))
+    logger.error('SSO OIDC e2e cleanup failed', { error: scrub(getErrorMessage(error)) })
     process.exitCode = 1
   } finally {
     await sql.end()
