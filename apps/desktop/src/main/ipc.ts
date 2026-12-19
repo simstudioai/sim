@@ -5,6 +5,7 @@ import {
   type BrowserPanelAnchor,
   type BrowserPanelBounds,
   type BrowserPanelSnapshot,
+  type BrowserPanelSnapshotEncoding,
   isBrowserDataKind,
   isBrowserTheme,
   isCurrentBrowserToolName,
@@ -406,7 +407,11 @@ export interface IpcDeps {
       scopeId: string
     ) => void
     setFocused: (sender: WebContents, focused: boolean, scopeId: string) => void
-    captureSnapshot: (sender: WebContents, scopeId: string) => Promise<BrowserPanelSnapshot | null>
+    captureSnapshot: (
+      sender: WebContents,
+      scopeId: string,
+      encoding: BrowserPanelSnapshotEncoding
+    ) => Promise<BrowserPanelSnapshot | null>
     setOccluded: (
       sender: WebContents,
       occluded: boolean,
@@ -1582,10 +1587,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requires: 'browser',
       passSender: true,
       denied: null,
-      handler: (sender, rawScope) => {
+      handler: (sender, rawScope, rawEncoding) => {
         const contents = sender as WebContents
         const scope = activeRendererScope(browserScopeBySender, contents, rawScope)
-        return scope ? deps.browserPanel.captureSnapshot(contents, scope) : null
+        const encoding = rawEncoding === 'png' ? 'png' : 'data-url'
+        return scope ? deps.browserPanel.captureSnapshot(contents, scope, encoding) : null
       },
     },
     'browser-agent:set-panel-occluded': {

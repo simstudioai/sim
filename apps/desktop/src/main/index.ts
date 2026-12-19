@@ -1353,9 +1353,11 @@ function main(): void {
           const win = windowForContents(sender)
           if (win) setBrowserAgentPanelFocused(focused, win, scopeId)
         },
-        captureSnapshot: (sender, scopeId) => {
+        captureSnapshot: (sender, scopeId, encoding) => {
           const win = windowForContents(sender)
-          return win ? captureBrowserAgentPanelSnapshot(win, scopeId) : Promise.resolve(null)
+          return win
+            ? captureBrowserAgentPanelSnapshot(win, scopeId, encoding)
+            : Promise.resolve(null)
         },
         setOccluded: (sender, occluded, scopeId, force) => {
           const win = windowForContents(sender)

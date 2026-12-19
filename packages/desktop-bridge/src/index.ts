@@ -24,6 +24,7 @@ import type {
   BrowserPanelAnchor,
   BrowserPanelBounds,
   BrowserPanelSnapshot,
+  BrowserPanelSnapshotEncoding,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -337,7 +338,10 @@ export interface SimDesktopBrowserAgentApi {
     scopeId: string
   ): void
   /** Capture the current page before opening renderer-owned UI above it. */
-  capturePanelSnapshot(scopeId: string): Promise<BrowserPanelSnapshot | null>
+  capturePanelSnapshot(
+    scopeId: string,
+    encoding?: BrowserPanelSnapshotEncoding
+  ): Promise<BrowserPanelSnapshot | null>
   /** Hide/reveal the native page after its replacement frame has painted. */
   setPanelOccluded(occluded: boolean, scopeId: string, force?: boolean): Promise<boolean>
   /** Report whether renderer-owned browser chrome owns the user's interaction context. */

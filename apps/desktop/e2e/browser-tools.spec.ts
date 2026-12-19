@@ -400,6 +400,25 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
   },
 })
 
+/** Every live page's URL; a saved or unloaded tab has none until it loads. */
+function pageUrls(tools: BrowserTools): Promise<string[]> {
+  return tools.app.evaluate(({ webContents }) =>
+    webContents.getAllWebContents().map((contents) => contents.getURL())
+  )
+}
+
+/** Selects a tab the way the user's click in the tab strip does. */
+function selectTabInPanel(tools: BrowserTools, tabId: string): Promise<void> {
+  return tools.shell.evaluate(
+    ({ tabId, scope }) =>
+      (globalThis as DesktopBridge).simDesktop.browserAgent.panelAction(
+        { action: 'switch-tab', tabId },
+        scope
+      ),
+    { tabId, scope: tools.scope }
+  )
+}
+
 async function openForm(tools: BrowserTools, origin: string) {
   const outline = await tools.open(`${origin}/form`)
   expect(outline).toContain('Name')
@@ -833,6 +852,103 @@ test.describe('browser tools', () => {
       .toMatchObject({ connected: 'granted' })
     await expect.poll(async () => (await tools.tabs()).tabs.length).toBe(2)
     expect((await tools.tabs()).activeTabId).toBe(otherTabId)
+  })
+
+  test('restores saved tabs without loading them until each is shown or targeted', async ({
+    desktop,
+    toolsSite,
+  }) => {
+    const { site, origin, authorizer } = toolsSite
+    const urls = ['saved-a', 'saved-b', 'saved-c'].map((path) => `${site}/${path}`)
+    const launch = async (userData?: string) => {
+      const launched = await desktop.launch({ origin, userData, leaveDialogsToDesktop: true })
+      const shell = await openShell(launched.app)
+      await attachBrowserPanel(shell, SCOPE)
+      return { launched, tools: browserTools({ app: launched.app, shell }, SCOPE, authorizer) }
+    }
+
+    const first = await launch()
+    await first.tools.run('browser_open_url', { url: urls[0] })
+    await first.tools.run('browser_open_tab', { url: urls[1] })
+    await first.tools.run('browser_open_tab', { url: urls[2] })
+    await desktop.close(first.launched)
+
+    const { tools } = await launch(first.launched.userData)
+    await expect
+      .poll(async () => (await tools.tabs()).tabs.map(({ url, active }) => ({ url, active })))
+      .toEqual(urls.map((url, index) => ({ url, active: index === 0 })))
+    await expect.poll(() => tools.pollPage(urls[0], 'document.readyState')).toBe('complete')
+    expect(await pageUrls(tools)).not.toContain(urls[1])
+    expect(await pageUrls(tools)).not.toContain(urls[2])
+    // A view that never navigated has no renderer process of its own.
+    const unloadedProcessIds = await tools.app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .filter((contents) => contents.getURL() === '')
+        .map((contents) => contents.getOSProcessId())
+    )
+    expect(unloadedProcessIds.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(unloadedProcessIds)).toEqual(new Set([0]))
+
+    const [, second, third] = (await tools.tabs()).tabs
+    await selectTabInPanel(tools, second.tabId)
+    await expect.poll(() => tools.pollPage(urls[1], 'document.readyState')).toBe('complete')
+    expect(await pageUrls(tools)).not.toContain(urls[2])
+
+    expect(await tools.run('browser_switch_tab', { tabId: third.tabId })).toMatchObject({
+      tabId: third.tabId,
+      url: urls[2],
+    })
+  })
+
+  test('unloads a tab left idle and brings back its history when it is shown', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { site } = toolsSite
+    const guardedUrl = `${site}/guarded`
+    const idleUrl = `${site}/idle?step=2`
+    const shownUrl = `${site}/shown`
+    await tools.run('browser_open_url', { url: guardedUrl })
+    await tools.inPage(
+      guardedUrl,
+      "addEventListener('beforeunload', (event) => event.preventDefault()); true"
+    )
+    await tools.run('browser_open_tab', { url: `${site}/idle?step=1` })
+    await tools.run('browser_navigate', { url: idleUrl })
+    await tools.run('browser_open_tab', { url: shownUrl })
+    const [, idle, shown] = (await tools.tabs()).tabs
+    await selectTabInPanel(tools, shown.tabId)
+    await expect.poll(async () => (await tools.tabs()).activeTabId).toBe(shown.tabId)
+    const historyLength = await tools.inPage<number>(idleUrl, 'history.length')
+
+    // Moving to another chat and back sweeps for idle tabs; the clock says 31 minutes passed.
+    await tools.app.evaluate(() => {
+      const realNow = Date.now.bind(Date)
+      Object.assign(globalThis, { simE2eRealNow: realNow })
+      Date.now = () => realNow() + 31 * 60_000
+    })
+    try {
+      await tools.shell.evaluate(async (scope) => {
+        const api = (globalThis as DesktopBridge).simDesktop.browserAgent
+        await api.activateScope(`${scope}-other`)
+        await api.activateScope(scope)
+      }, SCOPE)
+      await expect.poll(() => pageUrls(tools)).not.toContain(idleUrl)
+    } finally {
+      await tools.app.evaluate(() => {
+        const { simE2eRealNow } = globalThis as typeof globalThis & {
+          simE2eRealNow?: () => number
+        }
+        if (simE2eRealNow) Date.now = simE2eRealNow
+      })
+    }
+    expect(await pageUrls(tools)).toEqual(expect.arrayContaining([guardedUrl, shownUrl]))
+    expect((await tools.tabs()).tabs.map(({ url }) => url)).toEqual([guardedUrl, idleUrl, shownUrl])
+
+    await selectTabInPanel(tools, idle.tabId)
+    await expect.poll(() => tools.pollPage(idleUrl, 'history.length')).toBe(historyLength)
+    expect(historyLength).toBeGreaterThan(1)
   })
 
   test('keeps data: popups denied', async ({ tools, toolsSite }) => {

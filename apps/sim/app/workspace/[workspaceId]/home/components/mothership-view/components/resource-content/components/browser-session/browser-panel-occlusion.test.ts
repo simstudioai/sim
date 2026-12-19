@@ -7,6 +7,7 @@ import {
   type NativeSurfaceOcclusionPrepareDetail,
 } from '@sim/emcn'
 import { sleep } from '@sim/utils/helpers'
+import { omit } from '@sim/utils/object'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -312,15 +313,66 @@ describe('useBrowserPanelOcclusion modal lifecycle', () => {
     expect(hook.result().snapshot).toBeNull()
 
     bounds = new DOMRect(450, 100, 200, 60)
+    tooltip.style.left = '450px'
     await flushOcclusionLifecycle()
     expect(nativeVisible).toBe(false)
     expect(hook.result().snapshotLayer).toBe('popover')
 
     bounds = new DOMRect(100, 100, 200, 60)
+    tooltip.style.left = '100px'
     await flushOcclusionLifecycle()
     expect(nativeVisible).toBe(true)
     expect(hook.result().snapshot).toBeNull()
     hook.unmount()
+  })
+
+  it('stops sampling an overlay that holds still until the pointer moves', async () => {
+    let nativeVisible = true
+    setBrowserPanelOccluded.mockImplementation(async (hidden: boolean) => {
+      nativeVisible = !hidden
+      return true
+    })
+    const hook = renderOcclusionHook()
+    const tooltip = document.createElement('div')
+    tooltip.setAttribute('data-native-surface-overlay', '')
+    let bounds = new DOMRect(100, 100, 200, 60)
+    tooltip.getBoundingClientRect = () => bounds
+    act(() => document.body.appendChild(tooltip))
+    await flushOcclusionLifecycle()
+    await flushOcclusionLifecycle()
+    expect(nativeVisible).toBe(true)
+    expect(animationFrames.size).toBe(0)
+
+    bounds = new DOMRect(450, 100, 200, 60)
+    act(() => {
+      document.dispatchEvent(new Event('pointermove'))
+    })
+    await flushOcclusionLifecycle()
+    expect(nativeVisible).toBe(false)
+    hook.unmount()
+  })
+
+  it('shows PNG frames through an object URL it revokes once they leave the screen', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+    captureBrowserPanelSnapshot.mockResolvedValue({ ...omit(SNAPSHOT, ['dataUrl']), png })
+    const { createObjectURL, revokeObjectURL } = URL
+    URL.createObjectURL = vi.fn(() => 'blob:sim/frame')
+    URL.revokeObjectURL = vi.fn()
+    try {
+      const modal = addModalOverlay()
+      const hook = renderOcclusionHook()
+      await flushOcclusionLifecycle()
+      expect(hook.result().snapshot).toMatchObject({ src: 'blob:sim/frame', tabId: 'tab-1' })
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+
+      act(() => modal.remove())
+      await flushOcclusionLifecycle()
+      expect(hook.result().snapshot).toBeNull()
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:sim/frame')
+      hook.unmount()
+    } finally {
+      Object.assign(URL, { createObjectURL, revokeObjectURL })
+    }
   })
 
   it('retains overlapping menus through modal handoff and releases after the last overlay', async () => {

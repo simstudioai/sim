@@ -15,7 +15,6 @@ import type {
   BrowserPagePromptResponse,
   BrowserPanelAnchor,
   BrowserPanelBounds,
-  BrowserPanelSnapshot,
   BrowserSitePermissionRequest,
 } from '@sim/browser-protocol'
 import { googleSearchUrl, isBrowserTheme } from '@sim/browser-protocol'
@@ -101,6 +100,7 @@ import {
   BrowserPagePromptModal,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-page-prompt'
 import {
+  type BrowserPanelFrame,
   type BrowserPanelOverlay,
   type BrowserPanelOverlayController,
   type BrowserPanelSnapshotLayer,
@@ -325,7 +325,7 @@ export function BrowserPermissionModal({ request, open, onDecision }: BrowserPer
 
 /** Places the replacement on the native view's exact, unclipped viewport rectangle. */
 function browserPanelSnapshotStyle(
-  snapshot: BrowserPanelSnapshot,
+  snapshot: BrowserPanelFrame,
   layer: BrowserPanelSnapshotLayer = 'popover'
 ): CSSProperties | undefined {
   const bounds = snapshot.viewportBounds
@@ -342,7 +342,7 @@ function browserPanelSnapshotStyle(
 }
 
 interface BrowserPanelSnapshotImageProps {
-  snapshot: BrowserPanelSnapshot
+  snapshot: BrowserPanelFrame
   layer: BrowserPanelSnapshotLayer
   onError: () => void
 }
@@ -351,7 +351,7 @@ function BrowserPanelSnapshotImage({ snapshot, layer, onError }: BrowserPanelSna
   const style = browserPanelSnapshotStyle(snapshot, layer)
   const image = (
     <img
-      src={snapshot.dataUrl}
+      src={snapshot.src}
       alt=''
       aria-hidden
       draggable={false}
@@ -830,7 +830,8 @@ export function BrowserSession({
   // layout change (deferring to the next rAF made the native view trail a
   // live panel drag by a full frame). Viewport resize and captured scroll
   // fire pre-layout, so those defer to rAF for a clean measure. A one-second
-  // heartbeat renews the main-process visibility lease.
+  // heartbeat renews the main-process visibility lease while the window is
+  // visible; a hidden window releases it at once and reclaims it when shown.
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
@@ -876,7 +877,8 @@ export function BrowserSession({
       anchor: BrowserPanelAnchor | null,
       force: boolean
     ) => {
-      if (disposed) return
+      // An occlusion handshake can settle after the window hid; the lease stays released.
+      if (disposed || document.visibilityState === 'hidden') return
       setPanelVisible(true)
       const key = `${bounds.x}:${bounds.y}:${bounds.width}:${bounds.height}`
       if (force || key !== last) {
@@ -885,7 +887,14 @@ export function BrowserSession({
       }
     }
 
+    const releaseBounds = () => {
+      if (last === 'hidden') return
+      last = 'hidden'
+      reportBrowserPanelBounds(null, null, scopeId)
+    }
+
     const reportGeometry = (force: boolean) => {
+      if (document.visibilityState === 'hidden') return
       const rect = host.getBoundingClientRect()
       const bounds = {
         x: Math.round(rect.x),
@@ -902,10 +911,7 @@ export function BrowserSession({
         geometryOcclusionLease.assumeRevealed()
         void geometryOcclusionLease.setDesired(false)
         setPanelVisible(false)
-        if (last !== 'hidden') {
-          last = 'hidden'
-          reportBrowserPanelBounds(null, null, scopeId)
-        }
+        releaseBounds()
         return
       }
 
@@ -989,12 +995,24 @@ export function BrowserSession({
     window.addEventListener('scroll', handleGeometryChange, true)
     window.addEventListener('focus', handleWindowFocus)
 
-    const heartbeatTimer = window.setInterval(
-      () => scheduleGeometryReport(true),
-      PANEL_HEARTBEAT_INTERVAL_MS
-    )
-
-    scheduleGeometryReport(true)
+    let heartbeatTimer: number | null = null
+    const syncHeartbeat = () => {
+      if (document.visibilityState === 'hidden') {
+        if (heartbeatTimer !== null) window.clearInterval(heartbeatTimer)
+        heartbeatTimer = null
+        releaseBounds()
+        return
+      }
+      if (heartbeatTimer === null) {
+        heartbeatTimer = window.setInterval(
+          () => scheduleGeometryReport(true),
+          PANEL_HEARTBEAT_INTERVAL_MS
+        )
+      }
+      scheduleGeometryReport(true)
+    }
+    document.addEventListener('visibilitychange', syncHeartbeat)
+    syncHeartbeat()
 
     return () => {
       disposed = true
@@ -1004,7 +1022,8 @@ export function BrowserSession({
       window.removeEventListener('resize', handleGeometryChange)
       window.removeEventListener('scroll', handleGeometryChange, true)
       window.removeEventListener('focus', handleWindowFocus)
-      window.clearInterval(heartbeatTimer)
+      document.removeEventListener('visibilitychange', syncHeartbeat)
+      if (heartbeatTimer !== null) window.clearInterval(heartbeatTimer)
       if (rafId !== null) {
         cancelAnimationFrame(rafId)
       }
