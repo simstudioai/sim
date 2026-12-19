@@ -13,6 +13,7 @@ import {
   documentKindLabel,
   measureSearchStage,
   recordSearchProviderResult,
+  withSearchDiagnosticScope,
   withSearchDiagnostics,
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
@@ -205,6 +206,7 @@ describe('search pipeline diagnostics', () => {
     })
     expect(shape).toEqual({
       queryTermCount: 3,
+      nativeQueryTermCount: 2,
       sortBy: 'newest',
       dateWindowDays: 14.5,
       nativeQueries: [
@@ -232,6 +234,29 @@ describe('search pipeline diagnostics', () => {
       ],
     })
     expect(JSON.stringify(shape)).not.toContain('private')
+  })
+
+  it('counts the words of native queries sent without a plain query', () => {
+    expect(
+      describeSearchRequest({
+        query: '',
+        nativeQueries: [
+          { provider: 'gitlab', query: 'retry backoff jitter' },
+          { provider: 'slack', query: 'incident' },
+        ],
+      })
+    ).toMatchObject({ queryTermCount: 0, nativeQueryTermCount: 4 })
+  })
+
+  it('stamps the IDs of the run a search serves on its summary', async () => {
+    const run = { organizationId: 'org', workspaceId: 'ws', workflowId: 'wf', executionId: 'ex' }
+    await withSearchDiagnosticScope(run, () =>
+      withSearchDiagnostics({ surface: 'workflow' }, async () => {})
+    )
+    expect(logs.info).toHaveBeenLastCalledWith(
+      'Knowledge search completed',
+      expect.objectContaining({ ...run, surface: 'workflow', outcome: 'success' })
+    )
   })
 
   it('keeps a document kind only when it is a bounded token', () => {

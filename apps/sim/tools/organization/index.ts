@@ -34,7 +34,11 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
       description:
         'Matching documents: documentId, title, citationUrl, sourceDate, connectorType, author, and a content passage',
     },
-    retrieval: { type: 'json', description: 'Whether retrieval was complete or partial' },
+    retrieval: {
+      type: 'json',
+      description:
+        'Whether retrieval was complete or partial; with reason no_connected_sources and connectUrl when the person running the workflow has no connected source and nothing came back from Sim itself',
+    },
     live: {
       type: 'json',
       description: 'Per-account search status, continuation cursors, and provider query guidance',

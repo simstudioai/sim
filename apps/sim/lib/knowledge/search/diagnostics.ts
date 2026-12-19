@@ -70,6 +70,9 @@ export interface SearchDiagnosticMetadata {
   surface?: 'dashboard' | 'mcp' | 'copilot' | 'workflow' | 'api' | 'slack' | 'other'
   toolCallId?: string
   executionId?: string
+  organizationId?: string
+  workspaceId?: string
+  workflowId?: string
   scopeKind?: 'workspace' | 'organization'
   accessScopeKind?: 'workspace' | 'user'
   principalKind?: string
@@ -104,6 +107,8 @@ export interface SearchDiagnosticMetadata {
   passageBytes?: number
   originalPassageBytes?: number
   retrievalStatus?: 'complete' | 'partial'
+  /** Why a live search reached no account; its summary's outcome is then `nothing_searched`. */
+  retrievalReason?: 'no_connected_sources'
   timedOutLegs?: RetrievalLeg[]
   maxPassageBytes?: number
   uniqueDocumentCount?: number
@@ -119,6 +124,8 @@ export interface SearchDiagnosticMetadata {
   nativeQueryCount?: number
   /** Words in the plain query; the words themselves are never logged. */
   queryTermCount?: number
+  /** Words across the native queries' text, which `queryTermCount` does not count. */
+  nativeQueryTermCount?: number
   sortBy?: WorkspaceSearchFilters['sortBy']
   /** Days between a date filter's bounds, when it has both. */
   dateWindowDays?: number
@@ -162,8 +169,9 @@ export function describeSearchRequest(input: {
   involving?: string
 }): SearchDiagnosticMetadata {
   const { start, end } = nativeDateBounds({ filters: input.filters })
+  const termCount = (text = '') => text.split(/\s+/).filter(Boolean).length
   return {
-    queryTermCount: input.query.split(/\s+/).filter(Boolean).length,
+    queryTermCount: termCount(input.query),
     sortBy: input.filters?.sortBy,
     ...(input.involving ? { involving: input.involving === 'me' ? 'me' : 'person' } : {}),
     ...(start && end
@@ -171,6 +179,10 @@ export function describeSearchRequest(input: {
       : {}),
     ...(input.nativeQueries?.length
       ? {
+          nativeQueryTermCount: input.nativeQueries.reduce(
+            (count, query) => count + termCount(query.query),
+            0
+          ),
           nativeQueries: input.nativeQueries.map((query) => ({
             provider: query.provider,
             kind: query.kind,
@@ -223,6 +235,7 @@ interface SearchTrace {
 }
 
 const traces = new AsyncLocalStorage<SearchTrace>()
+const scopes = new AsyncLocalStorage<SearchDiagnosticMetadata>()
 const providers = new AsyncLocalStorage<ProviderTrace>()
 const currentStages = new AsyncLocalStorage<SearchStage>()
 const currentQueries = new AsyncLocalStorage<number | undefined>()
@@ -609,6 +622,17 @@ export async function measureSearchStage<T>(
   }
 }
 
+/**
+ * Metadata every search trace started inside `run` carries, such as the IDs of the workflow run a
+ * tool call serves, without starting a trace of its own.
+ */
+export function withSearchDiagnosticScope<T>(
+  metadata: SearchDiagnosticMetadata,
+  run: () => Promise<T>
+): Promise<T> {
+  return scopes.run(metadata, run)
+}
+
 /** One correlated summary per invocation, plus active stages every five seconds while stalled. */
 export async function withSearchDiagnostics<T>(
   metadata: SearchDiagnosticMetadata,
@@ -627,7 +651,7 @@ export async function withSearchDiagnostics<T>(
   const trace: SearchTrace = {
     searchId: generateId(),
     startedAt: performance.now(),
-    metadata: { ...metadata },
+    metadata: { ...scopes.getStore(), ...metadata },
     stages: {},
     active: new Map(),
   }
@@ -652,9 +676,11 @@ export async function withSearchDiagnostics<T>(
       outcome =
         result && typeof result === 'object' && 'success' in result && result.success === false
           ? 'error'
-          : trace.metadata.retrievalStatus === 'partial'
-            ? 'partial'
-            : 'success'
+          : trace.metadata.retrievalReason
+            ? 'nothing_searched'
+            : trace.metadata.retrievalStatus === 'partial'
+              ? 'partial'
+              : 'success'
       return result
     } catch (error) {
       trace.failure ??= describeFailure(error)

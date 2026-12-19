@@ -18,6 +18,7 @@ import type { InternalToolOperationHandler } from '@/lib/internal/tool-operation
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
 import { ORGANIZATION_TOOLS } from '@/lib/knowledge/application/organization-tool-registry'
+import { withSearchDiagnosticScope } from '@/lib/knowledge/search/diagnostics'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
 
 const logger = createLogger('OrganizationSearchToolExecution')
@@ -79,20 +80,29 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     const modelInput = isPlainRecord(input)
       ? ORGANIZATION_TOOL_CATALOG[name].modelInputPaths.map((path) => input[path]).filter(Boolean)
       : []
-    return await respondWithResultProvenance(
-      { principal, operation: request },
-      modelInput.length ? modelInput : undefined,
-      (registry) =>
-        call.run(
-          {
-            principal,
-            organizationId: principal.organizationId,
-            registry,
-            signal: signal ?? new AbortController().signal,
-            request: { headers: request.headers },
-            surface: 'workflow',
-          },
-          (result) => result
+    return await withSearchDiagnosticScope(
+      {
+        organizationId: principal.organizationId,
+        workspaceId: principal.resourceScope.workspaceId,
+        workflowId: principal.resourceScope.workflowId,
+        executionId: principal.resourceScope.executionId,
+      },
+      () =>
+        respondWithResultProvenance(
+          { principal, operation: request },
+          modelInput.length ? modelInput : undefined,
+          (registry) =>
+            call.run(
+              {
+                principal,
+                organizationId: principal.organizationId,
+                registry,
+                signal: signal ?? new AbortController().signal,
+                request: { headers: request.headers },
+                surface: 'workflow',
+              },
+              (result) => result
+            )
         )
     )
   } catch (error) {

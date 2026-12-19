@@ -23,6 +23,7 @@ import {
   LIVE_NO_PERSON_FILTER_MESSAGE,
   LIVE_NOT_STARTED_MESSAGE,
   LIVE_OVER_ACCOUNT_LIMIT_MESSAGE,
+  type LiveKnowledgeSearchData,
   readLiveDocument,
   searchLiveKnowledge,
 } from '@/lib/sim-search/live/application'
@@ -145,11 +146,11 @@ function projectLiveCoverage(live: NonNullable<WorkspaceKnowledgeSearchData['liv
   }
 }
 
-/** A search result's retrieval status, without the timed-out legs a live search never has. */
-function projectRetrieval({
-  timedOutLegs,
-  ...retrieval
-}: WorkspaceKnowledgeSearchData['retrieval']) {
+/**
+ * A search result's retrieval status, without the timed-out legs a live search never has, and why
+ * nothing was searched when the caller has no connected source.
+ */
+function projectRetrieval({ timedOutLegs, ...retrieval }: LiveKnowledgeSearchData['retrieval']) {
   return timedOutLegs.length ? { ...retrieval, timedOutLegs } : retrieval
 }
 
