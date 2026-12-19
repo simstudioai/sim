@@ -162,7 +162,7 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
 
 /**
  * Converts a native page selection into the browser-tab mention shown in chat. A blank selection
- * has nothing to quote and would fail the chat's contract, so it becomes nothing.
+ * has nothing to quote, so it becomes nothing.
  */
 export function browserSelectionContext({
   text,

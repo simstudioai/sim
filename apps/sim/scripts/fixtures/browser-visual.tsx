@@ -72,7 +72,7 @@ function Composer() {
   return (
     <div
       id='composer'
-      className='rounded-[16px] border border-[var(--border-1)] bg-[var(--surface-4)] px-3 py-2.5'
+      className='rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]'
     >
       <PromptEditor editor={editor} placeholder='Ask Sim' className='max-h-[200px]' />
     </div>

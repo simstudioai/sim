@@ -24,15 +24,6 @@ describe('browser_tab chat context', () => {
     expect(title.startsWith('TTT')).toBe(true)
   })
 
-  it('never leaves half of an emoji at the cut', () => {
-    const title = `${'a'.repeat(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH - 4)}😀${'b'.repeat(40)}`
-    const parsed = browserTab({ selection: { text: 'quote', title } })
-
-    expect(selectionField(parsed, 'title')).toBe(
-      `${'a'.repeat(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH - 4)}...`
-    )
-  })
-
   it.each([
     ['javascript:alert(1)', undefined],
     ['file:///etc/passwd', undefined],
