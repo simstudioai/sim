@@ -1167,7 +1167,9 @@ final class Snapshot {
         }
         return id
     }
-    /// The app's enabled menu items with this label, searched through every menu, open or closed.
+    /// The app's menu items with this label, searched through every menu, open or closed. A closed menu's
+    /// items report the enabled state of the last time it was shown (often disabled for an app in the
+    /// background), so it is not a filter here: the app checks the item again when it is pressed.
     func menuItems(labelled label: String) -> [AXUIElement] {
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.25)
@@ -1176,8 +1178,8 @@ final class Snapshot {
         while next < queue.count && next < 3000 {
             let element = queue[next]; next += 1
             AXUIElementSetMessagingTimeout(element, 0.25)
-            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXEnabledAttribute])
-            if values[kAXRoleAttribute] as? String == kAXMenuItemRole, values[kAXEnabledAttribute] as? Bool != false,
+            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute])
+            if values[kAXRoleAttribute] as? String == kAXMenuItemRole,
                let title = values[kAXTitleAttribute] as? String, !title.isEmpty,
                labelMatches(title, label) || menuShortcut(element).map({ labelMatches(title + " " + $0, label) }) == true {
                 found.append(element)
