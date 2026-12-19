@@ -25,7 +25,7 @@ const SETTLED_READ_MS = 5_000
 
 /** "N minutes" for whole minutes, "N seconds" otherwise, so the agent reads how long it was. */
 function waitDuration(seconds: number): string {
-  if (seconds % 60 !== 0) return `${seconds} second${seconds === 1 ? '' : 's'}`
+  if (seconds < 60 || seconds % 60 !== 0) return `${seconds} second${seconds === 1 ? '' : 's'}`
   const minutes = seconds / 60
   return `${minutes} minute${minutes === 1 ? '' : 's'}`
 }
@@ -128,7 +128,7 @@ export async function waitForUserAnswer({
   if (wait.abortSignal?.aborted) return null
 
   // The call's deadline can end the wait early (a takeover re-hands it late): say how long it was.
-  const waited = Math.min(seconds, Math.round((Date.now() - startedAt) / 1000))
+  const waited = Math.min(seconds, Math.max(1, Math.round((Date.now() - startedAt) / 1000)))
   const timedOut = waitForUserOutcome('timeout', waited)
   const { toolCallId, runId, userId } = wait
   const settle = (data: unknown) =>
