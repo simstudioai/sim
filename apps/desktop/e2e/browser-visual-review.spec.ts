@@ -232,11 +232,13 @@ function visualBrowser(app: ElectronApplication, shell: Page, site: string): Vis
       // The strip scrolls the selected tab into view with an animation; capture it settled.
       await expect
         .poll(() =>
-          shell.evaluate(() => {
-            const list = document.querySelector('[role="tablist"]')?.getBoundingClientRect()
-            const tab = document.querySelector('[role="tab"][aria-selected="true"]')
-            const box = tab?.getBoundingClientRect()
-            return !list || !box || (box.left >= list.left && box.right <= list.right)
+          shell.evaluate(async () => {
+            const left = () =>
+              document.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect()
+                .left
+            const before = left()
+            await new Promise((resolve) => setTimeout(resolve, 100))
+            return before === left()
           })
         )
         .toBe(true)

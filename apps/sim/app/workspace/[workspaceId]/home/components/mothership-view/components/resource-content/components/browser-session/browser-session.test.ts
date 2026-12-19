@@ -95,7 +95,12 @@ describe('browser permission prompt', () => {
 })
 
 describe('browser selection sent to chat', () => {
-  const page = { tabId: 'tab-1', url: 'https://example.com/a', title: 'Example' }
+  const page = {
+    scopeId: 'chat-1',
+    tabId: 'tab-1',
+    url: 'https://example.com/a',
+    title: 'Example',
+  }
 
   it.each(['', '   ', '\n\t'])('drops a blank selection (%j)', (text) => {
     expect(browserSelectionContext({ ...page, text })).toBeNull()

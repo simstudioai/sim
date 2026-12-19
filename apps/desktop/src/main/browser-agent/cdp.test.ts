@@ -570,7 +570,7 @@ describe('browser-agent pinch zoom reset', () => {
     })
     const onInput = vi
       .mocked(contents.on)
-      .mock.calls.find(([event]) => event === 'input-event')?.[1] as
+      .mock.calls.find(([event]) => String(event) === 'input-event')?.[1] as
       | ((event: unknown, input: { type: string }) => void)
       | undefined
     expect(onInput).toBeTypeOf('function')
