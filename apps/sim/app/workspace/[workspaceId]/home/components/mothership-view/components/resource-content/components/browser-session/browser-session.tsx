@@ -1060,9 +1060,10 @@ export function BrowserSession({
     suggestionQuery ?? '',
     suggestionOriginUrl
   )
+  const hasSuggestions = suggestions.length > 0
   useLayoutEffect(() => {
     setActiveSuggestion(initialHighlight)
-  }, [suggestionOriginUrl, suggestionQuery, initialHighlight, inlineAutocomplete])
+  }, [suggestionOriginUrl, suggestionQuery, initialHighlight, inlineAutocomplete, hasSuggestions])
 
   // The suggestion list is renderer UI that extends over the native page.
   // Keep the page's exact captured frame underneath it while it is open so

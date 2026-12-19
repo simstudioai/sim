@@ -112,6 +112,10 @@ describe('passwords the agent filled', () => {
     expect(secrets.redact(`C++\nhttps://example.com/?p=${SECRET.replace(' ', '+')}\na+b`)).toBe(
       'C++\nhttps://example.com/?p=[redacted]\na+b'
     )
+    // On the same line, only the token holding the copy is decoded.
+    expect(secrets.redact(`C++ https://example.com/?p=${SECRET.replace(' ', '+')} 50%25 a+b`)).toBe(
+      'C++ https://example.com/?p=[redacted] 50%25 a+b'
+    )
     // A copy with a literal space in it is still found once its escapes decode.
     expect(secrets.redact(`said %50@ss word's"x! today`)).not.toContain('word')
   })

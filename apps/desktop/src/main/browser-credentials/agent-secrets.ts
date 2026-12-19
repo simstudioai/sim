@@ -223,8 +223,20 @@ export class AgentSecrets {
     // with spaces in it, stays on one line.
     return this.strike(text)
       .split('\n')
-      .map((line) => (/[%+]/.test(line) ? this.strikeDecoded(line) : line))
+      .map((line) => (/[%+]/.test(line) ? this.strikeDecodedLine(line) : line))
       .join('\n')
+  }
+
+  /**
+   * Decodes only the whitespace-separated tokens that hold an encoded copy, so `+` and `%xx`
+   * elsewhere on the line survive; the whole line is decoded only when a copy spans tokens.
+   */
+  private strikeDecodedLine(line: string): string {
+    const struck = line
+      .split(/(\s+)/)
+      .map((token) => (/[%+]/.test(token) ? this.strikeDecoded(token) : token))
+      .join('')
+    return this.contains(struck) ? this.strikeDecoded(struck) : struck
   }
 
   /**
