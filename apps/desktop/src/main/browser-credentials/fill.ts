@@ -911,6 +911,8 @@ export class FillCoordinator {
       vault.listForOrigin(state.origin),
       vault.agentGrantsFor(state.origin),
     ])
+    // Stopped or signed out during the reads: nothing below may be decided or remembered for it.
+    if (signal?.aborted || session !== this.session) return { status: 'stale' }
     const candidates = saved.filter(
       (credential) => !hint || credential.username.toLowerCase() === hint
     )
@@ -946,7 +948,7 @@ export class FillCoordinator {
         signal
       )
       // Unanswered, a named login also counts as refused, or a slow answer would show it is saved.
-      if (answer === 'deny' || (!answer && hint && !signal?.aborted)) {
+      if (answer === 'deny' || (!answer && hint && !signal?.aborted && session === this.session)) {
         this.agentDeclines.set(declineKey, true)
         return { status: 'not_allowed', reason: 'declined' }
       }

@@ -8,17 +8,10 @@ import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
-/** The chat whose permission group applies: exactly one of a workspace or an organization. */
-type DesktopChatOwner = { workspaceId: string } | { organizationId: string }
-
-/** The owner whose permission group governs a chat: its organization first, else its workspace. */
-export function desktopChatOwner(chat: {
+/** A chat's scope; its organization's permission group governs it first, else its workspace's. */
+interface DesktopChat {
   organizationId?: string | null
   workspaceId?: string | null
-}): DesktopChatOwner | null {
-  if (chat.organizationId) return { organizationId: chat.organizationId }
-  if (chat.workspaceId) return { workspaceId: chat.workspaceId }
-  return null
 }
 
 /** Which desktop tools the chat owner's permission group leaves available. */
@@ -92,29 +85,34 @@ export const organizationDesktopAvailability = defineAuthorizedOrganizationUseCa
  * What the chat owner's access allows on the desktop: an organization chat follows their
  * account-level access, a workspace chat the group governing that workspace plus their grants
  * there. Only the agent tools are governed here; saving a login and the user's own account list
- * stay on the device, where an organization needs device management to turn them off.
+ * stay on the device, where an organization needs device management to turn them off. A chat
+ * with neither an organization nor a workspace is allowed nothing.
  */
-export function desktopAvailabilityFor(
+export async function desktopAvailabilityFor(
   principal: Principal,
-  owner: DesktopChatOwner
+  chat: DesktopChat
 ): Promise<DesktopChatAvailability> {
-  return 'organizationId' in owner
-    ? organizationDesktopAvailability.execute({ principal, input: owner })
-    : workspaceDesktopAvailability.execute({ principal, input: owner })
+  if (chat.organizationId)
+    return organizationDesktopAvailability.execute({
+      principal,
+      input: { organizationId: chat.organizationId },
+    })
+  if (chat.workspaceId)
+    return workspaceDesktopAvailability.execute({
+      principal,
+      input: { workspaceId: chat.workspaceId },
+    })
+  return { computerUse: false, savedLoginSignIn: false }
 }
 
 /**
  * Whether a call to the agent's saved-login tool in this chat may run: the
  * same decision that offers the tool, made again when the desktop claims the
- * call, so a call offered before an administrator withheld it never runs. A
- * chat with neither an organization nor a workspace is refused.
+ * call, so a call offered before an administrator withheld it never runs.
  */
 export async function isSavedLoginSignInAllowedForChat(
   principal: Principal | undefined,
-  chat: { organizationId?: string | null; workspaceId?: string | null }
+  chat: DesktopChat
 ): Promise<boolean> {
-  const owner = desktopChatOwner(chat)
-  return Boolean(
-    principal && owner && (await desktopAvailabilityFor(principal, owner)).savedLoginSignIn
-  )
+  return Boolean(principal && (await desktopAvailabilityFor(principal, chat)).savedLoginSignIn)
 }

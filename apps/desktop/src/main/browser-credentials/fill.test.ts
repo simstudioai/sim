@@ -854,6 +854,32 @@ describe('agent sign-in with a saved login', () => {
     expect(pickerOptions).not.toHaveBeenCalled()
   })
 
+  it('remembers nothing for a named call stopped while the saved logins were read', async () => {
+    const stop = new AbortController()
+    const context = setup(
+      fakeContents(),
+      fakeVault({
+        listForOrigin: vi.fn(async () => {
+          stop.abort()
+          return [credential('c1', 'ada')]
+        }),
+      }),
+      undefined,
+      panelHost
+    )
+    const contents = preloadAnswers(context)
+    await expect(
+      context.coordinator.signInForAgent(contents, SCOPE, {
+        usernameHint: 'grace',
+        signal: stop.signal,
+      })
+    ).resolves.toEqual({ status: 'stale' })
+    // No refusal was held, so the next call still asks the user.
+    const signIn = context.coordinator.signInForAgent(contents, SCOPE)
+    ;(await untilPrompt()).close()
+    await expect(signIn).resolves.toEqual({ status: 'not_allowed', reason: 'no-answer' })
+  })
+
   it('uses only this exact site and the named account', async () => {
     const context = setup(fakeContents(), fakeVault(), undefined, panelHost)
     const contents = preloadAnswers(context)

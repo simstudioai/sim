@@ -13,7 +13,7 @@ import { yieldWhenSliceExpires } from '@/lib/core/utils/event-loop'
 import { OrganizationAccountsSetupRequiredError } from '@/lib/credential-groups/organization-setup'
 import { findCredentialGroupProviderFromProviderId } from '@/lib/credential-groups/providers'
 import { getOrganizationAccountsGroup } from '@/lib/credential-groups/service'
-import { desktopAvailabilityFor, desktopChatOwner } from '@/lib/desktop/application/availability'
+import { desktopAvailabilityFor } from '@/lib/desktop/application/availability'
 import { isOAuthServiceDeploymentAvailable } from '@/lib/integrations/availability.server'
 import { getExposedIntegrationTools } from '@/lib/integrations/tool-catalog'
 import {
@@ -389,13 +389,12 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     params
   const effectiveMode = mode === 'agent' ? 'build' : mode
   const isAssistant = effectiveMode === 'assistant'
-  const desktopOwner = desktopChatOwner(params)
   const wantsComputerUse = !isAssistant && params.computerUse === true
   // The agent's saved-login tool is offered only where the chat's permission group allows it.
   const wantsSavedLogins = params.browser === true && params.browserSavedLogins === true
   const desktopAvailability =
-    (wantsComputerUse || wantsSavedLogins) && params.principal !== undefined && desktopOwner
-      ? await desktopAvailabilityFor(params.principal, desktopOwner)
+    (wantsComputerUse || wantsSavedLogins) && params.principal !== undefined
+      ? await desktopAvailabilityFor(params.principal, params)
       : null
   const computerUse = wantsComputerUse && desktopAvailability?.computerUse === true
   const browserSavedLogins = wantsSavedLogins && desktopAvailability?.savedLoginSignIn === true
