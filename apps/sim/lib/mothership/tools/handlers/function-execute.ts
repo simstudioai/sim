@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { omit, toRecord } from '@sim/utils/object'
+import { getValidationErrorMessage } from '@/lib/api/server/validation'
 import { hasWorkspaceSandboxAccess } from '@/lib/billing/core/subscription'
 import { ContentRefusedError, observeContentDelivery } from '@/lib/core/application'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
@@ -583,10 +584,17 @@ export async function executeFunctionExecute(
     }
     enrichedParams.sandboxId = params.sandboxId.trim()
   }
-  const requestedNames = applySecretMountPolicy(
-    WorkbenchSecretNames.parse(params.secrets === undefined ? [] : params.secrets),
-    context.secretMountPolicy
+  const secretNames = WorkbenchSecretNames.safeParse(
+    params.secrets === undefined ? [] : params.secrets
   )
+  if (!secretNames.success) {
+    const field = ['secrets', ...(secretNames.error.issues[0]?.path ?? [])].join('.')
+    throw new OrchestrationError(
+      'validation',
+      `${field}: ${getValidationErrorMessage(secretNames.error)}`
+    )
+  }
+  const requestedNames = applySecretMountPolicy(secretNames.data, context.secretMountPolicy)
   const completePendingActivation =
     requestedNames.length > 0
       ? context.resolvedSecretTraceRegistry?.beginPendingActivation()

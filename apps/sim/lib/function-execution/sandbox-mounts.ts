@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { recordStorageKeyUse } from '@/lib/content-use/record'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { reportDurableSecretProvenanceUnrecorded } from '@/lib/execution/durable-secret-provenance-telemetry'
 import { resolveStoredFileProvenanceSource } from '@/lib/execution/payloads/file-secret-provenance'
 import {
@@ -123,12 +124,14 @@ export async function pushSandboxFileMount(
         : MOUNT_URL_MAX_BYTES
 
     if (grantedBytes > MOUNT_URL_MAX_BYTES) {
-      throw new Error(
+      throw new OrchestrationError(
+        'payload_too_large',
         `Input file "${source.mountPath}" is ${Math.round(grantedBytes / 1024 / 1024)}MB, over the ${MOUNT_URL_MAX_BYTES / 1024 / 1024}MB per-file mount limit.`
       )
     }
     if (budget.url + grantedBytes > MAX_TOTAL_URL_BYTES) {
-      throw new Error(
+      throw new OrchestrationError(
+        'payload_too_large',
         `Mounting "${source.mountPath}" would exceed the ${MAX_TOTAL_URL_BYTES / 1024 / 1024 / 1024}GB total mount limit. Mount fewer or smaller files.`
       )
     }
@@ -158,12 +161,14 @@ export async function pushSandboxFileMount(
 
   if (!source.rendersFromSource) {
     if (source.declaredSize > MAX_INLINE_MOUNT_FILE_BYTES) {
-      throw new Error(
+      throw new OrchestrationError(
+        'payload_too_large',
         `Input file "${source.mountPath}" is ${Math.round(source.declaredSize / 1024 / 1024)}MB, over the ${MAX_INLINE_MOUNT_FILE_BYTES / 1024 / 1024}MB per-file mount limit.`
       )
     }
     if (source.declaredSize > remainingBudget) {
-      throw new Error(
+      throw new OrchestrationError(
+        'payload_too_large',
         `Mounting "${source.mountPath}" would exceed the ${MAX_INLINE_MOUNT_TOTAL_BYTES / 1024 / 1024}MB total mount limit. Mount fewer or smaller files.`
       )
     }

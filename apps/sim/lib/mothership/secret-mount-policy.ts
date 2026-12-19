@@ -1,3 +1,5 @@
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+
 type SecretMountScope = 'all' | 'selected'
 
 export interface SecretMountPolicy {
@@ -80,7 +82,10 @@ export function applySecretMountPolicy(
   const allowed = new Set(policy.mountedSecrets)
   const denied = requested.filter((name) => !allowed.has(name))
   if (denied.length > 0) {
-    throw new Error(`Secret access is not allowed for: ${denied.join(', ')}`)
+    throw new OrchestrationError(
+      'forbidden',
+      `Secret access is not allowed for: ${denied.join(', ')}`
+    )
   }
 
   return requested
