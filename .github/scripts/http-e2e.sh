@@ -3,7 +3,7 @@
 # CI groups, which reuse the production build from `e2e-build`.
 # The job extracts it into apps/sim/.next before running these suites.
 #
-# Usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|mobile|public-routes>   (run from apps/sim)
+# Usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|sso-oidc|mobile|public-routes>   (run from apps/sim)
 #
 # The job provides DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY and a Redis on 127.0.0.1:6379
 # (Redis is required, so every app and realtime server gets REDIS_URL); each group sets the rest of
@@ -21,7 +21,7 @@
 # telemetry flush runs detached and still writes .next/dev).
 set -euo pipefail
 
-group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|mobile|public-routes>}
+group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|sso-oidc|mobile|public-routes>}
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
@@ -410,6 +410,25 @@ JS
     SIGN_IN_LOCKOUT_E2E_DATABASE_URL="$DATABASE_URL" \
     SIGN_IN_LOCKOUT_E2E_REPORT_PATH="$report_dir/sign-in-lockout-ui-report.json" \
       bun run test:sign-in-lockout:e2e
+    ;;
+
+  # The production build, self-hosted so the loopback IdP is a reachable configured endpoint.
+  # TRUSTED_ORIGINS is Better Auth's allowance for an internal IdP's token, userinfo and JWKS URLs.
+  sso-oidc)
+    app_server=start
+    sso_idp_port=3033
+    export NEXT_PUBLIC_FORCE_HOSTED=false
+    export SSO_ENABLED=true
+    export ORGANIZATIONS_ENABLED=true
+    export TRUSTED_ORIGINS="http://127.0.0.1:$sso_idp_port"
+    export INTERNAL_API_SECRET=sso-oidc-http-ci-local-secret-at-least-32-characters
+    start_app sso-oidc 3032 'SSO OIDC' record-http-status
+    SSO_OIDC_E2E_BASE_URL="$local_app_url" \
+    SSO_OIDC_E2E_DATABASE_URL="$DATABASE_URL" \
+    SSO_OIDC_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+    SSO_OIDC_E2E_IDP_PORT="$sso_idp_port" \
+    SSO_OIDC_E2E_REPORT_PATH="$report_dir/sso-oidc-e2e-report.json" \
+      bun run test:sso-oidc:e2e
     ;;
 
   # MOBILE_E2E_BROWSER (chromium or webkit) narrows the job to one browser; unset runs both.
