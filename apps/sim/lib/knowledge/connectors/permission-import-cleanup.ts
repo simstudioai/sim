@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import {
+  knowledgeConnector,
+  knowledgeConnectorPermissionImport as imports,
   knowledgeConnectorPermissionImportGrant as grants,
   knowledgeConnectorPermissionImportIdentity as identities,
-  knowledgeConnectorPermissionImport as imports,
-  knowledgeConnector,
   knowledgeConnectorPermissionImportReaders as readers,
   knowledgeConnectorPermissionSnapshot as snapshots,
 } from '@sim/db/schema'

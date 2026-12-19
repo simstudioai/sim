@@ -9,6 +9,7 @@ import {
 import { and, eq, type SQL } from 'drizzle-orm'
 import { type WorkflowLogDetail, workflowLogDetailSchema } from '@/lib/api/contracts/logs'
 import { buildCostLedger } from '@/lib/logs/cost-ledger'
+import { workflowExecutionOriginSql } from '@/lib/logs/execution-origin'
 import { hydrateChildTraces } from '@/lib/logs/execution/hydrate-child-traces'
 import {
   type ExecutionProgressMarkers,
@@ -17,7 +18,6 @@ import {
   pickLatestStartedMarker,
 } from '@/lib/logs/execution/progress-markers'
 import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
-import { workflowExecutionOriginSql } from '@/lib/logs/execution-origin'
 import { isLiveWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
 
 type LookupColumn = 'id' | 'executionId'

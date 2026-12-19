@@ -1532,7 +1532,7 @@ export const Sidebar = memo(function Sidebar({
                     SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
                     SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
                     scrollFadeClass,
-                    'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+                    'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
                   )}
                   {...scrollFadeAttributes(scrollEdges)}
                 >
@@ -1582,7 +1582,7 @@ export const Sidebar = memo(function Sidebar({
                             {!chatsLoading && (
                               <>
                                 {chats.length === 0 ? (
-                                  <div className='flex h-[30px] items-center px-2 text-[var(--text-muted)] text-small'>
+                                  <div className='flex h-[30px] items-center px-2 text-small text-[var(--text-muted)]'>
                                     No chats yet
                                   </div>
                                 ) : null}
@@ -1648,7 +1648,7 @@ export const Sidebar = memo(function Sidebar({
                                     }
                                     className={cn(
                                       chipVariants({ fullWidth: true }),
-                                      'text-[var(--text-muted)] text-small'
+                                      'text-small text-[var(--text-muted)]'
                                     )}
                                   >
                                     {chats.length > visibleChatCount ? 'See more' : 'See less'}

@@ -12,8 +12,8 @@ import {
   Duplicate,
   Eye,
   EyeOff,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { getDesktopBridge } from '@/lib/desktop'

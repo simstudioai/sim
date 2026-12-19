@@ -73,7 +73,7 @@ function findLiteralMatchRange(line: string, query: string, caseSensitive: boole
 
   const originalStarts: number[] = []
   const originalEnds: number[] = []
-  for (let offset = 0; offset < line.length; ) {
+  for (let offset = 0; offset < line.length;) {
     const codePoint = line.codePointAt(offset)
     if (codePoint === undefined) break
     const character = String.fromCodePoint(codePoint)

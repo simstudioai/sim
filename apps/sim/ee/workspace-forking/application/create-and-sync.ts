@@ -19,7 +19,7 @@ import { previewForkSync, type SyncChoices } from '@/ee/workspace-forking/applic
 import { loadForkPreviewRevision } from '@/ee/workspace-forking/application/revision'
 import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
 import { createFork, type ForkResourceSelection } from '@/ee/workspace-forking/lib/create-fork'
-import { type PromoteForkParams, promoteFork } from '@/ee/workspace-forking/lib/promote/promote'
+import { promoteFork, type PromoteForkParams } from '@/ee/workspace-forking/lib/promote/promote'
 
 export interface ForkInput {
   workspaceId: string

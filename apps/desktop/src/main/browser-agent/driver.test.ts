@@ -731,12 +731,11 @@ describe('executeTool', () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
     const eventHandlers = (contents.on as unknown as ReturnType<typeof vi.fn>).mock.calls
-    const startLoad = eventHandlers.find(([eventName]) => eventName === 'did-start-loading')?.[1] as
-      | (() => void)
-      | undefined
+    const startLoad = eventHandlers.find(
+      ([eventName]) => eventName === 'did-start-loading'
+    )?.[1] as (() => void) | undefined
     const finishLoad = eventHandlers.find(([eventName]) => eventName === 'did-finish-load')?.[1] as
-      | (() => void)
-      | undefined
+      (() => void) | undefined
     vi.mocked(contents.isLoading).mockReturnValue(true)
     vi.mocked(contents.isLoadingMainFrame).mockReturnValue(true)
     startLoad?.()
@@ -771,8 +770,7 @@ describe('executeTool', () => {
     const contents = session.requireTab().view.webContents
     const eventHandlers = (contents.on as unknown as ReturnType<typeof vi.fn>).mock.calls
     const failLoad = eventHandlers.find(([eventName]) => eventName === 'did-fail-load')?.[1] as
-      | ((...args: unknown[]) => void)
-      | undefined
+      ((...args: unknown[]) => void) | undefined
     const failedUrl = 'http://localhost:3004/login'
 
     onPageState.mockClear()
@@ -2872,8 +2870,7 @@ describe('credential protection', () => {
     const listener = vi
       .mocked(contents.debugger.on)
       .mock.calls.find(([event]) => event === 'message')?.[1] as
-      | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-      | undefined
+      ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
     const send = vi.mocked(contents.debugger.sendCommand)
     const dispatch = send.getMockImplementation()
     send.mockImplementation(async (method, params, ...rest) => {
@@ -2910,8 +2907,7 @@ describe('credential protection', () => {
     const listeners = [background, contents].map(
       (tab) =>
         vi.mocked(tab.debugger.on).mock.calls.find(([event]) => event === 'message')?.[1] as
-          | ((event: unknown, method: string, params: unknown) => void)
-          | undefined
+          ((event: unknown, method: string, params: unknown) => void) | undefined
     )
     vi.mocked(contents.debugger.sendCommand).mockImplementation(async (method, params) => {
       if (method === 'Input.dispatchMouseEvent' && params?.type === 'mouseReleased') {

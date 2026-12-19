@@ -8,9 +8,9 @@ import {
 
 /** The boolean keys that withhold access; a grant is boolean too, but means the opposite. */
 export type BooleanPermissionGroupConfigKey = {
-  [Key in PermissionGroupConfigKey]: PermissionGroupFields[Key]['kind'] extends 'boolean-restriction'
-    ? Key
-    : never
+  [
+    Key in PermissionGroupConfigKey
+  ]: PermissionGroupFields[Key]['kind'] extends 'boolean-restriction' ? Key : never
 }[PermissionGroupConfigKey]
 
 export interface PermissionGroupPlatformFeature extends PlatformFeatureMeta {

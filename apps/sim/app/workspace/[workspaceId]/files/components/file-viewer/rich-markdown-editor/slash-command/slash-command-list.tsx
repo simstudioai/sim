@@ -60,7 +60,7 @@ export const SlashCommandList = forwardRef<SlashCommandListHandle, SlashCommandL
               <Icon />
               <span>{item.title}</span>
               {item.shortcut && (
-                <span className='ml-auto shrink-0 pl-4 text-[var(--text-subtle)] text-micro'>
+                <span className='ml-auto shrink-0 pl-4 text-micro text-[var(--text-subtle)]'>
                   {item.shortcut}
                 </span>
               )}

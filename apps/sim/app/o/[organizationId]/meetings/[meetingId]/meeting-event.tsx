@@ -24,7 +24,7 @@ export function MeetingEvent({ organizationId, meeting }: MeetingEventProps) {
     .join(' · ')
   if (!details) return null
   return (
-    <div className='-ml-2 mb-2 flex'>
+    <div className='mb-2 -ml-2 flex'>
       <Chip leftIcon={Calendar} aria-haspopup='dialog' onClick={() => setIsOpen(true)}>
         {details}
       </Chip>

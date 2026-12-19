@@ -1,6 +1,6 @@
 import { createDeferred } from '@sim/testing/helpers/deferred'
-import { setEnv } from '@sim/testing/mocks/env.mock'
 import { setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { setEnv } from '@sim/testing/mocks/env.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
   mothershipAgentUrlMock,

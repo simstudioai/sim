@@ -209,8 +209,7 @@ export interface ExecuteWorkflowServiceRun {
 
 /** A run's result before the applied timeout is stamped onto it. */
 type UnstampedTerminalResult =
-  | Omit<ExecuteWorkflowServiceRun, 'executionTimeoutMs'>
-  | ExecuteWorkflowServiceFailureResult
+  Omit<ExecuteWorkflowServiceRun, 'executionTimeoutMs'> | ExecuteWorkflowServiceFailureResult
 
 interface ExecuteWorkflowServiceQueued {
   ok: true
@@ -248,8 +247,7 @@ export interface ExecuteWorkflowServiceFailureResult {
 }
 
 export type ExecuteWorkflowServiceTerminalResult =
-  | ExecuteWorkflowServiceRun
-  | ExecuteWorkflowServiceFailureResult
+  ExecuteWorkflowServiceRun | ExecuteWorkflowServiceFailureResult
 
 export type ExecuteWorkflowServiceResult =
   | ExecuteWorkflowServiceTerminalResult
@@ -1042,9 +1040,8 @@ export async function executeWorkflowService(
 
     const pending = runSynchronousWorkflow()
       .then(withSideEffects)
-      .then(
-        (result): ExecuteWorkflowServiceTerminalResult =>
-          result.ok ? { ...result, executionTimeoutMs } : result
+      .then((result): ExecuteWorkflowServiceTerminalResult =>
+        result.ok ? { ...result, executionTimeoutMs } : result
       )
     if (mode === 'sync-result-stream') {
       /** Keep the claim until the pending run can prove whether durable ownership exists. */

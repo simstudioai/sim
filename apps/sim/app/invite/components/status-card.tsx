@@ -1,5 +1,5 @@
 'use client'
-import { AuthStack, AuthButton as Chip, cn, AuthLoader as Loader } from '@sim/auth-ui'
+import { AuthButton as Chip, AuthLoader as Loader, AuthStack, cn } from '@sim/auth-ui'
 import { AuthHeader, AuthSubmitButton } from '@/app/(auth)/components'
 import { AUTH_BUTTON_CLASS } from '@/app/(auth)/components/constants'
 

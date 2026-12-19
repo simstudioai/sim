@@ -1,4 +1,4 @@
-import { type ScimUserAttributes, scimGroup, scimGroupMember, scimUser, user } from '@sim/db/schema'
+import { scimGroup, scimGroupMember, scimUser, type ScimUserAttributes, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, count, eq, inArray, type SQL, sql } from 'drizzle-orm'

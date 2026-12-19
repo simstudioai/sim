@@ -17,8 +17,8 @@ import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/re
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { searchWorkspaceServerTool } from '@/lib/mothership/tools/server/knowledge/workspace-search'
 import {
-  type LiveSearchInput,
   listLiveSearchAccounts,
+  type LiveSearchInput,
   readLiveDocument,
   searchLiveKnowledge,
 } from '@/lib/sim-search/live/application'

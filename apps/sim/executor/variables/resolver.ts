@@ -34,8 +34,8 @@ import { LoopResolver } from '@/executor/variables/resolvers/loop'
 import { ParallelResolver } from '@/executor/variables/resolvers/parallel'
 import {
   type AsyncPathNavigator,
-  RESOLVED_EMPTY,
   type ResolutionContext,
+  RESOLVED_EMPTY,
   type Resolver,
 } from '@/executor/variables/resolvers/reference'
 import { WorkflowResolver } from '@/executor/variables/resolvers/workflow'
@@ -274,11 +274,7 @@ function isStructurallyInertConditionLiteral(value: string): boolean {
 
 type ShellQuoteContext = 'single' | 'double' | null
 type CodeStringQuoteContext =
-  | ShellQuoteContext
-  | 'triple-single'
-  | 'triple-double'
-  | 'template'
-  | 'regex'
+  ShellQuoteContext | 'triple-single' | 'triple-double' | 'template' | 'regex'
 type CodeScanMode =
   | { type: 'normal' }
   | { type: 'single' }
@@ -683,8 +679,7 @@ export class VariableResolver {
     }
 
     const language = (block.config?.params as Record<string, unknown> | undefined)?.language as
-      | string
-      | undefined
+      string | undefined
 
     let replacementError: Error | null = null
     let displayResult = ''
@@ -1907,8 +1902,7 @@ export class VariableResolver {
     const language =
       blockType === BlockType.FUNCTION
         ? ((block?.config?.params as Record<string, unknown> | undefined)?.language as
-            | string
-            | undefined)
+            string | undefined)
         : undefined
 
     const spliceReference = placeholderSplicer(template, options.jsonText)

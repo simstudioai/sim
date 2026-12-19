@@ -39,9 +39,9 @@ export function instrumentSearchUseCase<
           hasSourceFilter: Boolean(args.input.filters?.source),
           hasDateFilter: Boolean(
             args.input.filters?.modifiedAfter ||
-              args.input.filters?.modifiedBefore ||
-              args.input.filters?.startDate ||
-              args.input.filters?.endDate
+            args.input.filters?.modifiedBefore ||
+            args.input.filters?.startDate ||
+            args.input.filters?.endDate
           ),
           tagFilterCount: args.input.tagFilters?.length ?? 0,
           hasProvenance: Boolean(

@@ -2,14 +2,14 @@ import {
   readEncryptionKey,
   readEncryptionKeyOrNull,
   readOpeningKey,
-  UNUSABLE_KEY_REASON,
   unopenedValueDetails,
+  UNUSABLE_KEY_REASON,
 } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security/encryption'
 import { isFalsyEnv } from '@sim/utils/coerce'
 import { customType } from 'drizzle-orm/pg-core'
-import { type SecretLeafShape, sealSecretLeaves, sealSubBlocks } from './secret-leaves'
+import { sealSecretLeaves, sealSubBlocks, type SecretLeafShape } from './secret-leaves'
 
 const logger = createLogger('SealedJson')
 /** Operators read the sealing state and key id from this report, so it logs at any level. */

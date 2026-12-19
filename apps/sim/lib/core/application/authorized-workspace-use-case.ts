@@ -263,9 +263,9 @@ export function defineAuthorizedWorkspaceUseCase<
 >(definition: AuthorizedWorkspaceUseCaseDefinition<O, I, C, R>): AuthorizingUseCase<O, I, R> {
   const resourceAuthorization = (() => {
     const { authorizeResource, operation } = definition
-    const resourcePolicy = ('resourcePolicy' in operation ? operation.resourcePolicy : undefined) as
-      | ResourcePolicyForOperation<O>
-      | undefined
+    const resourcePolicy = (
+      'resourcePolicy' in operation ? operation.resourcePolicy : undefined
+    ) as ResourcePolicyForOperation<O> | undefined
 
     if (resourcePolicy && !authorizeResource) {
       throw new Error(`Operation ${operation.id} requires resource policy authorization`)

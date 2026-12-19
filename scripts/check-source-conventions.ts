@@ -736,8 +736,7 @@ class MessageResolver {
       }
     }
     const target = (current.type === 'AssignmentExpression' ? current.left : undefined) as
-      | Node
-      | undefined
+      Node | undefined
     if (target?.type === 'Identifier') this.reassigned.add(target.name as string)
     for (const [key, value] of Object.entries(current)) {
       if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
@@ -1023,21 +1022,19 @@ export function findViolations(file: string, source: string): Violation[] {
     inSim && !test && !isBarrel(file) && /\bexport\s*(?:type\s*)?(?:\*|\{)/.test(source)
   const wantsRouteAudit = isApi && source.includes('recordAudit')
   const wantsFanout = inSim && !test && /\buse(?:Suspense)?Queries\b/.test(source)
-  if (
-    !(
-      wantsRelative ||
-      wantsTextSize ||
-      wantsStyle ||
-      wantsDb ||
-      wantsRoute ||
-      wantsLogTag ||
-      wantsLru ||
-      wantsV2Response ||
-      wantsReExport ||
-      wantsRouteAudit ||
-      wantsFanout
-    )
-  ) {
+  if (!(
+    wantsRelative ||
+    wantsTextSize ||
+    wantsStyle ||
+    wantsDb ||
+    wantsRoute ||
+    wantsLogTag ||
+    wantsLru ||
+    wantsV2Response ||
+    wantsReExport ||
+    wantsRouteAudit ||
+    wantsFanout
+  )) {
     return []
   }
 
@@ -1193,8 +1190,9 @@ function main(): void {
     }
     writeFileSync(BASELINE, `${JSON.stringify(result.baseline, null, 2)}\n`)
     console.log(
-      `Wrote ${path.relative(ROOT, BASELINE)}: ${ 
-        RULES.map((rule) => `${rule} ${total(result.baseline[rule])}`).join(', ')}`
+      `Wrote ${path.relative(ROOT, BASELINE)}: ${RULES.map(
+        (rule) => `${rule} ${total(result.baseline[rule])}`
+      ).join(', ')}`
     )
     process.exit(0)
   }

@@ -73,8 +73,7 @@ interface AddWorkspaceFilesToKnowledgeBaseResult {
 }
 
 interface AddWorkspaceFilesExecutionResult
-  extends AddWorkspaceFilesToKnowledgeBaseResult,
-    KnowledgeBatchExecutionResult {}
+  extends AddWorkspaceFilesToKnowledgeBaseResult, KnowledgeBatchExecutionResult {}
 
 interface AddWorkspaceFilesContext extends ActiveKnowledgeBaseContext {
   fileReferences: string[]

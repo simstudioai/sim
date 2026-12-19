@@ -28,8 +28,8 @@ import {
 import {
   CLONE_TIMEOUT_MS,
   extractMarkerValues,
-  REPO_DIR,
   raceAbort,
+  REPO_DIR,
   scrubGitSecrets,
   toolResultError,
 } from '@/executor/handlers/pi/cloud/shared'
@@ -90,8 +90,8 @@ function buildReviewGuidance(searchEnabled: boolean): string {
     ? `Use repository tools to inspect code, and ${PI_SEARCH_TOOL_NAME} only when a finding depends on external facts such as a CVE or a library's documented behavior. `
     : 'Use repository tools only to inspect code. '
   return (
-    `Review the pinned pull request snapshot described below. ${ 
-    inspection 
+    `Review the pinned pull request snapshot described below. ${
+      inspection
     }Inline comments require an exact repository-relative path, a positive integer line, and an explicit ` +
     `diff side. Use LEFT only for deleted lines; use RIGHT for added or unchanged context lines. For ` +
     `multiline comments, provide both start_line and start_side, with start_line less than line and both ` +

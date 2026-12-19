@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { type ScimConnectionSettings, scimConnection, scimRequestLog } from '@sim/db/schema'
+import { scimConnection, type ScimConnectionSettings, scimRequestLog } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { desc, eq } from 'drizzle-orm'
 import type { ScimConnectionSettingsInput } from '@/lib/api/contracts/organization-scim'

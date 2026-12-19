@@ -53,8 +53,8 @@ import {
 import {
   type ForkContentCopyPayload,
   hasForkContentToCopy,
-  type SerializableForkContentRefMaps,
   scheduleForkContentCopy,
+  type SerializableForkContentRefMaps,
 } from '@/ee/workspace-forking/lib/copy/content-copy-runner'
 import { copyForkChatDeployments } from '@/ee/workspace-forking/lib/copy/copy-chats'
 import type { BlobCopyTask } from '@/ee/workspace-forking/lib/copy/copy-files'
@@ -94,8 +94,8 @@ import {
   translateForkDependentValues,
 } from '@/ee/workspace-forking/lib/mapping/dependent-value-store'
 import {
-  type ApplyForkMappingEntry,
   applyForkMappingEntries,
+  type ApplyForkMappingEntry,
   overlayForkMappingEntries,
   validateForkMappingTargets,
 } from '@/ee/workspace-forking/lib/mapping/mapping-service'

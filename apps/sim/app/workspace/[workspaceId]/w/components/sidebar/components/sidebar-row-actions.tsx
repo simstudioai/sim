@@ -1,7 +1,9 @@
 import { type ButtonHTMLAttributes, forwardRef } from 'react'
 
-interface SidebarRowActionProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'type'> {
+interface SidebarRowActionProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'className' | 'type'
+> {
   'aria-label': string
 }
 

@@ -94,7 +94,7 @@ export function DatabricksMcpConnectorModal({
       </ChipModalHeader>
       <ChipModalBody>
         {existingServer && setup.isPending && (
-          <p role='status' className='px-2 text-[var(--text-muted)] text-caption'>
+          <p role='status' className='px-2 text-caption text-[var(--text-muted)]'>
             Loading Databricks configuration...
           </p>
         )}
@@ -143,7 +143,7 @@ export function DatabricksMcpConnectorModal({
               maxLength={2048}
             />
             {server?.enabled && (
-              <p className='px-2 text-[var(--text-muted)] text-caption'>
+              <p className='px-2 text-caption text-[var(--text-muted)]'>
                 Changing the URL or OAuth client requires people to reconnect their Databricks
                 accounts.
               </p>

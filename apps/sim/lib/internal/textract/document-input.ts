@@ -44,8 +44,7 @@ interface ResolvedDocument {
 }
 
 export type ResolveDocumentResult =
-  | { ok: true; document: ResolvedDocument }
-  | { ok: false; response: NextResponse }
+  { ok: true; document: ResolvedDocument } | { ok: false; response: NextResponse }
 
 /**
  * `profile` distinguishes the two kinds of URL that reach here: a document URL

@@ -24,8 +24,7 @@ type AdminCredentialAccess = 'read' | 'write'
 export interface AdminPrincipal {
   kind: 'admin'
   credential:
-    | { kind: 'environment'; humanEmail?: string }
-    | { kind: 'service'; credentialId: string }
+    { kind: 'environment'; humanEmail?: string } | { kind: 'service'; credentialId: string }
   access: AdminCredentialAccess
 }
 
@@ -829,9 +828,7 @@ export interface PrincipalAttributionContext {
 }
 
 export type PrincipalSubject =
-  | { kind: 'sim_user'; userId: string }
-  | ExternalUserSubject
-  | AuthenticatedEmailSubject
+  { kind: 'sim_user'; userId: string } | ExternalUserSubject | AuthenticatedEmailSubject
 
 /** Resolves a stable human or provider subject without inventing one for actorless callers. */
 export function resolvePrincipalSubject(principal: Principal): PrincipalSubject | null {

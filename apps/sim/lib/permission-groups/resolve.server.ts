@@ -26,8 +26,8 @@ import type { DbOrTx } from '@/lib/db/types'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
-  type PermissionGroupConfig,
   parsePermissionGroupConfig,
+  type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { intersectIntegrationAllowlists } from '@/lib/permission-groups/integration-allowlist'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'

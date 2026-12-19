@@ -32,9 +32,9 @@ import {
 import {
   AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN,
   AUTODESK_REGION_LABELS,
-  type AutodeskRegion,
   autodeskApiUrl,
   autodeskHeaders,
+  type AutodeskRegion,
   ensureDataManagementProjectId,
   formatAutodeskError,
   isAutodeskRegion,

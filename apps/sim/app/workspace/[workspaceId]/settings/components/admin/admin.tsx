@@ -52,7 +52,7 @@ import { clearUserData } from '@/stores'
 const PAGE_SIZE = 20 as const
 
 const USER_TABLE_HEADER = (
-  <div className='flex items-center gap-3 px-3 pb-1 text-[var(--text-tertiary)] text-caption'>
+  <div className='flex items-center gap-3 px-3 pb-1 text-caption text-[var(--text-tertiary)]'>
     <span className='w-[170px]'>Name</span>
     <span className='flex-1'>Email</span>
     <span className='w-[60px]'>Role</span>
@@ -368,7 +368,7 @@ export function Admin() {
             <div className='flex items-center justify-between gap-3'>
               <div className='flex flex-col gap-1'>
                 <Label>Mothership Environment</Label>
-                <p className='text-[var(--text-secondary)] text-caption'>
+                <p className='text-caption text-[var(--text-secondary)]'>
                   Default uses the configured Sim agent URL.
                 </p>
               </div>
@@ -391,7 +391,7 @@ export function Admin() {
       <div className='h-px bg-[var(--border)]' />
 
       <div className='flex flex-col gap-2'>
-        <p className='text-[var(--text-secondary)] text-sm'>
+        <p className='text-sm text-[var(--text-secondary)]'>
           Import a workflow and its copilot chats into a target workspace.
         </p>
         <div className='flex gap-2'>
@@ -427,10 +427,10 @@ export function Admin() {
           </Button>
         </div>
         {importWorkflow.error && (
-          <p className='text-[var(--text-error)] text-small'>{importWorkflow.error.message}</p>
+          <p className='text-small text-[var(--text-error)]'>{importWorkflow.error.message}</p>
         )}
         {importWorkflow.isSuccess && (
-          <p className='text-[var(--text-secondary)] text-small'>
+          <p className='text-small text-[var(--text-secondary)]'>
             Workflow imported successfully (new ID: {importWorkflow.data.newWorkflowId},{' '}
             {importWorkflow.data.copilotChatsImported ?? 0} copilot chats imported)
           </p>
@@ -459,13 +459,13 @@ export function Admin() {
           </div>
 
           {usersError && (
-            <p className='text-[var(--text-muted)] text-small'>
+            <p className='text-small text-[var(--text-muted)]'>
               {getErrorMessage(usersError, 'Failed to fetch users')}
             </p>
           )}
 
           {(unbanUser.error || impersonateUser.error || impersonationGuardError) && (
-            <p className='text-[var(--text-error)] text-small'>
+            <p className='text-small text-[var(--text-error)]'>
               {impersonationGuardError ||
                 (unbanUser.error || impersonateUser.error)?.message ||
                 'Action failed. Please try again.'}
@@ -473,11 +473,11 @@ export function Admin() {
           )}
 
           {provisionWarning && (
-            <p className='text-[var(--text-error)] text-small'>{provisionWarning}</p>
+            <p className='text-small text-[var(--text-error)]'>{provisionWarning}</p>
           )}
 
           {sendPasswordReset.isPending && sendPasswordReset.variables && (
-            <p className='text-[var(--text-secondary)] text-small'>
+            <p className='text-small text-[var(--text-secondary)]'>
               Sending a password reset email to {sendPasswordReset.variables.email}...
             </p>
           )}
@@ -495,7 +495,7 @@ export function Admin() {
               </div>
 
               {totalPages > 1 && (
-                <div className='flex items-center justify-between text-[var(--text-secondary)] text-small'>
+                <div className='flex items-center justify-between text-small text-[var(--text-secondary)]'>
                   <span>
                     Page {currentPage} of {totalPages} ({usersData.total} users)
                   </span>

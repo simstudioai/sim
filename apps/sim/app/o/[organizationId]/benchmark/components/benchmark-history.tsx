@@ -31,9 +31,9 @@ export function BenchmarkHistory({ organizationId, benchmarkId }: BenchmarkHisto
 
   return (
     <section className='flex flex-col gap-5'>
-      <h2 className='text-[var(--text-primary)] text-base'>Run history</h2>
+      <h2 className='text-base text-[var(--text-primary)]'>Run history</h2>
       {error && (
-        <p role='alert' className='text-[var(--text-error)] text-small'>
+        <p role='alert' className='text-small text-[var(--text-error)]'>
           {error}
         </p>
       )}
@@ -46,15 +46,15 @@ export function BenchmarkHistory({ organizationId, benchmarkId }: BenchmarkHisto
         }
       />
       {history.isPending ? (
-        <p role='status' className='text-[var(--text-muted)] text-small'>
+        <p role='status' className='text-small text-[var(--text-muted)]'>
           Loading runs...
         </p>
       ) : runs.length === 0 && !history.error ? (
-        <p className='text-[var(--text-muted)] text-small'>No runs yet</p>
+        <p className='text-small text-[var(--text-muted)]'>No runs yet</p>
       ) : (
         <div className='overflow-x-auto rounded-lg border border-[var(--border)]'>
           <table className='w-full text-left text-small'>
-            <thead className='border-[var(--border)] border-b text-[var(--text-muted)]'>
+            <thead className='border-b border-[var(--border)] text-[var(--text-muted)]'>
               <tr>
                 <th className='px-4 py-3 font-normal'>Run</th>
                 <th className='px-4 py-3 font-normal'>Planner</th>
@@ -81,7 +81,7 @@ export function BenchmarkHistory({ organizationId, benchmarkId }: BenchmarkHisto
                       </p>
                     )}
                   </td>
-                  <td className='whitespace-nowrap px-4 py-3 text-[var(--text-body)] tabular-nums'>
+                  <td className='px-4 py-3 whitespace-nowrap text-[var(--text-body)] tabular-nums'>
                     {Math.round((run.correct / run.total) * 100)}%{' '}
                     <span className='text-[var(--text-muted)]'>
                       ({run.correct}/{run.total})
@@ -141,7 +141,7 @@ export function BenchmarkHistory({ organizationId, benchmarkId }: BenchmarkHisto
         </Chip>
       )}
       {selectedId && (selected.isPending || (baselineId && baseline.isPending)) && (
-        <p role='status' className='text-[var(--text-muted)] text-small'>
+        <p role='status' className='text-small text-[var(--text-muted)]'>
           Loading saved results...
         </p>
       )}

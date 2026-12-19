@@ -7,12 +7,12 @@
  * column entirely untouched. These pin both.
  */
 import { hybridAuthMockFns } from '@sim/testing'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableRouteUtilsMock,
   tableRouteUtilsMockFns,
 } from '@sim/testing/mocks/table-route-utils.mock'
 import { tableWireMock } from '@sim/testing/mocks/table-wire.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

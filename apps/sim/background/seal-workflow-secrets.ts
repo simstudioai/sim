@@ -3,8 +3,8 @@ import { readEncryptionKey } from '@sim/db/sealed-text'
 import {
   isSealingTarget,
   runSealingTarget,
-  type SealingTarget,
   sealingRefusal,
+  type SealingTarget,
 } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'

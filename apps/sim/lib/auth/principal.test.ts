@@ -1,6 +1,6 @@
 import {
-  PrincipalSubjectUserRequiredError,
   parsePrincipal,
+  PrincipalSubjectUserRequiredError,
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
   resolvePrincipalAuditAttribution,

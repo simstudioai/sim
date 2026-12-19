@@ -166,9 +166,11 @@ for (const file of files) {
 if (offenders.length > 0) {
   console.error(
     `Canonical-index surface audit failed: ${offenders.length} call(s) decide canonical group\n` +
-      `membership without declaring which surface they mean.\n\n${ 
-      offenders.map((o) => `  ${o.file}:${o.line}\n    ${o.detail}`).join('\n\n') 
-      }\n\n  On a block that is both an action and a trigger, both surfaces live in one \`subBlocks\`\n` +
+      `membership without declaring which surface they mean.\n\n${offenders
+        .map((o) => `  ${o.file}:${o.line}\n    ${o.detail}`)
+        .join(
+          '\n\n'
+        )}\n\n  On a block that is both an action and a trigger, both surfaces live in one \`subBlocks\`\n` +
       `  array and routinely share a \`canonicalParamId\` under different ids. Indexed together, a\n` +
       `  trigger field joins the action pair and matches neither side of it — so it gets hidden,\n` +
       `  resolved to the dormant surface's value, or cleared as a dormant member.\n\n` +

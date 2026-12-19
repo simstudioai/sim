@@ -16,9 +16,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 
+import { generateApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { dispatchMcpOperation } from '@/lib/api/mcp/dispatch'
 import type { V2McpOperationName } from '@/lib/api/mcp/generated/v2-operations'
-import { generateApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import {

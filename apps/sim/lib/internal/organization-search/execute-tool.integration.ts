@@ -36,8 +36,8 @@ import { executeOrganizationSearchTool } from '@/lib/internal/organization-searc
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
 import {
-  type LiveContributionItem,
   listLiveSearchAccounts,
+  type LiveContributionItem,
   readLiveDocument,
   searchLiveKnowledge,
 } from '@/lib/sim-search/live/application'

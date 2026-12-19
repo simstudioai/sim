@@ -311,8 +311,9 @@ async function main() {
   if (check) {
     if (stale.length > 0) {
       console.error(
-        `✗ ${stale.length} skill/rule projection(s) are stale — run \`bun run skills:sync\`:\n${ 
-          stale.map((p) => `    ${p}`).join('\n')}`
+        `✗ ${stale.length} skill/rule projection(s) are stale — run \`bun run skills:sync\`:\n${stale
+          .map((p) => `    ${p}`)
+          .join('\n')}`
       )
       process.exit(1)
     }

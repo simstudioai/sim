@@ -4,8 +4,8 @@ import { ChipDropdown, ChipModalField, ChipTextarea } from '@sim/emcn'
 import type { ReconnectDelegation } from '@/lib/api/contracts/credentials'
 import {
   GOOGLE_DELEGATION_SERVICES,
-  type GoogleDelegationService,
   googleDelegationScopesFor,
+  type GoogleDelegationService,
   googleInitialDelegatedServices,
   googleWorkloadIdentityAudience,
   googleWorkloadIdentitySetupCommands,
@@ -16,9 +16,9 @@ import {
 } from '@/lib/credentials/google-workload-identity'
 import { getServiceConfigByServiceId } from '@/lib/oauth/utils'
 import {
+  keylessConfigFields,
   type KeylessSetup,
   KeylessTrustFields,
-  keylessConfigFields,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/keyless-connection'
 
 /** What the person enters for a keyless Google credential. */

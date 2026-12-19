@@ -73,8 +73,8 @@ import type { DisplayColumn } from './types'
 import {
   buildHeaderGroups,
   buildTableSelectionContext,
-  type CellCoord,
   canWriteRowsWithChip,
+  type CellCoord,
   checkboxColLayout,
   chipRowCount,
   classifyExecStatusMix,
@@ -4288,9 +4288,9 @@ export function TableGrid({
    */
   const contextMenuIsSelectAll = Boolean(
     contextMenu.isOpen &&
-      contextMenu.row &&
-      rowSelection.kind === 'all' &&
-      rowSelectionIncludes(rowSelection, contextMenu.row.id)
+    contextMenu.row &&
+    rowSelection.kind === 'all' &&
+    rowSelectionIncludes(rowSelection, contextMenu.row.id)
   )
 
   const selectedRowCount = contextMenuIsSelectAll
@@ -4691,7 +4691,7 @@ export function TableGrid({
         <TableX className='size-[32px] text-[var(--text-muted)]' />
         <div className='flex flex-col items-center gap-1'>
           <h2 className='text-[20px] text-[var(--text-secondary)]'>Table not found</h2>
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             This table may have been deleted or moved
           </p>
         </div>
@@ -4759,7 +4759,7 @@ export function TableGrid({
                   <>
                     {hasWorkflowGroup && (
                       <tr>
-                        <th className='sticky left-0 z-[12] border-[var(--border)] border-b bg-[var(--bg)] px-1 py-[5px]' />
+                        <th className='sticky left-0 z-[12] border-b border-[var(--border)] bg-[var(--bg)] px-1 py-[5px]' />
                         {headerGroups.map((g) => {
                           const firstCol = displayColumns[g.startColIndex]
                           if (!firstCol) {
@@ -4865,7 +4865,7 @@ export function TableGrid({
                               key={`meta-${g.startColIndex}`}
                               data-column-drag-target={firstCol.key}
                               className={cn(
-                                'border-[var(--border)] border-b bg-[var(--bg)] px-2 py-[5px]',
+                                'border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px]',
                                 stickyLeft !== undefined && 'z-[11]',
                                 isLastFrz && '[box-shadow:2px_0_0_0_var(--border)]'
                               )}
@@ -4878,7 +4878,7 @@ export function TableGrid({
                           )
                         })}
                         {userPermissions.canEdit && (
-                          <th className='border-[var(--border)] border-b bg-[var(--bg)] px-2 py-[5px]' />
+                          <th className='border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px]' />
                         )}
                       </tr>
                     )}
@@ -4979,7 +4979,7 @@ export function TableGrid({
                     <td
                       colSpan={displayColumns.length + 1}
                       role='alert'
-                      className='px-4 py-3 text-[var(--text-error)] text-caption'
+                      className='px-4 py-3 text-caption text-[var(--text-error)]'
                     >
                       {rowsError.message}
                     </td>
@@ -5096,7 +5096,7 @@ export function TableGrid({
             )}
             {resizingColumn && (
               <div
-                className='-translate-x-[1.5px] pointer-events-none absolute top-0 z-20 h-full w-[2px] bg-[var(--selection)]'
+                className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[1.5px] bg-[var(--selection)]'
                 style={{ left: resizeIndicatorLeft }}
               />
             )}
@@ -5110,7 +5110,7 @@ export function TableGrid({
                   style={{ left: dropColumnBounds.left, width: dropColumnBounds.width }}
                 />
                 <div
-                  className='-translate-x-[1px] pointer-events-none absolute top-0 z-20 h-full w-[2px] bg-[var(--selection)]'
+                  className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[1px] bg-[var(--selection)]'
                   style={{ left: dropColumnBounds.lineLeft }}
                 />
               </>

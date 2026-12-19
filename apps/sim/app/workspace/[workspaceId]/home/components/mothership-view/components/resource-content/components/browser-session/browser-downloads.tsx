@@ -142,7 +142,7 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
           ) : completionAnimationVersion > 0 ? (
             <CircleCheck
               key={completionAnimationVersion}
-              className='zoom-in-50 size-[14px] animate-in text-[var(--badge-success-text)] duration-150 motion-reduce:animate-none'
+              className='size-[14px] animate-in text-[var(--badge-success-text)] duration-150 zoom-in-50 motion-reduce:animate-none'
             />
           ) : (
             <Download
@@ -183,7 +183,7 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
                 <CircleAlert className='text-[var(--text-error)]' />
               )}
               <span className='min-w-0 flex-1 truncate'>{download.filename}</span>
-              <span className='ml-auto shrink-0 text-[var(--text-muted)] text-xs tabular-nums'>
+              <span className='ml-auto shrink-0 text-xs text-[var(--text-muted)] tabular-nums'>
                 {downloadMeta(download)}
               </span>
             </DropdownMenuItem>

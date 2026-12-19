@@ -20,7 +20,7 @@ import { getCostMultiplier } from '@/lib/core/config/env-flags'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { DICTATION_MAX_SESSION_MS } from '@/lib/speech/config'
-import { SpeechTokenError, selectRealtimeSpeechAdapter } from '@/lib/speech/realtime'
+import { selectRealtimeSpeechAdapter, SpeechTokenError } from '@/lib/speech/realtime'
 import { dictationSessionCost } from '@/lib/speech/realtime/catalog'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 

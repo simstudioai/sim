@@ -38,8 +38,8 @@ import {
 } from '@/lib/workspaces/access/workspace-access'
 import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
 import {
-  type ProjectionGrant,
   planGrantChanges,
+  type ProjectionGrant,
   resolveDesiredGrants,
 } from '@/ee/scim/lib/projection/grants'
 

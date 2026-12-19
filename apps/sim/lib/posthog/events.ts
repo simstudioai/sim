@@ -15,14 +15,7 @@ import type { AttributionProperties } from '@/lib/analytics/attribution'
  * agent, and `import`, `duplicate` and `fork` the doors that copy a workflow in.
  */
 export type WorkflowWriteSource =
-  | 'canvas'
-  | 'copilot'
-  | 'cli'
-  | 'api'
-  | 'mcp'
-  | 'import'
-  | 'duplicate'
-  | 'fork'
+  'canvas' | 'copilot' | 'cli' | 'api' | 'mcp' | 'import' | 'duplicate' | 'fork'
 
 export interface PostHogEventMap {
   user_created: {

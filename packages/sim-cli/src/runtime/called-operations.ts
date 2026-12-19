@@ -3,9 +3,9 @@ import type { ResolvedProfile } from '../config/index'
 import { clientFrom } from '../context'
 import { V2_OPERATIONS, type V2OperationName } from '../generated/v2-api'
 import {
+  requestAllPages,
   type RequestAllPagesOptions,
   type RequestOptions,
-  requestAllPages,
   resolvePath,
   type SimClient,
   type WorkspaceOptions,

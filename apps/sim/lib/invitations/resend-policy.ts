@@ -17,9 +17,9 @@ import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 import {
-  INVITER_NEEDS_APPROVAL_MESSAGE,
   InvitationApprovalChangedError,
   invitationNeedsApproval,
+  INVITER_NEEDS_APPROVAL_MESSAGE,
 } from '@/ee/access-requests/lib/invitation-approval'
 
 /**

@@ -545,9 +545,9 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
     const deferPreviousCleanup = Boolean(
       existingWebhook &&
-        shouldRecreateSubscription &&
-        (getProviderHandler(provider).activateSubscription ||
-          getProviderHandler(existingWebhook.provider).activateSubscription)
+      shouldRecreateSubscription &&
+      (getProviderHandler(provider).activateSubscription ||
+        getProviderHandler(existingWebhook.provider).activateSubscription)
     )
     if (!existingWebhook || shouldRecreateSubscription) {
       try {

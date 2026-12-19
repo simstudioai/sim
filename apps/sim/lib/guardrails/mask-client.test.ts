@@ -193,9 +193,8 @@ describe('maskPIIBatchViaHttp with PII_MASK_CHUNK_CONCURRENCY set', () => {
     )
     setEnv({ PII_MASK_CHUNK_CONCURRENCY: '8' })
     vi.resetModules()
-    const { maskPIIBatchViaHttp: maskWithConfiguredConcurrency } = await import(
-      '@/lib/guardrails/mask-client'
-    )
+    const { maskPIIBatchViaHttp: maskWithConfiguredConcurrency } =
+      await import('@/lib/guardrails/mask-client')
 
     const { masked } = await maskWithConfiguredConcurrency(['a', 'b'], [])
 

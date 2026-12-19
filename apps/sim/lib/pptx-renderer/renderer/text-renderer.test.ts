@@ -105,9 +105,10 @@ describe('bullets', () => {
   it('give way to the numbers a paragraph asks for, or to none', () => {
     const [[number], plain, empty] = renderText(
       '<p:ph idx="1"/>',
-      `${paragraph('One', '<a:pPr><a:buAutoNum type="arabicPeriod"/></a:pPr>') +
-        paragraph('Plain', '<a:pPr><a:buNone/></a:pPr>') 
-        }<a:p/>`
+      `${
+        paragraph('One', '<a:pPr><a:buAutoNum type="arabicPeriod"/></a:pPr>') +
+        paragraph('Plain', '<a:pPr><a:buNone/></a:pPr>')
+      }<a:p/>`
     )
 
     expect(number.text).toBe('1. ')
@@ -123,14 +124,9 @@ describe('a list of numbers', () => {
   it('counts each level on its own, from where the file says', () => {
     const paragraphs = renderText(
       '<p:ph idx="1"/>',
-      `${step(0, 'startAt="3"') +
-        step(1) +
-        step(1) 
-        }<a:p/>${ 
-        step(0, 'startAt="3"') 
-        }${step(1) 
-        }${paragraph('Text') 
-        }${step(0)}`
+      `${step(0, 'startAt="3"') + step(1) + step(1)}<a:p/>${step(0, 'startAt="3"')}${step(
+        1
+      )}${paragraph('Text')}${step(0)}`
     )
 
     expect(paragraphs.map(([marker]) => marker?.text)).toEqual([

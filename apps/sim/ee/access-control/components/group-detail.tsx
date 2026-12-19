@@ -282,7 +282,7 @@ function AddMembersModal({
       <ChipModalHeader onClose={() => onOpenChange(false)}>Add Members</ChipModalHeader>
       <ChipModalBody>
         {everyoneAdded ? (
-          <p className='px-2 text-[var(--text-muted)] text-sm'>
+          <p className='px-2 text-sm text-[var(--text-muted)]'>
             All organization members are already in this group.
           </p>
         ) : (
@@ -335,11 +335,11 @@ function AddMembersModal({
                           <div className='min-w-0 flex-1'>
                             <OverflowText
                               label={name}
-                              className='block text-[var(--text-body)] text-sm'
+                              className='block text-sm text-[var(--text-body)]'
                             />
                             <OverflowText
                               label={email}
-                              className='block text-[var(--text-muted)] text-caption'
+                              className='block text-caption text-[var(--text-muted)]'
                             />
                           </div>
                         </button>
@@ -762,7 +762,7 @@ export function GroupDetail({
         </div>
         {editingConfig.invitationApproval === 'required' &&
           accessRequestSettings?.allowRequests === false && (
-            <p className='text-[var(--text-muted)] text-caption'>
+            <p className='text-caption text-[var(--text-muted)]'>
               Access requests are turned off, so only organization admins can add people.
             </p>
           )}
@@ -1002,7 +1002,7 @@ export function GroupDetail({
 
             <SettingsSection label='Default group'>
               <div className='flex items-center justify-between gap-3'>
-                <span className='text-[var(--text-muted)] text-small'>
+                <span className='text-small text-[var(--text-muted)]'>
                   Applies to everyone not in another group, including external members
                 </span>
                 <Switch
@@ -1016,14 +1016,14 @@ export function GroupDetail({
             <SettingsSection label='Workspaces'>
               {viewingGroup.isDefault ? (
                 <div className='flex items-center justify-between gap-3'>
-                  <span className='text-[var(--text-muted)] text-small'>
+                  <span className='text-small text-[var(--text-muted)]'>
                     Governs every workspace in the organization
                   </span>
                 </div>
               ) : (
                 <div className='flex flex-col gap-3'>
                   <div className='flex items-center justify-between gap-3'>
-                    <span className='min-w-0 text-[var(--text-muted)] text-small'>
+                    <span className='min-w-0 text-small text-[var(--text-muted)]'>
                       {viewingGroup.workspaces.length > 0
                         ? `Governs ${viewingGroup.workspaces.length} workspace${
                             viewingGroup.workspaces.length === 1 ? '' : 's'
@@ -1060,7 +1060,7 @@ export function GroupDetail({
               <SettingsSection label='Members'>
                 <div className='flex flex-col gap-3'>
                   <div className='flex items-center justify-between gap-3'>
-                    <span className='text-[var(--text-muted)] text-small'>
+                    <span className='text-small text-[var(--text-muted)]'>
                       {group.memberCount === 0
                         ? group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
                           ? 'Applies to all members of its workspaces. Add members to restrict it to specific people.'
@@ -1344,7 +1344,7 @@ export function GroupDetail({
                 {editingConfig.allowSearchApi &&
                   !viewingGroup.isDefault &&
                   group.memberCount === 0 && (
-                    <span className='text-[var(--text-muted)] text-small'>
+                    <span className='text-small text-[var(--text-muted)]'>
                       {group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
                         ? "Gives access to no one until you add members. Adding one limits this group's rules to them, so use a separate group without workspaces."
                         : 'Gives access to no one until you add members.'}

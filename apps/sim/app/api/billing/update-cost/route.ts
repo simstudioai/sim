@@ -3,9 +3,9 @@ import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode, toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  billingUpdateCostContract,
   type BillingUpdateCostResponse,
   type BillingUsageVerdict,
-  billingUpdateCostContract,
 } from '@/lib/api/contracts/subscription'
 import { parseRequest } from '@/lib/api/server'
 import {
@@ -295,9 +295,9 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
       (isMarkerlessLegacy &&
         Boolean(
           organizationId ||
-            billingRequestId ||
-            suppliedAttributionHeader ||
-            suppliedAccountDecisionHeader
+          billingRequestId ||
+          suppliedAttributionHeader ||
+          suppliedAccountDecisionHeader
         )) ||
       (isAttributedProtocol && !suppliedAttributionHeader) ||
       (isDirectProtocol && !suppliedAccountDecisionHeader) ||

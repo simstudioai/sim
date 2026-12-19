@@ -7,9 +7,9 @@ import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import {
   DATABRICKS_CONTENT_TYPES,
+  databricksConnectorMeta,
   type DatabricksContentType,
   DEFAULT_NOTEBOOK_ROOT_PATH,
-  databricksConnectorMeta,
 } from '@/connectors/databricks/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
@@ -376,7 +376,7 @@ async function listNotebooks(
     resumed: Boolean(cursor),
   })
 
-  for (let listed = 0; listed < DIRECTORIES_PER_CALL && queue.length > 0; ) {
+  for (let listed = 0; listed < DIRECTORIES_PER_CALL && queue.length > 0;) {
     const batch = queue.splice(0, Math.min(DIRECTORY_CONCURRENCY, DIRECTORIES_PER_CALL - listed))
     listed += batch.length
 

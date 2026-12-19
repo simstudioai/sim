@@ -91,7 +91,7 @@ function CredentialPicker({ configuration, api }: CredentialPickerProps) {
           </DropdownMenuItem>
         ))}
         {error && (
-          <p role='alert' className='px-2 py-1 text-[var(--text-error)] text-caption'>
+          <p role='alert' className='px-2 py-1 text-caption text-[var(--text-error)]'>
             {error}
           </p>
         )}

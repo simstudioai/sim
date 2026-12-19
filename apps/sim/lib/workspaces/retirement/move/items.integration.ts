@@ -49,8 +49,8 @@ import {
   workflowSchedule,
   workspace,
   workspaceEnvironment,
-  workspaceFileSearchRevision,
   workspaceFiles,
+  workspaceFileSearchRevision,
   workspaceFileVersion,
 } from '@sim/db/schema'
 import { sealBlockSubBlocks } from '@sim/db/sealed-json'
@@ -135,8 +135,8 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
   getSession: async () => ({ user: { id: session.userId }, session: { id: 'session-fixture' } }),
 }))
 
-import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
 import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
+import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { encryptSecret } from '@/lib/core/security/encryption'
@@ -351,7 +351,10 @@ describe('moving items out of a retired workspace', () => {
 
   /** Retires the source; everything in it is created before this, as in production. */
   async function retire(workspaceId = sourceId) {
-    await db.update(workspace).set({ retiredAt: sql`now()` }).where(eq(workspace.id, workspaceId))
+    await db
+      .update(workspace)
+      .set({ retiredAt: sql`now()` })
+      .where(eq(workspace.id, workspaceId))
   }
 
   async function upload(content: string | Buffer, name: string, contentType = 'text/plain') {
@@ -3152,7 +3155,10 @@ describe('moving items out of a retired workspace', () => {
       await retire()
       const result = await inOrder(
         (tx) =>
-          tx.update(workspace).set({ retiredAt: sql`now()` }).where(eq(workspace.id, targetId)),
+          tx
+            .update(workspace)
+            .set({ retiredAt: sql`now()` })
+            .where(eq(workspace.id, targetId)),
         () => move([file])
       )
       expect(result).toMatchObject({ status: 'rejected', reason: { code: 'validation' } })

@@ -1,4 +1,1 @@
-export {
-  downloadCopilotFile,
-  uploadCopilotFile,
-} from './file-manager'
+export { downloadCopilotFile, uploadCopilotFile } from './file-manager'

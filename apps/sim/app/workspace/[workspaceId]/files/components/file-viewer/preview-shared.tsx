@@ -29,7 +29,7 @@ export const UnsupportedPreview = memo(function UnsupportedPreview({
       <p className='text-[14px] text-[var(--text-primary)]'>
         Preview not available{reason ? '' : ext ? ` for .${ext} files` : ' for this file'}
       </p>
-      <p className='text-[var(--text-muted)] text-small'>
+      <p className='text-small text-[var(--text-muted)]'>
         {reason ?? 'Download this file to view it'}
       </p>
     </div>
@@ -40,7 +40,7 @@ export function PreviewError({ label, error }: { label: string; error: string })
   return (
     <div className='flex flex-1 flex-col items-center justify-center gap-[8px]'>
       <p className='text-[14px] text-[var(--text-primary)]'>Failed to preview {label}</p>
-      <p className='text-[var(--text-muted)] text-small'>{error}</p>
+      <p className='text-small text-[var(--text-muted)]'>{error}</p>
     </div>
   )
 }
@@ -54,7 +54,7 @@ export function PreviewNotice({ children }: PreviewNoticeProps) {
   return (
     <p
       role='status'
-      className='shrink-0 break-words border-[var(--border)] border-b px-4 py-2 text-[var(--text-body)] text-small'
+      className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-small break-words text-[var(--text-body)]'
     >
       {children}
     </p>
@@ -65,7 +65,7 @@ export function PreviewNotice({ children }: PreviewNoticeProps) {
 export function PreviewEmpty() {
   return (
     <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
-      <p className='text-[var(--text-muted)] text-small'>No data to display</p>
+      <p className='text-small text-[var(--text-muted)]'>No data to display</p>
     </div>
   )
 }

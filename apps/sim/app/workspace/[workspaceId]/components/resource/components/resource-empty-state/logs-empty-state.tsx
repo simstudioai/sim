@@ -55,7 +55,7 @@ function LogsGraphic() {
               style={{ width: row.detail, background: INK.detail }}
             />
           </span>
-          <span className='shrink-0 text-[var(--text-muted)] text-micro leading-none'>
+          <span className='shrink-0 text-micro leading-none text-[var(--text-muted)]'>
             {row.stamp}
           </span>
         </div>

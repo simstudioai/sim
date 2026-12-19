@@ -4,7 +4,6 @@ import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/fold
 import { permissionsMock } from '@sim/testing/mocks/permissions.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { tableMock } from '@sim/testing/mocks/table.mock'
 import { tableApiMock, tableApiMockFns } from '@sim/testing/mocks/table-api.mock'
 import {
   tableApplicationTablesMock,
@@ -17,6 +16,7 @@ import {
 } from '@sim/testing/mocks/table-route-utils.mock'
 import { tableServiceMock, tableServiceMockFns } from '@sim/testing/mocks/table-service.mock'
 import { tableWireMock } from '@sim/testing/mocks/table-wire.mock'
+import { tableMock } from '@sim/testing/mocks/table.mock'
 import type { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

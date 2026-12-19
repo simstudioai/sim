@@ -150,9 +150,8 @@ export async function assertLargeValueRefAccess(
     throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
   if (key.workspaceId !== context.workspaceId) {
-    const { isLargeValueInWorkspace } = await import(
-      '@/lib/execution/payloads/large-value-metadata'
-    )
+    const { isLargeValueInWorkspace } =
+      await import('@/lib/execution/payloads/large-value-metadata')
     if (!(await isLargeValueInWorkspace(ref.key, context.workspaceId))) {
       throw new Error(LARGE_VALUE_UNAVAILABLE)
     }
@@ -399,9 +398,8 @@ export async function readUserFileContentWithContributors(
     options.principal &&
     options.workspaceId
   ) {
-    const { resolveStoredFileProvenanceSource } = await import(
-      '@/lib/execution/payloads/file-secret-provenance'
-    )
+    const { resolveStoredFileProvenanceSource } =
+      await import('@/lib/execution/payloads/file-secret-provenance')
     sourceIdentity = (
       await resolveStoredFileProvenanceSource(file, {
         ...options,

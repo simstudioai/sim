@@ -29,8 +29,8 @@ import { type MothershipResource, sanitizeChatResources } from '@/lib/mothership
 import { executeTool, registerHandler } from '@/lib/mothership/tool-executor/executor'
 import { createServerToolHandler } from '@/lib/mothership/tools/registry/server-tool-adapter'
 import {
-  POST as addMothershipResource,
   DELETE as removeMothershipResource,
+  POST as addMothershipResource,
 } from '@/app/api/mothership/chat/resources/route'
 import { GET as readMothershipChat } from '@/app/api/mothership/chats/[chatId]/route'
 

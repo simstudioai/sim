@@ -19,10 +19,10 @@ import {
 } from '@/ee/workspace-forking/components/fork-sync/cleared-refs-list'
 import {
   effectiveForkTarget,
-  type ForkParentResolution,
   forkCopyingKeys,
   forkDefaultCopySelection,
   forkMappedCopyableKeys,
+  type ForkParentResolution,
   forkParentResolution,
   forkRefKey,
   forkRequiredKindsLabel,
@@ -32,8 +32,8 @@ import {
 } from '@/ee/workspace-forking/components/fork-sync/copy-reconciliation'
 import { isForkSyncConfigurableField } from '@/ee/workspace-forking/components/fork-sync/custom-block-input-control'
 import {
-  type DependentReconfigState,
   dependentKey,
+  type DependentReconfigState,
   effectiveCopyDependentValue,
   effectiveDependentValue,
   isDependentInvalidated,

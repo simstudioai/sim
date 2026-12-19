@@ -91,8 +91,7 @@ export const s3GetObjectTool: ToolConfig = {
         const canonicalHeaders =
           `host:${host}\n` +
           `x-amz-content-sha256:${payloadHash}\n` +
-          `x-amz-date:${amzDate}\n${ 
-          sessionToken ? `x-amz-security-token:${sessionToken}\n` : ''}`
+          `x-amz-date:${amzDate}\n${sessionToken ? `x-amz-security-token:${sessionToken}\n` : ''}`
         const signedHeaders = sessionToken
           ? 'host;x-amz-content-sha256;x-amz-date;x-amz-security-token'
           : 'host;x-amz-content-sha256;x-amz-date'

@@ -6,17 +6,17 @@ import {
   authenticateDeployedChatContract,
   type ChatAuthType,
   type CreateChatBody,
-  type CreateChatResponse,
   createChatContract,
+  type CreateChatResponse,
+  deleteChatContract,
   type DeployedChatAuthBody,
   type DeployedChatConfig,
-  deleteChatContract,
   getChatPasswordContract,
   getDeployedChatConfigContract,
   requestChatEmailOtpContract,
   type UpdateChatBody,
-  type UpdateChatResponse,
   updateChatContract,
+  type UpdateChatResponse,
   verifyChatEmailOtpContract,
 } from '@/lib/api/contracts/chats'
 import { parseInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
@@ -212,8 +212,7 @@ interface DeleteChatVariables {
  * Data returned by chat create/update mutations
  */
 type ChatMutationData =
-  | Pick<CreateChatResponse, 'chatUrl' | 'chatId'>
-  | Pick<UpdateChatResponse, 'chatUrl'>
+  Pick<CreateChatResponse, 'chatUrl' | 'chatId'> | Pick<UpdateChatResponse, 'chatUrl'>
 
 function throwUserFriendlyIdentifierError(error: unknown): never {
   if (error instanceof ApiClientError && error.message === 'Identifier already in use') {

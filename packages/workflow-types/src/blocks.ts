@@ -1,12 +1,5 @@
 export type PrimitiveValueType =
-  | 'string'
-  | 'number'
-  | 'boolean'
-  | 'json'
-  | 'array'
-  | 'file'
-  | 'file[]'
-  | 'any'
+  'string' | 'number' | 'boolean' | 'json' | 'array' | 'file' | 'file[]' | 'any'
 
 export type SubBlockType =
   | 'short-input'

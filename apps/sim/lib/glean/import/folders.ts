@@ -1,4 +1,4 @@
-import { folder, type SourceImportObjectType, sourceImport } from '@sim/db/schema'
+import { folder, sourceImport, type SourceImportObjectType } from '@sim/db/schema'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { type GleanImportSection, gleanImportSectionOf } from '@/lib/glean/import/ledger'
 import { type GleanRunLease, withRun } from '@/lib/glean/import/runs'

@@ -52,8 +52,8 @@ import {
   type PersistedMessage,
 } from '@/lib/mothership/chat/persisted-message'
 import {
-  type RevealedSimKeysByMessage,
   restoreRevealedSimKeysForMessage,
+  type RevealedSimKeysByMessage,
 } from '@/lib/mothership/chat/sim-key-redaction'
 import {
   MOTHERSHIP_CHAT_API_PATH,
@@ -77,11 +77,12 @@ import {
   getChatResourceSelectionId,
   isAddressableResource,
   isEphemeralResource,
-  type MothershipResourceUpdate,
   mergeChatResource,
+  type MothershipResourceUpdate,
   reorderStoredChatResources,
   sanitizeChatResources,
 } from '@/lib/mothership/resources/types'
+import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
 import { executeBrowserToolOnClient } from '@/lib/mothership/tools/client/browser-tool-execution'
 import { executeComputerToolOnClient } from '@/lib/mothership/tools/client/computer-tool-execution'
 import {
@@ -91,15 +92,14 @@ import {
 } from '@/lib/mothership/tools/client/run-tool-execution'
 import { executeTerminalToolOnClient } from '@/lib/mothership/tools/client/terminal-tool-execution'
 import { setCurrentChatTraceparent } from '@/lib/mothership/tools/client/trace-context'
-import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
 import { isNativeFileTool, isUserLocalVfsToolCall } from '@/lib/mothership/tools/local-filesystem'
 import { initTerminalTransport } from '@/lib/terminal/transport'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
 import {
   type DesktopToolSession,
-  type DesktopToolTurn,
   desktopToolSession,
+  type DesktopToolTurn,
   stopDesktopTools,
 } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
 import { useFilePreviewController } from '@/app/workspace/[workspaceId]/home/hooks/preview'
@@ -177,8 +177,8 @@ import {
   getReplayCompletedWorkflowToolCallIds,
   hasTerminalPersistedAssistantForStream,
   markMessageStopped,
-  type ReconnectReplaySelection,
   reconcileLiveAssistantTurn,
+  type ReconnectReplaySelection,
   selectReconnectReplayState,
 } from './message-reconcile'
 import {
@@ -195,8 +195,8 @@ import {
 import {
   acceptedMessageIds,
   needsResendCheck,
-  type ResendVerdict,
   requeuedFields,
+  type ResendVerdict,
   resendVerdict,
   sendPayload,
   sendRetry,
@@ -241,11 +241,7 @@ interface FinalizeOptions {
  * was refused because that turn holds the chat.
  */
 type ActiveStreamRecoveryReason =
-  | 'pageshow'
-  | 'visible'
-  | 'online'
-  | 'exhausted_recheck'
-  | 'busy_refusal'
+  'pageshow' | 'visible' | 'online' | 'exhausted_recheck' | 'busy_refusal'
 
 /**
  * A send handed back to the caller instead of rendered. `userMessageId` is what

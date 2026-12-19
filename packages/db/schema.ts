@@ -1086,7 +1086,9 @@ export const pausedExecutions = pgTable(
     resumedCount: integer('resumed_count').notNull().default(0),
     automaticResumeRetryCount: integer('automatic_resume_retry_count').notNull().default(0),
     status: text('status').notNull().default('paused'),
-    metadata: jsonb('metadata').notNull().default(sql`'{}'::jsonb`),
+    metadata: jsonb('metadata')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     pausedAt: timestamp('paused_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
     expiresAt: timestamp('expires_at'),
@@ -4856,8 +4858,7 @@ export interface WorkspaceFileSecretProvenanceEntry extends DurableSecretProvena
   sourceUserId: string
 }
 
-export interface StoredWorkspaceFileSecretProvenanceEntry
-  extends WorkspaceFileSecretProvenanceEntry {
+export interface StoredWorkspaceFileSecretProvenanceEntry extends WorkspaceFileSecretProvenanceEntry {
   name: string
   anonymous?: true
 }
@@ -4968,7 +4969,10 @@ export const workspaceFileVersion = pgTable(
     supersededAt: timestamp('superseded_at'),
     source: workspaceFileVersionSourceEnum('source').notNull(),
     /** Users who wrote these bytes, in first-contribution order; empty when unattributable. */
-    authorUserIds: text('author_user_ids').array().notNull().default(sql`'{}'::text[]`),
+    authorUserIds: text('author_user_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     restoredFromVersion: integer('restored_from_version'),
     secretProvenanceStatus: text('secret_provenance_status'),
     secretProvenanceEntries: jsonb('secret_provenance_entries')
@@ -5505,7 +5509,10 @@ export const document = pgTable(
      * documents, and workspace-mode connectors keep the default; a members-mode
      * connector materialises it from `knowledge_document_observation`.
      */
-    acl: text('acl').array().notNull().default(sql`'{ws}'::text[]`),
+    acl: text('acl')
+      .array()
+      .notNull()
+      .default(sql`'{ws}'::text[]`),
     /** Additional OR clauses, all of which must match; preserves source permission intersections. */
     aclRequirements: jsonb('acl_requirements').$type<string[][]>().notNull().default([]),
     /** Last authoritative source ACL evidence; NULL fails closed for mirrored permissions. */
@@ -6816,7 +6823,9 @@ export const issuedSubscriptionOffer = pgTable(
     billingInterval: text('billing_interval').$type<'month' | 'year'>(),
     pausePaymentCollection: boolean('pause_payment_collection'),
     /** People invited to the claimant's workspaces once the plan is active: `{email, role, permission}`. */
-    invitations: jsonb('invitations').notNull().default(sql`'[]'::jsonb`),
+    invitations: jsonb('invitations')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** SHA-256 of the claim link's token; replaced when the offer is resent. */
     tokenHash: text('token_hash').notNull(),
     claimExpiresAt: timestamp('claim_expires_at').notNull(),
@@ -9934,7 +9943,10 @@ export const tableRowExecutions = pgTable(
     jobId: text('job_id'),
     workflowId: text('workflow_id').notNull(),
     error: text('error'),
-    runningBlockIds: text('running_block_ids').array().notNull().default(sql`'{}'::text[]`),
+    runningBlockIds: text('running_block_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     blockErrors: jsonb('block_errors').notNull().default({}),
     cancelledAt: timestamp('cancelled_at'),
     /**
@@ -10232,7 +10244,10 @@ export const dataDrainRuns = pgTable(
     cursorAfter: text('cursor_after'),
     error: text('error'),
     /** Destination-specific delivery locators for this run (e.g. S3 keys, webhook response ids). */
-    locators: jsonb('locators').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    locators: jsonb('locators')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
   },
   (table) => ({
     drainStartedIdx: index('data_drain_runs_drain_started_idx').on(table.drainId, table.startedAt),
@@ -10268,9 +10283,18 @@ export const workspaceSandbox = pgTable(
       .references(() => workspace.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     language: sandboxLanguageEnum('language').notNull(),
-    dependencies: jsonb('dependencies').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
-    cliTools: jsonb('cli_tools').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
-    systemPackages: jsonb('system_packages').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    dependencies: jsonb('dependencies')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    cliTools: jsonb('cli_tools')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    systemPackages: jsonb('system_packages')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     specHash: text('spec_hash').notNull(),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -10744,7 +10768,9 @@ export const copilotServiceUsage = pgTable(
     lastError: text('last_error'),
   },
   (t) => [
-    index('copilot_service_usage_pending_idx').on(t.nextAttemptAt).where(sql`delivered_at IS NULL`),
+    index('copilot_service_usage_pending_idx')
+      .on(t.nextAttemptAt)
+      .where(sql`delivered_at IS NULL`),
   ]
 )
 

@@ -1,11 +1,10 @@
 import { type ComponentProps, forwardRef } from 'react'
 import { Button } from '@sim/emcn'
 
-interface PublicChatActionButtonProps
-  extends Omit<
-    ComponentProps<typeof Button>,
-    'variant' | 'size' | 'iconSize' | 'iconPadding' | 'className'
-  > {
+interface PublicChatActionButtonProps extends Omit<
+  ComponentProps<typeof Button>,
+  'variant' | 'size' | 'iconSize' | 'iconPadding' | 'className'
+> {
   variant: 'primary' | 'quiet'
   'aria-label': string
 }

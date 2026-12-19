@@ -48,8 +48,7 @@ export interface UrlSuggestion {
 }
 
 export type OmniboxSuggestion =
-  | ({ kind: 'site' } & UrlSuggestion)
-  | { kind: 'search'; query: string; url: string }
+  ({ kind: 'site' } & UrlSuggestion) | { kind: 'search'; query: string; url: string }
 
 const HOST_LIKE_INPUT =
   /^([a-z0-9-]+(\.[a-z0-9-]+)+|localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#].*)?$/i

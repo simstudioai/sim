@@ -13,16 +13,9 @@ import type { CreateForkResult } from '@/ee/workspace-forking/lib/create-fork'
 import type { PromoteForkResult } from '@/ee/workspace-forking/lib/promote/promote'
 
 type WorkspaceOperationKind =
-  | 'workflow_import'
-  | 'workspace_fork'
-  | 'workspace_push'
-  | 'workspace_pull'
+  'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
 type WorkspaceOperationStatus =
-  | 'processing'
-  | 'completed'
-  | 'completed_with_warnings'
-  | 'requires_configuration'
-  | 'failed'
+  'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
 
 interface WorkspaceOperationIssue {
   code: string

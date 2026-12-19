@@ -10,8 +10,8 @@ import { parseGitLabCsv } from '@/connectors/gitlab/permission-config/parser'
 import { getGitLabUploadSizeError } from '@/connectors/gitlab/permission-config/request-size'
 import {
   GITLAB_CSV_MAX_BYTES,
-  type GitLabCsvKind,
   gitLabCsvFilesOptional,
+  type GitLabCsvKind,
 } from '@/connectors/gitlab/permission-config/types'
 import type { DiscoveryWait } from '@/hooks/queries/kb/connectors'
 

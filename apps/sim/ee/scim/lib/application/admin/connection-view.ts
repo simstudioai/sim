@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
-  type ScimConnectionSettings,
-  type ScimScope,
   scimConnection,
+  type ScimConnectionSettings,
   scimCredential,
   scimGroup,
+  type ScimScope,
   scimUser,
   workspace,
 } from '@sim/db/schema'

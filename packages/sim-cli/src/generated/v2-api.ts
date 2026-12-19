@@ -3746,8 +3746,7 @@ type CreateKnowledgeDocumentUploadResponseRef1 = {
 }
 
 type CreateKnowledgeDocumentUploadResponseRef2 =
-  | CreateKnowledgeDocumentUploadResponseRef3
-  | CreateKnowledgeDocumentUploadResponseRef4
+  CreateKnowledgeDocumentUploadResponseRef3 | CreateKnowledgeDocumentUploadResponseRef4
 
 type CreateKnowledgeDocumentUploadResponseRef3 = {
   method: 'put'
@@ -6211,18 +6210,7 @@ export type DeleteFileFolderQuery = {
   workspaceId: string
   path: DeleteFileFolderQueryRef0
   recursive?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
 }
 
 type DeleteFileFolderResponseRef0 = {
@@ -6345,18 +6333,7 @@ export type DeleteKnowledgeFolderQuery = {
   workspaceId: string
   path: DeleteKnowledgeFolderQueryRef0
   recursive?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
 }
 
 type DeleteKnowledgeFolderResponseRef0 = {
@@ -6623,18 +6600,7 @@ export type DeleteTableFolderQuery = {
   workspaceId: string
   path: DeleteTableFolderQueryRef0
   recursive?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
 }
 
 type DeleteTableFolderResponseRef0 = {
@@ -6840,18 +6806,7 @@ export type DeleteWorkflowFolderQuery = {
   workspaceId: string
   path: DeleteWorkflowFolderQueryRef0
   recursive?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
 }
 
 type DeleteWorkflowFolderResponseRef0 = {
@@ -7811,11 +7766,7 @@ type ForkWorkspaceResponseRef0 = {
   kind: 'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
   applied: true
   status:
-    | 'processing'
-    | 'completed'
-    | 'completed_with_warnings'
-    | 'requires_configuration'
-    | 'failed'
+    'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
   resourceIds: Array<string>
   issues: Array<{
     code: string
@@ -8658,18 +8609,7 @@ export type GetLogStatsQuery = {
   endDate?: string
   segmentCount?: number
   includeEmpty?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
 }
 
 type GetLogStatsResponseRef0 = {
@@ -9942,12 +9882,7 @@ export type GetSourceCatalogResponse = {
               resourceKind?: string
               storage: 'native' | 'json-string'
               structured?:
-                | 'tools'
-                | 'branches'
-                | 'tableRows'
-                | 'inputFormat'
-                | 'variables'
-                | 'skills'
+                'tools' | 'branches' | 'tableRows' | 'inputFormat' | 'variables' | 'skills'
               acceptsNumber?: boolean
               neverDecoded?: boolean
               tableFilter?: boolean
@@ -10175,12 +10110,7 @@ export type GetSourceCatalogResponse = {
               resourceKind?: string
               storage: 'native' | 'json-string'
               structured?:
-                | 'tools'
-                | 'branches'
-                | 'tableRows'
-                | 'inputFormat'
-                | 'variables'
-                | 'skills'
+                'tools' | 'branches' | 'tableRows' | 'inputFormat' | 'variables' | 'skills'
               acceptsNumber?: boolean
               neverDecoded?: boolean
               tableFilter?: boolean
@@ -11091,14 +11021,7 @@ type GetWorkflowRunResponseRef5 = {
   runId: string
   workflowId: string
   status:
-    | 'pending'
-    | 'running'
-    | 'paused'
-    | 'redacting'
-    | 'completed'
-    | 'failed'
-    | 'cancelled'
-    | 'queued'
+    'pending' | 'running' | 'paused' | 'redacting' | 'completed' | 'failed' | 'cancelled' | 'queued'
   trigger: string | null
   startedAt: string | null
   endedAt: string | null
@@ -11626,11 +11549,7 @@ type GetWorkspaceOperationResponseRef0 = {
   kind: 'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
   applied: true
   status:
-    | 'processing'
-    | 'completed'
-    | 'completed_with_warnings'
-    | 'requires_configuration'
-    | 'failed'
+    'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
   resourceIds: Array<string>
   issues: Array<{
     code: string
@@ -12233,11 +12152,7 @@ type ImportWorkflowResponseRef1 = {
   kind?: 'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
   applied?: true
   status?:
-    | 'processing'
-    | 'completed'
-    | 'completed_with_warnings'
-    | 'requires_configuration'
-    | 'failed'
+    'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
   resourceIds?: Array<string>
   issues?: Array<{
     code: string
@@ -12695,18 +12610,7 @@ export type ListFileFoldersQuery = {
   sortOrder?: 'asc' | 'desc'
   scope?: 'active' | 'archived'
   recursive?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
   depth?: number
 }
 
@@ -12730,18 +12634,7 @@ export type ListFilesQuery = {
   workspaceId: string
   folderPath?: ListFilesQueryRef0
   recursive?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
   scope?: 'active' | 'archived'
   search?: string
   sortBy?: 'name' | 'size' | 'uploadedAt' | 'updatedAt'
@@ -14221,18 +14114,7 @@ type ListProjectFilesQueryRef0 = string
 export type ListProjectFilesQuery = {
   folderPath?: ListProjectFilesQueryRef0
   recursive?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
   scope?: 'active' | 'archived'
   search?: string
   sortBy?: 'name' | 'size' | 'uploadedAt' | 'updatedAt'
@@ -15368,11 +15250,7 @@ type ListWorkspaceOperationsResponseRef0 = {
   kind: 'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
   applied: true
   status:
-    | 'processing'
-    | 'completed'
-    | 'completed_with_warnings'
-    | 'requires_configuration'
-    | 'failed'
+    'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
   resourceIds: Array<string>
   issues: Array<{
     code: string
@@ -18007,11 +17885,7 @@ type PullWorkspaceResponseRef0 = {
   kind: 'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
   applied: true
   status:
-    | 'processing'
-    | 'completed'
-    | 'completed_with_warnings'
-    | 'requires_configuration'
-    | 'failed'
+    'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
   resourceIds: Array<string>
   issues: Array<{
     code: string
@@ -18119,11 +17993,7 @@ type PushWorkspaceResponseRef0 = {
   kind: 'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
   applied: true
   status:
-    | 'processing'
-    | 'completed'
-    | 'completed_with_warnings'
-    | 'requires_configuration'
-    | 'failed'
+    'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
   resourceIds: Array<string>
   issues: Array<{
     code: string
@@ -20056,18 +19926,7 @@ export type SearchFileContentQuery = {
   maxResults?: number
   folderPaths?: string
   includeSubfolders?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
 }
 
 type SearchFileContentResponseRef0 = {
@@ -20281,18 +20140,7 @@ export type SearchProjectFileContentQuery = {
   maxResults?: number
   folderPaths?: string
   includeSubfolders?:
-    | 'true'
-    | '1'
-    | 'yes'
-    | 'on'
-    | 'y'
-    | 'enabled'
-    | 'false'
-    | '0'
-    | 'no'
-    | 'off'
-    | 'n'
-    | 'disabled'
+    'true' | '1' | 'yes' | 'on' | 'y' | 'enabled' | 'false' | '0' | 'no' | 'off' | 'n' | 'disabled'
 }
 
 type SearchProjectFileContentResponseRef0 = {

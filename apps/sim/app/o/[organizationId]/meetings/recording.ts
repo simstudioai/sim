@@ -1,6 +1,6 @@
 import {
-  type DesktopMeetingRecording,
   describeRecording,
+  type DesktopMeetingRecording,
   type MeetingMessage,
   type MeetingRemedy,
 } from '@sim/desktop-bridge'

@@ -37,7 +37,7 @@ function downloadToken(call: number): CancellationTokenMock {
   return (autoUpdaterMock.downloadUpdate.mock.calls[call] as unknown[])[0] as CancellationTokenMock
 }
 
-import { app, dialog, shell, autoUpdater as squirrelUpdater } from 'electron'
+import { app, autoUpdater as squirrelUpdater, dialog, shell } from 'electron'
 import {
   checkForUpdatesInteractive,
   feedUrlForOrigin,
@@ -274,10 +274,12 @@ describe('initUpdater state machine', () => {
   })
 
   it('keeps one restart confirmation in flight across repeated install requests', async () => {
-    let resolveConfirmation: (result: { response: number; checkboxChecked: boolean }) => void =
-      () => {
-        throw new Error('Restart confirmation did not initialize')
-      }
+    let resolveConfirmation: (result: {
+      response: number
+      checkboxChecked: boolean
+    }) => void = () => {
+      throw new Error('Restart confirmation did not initialize')
+    }
     vi.mocked(dialog.showMessageBox).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -510,10 +512,12 @@ describe('initUpdater state machine', () => {
   })
 
   it('installs a replacement that finished staging while the restart prompt was open', async () => {
-    let resolveConfirmation: (result: { response: number; checkboxChecked: boolean }) => void =
-      () => {
-        throw new Error('Restart confirmation did not initialize')
-      }
+    let resolveConfirmation: (result: {
+      response: number
+      checkboxChecked: boolean
+    }) => void = () => {
+      throw new Error('Restart confirmation did not initialize')
+    }
     const { handle } = await createUpdater({
       withRunningWork: 'A window has unsaved changes.',
     })

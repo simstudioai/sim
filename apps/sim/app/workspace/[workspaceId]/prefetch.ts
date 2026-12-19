@@ -13,8 +13,8 @@ import {
   forkAvailabilityKeys,
 } from '@/ee/workspace-forking/hooks/use-forking-available'
 import {
-  MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mapChat,
+  MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mothershipChatKeys,
 } from '@/hooks/queries/mothership-chats'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
@@ -125,9 +125,8 @@ export async function prefetchWorkspaceForkAvailability(
   await queryClient.prefetchQuery({
     queryKey: forkAvailabilityKeys.detail(workspaceId),
     queryFn: async () => {
-      const { getWorkspaceForkAvailability } = await import(
-        '@/ee/workspace-forking/application/discovery'
-      )
+      const { getWorkspaceForkAvailability } =
+        await import('@/ee/workspace-forking/application/discovery')
       return getWorkspaceForkAvailability.execute({ principal, input: { workspaceId } })
     },
     staleTime: FORK_AVAILABILITY_STALE_TIME,

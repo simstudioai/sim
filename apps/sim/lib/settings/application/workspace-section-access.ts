@@ -6,8 +6,8 @@ import {
   UNIFIED_TO_WORKSPACE_SECTION,
   type UnifiedSettingsSection,
   WORKSPACE_PERMISSION_CONFIG_KEYS,
-  type WorkspaceSettingsSection,
   workspaceSectionUsesPermissionConfig,
+  type WorkspaceSettingsSection,
 } from '@/components/settings/navigation'
 import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'

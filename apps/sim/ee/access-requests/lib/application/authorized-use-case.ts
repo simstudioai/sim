@@ -73,21 +73,31 @@ interface AccessRequestTransactionHooks<I, R, L> {
   afterCommit?(args: AccessRequestCall<I> & { result: R }): Promise<void>
 }
 
-interface PreparedAccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization, L>
-  extends AccessRequestUseCaseDefinition<I, R, A> {
+interface PreparedAccessRequestUseCase<
+  I,
+  R,
+  P,
+  E extends DbOrTx,
+  A extends Authorization,
+  L,
+> extends AccessRequestUseCaseDefinition<I, R, A> {
   prepare(args: A & AccessRequestCall<I>): Promise<P>
   execute(args: A & AccessRequestExecution<I, E, P, L>): Promise<R>
 }
 
-interface UnpreparedAccessRequestUseCase<I, R, E extends DbOrTx, A extends Authorization, L>
-  extends AccessRequestUseCaseDefinition<I, R, A> {
+interface UnpreparedAccessRequestUseCase<
+  I,
+  R,
+  E extends DbOrTx,
+  A extends Authorization,
+  L,
+> extends AccessRequestUseCaseDefinition<I, R, A> {
   prepare?: never
   execute(args: A & AccessRequestExecution<I, E, undefined, L>): Promise<R>
 }
 
 type AccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization, L> =
-  | PreparedAccessRequestUseCase<I, R, P, E, A, L>
-  | UnpreparedAccessRequestUseCase<I, R, E, A, L>
+  PreparedAccessRequestUseCase<I, R, P, E, A, L> | UnpreparedAccessRequestUseCase<I, R, E, A, L>
 
 type PreparedDefinition<I, R, P, A extends Authorization, L = undefined> =
   | (PreparedAccessRequestUseCase<I, R, P, DbTransaction, A, L> &
@@ -100,8 +110,7 @@ type UnpreparedDefinition<I, R, A extends Authorization, L = undefined> =
   | (UnpreparedAccessRequestUseCase<I, R, DbClient, A, undefined> & { mutation?: false })
 
 type AnyAccessRequestUseCase<I, R, P, A extends Authorization, L> =
-  | PreparedDefinition<I, R, P, A, L>
-  | UnpreparedDefinition<I, R, A, L>
+  PreparedDefinition<I, R, P, A, L> | UnpreparedDefinition<I, R, A, L>
 
 /** The member a member use case's input names, for one that lets a caller name another. */
 interface MemberSubjectDeclaration<I> {

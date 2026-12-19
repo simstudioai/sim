@@ -11,9 +11,9 @@ import {
 } from '@/lib/billing/core/plan'
 import { formatCredits } from '@/lib/billing/credits/conversion'
 import {
+  isEnterprise as isPlanEnterprise,
   isMaxTier,
   isOrgPlan,
-  isEnterprise as isPlanEnterprise,
   isPro as isPlanPro,
   isTeam as isPlanTeam,
   sqlIsPaid,
@@ -225,9 +225,7 @@ export async function hasPaidSubscription(
 }
 
 export type OrganizationCoverageResult =
-  | { status: 'covered'; organizationId: string }
-  | { status: 'not-covered' }
-  | { status: 'unknown' }
+  { status: 'covered'; organizationId: string } | { status: 'not-covered' } | { status: 'unknown' }
 
 /**
  * Check whether an organization already covers this user with an entitled
@@ -662,8 +660,8 @@ async function hasWorkspaceTierAccess(
  * per-feature deployment and env short-circuits live in the wrappers and still run
  * per call.
  */
-const hasMaxTierWorkspaceAccess = cache(
-  (workspaceId: string): Promise<boolean> => hasWorkspaceTierAccess(workspaceId, isMaxTier)
+const hasMaxTierWorkspaceAccess = cache((workspaceId: string): Promise<boolean> =>
+  hasWorkspaceTierAccess(workspaceId, isMaxTier)
 )
 
 /**
@@ -827,9 +825,8 @@ export async function sendPlanWelcomeEmail(
         .limit(1)
 
       if (users.length > 0 && users[0].email) {
-        const { getPlanWelcomeSubject, renderPlanWelcomeEmail } = await import(
-          '@/components/emails'
-        )
+        const { getPlanWelcomeSubject, renderPlanWelcomeEmail } =
+          await import('@/components/emails')
         const { sendEmail } = await import('@/lib/messaging/email/mailer')
 
         const baseUrl = getBaseUrl()

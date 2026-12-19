@@ -378,7 +378,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     if (screen === 'off') {
       return (
         <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-          <p className='min-w-0 flex-1 basis-[220px] text-pretty text-[var(--text-muted)] text-sm'>
+          <p className='min-w-0 flex-1 basis-[220px] text-sm text-pretty text-[var(--text-muted)]'>
             Importing from Glean is turned off for your organization. An admin can turn it on.
           </p>
           {account}

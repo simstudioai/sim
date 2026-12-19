@@ -67,12 +67,12 @@ vi.mock('@/lib/projects/rollout.server', async (importOriginal) => ({
 }))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 
+import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import {
   RETIRED_WORKSPACE_REPORT_KINDS,
   type RetiredWorkspaceItem,
   type RetiredWorkspaceReportKind,
 } from '@/lib/api/contracts/v2/retired-workspaces'
-import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import type { SettingsContext } from '@/lib/mothership/application/settings-context'

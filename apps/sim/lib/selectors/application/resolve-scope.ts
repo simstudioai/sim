@@ -11,8 +11,7 @@ import type { ActiveWorkspaceApplicationContext } from '@/lib/workspaces/applica
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 export type WorkspaceSelectorApplicationContext = (
-  | ActiveWorkflowApplicationContext
-  | ActiveWorkspaceApplicationContext
+  ActiveWorkflowApplicationContext | ActiveWorkspaceApplicationContext
 ) & {
   selectorKey: ServerSelectorKey
   selectorManifest: SelectorManifestEntry

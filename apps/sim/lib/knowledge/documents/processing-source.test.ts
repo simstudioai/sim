@@ -1060,8 +1060,7 @@ describe('processDocumentAsync write guards', () => {
         processingError: EMBEDDING_QUOTA_EXHAUSTED_MESSAGE,
       })
       const attempts = (failure![0] as Record<string, unknown>).processingAttempts as
-        | { toSQL: () => { params: unknown[]; sql: string } }
-        | undefined
+        { toSQL: () => { params: unknown[]; sql: string } } | undefined
       if (refundsAttempt) {
         expect(attempts?.toSQL().sql).toBe('GREATEST(? - 1, 0)')
         expect(attempts?.toSQL().params).toEqual([schemaMock.document.processingAttempts])

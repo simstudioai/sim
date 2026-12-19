@@ -575,25 +575,25 @@ export function AddConnectorModal({
     !isSearchIndex ||
     Boolean(
       connectorConfig?.search &&
-        access.accessMode !== 'workspace' &&
-        (!isMembersMode || allowMembers) &&
-        (access.accessMode !== 'admin' || allowAdmin)
+      access.accessMode !== 'workspace' &&
+      (!isMembersMode || allowMembers) &&
+      (access.accessMode !== 'admin' || allowAdmin)
     )
   const canSubmit = Boolean(
     connectorConfig &&
-      hasRequiredCredential &&
-      (!showGitLabPermissions || gitlabPermissions.complete) &&
-      hasSearchAccess &&
-      (access.accessMode !== 'admin' || allowAdmin) &&
-      (!isMembersMode || allowMembers) &&
-      !slackSetupRequired &&
-      connectorConfig.configFields.every(
-        (field) =>
-          !isConnectorFieldRequired(field, connectorConfig, access.accessMode) ||
-          !isFieldVisible(field) ||
-          hiddenCapFieldIds.has(field.id) ||
-          isFieldPopulated(field)
-      )
+    hasRequiredCredential &&
+    (!showGitLabPermissions || gitlabPermissions.complete) &&
+    hasSearchAccess &&
+    (access.accessMode !== 'admin' || allowAdmin) &&
+    (!isMembersMode || allowMembers) &&
+    !slackSetupRequired &&
+    connectorConfig.configFields.every(
+      (field) =>
+        !isConnectorFieldRequired(field, connectorConfig, access.accessMode) ||
+        !isFieldVisible(field) ||
+        hiddenCapFieldIds.has(field.id) ||
+        isFieldPopulated(field)
+    )
   )
 
   /** Key-only settings typed before switching to a saved credential are never sent with it. */
@@ -808,7 +808,7 @@ export function AddConnectorModal({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
-              <div className='max-h-[390px] min-h-0 overflow-y-auto [scrollbar-gutter:stable]'>
+              <div className='max-h-[390px] min-h-0 [scrollbar-gutter:stable] overflow-y-auto'>
                 <div className='flex flex-col gap-0.5 pt-2.5 pr-1 pb-4.5'>
                   {availableEntries.map(([type, config]) => (
                     <ConnectorTypeCard
@@ -950,13 +950,11 @@ export function AddConnectorModal({
                       ) : (
                         <ChipCombobox
                           options={[
-                            ...credentials.map(
-                              (cred): ComboboxOption => ({
-                                label: cred.name || cred.provider,
-                                value: cred.id,
-                                icon: withBrandIcon(connectorConfig.icon),
-                              })
-                            ),
+                            ...credentials.map((cred): ComboboxOption => ({
+                              label: cred.name || cred.provider,
+                              value: cred.id,
+                              icon: withBrandIcon(connectorConfig.icon),
+                            })),
                             ...(canAddOAuthAccount
                               ? [
                                   {

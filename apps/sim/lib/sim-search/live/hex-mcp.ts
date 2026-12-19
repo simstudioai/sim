@@ -121,14 +121,15 @@ export async function searchHexMcp(
     documents: read.results,
     hasMore: capped || read.interrupted,
     partial: dropped || capped || localDates || read.interrupted,
-    message:
-      `Hex searches published and unpublished projects. Previews contain project metadata, not notebook evidence. Read a result for its available draft source cells. Search is bounded and has no continuation.${ 
-      localDates ? ' Dates and date sorting cover only the retrieved candidates.' : '' 
-      }${capped ? ' The candidate limit was reached; narrow the query.' : '' 
-      }${dropped ? ' Unsupported or no-longer-readable project metadata was excluded.' : '' 
-      }${read.interrupted
+    message: `Hex searches published and unpublished projects. Previews contain project metadata, not notebook evidence. Read a result for its available draft source cells. Search is bounded and has no continuation.${
+      localDates ? ' Dates and date sorting cover only the retrieved candidates.' : ''
+    }${capped ? ' The candidate limit was reached; narrow the query.' : ''}${
+      dropped ? ' Unsupported or no-longer-readable project metadata was excluded.' : ''
+    }${
+      read.interrupted
         ? ' Hex stopped answering before every project was checked, so only the projects read in time are listed. Search again for the rest.'
-        : ''}`,
+        : ''
+    }`,
   }
 }
 

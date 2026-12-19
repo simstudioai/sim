@@ -1,9 +1,9 @@
 'use client'
 
 import {
-  memo,
   type ClipboardEvent as ReactClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  memo,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
@@ -341,7 +341,7 @@ export const TextEditor = memo(function TextEditor({
   if (hasContentError) {
     return (
       <div className='flex flex-1 items-center justify-center'>
-        <p className='text-[var(--text-muted)] text-small'>
+        <p className='text-small text-[var(--text-muted)]'>
           {contentError ?? 'Failed to load file content'}
         </p>
       </div>
@@ -401,7 +401,7 @@ export const TextEditor = memo(function TextEditor({
               <div className='relative shrink-0'>
                 <div className='h-full w-px bg-[var(--border)]' />
                 <div
-                  className='-left-[3px] absolute top-0 z-10 h-full w-[6px] cursor-col-resize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
+                  className='absolute top-0 -left-[3px] z-10 h-full w-[6px] cursor-col-resize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
                   onMouseDown={() => setIsResizing(true)}
                   onKeyDown={handleSplitKeyDown}
                   tabIndex={0}
@@ -415,7 +415,7 @@ export const TextEditor = memo(function TextEditor({
                   aria-valuetext={`${Math.round(splitPct)}% source, ${Math.round(100 - splitPct)}% preview`}
                 />
                 {isResizing && (
-                  <div className='-translate-x-[0.5px] pointer-events-none absolute top-0 z-20 h-full w-[2px] bg-[var(--selection)]' />
+                  <div className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[0.5px] bg-[var(--selection)]' />
                 )}
               </div>
             )}

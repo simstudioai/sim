@@ -205,14 +205,13 @@ export async function searchLucidMcp(
     documents: read.documents,
     hasMore: capped,
     partial: dropped || capped || localDates || read.interrupted,
-    message:
-      `Lucid finds documents by title keywords, with up to 200 relevance-ranked candidates from the provider and at most 10 current metadata reads. Previews are metadata, not diagram evidence. For shape text, find a document, then set project to its UUID or Lucid URL. No search continuation is available.${ 
+    message: `Lucid finds documents by title keywords, with up to 200 relevance-ranked candidates from the provider and at most 10 current metadata reads. Previews are metadata, not diagram evidence. For shape text, find a document, then set project to its UUID or Lucid URL. No search continuation is available.${
       localDates
         ? ' Dates use current modification timestamps; sorting and the end-date filter cover only the retrieved candidates, not the entire account.'
-        : '' 
-      }${capped ? ' The candidate limit was reached; narrow the title query.' : '' 
-      }${dropped ? ' Unsupported or no-longer-readable search results were excluded.' : '' 
-      }${read.interrupted ? INTERRUPTED_MESSAGE : ''}`,
+        : ''
+    }${capped ? ' The candidate limit was reached; narrow the title query.' : ''}${
+      dropped ? ' Unsupported or no-longer-readable search results were excluded.' : ''
+    }${read.interrupted ? INTERRUPTED_MESSAGE : ''}`,
   }
 }
 
@@ -302,10 +301,9 @@ async function browseFolder(
       read.interrupted ||
       hasDateBounds(input.filters) ||
       Boolean(dateSortDirection(input.filters)),
-    message:
-      `Lucid lists one folder’s direct children, not the entire account. Child folders are navigation references: use browse folder with their ID as project. Continue the same folder with nextCursor, including when no documents matched this page. Dates and sorting apply only to this page’s current document metadata; folder names and document titles are not diagram evidence.${ 
-      dropped ? ' Shortcuts, unsupported items or unreadable metadata were excluded.' : '' 
-      }${read.interrupted ? INTERRUPTED_MESSAGE : ''}`,
+    message: `Lucid lists one folder’s direct children, not the entire account. Child folders are navigation references: use browse folder with their ID as project. Continue the same folder with nextCursor, including when no documents matched this page. Dates and sorting apply only to this page’s current document metadata; folder names and document titles are not diagram evidence.${
+      dropped ? ' Shortcuts, unsupported items or unreadable metadata were excluded.' : ''
+    }${read.interrupted ? INTERRUPTED_MESSAGE : ''}`,
   }
 }
 

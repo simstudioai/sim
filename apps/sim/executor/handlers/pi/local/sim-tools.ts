@@ -46,8 +46,7 @@ function unavailableToolResult(): PiToolResult {
 }
 
 type PiToolResultProjection =
-  | { safe: true; result: PiToolResult }
-  | { safe: false; result: PiToolResult }
+  { safe: true; result: PiToolResult } | { safe: false; result: PiToolResult }
 
 function projectToolResult(
   result: ToolResponse,

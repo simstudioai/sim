@@ -1,7 +1,7 @@
 @import "./tailwind.css";
 @import "tw-animate-css";
 
-@plugin '@tailwindcss/typography';
+@plugin "@tailwindcss/typography";
 
 /**
  * Explicit sources rather than v4's automatic detection, so the scanned set
@@ -10,18 +10,18 @@
  * only bare `text-black` candidate — dropping either silently resolves those to
  * nothing.
  */
-@source '../../app';
-@source '../../components';
-@source '../../blocks';
-@source '../../lib';
-@source '../../ee';
-@source '../../content';
-@source '../../../../packages/emcn/src';
-@source '../../../../packages/workflow-renderer/src';
+@source "../../app";
+@source "../../components";
+@source "../../blocks";
+@source "../../lib";
+@source "../../ee";
+@source "../../content";
+@source "../../../../packages/emcn/src";
+@source "../../../../packages/workflow-renderer/src";
 
 /* Tests are not production styling sources. */
-@source not '../../**/*.test.{js,ts,jsx,tsx,mdx}';
-@source not '../../**/*.spec.{js,ts,jsx,tsx,mdx}';
+@source not "../../**/*.test.{js,ts,jsx,tsx,mdx}";
+@source not "../../**/*.spec.{js,ts,jsx,tsx,mdx}";
 
 /**
  * Nesting-aware dark variant: `dark:` utilities apply inside a `.dark` subtree
@@ -397,8 +397,7 @@ html[data-sim-desktop-title-bar="inset"] {
   --desktop-title-bar-control-size: 30px;
   --desktop-title-bar-control-icon-size: 16px;
   --desktop-title-bar-control-offset: calc(
-    (var(--desktop-title-bar-height) - var(--desktop-title-bar-control-size)) /
-    2
+    (var(--desktop-title-bar-height) - var(--desktop-title-bar-control-size)) / 2
   );
 }
 

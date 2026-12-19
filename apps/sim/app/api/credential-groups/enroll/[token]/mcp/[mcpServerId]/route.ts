@@ -13,9 +13,9 @@ import {
 } from '@/lib/credential-groups/rate-limit'
 import { makeTimedStep } from '@/lib/mcp/oauth'
 import {
-  type CredentialGroupEnrollmentStartRefusal,
   createCredentialGroupEnrollmentRedirect,
   createNoStoreRedirect,
+  type CredentialGroupEnrollmentStartRefusal,
 } from '@/app/api/credential-groups/enrollment-redirect'
 
 export const dynamic = 'force-dynamic'

@@ -9,8 +9,8 @@ import { isPlainRecord, toRecord } from '@sim/utils/object'
 import {
   admitContent,
   admitWrittenContent,
-  ContentRefusedError,
   capabilityGovernedPrincipalUserId,
+  ContentRefusedError,
   isCopilotPrincipal,
   mustClassifyContent,
   type WorkspaceUseCaseAuditRollup,
@@ -31,8 +31,8 @@ import type {
   TableDefinition,
   TablePredicate,
   TableRow,
-  TableRowSecretProvenanceWrite,
   TableRowsCursor,
+  TableRowSecretProvenanceWrite,
   WorkflowGroup,
 } from '@/lib/table'
 import {
@@ -502,8 +502,7 @@ function tableFilterToStorage(
 
 async function throwValidationResponse(
   validation:
-    | { valid: true }
-    | { valid: false; response: { clone(): { json(): Promise<unknown> } } }
+    { valid: true } | { valid: false; response: { clone(): { json(): Promise<unknown> } } }
 ): Promise<void> {
   if (validation.valid) return
   const body = (await validation.response.clone().json()) as {

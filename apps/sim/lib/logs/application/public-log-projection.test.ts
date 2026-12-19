@@ -1,5 +1,12 @@
-import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/folder-queries.mock'
-import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
+import {
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+  resetPermissionGroupScopeMock,
+} from '@sim/testing'
+import {
+  createPersonalApiKeyPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 /**
  * `logs.trace_spans` and `logs.cost` are PROJECTIONS, not gates — a group
  * withholds those fields from the response rather than refusing the read, which
@@ -14,17 +21,9 @@ import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-stor
  * routes resolve their flags through — so they fail if this surface stops
  * projecting.
  */
-
-import {
-  permissionGroupScopeMock,
-  permissionGroupScopeMockFns,
-  resetPermissionGroupScopeMock,
-} from '@sim/testing'
-import {
-  createPersonalApiKeyPrincipal,
-  createWorkspaceApiKeyPrincipal,
-} from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/folder-queries.mock'
+import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,

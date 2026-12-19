@@ -15,12 +15,12 @@ import type { CodeViewFileItem, SupportedLanguages } from '@pierre/diffs'
 import {
   type EditCompletionDecision,
   type Editor,
+  Editor as PierreEditor,
   type EditorChangeEvent,
   type EditorCommand,
   type EditorFactory,
   type EditorOptions,
   type EditorType,
-  Editor as PierreEditor,
   type Position,
   resolveEditorCommandFromKeyboardEvent,
 } from '@pierre/diffs/edit'

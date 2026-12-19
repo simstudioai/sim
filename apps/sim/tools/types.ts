@@ -69,14 +69,7 @@ export type WorkflowToolExecutionContext = {
 }
 
 export type OutputType =
-  | 'string'
-  | 'number'
-  | 'boolean'
-  | 'json'
-  | 'file'
-  | 'file[]'
-  | 'array'
-  | 'object'
+  'string' | 'number' | 'boolean' | 'json' | 'file' | 'file[]' | 'array' | 'object'
 
 export interface OutputProperty {
   type: OutputType

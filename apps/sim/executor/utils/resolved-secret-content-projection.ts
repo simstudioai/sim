@@ -81,8 +81,7 @@ function createResolvedSecretModelMatcher(
 }
 
 export type ResolvedSecretModelMatcherSnapshot =
-  | { complete: true; matcher?: ResolvedSecretMatcher }
-  | { complete: false }
+  { complete: true; matcher?: ResolvedSecretMatcher } | { complete: false }
 
 interface ProjectionState {
   nodes: number

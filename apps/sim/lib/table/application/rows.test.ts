@@ -3,7 +3,6 @@ import {
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableApplicationContextMock,
   tableApplicationContextMockFns,
@@ -18,6 +17,7 @@ import {
   tableRowsServiceMock,
   tableRowsServiceMockFns,
 } from '@sim/testing/mocks/table-rows-service.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TableDefinition } from '@/lib/table/types'

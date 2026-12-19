@@ -442,7 +442,9 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     )
   })
   it('searches the commits of a source limited to a branch project by project, never across the group', async () => {
-    await (await session({ ...groupConfig, ref: 'main' })).search({
+    await (
+      await session({ ...groupConfig, ref: 'main' })
+    ).search({
       query: 'fix',
       limit: 10,
       scopes: [],
@@ -877,7 +879,9 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     mocks.search.mockImplementation(async (_client, input) =>
       kindOf(input) === 'issues' ? hit('issues') : { documents: [] }
     )
-    await (await session(groupConfig, Date.now() + 20_000)).search({
+    await (
+      await session(groupConfig, Date.now() + 20_000)
+    ).search({
       query: 'rotate billing credentials',
       limit: 10,
       scopes: [],
@@ -893,7 +897,9 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       capped: false,
       positions: [{ mode: 'group', projectIndex: 0, page: 3 }],
     }
-    await (await session(groupConfig)).search({
+    await (
+      await session(groupConfig)
+    ).search({
       query: 'fix',
       limit: 10,
       scopes: [],
@@ -1282,7 +1288,9 @@ describe('GitLab group sources searched together', () => {
       expect(containers(page)).toEqual(['42'])
     })
     it('lists dated issues across the instance rather than project by project', async () => {
-      await (await combined()).search({
+      await (
+        await combined()
+      ).search({
         ...issues,
         filters: { startDate: '2026-11-01T00:00:00Z' },
         native: { provider: 'gitlab', query: 'atlas', kind: 'issues' },
@@ -1335,7 +1343,9 @@ describe('GitLab group sources searched together', () => {
         return resolveRest?.(path, options)
       })
 
-      const page = await (await combined()).activity({
+      const page = await (
+        await combined()
+      ).activity({
         start: '2026-11-01T00:00:00.000Z',
         end: '2026-11-03T00:00:00.000Z',
         windowEnd: '2026-11-03T00:00:00.000Z',

@@ -54,8 +54,7 @@ interface MacRecording {
 }
 
 type ActionResult =
-  | { ok: true }
-  | { ok: false; reason: string; activeMeeting?: MeetingConflict['activeMeeting'] }
+  { ok: true } | { ok: false; reason: string; activeMeeting?: MeetingConflict['activeMeeting'] }
 
 /** A line as it was said, to compare with what Sim has of it. */
 export type Spoken = Pick<TranscriptLine, 'text' | 'track' | 'kind' | 'startMs' | 'endMs'> & {

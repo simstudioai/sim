@@ -1,8 +1,8 @@
 import {
-  type CanonicalizeResult,
-  type CanonicalWorkflowMeta,
   calledWorkflowKeys,
+  type CanonicalizeResult,
   canonicalizeUnderLock,
+  type CanonicalWorkflowMeta,
   type Diagnostic,
   parseWorkflowLock,
   type WorkflowLockV1,

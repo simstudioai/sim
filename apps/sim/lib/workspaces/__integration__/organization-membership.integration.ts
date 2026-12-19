@@ -33,8 +33,8 @@ import {
 } from '@/lib/workspaces/permissions/membership-store'
 import {
   DELETE as removeMember,
-  PUT as setMember,
   PATCH as updateMember,
+  PUT as setMember,
 } from '@/app/api/v2/workspaces/[workspaceId]/members/[userId]/route'
 import { addGroupMembers, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 

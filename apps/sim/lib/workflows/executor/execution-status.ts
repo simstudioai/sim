@@ -31,9 +31,9 @@ import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-m
 import { namePausePoints, pauseBaseBlockId } from '@/lib/workflows/executor/pause-block-names'
 import { getAutomaticResumeWaitingMetadata } from '@/lib/workflows/executor/paused-execution-metadata'
 import {
-  RESUME_FAILED_REASON,
   readableJobError,
   readableResumeReason,
+  RESUME_FAILED_REASON,
 } from '@/lib/workflows/executor/resume-policy'
 import type { RunOverrides } from '@/executor/execution/types'
 import type { PauseInputField, PausePoint, ResumeStatus } from '@/executor/types'

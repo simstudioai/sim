@@ -6,8 +6,8 @@ import {
   mcpServers,
   skill,
   userTableDefinitions,
-  workflowBlocks,
   workflow as workflowTable,
+  workflowBlocks,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
@@ -40,7 +40,7 @@ import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { INPUT_DEFINITION_TRIGGER_TYPES } from '@/lib/workflows/triggers/input-definition-triggers'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
-import { type ResourceIdRef, resolveKeys } from '@/lib/workspaces/resource-keys'
+import { resolveKeys, type ResourceIdRef } from '@/lib/workspaces/resource-keys'
 
 const logger = createLogger('ReadSourceResources')
 

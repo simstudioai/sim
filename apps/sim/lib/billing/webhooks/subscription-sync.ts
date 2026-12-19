@@ -371,9 +371,7 @@ export function cancelAtPeriodEndSyncIdempotencyKey(eventId: string): string {
  * deploy) so the committed value is unknown.
  */
 type InflightIntent<T> =
-  | { status: 'none' }
-  | { status: 'legacy' }
-  | { status: 'value'; value: T; committedAt: number }
+  { status: 'none' } | { status: 'legacy' } | { status: 'value'; value: T; committedAt: number }
 
 function latestIntent<T>(
   events: { eventType: string; payload: unknown }[],
@@ -436,9 +434,7 @@ function isCancellationChangedInStripe(event: Stripe.Event): boolean {
 }
 
 type CancelAtPeriodEndSource =
-  | { source: 'unchanged' }
-  | { source: 'pending-sync'; value: boolean }
-  | { source: 'stripe' }
+  { source: 'unchanged' } | { source: 'pending-sync'; value: boolean } | { source: 'stripe' }
 
 /**
  * A Stripe-side change wins over a pending value unless the pending value was committed after

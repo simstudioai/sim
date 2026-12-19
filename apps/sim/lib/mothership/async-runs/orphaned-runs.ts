@@ -1,11 +1,11 @@
 import { db } from '@sim/db'
 import {
-  type CopilotRunStatus,
   copilotAsyncToolCalls,
   copilotChats,
   copilotOrganizationRequestStops,
   copilotRequestStops,
   copilotRuns,
+  type CopilotRunStatus,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'

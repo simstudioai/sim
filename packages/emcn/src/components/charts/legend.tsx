@@ -67,7 +67,7 @@ export function ChartLegend({
             }
             rightAdornment={
               item.value ? (
-                <span className='shrink-0 text-[var(--text-muted)] text-caption tabular-nums'>
+                <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
                   {item.value}
                 </span>
               ) : undefined

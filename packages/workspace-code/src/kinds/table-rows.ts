@@ -29,8 +29,8 @@ import {
   findingLimitReached,
   MAX_FINDINGS_PER_FILE,
   resourceOf,
-  type WorkspaceDiagnostic,
   wholeFile,
+  type WorkspaceDiagnostic,
 } from '../diagnostics'
 import { fingerprintOf } from '../fingerprint'
 import { KIND_DIRS } from '../kind'

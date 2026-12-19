@@ -3,8 +3,8 @@ import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/aut
 import { resolveActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
-  type ListWorkflowExecutionsInput,
   listWorkflowExecutions,
+  type ListWorkflowExecutionsInput,
 } from '@/lib/workflows/executor/execution-queries'
 
 export interface ListWorkflowRunsInput extends Omit<ListWorkflowExecutionsInput, 'workflowId'> {

@@ -6,6 +6,15 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, inArray } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  listWorkspaceApiKeys,
+  workspaceApiKeyOperations,
+} from '@/lib/api-key/application/workspace-api-keys'
+import { workspaceApiKeyErrorPolicy } from '@/lib/api-key/management-error-policy'
+import {
+  apiKeyCreationErrorStatus,
+  performCreateWorkspaceApiKey,
+} from '@/lib/api-key/orchestration'
+import {
   createWorkspaceApiKeyContract,
   deleteWorkspaceApiKeysContract,
   listWorkspaceApiKeysContract,
@@ -16,15 +25,6 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import {
-  listWorkspaceApiKeys,
-  workspaceApiKeyOperations,
-} from '@/lib/api-key/application/workspace-api-keys'
-import { workspaceApiKeyErrorPolicy } from '@/lib/api-key/management-error-policy'
-import {
-  apiKeyCreationErrorStatus,
-  performCreateWorkspaceApiKey,
-} from '@/lib/api-key/orchestration'
 import { getSession } from '@/lib/auth'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'

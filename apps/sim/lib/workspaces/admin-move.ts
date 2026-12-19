@@ -34,8 +34,8 @@ import {
 import {
   addOutboxEventSourceOperationId,
   enqueueOrReschedulePendingOutboxEvent,
-  type OutboxHandler,
   outboxEventHasSourceOperationId,
+  type OutboxHandler,
   outboxPayloadHasSourceOperationId,
 } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
@@ -48,10 +48,10 @@ import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
 import { deleteCustomBlock } from '@/lib/workflows/custom-blocks/operations'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
-  type CrossOrgForkEdge,
   cleanupSourceOrganizationArtifactsTx,
   collectWorkspaceCredentialSummary,
   countRetentionRulesForWorkspace,
+  type CrossOrgForkEdge,
   findAttachedPermissionGroups,
   findCrossOrgForkEdges,
   findInboundSourceOrgCustomBlockUsage,
@@ -431,8 +431,7 @@ function parseAdminWorkspaceMoveOperationPayload(
       sourceOrganizationId: auditRecord.sourceOrganizationId as string | null | undefined,
       unpublishedCustomBlocks:
         (auditRecord.unpublishedCustomBlocks as
-          | Array<{ id: string; type: string; name: string }>
-          | undefined) ?? [],
+          Array<{ id: string; type: string; name: string }> | undefined) ?? [],
       detachedPermissionGroupIds: (auditRecord.detachedPermissionGroupIds as string[]) ?? [],
     },
   }

@@ -55,8 +55,7 @@ const DIRECTORY_ERROR_PREFIX = 'Directory refresh failed: '
 const DIRECTORY_WARNING_PREFIX = 'Directory refresh incomplete: '
 
 export type DirectoryRefreshResult =
-  | { status: 'refreshed' | 'skipped' }
-  | { status: 'partial'; notice: string }
+  { status: 'refreshed' | 'skipped' } | { status: 'partial'; notice: string }
 
 /** Directory workers replace only their notice, preserving content-sync diagnostics. */
 function replaceDirectorySyncNotice(previous: string | null, notice: string | null) {

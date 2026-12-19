@@ -51,9 +51,9 @@ import {
   V2_AUTH_SECURITY_SCHEMES,
   V2_COMMON_HEADERS,
   V2_ERROR_SCHEMA,
-  WORKSPACE_API_KEY_DENIED,
   withErrorExamples,
   withRequestBodyErrors,
+  WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   SOURCE_CATALOG_HEADERS,

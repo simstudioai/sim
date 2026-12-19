@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  createDefaultCredentialGroupPolicyDocument,
   CREDENTIAL_GROUP_POLICY_BATCH_SIZE,
   CREDENTIAL_GROUP_POLICY_DOCUMENT_MAX_BYTES,
   CREDENTIAL_GROUP_WORKFLOW_ACCESS_LIMIT,
   type CredentialGroupPolicyLifecycleStore,
-  createDefaultCredentialGroupPolicyDocument,
   type MissingCredentialGroupPolicyRow,
   parseCredentialGroupPolicyDocument,
   reconcileCredentialGroupResourcePolicies,

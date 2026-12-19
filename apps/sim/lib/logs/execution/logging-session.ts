@@ -17,8 +17,8 @@ import { terminalExecutionLogFields } from '@/lib/logs/execution/cancellation'
 import type { SecretSafeBlockLog } from '@/lib/logs/execution/display-types'
 import { executionLogger } from '@/lib/logs/execution/logger'
 import {
-  type CostSummaryOptions,
   calculateCostSummary,
+  type CostSummaryOptions,
   createEnvironmentObject,
   createTriggerObject,
   loadDeployedWorkflowStateForLogging,
@@ -986,9 +986,8 @@ export class LoggingSession {
 
       if (traceSpans.length > 0) {
         try {
-          const { PlatformEvents, createOTelSpansForWorkflowExecution } = await import(
-            '@/lib/core/telemetry'
-          )
+          const { PlatformEvents, createOTelSpansForWorkflowExecution } =
+            await import('@/lib/core/telemetry')
 
           PlatformEvents.workflowExecuted({
             workflowId: this.workflowId,
@@ -1120,9 +1119,8 @@ export class LoggingSession {
       this.completed = true
 
       try {
-        const { PlatformEvents, createOTelSpansForWorkflowExecution } = await import(
-          '@/lib/core/telemetry'
-        )
+        const { PlatformEvents, createOTelSpansForWorkflowExecution } =
+          await import('@/lib/core/telemetry')
         PlatformEvents.workflowExecuted({
           workflowId: this.workflowId,
           durationMs: Math.max(1, durationMs),
@@ -1200,9 +1198,8 @@ export class LoggingSession {
       this.completed = true
 
       try {
-        const { PlatformEvents, createOTelSpansForWorkflowExecution } = await import(
-          '@/lib/core/telemetry'
-        )
+        const { PlatformEvents, createOTelSpansForWorkflowExecution } =
+          await import('@/lib/core/telemetry')
         PlatformEvents.workflowExecuted({
           workflowId: this.workflowId,
           durationMs: Math.max(1, durationMs),
@@ -1301,9 +1298,8 @@ export class LoggingSession {
       this.completed = true
 
       try {
-        const { PlatformEvents, createOTelSpansForWorkflowExecution } = await import(
-          '@/lib/core/telemetry'
-        )
+        const { PlatformEvents, createOTelSpansForWorkflowExecution } =
+          await import('@/lib/core/telemetry')
         PlatformEvents.workflowExecuted({
           workflowId: this.workflowId,
           durationMs: Math.max(1, durationMs),

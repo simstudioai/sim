@@ -1,6 +1,6 @@
 import {
-  type DesktopMeetingRecording,
   describeRecording,
+  type DesktopMeetingRecording,
   type MeetingRemedy,
 } from '@sim/desktop-bridge'
 import type { PillCommand, PillView } from '@/shared/meeting-pill'

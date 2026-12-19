@@ -788,9 +788,9 @@ describe('Confluence Caelor Optics HTML macros', () => {
       view: opticsView,
       storage:
         `<ac:structured-macro ac:name="section"><ac:rich-text-body>` +
-        `<ac:structured-macro ac:name="column"><ac:rich-text-body>${ 
-        opticsMacro(JSON.stringify({ html: opticsHtml })) 
-        }</ac:rich-text-body></ac:structured-macro></ac:rich-text-body></ac:structured-macro>`,
+        `<ac:structured-macro ac:name="column"><ac:rich-text-body>${opticsMacro(
+          JSON.stringify({ html: opticsHtml })
+        )}</ac:rich-text-body></ac:structured-macro></ac:rich-text-body></ac:structured-macro>`,
     })
 
     const document = await confluenceConnector.getDocument('token', config, 'optics-page', {

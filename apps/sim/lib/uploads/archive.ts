@@ -64,11 +64,7 @@ export const MAX_ARCHIVE_CENTRAL_DIR_EXTRA_BYTES = 4 * 1024 * 1024
 
 /** Reason a {@link ArchiveError} was raised, for mapping to a caller response/status. */
 export type ArchiveErrorReason =
-  | 'invalid'
-  | 'too_many_entries'
-  | 'central_dir_too_large'
-  | 'entry_too_large'
-  | 'total_too_large'
+  'invalid' | 'too_many_entries' | 'central_dir_too_large' | 'entry_too_large' | 'total_too_large'
 
 /**
  * Raised for malformed archives and cap violations. `message` is the single
@@ -140,8 +136,7 @@ const readEntryUncompressedSize = (entry: JSZip.JSZipObject): number | undefined
 }
 
 type InflateResult =
-  | { ok: true; size: number; buffer: Buffer | null }
-  | { ok: false; reason: 'entry' | 'total' }
+  { ok: true; size: number; buffer: Buffer | null } | { ok: false; reason: 'entry' | 'total' }
 
 /**
  * Inflate a single zip entry through a streaming counting sink, tearing the

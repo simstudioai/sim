@@ -16,12 +16,12 @@ import {
   createTrustedCopilotPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import {
   buildPersistedAssistantMessage,
   buildPersistedUserMessage,
 } from '@/lib/mothership/chat/persisted-message'
-import { chatPubSub } from '@/lib/mothership/chat-status'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import type { TaskWakeRequest as WakeRequest } from '@/lib/mothership/generated/tasks'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'

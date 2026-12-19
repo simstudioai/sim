@@ -961,8 +961,7 @@ export type TablePredicate = TableCondition | { all: TablePredicate[] } | { any:
 
 /** A table sort by column: `{ createdAt: 'desc' }`. */
 export type Sort =
-  | Record<string, 'asc' | 'desc'>
-  | Array<{ column: string; direction: 'asc' | 'desc' }>
+  Record<string, 'asc' | 'desc'> | Array<{ column: string; direction: 'asc' | 'desc' }>
 
 /** One knowledge tag filter. */
 export interface TagFilter {

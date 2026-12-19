@@ -387,7 +387,7 @@ export async function waitUntilReady(
     return progress
   }
   try {
-    for (let quietEnds = 0; ; ) {
+    for (let quietEnds = 0; ;) {
       const progress = observe(pod)
       if (progress.state === 'failed') throw progress.error
       if (progress.state === 'ready') {

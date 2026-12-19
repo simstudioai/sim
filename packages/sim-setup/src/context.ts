@@ -11,8 +11,7 @@ const SIM_COMPOSE_MARKER = 'ghcr.io/simstudioai/simstudio'
 const COMPOSE_FILE = 'docker-compose.prod.yml'
 
 export type SetupContext =
-  | { kind: 'source'; root: string }
-  | { kind: 'standalone'; root: string; existing: boolean }
+  { kind: 'source'; root: string } | { kind: 'standalone'; root: string; existing: boolean }
 
 function readPackageName(file: string): string | null {
   if (!existsSync(file)) return null

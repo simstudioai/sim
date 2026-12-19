@@ -218,9 +218,8 @@ export async function buildIntegrationToolSchemas(
   const vis = await getBlockVisibilityForCopilot(userId, workspaceId, options.organizationId)
   let permissionConfig: IntegrationGateConfig | null = null
   if (workspaceId) {
-    const { resolvePermissionGroupConfig } = await import(
-      '@/lib/permission-groups/config-scope.server'
-    )
+    const { resolvePermissionGroupConfig } =
+      await import('@/lib/permission-groups/config-scope.server')
     permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined)
   } else if (options.organizationId) {
     const organizationConfig = await getUserPermissionConfigForOrganization(options.organizationId)

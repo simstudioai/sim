@@ -100,8 +100,8 @@ import {
   document as knowledgeDocument,
   userTableRowSecretProvenance,
   workflowTest,
-  workspaceFileSearchRevision,
   workspaceFiles,
+  workspaceFileSearchRevision,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { eq, sql } from 'drizzle-orm'
@@ -120,9 +120,9 @@ import {
   readSessionSecretProvenance,
 } from '@/lib/execution/remote-sandbox/session-file-provenance'
 import {
+  callV2,
   CANARY,
   type ContentFixture,
-  callV2,
   ORIGIN,
   removeContentFixture,
   seedContentFixture,

@@ -5,6 +5,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds, isEmailBlocked } from '@/lib/auth/ban'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { resolveOrCreateChat } from '@/lib/mothership/chat/lifecycle'
 import { persistCopilotChatTurn } from '@/lib/mothership/chat/messages-store'
 import {
@@ -12,7 +13,6 @@ import {
   buildPersistedUserMessage,
   type PersistedFileAttachment,
 } from '@/lib/mothership/chat/persisted-message'
-import { chatPubSub } from '@/lib/mothership/chat-status'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import * as agentmail from '@/lib/mothership/inbox/agentmail-client'

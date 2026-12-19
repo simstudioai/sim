@@ -22,8 +22,8 @@ import {
   app,
   BrowserWindow,
   dialog,
-  session as electronSession,
   Menu,
+  session as electronSession,
   shell,
   WebContentsView,
 } from 'electron'
@@ -307,14 +307,12 @@ function mockDownloadItem({
     },
     emitUpdated: (state = 'progressing') => {
       const handler = item.on.mock.calls.find(([eventName]) => eventName === 'updated')?.[1] as
-        | ((event: unknown, nextState: 'progressing' | 'interrupted') => void)
-        | undefined
+        ((event: unknown, nextState: 'progressing' | 'interrupted') => void) | undefined
       handler?.({}, state)
     },
     emitDone: (state) => {
       const handler = item.once.mock.calls.find(([eventName]) => eventName === 'done')?.[1] as
-        | ((event: unknown, nextState: MockDownloadDoneState) => void)
-        | undefined
+        ((event: unknown, nextState: MockDownloadDoneState) => void) | undefined
       const savePath = item.setSavePath.mock.calls.at(-1)?.[0] as string | undefined
       if (state === 'completed' && savePath) writeFileSync(savePath, filename)
       handler?.({}, state)
@@ -348,8 +346,7 @@ function startMockDownload(contents: MockView['webContents'], download: MockDown
   const willDownload = webSession.on.mock.calls.find(
     ([eventName]) => eventName === 'will-download'
   )?.[1] as
-    | ((event: unknown, item: MockDownloadHarness['item'], contents: unknown) => void)
-    | undefined
+    ((event: unknown, item: MockDownloadHarness['item'], contents: unknown) => void) | undefined
   if (!willDownload) throw new Error('no will-download listener bound')
   willDownload({}, download.item, contents)
 }
@@ -2038,8 +2035,7 @@ describe('browser-agent session', () => {
     const willDownload = webSession.on.mock.calls.find(
       ([eventName]) => eventName === 'will-download'
     )?.[1] as
-      | ((event: unknown, item: Record<string, unknown>, contents: unknown) => void)
-      | undefined
+      ((event: unknown, item: Record<string, unknown>, contents: unknown) => void) | undefined
     const item = {
       getFilename: vi.fn(() => 'report.csv'),
       getMimeType: vi.fn(() => 'text/csv'),
@@ -2075,8 +2071,7 @@ describe('browser-agent session', () => {
     expect(onDownloadsChanged.mock.calls.at(-1)?.[0].downloads[0]).not.toHaveProperty('savePath')
 
     const done = item.once.mock.calls.find(([eventName]) => eventName === 'done')?.[1] as
-      | ((event: unknown, state: 'completed') => void)
-      | undefined
+      ((event: unknown, state: 'completed') => void) | undefined
     writeFileSync(stagingPath, 'report')
     done?.({}, 'completed')
 
@@ -2098,8 +2093,7 @@ describe('browser-agent session', () => {
     vi.mocked(shell.showItemInFolder).mockClear()
     expect(session.showBrowserDownloadsMenu('chat-test', win, { x: 10, y: 20 })).toBe(true)
     const template = vi.mocked(Menu.buildFromTemplate).mock.calls[0]?.[0] as
-      | MenuItemConstructorOptions[]
-      | undefined
+      MenuItemConstructorOptions[] | undefined
     expect(template?.[0]).toMatchObject({ label: 'report.csv', sublabel: '20 B', enabled: true })
     const reveal = template?.[0]?.click as (() => void) | undefined
     reveal?.()
@@ -2219,8 +2213,7 @@ describe('browser-agent session', () => {
     vi.mocked(Menu.buildFromTemplate).mockClear()
     session.showBrowserDownloadsMenu('chat-test', win, { x: 10, y: 20 })
     const template = vi.mocked(Menu.buildFromTemplate).mock.calls[0]?.[0] as
-      | MenuItemConstructorOptions[]
-      | undefined
+      MenuItemConstructorOptions[] | undefined
     expect(template?.[0]?.sublabel).toContain(
       'the finished download could not be moved to its destination'
     )
@@ -2285,8 +2278,7 @@ describe('browser-agent session', () => {
     vi.mocked(Menu.buildFromTemplate).mockClear()
     session.showBrowserDownloadsMenu('chat-test', win, { x: 10, y: 20 })
     const template = vi.mocked(Menu.buildFromTemplate).mock.calls[0]?.[0] as
-      | MenuItemConstructorOptions[]
-      | undefined
+      MenuItemConstructorOptions[] | undefined
     expect(template?.[0]).toMatchObject({
       label: 'oversized.zip',
       enabled: false,
@@ -2729,8 +2721,7 @@ describe('browser-agent session', () => {
     const willDownload = webSession.on.mock.calls.find(
       ([eventName]) => eventName === 'will-download'
     )?.[1] as
-      | ((event: unknown, item: Record<string, unknown>, contents: unknown) => void)
-      | undefined
+      ((event: unknown, item: Record<string, unknown>, contents: unknown) => void) | undefined
     const item = {
       getFilename: vi.fn(() => 'late.txt'),
       getMimeType: vi.fn(() => 'text/plain'),
@@ -2745,8 +2736,7 @@ describe('browser-agent session', () => {
     }
     willDownload?.({}, item, contents)
     const done = item.once.mock.calls.find(([eventName]) => eventName === 'done')?.[1] as
-      | ((event: unknown, state: 'completed') => void)
-      | undefined
+      ((event: unknown, state: 'completed') => void) | undefined
 
     session.disposeBrowserScope('chat-test')
     done?.({}, 'completed')

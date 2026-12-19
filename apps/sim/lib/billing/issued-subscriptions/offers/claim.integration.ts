@@ -102,8 +102,8 @@ import { POST as resendOfferRoute } from '@/app/api/v1/admin/dashboard/subscript
 import { POST as revokeOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/[id]/revoke/route'
 import { POST as reviewOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/review/route'
 import {
-  POST as issueOffersRoute,
   GET as listOffersRoute,
+  POST as issueOffersRoute,
 } from '@/app/api/v1/admin/dashboard/subscription-offers/route'
 
 const DAY_MS = 86_400_000

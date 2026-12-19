@@ -17,9 +17,9 @@ export function EmptyState({ title, description, graphic, action }: EmptyStatePr
   return (
     <div className='flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8 text-center'>
       {graphic ? <div className='mb-6 flex items-center justify-center'>{graphic}</div> : null}
-      <p className='font-medium text-[var(--text-primary)] text-small'>{title}</p>
+      <p className='text-small font-medium text-[var(--text-primary)]'>{title}</p>
       {description ? (
-        <p className='mt-1 max-w-[240px] text-[var(--text-muted)] text-small leading-5'>
+        <p className='mt-1 max-w-[240px] text-small leading-5 text-[var(--text-muted)]'>
           {description}
         </p>
       ) : null}

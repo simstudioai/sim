@@ -21,7 +21,6 @@ import {
 } from '@sim/testing/mocks/large-value-metadata.mock'
 import { maskClientMock, maskClientMockFns } from '@sim/testing/mocks/mask-client.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsExecutionMock,
   uploadsExecutionMockFns,
@@ -30,6 +29,7 @@ import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as retention from '@/lib/billing/retention'
 import { ExecutionScopeDeletedError } from '@/lib/core/errors/execution-scope-deleted'

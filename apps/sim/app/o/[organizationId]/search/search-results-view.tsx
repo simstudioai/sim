@@ -63,7 +63,7 @@ export function SearchResultsView({
                 SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
                 scrollFadeClass,
                 overflowFadeSizeClass,
-                'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]'
+                'min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto'
               )}
               {...scrollFadeAttributes(scrollEdges)}
             >

@@ -9,7 +9,6 @@ import {
   AGENT_STREAM_PROTOCOL_V1,
   CHAT_OUTPUT_PROTOCOL_V1,
 } from '@/lib/workflows/streaming/agent-stream-protocol'
-import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 import {
   ChatErrorState,
   ChatHeader,
@@ -28,6 +27,7 @@ import {
 import { useChatStreaming } from '@/app/(interfaces)/chat/hooks'
 import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
 import { InterfacesShell } from '@/app/(interfaces)/components'
+import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 import SSOAuth from '@/ee/sso/components/sso-auth'
 import { useDeployedChatConfig } from '@/hooks/queries/chats'
 import { useGitHubStars } from '@/hooks/queries/github-stars'

@@ -3,8 +3,8 @@ import type {
   BrowserPageIssue,
   BrowserPageState,
   BrowserSitePermissionRequest,
-  BrowserTabState,
   BrowserTabsState,
+  BrowserTabState,
 } from '@sim/browser-protocol'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
@@ -101,11 +101,11 @@ function mediaPermissionRequestEqual(
   if (a === b) return true
   return Boolean(
     a &&
-      b &&
-      a.requestId === b.requestId &&
-      a.origin === b.origin &&
-      a.devices.length === b.devices.length &&
-      a.devices.every((device, index) => device === b.devices[index])
+    b &&
+    a.requestId === b.requestId &&
+    a.origin === b.origin &&
+    a.devices.length === b.devices.length &&
+    a.devices.every((device, index) => device === b.devices[index])
   )
 }
 
@@ -122,7 +122,7 @@ function sitePermissionRequestEqual(
 ): boolean {
   return Boolean(
     a === b ||
-      (a && b && a.requestId === b.requestId && a.tabId === b.tabId && a.origin === b.origin)
+    (a && b && a.requestId === b.requestId && a.tabId === b.tabId && a.origin === b.origin)
   )
 }
 

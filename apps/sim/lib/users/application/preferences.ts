@@ -6,9 +6,9 @@ import { eq } from 'drizzle-orm'
 import type { z } from 'zod'
 import {
   type UpdateUserProfileBody,
-  type UserProfileApiUser,
   updateUserProfileBodySchema,
   updateUserSettingsBodySchema,
+  type UserProfileApiUser,
 } from '@/lib/api/contracts/user'
 import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'

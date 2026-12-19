@@ -14,11 +14,11 @@ vi.mock('@sim/security/dns', async (importOriginal) => ({
 }))
 
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
-import { openGatewayTunnel, secureOutboundTunnel } from '@/lib/core/network/gateway.server'
 import {
   type GatewayTlsFixture,
   startGatewayTlsFixture,
 } from '@/lib/core/network/gateway-tls.test-helpers'
+import { openGatewayTunnel, secureOutboundTunnel } from '@/lib/core/network/gateway.server'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'

@@ -2,11 +2,11 @@ import { useCallback, useRef, useState } from 'react'
 import {
   Badge,
   Button,
+  calculateGutterWidth,
+  cn,
   Code,
   Combobox,
   type ComboboxOption,
-  calculateGutterWidth,
-  cn,
   Expandable,
   ExpandableContent,
   getCodeEditorProps,
@@ -351,7 +351,7 @@ function FieldFormat({
       (newValue) => updateField(field.id, 'name', newValue)
     )
 
-    const inputClassName = cn('text-transparent [letter-spacing:inherit] caret-foreground')
+    const inputClassName = cn('[letter-spacing:inherit] text-transparent caret-foreground')
 
     return (
       <>
@@ -431,7 +431,7 @@ function FieldFormat({
       }}
     >
       <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
           {field.name || `${title} ${index + 1}`}
         </span>
         {field.name && showType && (
@@ -497,7 +497,7 @@ function FieldFormat({
       (newValue) => updateField(field.id, 'value', newValue)
     )
 
-    const inputClassName = cn('text-transparent [letter-spacing:inherit] caret-foreground')
+    const inputClassName = cn('[letter-spacing:inherit] text-transparent caret-foreground')
 
     const tagDropdown = fieldState.showTags && (
       <TagDropdown
@@ -520,7 +520,7 @@ function FieldFormat({
         return Array.from({ length: lineCount }, (_, i) => (
           <div
             key={i}
-            className='font-mono text-[var(--text-muted)] text-xs'
+            className='font-mono text-xs text-[var(--text-muted)]'
             style={{ height: `${21}px`, lineHeight: `${21}px` }}
           >
             {i + 1}
@@ -555,7 +555,7 @@ function FieldFormat({
         return Array.from({ length: lineCount }, (_, i) => (
           <div
             key={i}
-            className='font-mono text-[var(--text-muted)] text-xs'
+            className='font-mono text-xs text-[var(--text-muted)]'
             style={{ height: `${21}px`, lineHeight: `${21}px` }}
           >
             {i + 1}
@@ -607,7 +607,7 @@ function FieldFormat({
         Array.from({ length: lineCount }, (_, i) => (
           <div
             key={i}
-            className='font-mono text-[var(--text-muted)] text-xs'
+            className='font-mono text-xs text-[var(--text-muted)]'
             style={{ height: `${21}px`, lineHeight: `${21}px` }}
           >
             {i + 1}
@@ -699,7 +699,7 @@ function FieldFormat({
 
           <Expandable expanded={!field.collapsed}>
             <ExpandableContent>
-              <div className='flex flex-col gap-2 rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+              <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                 <div className='flex flex-col gap-1.5'>
                   {renderFieldLabel('Name')}
                   <div className='relative'>{renderNameInput(field)}</div>
@@ -739,7 +739,7 @@ function FieldFormat({
                         placeholder={descriptionPlaceholder}
                         disabled={isReadOnly}
                         autoComplete='off'
-                        className='allow-scroll w-full overflow-x-auto overflow-y-hidden text-transparent caret-foreground [letter-spacing:inherit] placeholder:text-muted-foreground/50'
+                        className='allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50'
                       />
                       <div
                         ref={(el) => {

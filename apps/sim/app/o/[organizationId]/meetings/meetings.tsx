@@ -125,7 +125,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
           title: {
             label: meeting.title,
             content: (
-              <span className='flex min-w-0 items-center gap-2 text-[var(--text-body)] text-sm'>
+              <span className='flex min-w-0 items-center gap-2 text-sm text-[var(--text-body)]'>
                 {view === 'deleted' ? (
                   <>
                     <OverflowText label={meeting.title} />
@@ -137,7 +137,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
                       href={meetingHref(meeting.id)}
                       prefetch={false}
                       onClick={(event) => event.stopPropagation()}
-                      className='min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)] focus-visible:outline-offset-2'
+                      className='min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-secondary)]'
                     >
                       <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
                     </Link>

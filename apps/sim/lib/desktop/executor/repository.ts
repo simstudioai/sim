@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import {
-  type CopilotRunStatus,
   copilotAsyncToolCalls,
   copilotChats,
   copilotRuns,
+  type CopilotRunStatus,
   desktopDevices,
   session,
 } from '@sim/db/schema'
@@ -307,8 +307,7 @@ export async function getBoundDesktopCall(
 type DesktopTerminalStatus = 'completed' | 'failed' | 'cancelled'
 
 export type DesktopCallAcknowledgement =
-  | { outcome: 'duplicate' | 'superseded'; status: DesktopTerminalStatus }
-  | { outcome: 'unknown' }
+  { outcome: 'duplicate' | 'superseded'; status: DesktopTerminalStatus } | { outcome: 'unknown' }
 
 /**
  * Classifies a result that could not be recorded because the call is already settled. A token

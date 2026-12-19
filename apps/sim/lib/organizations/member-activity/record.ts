@@ -42,8 +42,7 @@ export function isPersonWorkflowRun(
 export type SearchIntegrationOutcome = LiveSearchAccountStatus['status']
 
 export type SearchIntegrationEvent =
-  | { kind: 'search'; outcome: SearchIntegrationOutcome }
-  | { kind: 'open' }
+  { kind: 'search'; outcome: SearchIntegrationOutcome } | { kind: 'open' }
 
 type IntegrationCounter = SearchIntegrationOutcome | 'open'
 

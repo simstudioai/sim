@@ -16,7 +16,7 @@ import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/m
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { useLiveTranscript } from '@/app/o/[organizationId]/meetings/[meetingId]/use-live-transcript'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
-import { type RecordingRemedy, recordingMessage } from '@/app/o/[organizationId]/meetings/recording'
+import { recordingMessage, type RecordingRemedy } from '@/app/o/[organizationId]/meetings/recording'
 import { explainRefusal } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useElapsed, useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
@@ -106,7 +106,7 @@ function RecordingNotice({ recording, meetings }: RecordingNoticeProps) {
   return (
     <div
       role='status'
-      className='flex shrink-0 items-center gap-2 border-[var(--border)] border-b px-3 py-2 text-[var(--text-body)] text-small'
+      className='flex shrink-0 items-center gap-2 border-b border-[var(--border)] px-3 py-2 text-small text-[var(--text-body)]'
     >
       <p className='min-w-0 flex-1'>{text}</p>
       {remedy?.type === 'retry' && remedy.track === 'others' && (
@@ -142,7 +142,7 @@ function WindowButtons({ bridge }: WindowButtonsProps) {
           setDocked(!docked)
         }}
       >
-        <PanelLeft className='-scale-x-100 size-[14px]' />
+        <PanelLeft className='size-[14px] -scale-x-100' />
       </Button>
       <Button variant='quiet' size='icon' aria-label='Hide' onClick={() => bridge.minimize()}>
         <Minus className='size-[14px]' />
@@ -340,9 +340,9 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
   // The recording is this Mac's, so it can be ended whatever Sim says about the meeting.
   return (
     <div className='flex h-dvh flex-col bg-[var(--bg)]'>
-      <header className='flex shrink-0 flex-col gap-2 border-[var(--border)] border-b p-3'>
+      <header className='flex shrink-0 flex-col gap-2 border-b border-[var(--border)] p-3'>
         <div className='flex items-center gap-1'>
-          <h1 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>
+          <h1 className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>
             <OverflowText label={meeting?.title ?? recording?.title ?? 'Meeting'} />
           </h1>
           <WindowButtons bridge={bridge} />

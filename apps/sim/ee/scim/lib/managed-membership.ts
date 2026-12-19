@@ -2,8 +2,8 @@ import { db } from '@sim/db'
 import { member, scimConnection, scimUser } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import {
-  type AnyColumn,
   and,
+  type AnyColumn,
   Column,
   eq,
   getTableName,

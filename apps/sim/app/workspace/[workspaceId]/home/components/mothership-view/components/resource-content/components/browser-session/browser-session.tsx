@@ -335,7 +335,7 @@ function BrowserPanelSnapshotImage({ snapshot, layer, onError }: BrowserPanelSna
       onError={onError}
       style={style}
       className={cn(
-        'pointer-events-none select-none object-fill',
+        'pointer-events-none object-fill select-none',
         style ? 'block' : 'absolute inset-0 size-full max-w-none'
       )}
     />
@@ -447,9 +447,9 @@ export function BrowserSession({
   const suspended = useBrowserSessionStore((state) => state.sessions[scopeId]?.suspended ?? false)
   const showEmptyState = Boolean(
     pageState &&
-      !pageState.loading &&
-      !pageState.issue &&
-      (!pageState.url || pageState.url === 'about:blank')
+    !pageState.loading &&
+    !pageState.issue &&
+    (!pageState.url || pageState.url === 'about:blank')
   )
   const hasRendererPage = Boolean(pageState?.issue) || showEmptyState
   const [importOpen, setImportOpen] = useState(false)
@@ -1045,7 +1045,7 @@ export function BrowserSession({
 
   return (
     <div ref={panelRef} className='flex h-full flex-col overflow-hidden'>
-      <div className='relative shrink-0 border-[var(--border)] border-b bg-[var(--bg)]'>
+      <div className='relative shrink-0 border-b border-[var(--border)] bg-[var(--bg)]'>
         <div className='flex items-center gap-1 px-2.5 py-1.5'>
           <Button
             type='button'
@@ -1382,7 +1382,7 @@ export function BrowserSession({
         {!pageState && (
           <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
             <Globe className='size-[18px] text-[var(--text-tertiary)]' />
-            <p className='text-[var(--text-muted)] text-small'>Starting browser...</p>
+            <p className='text-small text-[var(--text-muted)]'>Starting browser...</p>
           </div>
         )}
         {showEmptyState && (

@@ -8,8 +8,8 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import {
-  type OrgRole,
   organizationRoleLockReason,
+  type OrgRole,
   type PermissionType,
   RoleLockTooltip,
   workspaceRoleLockReason,

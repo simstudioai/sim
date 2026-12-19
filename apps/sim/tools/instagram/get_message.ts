@@ -5,8 +5,8 @@ import type {
 import {
   bearerHeaders,
   graphUrl,
-  type InstagramGraphPage,
   idString,
+  type InstagramGraphPage,
   readGraphError,
   readGraphJson,
 } from '@/tools/instagram/utils'

@@ -16,8 +16,8 @@ import {
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { createRunSegment, recordRunBillingAdmission } from '@/lib/mothership/async-runs/repository'
-import { buildChatTitleContext } from '@/lib/mothership/chat/title-context'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
+import { buildChatTitleContext } from '@/lib/mothership/chat/title-context'
 import {
   MothershipStreamV1EventType,
   MothershipStreamV1SessionKind,
@@ -46,10 +46,10 @@ import {
   isExplicitStopReason,
   registerActiveStream,
   releasePendingChatStream,
-  StreamWriter,
   scheduleBufferCleanup,
   scheduleFilePreviewSessionCleanup,
   startAbortPoller,
+  StreamWriter,
   unregisterActiveStream,
 } from '@/lib/mothership/request/session'
 import { getLocalChatStreamLease } from '@/lib/mothership/request/session/abort'
@@ -289,9 +289,8 @@ export function createSSEStream(params: StreamingOrchestrationParams): ReadableS
       requestId
     )
     try {
-      const { requestExplicitStreamAbort } = await import(
-        '@/lib/mothership/request/session/explicit-abort'
-      )
+      const { requestExplicitStreamAbort } =
+        await import('@/lib/mothership/request/session/explicit-abort')
       await requestExplicitStreamAbort({ streamId, userId, chatId })
     } catch (error) {
       logger.warn('Worker stop after a turn failure was not delivered', {

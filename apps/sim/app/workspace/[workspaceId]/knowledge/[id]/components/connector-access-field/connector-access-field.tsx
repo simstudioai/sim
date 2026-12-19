@@ -198,7 +198,7 @@ export function ConnectorAccessField({
             ))}
           </ChipButtonGroup>
         ) : (
-          <p className='text-[var(--text-body)] text-small'>
+          <p className='text-small text-[var(--text-body)]'>
             {modes.find((entry) => entry.mode === value.accessMode)?.label}
           </p>
         )}

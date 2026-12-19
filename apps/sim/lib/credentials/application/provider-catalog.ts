@@ -81,8 +81,7 @@ export interface OAuthCredentialProviderCatalogEntry extends CredentialProviderC
   fields: CredentialProviderField[]
 }
 
-export interface ServiceAccountCredentialProviderCatalogEntry
-  extends CredentialProviderCatalogBase {
+export interface ServiceAccountCredentialProviderCatalogEntry extends CredentialProviderCatalogBase {
   type: 'service_account'
   providerId: string
   docsUrl: string
@@ -100,12 +99,10 @@ interface CredentialProviderKeylessMode {
 }
 
 export type CredentialProviderCatalogEntry =
-  | OAuthCredentialProviderCatalogEntry
-  | ServiceAccountCredentialProviderCatalogEntry
+  OAuthCredentialProviderCatalogEntry | ServiceAccountCredentialProviderCatalogEntry
 
 type CredentialProviderCatalogContext =
-  | { workspaceId: string; workspaceOrganizationId: string | null }
-  | { organizationId: string }
+  { workspaceId: string; workspaceOrganizationId: string | null } | { organizationId: string }
 
 interface ServiceAccountDescriptor {
   name: string

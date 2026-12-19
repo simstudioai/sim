@@ -30,8 +30,8 @@ import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissi
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { tableWireMock } from '@sim/testing/mocks/table-wire.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { traceStoreMock } from '@sim/testing/mocks/trace-store.mock'
 import { v1LogsMetaMock, v1LogsMetaMockFns } from '@sim/testing/mocks/v1-logs-meta.mock'
 import {

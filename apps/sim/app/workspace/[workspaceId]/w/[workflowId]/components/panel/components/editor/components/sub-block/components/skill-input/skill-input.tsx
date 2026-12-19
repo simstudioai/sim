@@ -172,7 +172,7 @@ export function SkillInput({
                     <div className='flex size-[16px] shrink-0 items-center justify-center rounded-sm bg-[var(--border-1)]'>
                       <AgentSkillsIcon className='size-[10px] text-[var(--text-icon)]' />
                     </div>
-                    <span className='truncate text-[var(--text-primary)] text-small'>
+                    <span className='truncate text-small text-[var(--text-primary)]'>
                       {formatDisplayText(skillName, { workflowSearchHighlight })}
                     </span>
                   </div>

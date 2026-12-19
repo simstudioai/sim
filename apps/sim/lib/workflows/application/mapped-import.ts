@@ -53,9 +53,9 @@ import {
   findWorkspaceOperationReceipt,
   insertWorkspaceOperationReceipt,
   lockWorkspaceOperationRequest,
-  type WorkspaceOperationReport,
   withWorkspaceOperationReplay,
   workflowOperationFingerprint,
+  type WorkspaceOperationReport,
   workspaceOperationRequestHash,
 } from '@/lib/workspaces/operations/receipts'
 import { regenerateWorkflowIds } from '@/stores/workflows/utils'

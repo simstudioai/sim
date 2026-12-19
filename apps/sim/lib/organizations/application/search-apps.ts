@@ -180,16 +180,14 @@ async function readSearchAppClients(organizationId: string) {
   for (const { clientId, userId } of grants) addTo(holders, clientId, userId)
   const activeMembers = new Map<string, Set<string>>()
   for (const { clientId, userId } of used) addTo(activeMembers, clientId, userId)
-  const clients = registrations.map(
-    (registration): SearchAppClient => ({
-      clientId: registration.clientId,
-      ...oauthAppOf(registration),
-      name: registration.name,
-      activeMembers: activeMembers.get(registration.clientId) ?? new Set(),
-      holders: holders.get(registration.clientId) ?? new Set(),
-      lastUsedAt: lastUsed.get(registration.clientId) ?? null,
-    })
-  )
+  const clients = registrations.map((registration): SearchAppClient => ({
+    clientId: registration.clientId,
+    ...oauthAppOf(registration),
+    name: registration.name,
+    activeMembers: activeMembers.get(registration.clientId) ?? new Set(),
+    holders: holders.get(registration.clientId) ?? new Set(),
+    lastUsedAt: lastUsed.get(registration.clientId) ?? null,
+  }))
   return { clients, truncated }
 }
 

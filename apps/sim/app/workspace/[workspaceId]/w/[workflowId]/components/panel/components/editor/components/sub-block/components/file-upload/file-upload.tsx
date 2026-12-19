@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Combobox, cn, toast } from '@sim/emcn'
+import { Button, cn, Combobox, toast } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -323,7 +323,7 @@ function SingleFileSelector({
         aria-label='Remove file'
         type='button'
         variant='ghost'
-        className='-translate-y-1/2 absolute top-1/2 right-[28px] z-10 size-6 p-0'
+        className='absolute top-1/2 right-[28px] z-10 size-6 -translate-y-1/2 p-0'
         onClick={onClear}
       >
         <X className='size-4 opacity-50 hover-hover:opacity-100' />
@@ -844,7 +844,7 @@ export function FileUpload({
     return (
       <div
         key={file.path || ''}
-        className='relative rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 hover-hover:bg-[var(--surface-active)] dark:bg-[var(--surface-5)]'
+        className='relative rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 dark:bg-[var(--surface-5)] hover-hover:bg-[var(--surface-active)]'
       >
         <div className='truncate pr-6 text-sm' title={file.name}>
           <span className='text-[var(--text-primary)]'>
@@ -858,7 +858,7 @@ export function FileUpload({
           aria-label='Remove file'
           type='button'
           variant='ghost'
-          className='-translate-y-1/2 absolute top-1/2 right-[4px] size-6 p-0'
+          className='absolute top-1/2 right-[4px] size-6 -translate-y-1/2 p-0'
           onClick={(e) => handleRemoveFile(file, e)}
         >
           <X className='size-4 opacity-50' />
@@ -984,22 +984,22 @@ export function FileUpload({
       />
 
       {showCloudStorageWarning && (
-        <div className='mb-2 text-muted-foreground text-xs'>
+        <div className='mb-2 text-xs text-muted-foreground'>
           File uploads require cloud storage. Ask an admin to set up S3 or Azure Blob.
         </div>
       )}
 
       {folderScopeUploadBlocked && !loadingFolderScope && (
-        <div className='mb-2 text-muted-foreground text-xs'>
+        <div className='mb-2 text-xs text-muted-foreground'>
           Choose one available folder to upload a new file.
         </div>
       )}
 
       {/* Error message */}
-      {uploadError && <div className='mb-2 text-red-600 text-sm'>{uploadError}</div>}
+      {uploadError && <div className='mb-2 text-sm text-red-600'>{uploadError}</div>}
 
       {unreadableFileWarning && (
-        <p className='mb-2 text-[var(--text-error)] text-caption'>{unreadableFileWarning}</p>
+        <p className='mb-2 text-caption text-[var(--text-error)]'>{unreadableFileWarning}</p>
       )}
 
       {/* File list with consistent spacing - only show for multiple mode or when uploading */}
@@ -1022,7 +1022,7 @@ export function FileUpload({
                   className='h-2 w-full'
                   indicatorClassName='bg-foreground'
                 />
-                <div className='mt-1 text-center text-muted-foreground text-xs'>
+                <div className='mt-1 text-center text-xs text-muted-foreground'>
                   {uploadProgress < 100 ? 'Uploading...' : 'Upload complete!'}
                 </div>
               </div>

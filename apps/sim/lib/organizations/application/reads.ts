@@ -29,20 +29,20 @@ import {
   listOrganizationInvitationWorkspaceRecords,
   listOrganizationRecordsForUser,
   listOrganizationWorkspaceRecords,
+  organizationCursorKeys,
   type OrganizationInvitationSortBy,
   type OrganizationListOptions,
   type OrganizationSortBy,
   type OrganizationWorkspaceFilters,
   type OrganizationWorkspaceListSortBy,
   type OrganizationWorkspaceSortBy,
-  organizationCursorKeys,
   requireOrganizationInvitationRecord,
   requireOrganizationRecord,
 } from '@/lib/organizations/queries'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
-import { type WorkspaceActivity, withWorkspaceActivity } from '@/lib/workspaces/inactivity'
+import { withWorkspaceActivity, type WorkspaceActivity } from '@/lib/workspaces/inactivity'
 
 type OrganizationWorkspaceRecord = Awaited<
   ReturnType<typeof listOrganizationWorkspaceRecords>

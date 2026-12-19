@@ -4,16 +4,16 @@ import { useEffect, useId, useRef, useState } from 'react'
 import {
   Badge,
   ChipConfirmModal,
+  chipContentIconClass,
   ChipModal,
   ChipModalBody,
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
-  chipContentIconClass,
   cn,
   Loader,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
@@ -868,7 +868,7 @@ function GeneralFooter({
       />
       {blockedMessage && (
         <div
-          className='max-w-[300px] truncate text-[var(--text-muted)] text-xs'
+          className='max-w-[300px] truncate text-xs text-[var(--text-muted)]'
           title={blockedMessage}
         >
           {blockedMessage}

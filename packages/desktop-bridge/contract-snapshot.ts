@@ -1887,12 +1887,7 @@ export interface SimDesktopTerminalThemesApi {
  * self-updating shells with automatic downloads enabled move to `downloading`.
  */
 export type DesktopUpdateStatus =
-  | 'idle'
-  | 'checking'
-  | 'available'
-  | 'downloading'
-  | 'ready'
-  | 'error'
+  'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'
 
 export interface DesktopUpdateState {
   status: DesktopUpdateStatus
@@ -1953,8 +1948,7 @@ export interface DesktopServerConfiguration {
 
 /** Outcome of a server change. On success the shell relaunches immediately. */
 export type DesktopServerChangeResult =
-  | { ok: true; origin: string; unchanged: boolean }
-  | { ok: false; error: string }
+  { ok: true; origin: string; unchanged: boolean } | { ok: false; error: string }
 
 /**
  * Reading and changing the server origin. Exposed only to the shell's own

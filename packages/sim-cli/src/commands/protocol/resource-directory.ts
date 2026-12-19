@@ -18,10 +18,7 @@ import { encodeFolderPath } from '../../runtime/request'
 import { decodeFolderPath, renderResult } from '../../runtime/result'
 
 type FolderListOperation =
-  | 'listFileFolders'
-  | 'listKnowledgeFolders'
-  | 'listTableFolders'
-  | 'listWorkflowFolders'
+  'listFileFolders' | 'listKnowledgeFolders' | 'listTableFolders' | 'listWorkflowFolders'
 
 type DirectoryResource =
   | ListFilesResponse['data'][number]

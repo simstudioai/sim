@@ -4,8 +4,8 @@ import { and, asc, eq } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { type AuthResult, AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import {
-  type CredentialActorContext,
   canUseCredential,
+  type CredentialActorContext,
   getCredentialActorContext,
   resolveCredentialTokenIdentity,
 } from '@/lib/credentials/access'

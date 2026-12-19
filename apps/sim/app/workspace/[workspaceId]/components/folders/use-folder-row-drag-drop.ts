@@ -39,9 +39,7 @@ const EMPTY_ROW_IDS = new Set<string>()
  * is armed by construction.
  */
 type ActiveDropTarget =
-  | { kind: 'row'; rowId: string }
-  | { kind: 'body' }
-  | { kind: 'crumb'; index: number }
+  { kind: 'row'; rowId: string } | { kind: 'body' } | { kind: 'crumb'; index: number }
 
 /**
  * Arms `next`, reusing the current value when it already names the same target.

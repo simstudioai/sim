@@ -12,7 +12,7 @@ import { ExecutionState } from '@/executor/execution/state'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { navigatePathAsync } from '@/executor/variables/resolvers/reference-async.server'
 import { BlockResolver } from './block'
-import { RESOLVED_EMPTY, type ResolutionContext } from './reference'
+import { type ResolutionContext, RESOLVED_EMPTY } from './reference'
 
 const mockGetBlock = getBlock as Mock
 const mockGetAllBlocks = getAllBlocks as Mock

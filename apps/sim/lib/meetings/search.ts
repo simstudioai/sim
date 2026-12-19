@@ -70,8 +70,7 @@ interface MatchRow extends Record<string, unknown> {
   gist: string | null
   body: string | null
   lines:
-    | Pick<MeetingLine, 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'>[]
-    | null
+    Pick<MeetingLine, 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'>[] | null
 }
 
 /** The words worth looking for, as the `simple` text search configuration splits them. */

@@ -1,3 +1,4 @@
+import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 /**
  * OpenAI prompt caching is automatic, so the only lever is routing stickiness:
  * a `prompt_cache_key` that is stable for one agent block and distinct between
@@ -5,7 +6,6 @@
  * hit rate rather than raise it.
  */
 import { providersMock } from '@sim/testing/mocks/providers.mock'
-import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { toolsMock } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeResponsesProviderRequest } from '@/providers/openai/core'

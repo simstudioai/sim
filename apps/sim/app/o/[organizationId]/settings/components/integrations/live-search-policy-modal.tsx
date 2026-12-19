@@ -121,7 +121,7 @@ export function LiveSearchPolicyModal({
             }
           >
             {provider === 'gitlab' ? (
-              <p className='text-[var(--text-body)] text-small'>Service account</p>
+              <p className='text-small text-[var(--text-body)]'>Service account</p>
             ) : supportsServiceAccount ? (
               <ChipSwitch
                 aria-label='Account mode'
@@ -139,7 +139,7 @@ export function LiveSearchPolicyModal({
                 ]}
               />
             ) : (
-              <p className='text-[var(--text-body)] text-small'>Member accounts</p>
+              <p className='text-small text-[var(--text-body)]'>Member accounts</p>
             )}
           </ChipModalField>
           {accessMode === 'service_account' &&

@@ -299,7 +299,7 @@ export function ConnectorSelectorField({
           error={error?.message}
         />
         {bulkError && isEqual(bulkError.context, context) && (
-          <p role='alert' className='text-[var(--text-error)] text-caption'>
+          <p role='alert' className='text-caption text-[var(--text-error)]'>
             {bulkError.message}
           </p>
         )}

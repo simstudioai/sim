@@ -3,11 +3,11 @@ import { toRecord } from '@sim/utils/object'
 import {
   buildKalshiAmendOrderBody,
   KALSHI_ORDER_SUBACCOUNT_PARAM,
-  type KalshiLegacyOrderParams,
   kalshiAmendNeedsCurrentOrder,
   kalshiAmendParamsFromOrder,
   kalshiCountNumber,
   kalshiLegacyOrder,
+  type KalshiLegacyOrderParams,
   kalshiOrderPath,
   kalshiOrderReadPath,
   kalshiOrderWriteUrl,

@@ -4,22 +4,22 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson, requestRaw } from '@/lib/api/client/request'
 import {
-  type ActivateDeploymentVersionResponse,
   activateDeploymentVersionContract,
+  type ActivateDeploymentVersionResponse,
   type ChatDeploymentStatus,
   type ChatDetail,
   type DeploymentInfoResponse,
   type DeploymentVersionsResponse,
-  type DeployWorkflowResponse,
   deployWorkflowContract,
+  type DeployWorkflowResponse,
   getChatDeploymentStatusContract,
   getChatDetailContract,
   getDeployedWorkflowStateContract,
   getDeploymentInfoContract,
   listDeploymentVersionsContract,
-  type UpdateDeploymentVersionMetadataResponse,
   undeployWorkflowContract,
   updateDeploymentVersionMetadataContract,
+  type UpdateDeploymentVersionMetadataResponse,
   updatePublicApiContract,
 } from '@/lib/api/contracts/deployments'
 import { wandGenerateStreamContract } from '@/lib/api/contracts/hotspots'

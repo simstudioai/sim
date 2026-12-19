@@ -23,9 +23,9 @@ import type {
 } from '@babel/types'
 import {
   boundNames,
-  COMMENT_KEYS,
   childNodes,
   childSlots,
+  COMMENT_KEYS,
   literalText,
   memberSegment,
   sdkImports,

@@ -39,7 +39,7 @@ export function ChatHeader({ chatConfig, starCount }: ChatHeaderProps) {
               className='size-6 shrink-0 rounded-md object-cover'
             />
           )}
-          <h2 className='min-w-0 text-[var(--text-primary)] text-lg'>
+          <h2 className='min-w-0 text-lg text-[var(--text-primary)]'>
             <OverflowText
               label={chatConfig?.customizations?.headerText || chatConfig?.title || 'Chat'}
             />
@@ -52,7 +52,7 @@ export function ChatHeader({ chatConfig, starCount }: ChatHeaderProps) {
           href='https://github.com/simstudioai/sim'
           target='_blank'
           rel='noopener noreferrer'
-          className='hidden items-center gap-2 text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)] md:flex'
+          className='hidden items-center gap-2 text-[var(--text-muted)] transition-colors md:flex hover-hover:text-[var(--text-primary)]'
           aria-label={`GitHub repository - ${starCount} stars`}
         >
           <GithubIcon className='size-[16px]' aria-hidden='true' />

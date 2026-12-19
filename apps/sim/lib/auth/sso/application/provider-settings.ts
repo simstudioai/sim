@@ -12,15 +12,15 @@ import {
   type CursorKey,
   keysetColumns,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
+import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
 import { markSignInProviders } from '@/lib/auth/sso/primary-provider'
 import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
-import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'

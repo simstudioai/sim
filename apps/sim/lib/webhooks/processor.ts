@@ -876,7 +876,9 @@ async function queueWebhookExecutionWithResult(
     const maxDurationSeconds = toTriggerMaxDurationSeconds(options.executionTimeoutMs)
 
     if (shouldUseQueue && !shouldExecuteInline()) {
-      const jobId = await (await getJobQueue()).enqueue('webhook-execution', payload, {
+      const jobId = await (
+        await getJobQueue()
+      ).enqueue('webhook-execution', payload, {
         metadata: {
           workflowId: foundWorkflow.id,
           workspaceId,
@@ -1204,7 +1206,9 @@ export async function processPolledWebhookEvent(
     const isQueueRoutedProvider = shouldUseDurableQueue(provider, getProviderHandler(provider))
     const maxDurationSeconds = toTriggerMaxDurationSeconds(preprocessResult.executionTimeoutMs)
     if (isQueueRoutedProvider && !shouldExecuteInline()) {
-      const jobId = await (await getJobQueue()).enqueue('webhook-execution', payload, {
+      const jobId = await (
+        await getJobQueue()
+      ).enqueue('webhook-execution', payload, {
         metadata: {
           workflowId: foundWorkflow.id,
           workspaceId,

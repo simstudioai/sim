@@ -7,25 +7,25 @@ import { contractUrl, requestJson } from '@/lib/api/client/request'
 import {
   type BulkChunkOperationData,
   type BulkDeleteKnowledgeItemsBody,
+  bulkDeleteKnowledgeItemsContract,
   type BulkDocumentFilter,
   type BulkDocumentOperationData,
-  type BulkMoveKnowledgeItemsBody,
-  bulkDeleteKnowledgeItemsContract,
   bulkKnowledgeChunksContract,
   bulkKnowledgeDocumentsContract,
+  type BulkMoveKnowledgeItemsBody,
   bulkMoveKnowledgeItemsContract,
   type ChunkData,
   type ChunksPagination,
   createKnowledgeBaseContract,
   createKnowledgeChunkContract,
   createTagDefinitionContract,
-  type DocumentData,
-  type DocumentTagDefinitionData,
-  type DocumentTagFilter,
   deleteKnowledgeBaseContract,
   deleteKnowledgeChunkContract,
   deleteKnowledgeDocumentContract,
   deleteTagDefinitionContract,
+  type DocumentData,
+  type DocumentTagDefinitionData,
+  type DocumentTagFilter,
   exportKnowledgeBaseContract,
   getKnowledgeBaseContract,
   getKnowledgeDocumentContract,
@@ -38,19 +38,19 @@ import {
   listKnowledgeChunksContract,
   listKnowledgeDocumentsContract,
   listTagDefinitionsContract,
-  type NextAvailableSlotData,
   nextAvailableSlotContract,
+  type NextAvailableSlotData,
   restoreKnowledgeBaseContract,
-  type SaveDocumentTagDefinitionsResult,
   saveDocumentTagDefinitionsContract,
+  type SaveDocumentTagDefinitionsResult,
   searchWorkspaceKnowledgeContract,
   type TagDefinitionData,
   type TagUsageData,
   type UpdateKnowledgeBaseBody,
-  type UpdateKnowledgeDocumentResponseData,
   updateKnowledgeBaseContract,
   updateKnowledgeChunkContract,
   updateKnowledgeDocumentContract,
+  type UpdateKnowledgeDocumentResponseData,
   updateKnowledgeDocumentTagsContract,
   type WorkspaceKnowledgeSearchBody,
   type WorkspaceKnowledgeSearchData,
@@ -69,8 +69,8 @@ import { connectorKeys } from '@/hooks/queries/kb/connectors'
 import { folderKeys } from '@/hooks/queries/utils/folder-keys'
 import {
   KNOWLEDGE_BASE_LIST_STALE_TIME,
-  type KnowledgeQueryScope,
   knowledgeKeys,
+  type KnowledgeQueryScope,
 } from '@/hooks/queries/utils/knowledge-keys'
 import { recentlyDeletedKeys } from '@/hooks/queries/utils/recently-deleted-keys'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
@@ -290,9 +290,7 @@ export function useKnowledgeDocumentsQuery(
   options?: {
     enabled?: boolean
     refetchInterval?:
-      | number
-      | false
-      | ((query: { state: { data?: KnowledgeDocumentsResponse } }) => number | false)
+      number | false | ((query: { state: { data?: KnowledgeDocumentsResponse } }) => number | false)
   }
 ) {
   const paramsKey = serializeDocumentParams(params)
@@ -1228,10 +1226,10 @@ export function useWorkspaceKnowledgeSearch(
       Boolean(scope && userId) &&
       Boolean(
         trimmed ||
-          filters?.startDate ||
-          filters?.endDate ||
-          filters?.modifiedAfter ||
-          filters?.modifiedBefore
+        filters?.startDate ||
+        filters?.endDate ||
+        filters?.modifiedAfter ||
+        filters?.modifiedBefore
       ),
     staleTime: options?.reuseFreshResult ? WORKSPACE_KNOWLEDGE_SEARCH_STALE_TIME : 0,
     retry: false,

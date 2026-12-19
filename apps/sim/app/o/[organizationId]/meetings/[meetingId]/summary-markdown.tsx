@@ -13,7 +13,7 @@ const LINK_CLASS =
   'text-[var(--brand-blue)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
 
 const heading = ({ children }: ComponentProps<'h3'>) => (
-  <h3 className='mt-6 mb-2 font-medium text-[var(--text-primary)] text-base'>{children}</h3>
+  <h3 className='mt-6 mb-2 text-base font-medium text-[var(--text-primary)]'>{children}</h3>
 )
 
 /** The page's title is its only other heading, so a summary's are all one level. */
@@ -43,7 +43,7 @@ const COMPONENTS = {
     <strong className='font-medium'>{children}</strong>
   ),
   blockquote: ({ children }: ComponentProps<'blockquote'>) => (
-    <blockquote className='my-2 border-[var(--border)] border-l-2 pl-4'>{children}</blockquote>
+    <blockquote className='my-2 border-l-2 border-[var(--border)] pl-4'>{children}</blockquote>
   ),
   hr: () => <hr className='my-6 border-[var(--border)]' />,
   pre: ({ children }: ComponentProps<'pre'>) => (
@@ -58,10 +58,10 @@ const COMPONENTS = {
     </div>
   ),
   th: ({ children }: ComponentProps<'th'>) => (
-    <th className='border-[var(--border)] border-b px-3 py-2 text-left font-medium'>{children}</th>
+    <th className='border-b border-[var(--border)] px-3 py-2 text-left font-medium'>{children}</th>
   ),
   td: ({ children }: ComponentProps<'td'>) => (
-    <td className='border-[var(--border)] border-b px-3 py-2'>{children}</td>
+    <td className='border-b border-[var(--border)] px-3 py-2'>{children}</td>
   ),
   /** Showing it would fetch it from wherever the text says as soon as the page opens. */
   img: ({ alt }: ComponentProps<'img'>) => <>{alt}</>,
@@ -111,7 +111,7 @@ export function SummaryMarkdown({ children, meetingPath }: SummaryMarkdownProps)
     [meetingPath]
   )
   return (
-    <div className='mt-5 break-words text-[var(--text-primary)] text-base leading-relaxed'>
+    <div className='mt-5 text-base leading-relaxed break-words text-[var(--text-primary)]'>
       <Streamdown
         mode='static'
         controls={false}

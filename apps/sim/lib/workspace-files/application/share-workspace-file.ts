@@ -3,8 +3,8 @@ import { type Principal, resolvePrincipalExecutionActorUserId } from '@sim/auth/
 import { createLogger } from '@sim/logger'
 import {
   type ShareAuthType,
-  type ShareRecord,
   sharePasswordSchema,
+  type ShareRecord,
 } from '@/lib/api/contracts/public-shares'
 import { admitContent, ContentRefusedError, isCopilotPrincipal } from '@/lib/core/application'
 import { resolveCopilotSecretReference } from '@/lib/core/application/environment-reference'

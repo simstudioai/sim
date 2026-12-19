@@ -85,8 +85,8 @@ import {
 } from '@/lib/knowledge/model-input-provenance'
 import { getFileExtension, isInternalFileUrl } from '@/lib/uploads/utils/file'
 import {
-  type DownloadFileFromUrlOptions,
   downloadFileFromUrl,
+  type DownloadFileFromUrlOptions,
 } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { mistralParserTool } from '@/tools/mistral/parser'

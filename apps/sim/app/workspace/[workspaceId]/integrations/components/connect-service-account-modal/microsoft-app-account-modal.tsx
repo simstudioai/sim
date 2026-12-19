@@ -18,8 +18,8 @@ import {
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import { MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
 import {
-  KeylessTrustFields,
   keylessConfigFields,
+  KeylessTrustFields,
   useKeylessSetup,
   useSavedConnectionSubmit,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/keyless-connection'

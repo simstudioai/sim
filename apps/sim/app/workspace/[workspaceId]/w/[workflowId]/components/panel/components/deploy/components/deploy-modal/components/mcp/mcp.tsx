@@ -6,8 +6,8 @@ import {
   Chip,
   ChipCombobox,
   ChipInput,
-  type ComboboxOption,
   cn,
+  type ComboboxOption,
   Label,
   Skeleton,
   Textarea,
@@ -473,7 +473,7 @@ export function McpDeploy({
 
   if (!isDeployed) {
     return (
-      <div className='flex h-full items-center justify-center text-[var(--text-muted)] text-small'>
+      <div className='flex h-full items-center justify-center text-small text-[var(--text-muted)]'>
         Deploy your workflow to add it as an MCP tool
       </div>
     )
@@ -504,7 +504,7 @@ export function McpDeploy({
     return (
       <>
         <div className='flex h-full flex-col items-center justify-center gap-3'>
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             Create an MCP server to use your workflows as tools
           </p>
           <Chip variant='primary' onClick={() => setShowCreateModal(true)}>
@@ -588,7 +588,7 @@ export function McpDeploy({
               >
                 <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
                   <div className='flex min-w-0 flex-1 items-center gap-2'>
-                    <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+                    <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                       {field.name}
                     </span>
                     <Badge variant='type' size='sm'>
@@ -596,7 +596,7 @@ export function McpDeploy({
                     </Badge>
                   </div>
                 </div>
-                <div className='rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                   <div className='flex flex-col gap-1.5'>
                     <Label className='text-small'>Description</Label>
                     <ChipInput
@@ -637,11 +637,11 @@ export function McpDeploy({
           }
         />
         {!toolName.trim() ? (
-          <p className='mt-[6.5px] text-[var(--text-secondary)] text-xs'>
+          <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
             Enter a tool name to select servers
           </p>
         ) : toolNameError ? (
-          <p className='mt-[6.5px] text-[var(--text-secondary)] text-xs'>
+          <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
             Fix the tool name to select servers
           </p>
         ) : null}
@@ -650,7 +650,7 @@ export function McpDeploy({
       {saveErrors.length > 0 && (
         <div className='mt-[6.5px] flex flex-col gap-0.5'>
           {saveErrors.map((error) => (
-            <p key={error} className='text-[var(--text-error)] text-caption'>
+            <p key={error} className='text-caption text-[var(--text-error)]'>
               {error}
             </p>
           ))}

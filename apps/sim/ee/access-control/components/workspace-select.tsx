@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption, cn } from '@sim/emcn'
+import { ChipCombobox, type ChipModalFieldAria, cn, type ComboboxOption } from '@sim/emcn'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   type PermissionGroupWorkspaceRef,

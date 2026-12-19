@@ -32,11 +32,11 @@ if (goldens.length === 0) {
 const failures: string[] = []
 for (const name of goldens) {
   const text = readFileSync(path.join(GOLDEN_DIR, name), 'utf8')
-  const result = spawnSync(
-    process.execPath,
-    ['fmt', '--stdin-filepath=golden.ts'],
-    { input: text, encoding: 'utf8', cwd: ROOT }
-  )
+  const result = spawnSync(process.execPath, ['fmt', '--stdin-filepath=golden.ts'], {
+    input: text,
+    encoding: 'utf8',
+    cwd: ROOT,
+  })
   if (result.error) {
     console.error(`Could not run bun fmt: ${result.error.message}`)
     process.exit(1)

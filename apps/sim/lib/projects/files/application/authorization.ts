@@ -7,8 +7,8 @@ import {
 import {
   copilotChats,
   permissions,
-  type WorkspaceFileRow,
   workspace,
+  type WorkspaceFileRow,
   workspaceFiles,
 } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
@@ -30,10 +30,10 @@ import { loadProjectAccess } from '@/lib/projects/application/authorization'
 import { resolveCopilotProjectScope } from '@/lib/projects/application/discovery'
 import {
   PROJECT_FILE_DELEGATION_TTL_MS,
-  type ProjectFileOperation,
-  type ProjectFilePrincipal,
   projectFileDelegationScope,
+  type ProjectFileOperation,
   projectFileOperations,
+  type ProjectFilePrincipal,
 } from '@/lib/projects/files/application/operations'
 import { requireProjectApiEnabled } from '@/lib/projects/rollout.server'
 import {

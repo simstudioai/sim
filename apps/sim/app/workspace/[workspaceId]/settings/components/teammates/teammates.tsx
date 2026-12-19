@@ -8,9 +8,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import {
   RoleLockTooltip,
-  type WorkspaceRoleSource,
   workspaceMemberRemovalLockReason,
   workspaceRoleLockReason,
+  type WorkspaceRoleSource,
 } from '@/components/permissions'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'

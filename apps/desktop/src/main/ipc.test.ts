@@ -161,8 +161,8 @@ import { type IpcDeps, registerIpcHandlers } from '@/main/ipc'
 import { LocalFilePermissions } from '@/main/local-file-permissions'
 import { LocalFilesystemService } from '@/main/local-filesystem'
 import { isLocalPageUrl } from '@/main/local-pages'
-import { TerminalRegistry } from '@/main/terminal/registry'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
+import { TerminalRegistry } from '@/main/terminal/registry'
 
 const APP = 'https://sim.ai'
 const ESC = '\u001b'
@@ -650,9 +650,8 @@ describe('registerIpcHandlers', () => {
       screenRecording: true,
     }
     const native = {
-      request: vi.fn(
-        async (method: string): Promise<ComputerUseResult> =>
-          method === 'list_apps' ? { kind: 'apps', apps: [] } : status
+      request: vi.fn(async (method: string): Promise<ComputerUseResult> =>
+        method === 'list_apps' ? { kind: 'apps', apps: [] } : status
       ),
       stop: vi.fn(),
       restartIfIdle: vi.fn(() => true),

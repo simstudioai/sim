@@ -119,7 +119,7 @@ export function SubflowEditor({
   return (
     <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
       <div ref={subBlocksRef} className='subblocks-section flex flex-1 flex-col overflow-hidden'>
-        <div className='flex-1 overflow-y-auto overflow-x-hidden px-2 pt-[9px] pb-2'>
+        <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-[9px] pb-2'>
           <div
             data-workflow-search-subblock-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type}
             data-workflow-search-canonical-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type}
@@ -160,14 +160,14 @@ export function SubflowEditor({
                   onChange={handleSubflowIterationsChange}
                   onBlur={handleSubflowIterationsBlur}
                   disabled={!userCanEdit}
-                  className='mb-1 text-transparent caret-[var(--text-primary)] [letter-spacing:inherit]'
+                  className='mb-1 [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
                 />
                 <div className='pointer-events-none absolute inset-x-0 top-0 flex h-8 items-center overflow-hidden px-2 font-sans text-sm'>
                   {formatDisplayText(inputValue, {
                     workflowSearchHighlight: configSearchHighlight,
                   })}
                 </div>
-                <div className='text-[var(--text-muted)] text-micro'>
+                <div className='text-micro text-[var(--text-muted)]'>
                   Enter a whole number greater than 0.
                 </div>
               </div>
@@ -224,14 +224,14 @@ export function SubflowEditor({
                 onChange={handleParallelBatchSizeChange}
                 onBlur={handleParallelBatchSizeBlur}
                 disabled={!userCanEdit}
-                className='mb-1 text-transparent caret-[var(--text-primary)] [letter-spacing:inherit]'
+                className='mb-1 [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
               />
               <div className='pointer-events-none absolute inset-x-0 top-[26px] flex h-8 items-center overflow-hidden px-2 font-sans text-sm'>
                 {formatDisplayText(batchSizeValue, {
                   workflowSearchHighlight: batchSizeSearchHighlight,
                 })}
               </div>
-              <div className='text-[var(--text-muted)] text-micro'>
+              <div className='text-micro text-[var(--text-muted)]'>
                 Run 1 to 20 parallel branches at a time.
               </div>
             </div>
@@ -241,10 +241,9 @@ export function SubflowEditor({
 
       {hasIncomingConnections && (
         <div
-          className={
-            `connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t${ 
-            !isResizing ? ' transition-[height] duration-100 ease-out' : ''}`
-          }
+          className={`connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t${
+            !isResizing ? ' transition-[height] duration-100 ease-out' : ''
+          }`}
           style={{ height: `${connectionsHeight}px` }}
         >
           <div className='relative'>
@@ -270,15 +269,14 @@ export function SubflowEditor({
             aria-label={isConnectionsAtMinHeight ? 'Expand connections' : 'Collapse connections'}
           >
             <ChevronUp
-              className={
-                `size-[14px] transition-transform${ 
-                !isConnectionsAtMinHeight ? ' rotate-180' : ''}`
-              }
+              className={`size-[14px] transition-transform${
+                !isConnectionsAtMinHeight ? ' rotate-180' : ''
+              }`}
             />
-            <div className='text-[var(--text-primary)] text-small'>Connections</div>
+            <div className='text-small text-[var(--text-primary)]'>Connections</div>
           </div>
 
-          <div className='flex-1 overflow-y-auto overflow-x-hidden px-1.5 pb-2'>
+          <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
             <ConnectionBlocks connections={incomingConnections} />
           </div>
         </div>

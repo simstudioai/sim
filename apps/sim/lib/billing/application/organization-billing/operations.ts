@@ -9,8 +9,9 @@ export type OrganizationBillingPrincipal = Extract<
 >
 
 /** Organization billing policy requiring current administrator or owner membership. */
-export interface OrganizationBillingOperation<Id extends string = string>
-  extends ApplicationOperation<Id> {
+export interface OrganizationBillingOperation<
+  Id extends string = string,
+> extends ApplicationOperation<Id> {
   readonly organizationRoles: readonly ['admin', 'owner']
   readonly workspaceApiKey: 'deny'
   readonly principalKinds: readonly ['session', 'organization_delegated']

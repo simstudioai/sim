@@ -67,8 +67,8 @@ import {
   PUT as saveRetention,
 } from '@/app/api/organizations/[id]/data-retention/route'
 import {
-  PATCH as patchSettings,
   GET as readSettings,
+  PATCH as patchSettings,
 } from '@/app/api/organizations/[id]/meeting-settings/route'
 import { POST as heartbeatRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/heartbeat/route'
 import { POST as resumeRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/resume/route'

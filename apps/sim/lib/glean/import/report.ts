@@ -19,8 +19,8 @@ import { GLEAN_LANDINGS } from '@/lib/glean/import/folders'
 import {
   GLEAN_IMPORT_NOTES,
   GLEAN_IMPORT_SECTIONS,
-  type GleanImportSection,
   gleanImportKindOf,
+  type GleanImportSection,
   isSharedSection,
 } from '@/lib/glean/import/ledger'
 import { readDiscoveryState } from '@/lib/glean/import/progress'

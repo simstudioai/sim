@@ -13,8 +13,8 @@ import {
 import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
 import {
   type PeopleSyncConfig,
-  type PeopleSyncStatus,
   peopleSyncConfigSchema,
+  type PeopleSyncStatus,
 } from '@/lib/api/contracts/people-sync'
 import { flattenFieldErrors } from '@/lib/api/contracts/primitives'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -169,7 +169,7 @@ export function DirectorySyncForm({
             <ChipModalField type='custom' title='Provisioning connection'>
               {() => (
                 <div aria-live='polite'>
-                  <p className='text-[var(--text-body)] text-small'>
+                  <p className='text-small text-[var(--text-body)]'>
                     {provisioning.isPending
                       ? 'Checking provisioning...'
                       : provisioning.isError

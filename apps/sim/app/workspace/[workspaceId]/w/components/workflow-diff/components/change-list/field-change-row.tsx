@@ -135,12 +135,12 @@ export function FieldChangeRow({
         <StructuredValueDiff before={before} after={after} config={config} label={label} />
       )}
       {kind === 'secret' && (
-        <span className='text-[var(--text-secondary)] text-small'>
+        <span className='text-small text-[var(--text-secondary)]'>
           {isBlankValue(oldValue) ? 'Set' : isBlankValue(newValue) ? 'Cleared' : 'Value changed'}
         </span>
       )}
       {sameDisplayValue && (
-        <span className='text-[var(--text-secondary)] text-small'>Value changed</span>
+        <span className='text-small text-[var(--text-secondary)]'>Value changed</span>
       )}
       {emptyTextChange && (
         <OldNewPair

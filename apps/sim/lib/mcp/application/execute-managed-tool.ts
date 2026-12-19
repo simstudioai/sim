@@ -10,7 +10,7 @@ import {
   loadManagedMcpRuntimeCredential,
   saveManagedMcpToolSnapshot,
 } from '@/lib/credentials/managed-mcp'
-import { SIM_VIA_HEADER, serializeCallChain } from '@/lib/execution/call-chain'
+import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import {
   checkedMcpToolCall,
   coerceToolArguments,

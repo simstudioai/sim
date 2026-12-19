@@ -1,9 +1,9 @@
 'use client'
 import { useCallback, useMemo } from 'react'
 import {
+  AddPeopleModal as SharedAddPeopleModal,
   type AddPeopleTarget,
   type MemberRole,
-  AddPeopleModal as SharedAddPeopleModal,
 } from '@/components/permissions'
 import {
   useUpsertWorkspaceCredentialMember,

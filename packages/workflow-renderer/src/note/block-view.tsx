@@ -3,8 +3,8 @@ import {
   createContext,
   memo,
   type MouseEvent as ReactMouseEvent,
-  type ReactNode,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -27,8 +27,8 @@ import { useActionMenuSwell } from '../workflow-block/use-action-menu-swell'
 import { DEFAULT_NOTE_COLOR, getNoteColorOption, type NoteColor } from './colors'
 import {
   type NoteSearchHighlight,
-  type NoteSearchRange,
   noteSearchHighlightPlugin,
+  type NoteSearchRange,
 } from './search-highlight'
 
 const EMBED_SCALE = 0.78
@@ -175,25 +175,25 @@ function renderMarkedName(name: string, range: NoteSearchRange | null): ReactNod
 
 const NOTE_COMPONENTS = {
   p: ({ children }: { children?: ReactNode }) => (
-    <p className='mb-1 break-words text-current text-sm leading-[1.25rem] last:mb-0'>{children}</p>
+    <p className='mb-1 text-sm leading-[1.25rem] break-words text-current last:mb-0'>{children}</p>
   ),
   h1: ({ children }: { children?: ReactNode }) => (
-    <h1 className='mt-3 mb-3 break-words font-semibold text-current text-lg first:mt-0'>
+    <h1 className='mt-3 mb-3 text-lg font-semibold break-words text-current first:mt-0'>
       {children}
     </h1>
   ),
   h2: ({ children }: { children?: ReactNode }) => (
-    <h2 className='mt-2.5 mb-2.5 break-words font-semibold text-base text-current first:mt-0'>
+    <h2 className='mt-2.5 mb-2.5 text-base font-semibold break-words text-current first:mt-0'>
       {children}
     </h2>
   ),
   h3: ({ children }: { children?: ReactNode }) => (
-    <h3 className='mt-2 mb-2 break-words font-semibold text-current text-sm first:mt-0'>
+    <h3 className='mt-2 mb-2 text-sm font-semibold break-words text-current first:mt-0'>
       {children}
     </h3>
   ),
   h4: ({ children }: { children?: ReactNode }) => (
-    <h4 className='mt-2 mb-2 break-words font-semibold text-current text-xs first:mt-0'>
+    <h4 className='mt-2 mb-2 text-xs font-semibold break-words text-current first:mt-0'>
       {children}
     </h4>
   ),
@@ -203,7 +203,7 @@ const NOTE_COMPONENTS = {
   ul: ({ children, className }: { children?: ReactNode; className?: string }) => (
     <ul
       className={cn(
-        'mt-1 mb-1 space-y-1 break-words text-current text-sm',
+        'mt-1 mb-1 space-y-1 text-sm break-words text-current',
         className?.includes('contains-task-list') ? 'list-none pl-0' : 'list-disc pl-6'
       )}
     >
@@ -211,7 +211,7 @@ const NOTE_COMPONENTS = {
     </ul>
   ),
   ol: ({ children }: { children?: ReactNode }) => (
-    <ol className='mt-1 mb-1 list-decimal space-y-1 break-words pl-6 text-current text-sm'>
+    <ol className='mt-1 mb-1 list-decimal space-y-1 pl-6 text-sm break-words text-current'>
       {children}
     </ol>
   ),
@@ -248,14 +248,14 @@ const NOTE_COMPONENTS = {
     />
   ),
   inlineCode: ({ children }: { children?: ReactNode }) => (
-    <code className='whitespace-normal rounded bg-black/10 px-1 py-0.5 font-mono text-current text-xs'>
+    <code className='rounded bg-black/10 px-1 py-0.5 font-mono text-xs whitespace-normal text-current'>
       {children}
     </code>
   ),
   code: ({ children, className, ...props }: { children?: ReactNode; className?: string }) => (
     <code
       {...props}
-      className='block whitespace-pre-wrap break-words rounded bg-black/15 p-2 text-current text-xs'
+      className='block rounded bg-black/15 p-2 text-xs break-words whitespace-pre-wrap text-current'
     >
       {children}
     </code>
@@ -269,7 +269,7 @@ const NOTE_COMPONENTS = {
             href={href}
             target='_blank'
             rel='noopener noreferrer'
-            className='mb-1 block break-all font-medium text-current underline underline-offset-2 opacity-90 hover-hover:opacity-100'
+            className='mb-1 block font-medium break-all text-current underline underline-offset-2 opacity-90 hover-hover:opacity-100'
           >
             {children}
           </a>
@@ -321,21 +321,21 @@ const NOTE_COMPONENTS = {
         href={href}
         target='_blank'
         rel='noopener noreferrer'
-        className='break-all font-medium text-current underline underline-offset-2 opacity-90 hover-hover:opacity-100'
+        className='font-medium break-all text-current underline underline-offset-2 opacity-90 hover-hover:opacity-100'
       >
         {children}
       </a>
     )
   },
   strong: ({ children }: { children?: ReactNode }) => (
-    <strong className='break-words font-semibold text-current'>{children}</strong>
+    <strong className='font-semibold break-words text-current'>{children}</strong>
   ),
   em: ({ children }: { children?: ReactNode }) => (
     <em className='break-words text-current opacity-80'>{children}</em>
   ),
   mark: NoteSearchMark,
   blockquote: ({ children }: { children?: ReactNode }) => (
-    <blockquote className='my-4 break-words border-current/25 border-l-2 pl-4 text-current italic [&>p:first-child]:mt-0 [&>p:last-child]:mb-0 [&>p]:my-2'>
+    <blockquote className='my-4 border-l-2 border-current/25 pl-4 break-words text-current italic [&>p]:my-2 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0'>
       {children}
     </blockquote>
   ),
@@ -345,11 +345,11 @@ const NOTE_COMPONENTS = {
     </div>
   ),
   thead: ({ children }: { children?: ReactNode }) => (
-    <thead className='border-current/20 border-b'>{children}</thead>
+    <thead className='border-b border-current/20'>{children}</thead>
   ),
   tbody: ({ children }: { children?: ReactNode }) => <tbody>{children}</tbody>,
   tr: ({ children }: { children?: ReactNode }) => (
-    <tr className='border-current/20 border-b last:border-b-0'>{children}</tr>
+    <tr className='border-b border-current/20 last:border-b-0'>{children}</tr>
   ),
   th: ({ children }: { children?: ReactNode }) => (
     <th className='px-2 py-1 text-left font-semibold text-current'>{children}</th>
@@ -903,7 +903,7 @@ export function NoteBlockView({
     >
       <div
         ref={actionMenuRootRef}
-        className='group -translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-1/2'
+        className='group absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'
         data-action-menu-ready={actionMenuContentVisible ? '' : undefined}
         data-node-selected={hasVisualFocus ? '' : undefined}
         data-note-expanded={isExpanded ? '' : undefined}
@@ -915,7 +915,7 @@ export function NoteBlockView({
             <div
               aria-hidden='true'
               data-workflow-action-bar-bridge=''
-              className='-top-[28px] pointer-events-auto absolute inset-x-0 z-10 h-[28px]'
+              className='pointer-events-auto absolute inset-x-0 -top-[28px] z-10 h-[28px]'
             />
             <div
               ref={actionMenuHostRef}
@@ -931,7 +931,7 @@ export function NoteBlockView({
           role={isInlineEditable ? undefined : 'button'}
           tabIndex={isInlineEditable ? -1 : 0}
           className={cn(
-            'relative z-20 select-none rounded-2xl transition-[color,width,height] [transition-duration:150ms,280ms,280ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+            'relative z-20 rounded-2xl transition-[color,width,height] [transition-duration:150ms,280ms,280ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] select-none motion-reduce:transition-none',
             isExpanded
               ? 'nodrag cursor-default'
               : [
@@ -1014,7 +1014,7 @@ export function NoteBlockView({
                     }
                   }}
                   className={cn(
-                    'nodrag nopan nowheel h-7 w-full min-w-0 select-text border-none bg-transparent px-0 text-[17px] text-current caret-current outline-hidden focus-visible:outline-hidden',
+                    'nodrag nopan nowheel h-7 w-full min-w-0 border-none bg-transparent px-0 text-[17px] text-current caret-current outline-hidden select-text focus-visible:outline-hidden',
                     colorOption.selectionClassName,
                     !isEnabled && 'opacity-50'
                   )}
@@ -1055,7 +1055,7 @@ export function NoteBlockView({
                       event.stopPropagation()
                       onExpandedChange(!isExpanded)
                     }}
-                    className='nodrag nopan nowheel pointer-events-none ml-1 size-[24px] shrink-0 rounded-md border-none bg-transparent p-0 text-current opacity-0 transition-[background-color,color,opacity,transform] duration-150 hover-hover:bg-current/10 hover-hover:opacity-100 active:scale-[0.96] group-hover:pointer-events-auto group-hover:opacity-70 group-data-[node-selected]:pointer-events-auto group-data-[node-selected]:opacity-70'
+                    className='nodrag nopan nowheel pointer-events-none ml-1 size-[24px] shrink-0 rounded-md border-none bg-transparent p-0 text-current opacity-0 transition-[background-color,color,opacity,transform] duration-150 group-hover:pointer-events-auto group-hover:opacity-70 group-data-[node-selected]:pointer-events-auto group-data-[node-selected]:opacity-70 active:scale-[0.96] hover-hover:bg-current/10 hover-hover:opacity-100'
                   >
                     <span className='relative size-[14px]'>
                       <Expand
@@ -1092,7 +1092,7 @@ export function NoteBlockView({
             tabIndex={hasVisualFocus && !canEdit && !isEmpty ? 0 : -1}
             onScroll={updateScrollFades}
             className={cn(
-              'scrollbar-none relative z-10 h-[calc(100%_-_40px)] max-w-full overflow-x-hidden break-words px-2 pt-0 pb-0 text-current [contain:layout]',
+              'relative z-10 h-[calc(100%_-_40px)] max-w-full scrollbar-none overflow-x-hidden px-2 pt-0 pb-0 break-words text-current [contain:layout]',
               isContentScrollable &&
                 editingField !== 'content' &&
                 'nowheel allow-scroll touch-pan-y',

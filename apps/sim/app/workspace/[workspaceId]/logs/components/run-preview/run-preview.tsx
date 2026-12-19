@@ -14,9 +14,9 @@ import { refetchWhileRunning, useFullLogDetail } from '@/hooks/queries/logs'
  * preview canvas, whose graph is ~7.6 MB of source, and a preview opens only on request.
  */
 const ExecutionSnapshot = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot'
-  ).then((m) => ({ default: m.ExecutionSnapshot }))
+  import('@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot').then(
+    (m) => ({ default: m.ExecutionSnapshot })
+  )
 )
 
 interface RunPreviewProps {

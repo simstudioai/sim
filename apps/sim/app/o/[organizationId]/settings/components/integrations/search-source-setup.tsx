@@ -104,11 +104,11 @@ export function SearchSourceSetup({
   const selectedMeta = selectedType ? CONNECTOR_META_REGISTRY[selectedType] : undefined
   const redirectPersonalSetup = Boolean(
     canAdmin &&
-      selectedMeta &&
-      setup['source-access'] !== 'members' &&
-      !selectedMeta.mirrorsSourceAcls &&
-      selectedType !== 'slack' &&
-      selectedType !== 'github'
+    selectedMeta &&
+    setup['source-access'] !== 'members' &&
+    !selectedMeta.mirrorsSourceAcls &&
+    selectedType !== 'slack' &&
+    selectedType !== 'github'
   )
   const redirectManagement = canAdmin && managedSource !== null && selectedType === null
   const { organizationId } = scope

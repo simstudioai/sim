@@ -24,14 +24,14 @@ import type { DbTransaction } from '@/lib/db/types'
 import {
   DirectGrantContextChangedError,
   type DirectGrantOutcome,
-  type GrantWorkspaceAccessDirectlyInput,
   grantWorkspaceAccessDirectly,
+  type GrantWorkspaceAccessDirectlyInput,
 } from '@/lib/invitations/direct-grant'
 import { isLiveInvitation } from '@/lib/invitations/expiry'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import {
-  ConflictingPendingInvitationError,
   cancelPendingInvitation,
+  ConflictingPendingInvitationError,
   createPendingInvitation,
   findPendingGrantWorkspaceIds,
   findPendingOrganizationInvitation,

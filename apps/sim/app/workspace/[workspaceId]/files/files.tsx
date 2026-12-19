@@ -15,8 +15,8 @@ import {
   Loader,
   Pencil,
   Plus,
-  Trash,
   toast,
+  Trash,
   Upload,
   useCopyToClipboard,
 } from '@sim/emcn'
@@ -58,8 +58,8 @@ import {
   buildMoveOptionsExcludingSubtrees,
   EMPTY_LOCATION_CELL,
   FOLDER_LOCATION_COLUMN,
-  FOLDERED_RESOURCE_HEADERS,
   folderBreadcrumbItems,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   folderLocationLabel,
   folderRowId,
@@ -2315,9 +2315,9 @@ function FilesContent() {
                 }
               />
               {isDraggingOver ? (
-                <div className='pointer-events-none absolute inset-0 z-[var(--z-dropdown)] flex flex-col items-center justify-center gap-2 border border-[var(--brand-secondary)] border-dashed bg-[var(--white)] transition-colors dark:bg-[var(--surface-4)]'>
+                <div className='pointer-events-none absolute inset-0 z-[var(--z-dropdown)] flex flex-col items-center justify-center gap-2 border border-dashed border-[var(--brand-secondary)] bg-[var(--white)] transition-colors dark:bg-[var(--surface-4)]'>
                   <Upload className='size-5 text-[var(--brand-secondary)]' />
-                  <p className='text-[var(--brand-secondary)] text-sm'>Drop to upload</p>
+                  <p className='text-sm text-[var(--brand-secondary)]'>Drop to upload</p>
                 </div>
               ) : null}
             </>

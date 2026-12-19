@@ -14,10 +14,10 @@ import {
   reportPostgresPasswordChoice,
 } from '../compose-database'
 import {
-  type ComposeProjectRecord,
   composeFileArgs,
   composeFileEnvValue,
   composeFileSet,
+  type ComposeProjectRecord,
   legacyComposeProjectName,
   listComposeProjects,
   standaloneComposeProjectName,
@@ -25,7 +25,7 @@ import {
 import { SETUP_CONTEXT } from '../context'
 import type { Detection } from '../detect'
 import { ensureDocker } from '../docker'
-import { ROOT, readEnvFile, reconcileEnvValues, rejectEmptyExports } from '../env-files'
+import { readEnvFile, reconcileEnvValues, rejectEmptyExports, ROOT } from '../env-files'
 import { SetupError } from '../errors'
 import { ensurePortsFree } from '../ports'
 import { httpHealth, waitFor } from '../probes'

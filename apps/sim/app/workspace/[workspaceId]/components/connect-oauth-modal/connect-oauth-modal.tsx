@@ -163,8 +163,7 @@ interface ConnectOAuthModalReauthorizeProps extends ConnectOAuthModalBaseProps {
 }
 
 export type ConnectOAuthModalProps =
-  | ConnectOAuthModalConnectProps
-  | ConnectOAuthModalReauthorizeProps
+  ConnectOAuthModalConnectProps | ConnectOAuthModalReauthorizeProps
 
 /**
  * Unified connect/reauthorize OAuth credential modal (ChipModal UI). Mounted by
@@ -527,7 +526,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       </ChipModalHeader>
       <ChipModalBody>
         {!isConnect && (
-          <p className='text-[var(--text-tertiary)] text-caption'>
+          <p className='text-caption text-[var(--text-tertiary)]'>
             {isConnectorReconnect
               ? newScopes.length > 0
                 ? 'Approve the requested permissions to continue syncing.'

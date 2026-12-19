@@ -50,8 +50,10 @@ const logger = createLogger('OrganizationSidebar')
  */
 const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
-interface OrganizationChatsProps
-  extends Omit<ComponentProps<typeof ChatsSection>, 'chats' | 'isLoading'> {
+interface OrganizationChatsProps extends Omit<
+  ComponentProps<typeof ChatsSection>,
+  'chats' | 'isLoading'
+> {
   organizationId: string
 }
 
@@ -281,7 +283,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                   SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
                   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
                   scrollFadeClass,
-                  'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+                  'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
                 )}
                 {...scrollFadeAttributes(scrollEdges)}
               >

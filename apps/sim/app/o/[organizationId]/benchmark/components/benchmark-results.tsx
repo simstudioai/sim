@@ -31,7 +31,7 @@ export function BenchmarkResults({
         return (
           <div key={blank.id} className='flex flex-col gap-3 p-4'>
             <div className='flex items-center justify-between gap-2'>
-              <span className='font-mono text-[var(--text-body)] text-small'>{blank.id}</span>
+              <span className='font-mono text-small text-[var(--text-body)]'>{blank.id}</span>
               {result && (
                 <span
                   className={cn(
@@ -46,7 +46,7 @@ export function BenchmarkResults({
               {!result && answer?.evidenceError && (
                 <dl className='text-small'>
                   <dt className='text-[var(--text-muted)]'>Evidence needs review</dt>
-                  <dd className='mt-1 whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                  <dd className='mt-1 break-words whitespace-pre-wrap text-[var(--text-body)]'>
                     {answer.evidenceError}
                   </dd>
                 </dl>
@@ -56,14 +56,14 @@ export function BenchmarkResults({
               {showGrade && (
                 <div>
                   <dt className='text-[var(--text-muted)]'>Expected</dt>
-                  <dd className='mt-1 whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                  <dd className='mt-1 break-words whitespace-pre-wrap text-[var(--text-body)]'>
                     {blank.answer}
                   </dd>
                 </div>
               )}
               <div>
                 <dt className='text-[var(--text-muted)]'>Recovered answer</dt>
-                <dd className='mt-1 whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                <dd className='mt-1 break-words whitespace-pre-wrap text-[var(--text-body)]'>
                   {answer?.answer || 'No answer returned'}
                 </dd>
               </div>
@@ -71,7 +71,7 @@ export function BenchmarkResults({
                 <dt className='text-[var(--text-muted)]'>
                   Supporting passage from the generated spec
                 </dt>
-                <dd className='mt-1 whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                <dd className='mt-1 break-words whitespace-pre-wrap text-[var(--text-body)]'>
                   {answer?.support || 'No supporting passage'}
                 </dd>
               </div>
@@ -92,7 +92,7 @@ export function BenchmarkResults({
                       source.title || source.citationId
                     )}
                   </dt>
-                  <dd className='mt-1 whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                  <dd className='mt-1 break-words whitespace-pre-wrap text-[var(--text-body)]'>
                     {source.quote}
                   </dd>
                 </div>
@@ -108,7 +108,7 @@ export function BenchmarkResults({
                         : ''}
                     {review ? ` · ${result.correct ? 'Recovered' : 'Not recovered'}` : ''}
                   </dt>
-                  <dd className='mt-1 whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                  <dd className='mt-1 break-words whitespace-pre-wrap text-[var(--text-body)]'>
                     {result.reason}
                   </dd>
                 </div>
@@ -116,7 +116,7 @@ export function BenchmarkResults({
               {review?.note && (
                 <div>
                   <dt className='text-[var(--text-muted)]'>Human review note</dt>
-                  <dd className='mt-1 whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                  <dd className='mt-1 break-words whitespace-pre-wrap text-[var(--text-body)]'>
                     {review.note}
                   </dd>
                 </div>

@@ -18,8 +18,7 @@ import {
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 
 export type AccessRequestScope =
-  | { kind: 'workspace'; workspaceId: string }
-  | { kind: 'organization'; organizationId: string }
+  { kind: 'workspace'; workspaceId: string } | { kind: 'organization'; organizationId: string }
 
 export type AccessRequestTarget =
   | { kind: 'feature'; configKey: BooleanPermissionGroupConfigKey }
@@ -320,7 +319,7 @@ export function isAccessRequestTargetInScope(
   const description = describeAccessRequestTarget(target, catalog)
   return Boolean(
     description &&
-      (description.scope === 'workspace-or-organization' || description.scope === scope.kind)
+    (description.scope === 'workspace-or-organization' || description.scope === scope.kind)
   )
 }
 

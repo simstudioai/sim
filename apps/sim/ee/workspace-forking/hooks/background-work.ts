@@ -2,8 +2,8 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type BackgroundWorkItem,
-  type GetWorkspaceBackgroundWorkResponse,
   getWorkspaceBackgroundWorkContract,
+  type GetWorkspaceBackgroundWorkResponse,
 } from '@/lib/api/contracts/workspace-fork'
 
 export const backgroundWorkKeys = {

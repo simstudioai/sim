@@ -125,7 +125,7 @@ export function LiveMarkdownDocument(props: LiveMarkdownDocumentProps) {
   if (!isEditable)
     return (
       <>
-        <p role='status' className='mb-4 text-[var(--text-muted)] text-small'>
+        <p role='status' className='mb-4 text-small text-[var(--text-muted)]'>
           This can't be edited here because of its length or formatting.
         </p>
         {props.readOnlyView}
@@ -267,7 +267,7 @@ function LiveSurface({
           className='border-b-0 px-0'
         />
         {sizeProblem && (
-          <p role='status' className='py-2 text-[var(--text-muted)] text-small'>
+          <p role='status' className='py-2 text-small text-[var(--text-muted)]'>
             {SIZE_PROBLEMS[sizeProblem]}
           </p>
         )}

@@ -7,8 +7,8 @@ import {
   type MonacoUpdateTaskParams,
 } from '@/tools/monaco/types'
 import {
-  MONACO_API_BASE,
   mapMonacoTask,
+  MONACO_API_BASE,
   monacoHeaders,
   parseMonacoObject,
 } from '@/tools/monaco/utils'

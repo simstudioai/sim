@@ -166,7 +166,7 @@ export function Lightbox({
         size='full'
         srTitle={alt || 'Media viewer'}
         overlayClassName='bg-black/80'
-        className='h-dvh max-h-none w-screen min-w-full max-w-none gap-3 py-4 outline-none'
+        className='h-dvh max-h-none w-screen max-w-none min-w-full gap-3 py-4 outline-none'
         onClick={(event) => {
           if (!controlsRef.current?.contains(event.target as Node)) setOpen(false)
         }}
@@ -179,7 +179,7 @@ export function Lightbox({
                 type='button'
                 aria-label='Close media viewer'
                 className={cn(
-                  'm-1 block shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] bg-center bg-cover shadow-[var(--shadow-overlay)] outline-none',
+                  'm-1 block shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] bg-cover bg-center shadow-[var(--shadow-overlay)] outline-none',
                   backgroundSrc ? 'p-4 sm:p-8' : 'p-0'
                 )}
                 style={backgroundSrc ? { backgroundImage: `url("${backgroundSrc}")` } : undefined}
@@ -257,7 +257,7 @@ export function Lightbox({
         >
           {type === 'video' ? (
             <>
-              <div className='flex w-full items-center gap-3 px-3 text-[var(--text-body)] text-caption'>
+              <div className='flex w-full items-center gap-3 px-3 text-caption text-[var(--text-body)]'>
                 <span className='shrink-0 tabular-nums'>{formatPlaybackTime(playbackTime)}</span>
                 <Slider
                   aria-label='Seek video'

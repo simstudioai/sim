@@ -144,12 +144,12 @@ export function GetStarted() {
   const completed: Record<StepId, boolean> = {
     'connect-integration': Boolean(
       hasSearchConnection ||
-        integrations?.some(
-          (integration) =>
-            integration.approved &&
-            integration.available !== false &&
-            integration.configuredServiceSource
-        )
+      integrations?.some(
+        (integration) =>
+          integration.approved &&
+          integration.available !== false &&
+          integration.configuredServiceSource
+      )
     ),
     'connect-sim-search': hasSearchAuthorization,
   }

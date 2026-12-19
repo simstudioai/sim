@@ -17,17 +17,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  test as base,
-  type ElectronApplication,
   _electron as electron,
+  type ElectronApplication,
   expect,
   type Page,
+  test as base,
   type TestInfo,
 } from '@playwright/test'
 import type { BrowserToolName } from '@sim/browser-protocol'
 import type { SimDesktopApi } from '@sim/desktop-bridge'
 import { getErrorMessage } from '@sim/utils/errors'
-import { type BuildOptions, build } from 'esbuild'
+import { build, type BuildOptions } from 'esbuild'
 import postcss from 'postcss'
 import loadPostcssConfig from 'postcss-load-config'
 

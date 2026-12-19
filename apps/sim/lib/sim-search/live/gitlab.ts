@@ -712,8 +712,8 @@ export async function searchGitLab(
   /** Only listings filter and sort by date: a project's, or across the instance. */
   const listing = Boolean(
     (project || wide === 'instance') &&
-      ['issues', 'merge_requests'].includes(kind) &&
-      (hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)))
+    ['issues', 'merge_requests'].includes(kind) &&
+    (hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)))
   )
   const request = (options: Record<string, string> = {}) =>
     client.json(

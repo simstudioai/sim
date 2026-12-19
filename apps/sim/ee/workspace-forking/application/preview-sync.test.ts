@@ -57,8 +57,8 @@ import { getSelectorOption } from '@/lib/selectors/application/get-selector-opti
 import { getToolInputParamConfigs } from '@/lib/workflows/search-replace/indexer'
 import { getBlock } from '@/blocks/registry'
 import {
-  type PreviewSyncParams,
   previewForkSync,
+  type PreviewSyncParams,
 } from '@/ee/workspace-forking/application/preview-sync'
 import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
 import { loadForkDependentValues } from '@/ee/workspace-forking/lib/mapping/dependent-value-store'

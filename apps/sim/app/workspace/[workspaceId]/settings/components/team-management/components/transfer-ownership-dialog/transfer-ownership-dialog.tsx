@@ -160,12 +160,12 @@ export function TransferOwnershipDialog({
             variant='inline'
           />
         ) : !hasCandidates ? (
-          <p className='px-2 text-[var(--text-secondary)] text-sm'>
+          <p className='px-2 text-sm text-[var(--text-secondary)]'>
             You're the only member of this organization. Invite another admin before leaving.
           </p>
         ) : (
           <div className='space-y-3'>
-            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+            <p className='px-2 text-sm text-[var(--text-secondary)]'>
               As the owner, you need to hand off the organization before you can leave. Pick a
               member to become the new owner. They'll inherit billing access, seat management, and
               all owner-only permissions.{' '}
@@ -196,7 +196,7 @@ export function TransferOwnershipDialog({
               />
             )}
 
-            {portalError && <p className='px-2 text-[var(--text-error)] text-sm'>{portalError}</p>}
+            {portalError && <p className='px-2 text-sm text-[var(--text-error)]'>{portalError}</p>}
 
             <ChipInput
               icon={Search}
@@ -215,7 +215,7 @@ export function TransferOwnershipDialog({
                   variant='inline'
                 />
               ) : candidates.length === 0 && !searched.hasNextPage ? (
-                <div className='px-3 py-4 text-center text-[var(--text-muted)] text-small'>
+                <div className='px-3 py-4 text-center text-small text-[var(--text-muted)]'>
                   {searched.isFetching ? 'Searching…' : `No members matching “${search}”`}
                 </div>
               ) : (
@@ -240,7 +240,7 @@ export function TransferOwnershipDialog({
                             <div className='flex items-center gap-2'>
                               <OverflowText
                                 label={m.name}
-                                className='text-[var(--text-primary)] text-small'
+                                className='text-small text-[var(--text-primary)]'
                               />
                               {m.role === 'admin' && (
                                 <Badge variant='gray-secondary' size='sm'>
@@ -250,7 +250,7 @@ export function TransferOwnershipDialog({
                             </div>
                             <OverflowText
                               label={m.email}
-                              className='block text-[var(--text-muted)] text-caption'
+                              className='block text-caption text-[var(--text-muted)]'
                             />
                           </div>
                         </button>
@@ -263,7 +263,7 @@ export function TransferOwnershipDialog({
             </div>
 
             {selectedMember && (removedCreditLimit !== null || selectedLimit.isError) && (
-              <p className='px-2 text-[var(--text-secondary)] text-sm'>
+              <p className='px-2 text-sm text-[var(--text-secondary)]'>
                 {removedCreditLimit !== null
                   ? `${selectedMember.name}'s limit of ${removedCreditLimit.toLocaleString()} credits`
                   : `Any credit limit set for ${selectedMember.name}`}{' '}
@@ -274,7 +274,7 @@ export function TransferOwnershipDialog({
         )}
 
         {error && (
-          <p className='px-2 text-[var(--text-error)] text-sm'>
+          <p className='px-2 text-sm text-[var(--text-error)]'>
             {getErrorMessage(error) || 'Failed to transfer ownership'}
           </p>
         )}

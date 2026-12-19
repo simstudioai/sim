@@ -32,8 +32,8 @@ import {
   waitForWorkflowToolCompletion,
 } from '@/lib/mothership/request/tools/client'
 import {
-  SEALED_CLIENT_TOOL_PROJECTION_FIELD,
   sealClientToolContext,
+  SEALED_CLIENT_TOOL_PROJECTION_FIELD,
   sealProjectedClientToolCompletion,
 } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import { TOOL_RESULT_UNAVAILABLE_ERROR } from '@/lib/mothership/request/tools/resolved-secret-result'

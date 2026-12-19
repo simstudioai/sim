@@ -56,8 +56,7 @@ export const SHARED_CREDENTIAL_TYPES = credentialTypeEnum.enumValues.filter(
  * entirely, so they carry no user id — callers pass their existing one through.
  */
 export type CredentialTokenIdentity =
-  | { kind: 'service_account' }
-  | { kind: 'oauth'; userId: string }
+  { kind: 'service_account' } | { kind: 'oauth'; userId: string }
 
 /**
  * Resolves which user a credential's token must be read as, for background jobs

@@ -44,8 +44,8 @@ import { materializeOrganizationCodeSecrets } from '@/lib/mothership/tools/organ
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 import {
   CopilotCodeSecretAccessError,
-  type MaterializedCopilotCodeSecrets,
   materializeCopilotCodeSecrets,
+  type MaterializedCopilotCodeSecrets,
 } from '@/lib/mothership/tools/secret-mount-materializer.server'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { readTableSnapshot } from '@/lib/table/application/read-table-snapshot'

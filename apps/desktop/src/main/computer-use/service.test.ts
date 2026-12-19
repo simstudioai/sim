@@ -63,14 +63,12 @@ function setup(enabled = true, askForApps = true) {
   const openPermissionSettings = vi.fn(async () => {})
   const setStopShortcutActive = vi.fn((active: boolean) => active)
   const statusProbe = {
-    request: vi.fn(
-      async (): Promise<ComputerUseResult> => ({
-        kind: 'status',
-        platform: 'darwin',
-        accessibility: true,
-        screenRecording: false,
-      })
-    ),
+    request: vi.fn(async (): Promise<ComputerUseResult> => ({
+      kind: 'status',
+      platform: 'darwin',
+      accessibility: true,
+      screenRecording: false,
+    })),
     stop: vi.fn(),
     restartIfIdle: vi.fn(() => true),
   }

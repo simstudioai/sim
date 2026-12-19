@@ -11,10 +11,7 @@ export {
 } from './inactive-workspaces-email'
 export { MeetingSharedEmail } from './meeting-shared-email'
 export { OrganizationWebhookDisabledEmail } from './organization-webhook-disabled-email'
-export {
-  type RetiredWorkspaceEmailRow,
-  RetiredWorkspacesEmail,
-} from './retired-workspaces-email'
+export { type RetiredWorkspaceEmailRow, RetiredWorkspacesEmail } from './retired-workspaces-email'
 export { ScheduleDisabledEmail } from './schedule-disabled-email'
 export { type SubprocessorChange, SubprocessorChangeEmail } from './subprocessor-change-email'
 export { TriggerDisabledEmail } from './trigger-disabled-email'

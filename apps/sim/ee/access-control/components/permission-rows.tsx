@@ -149,7 +149,7 @@ function PermissionRow({
                 aria-expanded={expanded}
                 aria-controls={detailsId}
                 onClick={() => setExpanded(!expanded)}
-                className='flex min-h-10 min-w-0 items-center gap-2 rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--border)] focus-visible:ring-inset max-md:pointer-coarse:min-h-11'
+                className='flex min-h-10 min-w-0 items-center gap-2 rounded-md text-left focus-visible:ring-2 focus-visible:ring-[var(--border)] focus-visible:outline-hidden focus-visible:ring-inset max-md:pointer-coarse:min-h-11'
               >
                 {labelContent}
               </button>
@@ -184,7 +184,7 @@ function PermissionRow({
         }
       />
       {children && expanded && (
-        <div id={detailsId} className='my-2 ml-2 min-w-0 border-[var(--border)] border-l pl-4'>
+        <div id={detailsId} className='my-2 ml-2 min-w-0 border-l border-[var(--border)] pl-4'>
           {children}
         </div>
       )}
@@ -267,7 +267,7 @@ export function PermissionGrid({
         ref={setScrollElement}
         role='region'
         aria-label='Permission options'
-        className={cn('scrollbar-none max-h-[280px] overflow-y-auto', scrollFadeClass)}
+        className={cn('max-h-[280px] scrollbar-none overflow-y-auto', scrollFadeClass)}
         {...scrollFadeAttributes(scrollEdges)}
       >
         <div className='flex flex-col gap-0.5'>
@@ -413,7 +413,7 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
       }
       badge={
         block.sourceWorkspaceName ? (
-          <span className='text-[var(--text-muted)] text-caption'>{block.sourceWorkspaceName}</span>
+          <span className='text-caption text-[var(--text-muted)]'>{block.sourceWorkspaceName}</span>
         ) : undefined
       }
       {...controls}

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Chip,
-  ChipTag,
   chipContentIconClass,
+  ChipTag,
   chipVariants,
   cn,
   OverflowText,
@@ -139,8 +139,8 @@ export function SettingsSidebar({
       if (item.id === 'connected-accounts') {
         return Boolean(
           hostContext.hostOrganizationId &&
-            isOrgAdminOrOwner &&
-            hostContext.features?.credentialGroups
+          isOrgAdminOrOwner &&
+          hostContext.features?.credentialGroups
         )
       }
       if (item.id === 'requests') {
@@ -346,7 +346,7 @@ export function SettingsSidebar({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'flex flex-1 flex-col overflow-y-auto overflow-x-hidden'
+          'flex flex-1 flex-col overflow-x-hidden overflow-y-auto'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >

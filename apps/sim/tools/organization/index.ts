@@ -3,9 +3,9 @@ import {
   ORGANIZATION_SEARCH_OPERATIONS,
   ORGANIZATION_TOOL_CATALOG,
   ORGANIZATION_TOOL_NAMES,
+  organizationSearchToolId,
   type OrganizationToolEntry,
   type OrganizationToolName,
-  organizationSearchToolId,
 } from '@/lib/internal/organization-search/catalog'
 import { documentIdList, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig, ToolDefinition, ToolResponse } from '@/tools/types'

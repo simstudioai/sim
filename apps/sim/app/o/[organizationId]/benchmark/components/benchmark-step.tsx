@@ -22,7 +22,7 @@ export function BenchmarkStep({
       <div className='flex flex-wrap items-start gap-3'>
         <span
           className={cn(
-            'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--surface-3)] text-[var(--text-body)] text-small',
+            'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--surface-3)] text-small text-[var(--text-body)]',
             pending && 'text-[var(--text-muted)]'
           )}
         >
@@ -38,7 +38,7 @@ export function BenchmarkStep({
           )}
         </span>
         <div className='min-w-0 flex-1'>
-          <h2 id={`benchmark-step-${number}`} className='text-[var(--text-primary)] text-base'>
+          <h2 id={`benchmark-step-${number}`} className='text-base text-[var(--text-primary)]'>
             {title}
           </h2>
         </div>

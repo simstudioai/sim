@@ -3,9 +3,12 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
+  cellIconNodeClass,
   Chip,
   ChipConfirmModal,
   type ChipConfirmTextSegment,
+  chipContentGap,
+  chipContentLabelClass,
   ChipDatePicker,
   ChipDropdown,
   type ChipDropdownOption,
@@ -13,9 +16,6 @@ import {
   ChipModal,
   ChipModalBody,
   ChipModalHeader,
-  cellIconNodeClass,
-  chipContentGap,
-  chipContentLabelClass,
   cn,
   FloatingTooltip,
   isTextClipped,
@@ -58,8 +58,8 @@ import type { DocumentData } from '@/lib/knowledge/types'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
-  FOLDERED_RESOURCE_HEADERS,
   folderBreadcrumbItems,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
@@ -247,7 +247,7 @@ function DocumentTagsCell({ tags }: { tags: TagValue[] }) {
     <>
       <span
         role='presentation'
-        className='block max-w-full truncate text-[var(--text-secondary)] text-caption'
+        className='block max-w-full truncate text-caption text-[var(--text-secondary)]'
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         {...handlers}
@@ -1184,7 +1184,7 @@ export function KnowledgeBase({
                   {connector.status !== 'active' && !syncInFlight && (
                     <span
                       className={cn(
-                        '-right-0.5 -top-0.5 absolute size-1.5 rounded-xs border border-[var(--surface-2)]',
+                        'absolute -top-0.5 -right-0.5 size-1.5 rounded-xs border border-[var(--surface-2)]',
                         connector.status === 'error'
                           ? 'bg-[var(--text-error)]'
                           : connector.status === 'disabled'
@@ -1324,7 +1324,7 @@ export function KnowledgeBase({
               content: (
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <span className='text-[var(--text-secondary)] text-sm'>
+                    <span className='text-sm text-[var(--text-secondary)]'>
                       {format(new Date(doc.uploadedAt), 'MMM d')}
                     </span>
                   </Tooltip.Trigger>
@@ -1644,7 +1644,7 @@ export function KnowledgeBase({
  * animating.
  */
 function AutoWidthPanel({ children }: { children: ReactNode }) {
-  return <div className='flex w-max min-w-[280px] max-w-[420px] flex-col p-3'>{children}</div>
+  return <div className='flex w-max max-w-[420px] min-w-[280px] flex-col p-3'>{children}</div>
 }
 
 interface TagFilterEntry {
@@ -1708,7 +1708,7 @@ function TagFilterValueControl({ entry, onChange }: TagFilterValueControlProps) 
             placeholder='From'
             fullWidth
           />
-          <span className='shrink-0 text-[var(--text-muted)] text-caption'>to</span>
+          <span className='shrink-0 text-caption text-[var(--text-muted)]'>to</span>
           <ChipDatePicker
             value={entry.valueTo || undefined}
             onChange={(value) => onChange({ valueTo: value })}
@@ -1737,7 +1737,7 @@ function TagFilterValueControl({ entry, onChange }: TagFilterValueControlProps) 
           onChange={(event) => onChange({ value: event.target.value })}
           placeholder='From'
         />
-        <span className='shrink-0 text-[var(--text-muted)] text-caption'>to</span>
+        <span className='shrink-0 text-caption text-[var(--text-muted)]'>to</span>
         <ChipInput
           value={entry.valueTo}
           onChange={(event) => onChange({ valueTo: event.target.value })}
@@ -1826,7 +1826,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
   if (tagDefinitions.length === 0) return null
 
   return (
-    <div className='mt-3 border-[var(--border-1)] border-t pt-3'>
+    <div className='mt-3 border-t border-[var(--border-1)] pt-3'>
       <div className='flex items-center justify-between'>
         <span className={FILTER_SECTION_LABEL_CLASS}>Filter by tags</span>
         {activeCount > 0 && <Chip onClick={() => onChange([])}>Clear all</Chip>}
@@ -1834,7 +1834,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
 
       <div
         ref={scrollRef}
-        className='mt-2 flex max-h-[300px] flex-col gap-2 overflow-y-auto overflow-x-hidden'
+        className='mt-2 flex max-h-[300px] flex-col gap-2 overflow-x-hidden overflow-y-auto'
       >
         {filtersToShow.map((entry, index) => {
           const operators = getOperatorsForFieldType(entry.fieldType)
@@ -1847,7 +1847,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
             <div key={entry.id} className='flex flex-col gap-2'>
               {index > 0 && (
                 <div className='flex items-center gap-2'>
-                  <span className='shrink-0 text-[var(--text-muted)] text-caption leading-none'>
+                  <span className='shrink-0 text-caption leading-none text-[var(--text-muted)]'>
                     and
                   </span>
                   <div className='h-px flex-1 bg-[var(--border-1)]' />

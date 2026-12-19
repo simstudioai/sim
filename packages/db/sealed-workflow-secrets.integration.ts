@@ -11,7 +11,7 @@ import { openSealedJsonValue, sealBlockSubBlocks, sealWorkflowSecrets } from '@s
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { isSealed, seal } from '@sim/security/encryption'
 import { generateId } from '@sim/utils/id'
-import { sql as dsql, eq } from 'drizzle-orm'
+import { eq, sql as dsql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres, { type Sql } from 'postgres'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'

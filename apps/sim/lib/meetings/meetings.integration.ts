@@ -43,8 +43,8 @@ import {
   as,
   backdate,
   HOUR_MS,
-  MINUTE_MS,
   meetingRow,
+  MINUTE_MS,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import { removeMemberMeetings } from '@/lib/meetings/membership'

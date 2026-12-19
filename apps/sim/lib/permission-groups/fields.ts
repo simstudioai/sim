@@ -49,12 +49,7 @@ const oauthApp = z.union([
  * in both directions.
  */
 type PermissionGroupEnforcement =
-  | 'capability'
-  | 'executor'
-  | 'ui-only'
-  | 'default'
-  | 'request'
-  | 'grant'
+  'capability' | 'executor' | 'ui-only' | 'default' | 'request' | 'grant'
 
 /**
  * Which group a key's capability is actually read from when it is enforced.
@@ -78,9 +73,7 @@ type PermissionGroupEnforcement =
  * ships marked instead of inheriting the majority answer by omission.
  */
 export type PermissionGroupCapabilityScope =
-  | 'workspace'
-  | 'organization'
-  | 'workspace-or-organization'
+  'workspace' | 'organization' | 'workspace-or-organization'
 
 /** The admin-editor descriptor for a boolean key, rendered from the registry. */
 export interface PlatformFeatureMeta {
@@ -635,9 +628,7 @@ export type PermissionGroupConfigKey = keyof PermissionGroupFields
 
 export type PermissionGroupRestrictionKey = {
   [K in PermissionGroupConfigKey]: PermissionGroupFields[K]['enforcement'] extends
-    | 'default'
-    | 'request'
-    | 'grant'
+    'default' | 'request' | 'grant'
     ? never
     : K
 }[PermissionGroupConfigKey]

@@ -18,8 +18,7 @@ export interface CopilotChatFileDelegationContext {
   chatId?: string
 }
 
-export interface CopilotWorkspaceContextFileDelegationContext
-  extends CopilotChatFileDelegationContext {
+export interface CopilotWorkspaceContextFileDelegationContext extends CopilotChatFileDelegationContext {
   executionId?: string
 }
 

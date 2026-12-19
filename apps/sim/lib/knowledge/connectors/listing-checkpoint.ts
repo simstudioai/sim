@@ -173,8 +173,8 @@ export async function runResumableListing(input: {
       response.listingFailures != null ||
       Boolean(
         input.syncContext.listingCapped ||
-          input.syncContext.listingTruncated ||
-          input.syncContext.reconciliationUnsafe
+        input.syncContext.listingTruncated ||
+        input.syncContext.reconciliationUnsafe
       )
     if (response.listingFailures !== undefined) {
       checkpoint.listingFailures =

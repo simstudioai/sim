@@ -492,9 +492,8 @@ async function runWorkflowAndWriteTerminal(
         writeWorkflowGroupState,
         markWorkflowGroupPickedUp,
       } = await import('@/lib/table/cell-write')
-      const { classifyWorkflowCellTerminalResult } = await import(
-        '@/lib/table/workflow-cell-result'
-      )
+      const { classifyWorkflowCellTerminalResult } =
+        await import('@/lib/table/workflow-cell-result')
       const { stashCellContextForResume } = await import('@/lib/table/workflow-columns')
 
       const cellCtx = { tableId, rowId, workspaceId, groupId, executionId, requestId, table }

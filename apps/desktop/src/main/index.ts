@@ -11,8 +11,8 @@ import {
   crashReporter,
   dialog,
   globalShortcut,
-  Notification,
   net,
+  Notification,
   powerSaveBlocker,
   session,
   shell,
@@ -39,9 +39,9 @@ import {
 } from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
-  type ClearBrowserProfileOptions,
   cancelTool as cancelAgentBrowserTool,
   clearBrowserProfile as clearAgentBrowserProfile,
+  type ClearBrowserProfileOptions,
   closeBrowserSession as closeAgentBrowserSession,
   executeTool as executeAgentBrowserTool,
   hasBrowserScopeSession,
@@ -60,8 +60,8 @@ import {
   handleFocusedShortcut as handleFocusedBrowserShortcut,
   isBrowserScopeSuspended,
   quiesceBrowserSessions,
-  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setBrowserAppearanceTheme as setAgentBrowserTheme,
+  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setPanelFocused as setBrowserAgentPanelFocused,
 } from '@/main/browser-agent/session'
 import { clearSignIns } from '@/main/browser-import'

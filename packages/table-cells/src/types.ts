@@ -2,13 +2,7 @@
 
 /** A cell value: JSON, plus a `Date` a server caller may still hand in before it is stored. */
 export type CellValue =
-  | string
-  | number
-  | boolean
-  | null
-  | Date
-  | CellValue[]
-  | { [key: string]: CellValue }
+  string | number | boolean | null | Date | CellValue[] | { [key: string]: CellValue }
 
 /** A row by storage key (a column's id, or its name for a column without one). */
 export type CellRow = Record<string, CellValue>

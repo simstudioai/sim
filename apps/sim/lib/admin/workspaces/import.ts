@@ -28,8 +28,7 @@ interface ImportedWorkflowSource {
 
 /** What the adapter read from the request body: parsed JSON entries or a ZIP archive. */
 export type AdminWorkspaceImportSource =
-  | { kind: 'workflows'; workflows: ImportedWorkflowSource[] }
-  | { kind: 'zip'; archive: Blob }
+  { kind: 'workflows'; workflows: ImportedWorkflowSource[] } | { kind: 'zip'; archive: Blob }
 
 interface AdminWorkspaceImportInput {
   workspaceId: string

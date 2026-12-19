@@ -8,8 +8,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   CodePlaceholderCompileError,
-  type CompiledCodePlaceholders,
   compileCodePlaceholders,
+  type CompiledCodePlaceholders,
 } from '@/lib/execution/code-placeholders'
 import { CodeLanguage } from '@/lib/execution/languages'
 

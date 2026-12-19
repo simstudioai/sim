@@ -1,9 +1,9 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
+import { WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import { getJobStatusContract } from '@/lib/api/contracts/common'
 import { parseRequest } from '@/lib/api/server'
-import { WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import { checkHybridAuth } from '@/lib/auth/hybrid'
 import { getJobQueue } from '@/lib/core/async-jobs'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -37,9 +37,8 @@ export const GET = withRouteHandler(
       const metadataToCheck = job.metadata
 
       if (metadataToCheck?.workflowId) {
-        const { authorizeWorkflowByWorkspacePermission } = await import(
-          '@sim/platform-authz/workflow'
-        )
+        const { authorizeWorkflowByWorkspacePermission } =
+          await import('@sim/platform-authz/workflow')
         const accessCheck = await authorizeWorkflowByWorkspacePermission({
           userId: authenticatedUserId,
           workflowId: metadataToCheck.workflowId as string,

@@ -281,14 +281,7 @@ function pathParamDocs(schema: z.ZodType | undefined): Record<string, string> {
  * only accept as JSON.
  */
 type FieldKind =
-  | 'string'
-  | 'number'
-  | 'integer'
-  | 'boolean'
-  | 'enum'
-  | 'array'
-  | 'object'
-  | 'unknown'
+  'string' | 'number' | 'integer' | 'boolean' | 'enum' | 'array' | 'object' | 'unknown'
 
 /** A string literal's values: `z.literal('a')` or `z.enum([...])`, else null. */
 function stringValues(schema: JsonSchema): string[] | null {
@@ -678,11 +671,11 @@ export function render(operations: Operation[], docs: Map<string, OperationDoc>)
  * left to change.
  */
 function format(source: string): string {
-  const result = spawnSync(
-    process.execPath,
-    ['fmt', `--stdin-filepath=${OUTPUT}`],
-    { input: source, encoding: 'utf8', cwd: ROOT }
-  )
+  const result = spawnSync(process.execPath, ['fmt', `--stdin-filepath=${OUTPUT}`], {
+    input: source,
+    encoding: 'utf8',
+    cwd: ROOT,
+  })
 
   if (result.status !== 0 || !result.stdout) {
     // Fail loudly: silently emitting unformatted output would reintroduce the

@@ -11,8 +11,8 @@ import { afterEach, describe, expect, vi } from 'vitest'
 import {
   actions,
   apply,
-  type Directory,
   declaration,
+  type Directory,
   docs,
   filenames,
   get,

@@ -1,15 +1,15 @@
 import type { PersonalApiKeyPrincipal, WorkspaceApiKeyPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { type NextRequest, NextResponse } from 'next/server'
 import type { ZodError } from 'zod'
-import { getValidationErrorMessage, isZodError, validationErrorResponse } from '@/lib/api/server'
-import { buildRateLimitHeaders, recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import {
   PERSONAL_KEY_DENIED,
   READ_ONLY_API_KEY_DENIED,
   WORKSPACE_KEY_SCOPE_DENIED,
 } from '@/lib/api-key/policy-messages'
+import { getValidationErrorMessage, isZodError, validationErrorResponse } from '@/lib/api/server'
+import { buildRateLimitHeaders, recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
 import type { ForbiddenDetailCode } from '@/lib/core/application/forbidden'
 import type { SubscriptionPlan } from '@/lib/core/rate-limiter'

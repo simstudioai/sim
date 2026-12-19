@@ -415,9 +415,8 @@ export class WorkflowDiffEngine {
       // been remapped (via idMap) and the server's loops/parallels would have stale references.
       // This ensures the nodes arrays in loops/parallels contain the correct (remapped) block IDs,
       // which is critical for variable resolution in the tag dropdown.
-      const { generateLoopBlocks, generateParallelBlocks } = await import(
-        '@sim/workflow-persistence/subflow-helpers'
-      )
+      const { generateLoopBlocks, generateParallelBlocks } =
+        await import('@sim/workflow-persistence/subflow-helpers')
 
       // Build the proposed state
       const finalProposedState: WorkflowState = {
@@ -480,9 +479,8 @@ export class WorkflowDiffEngine {
           })
 
           const { applyTargetedLayout } = await import('@/lib/workflows/autolayout')
-          const { DEFAULT_HORIZONTAL_SPACING, DEFAULT_VERTICAL_SPACING } = await import(
-            '@/lib/workflows/autolayout/constants'
-          )
+          const { DEFAULT_HORIZONTAL_SPACING, DEFAULT_VERTICAL_SPACING } =
+            await import('@/lib/workflows/autolayout/constants')
 
           const layoutedBlocks = applyTargetedLayout(finalBlocks, fullyCleanedState.edges, {
             changedBlockIds: layoutBlockIds,

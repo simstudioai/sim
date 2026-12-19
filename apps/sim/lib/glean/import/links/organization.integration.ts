@@ -7,11 +7,11 @@ import { db } from '@sim/db'
 import {
   auditLog,
   member,
-  type SourceImportScope,
   simLink,
   sourceImport,
   sourceImportItem,
   sourceImportRun,
+  type SourceImportScope,
   user,
 } from '@sim/db/schema'
 import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
@@ -44,8 +44,8 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 
 import type { z } from 'zod'
 import type {
-  GleanOrganizationRun,
   getGleanOrganizationImportContract,
+  GleanOrganizationRun,
   listGleanOrganizationItemsContract,
   listGleanOrganizationResultsContract,
 } from '@/lib/api/contracts/glean-import'

@@ -65,8 +65,8 @@ function SharedPersonRow({
       <div className='flex items-center gap-2.5'>
         <Avatar size='sm' name={person.name} src={person.image} aria-hidden />
         <div className='flex min-w-0 flex-1 flex-col'>
-          <OverflowText label={person.name} className='text-[var(--text-body)] text-sm' />
-          <OverflowText label={person.email} className='text-[var(--text-muted)] text-caption' />
+          <OverflowText label={person.name} className='text-sm text-[var(--text-body)]' />
+          <OverflowText label={person.email} className='text-caption text-[var(--text-muted)]' />
         </div>
         <Chip
           disabled={unshare.isPending}
@@ -80,7 +80,7 @@ function SharedPersonRow({
       </div>
       {emailFailed && (
         <div role='status' className='flex flex-wrap items-center gap-1 pl-6'>
-          <p className='mr-auto text-[var(--text-error)] text-caption'>
+          <p className='mr-auto text-caption text-[var(--text-error)]'>
             Shared, but the email didn't send
           </p>
           <div className='flex gap-1'>
@@ -230,7 +230,7 @@ export function ShareMeetingModal({
         {(shares.isLoading || people.length > 0) && (
           <ChipModalField type='custom' title='People with access'>
             {shares.isLoading ? (
-              <p className='text-[var(--text-muted)] text-sm'>Loading…</p>
+              <p className='text-sm text-[var(--text-muted)]'>Loading…</p>
             ) : (
               <ul className='flex flex-col gap-2'>
                 {people.map((person) => (

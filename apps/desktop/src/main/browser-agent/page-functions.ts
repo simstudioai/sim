@@ -220,16 +220,16 @@ export function installPageHelpers(): void {
         continue
       const hidden: Element[] = []
       let visible = true
-      for (let current: Element | null = modal; current && visible; ) {
+      for (let current: Element | null = modal; current && visible;) {
         const style = current.ownerDocument.defaultView?.getComputedStyle(current)
         const opacity = Number.parseFloat(style?.opacity || '1')
         visible = Boolean(
           style &&
-            style.display !== 'none' &&
-            style.visibility !== 'hidden' &&
-            style.contentVisibility !== 'hidden' &&
-            (!Number.isFinite(opacity) || opacity > 0.01) &&
-            !current.hasAttribute('hidden')
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          style.contentVisibility !== 'hidden' &&
+          (!Number.isFinite(opacity) || opacity > 0.01) &&
+          !current.hasAttribute('hidden')
         )
         if (current.getAttribute('aria-hidden') === 'true') hidden.push(current)
         if (current.parentElement) current = current.parentElement
@@ -416,18 +416,18 @@ export function collectSnapshot(
     }
     let visible = true
     let aboveExemptModal = false
-    for (let current: Element | null = el; current && visible; ) {
+    for (let current: Element | null = el; current && visible;) {
       const currentView: Window | null = current.ownerDocument.defaultView
       const style = currentView?.getComputedStyle(current)
       const opacity = Number.parseFloat(style?.opacity || '1')
       visible = Boolean(
         style &&
-          style.visibility !== 'hidden' &&
-          style.display !== 'none' &&
-          style.contentVisibility !== 'hidden' &&
-          (!Number.isFinite(opacity) || opacity > 0.01) &&
-          !current.hasAttribute('hidden') &&
-          (aboveExemptModal || current.getAttribute('aria-hidden') !== 'true')
+        style.visibility !== 'hidden' &&
+        style.display !== 'none' &&
+        style.contentVisibility !== 'hidden' &&
+        (!Number.isFinite(opacity) || opacity > 0.01) &&
+        !current.hasAttribute('hidden') &&
+        (aboveExemptModal || current.getAttribute('aria-hidden') !== 'true')
       )
       if (window.__simAgentIsExemptModal(current)) aboveExemptModal = true
       if (current.parentElement) current = current.parentElement
@@ -1077,7 +1077,7 @@ export function collectSnapshot(
       const rect = candidate.getBoundingClientRect()
       if (rect.width <= 0 || rect.height <= 0) return false
       let aboveExemptModal = false
-      for (let current: Element | null = candidate; current; ) {
+      for (let current: Element | null = candidate; current;) {
         const currentView: Window | null = current.ownerDocument.defaultView
         const style = currentView?.getComputedStyle(current)
         const opacity = Number.parseFloat(style?.opacity || '1')
@@ -1286,8 +1286,8 @@ export function clickElement(
   const isDisabled = (node: Element | null): boolean =>
     Boolean(
       node &&
-        ((node as Element & { disabled?: boolean }).disabled === true ||
-          node.getAttribute('aria-disabled') === 'true')
+      ((node as Element & { disabled?: boolean }).disabled === true ||
+        node.getAttribute('aria-disabled') === 'true')
     )
   // Clicking focuses, and a focused credential field is the one state in
   // which subsequent keystrokes would land in a password. Refusing the click
@@ -1321,7 +1321,7 @@ export function clickElement(
   const view = el.ownerDocument.defaultView
   if (!view) return { error: 'stale', reason: window.__simAgentStaleReason }
   let aboveExemptModal = false
-  for (let current: Element | null = el; current; ) {
+  for (let current: Element | null = el; current;) {
     const currentView: Window | null = current.ownerDocument.defaultView
     const style = currentView?.getComputedStyle(current)
     const opacity = Number.parseFloat(style?.opacity || '1')
@@ -2684,7 +2684,7 @@ export function readPageActionState(
       return false
     }
     let aboveExemptModal = false
-    for (let current: Element | null = element; current; ) {
+    for (let current: Element | null = element; current;) {
       const currentView: Window | null = current.ownerDocument.defaultView
       const style = currentView?.getComputedStyle(current)
       const opacity = Number.parseFloat(style?.opacity || '1')
@@ -2710,7 +2710,7 @@ export function readPageActionState(
   }
 
   let disabled = observedElement?.matches(':disabled') === true
-  for (let ancestor = observedElement; ancestor && !disabled; ) {
+  for (let ancestor = observedElement; ancestor && !disabled;) {
     disabled = ancestor.getAttribute('aria-disabled') === 'true'
     const root = ancestor.getRootNode()
     ancestor = ancestor.parentElement ?? ('host' in root ? (root.host as Element) : null)
@@ -2853,7 +2853,7 @@ export function readPageActionState(
     const view = element.ownerDocument.defaultView
     if (!view || rect.width <= 0 || rect.height <= 0) return false
     let aboveExemptModal = false
-    for (let current: Element | null = element; current; ) {
+    for (let current: Element | null = element; current;) {
       const style = view.getComputedStyle(current)
       if (
         style.display === 'none' ||
@@ -2984,7 +2984,7 @@ export function scrollPage(direction: string, amount?: number, elementId?: numbe
       return false
     }
     let aboveExemptModal = false
-    for (let current: Element | null = element; current; ) {
+    for (let current: Element | null = element; current;) {
       const currentView: Window | null = current.ownerDocument.defaultView
       const style = currentView?.getComputedStyle(current)
       const opacity = Number.parseFloat(style?.opacity || '1')
@@ -3440,7 +3440,7 @@ export function readCheckableElementState(id: number): unknown {
         ? false
         : ariaChecked
   let disabled = candidate.matches(':disabled')
-  for (let ancestor: Element | null = candidate; ancestor && !disabled; ) {
+  for (let ancestor: Element | null = candidate; ancestor && !disabled;) {
     disabled = ancestor.getAttribute('aria-disabled') === 'true'
     const root = ancestor.getRootNode()
     ancestor = ancestor.parentElement ?? ('host' in root ? (root.host as Element) : null)
@@ -3470,7 +3470,7 @@ export function getElementScreenshotRect(id: number): unknown {
   if (!view) return { error: 'stale', reason: window.__simAgentStaleReason }
 
   let aboveExemptModal = false
-  for (let current: Element | null = element; current; ) {
+  for (let current: Element | null = element; current;) {
     const currentView: Window | null = current.ownerDocument.defaultView
     const style = currentView?.getComputedStyle(current)
     const opacity = Number.parseFloat(style?.opacity || '1')
@@ -3613,17 +3613,17 @@ export function readChildFrameElementState(
   const rect = element.getBoundingClientRect()
   let visible = Boolean(
     view &&
-      rect.width > 1 &&
-      rect.height > 1 &&
-      rect.right > 0 &&
-      rect.bottom > 0 &&
-      rect.left < view.innerWidth &&
-      rect.top < view.innerHeight
+    rect.width > 1 &&
+    rect.height > 1 &&
+    rect.right > 0 &&
+    rect.bottom > 0 &&
+    rect.left < view.innerWidth &&
+    rect.top < view.innerHeight
   )
 
   let pointMappingReliable = true
   let aboveExemptModal = false
-  for (let current: Element | null = element; visible && current; ) {
+  for (let current: Element | null = element; visible && current;) {
     const style = view?.getComputedStyle(current)
     if (
       !style ||
@@ -3771,8 +3771,8 @@ export function resolveFileInputTarget(id: number): {
   const isFileInput = (node: Element | null | undefined): node is HTMLInputElement =>
     Boolean(
       node &&
-        String(node.tagName || '').toUpperCase() === 'INPUT' &&
-        String((node as HTMLInputElement).type || '').toLowerCase() === 'file'
+      String(node.tagName || '').toUpperCase() === 'INPUT' &&
+      String((node as HTMLInputElement).type || '').toLowerCase() === 'file'
     )
   const fileInputsWithin = (root: Element): HTMLInputElement[] => {
     const found: HTMLInputElement[] = []
@@ -3883,9 +3883,9 @@ export function describePointTarget(x: number, y: number): unknown {
         .some((token) => token === 'current-password' || token === 'new-password'))
   const editable = Boolean(
     tag === 'TEXTAREA' ||
-      (tag === 'INPUT' &&
-        ['text', 'search', 'email', 'url', 'tel', 'number', 'password'].includes(inputType)) ||
-      (element as HTMLElement).isContentEditable
+    (tag === 'INPUT' &&
+      ['text', 'search', 'email', 'url', 'tel', 'number', 'password'].includes(inputType)) ||
+    (element as HTMLElement).isContentEditable
   )
 
   const name = (

@@ -12,9 +12,9 @@ import { useKeepMeetingEdit, useRefreshMeeting } from '@/hooks/queries/meetings'
 
 /** The editor is for the meeting's owner, so nobody who only reads one loads it. */
 const LiveMarkdownDocument = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/live-markdown-document'
-  ).then(({ LiveMarkdownDocument }) => ({ default: LiveMarkdownDocument }))
+  import('@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/live-markdown-document').then(
+    ({ LiveMarkdownDocument }) => ({ default: LiveMarkdownDocument })
+  )
 )
 
 const PARTS = {

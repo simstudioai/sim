@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import {
+  invitation,
   type InvitationKind,
   type InvitationMembershipIntent,
-  invitation,
   invitationWorkspaceGrant,
   organization,
   workspace,

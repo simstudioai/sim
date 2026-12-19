@@ -5,11 +5,11 @@ import {
 } from '@sim/testing/factories/principal.factory'
 import { auditMock } from '@sim/testing/mocks/audit.mock'
 import { storageServiceMock } from '@sim/testing/mocks/storage-service.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableApplicationContextMock,
   tableApplicationContextMockFns,
 } from '@sim/testing/mocks/table-application-context.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TableDefinition } from '@/lib/table/types'

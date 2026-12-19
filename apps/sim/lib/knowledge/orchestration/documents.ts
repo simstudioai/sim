@@ -9,8 +9,8 @@ import { dispatchDocumentProcessing } from '@/lib/knowledge/documents/processing
 import {
   createDocumentRecords,
   createSingleDocument,
-  type DocumentData,
   deleteDocument,
+  type DocumentData,
   getDocumentByUploadId,
   markDocumentAsFailedTimeout,
   type ProcessingOptions,

@@ -576,10 +576,7 @@ interface SimDesktopBrowserImportApi {
 
 /** Why a page could not be continued in another browser. */
 export type BrowserContinueSignInError =
-  | 'chrome-not-found'
-  | 'unsupported-page'
-  | 'launch-failed'
-  | 'unknown'
+  'chrome-not-found' | 'unsupported-page' | 'launch-failed' | 'unknown'
 
 /** A sign-in waiting in another browser to be brought back. */
 export interface BrowserPendingSignIn {
@@ -1318,8 +1315,7 @@ export interface DesktopServerConfiguration {
 
 /** Outcome of a server change. On success the shell relaunches immediately. */
 export type DesktopServerChangeResult =
-  | { ok: true; origin: string; unchanged: boolean }
-  | { ok: false; error: string }
+  { ok: true; origin: string; unchanged: boolean } | { ok: false; error: string }
 
 /**
  * Reading and changing the server origin. Exposed only to the shell's own

@@ -434,8 +434,7 @@ function resolvePendingConnections(
   const blocks = modifiedState.blocks || {}
   for (const [sourceId, block] of Object.entries(blocks) as [string, any][]) {
     const pending = block?.data?.pendingConnections as
-      | Record<string, Array<{ target: string; targetHandle: string }>>
-      | undefined
+      Record<string, Array<{ target: string; targetHandle: string }>> | undefined
     if (!pending) continue
 
     for (const [handle, targets] of Object.entries(pending)) {

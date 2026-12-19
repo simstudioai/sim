@@ -1,7 +1,7 @@
 import {
   type AnchorKey,
-  type CompileResult,
   codeFrame,
+  type CompileResult,
   type Diagnostic,
   encodeAnchor,
   framesSource,

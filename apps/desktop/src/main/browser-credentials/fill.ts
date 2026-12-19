@@ -372,10 +372,10 @@ export class FillCoordinator {
     const state = this.states.get(contents)
     return Boolean(
       state?.hasLoginForm &&
-        state.targetId === authorization.targetId &&
-        this.generationFor(contents) === authorization.generation &&
-        state.generation === authorization.generation &&
-        normalizeOrigin(contents.getURL()) === state.origin
+      state.targetId === authorization.targetId &&
+      this.generationFor(contents) === authorization.generation &&
+      state.generation === authorization.generation &&
+      normalizeOrigin(contents.getURL()) === state.origin
     )
   }
 }

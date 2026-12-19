@@ -11,8 +11,8 @@ import type {
   BrowserOmniboxFocusMode,
   BrowserPageDialog,
   BrowserPageIssue,
-  BrowserTabState,
   BrowserTabsState,
+  BrowserTabState,
   BrowserTheme,
 } from '@sim/browser-protocol'
 import type {
@@ -41,9 +41,9 @@ import type {
 } from 'electron'
 import {
   app,
-  session as electronSession,
   Menu,
   nativeTheme,
+  session as electronSession,
   shell,
   systemPreferences,
   WebContentsView,
@@ -264,13 +264,7 @@ const MEDIA_PERMISSION_PROMPT_TIMEOUT_MS = 30_000
 const USER_ACTIVATION_WINDOW_MS = 5_000
 
 type BrowserShortcut =
-  | 'focus-omnibox'
-  | 'new-tab'
-  | 'close-tab'
-  | 'find'
-  | 'reload'
-  | 'hard-reload'
-  | UserOnlyShortcut
+  'focus-omnibox' | 'new-tab' | 'close-tab' | 'find' | 'reload' | 'hard-reload' | UserOnlyShortcut
 
 type UserOnlyShortcut = 'back' | 'forward' | 'previous-tab' | 'next-tab' | 'stop'
 /** Shortcuts that move the user's history, tabs, or load; keystrokes the agent sends never trigger them. */
@@ -1764,14 +1758,14 @@ function mediaAlreadyGranted(
   const agentDriving = scope?.automationActive === true && scope.automationTabId === tab.id
   return Boolean(
     grant &&
-      grant.origin === origin &&
-      devices.every((device) => grant.devices.has(device)) &&
-      !agentDriving &&
-      tabIsInFrontOfUser(scopeId, tab) &&
-      !isDispatchingAgentInput(contents) &&
-      Math.max(tab.lastAgentInputAt ?? 0, tab.lastAgentActionAt ?? 0) < grant.grantedAt &&
-      (process.platform !== 'darwin' ||
-        devices.every((device) => systemPreferences.getMediaAccessStatus(device) === 'granted'))
+    grant.origin === origin &&
+    devices.every((device) => grant.devices.has(device)) &&
+    !agentDriving &&
+    tabIsInFrontOfUser(scopeId, tab) &&
+    !isDispatchingAgentInput(contents) &&
+    Math.max(tab.lastAgentInputAt ?? 0, tab.lastAgentActionAt ?? 0) < grant.grantedAt &&
+    (process.platform !== 'darwin' ||
+      devices.every((device) => systemPreferences.getMediaAccessStatus(device) === 'granted'))
   )
 }
 
@@ -1923,11 +1917,11 @@ const browserPermissions: BrowserPermissionHandlers = {
             : null
       return Boolean(
         scoped &&
-          device &&
-          currentOrigin &&
-          checkedOrigins.length > 0 &&
-          checkedOrigins.every((origin) => origin === currentOrigin) &&
-          mediaAlreadyGranted(contents, scoped.scopeId, scoped.tab, currentOrigin, [device])
+        device &&
+        currentOrigin &&
+        checkedOrigins.length > 0 &&
+        checkedOrigins.every((origin) => origin === currentOrigin) &&
+        mediaAlreadyGranted(contents, scoped.scopeId, scoped.tab, currentOrigin, [device])
       )
     }
     return ALLOWED_SITE_PERMISSIONS.has(permission)
@@ -3513,8 +3507,8 @@ function isPendingTabRestoreLive(pending: PendingTabRestore): boolean {
   const state = browserScopeStates.get(resolveBrowserScopeId(pending.tab.scopeId))
   return Boolean(
     state?.tabs.includes(pending.tab) &&
-      !pending.tab.view.webContents.isDestroyed() &&
-      pending.tab.pendingRestoreUrl === pending.url
+    !pending.tab.view.webContents.isDestroyed() &&
+    pending.tab.pendingRestoreUrl === pending.url
   )
 }
 

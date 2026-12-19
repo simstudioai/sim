@@ -3,9 +3,9 @@ import { permissionGroupFullConfigSchema } from '@/lib/api/contracts/permission-
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
+  parsePermissionGroupConfig,
   PERMISSION_GROUP_FIELDS,
   type PermissionGroupConfig,
-  parsePermissionGroupConfig,
   permissionGroupConfigSchema,
 } from '@/lib/permission-groups/fields'
 

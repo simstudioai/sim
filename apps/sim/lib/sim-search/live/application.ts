@@ -15,8 +15,8 @@ import {
   type LiveSearchAccountStatus,
   type LiveSearchProvider,
   type LiveSourceStatus,
-  type NativeSearchQuery,
   nativeSearchQueriesSchema,
+  type NativeSearchQuery,
   workspaceSearchFiltersSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
@@ -492,14 +492,12 @@ export function notConnectedSources(
       include(provider) &&
       approvals.get(provider) === true &&
       !connected.some((account) => account.provider === provider)
-  ).map(
-    (provider): LiveSourceStatus => ({
-      source: provider,
-      status: 'not_connected',
-      message: `Connect your ${provider} account to include it.`,
-      connect: connectHint(provider, { organizationId }),
-    })
-  )
+  ).map((provider): LiveSourceStatus => ({
+    source: provider,
+    status: 'not_connected',
+    message: `Connect your ${provider} account to include it.`,
+    connect: connectHint(provider, { organizationId }),
+  }))
 }
 
 /** `partial` when any source was cut short, needs reconnecting, or failed. */

@@ -191,28 +191,28 @@ function observeOverlappingOverlays(
     const geometry = host ? `${host.x}:${host.y}:${host.width}:${host.height}` : ''
     const next = Boolean(
       host &&
-        host.width > 0 &&
-        host.height > 0 &&
-        overlays.some((overlay) => {
-          const bounds = overlay.getBoundingClientRect()
-          if (
-            bounds.width <= 0 ||
-            bounds.height <= 0 ||
-            bounds.right <= host.left ||
-            bounds.left >= host.right ||
-            bounds.bottom <= host.top ||
-            bounds.top >= host.bottom
-          )
-            return false
-          const style = getComputedStyle(overlay)
-          return (
-            style.visibility !== 'hidden' &&
-            style.visibility !== 'collapse' &&
-            style.display !== 'none' &&
-            style.opacity !== '0' &&
-            (overlay.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)
-          )
-        })
+      host.width > 0 &&
+      host.height > 0 &&
+      overlays.some((overlay) => {
+        const bounds = overlay.getBoundingClientRect()
+        if (
+          bounds.width <= 0 ||
+          bounds.height <= 0 ||
+          bounds.right <= host.left ||
+          bounds.left >= host.right ||
+          bounds.bottom <= host.top ||
+          bounds.top >= host.bottom
+        )
+          return false
+        const style = getComputedStyle(overlay)
+        return (
+          style.visibility !== 'hidden' &&
+          style.visibility !== 'collapse' &&
+          style.display !== 'none' &&
+          style.opacity !== '0' &&
+          (overlay.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)
+        )
+      })
     )
     if (next !== overlapping || (next && geometry !== hostGeometry)) {
       overlapping = next

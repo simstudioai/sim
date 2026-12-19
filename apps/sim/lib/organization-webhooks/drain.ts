@@ -85,13 +85,10 @@ const QUEUE_ORDER = [
 
 /** What the drain's outbox row does next. */
 export type DrainOutcome =
-  | { kind: 'done' }
-  | { kind: 'continue' }
-  | { kind: 'wait'; ms: number; reason: string }
+  { kind: 'done' } | { kind: 'continue' } | { kind: 'wait'; ms: number; reason: string }
 
 type AttemptOutcome =
-  | { ok: true; status: number }
-  | { ok: false; status: number | null; error: string }
+  { ok: true; status: number } | { ok: false; status: number | null; error: string }
 
 interface QueuedDelivery {
   id: string

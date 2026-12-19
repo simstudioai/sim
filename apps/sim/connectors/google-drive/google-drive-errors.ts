@@ -2,8 +2,8 @@ import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   attachRetryHeaders,
   isRetryableError,
-  type RetryOptions,
   resolveRetryDelayMs,
+  type RetryOptions,
   retryWithExponentialBackoff,
 } from '@/lib/knowledge/documents/utils'
 import {

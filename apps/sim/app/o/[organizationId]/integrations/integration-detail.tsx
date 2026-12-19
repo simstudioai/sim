@@ -191,7 +191,7 @@ export function IntegrationDetail({
                 <SettingsField label='Sites'>
                   <ul className='flex flex-col gap-1'>
                     {sitesOf(selected).map((site) => (
-                      <li key={site.url} className='break-all text-[var(--text-body)] text-sm'>
+                      <li key={site.url} className='text-sm break-all text-[var(--text-body)]'>
                         {site.name}{' '}
                         <span className='text-[var(--text-muted)]'>{siteHost(site.url)}</span>
                       </li>

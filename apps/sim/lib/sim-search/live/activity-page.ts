@@ -86,11 +86,7 @@ export type AccountActivity<E extends ActivityEntry> = {
  * the listing ended before it could be retried.
  */
 export type ActivityStopReason =
-  | 'unreachable'
-  | 'crowded'
-  | 'no_progress'
-  | 'failed_again'
-  | 'not_retried'
+  'unreachable' | 'crowded' | 'no_progress' | 'failed_again' | 'not_retried'
 
 interface ActivityPageResult<E extends ActivityEntry> {
   /** Newest first. */

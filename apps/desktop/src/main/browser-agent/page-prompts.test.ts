@@ -11,7 +11,7 @@ import type {
   WebContents,
   WebFrameMain,
 } from 'electron'
-import { app, webContents as electronWebContents, shell } from 'electron'
+import { app, shell, webContents as electronWebContents } from 'electron'
 import {
   appLaunchNoticeForContents,
   handleBrowserLogin,

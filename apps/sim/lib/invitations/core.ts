@@ -2,10 +2,10 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   foldedEmail,
+  invitation,
   type InvitationKind,
   type InvitationMembershipIntent,
   type InvitationStatus,
-  invitation,
   invitationWorkspaceGrant,
   member,
   organization,
@@ -17,13 +17,13 @@ import {
 import { createLogger } from '@sim/logger'
 import {
   isOrgAdminRole,
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql, type SQLWrapper } from 'drizzle-orm'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
@@ -611,8 +611,7 @@ type AcceptInvitationSuccess = {
 }
 
 export type AcceptInvitationResult =
-  | AcceptInvitationSuccess
-  | ({ success: false } & AcceptInvitationFailure)
+  AcceptInvitationSuccess | ({ success: false } & AcceptInvitationFailure)
 
 export interface AcceptInvitationInput {
   userId: string
@@ -1669,9 +1668,8 @@ async function runInvitationAcceptancePostCommitEffects(
 
   if (effects.organizationId) {
     try {
-      const { setActiveOrganizationForCurrentSession } = await import(
-        '@/lib/auth/active-organization'
-      )
+      const { setActiveOrganizationForCurrentSession } =
+        await import('@/lib/auth/active-organization')
       await setActiveOrganizationForCurrentSession(effects.organizationId)
     } catch (activeOrgError) {
       logger.error('Failed to activate organization after accepting invitation', {

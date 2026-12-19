@@ -126,8 +126,7 @@ describe('browser-agent CDP instrumentation', () => {
     const listener = vi
       .mocked(contents.debugger.on)
       .mock.calls.find(([event]) => event === 'message')?.[1] as
-      | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-      | undefined
+      ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
     expect(listener).toBeTypeOf('function')
     vi.mocked(contents.debugger.sendCommand).mockClear()
 
@@ -160,8 +159,7 @@ describe('browser-agent CDP instrumentation', () => {
     const listener = vi
       .mocked(contents.debugger.on)
       .mock.calls.find(([event]) => event === 'message')?.[1] as
-      | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-      | undefined
+      ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
     vi.mocked(contents.debugger.sendCommand).mockClear()
 
     listener?.({}, 'Page.javascriptDialogOpening', { type: 'alert', message: 'Saved' })
@@ -379,8 +377,7 @@ describe('browser-agent CDP instrumentation', () => {
       const listener = vi
         .mocked(contents.debugger.on)
         .mock.calls.find(([event]) => event === 'message')?.[1] as
-        | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-        | undefined
+        ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
       expect(listener).toBeTypeOf('function')
 
       listener?.(
@@ -486,8 +483,7 @@ describe('browser-agent CDP instrumentation', () => {
     const listener = vi
       .mocked(contents.debugger.on)
       .mock.calls.find(([event]) => event === 'message')?.[1] as
-      | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-      | undefined
+      ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
     expect(listener).toBeTypeOf('function')
 
     listener?.(
@@ -569,8 +565,7 @@ describe('browser-agent file input handles', () => {
     })
     if (childSession) {
       const onMessage = vi.mocked(contents.debugger.on).mock.calls[0]?.[1] as
-        | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-        | undefined
+        ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
       onMessage?.({}, 'Target.attachedToTarget', {
         sessionId: 'child-session',
         targetInfo: { targetId: 'child', type: 'iframe' },
@@ -969,8 +964,7 @@ describe('browser-agent screenshot capture', () => {
         const destroyed = vi
           .mocked(contents.once)
           .mock.calls.find(([event]) => String(event) === 'destroyed')?.[1] as unknown as
-          | (() => void)
-          | undefined
+          (() => void) | undefined
         expect(destroyed).toBeDefined()
         if (reason === 'cancel') controller.abort()
         else destroyed?.()

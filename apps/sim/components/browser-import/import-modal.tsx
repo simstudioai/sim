@@ -82,16 +82,16 @@ export function ImportModal({
         Import from your browser
       </ChipModalHeader>
       <ChipModalBody>
-        <p className='text-pretty px-2 text-[var(--text-body)] text-sm'>
+        <p className='px-2 text-sm text-pretty text-[var(--text-body)]'>
           Copy cookies, saved passwords, and address-bar suggestions into Sim. Your other browser
           stays unchanged and nothing is uploaded. Future changes are not synced.
         </p>
-        <p className='text-pretty px-2 text-[var(--text-muted)] text-caption'>
+        <p className='px-2 text-caption text-pretty text-[var(--text-muted)]'>
           Passwords stay encrypted on this device until you delete them or sign out of Sim. Website
           sessions may still expire.
         </p>
         {(loading || (!error && profiles.length === 0)) && (
-          <p className='px-2 text-[var(--text-muted)] text-small' role='status'>
+          <p className='px-2 text-small text-[var(--text-muted)]' role='status'>
             {loading ? 'Looking for browser profiles...' : 'No supported browser profiles found'}
           </p>
         )}

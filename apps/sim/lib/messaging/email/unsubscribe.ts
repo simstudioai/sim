@@ -33,8 +33,7 @@ const UNDATED_LINKS_EXPIRE_AT = Date.parse('2027-03-01T00:00:00Z')
 const TOKEN_VERSION = 'v2'
 
 type UnsubscribeTokenCheck =
-  | { valid: true; emailType: string }
-  | { valid: false; reason: 'invalid' | 'expired' }
+  { valid: true; emailType: string } | { valid: false; reason: 'invalid' | 'expired' }
 
 const INVALID: UnsubscribeTokenCheck = { valid: false, reason: 'invalid' }
 const EXPIRED: UnsubscribeTokenCheck = { valid: false, reason: 'expired' }

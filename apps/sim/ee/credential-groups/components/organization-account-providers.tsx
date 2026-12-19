@@ -398,7 +398,7 @@ export function OrganizationAccountProviders({
             Remove {removingName}
           </ChipModalHeader>
           <ChipModalBody>
-            <p className='px-2 text-[var(--text-body)] text-sm'>
+            <p className='px-2 text-sm text-[var(--text-body)]'>
               Remove this integration and its connected accounts from the organization?
             </p>
             <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>

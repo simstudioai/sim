@@ -45,8 +45,7 @@ export function isYamlExpansionBudgetExhausted(budget: YamlExpansionBudget): boo
 }
 
 export type YamlExpansionResult =
-  | { within: true; depth: number }
-  | { within: false; reason: string }
+  { within: true; depth: number } | { within: false; reason: string }
 
 /**
  * Exact serialized length (in UTF-16 code units — the unit V8 allocates for the

@@ -15,9 +15,9 @@ import {
   entityTagMatches,
   methodMatchesContract,
   notModifiedResponse,
-  REVALIDATE_CACHE_CONTROL,
   requireHeadAuthorizableUseCase,
   requireJsonRouteDefinition,
+  REVALIDATE_CACHE_CONTROL,
 } from '@/lib/api/server/routes/definition'
 import { responseWithRequestId, withRequestId } from '@/lib/api/server/routes/request-id'
 import type {
@@ -28,8 +28,8 @@ import type {
 } from '@/lib/api/server/routes/types'
 import {
   type ParsedRequest,
-  type ParseRequestOptions,
   parseRequest,
+  type ParseRequestOptions,
 } from '@/lib/api/server/validation'
 import { getSession } from '@/lib/auth'
 import {
@@ -145,9 +145,7 @@ interface InternalPrincipalRateLimitPolicy {
 }
 
 export type InternalRateLimitPolicy =
-  | InternalNoRateLimitPolicy
-  | InternalUserRateLimitPolicy
-  | InternalPrincipalRateLimitPolicy
+  InternalNoRateLimitPolicy | InternalUserRateLimitPolicy | InternalPrincipalRateLimitPolicy
 
 export const internalRateLimits = {
   principal({

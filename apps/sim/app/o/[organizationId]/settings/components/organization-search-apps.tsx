@@ -114,7 +114,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
             />
           )}
           {apps.data?.truncated && (
-            <p className='text-[var(--text-muted)] text-caption'>
+            <p className='text-caption text-[var(--text-muted)]'>
               {`Showing apps from the ${ORGANIZATION_SEARCH_APP_CLIENTS_MAX.toLocaleString('en-US')} most recently used connections. Some apps or members may be missing.`}
             </p>
           )}
@@ -128,7 +128,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
                 description={<AppDescription app={app} />}
                 badge={
                   app.lastUsedAt && (
-                    <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                    <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                       {`used ${formatRelativeTime(app.lastUsedAt)}`}
                     </span>
                   )

@@ -443,13 +443,14 @@ export async function searchGoogleMeet(
     documents: documents.slice(0, limit),
     partial,
     hasMore: documents.length > limit,
-    message:
-      `Google Meet searches literal phrases locally in complete transcript entries and speaker names from at most 3 recent conferences and 5 generated artifacts. Conference records and API transcript entries expire 30 days after a meeting ends. Dates use meeting start time. Smart notes are metadata and Google Docs links only; search or read their bodies through Google Drive. No meeting titles, account-wide full-text search, or continuation are available.${ 
+    message: `Google Meet searches literal phrases locally in complete transcript entries and speaker names from at most 3 recent conferences and 5 generated artifacts. Conference records and API transcript entries expire 30 days after a meeting ends. Dates use meeting start time. Smart notes are metadata and Google Docs links only; search or read their bodies through Google Drive. No meeting titles, account-wide full-text search, or continuation are available.${
       partial
         ? ' Coverage is incomplete; narrow dates or a meeting space. Date ordering covers only examined meetings.'
-        : '' 
-      }${skipped
+        : ''
+    }${
+      skipped
         ? ' Some meetings were skipped because Google Meet returned data that failed validation.'
-        : ''}`,
+        : ''
+    }`,
   }
 }

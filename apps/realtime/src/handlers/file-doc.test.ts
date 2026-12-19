@@ -1371,8 +1371,7 @@ describe('setupWorkspaceFileDocHandlers', () => {
       await vi.advanceTimersByTimeAsync(1_000)
 
       const roster = sent.filter((m) => m.event === FILE_DOC_EVENTS.PRESENCE).at(-1)?.payload as
-        | { users: Array<{ socketId: string }> }
-        | undefined
+        { users: Array<{ socketId: string }> } | undefined
       expect(roster?.users.map((user) => user.socketId).sort()).toEqual(['socket-a', 'socket-b'])
     } finally {
       vi.useRealTimers()
@@ -1394,8 +1393,7 @@ describe('setupWorkspaceFileDocHandlers', () => {
     await vi.waitFor(() => expect(reads).toBe(2))
 
     const roster = sent.filter((m) => m.event === FILE_DOC_EVENTS.PRESENCE).at(-1)?.payload as
-      | { users: Array<{ socketId: string }> }
-      | undefined
+      { users: Array<{ socketId: string }> } | undefined
     expect(roster?.users.map((user) => user.socketId).sort()).toEqual(['socket-a', 'socket-b'])
   })
 

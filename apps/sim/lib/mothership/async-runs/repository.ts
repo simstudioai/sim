@@ -2,14 +2,14 @@ import { isDeepStrictEqual } from 'node:util'
 import { SpanKind, trace } from '@opentelemetry/api'
 import { db } from '@sim/db'
 import {
-  type CopilotAsyncToolStatus,
-  type CopilotRunStatus,
-  type CopilotToolPermissionDecision,
   copilotAsyncToolCalls,
+  type CopilotAsyncToolStatus,
   copilotChats,
   copilotOrganizationRequestStops,
   copilotRequestStops,
   copilotRuns,
+  type CopilotRunStatus,
+  type CopilotToolPermissionDecision,
   user,
   workflowExecutionLogs,
 } from '@sim/db/schema'

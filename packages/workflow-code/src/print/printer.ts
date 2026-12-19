@@ -27,7 +27,7 @@ import type { AnchorKey, BlockKey, CanonicalBlock, CanonicalVariable, Json } fro
 import { getOwn, pushTo, setOwn } from '../records'
 import { type BlockMetaKey, GENERIC_BUILDER, SDK_MODULE, type TemplateTag } from '../sdk'
 import { holdsDetectedSecret, variableSecretFinding } from '../secrets'
-import { type AttachedComments, anchors, withComments } from './comments'
+import { anchors, type AttachedComments, withComments } from './comments'
 import type { PrintContext } from './context'
 import { createPrintContext, type PrintInput } from './context'
 import { type Doc, group, hardline, ifBreak, indent, join, line, printDoc } from './doc'

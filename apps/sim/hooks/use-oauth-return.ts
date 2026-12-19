@@ -176,8 +176,7 @@ interface OAuthCredentialUpdate {
 
 function dispatchCredentialUpdate(
   ctx:
-    | Pick<OAuthReturnContext, 'providerId' | 'workspaceId' | 'organizationId'>
-    | OAuthReturnContext,
+    Pick<OAuthReturnContext, 'providerId' | 'workspaceId' | 'organizationId'> | OAuthReturnContext,
   result?: OAuthResultMessage
 ) {
   const detail: OAuthCredentialUpdate = {

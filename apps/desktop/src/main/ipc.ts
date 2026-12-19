@@ -112,8 +112,8 @@ import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-files
 import type { Meetings } from '@/main/meetings/feature'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
-import type { TerminalRegistry } from '@/main/terminal/registry'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
+import type { TerminalRegistry } from '@/main/terminal/registry'
 import { type DesktopFeatures, desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('DesktopIpc')

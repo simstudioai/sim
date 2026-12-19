@@ -1,15 +1,8 @@
 type EvaluationJsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | EvaluationJsonValue[]
-  | { [key: string]: EvaluationJsonValue }
+  string | number | boolean | null | EvaluationJsonValue[] | { [key: string]: EvaluationJsonValue }
 
 export type EvaluationContent =
-  | string
-  | EvaluationJsonValue[]
-  | { [key: string]: EvaluationJsonValue }
+  string | EvaluationJsonValue[] | { [key: string]: EvaluationJsonValue }
 
 export type EvaluationQuestion =
   | {

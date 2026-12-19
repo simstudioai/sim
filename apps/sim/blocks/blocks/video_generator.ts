@@ -10,8 +10,8 @@ import {
   getDirectVideoModel,
 } from '@/lib/media/direct-video-catalog'
 import {
-  type FalVideoSettings,
   falVideoModels,
+  type FalVideoSettings,
   getFalVideoModel,
   getFalVideoVariant,
 } from '@/lib/media/fal-video-catalog'
@@ -251,47 +251,45 @@ const directVideoFields = (
     ['directGenerateAudio', 'Generate Audio', 'audio'],
     ['promptOptimizer', 'Prompt Optimizer', 'promptOptimizer'],
   ] as const
-).map(
-  ([id, title, key]): SubBlockConfig => ({
-    id,
-    title,
-    type: key === 'promptOptimizer' ? 'switch' : 'dropdown',
-    value: key === 'promptOptimizer' ? undefined : () => FAL_MODEL_DEFAULT.id,
-    dependsOn: ['provider', 'model'],
-    condition: (values) => ({
-      field: 'provider',
-      value: selectedDirectModel(values)?.settings?.[key] ? [String(values?.provider)] : [],
-    }),
-    options: (params) => {
-      if (!params) {
-        const values = directVideoModels.flatMap((model) =>
-          [model.text, model.image].flatMap((settings) => {
-            const choices = settings?.[key]
-            return Array.isArray(choices) ? choices.map(String) : choices ? ['true', 'false'] : []
-          })
-        )
-        return [FAL_MODEL_DEFAULT, ...[...new Set(values)].map((id) => ({ id, label: id }))]
-      }
-      const model = selectedDirectModel(params?.values)
-      const choices = model?.settings?.[key]
-      if (!choices) return []
-      if (typeof choices === 'boolean')
-        return [FAL_MODEL_DEFAULT, { id: 'true', label: 'On' }, { id: 'false', label: 'Off' }]
-      return [
-        FAL_MODEL_DEFAULT,
-        ...choices
-          .filter((value) => {
-            if (model?.protocol !== 'minimax-v1') return true
-            if (key === 'durations' && params?.values.resolution === '1080P') return value === 6
-            if (key === 'resolutions' && Number(params?.values.duration) === 10)
-              return value !== '1080P'
-            return true
-          })
-          .map((value) => ({ id: String(value), label: String(value) })),
-      ]
-    },
-  })
-)
+).map(([id, title, key]): SubBlockConfig => ({
+  id,
+  title,
+  type: key === 'promptOptimizer' ? 'switch' : 'dropdown',
+  value: key === 'promptOptimizer' ? undefined : () => FAL_MODEL_DEFAULT.id,
+  dependsOn: ['provider', 'model'],
+  condition: (values) => ({
+    field: 'provider',
+    value: selectedDirectModel(values)?.settings?.[key] ? [String(values?.provider)] : [],
+  }),
+  options: (params) => {
+    if (!params) {
+      const values = directVideoModels.flatMap((model) =>
+        [model.text, model.image].flatMap((settings) => {
+          const choices = settings?.[key]
+          return Array.isArray(choices) ? choices.map(String) : choices ? ['true', 'false'] : []
+        })
+      )
+      return [FAL_MODEL_DEFAULT, ...[...new Set(values)].map((id) => ({ id, label: id }))]
+    }
+    const model = selectedDirectModel(params?.values)
+    const choices = model?.settings?.[key]
+    if (!choices) return []
+    if (typeof choices === 'boolean')
+      return [FAL_MODEL_DEFAULT, { id: 'true', label: 'On' }, { id: 'false', label: 'Off' }]
+    return [
+      FAL_MODEL_DEFAULT,
+      ...choices
+        .filter((value) => {
+          if (model?.protocol !== 'minimax-v1') return true
+          if (key === 'durations' && params?.values.resolution === '1080P') return value === 6
+          if (key === 'resolutions' && Number(params?.values.duration) === 10)
+            return value !== '1080P'
+          return true
+        })
+        .map((value) => ({ id: String(value), label: String(value) })),
+    ]
+  },
+}))
 
 function withDirectVideoCatalog(subBlocks: SubBlockConfig[]): SubBlockConfig[] {
   return subBlocks.flatMap((field): SubBlockConfig[] => {

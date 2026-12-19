@@ -19,8 +19,8 @@ import {
 } from '@/lib/benchmarks/repository'
 import {
   type BenchmarkEditablePatch,
-  type BenchmarkSummary,
   benchmarkEditablePatchSchema,
+  type BenchmarkSummary,
   emptyBenchmarkArtifacts,
 } from '@/lib/benchmarks/types'
 import { authorizeWorkspaceOperation } from '@/lib/core/application/workspace-authorization'
