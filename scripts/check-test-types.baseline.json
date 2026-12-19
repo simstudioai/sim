@@ -1791,9 +1791,6 @@
   "apps/sim/lib/mothership/request/tools/workflow-client-fallback.test.ts": {
     "TS2345": 2
   },
-  "apps/sim/lib/mothership/request/tools/workflow-context.test.ts": {
-    "TS2322": 1
-  },
   "apps/sim/lib/mothership/request/worker/file-preview-adapter.test.ts": {
     "TS2322": 1
   },

@@ -1849,7 +1849,7 @@ async function resolveAdvisoryAgentToolReference(
   if (kind === 'custom-tool') {
     const found = await getCustomToolById({ toolId: value, ...context })
     if (!found)
-      return `custom tool id "${value}" does not resolve to a custom tool in this workspace - create it with manage_custom_tool and use the returned id, otherwise the agent will not see the tool`
+      return `custom tool id "${value}" does not resolve to a custom tool in this workspace - create it with \`custom-tools create\` and use the returned id, otherwise the agent will not see the tool`
   } else if (kind === 'mcp-tool') {
     const result = await validateSelectorIds('mcp-server-selector', value, context, options)
     if (result.invalid.length > 0)
@@ -1857,7 +1857,7 @@ async function resolveAdvisoryAgentToolReference(
   } else {
     const found = await getSkillById({ skillId: value, workspaceId: context.workspaceId })
     if (!found)
-      return `skill id "${value}" does not resolve to a builtin or workspace skill - use manage_skill (operation "list") to get valid ids`
+      return `skill id "${value}" does not resolve to a builtin or workspace skill - run \`skills list\` to get valid ids`
   }
   return undefined
 }

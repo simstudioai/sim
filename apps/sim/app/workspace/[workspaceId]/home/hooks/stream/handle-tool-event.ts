@@ -26,23 +26,15 @@ import {
 } from '@/lib/mothership/tools/desktop-tools'
 import { invalidateResourceQueries } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import type { StreamLoopContext } from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-context'
-import {
-  DEPLOY_TOOL_NAMES,
-  FILE_SUBAGENT_ID,
-  FOLDER_TOOL_NAMES,
-  WORKFLOW_MUTATION_TOOL_NAMES,
-} from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-helpers'
+import { FILE_SUBAGENT_ID } from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-helpers'
 import {
   MAIN_SPAN,
   resolveToolId,
   type ToolNode,
 } from '@/app/workspace/[workspaceId]/home/hooks/stream/turn-model'
 import { resolveFileResourceSelectionId } from '@/app/workspace/[workspaceId]/home/resource-view-policy'
-import { deploymentKeys } from '@/hooks/queries/deployments'
 import { oauthCredentialKeys } from '@/hooks/queries/oauth/credentials'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
-import { folderKeys } from '@/hooks/queries/utils/folder-keys'
-import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'
 import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'
 
 type ToolEvent = Extract<PersistedStreamEventEnvelope, { type: 'tool' }>
@@ -69,34 +61,14 @@ function runToolResultSideEffects(ctx: StreamLoopContext, node: ToolNode, replay
   const params = node.args
   const calledBy = agentIdForSpan(ctx, node.spanId)
 
-  if (DEPLOY_TOOL_NAMES.has(name) && isSuccess) {
-    const out = output as Record<string, unknown> | undefined
-    const deployedWorkflowId = (out?.workflowId as string) ?? undefined
-    if (deployedWorkflowId && typeof out?.isDeployed === 'boolean') {
-      deps.queryClient.invalidateQueries({ queryKey: deploymentKeys.info(deployedWorkflowId) })
-      deps.queryClient.invalidateQueries({ queryKey: deploymentKeys.versions(deployedWorkflowId) })
-      void invalidateWorkflowLists(deps.queryClient, deps.workspaceId)
-    }
-  }
-
-  if (FOLDER_TOOL_NAMES.has(name) && isSuccess) {
-    deps.queryClient.invalidateQueries({ queryKey: folderKeys.list(deps.workspaceId) })
-  }
   if (name === ConnectSlackBot.id && isSuccess) {
     void deps.queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() })
     void deps.queryClient.invalidateQueries({ queryKey: oauthCredentialKeys.lists() })
     void invalidateSelectorQueries(deps.queryClient)
   }
-  if (WORKFLOW_MUTATION_TOOL_NAMES.has(name) && isSuccess) {
-    // `rm` archives, so the archived list moves too — and the shared helper also
-    // refreshes the workflow selector lists that `@`-mentions and pickers read.
-    void invalidateWorkflowLists(deps.queryClient, deps.workspaceId, ['active', 'archived'])
-  }
 
   const extractedResources =
-    isSuccess && isResourceToolName(name)
-      ? extractResourcesFromToolResult(name, params, output)
-      : []
+    isSuccess && isResourceToolName(name) ? extractResourcesFromToolResult(name, output) : []
   for (const resource of extractedResources) {
     invalidateResourceQueries(deps.queryClient, deps.workspaceId, resource.type, resource.id)
   }
