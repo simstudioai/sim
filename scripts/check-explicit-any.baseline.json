@@ -10,7 +10,6 @@
     "apps/sim/app/api/chat/[identifier]/route.test.ts": 1,
     "apps/sim/app/api/chat/[identifier]/route.ts": 5,
     "apps/sim/app/api/chat/utils.test.ts": 4,
-    "apps/sim/app/api/chat/utils.ts": 1,
     "apps/sim/app/api/chat/validate/route.ts": 1,
     "apps/sim/app/api/copilot/feedback/route.test.ts": 1,
     "apps/sim/app/api/cron/renew-subscriptions/route.ts": 2,
