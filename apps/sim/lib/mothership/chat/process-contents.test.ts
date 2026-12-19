@@ -740,6 +740,23 @@ describe('processContextsServer - browser and terminal selections', () => {
     expect(noAddress.content).toContain('"Say \\"hi\\"\\nnow"')
   })
 
+  it('caps a selection title that arrives without the chat contract', async () => {
+    const [result] = await processContextsServer(
+      [
+        {
+          kind: 'browser_tab',
+          tabId: 'tab-1',
+          label: 'Long page',
+          selection: { text: 'Selected', title: 'T'.repeat(5_000) },
+        },
+      ],
+      'user-1'
+    )
+
+    expect(result.content).toContain('T'.repeat(509))
+    expect(result.content).not.toContain('T'.repeat(510))
+  })
+
   it('omits unsafe browser source metadata without dropping the selected text', async () => {
     const result = await processContextsServer(
       [
