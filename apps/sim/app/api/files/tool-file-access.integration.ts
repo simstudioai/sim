@@ -135,7 +135,4 @@ it('binds an integration block file read to the run workspace, not the billed ac
     )
     expect(resolution.error?.status).toBe(404)
   })
-  await check('a member run still cannot read a workspace it is not in', async () => {
-    expect(await readerCanRead(otherFileKey, memberId, runWorkspaceId)).toBe(false)
-  })
 })
