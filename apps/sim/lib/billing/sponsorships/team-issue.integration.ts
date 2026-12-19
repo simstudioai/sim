@@ -1962,7 +1962,8 @@ describe('issuing against state that changed underneath it', () => {
     organizationIds.push(data.organizationId)
     expect(data).toMatchObject({ plan: 'pro_for_teams', seats: 3 })
     const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, data.operationId))
-    expect((event?.payload as Record<string, unknown>).requestedBy).toEqual({
+    if (!event) throw new Error('issue operation not enqueued')
+    expect((event.payload as Record<string, unknown>).requestedBy).toEqual({
       userId: adminId,
       name: 'Sponsored Test',
       email: `${adminId}@sponsored.test`,
@@ -2279,7 +2280,8 @@ describe('admin billing edits on a sponsorship', () => {
           sql`${outboxEvent.payload}->>'subscriptionId' = ${subscriptionId}`
         )
       )
-    const metadata = (intent?.payload as { metadata?: Record<string, unknown> }).metadata
+    if (!intent) throw new Error('metadata sync not enqueued')
+    const metadata = (intent.payload as { metadata?: Record<string, unknown> }).metadata
     expect(Number(metadata?.usageLimitCredits)).toBe(dollarsToCredits(20))
   })
 

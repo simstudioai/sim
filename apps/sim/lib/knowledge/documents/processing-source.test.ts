@@ -832,10 +832,11 @@ describe('processDocumentAsync write guards', () => {
     const failure = dbChainMockFns.set.mock.calls.find(
       (call) => (call[0] as Record<string, unknown> | undefined)?.processingStatus === 'failed'
     )
-    expect(failure?.[0]).toMatchObject({
+    if (!failure) throw new Error('the document was never marked failed')
+    expect(failure[0]).toMatchObject({
       processingError: 'Usage limit exceeded. Upgrade to continue.',
     })
-    const attempts = (failure?.[0] as Record<string, unknown>).processingAttempts as {
+    const attempts = (failure[0] as Record<string, unknown>).processingAttempts as {
       toSQL: () => { params: unknown[]; sql: string }
     }
     expect(attempts.toSQL().sql).toBe('GREATEST(? - 1, 0)')

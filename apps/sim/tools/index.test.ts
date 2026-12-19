@@ -2552,8 +2552,12 @@ describe('executeTool Function', () => {
       { executionContext }
     )
 
-    const forwarded = (mockRunWorkflowTool.mock.calls[0]?.[1] as Record<string, unknown>)
-      .environmentVariables as Record<string, string>
+    const call = mockRunWorkflowTool.mock.calls[0]
+    if (!call) throw new Error('the child workflow never ran')
+    const forwarded = (call[1] as Record<string, unknown>).environmentVariables as Record<
+      string,
+      string
+    >
     expect(forwarded).toEqual({ MY_API_KEY: 'parent-secret' })
     expect(forwarded).not.toBe(executionContext.environmentVariables)
 

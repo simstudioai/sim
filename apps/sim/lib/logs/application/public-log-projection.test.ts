@@ -193,7 +193,9 @@ describe('listPublicLogs field projection', () => {
       principal: personalPrincipal,
       input: listInput(),
     })
-    const [span] = result.items[0].executionData?.traceSpans as Array<Record<string, unknown>>
+    const traceSpans = result.items[0].executionData?.traceSpans
+    if (!traceSpans) throw new Error('the log lost its trace spans')
+    const [span] = traceSpans as Array<Record<string, unknown>>
 
     expect(result.items[0].executionData).not.toHaveProperty('models')
     expect(span.name).toBe('agent')

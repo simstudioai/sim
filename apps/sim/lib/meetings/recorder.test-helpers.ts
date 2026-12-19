@@ -160,7 +160,8 @@ export class Mac {
 
   /** Opens the app as whoever's cookie it is, with whatever its last run left on the disk. */
   async launch(cookie = this.options.cookie): Promise<void> {
-    const { port } = this.server?.address() as AddressInfo
+    if (!this.server) throw new Error('the fake Sim server is not running')
+    const { port } = this.server.address() as AddressInfo
     // Not the test runner's own flags, which a plain process does not take.
     this.child = fork(hostPath(), { execArgv: [], stdio: ['ignore', 'inherit', 'inherit', 'ipc'] })
     this.child.setMaxListeners(0)

@@ -758,6 +758,7 @@ describe('executeSync database failures', () => {
     const terminal = dbChainMockFns.set.mock.calls
       .map(([value]) => value as Record<string, unknown>)
       .find((value) => 'consecutiveFailures' in value)
+    if (!terminal) throw new Error('the sync never recorded its failure')
     return { result, terminal, MAX_CONSECUTIVE_FAILURES }
   }
 
@@ -785,7 +786,7 @@ describe('executeSync database failures', () => {
       lastSyncError: 'Database request failed (SQLSTATE 57014).',
       consecutiveFailures: MAX_CONSECUTIVE_FAILURES - 1,
     })
-    expect((terminal?.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
+    expect((terminal.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
   })
 
   it('backs a repeated database failure off by the streak in the run log', async () => {
@@ -802,7 +803,7 @@ describe('executeSync database failures', () => {
     const { terminal } = await failSyncWith(timeout, 0)
 
     /** Two failed runs before this one: the third rung, with the breaker still at zero. */
-    const delay = (terminal?.nextSyncAt as Date).getTime() - NOW.getTime()
+    const delay = (terminal.nextSyncAt as Date).getTime() - NOW.getTime()
     expect(delay).toBeGreaterThanOrEqual(90 * 60 * 1000)
     expect(delay).toBeLessThanOrEqual(91 * 60 * 1000)
     expect(terminal).toMatchObject({ status: 'error', consecutiveFailures: 0 })
@@ -821,7 +822,7 @@ describe('executeSync database failures', () => {
       lastSyncError: EGRESS_UNAVAILABLE_MESSAGE,
       consecutiveFailures: MAX_CONSECUTIVE_FAILURES - 1,
     })
-    expect((terminal?.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
+    expect((terminal.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
   })
 })
 

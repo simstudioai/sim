@@ -176,6 +176,12 @@ function _hostResizeHandler(win: BrowserWindow): () => void {
   return handler as () => void
 }
 
+/** The mocked web contents of a tab the test expects to exist. */
+function tabContents(tab: { view: unknown } | null | undefined): MockView['webContents'] {
+  if (!tab) throw new Error('expected a tab')
+  return (tab.view as MockView).webContents
+}
+
 function mainFrameNavigationStarted(
   contents: MockView['webContents'],
   isSameDocument = false,
@@ -1268,7 +1274,7 @@ describe('browser-agent session', () => {
     const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
 
     openWindow({ url: 'https://example.com/later' }).createWindow?.({})
-    const popup = (session.activeTab()?.view as unknown as MockView).webContents
+    const popup = tabContents(session.activeTab())
     expect(popup).not.toBe(source)
     expect(popup.loadURL).toHaveBeenCalledWith('https://example.com/later', expect.anything())
     expect(openWindow({ url: 'javascript:alert(1)' })).toEqual({ action: 'deny' })
@@ -1282,7 +1288,7 @@ describe('browser-agent session', () => {
     const destination = 'http://127.0.0.1:4099/private?token=secret'
 
     openWindow({ url: destination }).createWindow?.({})
-    const popup = (session.activeTab()?.view as unknown as MockView).webContents
+    const popup = tabContents(session.activeTab())
     const request = beginMainFrameRequest(popup, destination)
 
     await expect(request).resolves.toEqual({ cancel: false })
@@ -2806,7 +2812,7 @@ describe('reopening a closed tab', () => {
     const reopened = session.reopenClosedTab()
 
     // Falls back to a blank tab rather than re-sending the credentials.
-    expect((reopened?.view as unknown as MockView).webContents.loadURL).not.toHaveBeenCalled()
+    expect(tabContents(reopened).loadURL).not.toHaveBeenCalled()
   })
 
   it('drops a non-http scheme from the reopen list', () => {
@@ -2817,7 +2823,7 @@ describe('reopening a closed tab', () => {
 
     const reopened = session.reopenClosedTab()
 
-    expect((reopened?.view as unknown as MockView).webContents.loadURL).not.toHaveBeenCalled()
+    expect(tabContents(reopened).loadURL).not.toHaveBeenCalled()
   })
 })
 

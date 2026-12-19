@@ -699,7 +699,8 @@ describe('open tabs that no longer resolve', () => {
         .select({ resources: copilotChats.resources })
         .from(copilotChats)
         .where(eq(copilotChats.id, f.chatId))
-      expect((stored?.resources as MothershipResource[]).map((resource) => resource.id)).toEqual([
+      if (!stored) throw new Error('chat row missing')
+      expect((stored.resources as MothershipResource[]).map((resource) => resource.id)).toEqual([
         liveId,
       ])
     }
@@ -767,7 +768,8 @@ describe('open tabs that no longer resolve', () => {
           .select({ resources: copilotChats.resources })
           .from(copilotChats)
           .where(eq(copilotChats.id, f.chatId))
-        expect((stored?.resources as MothershipResource[]).map((resource) => resource.id)).toEqual([
+        if (!stored) throw new Error('chat row missing')
+        expect((stored.resources as MothershipResource[]).map((resource) => resource.id)).toEqual([
           fileId,
           search.id,
         ])

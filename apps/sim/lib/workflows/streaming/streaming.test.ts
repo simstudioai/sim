@@ -830,7 +830,8 @@ describe('final envelope tool payloads', () => {
 
     const events = await collectSSEEvents(stream)
     const final = events.find((event) => event.event === 'final')
-    const toolCall = (final?.data as any).output.toolCalls.list[0]
+    if (!final) throw new Error('the stream sent no final event')
+    const toolCall = (final.data as any).output.toolCalls.list[0]
 
     expect(toolCall).toEqual({ name: 'get_weather', duration: 12 })
     expect(JSON.stringify(final)).not.toContain('private')
@@ -884,7 +885,8 @@ describe('final envelope tool payloads', () => {
 
     const events = await collectSSEEvents(stream)
     const final = events.find((event) => event.event === 'final')
-    const toolCall = (final?.data as any).output.toolCalls.list[0]
+    if (!final) throw new Error('the stream sent no final event')
+    const toolCall = (final.data as any).output.toolCalls.list[0]
 
     expect(toolCall.arguments).toEqual({ city: 'private' })
     expect(toolCall.result).toEqual({ temperature: 72 })

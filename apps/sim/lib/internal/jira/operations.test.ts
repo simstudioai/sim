@@ -42,6 +42,13 @@ const context = {
   signal: new AbortController().signal,
 }
 
+/** The parsed JSON body of the `index`th Jira request; fails the test when it was never sent. */
+function sentBody(index: number): { fields: Record<string, unknown> } {
+  const call = mocks.request.mock.calls[index]
+  if (!call) throw new Error(`Jira request ${index} was never sent`)
+  return JSON.parse(String((call[1] as RequestInit).body))
+}
+
 describe('Jira operations', () => {
   beforeEach(() => {
     mocks.createClient.mockResolvedValue(client)
@@ -126,10 +133,10 @@ describe('Jira operations', () => {
       context
     )
 
-    const createBody = JSON.parse(String((mocks.request.mock.calls[0]?.[1] as RequestInit).body))
+    const createBody = sentBody(0)
     expect(createBody.fields).not.toHaveProperty('assignee')
     expect(createBody.fields.customfield_10020).toBe(5)
-    const assignBody = JSON.parse(String((mocks.request.mock.calls[1]?.[1] as RequestInit).body))
+    const assignBody = sentBody(1)
     expect(assignBody).toEqual({ accountId: 'account-explicit' })
   })
 

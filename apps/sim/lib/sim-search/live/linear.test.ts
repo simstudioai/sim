@@ -27,6 +27,13 @@ function client(json: NativeClient['json']): NativeClient {
   }
 }
 
+/** The GraphQL variables a Linear request sent; fails the test when it sent no body. */
+function graphqlVariables(options: Parameters<NativeClient['json']>[1]): Record<string, unknown> {
+  const body = options?.body as { variables: Record<string, unknown> } | undefined
+  if (!body) throw new Error('Linear request sent without a body')
+  return body.variables
+}
+
 /** Failure modes: HTTP-200 errors, dropped filters, incomplete pagination, wrong identities, and omitted discussions. */
 describe('Linear live search boundary', () => {
   it('drops provider citations on a nonstandard origin port', async () => {
@@ -61,7 +68,7 @@ describe('Linear live search boundary', () => {
 
   it('preserves the readable issue when a later discussion page fails', async () => {
     const api = client(async (_path, options) => {
-      const variables = (options?.body as { variables: Record<string, unknown> }).variables
+      const variables = graphqlVariables(options)
       if (variables.after) return { errors: [{ extensions: { code: 'INTERNAL_SERVER_ERROR' } }] }
       return {
         data: {
@@ -96,7 +103,7 @@ describe('Linear live search boundary', () => {
   it('pushes exact project/date filters and includes comment-only and archived matches without changing relevance ordering', async () => {
     let variables: Record<string, unknown> = {}
     const api = client(async (_path, options) => {
-      variables = (options?.body as { variables: Record<string, unknown> }).variables
+      variables = graphqlVariables(options)
       return {
         data: {
           searchIssues: { nodes: [issue], pageInfo: { hasNextPage: true, endCursor: 'next' } },
@@ -153,7 +160,7 @@ describe('Linear live search boundary', () => {
 
   it('reads subsequent comment pages with authors, reply context and direct citations', async () => {
     const api = client(async (_path, options) => {
-      const variables = (options?.body as { variables: Record<string, unknown> }).variables
+      const variables = graphqlVariables(options)
       return {
         data: {
           issue: {

@@ -971,8 +971,9 @@ describe('the issue an accept starts', () => {
     expect(result).toMatchObject({ success: true })
     const claimed = await readOffer(issued.id)
     const [event] = await issueEventsFor(claimed.issueOperationId ?? '')
-    expect(event?.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
-    const request = (event?.payload as { request: Record<string, unknown> }).request
+    if (!event) throw new Error('issue operation not enqueued')
+    expect(event.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
+    const request = (event.payload as { request: Record<string, unknown> }).request
     expect(request).toMatchObject({
       ownerUserId: recipient.id,
       organizationId: claimed.organizationId,
@@ -1000,7 +1001,8 @@ describe('the issue an accept starts', () => {
     expect(await accept(recipient, issued.id, issued.token)).toMatchObject({ success: true })
     const claimed = await readOffer(issued.id)
     const [event] = await issueEventsFor(claimed.issueOperationId ?? '')
-    const request = (event?.payload as { request: { workspaceIds: string[] } }).request
+    if (!event) throw new Error('issue operation not enqueued')
+    const request = (event.payload as { request: { workspaceIds: string[] } }).request
     const owned = await db
       .select({ id: workspace.id })
       .from(workspace)
@@ -1025,8 +1027,9 @@ describe('the issue an accept starts', () => {
     expect(await accept(recipient, issued.id, issued.token)).toMatchObject({ success: true })
     const claimed = await readOffer(issued.id)
     const [event] = await issueEventsFor(claimed.issueOperationId ?? '')
-    expect(event?.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
-    expect((event?.payload as { request: Record<string, unknown> }).request).toMatchObject({
+    if (!event) throw new Error('issue operation not enqueued')
+    expect(event.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
+    expect((event.payload as { request: Record<string, unknown> }).request).toMatchObject({
       usageLimitCredits: 20_000,
       seats: 10,
       sponsorshipEndsAt: new Date(endsAt).toISOString(),
