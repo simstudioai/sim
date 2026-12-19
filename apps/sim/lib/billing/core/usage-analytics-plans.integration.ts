@@ -10,6 +10,7 @@ import { usageLog, user, workflow, workspace } from '@sim/db/schema'
 import { explainCaptured, type PlanNode } from '@sim/db/testing/explain'
 import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -43,8 +44,8 @@ const window = {
  * organization, which the drill-down must skip.
  */
 async function seedLedger() {
-  await db.execute(sql`
-    INSERT INTO ${usageLog} (id, user_id, category, source, description, cost,
+  const [{ seeded }] = await db.execute<{ seeded: string }>(sql`
+    WITH inserted AS (INSERT INTO ${usageLog} (id, user_id, category, source, description, cost,
       billing_entity_type, billing_entity_id, billing_period_start, billing_period_end,
       workspace_id, workflow_id, created_at)
     SELECT 'ul_plan_' || n || '_' || ${member}, ${member}, 'fixed',
@@ -58,8 +59,36 @@ async function seedLedger() {
       CASE WHEN n % 2 = 1 AND n % 5 < 3 THEN (ARRAY[${workflowIds[0]}, ${workflowIds[1]},
         ${workflowIds[2]}])[1 + n % 3] END,
       ${anchor.toISOString()}::timestamp - n * interval '1 minute'
-    FROM generate_series(1, 86400) AS n`)
+    FROM generate_series(1, 86400) AS n
+    RETURNING 1)
+    SELECT pg_current_xact_id()::text AS seeded FROM inserted LIMIT 1`)
+  await awaitSnapshotsAfter(seeded)
   await db.execute(sql`VACUUM ANALYZE ${usageLog}`)
+  const [pages] = await db.execute<{ relpages: number; relallvisible: number }>(sql`
+    SELECT relpages, relallvisible FROM pg_class WHERE oid = ${usageLog}::regclass`)
+  expect(pages.relallvisible, 'VACUUM left usage_log pages not all-visible').toBe(pages.relpages)
+}
+
+/**
+ * An index-only scan skips the heap only on pages VACUUM marked all-visible, and VACUUM marks none
+ * while any other session in this database holds a snapshot taken before the seed committed.
+ * Autovacuum's ANALYZE of another table holds one while it runs, so wait those out; a snapshot
+ * taken later already sees the seed. One that outlives the wait is a leak, and fails by name.
+ */
+async function awaitSnapshotsAfter(xid: string) {
+  const deadline = Date.now() + 10_000
+  for (;;) {
+    const holders = await db.execute<Record<string, unknown>>(sql`
+      SELECT pid, backend_type, state, backend_xmin, xact_start, left(query, 200) AS query
+      FROM pg_stat_activity
+      WHERE datname = current_database() AND pid <> pg_backend_pid()
+        AND age(coalesce(backend_xmin, backend_xid)) >= age(xid(${xid}::xid8))`)
+    if (holders.length === 0) return
+    if (Date.now() > deadline) {
+      throw new Error(`Snapshots older than the seed outlived 10 s: ${JSON.stringify(holders)}`)
+    }
+    await sleep(50)
+  }
 }
 
 const coveringScan = (nodes: PlanNode[]) =>
