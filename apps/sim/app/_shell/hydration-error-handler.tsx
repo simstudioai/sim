@@ -35,6 +35,7 @@ export function HydrationErrorHandler() {
   useEffect(() => {
     // eslint-disable-next-line no-console -- wraps console.error itself to filter extension hydration noise
     const originalError = console.error
+    // eslint-disable-next-line no-console -- installs the filtering wrapper
     console.error = (...args) => {
       if (typeof args[0] === 'string' && args[0].includes('Hydration')) {
         const isExtensionError = BROWSER_EXTENSION_ATTRIBUTES.some((attr) =>
@@ -56,6 +57,7 @@ export function HydrationErrorHandler() {
     }
 
     return () => {
+      // eslint-disable-next-line no-console -- restores the original console.error
       console.error = originalError
     }
   }, [])
