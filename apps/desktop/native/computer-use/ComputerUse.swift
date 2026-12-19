@@ -1173,6 +1173,9 @@ final class Snapshot {
             let items = menuItems(labelled: label)
             if items.count == 1 { return register(items[0]) }
             if items.count > 1 { throw ComputerError("element_unavailable", "\(items.count) menu items are \(described); observe the app and use an elementId.") }
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+                throw ComputerError("element_unavailable", "No menu item is \(described). An app's menus answer only while it is in front: retry the batch with activateFirst: true.")
+            }
         }
         guard !candidates.isEmpty else { throw ComputerError("element_unavailable", "No enabled element is \(described). Observe the app to see what is on screen.") }
         guard candidates.count == 1, let id = candidates[0]["elementId"] as? String else {
