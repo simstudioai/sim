@@ -1260,7 +1260,7 @@ const WORKSPACE_MUTATION_PERMISSION: Record<WorkspaceSettingsSection, Permission
   sandboxes: 'admin',
   'custom-tools': 'write',
   mcp: 'write',
-  'workflow-mcp-servers': 'write',
+  'workflow-mcp-servers': 'admin',
   'api-keys': 'admin',
   inbox: 'admin',
   'recently-deleted': 'write',

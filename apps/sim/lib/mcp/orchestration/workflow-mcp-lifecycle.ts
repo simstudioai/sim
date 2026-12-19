@@ -155,6 +155,7 @@ export interface PerformUpdateWorkflowMcpToolResult {
   error?: string
   errorCode?: WorkflowMcpOrchestrationErrorCode
   tool?: typeof workflowMcpTool.$inferSelect
+  updatedFields?: string[]
 }
 
 export interface PerformDeleteWorkflowMcpToolParams extends ActorMetadata {
@@ -1128,7 +1129,7 @@ export async function performUpdateWorkflowMcpTool(
         },
       })
 
-    return { success: true, tool }
+    return { success: true, tool, updatedFields }
   } catch (error) {
     if (error instanceof WorkflowMcpExpectedError) {
       return { success: false, error: error.message, errorCode: error.errorCode }
