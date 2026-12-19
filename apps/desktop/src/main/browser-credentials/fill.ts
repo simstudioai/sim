@@ -430,7 +430,7 @@ export class FillCoordinator {
       // Once a password reaches a page the agent can reach, it is struck from everything the agent
       // reads. The page itself is guarded only for the agent's own fills, so the user's reveal
       // toggle and their own form keep working.
-      if (password && (byAgent || this.deps.agentDrives?.(contents) === true))
+      if (password && byAgent)
         agentSecrets.remember(password, contents, state.origin)
       try {
         contents.send('browser-credentials:fill', {

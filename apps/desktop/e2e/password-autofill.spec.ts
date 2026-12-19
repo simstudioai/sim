@@ -21,6 +21,12 @@ body { font: 16px system-ui; color: #222; background: #fafafa; padding: 60px }
 form { width: 340px; margin: auto } input { display: block; box-sizing: border-box; width: 100%; height: 42px; margin: 8px 0 24px; padding: 8px; border: 1px solid #aaa; border-radius: 6px } button { padding: 10px 16px } h1 { font-size: 24px }
 </style></head><body><form onsubmit="event.preventDefault();document.body.dataset.submitted='yes'"><h1>Sign in to your account</h1><label>Email<input id="user" autocomplete="username"></label><label>Password<input id="pass" type="password" autocomplete="current-password"></label><button>Sign in</button></form></body></html>`
 
+/** A sign-in that repeats what is typed as its password in the page's own text. */
+const ECHO_LOGIN = LOGIN.replace(
+  '</form>',
+  '</form><p id="echo"></p><script>document.getElementById("pass").addEventListener("input",(event)=>{document.getElementById("echo").textContent="Your password is "+event.target.value})</script>'
+)
+
 /** A sign-in that posts with fetch and replaces the form, leaving the page where it is. */
 const FETCH_LOGIN = `<!doctype html><html><head><title>Account sign in</title></head><body><div id="app"><label>Email<input id="user" autocomplete="username"></label><label>Password<input id="pass" type="password"></label><button id="go" type="button">Sign in</button></div><script>document.getElementById('go').onclick=()=>{document.getElementById('app').innerHTML='<h1>Welcome</h1>'}</script></body></html>`
 
@@ -36,6 +42,16 @@ const FORMMETHOD_LOGIN = GET_LOGIN.replace('<form method="get">', '<form method=
 /** A form with no method and no script, which a browser submits as GET. */
 const PLAIN_LOGIN = GET_LOGIN.replace('<form method="get">', '<form>')
 
+/** The sign-in page `/login?<flag>` serves; a plain `/login` serves {@link LOGIN}. */
+const LOGIN_VARIANTS: Record<string, string> = {
+  fetch: FETCH_LOGIN,
+  echo: ECHO_LOGIN,
+  swap: SWAP_LOGIN,
+  get: GET_LOGIN,
+  plain: PLAIN_LOGIN,
+  formmethod: FORMMETHOD_LOGIN,
+}
+
 test.describe('saved password autofill', () => {
   let fixture: FixtureServer
   let app: ElectronApplication
@@ -48,21 +64,18 @@ test.describe('saved password autofill', () => {
       page: '<!doctype html><title>Sim fixture</title><h1>Password fixture</h1><button id="outside">Outside the browser</button>',
       handle: async (request, response, url) => {
         if (await authorizer.handle(request, response, url)) return true
+        if (url.pathname === '/elsewhere') {
+          response
+            .writeHead(200, { 'Content-Type': 'text/html' })
+            .end('<!doctype html><title>Elsewhere</title><h1>Elsewhere</h1>')
+          return true
+        }
         if (url.pathname !== '/login') return false
         response
           .writeHead(200, { 'Content-Type': 'text/html' })
           .end(
-            url.searchParams.has('fetch')
-              ? FETCH_LOGIN
-              : url.searchParams.has('swap')
-                ? SWAP_LOGIN
-                : url.searchParams.has('get')
-                  ? GET_LOGIN
-                  : url.searchParams.has('plain')
-                    ? PLAIN_LOGIN
-                    : url.searchParams.has('formmethod')
-                      ? FORMMETHOD_LOGIN
-                      : LOGIN
+            Object.entries(LOGIN_VARIANTS).find(([flag]) => url.searchParams.has(flag))?.[1] ??
+              LOGIN
           )
         return true
       },
@@ -666,6 +679,37 @@ test.describe('saved password autofill', () => {
     ).toBe('')
     const after = await authorizer.execute(host, SCOPE, 'browser_snapshot', {})
     expect(JSON.stringify(after)).not.toContain('fixture-secret')
+  })
+
+  test('a password the user fills in a tab the agent left stays out of what it reads', async () => {
+    await navigate(`${fixture.site}/login?echo=1`)
+    await authorizer.execute(host, SCOPE, 'browser_open_tab', { url: `${fixture.site}/elsewhere` })
+    const { tabs } = (await authorizer.execute(host, SCOPE, 'browser_list_tabs', {})) as {
+      tabs: { tabId: string; url: string }[]
+    }
+    const login = tabs.find(({ url }) => url.includes('/login'))
+    if (!login) throw new Error('The sign-in tab is missing')
+
+    // The user takes the sign-in tab back from the panel and fills it from the account list.
+    await host.evaluate(
+      ({ tabId, scope }) =>
+        (globalThis as DesktopBridge).simDesktop.browserAgent.panelAction(
+          { action: 'switch-tab', tabId },
+          scope
+        ),
+      { tabId: login.tabId, scope: SCOPE }
+    )
+    await clickField()
+    const menu = await picker()
+    await choose(menu, accounts(menu).first())
+    await expect
+      .poll(() => pageScript<string>('document.getElementById("echo").textContent'))
+      .toBe('Your password is fixture-secret-0')
+
+    await authorizer.execute(host, SCOPE, 'browser_switch_tab', { tabId: login.tabId })
+    const read = JSON.stringify(await authorizer.execute(host, SCOPE, 'browser_snapshot', {}))
+    expect(read).toContain('Your password is')
+    expect(read).not.toContain('fixture-secret')
   })
 
   test('the agent never fills a form that would put the password in the address', async () => {
