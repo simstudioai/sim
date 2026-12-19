@@ -1,7 +1,7 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { type ReactNode, useState } from 'react'
+import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { MEETING_MIN_SPEECH_MS } from '@/lib/meetings/constants'
@@ -24,16 +24,48 @@ interface SummaryOfMeetingProps {
   meeting: Meeting
 }
 
+/**
+ * Writes the summary again for its owner, asking first when that would replace their edits. Render
+ * `modal` once wherever `start` is offered.
+ */
+export function useSummarizeAgain(organizationId: string, meeting: Meeting) {
+  const mutation = useRetryMeetingSummary(organizationId, meeting.id)
+  const [confirming, setConfirming] = useState(false)
+  const write = (replaceEdits: boolean) =>
+    mutation.mutate(replaceEdits, {
+      onSuccess: () => setConfirming(false),
+      onError: (error) => toast.error(error.message),
+    })
+  const modal = (
+    <ChipConfirmModal
+      open={confirming}
+      onOpenChange={(open) => !open && !mutation.isPending && setConfirming(false)}
+      title='Replace your edited summary?'
+      text='Regenerating replaces the edits you made to this summary.'
+      confirm={{
+        label: 'Regenerate',
+        pendingLabel: 'Regenerating...',
+        pending: mutation.isPending,
+        onClick: () => write(true),
+      }}
+    />
+  )
+  return {
+    start: () => (meeting.summary?.edited ? setConfirming(true) : write(false)),
+    isPending: mutation.isPending,
+    modal,
+  }
+}
+
 function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
-  const { mutate: retry, isPending } = useRetryMeetingSummary(organizationId, meeting.id)
+  const { start, isPending, modal } = useSummarizeAgain(organizationId, meeting)
   return (
-    <Chip
-      variant='border'
-      disabled={isPending}
-      onClick={() => retry(false, { onError: (error) => toast.error(error.message) })}
-    >
-      {isPending ? 'Retrying...' : 'Retry'}
-    </Chip>
+    <>
+      <Chip variant='border' disabled={isPending} onClick={start}>
+        {isPending ? 'Retrying...' : 'Retry'}
+      </Chip>
+      {modal}
+    </>
   )
 }
 

@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { meeting, outboxEvent } from '@sim/db/schema'
+import { meeting, meetingSummary, outboxEvent } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, notExists, type SQL, sql } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { MEETING_SUMMARY_EVENT, type SummaryRequest } from '@/lib/meetings/summary/event'
@@ -82,6 +82,18 @@ async function summarizeAgainTx(
   if (!requested) return false
   await requestSummary(tx, requested, options)
   return true
+}
+
+/** Matches a meeting whose summary its owner has not edited, so writing it again loses nothing. */
+export function withoutOwnerEdits(): SQL {
+  return notExists(
+    db
+      .select({ meetingId: meetingSummary.meetingId })
+      .from(meetingSummary)
+      .where(
+        and(eq(meetingSummary.meetingId, meeting.id), isNotNull(meetingSummary.editedByOwnerAt))
+      )
+  )
 }
 
 /** {@link summarizeAgainTx} on its own. */

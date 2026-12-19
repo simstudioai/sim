@@ -1,7 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, Chip, ChipCombobox, type ComboboxOption, toast } from '@sim/emcn'
+import {
+  Avatar,
+  Chip,
+  ChipCombobox,
+  type ComboboxOption,
+  chipContentIconClass,
+  toast,
+} from '@sim/emcn'
 import { Link } from '@sim/emcn/icons'
 import {
   ShareDialog,
@@ -172,11 +179,9 @@ export function ShareMeetingModal({
       error={share.error?.message ?? shares.error?.message}
       secondaryActions={[
         {
-          custom: (
-            <Chip leftIcon={Link} onClick={() => void copyMeetingLink(organizationId, meeting.id)}>
-              Copy link
-            </Chip>
-          ),
+          label: 'Copy link',
+          leftAdornment: <Link className={chipContentIconClass} />,
+          onClick: () => void copyMeetingLink(organizationId, meeting.id),
         },
       ]}
       primaryAction={{

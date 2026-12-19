@@ -417,16 +417,25 @@ export function createMeetings(deps: MeetingsDeps) {
     for (const page of pages()) page.send('meetings:microphones', choice)
   }
 
-  /** Never offers to record this app's calls again. */
+  /** Never offers to record this app's calls again, until it is unmuted. */
   function muteCallPrompt(app: string): void {
     const muted = config.get('meetingCallPromptMuted') ?? []
-    if (!muted.includes(app)) config.set('meetingCallPromptMuted', [...muted, app])
+    if (muted.includes(app)) return
+    config.set('meetingCallPromptMuted', [...muted, app])
+    deps.onMenuChanged()
   }
 
-  /** Off stops the offer to record calls; on again offers it for every app, muted ones too. */
+  function unmuteCallPrompt(app: string): void {
+    const muted = config.get('meetingCallPromptMuted') ?? []
+    config.set(
+      'meetingCallPromptMuted',
+      muted.filter((each) => each !== app)
+    )
+    deps.onMenuChanged()
+  }
+
   function setCallPrompt(on: boolean): void {
     config.set('meetingCallPrompt', on)
-    if (on) config.set('meetingCallPromptMuted', undefined)
     deps.onMenuChanged()
   }
 
@@ -486,6 +495,7 @@ export function createMeetings(deps: MeetingsDeps) {
     meetingsMenu(): MenuItemConstructorOptions | null {
       if (!service.access()) return null
       const { microphones: listed, chosen } = listMicrophones()
+      const muted = config.get('meetingCallPromptMuted') ?? []
       const item = (label: string, deviceId: string | null): MenuItemConstructorOptions => ({
         label,
         type: 'radio',
@@ -514,6 +524,17 @@ export function createMeetings(deps: MeetingsDeps) {
             checked: config.get('meetingCallPrompt') !== false,
             click: (menuItem) => setCallPrompt(menuItem.checked),
           },
+          ...(muted.length > 0
+            ? [
+                {
+                  label: 'Muted Apps',
+                  submenu: muted.map((app) => ({
+                    label: `Ask in ${app}`,
+                    click: () => unmuteCallPrompt(app),
+                  })),
+                },
+              ]
+            : []),
         ],
       }
     },

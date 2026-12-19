@@ -1,6 +1,5 @@
-import { db } from '@sim/db'
-import { meetingSummary, meeting as meetings } from '@sim/db/schema'
-import { and, eq, isNotNull, isNull, notExists, or } from 'drizzle-orm'
+import { meeting as meetings } from '@sim/db/schema'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -11,24 +10,15 @@ import { type MeetingInput, requireEnabled } from '@/lib/meetings/application/in
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { getMeeting } from '@/lib/meetings/repository'
-import { summarizeAgain } from '@/lib/meetings/summary/request'
+import { summarizeAgain, withoutOwnerEdits } from '@/lib/meetings/summary/request'
 import { startSummary } from '@/lib/meetings/summary/start'
 
 type RetryContext = OrganizationUseCaseContext<MeetingInput & { replaceEdits: boolean }>
 
-/** A ready summary its owner edited, which writing it again would replace. */
-const editedSummary = () =>
-  db
-    .select({ meetingId: meetingSummary.meetingId })
-    .from(meetingSummary)
-    .where(
-      and(eq(meetingSummary.meetingId, meetings.id), isNotNull(meetingSummary.editedByOwnerAt))
-    )
-
 /**
  * Writes a meeting's summary again, for the person who recorded it: one that failed, or one that is
- * ready. A ready summary they edited is written over only when they say so, never quietly kept.
- * Not while the meeting is being recorded or summarized, and never one that was imported.
+ * ready. A summary they edited is written over only when they say so, never quietly kept. Not while
+ * the meeting is being recorded or summarized, and never one that was imported.
  */
 export const retryMeetingSummary = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.retrySummary,
@@ -40,20 +30,18 @@ export const retryMeetingSummary = defineAuthorizedOrganizationUseCase({
         eq(meetings.id, meetingId),
         isNull(meetings.importSource),
         ownedMeetings(context),
-        or(
-          eq(meetings.status, 'failed'),
-          and(eq(meetings.status, 'ready'), replaceEdits ? undefined : notExists(editedSummary()))
-        )
+        inArray(meetings.status, ['ready', 'failed']),
+        replaceEdits ? undefined : withoutOwnerEdits()
       ),
       { replacesEdits: replaceEdits }
     )
     const meeting = await getMeeting(reader, meetingId)
     if (!retried) {
       if (!meeting.isOwner) throw new MeetingNotFoundError()
-      if (meeting.status === 'ready' && meeting.editedByOwnerAt)
+      if (meeting.editedByOwnerAt && (meeting.status === 'ready' || meeting.status === 'failed'))
         throw new OrchestrationError(
           'conflict',
-          'You edited this summary. Regenerate again to replace your edits.'
+          'You edited this summary. Try again to replace your edits.'
         )
       throw new OrchestrationError('conflict', "This meeting can't be summarized again")
     }

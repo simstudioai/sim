@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import {
-  ChipConfirmModal,
   ChipLink,
   ChipSwitch,
   cn,
@@ -35,7 +34,10 @@ import { LinkEventModal } from '@/app/o/[organizationId]/meetings/[meetingId]/li
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { MeetingEvent } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-event'
-import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
+import {
+  MeetingSummary,
+  useSummarizeAgain,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
 import {
   MEETING_TABS,
   meetingParsers,
@@ -57,7 +59,6 @@ import {
   useMeeting,
   useMeetingTranscript,
   useRenameMeeting,
-  useRetryMeetingSummary,
 } from '@/hooks/queries/meetings'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 
@@ -98,9 +99,8 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
   const [sharing, setSharing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [linkingEvent, setLinkingEvent] = useState(false)
-  const [replacingEdits, setReplacingEdits] = useState(false)
   const rename = useRenameMeeting(organizationId, meeting.id)
-  const regenerate = useRetryMeetingSummary(organizationId, meeting.id)
+  const regenerate = useSummarizeAgain(organizationId, meeting)
   const { editingId, editValue, isSaving, setEditValue, startRename, submitRename, cancelRename } =
     useInlineRename({
       onSave: (_id, title) =>
@@ -146,12 +146,8 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
     meeting.status === 'ready' &&
     meeting.summary !== null &&
     meeting.transcriptUnavailable === null &&
+    meeting.importSource === null &&
     !isBeingRecorded
-  const regenerateSummary = (replaceEdits: boolean) =>
-    regenerate.mutate(replaceEdits, {
-      onSuccess: () => setReplacingEdits(false),
-      onError: (error) => toast.error(error.message),
-    })
 
   return (
     <Resource>
@@ -193,10 +189,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                         {
                           label: 'Regenerate summary',
                           icon: RefreshCw,
-                          onClick: () =>
-                            meeting.summary?.edited
-                              ? setReplacingEdits(true)
-                              : regenerateSummary(false),
+                          onClick: regenerate.start,
                         },
                       ]
                     : []),
@@ -353,18 +346,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
           onClose={() => setLinkingEvent(false)}
         />
       )}
-      <ChipConfirmModal
-        open={replacingEdits}
-        onOpenChange={(open) => !open && !regenerate.isPending && setReplacingEdits(false)}
-        title='Replace your edited summary?'
-        text='Regenerating replaces the edits you made to this summary.'
-        confirm={{
-          label: 'Regenerate',
-          pendingLabel: 'Regenerating...',
-          pending: regenerate.isPending,
-          onClick: () => regenerateSummary(true),
-        }}
-      />
+      {regenerate.modal}
       {deleting && (
         <DeleteMeetingModal
           organizationId={organizationId}

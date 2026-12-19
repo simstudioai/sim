@@ -35,7 +35,6 @@ vi.mock('@/hooks/queries/meetings', () => ({
   }),
   useMeetingTranscript: () => ({}),
   useRenameMeeting: () => ({}),
-  useRetryMeetingSummary: () => ({}),
   useDeleteMeeting: () => ({}),
   hasSpeech: () => false,
   isRefused: () => false,
@@ -50,6 +49,7 @@ vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-document', () => 
 }))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary', () => ({
   MeetingSummary: () => null,
+  useSummarizeAgain: () => ({ start: () => {}, isPending: false, modal: null }),
 }))
 vi.mock('@/app/o/[organizationId]/meetings/share-meeting-modal', () => ({
   ShareMeetingModal: () => null,

@@ -1254,6 +1254,24 @@ describe('a summary its owner asks for again', () => {
     await run(id)
     expect(await summary(id)).toMatchObject({ gist: 'Written again.', editedByOwnerAt: null })
   })
+
+  it('still asks before a retry replaces what its owner edited, after a replacing run failed', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await ownerEdits(id)
+    await retry(id, owner, true)
+    model.mockRejectedValueOnce(new Error('overloaded'))
+    await run(id, true)
+    expect((await state(id)).status).toBe('failed')
+
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    expect((await state(id)).status).toBe('failed')
+    await retry(id, owner, true)
+    answers(draft({ gist: 'Written again.' }))
+    await run(id)
+    expect(await summary(id)).toMatchObject({ gist: 'Written again.', editedByOwnerAt: null })
+  })
 })
 
 describe('starting a summary', () => {

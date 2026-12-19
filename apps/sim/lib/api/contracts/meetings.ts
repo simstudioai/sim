@@ -232,8 +232,11 @@ const meetingDetailSchema = z.object({
     .object({
       gist: z.string(),
       body: z.string(),
-      /** Whether its owner changed it, so that writing it again would replace their edits. */
-      edited: z.boolean(),
+      /**
+       * Whether its owner changed it, so that writing it again would replace their edits. Defaults
+       * for servers that predate it.
+       */
+      edited: z.boolean().default(false),
     })
     .nullable(),
   /** Why its summary failed, when its owner can have it fixed; null otherwise, and for everyone else. */

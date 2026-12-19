@@ -576,19 +576,35 @@ describe('calls', () => {
       expect(notifications[1]?.buttons).toEqual(['Record', "Don't ask for FaceTime"])
     })
 
-    it('is never made while turned off, and is made for every app once turned on again', () => {
+    it('is never made while turned off, and is made again once turned on', () => {
       allow(true)
-      call(ZOOM)
-      notifications[0].press("Don't ask for Zoom")
       askToRecord(false)
       expect(meetingsItem('Ask to Record Calls')?.checked).toBe(false)
-      call(FACETIME)
-      expect(notifications).toHaveLength(1)
+      call(ZOOM)
+      expect(notifications).toHaveLength(0)
 
       askToRecord(true)
       expect(meetingsItem('Ask to Record Calls')?.checked).toBe(true)
       call(ZOOM)
+      expect(notifications).toHaveLength(1)
+    })
+
+    it('is made again for one muted app once unmuted, and not for the others', () => {
+      allow(true)
+      expect(meetingsItem('Muted Apps')).toBeUndefined()
+      call(ZOOM)
+      notifications[0].press("Don't ask for Zoom")
+      call(FACETIME)
+      notifications[1].press("Don't ask for FaceTime")
+      const muted = () => meetingsItem('Muted Apps')?.submenu as MenuItemConstructorOptions[]
+      expect(muted().map(({ label }) => label)).toEqual(['Ask in Zoom', 'Ask in FaceTime'])
+
+      muted()[0].click?.({} as never, undefined, {} as never)
+      expect(muted().map(({ label }) => label)).toEqual(['Ask in FaceTime'])
+      call(FACETIME)
       expect(notifications).toHaveLength(2)
+      call(ZOOM)
+      expect(notifications).toHaveLength(3)
     })
   })
 
