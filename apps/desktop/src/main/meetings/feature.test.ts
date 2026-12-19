@@ -254,10 +254,13 @@ describe('for someone who may not record', () => {
 describe('choosing a microphone', () => {
   const USB = { deviceId: 'usb', label: 'USB Mic' }
   const BUILT_IN = { deviceId: 'built-in', label: 'MacBook Pro Microphone' }
-  const items = () =>
-    (meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[])
+  const items = () => {
+    const submenu = meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[] | undefined
+    if (!submenu) throw new Error('the microphone menu is not shown')
+    return submenu
       .filter(({ type, enabled }) => type !== 'separator' && enabled !== false)
       .map(({ label, checked }) => `${checked ? '✓ ' : ''}${label}`)
+  }
 
   it('lists the microphones the recorder saw, and switches to the one chosen at once', () => {
     allow(true)
