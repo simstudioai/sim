@@ -432,6 +432,28 @@ describe('a trigger whose provider refuses to verify its webhook', () => {
     expect((await seenByViewer(workflowId, planeBlock.id)).onBlock).toEqual([null])
   })
 
+  it('is reported however many triggers of the workflow are unverified', async () => {
+    const { workflowId } = await createDraft(['fivetran'])
+    provider.activationStatus.fivetran = 403
+    await exhaustRetries(await deploy(workflowId))
+    const { deploymentVersionId, registrationGeneration, providerConfig } =
+      await liveWebhook(workflowId)
+    await db.insert(webhook).values(
+      Array.from({ length: 60 }, () => ({
+        id: generateId(),
+        workflowId,
+        deploymentVersionId,
+        registrationStatus: 'active',
+        registrationGeneration,
+        blockId: generateId(),
+        provider: 'fivetran',
+        providerConfig,
+      }))
+    )
+
+    expect((await readStatus(workflowId)).unverifiedTriggers).toHaveLength(61)
+  })
+
   it('tells two triggers apart when they read the same', async () => {
     const { workflowId, blockIds } = await createDraft(['fivetran', 'fivetran'])
     provider.activationStatus.fivetran = 403
