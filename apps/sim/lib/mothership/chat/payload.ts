@@ -8,6 +8,7 @@ import { LRUCache } from 'lru-cache'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
 import { isPaid } from '@/lib/billing/plan-helpers'
+import { isSavedLoginSignInAvailableFor } from '@/lib/browser-agent/application/saved-login-availability'
 import { isComputerUseAvailableFor } from '@/lib/computer-use/application/availability'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { yieldWhenSliceExpires } from '@/lib/core/utils/event-loop'
@@ -400,6 +401,13 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     params.principal !== undefined &&
     computerUseOwner !== null &&
     (await isComputerUseAvailableFor(params.principal, computerUseOwner))
+  // The agent's saved-login tool is offered only where the chat's permission group allows it.
+  const browserSavedLogins =
+    params.browser === true &&
+    params.browserSavedLogins === true &&
+    params.principal !== undefined &&
+    computerUseOwner !== null &&
+    (await isSavedLoginSignInAvailableFor(params.principal, computerUseOwner))
 
   // Track uploaded files in the DB and build context tags instead of base64 inlining.
   // Tracking writes `workspace_files` rows, so it needs the same write grant the
@@ -572,7 +580,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
             computerUse,
             ...(params.desktopPlatform ? { platform: params.desktopPlatform } : {}),
             computerUseAppCommands: computerUse && params.computerUseAppCommands === true,
-            ...(params.browser && params.browserSavedLogins ? { browserSavedLogins: true } : {}),
+            ...(browserSavedLogins ? { browserSavedLogins: true } : {}),
             terminals: params.terminalCapable ? (params.terminals ?? []).slice(0, 20) : [],
             browserSessions: params.browser ? (params.browserSessions ?? []).slice(0, 20) : [],
           },

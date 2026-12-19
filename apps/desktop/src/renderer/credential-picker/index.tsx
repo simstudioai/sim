@@ -231,7 +231,9 @@ interface PromptBubbleProps {
 function PromptBubble({ configuration, api }: PromptBubbleProps) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
-  const host = new URL(configuration.origin).host
+  // An insecure site is named with its scheme, so http://bank.example is never read as the real one.
+  const url = new URL(configuration.origin)
+  const host = url.protocol === 'http:' ? configuration.origin : url.host
 
   const respond = async (response: CredentialPromptResponse) => {
     setPending(true)
@@ -310,6 +312,11 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
         <SiteIcon icon={account.icon} />
         <AccountText account={account} />
       </div>
+      {configuration.kind === 'agent-sign-in' && (
+        <p className='text-[var(--text-muted)] text-caption'>
+          Sim will remember this for all chats. Change it in Settings → Browser → Passwords.
+        </p>
+      )}
       {error && (
         <p role='alert' className='text-[var(--text-error)] text-caption'>
           Something went wrong. Try again.

@@ -4,6 +4,7 @@ vi.mock('electron', () => import('@/test/electron-mock'))
 
 import { sleep } from '@sim/utils/helpers'
 import { BrowserWindow, type WebContents } from 'electron'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import { FillCoordinator, type FillCoordinatorDeps } from '@/main/browser-credentials/fill'
 import type { CredentialPicker } from '@/main/browser-credentials/picker'
 import type { CredentialVault } from '@/main/browser-credentials/vault'
@@ -75,6 +76,8 @@ function fakeContents(url = `${ORIGIN}/login`) {
     isDestroyed: vi.fn(() => false),
     send: vi.fn(),
     focus: vi.fn(),
+    on: vi.fn(),
+    once: vi.fn(),
   }
 }
 
@@ -196,6 +199,7 @@ async function settle(): Promise<void> {
 }
 
 beforeEach(() => {
+  agentSecrets.clear()
   pickerOptions.mockClear()
   pickerFocus.mockClear()
   pickerUpdate.mockClear()
@@ -744,7 +748,7 @@ describe('agent sign-in with a saved login', () => {
   /** Answers the coordinator the way the browser preload would. */
   function preloadAnswers(
     context: ReturnType<typeof setup>,
-    fill: 'filled' | 'hold' = 'filled',
+    fill: 'filled' | 'refused' | 'hold' = 'filled',
     focus: 'login' | 'elsewhere' = 'login'
   ) {
     const contents = context.contents as unknown as WebContents
@@ -760,11 +764,11 @@ describe('agent sign-in with a saved login', () => {
           )
         )
       }
-      if (channel === 'browser-credentials:fill' && payload && fill === 'filled') {
+      if (channel === 'browser-credentials:fill' && payload && fill !== 'hold') {
         queueMicrotask(() =>
           context.coordinator.noteFillResult(contents, {
             requestId: payload.requestId,
-            status: 'filled',
+            status: fill,
           })
         )
       }
@@ -881,6 +885,40 @@ describe('agent sign-in with a saved login', () => {
       status: 'stale',
     })
     expect(context.vault.readForFill).not.toHaveBeenCalled()
+  })
+
+  it('strikes a password it filled from everything the agent reads afterwards', async () => {
+    const context = setup(
+      fakeContents(),
+      fakeVault({
+        agentGrantsFor: vi.fn(async () => new Set(['c1'])),
+        readForFill: vi.fn(async () => ({ username: 'ada', password: 'pa ss&word' })),
+      }),
+      undefined,
+      panelHost
+    )
+    expect(agentSecrets.redact('value="pa ss&word"')).toBe('value="pa ss&word"')
+    await context.coordinator.signInForAgent(preloadAnswers(context), SCOPE)
+
+    expect(
+      agentSecrets.redact('value="pa ss&word" /login?p=pa%20ss%26word /login?p=pa+ss%26word')
+    ).toBe('value="[redacted]" /login?p=[redacted] /login?p=[redacted]')
+    context.coordinator.forgetTypedLogins()
+    expect(agentSecrets.redact('pa ss&word')).toBe('pa ss&word')
+  })
+
+  it('tells the agent a form that would leak the password is not for it', async () => {
+    const context = setup(
+      fakeContents(),
+      fakeVault({ agentGrantsFor: vi.fn(async () => new Set(['c1'])) }),
+      undefined,
+      panelHost
+    )
+    const contents = preloadAnswers(context, 'refused')
+    await expect(context.coordinator.signInForAgent(contents, SCOPE)).resolves.toEqual({
+      status: 'not_allowed',
+      reason: 'unsafe-form',
+    })
   })
 
   it('never sends a password for a call stopped before the fill', async () => {

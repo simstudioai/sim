@@ -1941,7 +1941,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         if (
           result.status !== 'filled' &&
           result.status !== 'stale-target' &&
-          result.status !== 'failed'
+          result.status !== 'failed' &&
+          result.status !== 'refused'
         )
           return
         fillCoordinator()?.noteFillResult(sender as WebContents, {

@@ -7656,7 +7656,8 @@
                             "deniedModelVendors": [],
                             "invitationApproval": "none",
                             "disableBrowserTelemetry": false,
-                            "allowSearchApi": false
+                            "allowSearchApi": false,
+                            "disableBrowserSavedLogins": false
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7823,7 +7824,8 @@
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
-                          "allowSearchApi": false
+                          "allowSearchApi": false,
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7990,7 +7992,8 @@
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
-                          "allowSearchApi": false
+                          "allowSearchApi": false,
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -8165,7 +8168,8 @@
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
-                          "allowSearchApi": false
+                          "allowSearchApi": false,
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -28519,6 +28523,10 @@
                 "default": false,
                 "type": "boolean",
                 "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+              },
+              "disableBrowserSavedLogins": {
+                "type": "boolean",
+                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
               }
             },
             "required": [
@@ -28572,7 +28580,8 @@
               "deniedModelVendors",
               "invitationApproval",
               "disableBrowserTelemetry",
-              "allowSearchApi"
+              "allowSearchApi",
+              "disableBrowserSavedLogins"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -28711,7 +28720,8 @@
                   "deniedModelVendors": [],
                   "invitationApproval": "none",
                   "disableBrowserTelemetry": false,
-                  "allowSearchApi": false
+                  "allowSearchApi": false,
+                  "disableBrowserSavedLogins": false
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -28795,7 +28805,8 @@
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
-                "allowSearchApi": false
+                "allowSearchApi": false,
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -29154,6 +29165,10 @@
               "allowSearchApi": {
                 "type": "boolean",
                 "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+              },
+              "disableBrowserSavedLogins": {
+                "type": "boolean",
+                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
               }
             },
             "additionalProperties": false,
@@ -29254,7 +29269,8 @@
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
-                "allowSearchApi": false
+                "allowSearchApi": false,
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -29336,7 +29352,8 @@
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
-                "allowSearchApi": false
+                "allowSearchApi": false,
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -29702,6 +29719,10 @@
               "allowSearchApi": {
                 "type": "boolean",
                 "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+              },
+              "disableBrowserSavedLogins": {
+                "type": "boolean",
+                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
               }
             },
             "additionalProperties": false,
@@ -36646,6 +36667,10 @@
                     "default": false,
                     "type": "boolean",
                     "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+                  },
+                  "disableBrowserSavedLogins": {
+                    "type": "boolean",
+                    "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
                   }
                 },
                 "required": [
@@ -36699,7 +36724,8 @@
                   "deniedModelVendors",
                   "invitationApproval",
                   "disableBrowserTelemetry",
-                  "allowSearchApi"
+                  "allowSearchApi",
+                  "disableBrowserSavedLogins"
                 ],
                 "additionalProperties": false
               },
@@ -37826,7 +37852,8 @@
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
                       "disableComputerUse",
-                      "disableBrowserTelemetry"
+                      "disableBrowserTelemetry",
+                      "disableBrowserSavedLogins"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -38169,7 +38196,8 @@
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
                       "disableComputerUse",
-                      "disableBrowserTelemetry"
+                      "disableBrowserTelemetry",
+                      "disableBrowserSavedLogins"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -38722,7 +38750,8 @@
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
                       "disableComputerUse",
-                      "disableBrowserTelemetry"
+                      "disableBrowserTelemetry",
+                      "disableBrowserSavedLogins"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -39204,7 +39233,8 @@
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
                       "disableComputerUse",
-                      "disableBrowserTelemetry"
+                      "disableBrowserTelemetry",
+                      "disableBrowserSavedLogins"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -39640,7 +39670,8 @@
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
                           "disableComputerUse",
-                          "disableBrowserTelemetry"
+                          "disableBrowserTelemetry",
+                          "disableBrowserSavedLogins"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -40044,7 +40075,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 48,
+            "maxItems": 49,
             "type": "array",
             "items": {
               "type": "object",
@@ -40098,7 +40129,8 @@
                     "disableComputerUse",
                     "allowedOAuthApps",
                     "deniedModelVendors",
-                    "disableBrowserTelemetry"
+                    "disableBrowserTelemetry",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -40423,7 +40455,8 @@
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
                           "disableComputerUse",
-                          "disableBrowserTelemetry"
+                          "disableBrowserTelemetry",
+                          "disableBrowserSavedLogins"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -40827,7 +40860,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 48,
+            "maxItems": 49,
             "type": "array",
             "items": {
               "type": "object",
@@ -40881,7 +40914,8 @@
                     "disableComputerUse",
                     "allowedOAuthApps",
                     "deniedModelVendors",
-                    "disableBrowserTelemetry"
+                    "disableBrowserTelemetry",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -41124,7 +41158,8 @@
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
                           "disableComputerUse",
-                          "disableBrowserTelemetry"
+                          "disableBrowserTelemetry",
+                          "disableBrowserSavedLogins"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -41528,7 +41563,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 48,
+            "maxItems": 49,
             "type": "array",
             "items": {
               "type": "object",
@@ -41582,7 +41617,8 @@
                     "disableComputerUse",
                     "allowedOAuthApps",
                     "deniedModelVendors",
-                    "disableBrowserTelemetry"
+                    "disableBrowserTelemetry",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -41877,7 +41913,8 @@
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
                           "disableComputerUse",
-                          "disableBrowserTelemetry"
+                          "disableBrowserTelemetry",
+                          "disableBrowserSavedLogins"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -42281,7 +42318,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 48,
+            "maxItems": 49,
             "type": "array",
             "items": {
               "type": "object",
@@ -42335,7 +42372,8 @@
                     "disableComputerUse",
                     "allowedOAuthApps",
                     "deniedModelVendors",
-                    "disableBrowserTelemetry"
+                    "disableBrowserTelemetry",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -44297,7 +44335,8 @@
                     "deniedModelVendors",
                     "invitationApproval",
                     "disableBrowserTelemetry",
-                    "allowSearchApi"
+                    "allowSearchApi",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "The permission group setting."
                 },

@@ -97,6 +97,7 @@ import { describeSavedLoginResult, focusLoginField } from '@/main/browser-agent/
 import * as session from '@/main/browser-agent/session'
 import { checkAgentUrl } from '@/main/browser-agent/url-guard'
 import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/browser-credentials'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { ConfigStore } from '@/main/config'
 import { trackInputActivity } from '@/main/input-activity'
 import { desktopFeatures } from '@/shared/platform-features'
@@ -702,7 +703,7 @@ function instrumentTab(contents: WebContents): void {
         kind: 'load-error',
         code: errorCode,
         description: errorDescription,
-        url: validatedURL || contents.getURL(),
+        url: agentSecrets.redact(validatedURL || contents.getURL()),
       })
     })
   )
@@ -1452,6 +1453,10 @@ function sanitizeBrowserResult(
   fieldName = ''
 ): unknown {
   if (typeof value === 'string') {
+    const screenshot = fieldName === 'dataUrl' && value.startsWith('data:image/')
+    // Redacted before this cut, so it never leaves part of a password behind; a page read that
+    // cut a value earlier loses it whole. Pixels are beyond text redaction.
+    const text = screenshot ? value : agentSecrets.redact(value)
     const maxLength =
       fieldName === 'title'
         ? 500
@@ -1463,25 +1468,25 @@ function sanitizeBrowserResult(
               ? 500_000
               : fieldName === 'text'
                 ? 30_000
-                : fieldName === 'dataUrl' && value.startsWith('data:image/')
+                : screenshot
                   ? 8_000_000
                   : 100_000
     let clean = ''
-    for (let index = 0; index < value.length && clean.length < maxLength; index++) {
-      const code = value.charCodeAt(index)
+    for (let index = 0; index < text.length && clean.length < maxLength; index++) {
+      const code = text.charCodeAt(index)
       if (code === 0) {
         clean += '\uFFFD'
       } else if (code >= 0xd800 && code <= 0xdbff) {
-        const next = value.charCodeAt(index + 1)
+        const next = text.charCodeAt(index + 1)
         if (next >= 0xdc00 && next <= 0xdfff) {
           if (clean.length + 2 > maxLength) break
-          clean += value[index] + value[index + 1]
+          clean += text[index] + text[index + 1]
           index++
         } else {
           clean += '\uFFFD'
         }
       } else {
-        clean += code >= 0xdc00 && code <= 0xdfff ? '\uFFFD' : value[index]
+        clean += code >= 0xdc00 && code <= 0xdfff ? '\uFFFD' : text[index]
       }
     }
     return clean
@@ -1513,7 +1518,7 @@ function sanitizeBrowserResult(
  * credentials in the visible embedded browser before the agent resumes.
  */
 const PASSWORD_REFUSAL =
-  'Refusing to act on a password field. To sign in with a login the user saved, call browser_fill_saved_login on it if that tool is available; otherwise ask the user to enter their credentials in the visible browser, then take a fresh browser_snapshot.'
+  'Refusing to act on a password field. If your tools include one that signs in with a login the user saved, use it on this field; otherwise ask the user to enter their credentials in the visible browser, then take a fresh browser_snapshot.'
 
 /** Maps sentinel `{ error: ... }` results from injected functions to ToolErrors. */
 const FILE_INPUT_REFUSAL =
@@ -5059,7 +5064,7 @@ async function executeToolInner(
       const notes: string[] = []
       if (pointTarget.secret === true) {
         notes.push(
-          'The point resolves to a password field. Focusing it is fine, but typing there is refused. To sign in with a login the user saved, call browser_fill_saved_login on this field if that tool is available; otherwise ask the user to enter credentials in the visible browser, then take a fresh browser_snapshot.'
+          'The point resolves to a password field. Focusing it is fine, but typing there is refused. If your tools include one that signs in with a login the user saved, use it on this field; otherwise ask the user to enter credentials in the visible browser, then take a fresh browser_snapshot.'
         )
       }
       if (pointTarget.crossOriginFrame === true) {

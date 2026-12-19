@@ -45,15 +45,21 @@ const {
   mockDashboardAvailability,
   mockSecretNames,
   mockComputerUseAvailable,
+  mockSavedLoginAvailable,
 } = vi.hoisted(() => ({
   mockDashboardAvailability: vi.fn(async () => false),
   mockComputerUseAvailable: vi.fn(async () => false),
+  mockSavedLoginAvailable: vi.fn(async () => false),
   mockCreateUserToolSchema: vi.fn(() => ({ type: 'object', properties: {} })),
   mockSecretNames: vi.fn(async () => ({ names: [] as string[] })),
 }))
 
 vi.mock('@/lib/computer-use/application/availability', () => ({
   isComputerUseAvailableFor: mockComputerUseAvailable,
+}))
+
+vi.mock('@/lib/browser-agent/application/saved-login-availability', () => ({
+  isSavedLoginSignInAvailableFor: mockSavedLoginAvailable,
 }))
 
 // The inventory reads nine application worlds; these suites exercise the request shape, not the reads.
@@ -908,6 +914,25 @@ describe('desktop request capabilities', () => {
         computerUseAppCommands: true,
       })
       expect(payload.desktop?.computerUseAppCommands ?? false).toBe(allowed)
+    }
+  )
+
+  it.each([false, true])(
+    'offers agent sign-in only where the permission group allows it (allowed=%s)',
+    async (allowed) => {
+      mockSavedLoginAvailable.mockResolvedValueOnce(allowed)
+      const payload = await buildCopilotRequestPayload({
+        message: 'Sign me in to the dashboard',
+        workspaceId: 'workspace',
+        userId: 'user',
+        principal: { kind: 'session', userId: 'user', sessionId: 'session' },
+        userMessageId: 'message',
+        mode: 'agent',
+        model: 'gpt-6-astra',
+        browser: true,
+        browserSavedLogins: true,
+      })
+      expect(payload.desktop?.browserSavedLogins ?? false).toBe(allowed)
     }
   )
 

@@ -68,6 +68,7 @@ export const CAPABILITY_IDS = [
   'meetings.record',
   'invitations.workspace',
   'telemetry.browser',
+  'browser.saved_logins',
 ] as const
 
 export type PermissionGroupCapability = (typeof CAPABILITY_IDS)[number]
@@ -428,6 +429,14 @@ export const CAPABILITY_RULES = {
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'Recording a meeting',
     deniedBy: (config) => config.disableMeetingRecording,
+  },
+  /** Subsumes `copilot.use`: only Chat fills a saved login. */
+  'browser.saved_logins': {
+    kind: 'static',
+    configKeys: ['disableBrowserSavedLogins', 'hideCopilot'],
+    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    describe: 'Agent sign-in with saved logins',
+    deniedBy: (config) => config.disableBrowserSavedLogins || config.hideCopilot,
   },
   'telemetry.browser': {
     kind: 'static',
