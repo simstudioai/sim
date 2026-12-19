@@ -90,15 +90,17 @@ async function sendInput(
 ): Promise<void> {
   agentInputDepthByContents.set(contents, (agentInputDepthByContents.get(contents) ?? 0) + 1)
   let timer: NodeJS.Timeout | undefined
+  let expired = false
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`${method} did not acknowledge input within 5 seconds`)),
-      INPUT_COMMAND_TIMEOUT_MS
-    )
+    timer = setTimeout(() => {
+      expired = true
+      reject(new Error(`${method} did not acknowledge input within 5 seconds`))
+    }, INPUT_COMMAND_TIMEOUT_MS)
   })
   try {
     await Promise.race([
-      undoPinchZoom(contents).then(() => send(contents, method, params)),
+      // Input that outlived its deadline must never reach the page after the failure is reported.
+      undoPinchZoom(contents).then(() => (expired ? undefined : send(contents, method, params))),
       timeout,
     ])
   } finally {
