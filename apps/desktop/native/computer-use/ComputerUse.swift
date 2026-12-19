@@ -28,6 +28,9 @@ struct Parameters: Decodable {
     var bundleId: String?
     var snapshotId: String?
     var elementId: String?
+    /// A batch step may name its element by label (and role) instead, resolved when the step runs.
+    var label: String?
+    var role: String?
     var windowId: String?
     var includeScreenshot: Bool?
     var x: Double?
@@ -1111,6 +1114,32 @@ final class Snapshot {
     func observedWindows() -> [(element: AXUIElement, frame: CGRect)] {
         windowFrames.compactMap { id, frame in windowElements[id].map { ($0, frame) } }
     }
+    /// The id of the element a batch step names by label: the one enabled element with that label (a
+    /// menu item's without its shortcut), narrowed by role, preferring one on screen to an item of a closed menu.
+    func element(labelled label: String, role: String?) throws -> String {
+        func title(_ text: String) -> String {
+            guard let space = text.lastIndex(of: " "), let mark = text[text.index(after: space)...].first, "⌃⌥⇧⌘".contains(mark) else { return text }
+            return String(text[..<space])
+        }
+        let named = nodes.filter { node in
+            node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && node["label"] is String
+        }
+        var matches = named.filter { node in let text = node["label"] as! String; return text == label || title(text) == label }
+        if matches.isEmpty {
+            matches = named.filter { node in
+                let text = node["label"] as! String
+                return [text, title(text)].contains { $0.compare(label, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            }
+        }
+        let onScreen = matches.filter { ($0["width"] as? Double ?? 0) > 0 && ($0["height"] as? Double ?? 0) > 0 }
+        let candidates = onScreen.isEmpty ? matches : onScreen
+        let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
+        guard !candidates.isEmpty else { throw ComputerError("element_unavailable", "No enabled element is \(described). Observe the app to see what is on screen.") }
+        guard candidates.count == 1, let id = candidates[0]["elementId"] as? String else {
+            throw ComputerError("element_unavailable", "\(candidates.count) elements are \(described); give a role, or observe the app and use an elementId.")
+        }
+        return id
+    }
     func element(_ id: String?) throws -> AXUIElement {
         let id = try required(id, "elementId")
         guard let element = elements[id], attribute(element, kAXRoleAttribute) != nil else { throw ComputerError("stale_element", "Element is stale; observe the app again.") }
@@ -1244,14 +1273,20 @@ let BATCH_ACTIONS: Set<String> = ["click", "type_text", "set_value", "press_key"
             throw ComputerError("invalid_arguments", "Batch steps are click, type_text, set_value, press_key, scroll or perform_action, without their own app or snapshot.")
         }
         // Malformed steps are refused before step 1 runs, so a typo never leaves a half-applied batch.
+        if step.label != nil {
+            guard ["click", "type_text", "set_value", "perform_action"].contains(action), step.elementId == nil, step.x == nil, step.y == nil, step.windowId == nil else {
+                throw ComputerError("invalid_arguments", "Only click, type_text, set_value and perform_action steps take a label, in place of elementId, x and y.")
+            }
+        } else if step.role != nil { throw ComputerError("invalid_arguments", "A step's role narrows its label; give the label too.") }
+        let element = step.elementId ?? step.label
         switch action {
-        case "type_text": _ = try required(step.elementId, "elementId"); _ = try required(step.text, "text")
-        case "set_value": _ = try required(step.elementId, "elementId"); _ = try required(step.value, "value")
-        case "perform_action": _ = try required(step.elementId, "elementId"); _ = try required(step.accessibilityAction, "accessibilityAction")
+        case "type_text": _ = try required(element, "elementId"); _ = try required(step.text, "text")
+        case "set_value": _ = try required(element, "elementId"); _ = try required(step.value, "value")
+        case "perform_action": _ = try required(element, "elementId"); _ = try required(step.accessibilityAction, "accessibilityAction")
         case "press_key": _ = try parseKey(required(step.key, "key"))
         case "click":
             guard ["left", "right"].contains(step.button ?? "left"), (1...3).contains(step.clickCount ?? 1) else { throw ComputerError("invalid_arguments", "Invalid button or clickCount.") }
-            guard step.elementId != nil || (step.x != nil && step.y != nil) else { throw ComputerError("invalid_arguments", "A click step needs an elementId or x and y.") }
+            guard element != nil || (step.x != nil && step.y != nil) else { throw ComputerError("invalid_arguments", "A click step needs an elementId, a label, or x and y.") }
         case "scroll":
             guard step.elementId != nil || (step.x != nil && step.y != nil) else { throw ComputerError("invalid_arguments", "A scroll step needs an elementId or x and y.") }
             guard step.deltaX != nil || step.deltaY != nil else { throw ComputerError("invalid_arguments", "A scroll step needs deltaX or deltaY.") }
@@ -1616,6 +1651,11 @@ final class Driver {
                 ["kind": "action", "action": "batch", "bundleId": bundle, "dispatched": true, "verified": false,
                  "sequence": ["completedSteps": completed, "totalSteps": steps.count, "error": bounded((message + " The remaining steps were not run; observe the app before continuing, and do not retry the batch."), 2000)]]
             }
+            // Steps planned from the snapshot hold only while its windows, sheets, menus and popovers do. Once
+            // they change, a step must name what it expects to find by label, and a key press follows only
+            // after a label step has found its element in what is now on screen.
+            var screenChanged = false
+            var labelFound = false
             for (index, step) in steps.enumerated() {
                 // Stop can arrive during the previous step's render wait; no later step may start after it.
                 do { try checkCancellation() } catch {
@@ -1623,8 +1663,25 @@ final class Driver {
                     if completed == 0 { throw error }
                     return stopped("Stopped before step \(index + 1).")
                 }
+                if screenChanged && step.label == nil && !(labelFound && step.action == "press_key" && step.elementId == nil) {
+                    return stopped("A step before step \(index + 1) opened or closed a window, sheet, menu or popover, so steps that use this snapshot's references no longer apply.")
+                }
                 let before = uiStructure(pid: pid)
-                do { _ = try await act(Request(id: request.id, method: try required(step.action, "action"), params: step), app: app, bundle: bundle, snapshot: snapshot) }
+                do {
+                    var params = step
+                    var target = snapshot
+                    if let label = step.label {
+                        // A fresh observation, as get_app_state takes it, so the element's id and window are current.
+                        _ = try await execute(Request(id: request.id, method: "get_app_state", params: Parameters(bundleId: bundle)))
+                        target = try required(snapshots[bundle], "observation")
+                        // The batch's own snapshot stays current, so a first step that finds nothing leaves it usable.
+                        snapshots[bundle] = snapshot
+                        params.elementId = try target.element(labelled: label, role: step.role)
+                        params.label = nil; params.role = nil
+                    }
+                    _ = try await act(Request(id: request.id, method: try required(step.action, "action"), params: params), app: app, bundle: bundle, snapshot: target)
+                    if step.label != nil { labelFound = true }
+                }
                 catch {
                     // A first step that sent nothing fails like the single action, keeping the snapshot valid.
                     if completed == 0 && !inputDispatched {
@@ -1634,9 +1691,7 @@ final class Driver {
                     return stopped("Step \(index + 1) failed: " + ((error as? ComputerError)?.message ?? "its outcome is unknown."))
                 }
                 completed += 1
-                if completed < steps.count, uiStructure(pid: pid) != before {
-                    return stopped("Step \(index + 1) opened or closed a window, sheet, menu or popover.")
-                }
+                if uiStructure(pid: pid) != before { screenChanged = true; labelFound = false }
             }
             return ["kind": "action", "action": "batch", "bundleId": bundle, "dispatched": true, "verified": false, "sequence": ["completedSteps": completed, "totalSteps": steps.count]]
         case "perform_action":

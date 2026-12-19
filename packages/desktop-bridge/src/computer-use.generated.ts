@@ -97,9 +97,29 @@ function batchStepTextLength(step: { action: string; text?: string; value?: stri
   return 0;
 }
 
+/** In place of elementId, a batch step can name an element that only appears once an earlier step runs. */
+const StepLabel = {
+  label: z
+    .string()
+    .min(1)
+    .max(512)
+    .describe(
+      "Instead of elementId: the label of the element as observations show it, such as a menu item an earlier step opens or a button in a sheet it opens. Found when the step runs; exactly one enabled element must have it.",
+    ),
+  role: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "With label: the element's role, such as AXButton, when the label alone matches more than one element.",
+    ),
+};
+
 /** A batch step is the matching single action without its app, snapshot and observation fields, which the batch carries. */
 const BatchStep = z.union([
   z.strictObject({ action: z.literal("click"), elementId: ElementId, ...ClickOptions }),
+  z.strictObject({ action: z.literal("click"), ...StepLabel, ...ClickOptions }),
   z.strictObject({
     action: z.literal("click"),
     windowId: TargetWindowId,
@@ -108,7 +128,9 @@ const BatchStep = z.union([
     ...ClickOptions,
   }),
   z.strictObject({ action: z.literal("type_text"), elementId: ElementId, text: TypedText }),
+  z.strictObject({ action: z.literal("type_text"), ...StepLabel, text: TypedText }),
   z.strictObject({ action: z.literal("set_value"), elementId: ElementId, value: ReplacementValue }),
+  z.strictObject({ action: z.literal("set_value"), ...StepLabel, value: ReplacementValue }),
   z.strictObject({
     action: z.literal("press_key"),
     windowId: TargetWindowId,
@@ -130,6 +152,11 @@ const BatchStep = z.union([
   z.strictObject({
     action: z.literal("perform_action"),
     elementId: ElementId,
+    accessibilityAction: AccessibilityAction,
+  }),
+  z.strictObject({
+    action: z.literal("perform_action"),
+    ...StepLabel,
     accessibilityAction: AccessibilityAction,
   }),
 ]);
@@ -225,7 +252,7 @@ export const ComputerUseSchema = z.union([
         "Combined batch text exceeds 32000 UTF-16 code units",
       )
       .describe(
-        "2–8 actions on this app planned from the same snapshot, run in order with that snapshot's references. The batch stops at the first step that fails and after any step that opens or closes a window, sheet, menu or popover; later steps do not run. Read sequence.completedSteps before continuing, and never automatically retry a partial batch.",
+        "2–8 actions on this app, run in order. Steps with an elementId or coordinates use this snapshot's references; a step can instead name its element by label. The batch stops at the first step that fails. Once a step opens or closes a window, sheet, menu or popover, only label steps continue, and key presses after a label step has found its element; a step using this snapshot's references stops it. Read sequence.completedSteps before continuing, and never automatically retry a partial batch.",
       ),
   }),
 ]);
