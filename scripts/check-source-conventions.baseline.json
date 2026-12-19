@@ -492,8 +492,6 @@
     "apps/sim/app/api/knowledge/connectors/member-sync/route.ts": 2,
     "apps/sim/app/api/knowledge/connectors/sync/route.ts": 2,
     "apps/sim/app/api/knowledge/utils.ts": 2,
-    "apps/sim/app/api/logs/export/route.ts": 2,
-    "apps/sim/app/api/logs/stats/route.ts": 1,
     "apps/sim/app/api/mcp/discover/route.ts": 2,
     "apps/sim/app/api/mcp/oauth/callback/route.ts": 2,
     "apps/sim/app/api/mcp/oauth/start/route.ts": 2,

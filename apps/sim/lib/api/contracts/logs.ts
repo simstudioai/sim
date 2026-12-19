@@ -473,6 +473,14 @@ export const getDashboardStatsContract = defineRouteContract({
   },
 })
 
+/** The workspace's runs as a streamed CSV download, under the logs list's filters. */
+export const exportLogsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/logs/export',
+  query: logFilterQuerySchema,
+  response: { mode: 'binary' },
+})
+
 export const getExecutionSnapshotContract = defineRouteContract({
   method: 'GET',
   path: '/api/logs/execution/[executionId]',

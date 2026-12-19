@@ -121,7 +121,7 @@ export interface LogCostQuerySurface {
 }
 
 /** Whether the query orders or selects rows by run spend. */
-export function logQuerySelectsCost(query: LogCostQuerySurface): boolean {
+function logQuerySelectsCost(query: LogCostQuerySurface): boolean {
   if (query.sortBy === 'cost') return true
   if (query.costOperator && query.costValue != null) return true
   return query.minCost != null || query.maxCost != null

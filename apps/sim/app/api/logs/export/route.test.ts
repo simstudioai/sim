@@ -2,12 +2,17 @@ import { workflowExecutionLogs } from '@sim/db/schema'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing/mocks/database.mock'
 import {
-  permissionGroupsResolveMock,
-  permissionGroupsResolveMockFns,
-} from '@sim/testing/mocks/permission-groups-resolve.mock'
-import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+} from '@sim/testing/mocks/permission-group-scope.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
+import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
+import {
+  createMockWorkspaceApplicationContext,
+  workspaceContextMock,
+  workspaceContextMockFns,
+} from '@sim/testing/mocks/workspace-context.mock'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 
 const { mockExpandFolderIdsWithDescendants, mockMapWithConcurrency } = vi.hoisted(() => ({
@@ -15,9 +20,10 @@ const { mockExpandFolderIdsWithDescendants, mockMapWithConcurrency } = vi.hoiste
   mockMapWithConcurrency: vi.fn(),
 }))
 
-vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
+vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 
-vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
+vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
+vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 
 vi.mock('@/lib/logs/folder-expansion', () => ({
   expandFolderIdsWithDescendants: mockExpandFolderIdsWithDescendants,
@@ -40,8 +46,8 @@ import { GET } from '@/app/api/logs/export/route'
 const { mockMaterializeExecutionDataForDisplay } = traceStoreMockFns
 
 const mockGetSession = authMockFns.mockGetSession
-const mockCheckWorkspaceAccess = permissionsMockFns.mockCheckWorkspaceAccess
-const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
+const mockResolvePermission = workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission
+const mockGetUserPermissionConfig = permissionGroupScopeMockFns.mockResolvePermissionGroupConfig
 const STARTED_AT = new Date('2026-08-23T12:00:00.000Z')
 
 function makeRequest() {
@@ -92,8 +98,11 @@ describe('GET /api/logs/export', () => {
       return fakeClockMs
     })
     resetDbChainMock()
-    mockGetSession.mockResolvedValue({ user: { id: 'user-1' } })
-    mockCheckWorkspaceAccess.mockResolvedValue({ hasAccess: true })
+    mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
+    mockResolvePermission.mockResolvedValue('read')
+    workspaceContextMockFns.mockLoadWorkspaceApplicationContext.mockResolvedValue(
+      createMockWorkspaceApplicationContext({ workspaceOrganizationId: 'org-1' })
+    )
     mockGetUserPermissionConfig.mockResolvedValue(null)
     mockExpandFolderIdsWithDescendants.mockImplementation(
       async (_workspaceId: string, folderIds: string | undefined) => folderIds
@@ -114,15 +123,13 @@ describe('GET /api/logs/export', () => {
     clock?.mockRestore()
   })
 
-  it('returns only the CSV header when workspace access is denied', async () => {
-    mockCheckWorkspaceAccess.mockResolvedValueOnce({ hasAccess: false })
+  it('refuses a caller with no access to the workspace instead of streaming an empty CSV', async () => {
+    mockResolvePermission.mockResolvedValue(null)
 
     const response = await GET(makeRequest())
 
-    expect(response.status).toBe(200)
-    expect(await response.text()).toBe(
-      'startedAt,level,workflow,trigger,durationMs,costTotal,workflowId,executionId,message,traceSpans\n'
-    )
+    expect(response.status).toBe(403)
+    expect(response.headers.get('content-type')).not.toContain('text/csv')
     expect(dbChainMockFns.where).not.toHaveBeenCalled()
     expect(mockMaterializeExecutionDataForDisplay).not.toHaveBeenCalled()
   })
@@ -329,19 +336,17 @@ describe('GET /api/logs/export', () => {
   })
 
   /**
-   * The decision, pinned: `logs.export` has no admin exemption. The refusal is
-   * reached without reading a role at all — no organization membership, no
-   * workspace permission row — so an exemption cannot be added without this
-   * failing.
+   * The decision, pinned: `logs.export` has no admin exemption, so a workspace
+   * admin in a group that withholds the export is refused like anyone else.
    */
-  it("refuses the download without consulting the caller's role", async () => {
+  it('refuses the download to a workspace admin whose group withholds it', async () => {
+    mockResolvePermission.mockResolvedValue('admin')
     mockGetUserPermissionConfig.mockResolvedValue({ disableLogExport: true })
     queueTableRows(workflowExecutionLogs, [logRow(0)])
 
     const response = await GET(makeRequest())
 
     expect(response.status).toBe(403)
-    expect(dbChainMockFns.select).not.toHaveBeenCalled()
     expect(dbChainMockFns.where).not.toHaveBeenCalled()
   })
 
