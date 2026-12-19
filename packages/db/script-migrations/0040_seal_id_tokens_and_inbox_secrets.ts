@@ -1,6 +1,6 @@
 import { deferDuringReaderRollout, MIGRATE_TIME_BUDGET_MS } from '@sim/db/script-migrations/sealing'
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
-import { accountTokenSealingDisabledReason, readEncryptionKey } from '@sim/db/sealed-text'
+import { readEncryptionKeyOrNull, UNUSABLE_KEY_REASON } from '@sim/db/sealed-text'
 import {
   backfillSealedTextColumn,
   backfillShopifyTenantDomains,
@@ -14,8 +14,7 @@ const logger = createLogger('SealIdTokensAndInboxSecrets', { enabled: true, logL
 
 /**
  * During `migrate`: records each Shopify install's `tenant_domain`, then seals `account.id_token`
- * and `mothership_inbox_webhook.secret`. Both columns follow `ENCRYPT_ACCOUNT_TOKENS`, so this
- * defers, unrecorded, while that opts out or no usable key is set; it also defers within the
+ * and `mothership_inbox_webhook.secret`. Defers, unrecorded, while no usable key is set, within the
  * reader rollout grace, past its time budget, and when a batch times out on a lock, resuming on
  * the next run.
  */
@@ -33,16 +32,12 @@ export const sealIdTokensAndInboxSecretsMigration: ScriptMigration = {
     }
     if (shopifyDomains > 0) logger.info('Shopify tenant domains recorded', { shopifyDomains })
 
-    const disabledReason = accountTokenSealingDisabledReason()
-    if (disabledReason) {
-      throw new ScriptMigrationDeferred(`sealed text writes are unsealed: ${disabledReason}`)
-    }
+    const key = readEncryptionKeyOrNull()
+    if (!key) throw new ScriptMigrationDeferred(UNUSABLE_KEY_REASON)
     await deferDuringReaderRollout(sql)
-    const key = readEncryptionKey()
     const deadline = Date.now() + MIGRATE_TIME_BUDGET_MS
     for (const target of [ID_TOKEN_COLUMN, INBOX_SECRET_COLUMN]) {
       const result = await backfillSealedTextColumn(sql, target, {
-        mode: 'seal',
         key,
         deadline,
         stopOnTimeout: true,
