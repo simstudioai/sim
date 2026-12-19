@@ -6,7 +6,7 @@ import type { ShellWindowApi } from '@/shared/shell'
 const api: ShellWindowApi = {
   resizeContent: (height) => ipcRenderer.send('shell:resize', height),
   getDialogConfiguration: () => ipcRenderer.invoke('shell:configuration'),
-  respond: (response) => ipcRenderer.send('shell:respond', response),
+  respond: (response, checked) => ipcRenderer.send('shell:respond', response, checked),
   server: {
     getConfiguration: () => ipcRenderer.invoke('server:get-configuration'),
     setOrigin: (origin) => ipcRenderer.invoke('server:set-origin', origin),

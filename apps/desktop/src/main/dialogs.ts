@@ -65,6 +65,7 @@ export function showShellDialog(
           },
         }
       : {}),
+    ...(options.checkboxLabel ? { checkboxLabel: options.checkboxLabel } : {}),
   }
   const cancelled = { response: cancelId, checkboxChecked: false }
   if (options.signal?.aborted) return Promise.resolve(cancelled)
@@ -103,13 +104,13 @@ export function showShellDialog(
     attachShellTheme(win)
     passClicksAroundCard(win, pageUrl)
     let settled = false
-    const finish = (response: number) => {
+    const finish = (response: number, checkboxChecked = false) => {
       if (settled) return
       settled = true
       options.signal?.removeEventListener('abort', abort)
       clearTimeout(loadTimeout)
       if (!win.isDestroyed()) win.destroy()
-      resolve({ response, checkboxChecked: false })
+      resolve({ response, checkboxChecked })
     }
     /** Whether the button leaves the dialog open, having done what it does. */
     const press = (response: number): boolean => {
@@ -154,10 +155,10 @@ export function showShellDialog(
       if (!isShellWindowSender(win, pageUrl, event)) throw new Error('Untrusted dialog sender')
       return configuration
     })
-    win.webContents.ipc.on('shell:respond', (event, response: unknown) => {
+    win.webContents.ipc.on('shell:respond', (event, response: unknown, checked: unknown) => {
       if (!isShellWindowSender(win, pageUrl, event)) return
       if (typeof response !== 'number' || !Number.isInteger(response) || !buttons[response]) return
-      if (!press(response)) finish(response)
+      if (!press(response)) finish(response, checked === true)
     })
     attachShellWindowSizing(win, pageUrl, WINDOW_WIDTH, () => {
       if (settled) return

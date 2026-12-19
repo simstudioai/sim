@@ -30,7 +30,7 @@ function makeDeps(platform: NodeJS.Platform = 'darwin', origin = 'https://sim.ai
     signOut: vi.fn(),
     checkForUpdates: vi.fn(),
     openDiagnostics: vi.fn(),
-    microphoneMenu: vi.fn(() => null),
+    meetingsMenu: vi.fn(() => null),
     platform,
   }
 }
@@ -52,13 +52,13 @@ function accelerators(template: MenuItemConstructorOptions[]): Set<string> {
 }
 
 describe('buildMenuTemplate', () => {
-  it('puts the meetings Microphone submenu in the app menu, only where meetings give one', () => {
+  it('puts the Meetings submenu in the app menu, only where meetings give one', () => {
     const deps = makeDeps()
     const appMenuLabels = () =>
       (buildMenuTemplate(deps)[0].submenu as MenuItemConstructorOptions[]).map(({ label }) => label)
-    expect(appMenuLabels()).not.toContain('Microphone')
-    deps.microphoneMenu = () => ({ label: 'Microphone', submenu: [] })
-    expect(appMenuLabels()).toContain('Microphone')
+    expect(appMenuLabels()).not.toContain('Meetings')
+    deps.meetingsMenu = () => ({ label: 'Meetings', submenu: [] })
+    expect(appMenuLabels()).toContain('Meetings')
   })
 
   it.each(['darwin', 'win32'] as const)('never exposes developer tools on %s', (platform) => {

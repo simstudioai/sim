@@ -5,7 +5,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Electron's global shortcuts, where another app may already hold some. */
 const keys = vi.hoisted(() => ({ bound: new Map<string, () => void>(), taken: new Set<string>() }))
-const notifications = vi.hoisted(() => [] as { title: string; click: () => void }[])
+const notifications = vi.hoisted(
+  () =>
+    [] as {
+      title: string
+      buttons: string[]
+      click: () => void
+      press: (button: string) => void
+    }[]
+)
 
 vi.mock('electron', async () => ({
   ...(await import('@/test/electron-mock')),
@@ -21,12 +29,20 @@ vi.mock('electron', async () => ({
   Notification: class {
     static isSupported = () => true
     private clicked = () => {}
-    constructor(private readonly options: { title: string }) {}
-    on(event: string, run: () => void) {
-      if (event === 'click') this.clicked = run
+    private acted = (_details: { actionIndex: number }) => {}
+    constructor(private readonly options: { title: string; actions: { text: string }[] }) {}
+    on(event: string, run: (details: { actionIndex: number }) => void) {
+      if (event === 'click') this.clicked = () => run({ actionIndex: 0 })
+      if (event === 'action') this.acted = run
     }
     show() {
-      notifications.push({ title: this.options.title, click: () => this.clicked() })
+      const buttons = this.options.actions.map(({ text }) => text)
+      notifications.push({
+        title: this.options.title,
+        buttons,
+        click: () => this.clicked(),
+        press: (button) => this.acted({ actionIndex: buttons.indexOf(button) }),
+      })
     }
     close() {}
   },
@@ -231,7 +247,7 @@ describe('for someone who may not record', () => {
       expect(meetings.shortcuts()).toBeNull()
       expect(keys.bound.size).toBe(0)
       expect(microphone.onChange).toBeNull()
-      expect(meetings.microphoneMenu()).toBeNull()
+      expect(meetings.meetingsMenu()).toBeNull()
     }
     meetings.bindShortcuts()
     nothing()
@@ -251,11 +267,18 @@ describe('for someone who may not record', () => {
   })
 })
 
+/** An item of the app menu's Meetings submenu, by its label. */
+function meetingsItem(label: string): MenuItemConstructorOptions | undefined {
+  const submenu = meetings.meetingsMenu()?.submenu as MenuItemConstructorOptions[] | undefined
+  return submenu?.find((item) => item.label === label)
+}
+
 describe('choosing a microphone', () => {
   const USB = { deviceId: 'usb', label: 'USB Mic' }
   const BUILT_IN = { deviceId: 'built-in', label: 'MacBook Pro Microphone' }
+  const submenu = () => meetingsItem('Microphone')?.submenu as MenuItemConstructorOptions[]
   const items = () =>
-    (meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[])
+    submenu()
       .filter(({ type, enabled }) => type !== 'separator' && enabled !== false)
       .map(({ label, checked }) => `${checked ? '✓ ' : ''}${label}`)
 
@@ -269,10 +292,9 @@ describe('choosing a microphone', () => {
     expect(menuChanges).toBe(2)
     expect(items()).toEqual(['✓ System Default', 'MacBook Pro Microphone', 'USB Mic'])
 
-    const submenu = meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[]
-    submenu[2].click?.({} as never, undefined, {} as never)
+    submenu()[2].click?.({} as never, undefined, {} as never)
     expect(menuChanges).toBe(3)
-    submenu[2].click?.({} as never, undefined, {} as never)
+    submenu()[2].click?.({} as never, undefined, {} as never)
     expect(fake.calls).toEqual(['use usb', 'use usb'])
     expect(menuChanges).toBe(3)
     expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
@@ -302,8 +324,7 @@ describe('choosing a microphone', () => {
     expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
 
     const changes = menuChanges
-    const submenu = meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[]
-    submenu[0].click?.({} as never, undefined, {} as never)
+    submenu()[0].click?.({} as never, undefined, {} as never)
     expect(menuChanges).toBe(changes + 1)
     expect(items()).toEqual(['✓ System Default', 'MacBook Pro Microphone'])
   })
@@ -378,7 +399,7 @@ describe('recording', () => {
     const inTheWay = { id: 'm', title: 'Standup', startedAt: RECORDING.startedAt }
     fake.answers = [{ ok: false, reason: 'recording_elsewhere', activeMeeting: inTheWay }]
     await press()
-    expect(dialogs.shown).toEqual(["You're recording on another Mac."])
+    expect(dialogs.shown).toEqual(["You're recording on another Mac"])
     expect(fake.calls).toEqual(['record in org-1'])
 
     fake.answers = [{ ok: false, reason: 'recording_elsewhere', activeMeeting: inTheWay }]
@@ -528,6 +549,47 @@ describe('calls', () => {
     meetings.openWindow()
     show({ prompt: 'still_recording' })
     expect(titles()).toEqual(['Still recording?'])
+  })
+
+  describe('the offer to record', () => {
+    const FACETIME = { pid: 11, bundleId: 'com.apple.FaceTime', input: true, output: true }
+    /** A call in this app that goes on long enough to be offered, then ends. */
+    const call = (app: typeof ZOOM) => {
+      microphone.onChange?.([app])
+      vi.advanceTimersByTime(5_000)
+      microphone.onChange?.([])
+      vi.advanceTimersByTime(61_000)
+    }
+    const askToRecord = (checked: boolean) =>
+      meetingsItem('Ask to Record Calls')?.click?.({ checked } as never, undefined, {} as never)
+
+    it('is not made again for an app the person said not to ask about', () => {
+      allow(true)
+      call(ZOOM)
+      expect(notifications.map(({ buttons }) => buttons)).toEqual([
+        ['Record', "Don't ask for Zoom"],
+      ])
+      notifications[0].press("Don't ask for Zoom")
+      call(ZOOM)
+      expect(notifications).toHaveLength(1)
+      call(FACETIME)
+      expect(notifications[1]?.buttons).toEqual(['Record', "Don't ask for FaceTime"])
+    })
+
+    it('is never made while turned off, and is made for every app once turned on again', () => {
+      allow(true)
+      call(ZOOM)
+      notifications[0].press("Don't ask for Zoom")
+      askToRecord(false)
+      expect(meetingsItem('Ask to Record Calls')?.checked).toBe(false)
+      call(FACETIME)
+      expect(notifications).toHaveLength(1)
+
+      askToRecord(true)
+      expect(meetingsItem('Ask to Record Calls')?.checked).toBe(true)
+      call(ZOOM)
+      expect(notifications).toHaveLength(2)
+    })
   })
 
   it('stops the recording when the call is over', () => {

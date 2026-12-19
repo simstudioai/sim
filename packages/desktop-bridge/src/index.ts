@@ -1478,6 +1478,14 @@ export type DesktopMeetingTranscriptEvent = { meetingId: string } & (
   | { type: 'speaker'; seq: number; speakerLabel: string }
 )
 
+/** The microphones a meeting can hear the person through, as the app menu lists them. */
+export interface DesktopMeetingMicrophones {
+  /** What the recorder last found, and the chosen one though it is unplugged. */
+  microphones: { deviceId: string; label: string }[]
+  /** The chosen one's `deviceId`; null is this Mac's default. */
+  chosen: string | null
+}
+
 /** What an organization says about recording its meetings. */
 export interface DesktopMeetingPolicy {
   /** False when this person may not record. */
@@ -1515,6 +1523,13 @@ interface SimDesktopMeetingsApi {
   openWindow(): Promise<void>
   /** Opens the macOS settings where Sim is allowed to hear the call. */
   openCallAudioSettings(): Promise<boolean>
+  /** Opens the macOS settings where Sim is allowed to use the microphone. Absent on older apps. */
+  openMicrophoneSettings?(): Promise<boolean>
+  /** Absent on apps that offer the choice only in their menu. */
+  getMicrophones?(): Promise<DesktopMeetingMicrophones>
+  /** Hears the person through this microphone from now on; null is this Mac's default. */
+  chooseMicrophone?(deviceId: string | null): Promise<void>
+  onMicrophones?(callback: (microphones: DesktopMeetingMicrophones) => void): () => void
   onRecording(callback: (recording: DesktopMeetingRecording | null) => void): () => void
   onTranscript(callback: (event: DesktopMeetingTranscriptEvent) => void): () => void
 }

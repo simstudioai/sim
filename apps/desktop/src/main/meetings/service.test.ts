@@ -54,6 +54,9 @@ let reminders: number
 let organizations: { id: string; name: string }[]
 let named: string | null
 let answerConsent: (signal: AbortSignal) => Promise<boolean>
+/** Whether the person ticks "Don't remind me again", and where they have, as the Mac keeps it. */
+let ticksRemember: boolean
+let remembered: Set<string>
 let service: MeetingService
 
 async function simFetch(url: string, init?: RequestInit): Promise<Response> {
@@ -100,10 +103,14 @@ function launch(): void {
     accountDataAvailable: () => true,
     readOrganizationId: async () => ORG.organizationId,
     readOrganizations: async () => organizations,
-    askConsent: (signal, organization) => {
+    askConsent: async (signal, organization) => {
       reminders += 1
       named = organization
-      return answerConsent(signal)
+      return { continued: await answerConsent(signal), remember: ticksRemember }
+    },
+    consentRemembered: (user, organizationId) => remembered.has(`${user}:${organizationId}`),
+    rememberConsent: (user, organizationId) => {
+      remembered.add(`${user}:${organizationId}`)
     },
     onAccess: (next) => {
       access = next
@@ -155,6 +162,8 @@ beforeEach(async () => {
   organizations = []
   named = null
   answerConsent = async () => true
+  ticksRemember = false
+  remembered = new Set()
   page.halt = async () => {}
   launch()
 })
@@ -420,6 +429,34 @@ describe('the consent reminder', () => {
     await service.signOut()
     expect(await pending).toEqual({ ok: false, reason: 'cancelled' })
     expect(started).toEqual([])
+  })
+
+  it('is not shown again to whoever asked, in that organization only', async () => {
+    ticksRemember = true
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    await service.stop()
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(reminders).toBe(1)
+    await service.stop()
+
+    ticksRemember = false
+    expect(await service.record({ organizationId: 'org-2' })).toEqual({ ok: true })
+    expect(reminders).toBe(2)
+    await service.stop()
+
+    userId = 'bob'
+    await service.refreshAccount()
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(reminders).toBe(3)
+  })
+
+  it('is not remembered by someone who cancelled', async () => {
+    ticksRemember = true
+    answerConsent = async () => false
+    expect(await service.record(ORG)).toEqual({ ok: false, reason: 'cancelled' })
+    answerConsent = async () => true
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(reminders).toBe(2)
   })
 
   it('comes again after a stop, but not after a pause', async () => {

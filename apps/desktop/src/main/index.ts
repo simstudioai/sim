@@ -1443,7 +1443,7 @@ function main(): void {
       checkForUpdates: () =>
         checkForUpdatesInteractive({ getWindow: getMainWindow, events, handle: updater }),
       openDiagnostics: () => shell.showItemInFolder(events.filePath),
-      microphoneMenu: () => meetings?.microphoneMenu() ?? null,
+      meetingsMenu: () => meetings?.meetingsMenu() ?? null,
     })
     installDocumentationHelpSearch()
     setTrayEnabled(config.get('trayEnabled') ?? true)

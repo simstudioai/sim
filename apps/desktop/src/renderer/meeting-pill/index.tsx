@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { isLivePhase } from '@sim/desktop-bridge'
 import { Chip, cn } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
+import { formatElapsed } from '@sim/utils/formatting'
 import { createRoot } from 'react-dom/client'
 import { cardDrawsShadow, cardRoom, initializeShellPage, mountCard } from '@/renderer/shell'
 import type { PillApi, PillView } from '@/shared/meeting-pill'
@@ -8,16 +10,6 @@ import '@/renderer/shell.css'
 
 const pill = (window as Window & { simPill?: PillApi }).simPill
 const SECOND_MS = 1_000
-
-function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / SECOND_MS))
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  return hours > 0
-    ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}`
-    : `${minutes}:${pad(seconds % 60)}`
-}
 
 interface ElapsedProps {
   /** The time so far, when this was first drawn. */
@@ -40,7 +32,7 @@ function Elapsed({ fromMs }: ElapsedProps) {
 
 const LABELS: Record<Exclude<PillView['phase'], 'recording'>, string> = {
   paused: 'Paused',
-  saving: 'Saving',
+  saving: 'Saving transcript',
   stopped: 'Stopped',
 }
 
@@ -74,7 +66,6 @@ function Pill({ api, initialView }: PillProps) {
 
   if (!view) return null
   const { phase, canResume, message, hasAnswer } = view
-  const isLive = phase === 'recording' || phase === 'paused'
   return (
     <div
       ref={root}
@@ -103,15 +94,15 @@ function Pill({ api, initialView }: PillProps) {
           <Chip onClick={() => api.send('resume')}>Resume</Chip>
         )}
         <Chip
-          aria-label={hasAnswer ? 'Open, new answer' : 'Open'}
+          aria-label={hasAnswer ? 'Open meeting, new answer' : 'Open meeting'}
           rightAdornment={
             hasAnswer ? <span className='size-2 rounded-full bg-[var(--brand-blue)]' /> : undefined
           }
           onClick={() => api.send('open')}
         >
-          Open
+          Open meeting
         </Chip>
-        {isLive && (
+        {isLivePhase(phase) && (
           <Chip variant='primary' onClick={() => api.send('stop')}>
             Stop
           </Chip>
@@ -129,13 +120,14 @@ function Pill({ api, initialView }: PillProps) {
           className='flex items-center justify-between gap-2 px-2 pt-1 text-[var(--text-secondary)]'
         >
           <span className='max-w-[320px]'>{message.text}</span>
-          {message.action && (
-            <Chip
-              className='shrink-0'
-              onClick={() => message.action && api.send(message.action.command)}
-            >
-              {message.action.label}
-            </Chip>
+          {message.actions.length > 0 && (
+            <div className='flex shrink-0 gap-1'>
+              {message.actions.map(({ command, label }) => (
+                <Chip key={command} onClick={() => api.send(command)}>
+                  {label}
+                </Chip>
+              ))}
+            </div>
           )}
         </div>
       )}
