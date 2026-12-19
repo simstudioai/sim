@@ -971,6 +971,47 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
       required: ['completed', 'completedCount', 'results'],
     },
   },
+  browser_fill_saved_login: {
+    parameters: {
+      type: 'object',
+      properties: {
+        elementId: {
+          type: 'number',
+          description:
+            "The username, email, or password field of the sign-in form (from the current tab's most recent browser_snapshot).",
+        },
+        username: {
+          type: 'string',
+          description:
+            'Optional saved account to use, when the user named one. Omit to use the account the user allowed for this site.',
+        },
+      },
+      required: ['elementId'],
+    },
+    resultSchema: {
+      type: 'object',
+      properties: {
+        note: {
+          type: 'string',
+          description: 'What happened and what to do next.',
+        },
+        notices: {
+          type: 'array',
+          description:
+            'JavaScript alert/confirm dialogs handled since the previous successful browser result, and whether each was accepted or dismissed.',
+          items: {
+            type: 'string',
+          },
+        },
+        status: {
+          type: 'string',
+          description: 'filled, no_saved_login, not_allowed, or stale.',
+          enum: ['filled', 'no_saved_login', 'not_allowed', 'stale'],
+        },
+      },
+      required: ['status', 'note'],
+    },
+  },
   browser_find: {
     parameters: {
       type: 'object',

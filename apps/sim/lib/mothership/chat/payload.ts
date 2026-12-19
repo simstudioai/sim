@@ -103,6 +103,8 @@ interface BuildPayloadParams {
   /** The desktop shell's operating system, so commands and paths are written for it. */
   desktopPlatform?: DesktopPlatform
   computerUseAppCommands?: boolean
+  /** The desktop shell runs `browser_fill_saved_login`. */
+  browserSavedLogins?: boolean
   terminals?: Array<{
     id: string
     cwd?: string
@@ -567,6 +569,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
             computerUse,
             ...(params.desktopPlatform ? { platform: params.desktopPlatform } : {}),
             computerUseAppCommands: computerUse && params.computerUseAppCommands === true,
+            ...(params.browser && params.browserSavedLogins ? { browserSavedLogins: true } : {}),
             terminals: params.terminalCapable ? (params.terminals ?? []).slice(0, 20) : [],
             browserSessions: params.browser ? (params.browserSessions ?? []).slice(0, 20) : [],
           },

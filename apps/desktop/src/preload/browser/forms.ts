@@ -6,7 +6,7 @@ export interface LoginTarget {
   password: HTMLInputElement | null
 }
 
-function autocompleteTokens(field: HTMLInputElement): string[] {
+export function autocompleteTokens(field: HTMLInputElement): string[] {
   return (field.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/)
 }
 
@@ -116,17 +116,58 @@ function usernameFor(
   return preceding.at(-1) ?? candidates[0] ?? null
 }
 
+const SIGN_IN_TEXT = /\b(sign\s*in|log\s*in|continue|next)\b/i
+const SIGN_IN_SCOPE_DEPTH = 3
+
+/** Names, labels, and placeholders that mark a plain text field as an account identifier. */
+const IDENTIFIER_HINT = /(?:user.?name|e.?mail|login|identifier|user.?id)/i
+
+function describesIdentifier(field: HTMLInputElement): boolean {
+  const labels = Array.from(field.labels ?? [], (label) => label.textContent ?? '')
+  return IDENTIFIER_HINT.test(
+    [
+      field.name,
+      field.id,
+      field.placeholder,
+      field.getAttribute('aria-label') ?? '',
+      ...labels,
+    ].join(' ')
+  )
+}
+
+/**
+ * The first step of a two-step sign-in. An explicit `username` hint counts on
+ * its own; an email field, or a plain text field named like an account
+ * identifier, counts when the surrounding form reads like a sign-in.
+ */
 function isIdentifierStep(field: HTMLInputElement): boolean {
   if (!isUsernameCandidate(field)) return false
   const tokens = autocompleteTokens(field)
   if (tokens.includes('username')) return true
-  if (field.type !== 'email' && !tokens.includes('email')) return false
-  const scope = field.form ?? field.parentElement
-  const text = scope?.textContent ?? ''
-  return (
-    /\b(sign\s*in|log\s*in|continue|next)\b/i.test(text) &&
-    !/\b(subscribe|newsletter)\b/i.test(text)
+  if (
+    field.type !== 'email' &&
+    !tokens.includes('email') &&
+    !(field.type === 'text' && describesIdentifier(field))
   )
+    return false
+  // A form is its own scope; a formless step is the nearest few ancestors, far
+  // enough to reach a Next button beside the field's wrapper.
+  let scope: Element | null = field.form ?? field.parentElement
+  let text = scope ? spacedText(scope) : ''
+  for (let depth = 1; !field.form && scope && depth < SIGN_IN_SCOPE_DEPTH; depth++) {
+    if (SIGN_IN_TEXT.test(text)) break
+    scope = scope.parentElement
+    text = scope ? spacedText(scope) : ''
+  }
+  return SIGN_IN_TEXT.test(text) && !/\b(subscribe|newsletter)\b/i.test(text)
+}
+
+/** An element's text with its text nodes kept apart, so `Email` and a `Next` button stay words. */
+function spacedText(scope: Element): string {
+  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
+  const parts: string[] = []
+  while (walker.nextNode()) parts.push(walker.currentNode.nodeValue ?? '')
+  return parts.join(' ')
 }
 
 /** Selects the focused login first and keeps account creation and OTP inputs out of saved fills. */
@@ -151,6 +192,60 @@ export function findLoginTarget(fields: HTMLInputElement[]): LoginTarget | null 
   const identifiers = fillable.filter(isIdentifierStep)
   const username = identifiers.find((field) => field === focused) ?? identifiers[0]
   return username ? { username, password: null } : null
+}
+
+/** A login the user is typing into: the fields to read once it is submitted. */
+export interface LoginCaptureFields {
+  username: HTMLInputElement | null
+  passwords: HTMLInputElement[]
+}
+
+/** A field holding a password, including a text field the page declares as one. */
+export function isPasswordInput(field: HTMLInputElement): boolean {
+  const tokens = autocompleteTokens(field)
+  if (tokens.includes('one-time-code')) return false
+  return (
+    field.type === 'password' ||
+    (field.type === 'text' &&
+      (tokens.includes('current-password') || tokens.includes('new-password')))
+  )
+}
+
+/**
+ * The fields behind a password the user typed into, kept as element references
+ * so they can still be read after the page removes the form. Covers sign-up and
+ * change-password forms too, whose passwords {@link findLoginTarget} never fills.
+ */
+export function loginCaptureFieldsFor(
+  password: HTMLInputElement,
+  fields: HTMLInputElement[]
+): LoginCaptureFields | null {
+  if (!isPasswordInput(password)) return null
+  const fillable = fields.filter(isFillable)
+  // Without a form there is no telling which nearby passwords belong together, so only this one.
+  const passwords = password.form
+    ? fillable.filter((field) => isPasswordInput(field) && sameForm(field, password))
+    : [password]
+  return {
+    username: fillable.includes(password) ? usernameFor(password, fillable) : null,
+    passwords: passwords.includes(password) ? passwords : [password],
+  }
+}
+
+/**
+ * The login a submitted form holds, or null when it holds no clear password.
+ * With several password fields, the new password is the value typed twice
+ * (new and confirm); a form whose values disagree otherwise is ambiguous.
+ */
+export function readLoginCapture(
+  fields: LoginCaptureFields
+): { username: string; password: string } | null {
+  const values = fields.passwords.map((field) => field.value).filter(Boolean)
+  const distinct = new Set(values)
+  const repeated = new Set(values.filter((value, index) => values.indexOf(value) !== index))
+  const password =
+    distinct.size === 1 ? values[0] : repeated.size === 1 ? [...repeated][0] : undefined
+  return password ? { username: fields.username?.value.trim() ?? '', password } : null
 }
 
 /** Includes field purpose so changing an existing input invalidates its old authorization. */

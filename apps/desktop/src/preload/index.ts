@@ -17,6 +17,7 @@ import type {
 } from '@sim/browser-protocol'
 import type {
   BrowserAddToChatPayload,
+  BrowserAgentSignIn,
   BrowserBringBackResult,
   BrowserChromeImportResult,
   BrowserContinueSignInResult,
@@ -289,6 +290,7 @@ const api: SimDesktopApi = {
   browserAgent: {
     supportsAtomicPanelOcclusion: true,
     optionalPanelActions: ['stop', 'set-audio-muted', 'ask-about-page'] as const,
+    savedLoginFill: true,
     executeTool: (
       toolCallId: string,
       tool: BrowserToolName,
@@ -533,6 +535,13 @@ const api: SimDesktopApi = {
     fill: (id: string, scopeId: string): Promise<boolean> =>
       ipcRenderer.invoke('browser-credentials:fill-selected', id, scopeId),
     onFillAvailability: subscribeFillAvailability,
+    listNeverSaved: (): Promise<string[]> => ipcRenderer.invoke('browser-credentials:never-saved'),
+    allowSaving: (origin: string): Promise<string[]> =>
+      ipcRenderer.invoke('browser-credentials:allow-saving', origin),
+    listAgentSignIns: (): Promise<BrowserAgentSignIn[]> =>
+      ipcRenderer.invoke('browser-credentials:agent-sign-ins'),
+    revokeAgentSignIn: (origin: string, credentialId: string): Promise<BrowserAgentSignIn[]> =>
+      ipcRenderer.invoke('browser-credentials:revoke-agent-sign-in', origin, credentialId),
   },
   terminal: {
     restoreScope: (scopeId: string): Promise<ScopedTerminalTabsState> =>

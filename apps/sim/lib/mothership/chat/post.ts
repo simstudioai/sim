@@ -174,6 +174,7 @@ const ChatMessageSchema = z
         /** Optional: shells that predate it are all macOS. */
         platform: z.enum(DESKTOP_PLATFORMS).optional(),
         computerUseAppCommands: z.boolean().optional(),
+        browserSavedLogins: z.boolean().optional(),
         terminals: z
           .array(
             z.object({
@@ -301,6 +302,7 @@ type UnifiedChatBranch =
         computerUse?: boolean
         desktopPlatform?: DesktopPlatform
         computerUseAppCommands?: boolean
+        browserSavedLogins?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -345,6 +347,7 @@ type UnifiedChatBranch =
         computerUse?: boolean
         desktopPlatform?: DesktopPlatform
         computerUseAppCommands?: boolean
+        browserSavedLogins?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -645,6 +648,7 @@ async function resolveBranch(params: {
           computerUse: payloadParams.computerUse,
           desktopPlatform: payloadParams.desktopPlatform,
           computerUseAppCommands: payloadParams.computerUseAppCommands,
+          browserSavedLogins: payloadParams.browserSavedLogins,
           terminals: payloadParams.terminals,
           browserSessions: payloadParams.browserSessions,
         }),
@@ -711,6 +715,7 @@ async function resolveBranch(params: {
         computerUse: payloadParams.computerUse,
         desktopPlatform: payloadParams.desktopPlatform,
         computerUseAppCommands: payloadParams.computerUseAppCommands,
+        browserSavedLogins: payloadParams.browserSavedLogins,
         terminals: payloadParams.terminals,
         browserSessions: payloadParams.browserSessions,
       }),
@@ -1248,6 +1253,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 computerUse: body.desktopCapabilities?.computerUse === true,
                 desktopPlatform: body.desktopCapabilities?.platform,
                 computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
+                browserSavedLogins: body.desktopCapabilities?.browserSavedLogins === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
@@ -1278,6 +1284,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 computerUse: body.desktopCapabilities?.computerUse === true,
                 desktopPlatform: body.desktopCapabilities?.platform,
                 computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
+                browserSavedLogins: body.desktopCapabilities?.browserSavedLogins === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })

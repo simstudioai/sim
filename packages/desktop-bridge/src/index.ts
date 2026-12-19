@@ -281,6 +281,11 @@ export interface SimDesktopBrowserAgentApi {
    */
   readonly optionalPanelActions?: readonly BrowserPanelAction['action'][]
   /**
+   * Present on shells that run `browser_fill_saved_login`, so the server offers
+   * that tool only to them.
+   */
+  readonly savedLoginFill?: true
+  /**
    * Confirms that this renderer can present and answer legacy site-origin prompts.
    * Only installed shells with the retired per-task navigation gate expose this.
    */
@@ -667,6 +672,13 @@ export interface BrowserCredentialMetadata {
   icon?: string
 }
 
+/** A saved login the user let the agent sign in with on its own site. No password. */
+export interface BrowserAgentSignIn {
+  origin: string
+  credentialId: string
+  username: string
+}
+
 /**
  * Whether the active browser tab is showing a login form that Sim holds a
  * credential for — just enough to decide whether to offer the fill affordance.
@@ -690,7 +702,9 @@ export interface BrowserFillAvailability {
  * that state through {@link SimDesktopBrowserCredentialsApi.isAvailable};
  * there is no plaintext fallback. The agent has no path to any of it:
  * management calls require the Sim app origin, filling additionally requires
- * a real user gesture, and no browser tool maps to these channels.
+ * a real user gesture, and no browser tool maps to these channels. The agent's
+ * own `browser_fill_saved_login` runs entirely in the shell, behind a per-site
+ * grant the user gives in a trusted prompt, and never returns a secret.
  */
 interface SimDesktopBrowserCredentialsApi {
   /** False when OS-backed encryption is unavailable and passwords are disabled. */
@@ -746,6 +760,14 @@ interface SimDesktopBrowserCredentialsApi {
     callback: (state: BrowserFillAvailability) => void,
     scopeId: string
   ): () => void
+  /** Sites the user chose never to save a password for. Absent on older shells. */
+  listNeverSaved?(): Promise<string[]>
+  /** Offer to save passwords on a site again; resolves the remaining list. */
+  allowSaving?(origin: string): Promise<string[]>
+  /** Saved logins the agent may sign in with. Absent on older shells. */
+  listAgentSignIns?(): Promise<BrowserAgentSignIn[]>
+  /** Stop the agent signing in with one saved login; resolves the remaining list. */
+  revokeAgentSignIn?(origin: string, credentialId: string): Promise<BrowserAgentSignIn[]>
 }
 
 export interface LocalFilesystemMount {

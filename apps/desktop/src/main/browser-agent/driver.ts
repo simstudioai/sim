@@ -93,6 +93,7 @@ import {
   withFailedPostActionObservation,
   withPostActionObservation,
 } from '@/main/browser-agent/post-action-observation'
+import { describeSavedLoginResult, focusLoginField } from '@/main/browser-agent/saved-login'
 import * as session from '@/main/browser-agent/session'
 import { checkAgentUrl } from '@/main/browser-agent/url-guard'
 import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/browser-credentials'
@@ -801,6 +802,37 @@ export function initDriver(
         }
       })
     },
+    promptHost: (requestedScopeId) => {
+      const scopeId = session.getActiveBrowserScopeId()
+      const window = panelWindow()
+      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+        return null
+      // A chat's request is asked over that chat's own panel, never over another chat's page.
+      if (requestedScopeId && session.resolveBrowserScopeId(requestedScopeId) !== scopeId)
+        return null
+      const tab = session.withBrowserScope(scopeId, () => session.activeTab())
+      if (!tab?.view.getVisible()) return null
+      const panel = tab.view.getBounds()
+      const content = window.getContentBounds()
+      return {
+        window,
+        anchor: { x: content.x + panel.x, y: content.y + panel.y, width: panel.width, height: 0 },
+      }
+    },
+    // A key the agent pressed is not the user choosing a login, even though Chromium trusts it.
+    agentActing: (contents) => {
+      if (cdp.isDispatchingAgentInput(contents)) return true
+      const scopeId = session.browserScopeIdForContents(contents)
+      return Boolean(
+        scopeId && driverScopeStates.get(resolveDriverScopeId(scopeId))?.activeToolCallId
+      )
+    },
+    openPasswordSettings: () => {
+      const scopeId = session.getActiveBrowserScopeId()
+      const window = panelWindow()
+      if (!scopeId || !window || window.isDestroyed()) return
+      window.webContents.send('browser-agent:toolbar-command', 'passwords', scopeId)
+    },
     getActiveContents: (scopeId) => {
       const activeScopeId = session.getActiveBrowserScopeId()
       if (!activeScopeId) return null
@@ -822,7 +854,7 @@ export function initDriver(
   })
   session.initSession(
     {
-      onPanelGeometryChanged: () => fillCoordinator()?.dismissPicker(),
+      onPanelGeometryChanged: () => fillCoordinator()?.followPanel(),
       onSessionClosed: () => {
         driverCallbacks?.onSessionStatus(false, session.getBrowserScopeId())
       },
@@ -1142,7 +1174,9 @@ export function browserToolWatchdogMs(
     tool === 'browser_switch_tab' ||
     tool === 'browser_upload_file' ||
     tool === 'browser_save_download' ||
-    tool === 'browser_batch'
+    tool === 'browser_batch' ||
+    // May wait on the user to allow signing in to the site.
+    tool === 'browser_fill_saved_login'
   ) {
     return BROWSER_NAVIGATION_NATIVE_WATCHDOG_MS
   }
@@ -1474,12 +1508,12 @@ function sanitizeBrowserResult(
 }
 
 /**
- * Covers focusing, clicking, and typing: the agent has no legitimate reason to
- * reach a credential field. The user can enter credentials directly in the
- * visible embedded browser before the agent resumes from a fresh snapshot.
+ * Covers focusing, clicking, and typing: the agent never types a password. It
+ * can fill a login the user saved, which it never sees, or the user can enter
+ * credentials in the visible embedded browser before the agent resumes.
  */
 const PASSWORD_REFUSAL =
-  'Refusing to act on a password field. Ask the user to enter their credentials in the visible browser, then take a fresh browser_snapshot.'
+  'Refusing to act on a password field. To sign in with a login the user saved, call browser_fill_saved_login on it if that tool is available; otherwise ask the user to enter their credentials in the visible browser, then take a fresh browser_snapshot.'
 
 /** Maps sentinel `{ error: ... }` results from injected functions to ToolErrors. */
 const FILE_INPUT_REFUSAL =
@@ -1716,6 +1750,7 @@ const BROWSER_TOOL_USES_PAGE = {
   browser_hover: true,
   browser_drag: true,
   browser_zoom: false,
+  browser_fill_saved_login: true,
   browser_request_takeover: false,
 } as const satisfies Readonly<Record<BrowserToolName, boolean>>
 
@@ -5014,7 +5049,7 @@ async function executeToolInner(
       const notes: string[] = []
       if (pointTarget.secret === true) {
         notes.push(
-          'The point resolves to a password field. Focusing it is fine, but typing there is refused — ask the user to enter credentials in the visible browser, then take a fresh browser_snapshot.'
+          'The point resolves to a password field. Focusing it is fine, but typing there is refused. To sign in with a login the user saved, call browser_fill_saved_login on this field if that tool is available; otherwise ask the user to enter credentials in the visible browser, then take a fresh browser_snapshot.'
         )
       }
       if (pointTarget.crossOriginFrame === true) {
@@ -5292,6 +5327,40 @@ async function executeToolInner(
       contents.setZoomFactor(next)
       await sleep(100)
       return { action, zoomPercent: zoomPercentOf(contents.getZoomFactor()) }
+    }
+
+    case 'browser_fill_saved_login': {
+      const elementId = requireNum(params, 'elementId')
+      const target = pageTargetForElement(elementId)
+      const contents = session.requireAutomationTab().view.webContents
+      // The browser preload, which does the fill, runs only in the top document.
+      if (target !== contents) {
+        throw new ToolError(
+          'That field is inside an embedded frame, where saved logins cannot be filled. Ask the user to sign in in the visible browser, then take a fresh browser_snapshot.'
+        )
+      }
+      const coordinator = fillCoordinator()
+      if (!coordinator) throw new ToolError('Saved logins are unavailable in this browser.')
+      const focusField = async () => {
+        const focused = toRecord(
+          await execInPage(target, focusLoginField, [elementId], false, executionDeadline)
+        )
+        if (focused.error !== 'not-login-field') unwrapPageResult(focused)
+        if (focused.focused !== true) {
+          throw new ToolError(
+            'That element is not a username, email, or password field that can take focus. Target the sign-in form field itself.'
+          )
+        }
+        assertCurrentExecution()
+      }
+      return describeSavedLoginResult(
+        await coordinator.signInForAgent(contents, session.getBrowserScopeId(), {
+          focusField,
+          usernameHint: str(params, 'username'),
+          signal,
+          deadline: executionDeadline,
+        })
+      )
     }
 
     case 'browser_request_takeover': {
