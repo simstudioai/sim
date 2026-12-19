@@ -15,6 +15,7 @@ import {
   OverflowText,
   toast,
 } from '@sim/emcn'
+import { Send } from '@sim/emcn/icons'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -62,7 +63,7 @@ function SharedPersonRow({
   return (
     <li className='flex flex-col gap-1'>
       <div className='flex items-center gap-2.5'>
-        <Avatar size='xs' name={person.name} src={person.image} aria-hidden />
+        <Avatar size='sm' name={person.name} src={person.image} aria-hidden />
         <div className='flex min-w-0 flex-1 flex-col'>
           <OverflowText label={person.name} className='text-[var(--text-body)] text-sm' />
           <OverflowText label={person.email} className='text-[var(--text-muted)] text-caption' />
@@ -169,15 +170,17 @@ export function ShareMeetingModal({
       return next
     })
 
-  const title = `Share “${meeting.title}”`
   return (
     <ChipModal
       open={open}
       onOpenChange={(next) => !next && close()}
+      size='sm'
       dismissDisabled={share.isPending}
-      srTitle={title}
+      srTitle={`Share ${meeting.title}`}
     >
-      <ChipModalHeader onClose={close}>{title}</ChipModalHeader>
+      <ChipModalHeader icon={Send} onClose={close}>
+        Share meeting
+      </ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
           type='custom'
@@ -224,26 +227,30 @@ export function ShareMeetingModal({
             />
           )}
         </ChipModalField>
-        {people.length > 0 && (
+        {(shares.isLoading || people.length > 0) && (
           <ChipModalField type='custom' title='People with access'>
-            <ul className='flex flex-col gap-2'>
-              {people.map((person) => (
-                <SharedPersonRow
-                  key={person.userId}
-                  organizationId={organizationId}
-                  meetingId={meeting.id}
-                  person={person}
-                  emailFailed={emailFailedFor.has(person.userId)}
-                  onEmailSent={() => markSent(person.userId)}
-                />
-              ))}
-            </ul>
+            {shares.isLoading ? (
+              <p className='text-[var(--text-muted)] text-sm'>Loading…</p>
+            ) : (
+              <ul className='flex flex-col gap-2'>
+                {people.map((person) => (
+                  <SharedPersonRow
+                    key={person.userId}
+                    organizationId={organizationId}
+                    meetingId={meeting.id}
+                    person={person}
+                    emailFailed={emailFailedFor.has(person.userId)}
+                    onEmailSent={() => markSent(person.userId)}
+                  />
+                ))}
+              </ul>
+            )}
           </ChipModalField>
         )}
         <ChipModalError>{share.error?.message ?? shares.error?.message}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
-        hideCancel
+        onCancel={close}
         primaryAction={{
           label: share.isPending ? 'Sharing...' : 'Share',
           disabled: selected.length === 0 || tooMany || share.isPending,
