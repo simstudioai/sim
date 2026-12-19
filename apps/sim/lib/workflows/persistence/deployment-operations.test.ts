@@ -299,6 +299,31 @@ describe('deployment operation persistence', () => {
     expect(dbChainMockFns.insert).toHaveBeenCalled()
   })
 
+  it('keeps a spent idempotency key on the failed operation when the retry is refused', async () => {
+    const failed = operationRow({
+      id: 'operation-failed',
+      idempotencyKey: 'deploy-1',
+      requestHash: 'hash-1',
+      status: 'failed',
+      generation: 2,
+    })
+    dbChainMockFns.for.mockResolvedValueOnce([{ id: WORKFLOW_ID, archivedAt: null }])
+    dbChainMockFns.limit.mockResolvedValueOnce([failed]).mockResolvedValueOnce([])
+
+    const result = await prepareWorkflowDeployment({
+      workflowId: WORKFLOW_ID,
+      actorId: 'user-1',
+      requestHash: 'hash-1',
+      idempotencyKey: 'deploy-1',
+      workflowState: workflowState(),
+      admit: async () => ({ message: 'Refused under the lock', code: 'forbidden' }),
+    })
+
+    expect(result).toMatchObject({ success: false, reason: 'admission_refused' })
+    expect(dbChainMockFns.update).not.toHaveBeenCalled()
+    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+  })
+
   it('rejects stale generation callbacks before mutating legacy deployment state', async () => {
     dbChainMockFns.for
       .mockResolvedValueOnce([{ id: WORKFLOW_ID }])

@@ -807,6 +807,7 @@ async function prepareOperation(
       }
     }
 
+    let spentOperationId: string | null = null
     if (idempotencyKey) {
       const [existing] = await tx
         .select()
@@ -834,12 +835,10 @@ async function prepareOperation(
          * key: duplicate-submission protection must never pin a retry to a
          * spent attempt — the caller would get success with no live work
          * behind it. The key moves to the fresh operation created below so
-         * later duplicates of the same request reuse that one instead.
+         * later duplicates of the same request reuse that one instead. It is
+         * released only once the request is admitted, so a refusal writes nothing.
          */
-        await tx
-          .update(workflowDeploymentOperation)
-          .set({ idempotencyKey: null, updatedAt: now })
-          .where(eq(workflowDeploymentOperation.id, existing.id))
+        spentOperationId = existing.id
       }
     }
 
@@ -863,6 +862,13 @@ async function prepareOperation(
         error: refusal.message,
         errorCode: refusal.code,
       }
+    }
+
+    if (spentOperationId) {
+      await tx
+        .update(workflowDeploymentOperation)
+        .set({ idempotencyKey: null, updatedAt: now })
+        .where(eq(workflowDeploymentOperation.id, spentOperationId))
     }
 
     const targetResult = await resolveTarget({
