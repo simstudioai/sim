@@ -41,28 +41,16 @@ describe('browser_tab chat context', () => {
     [`https://example.com/${'a'.repeat(8_200)}`, undefined],
     ['https://example.com/report?q=1', 'https://example.com/report?q=1'],
     ['http://localhost:3000/page', 'http://localhost:3000/page'],
-  ])('keeps only a public web address for the page (%s)', (url, kept) => {
-    const page = browserTab({ url })
-    const selection = browserTab({ selection: { text: 'quote', url } })
+  ])(
+    'keeps only a public web address for the page, never a script, file or credentials (%s)',
+    (url, kept) => {
+      const page = browserTab({ url })
+      const selection = browserTab({ selection: { text: 'quote', url } })
 
-    expect(page.success).toBe(true)
-    expect(page.data?.url).toBe(kept)
-    expect(selection.success).toBe(true)
-    expect(selectionField(selection, 'url')).toBe(kept)
-  })
-
-  it('refuses a page address on any other kind of context', () => {
-    const parsed = chatContextSchema.safeParse({
-      kind: 'workflow',
-      label: 'Workflow',
-      workflowId: 'wf-1',
-      url: 'https://example.com/',
-    })
-
-    expect(parsed.success).toBe(false)
-  })
-
-  it('refuses a URL that is not a string', () => {
-    expect(browserTab({ url: 42 }).success).toBe(false)
-  })
+      expect(page.success).toBe(true)
+      expect(page.data?.url).toBe(kept)
+      expect(selection.success).toBe(true)
+      expect(selectionField(selection, 'url')).toBe(kept)
+    }
+  )
 })

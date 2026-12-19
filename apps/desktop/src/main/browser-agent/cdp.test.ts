@@ -605,12 +605,10 @@ describe('browser-agent pinch zoom reset', () => {
 
   it('resets a pinch before a screenshot measures the page', async () => {
     const { contents, pinch } = await pinchFixture()
-    vi.mocked(contents.capturePage).mockResolvedValue({
-      isEmpty: () => true,
-    } as unknown as NativeImage)
     pinch()
 
-    await captureScreenshot(contents).catch(() => undefined)
+    // The mocked page reports no viewport, so the capture stops once it has measured.
+    await expect(captureScreenshot(contents)).rejects.toThrow('could not be verified')
 
     expect(sentMethods(contents).slice(0, 2)).toEqual([
       'Emulation.resetPageScaleFactor',

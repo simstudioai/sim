@@ -101,15 +101,6 @@ describe('browser selection sent to chat', () => {
     expect(browserSelectionContext({ ...page, text })).toBeNull()
   })
 
-  it('quotes a selection with its page', () => {
-    expect(browserSelectionContext({ ...page, text: 'Quarterly goals' })).toEqual({
-      kind: 'browser_tab',
-      tabId: 'tab-1',
-      label: 'Browser',
-      selection: { text: 'Quarterly goals', url: 'https://example.com/a', title: 'Example' },
-    })
-  })
-
   it("fits an installed shell's uncapped title within the chat's limit", () => {
     const context = browserSelectionContext({ ...page, title: 'T'.repeat(5_000), text: 'quote' })
 

@@ -366,6 +366,8 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   await reviewStep('a finished and a running download', async () => {
     await browser.act({ action: 'navigate', url: `${site}/files/report.pdf` })
+    // A second navigation in the same tab could cancel the first download before it lands.
+    await expect(shell.getByRole('button', { name: 'Downloads', exact: true })).toBeVisible()
     await browser.act({ action: 'navigate', url: `${site}/files/dataset.zip` })
     await expect(shell.getByRole('button', { name: /^Downloads/ })).toBeVisible()
   })
@@ -438,13 +440,24 @@ async function captureTheme(
     await expect(shell.getByRole('option', { name: /Switch to tab/ })).toBeVisible()
     await browser.capture(`${theme}-omnibox-suggestions`)
     // Escape backs out one step at a time: the highlight, the edited text, then the field.
-    for (const step of [1, 2, 3]) {
+    const pressEscape = async (step: number) => {
       await shell.keyboard.press('Escape')
       await browser.capture(`${theme}-omnibox-escape-${step}`, {
         crop: { locator: panel, height: 260 },
       })
     }
-    await expect(address).not.toBeFocused()
+    try {
+      await pressEscape(1)
+      await expect(address).toBeFocused()
+      await expect(address).toHaveValue('git')
+      await pressEscape(2)
+      await expect(address).toBeFocused()
+      await expect(address).toHaveValue(notes)
+      await pressEscape(3)
+      await expect(address).not.toBeFocused()
+    } finally {
+      await address.blur()
+    }
   })
 
   await reviewStep('find bar', async () => {
@@ -469,20 +482,29 @@ async function captureTheme(
 
   await reviewStep('downloads menu', async () => {
     await shell.getByRole('button', { name: /^Downloads/ }).click()
-    await expect(shell.getByRole('menuitem', { name: /dataset\.zip/ })).toBeVisible()
-    await browser.capture(`${theme}-downloads-menu`)
-    await shell.keyboard.press('Escape')
+    try {
+      await expect(shell.getByRole('menuitem', { name: /dataset\.zip/ })).toBeVisible()
+      await browser.capture(`${theme}-downloads-menu`)
+    } finally {
+      await shell.keyboard.press('Escape')
+    }
   })
 
   await reviewStep('ask about this page', async () => {
     await shell.getByRole('button', { name: 'Ask about this page' }).click()
     const composer = shell.locator('#composer')
-    await expect(composer).toContainText('Quarterly planning notes')
-    await browser.capture(`${theme}-ask-about-page`)
-    await browser.capture(`${theme}-composer-chip`, { crop: { locator: composer }, page: false })
-    await composer.locator('textarea').focus()
-    await shell.keyboard.press(IS_MAC ? 'Meta+A' : 'Control+A')
-    await shell.keyboard.press('Backspace')
+    try {
+      await expect(composer).toContainText('Quarterly planning notes')
+      await browser.capture(`${theme}-ask-about-page`)
+      await browser.capture(`${theme}-composer-chip`, {
+        crop: { locator: composer },
+        page: false,
+      })
+    } finally {
+      await composer.locator('textarea').focus()
+      await shell.keyboard.press(IS_MAC ? 'Meta+A' : 'Control+A')
+      await shell.keyboard.press('Backspace')
+    }
   })
 
   await browser.capture(`${theme}-wait-card`, {
