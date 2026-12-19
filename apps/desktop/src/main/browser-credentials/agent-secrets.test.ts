@@ -106,6 +106,26 @@ describe('passwords the agent filled', () => {
     expect(secrets.redact('Latest test results')).toBe('Latest [redacted] results')
   })
 
+  it('strike a short password a read holds encoded, by the same word rule', () => {
+    const secrets = new AgentSecrets()
+    secrets.remember('p@ss', page().contents, 'https://example.com')
+    expect(secrets.redact('code: p%2540ss.')).toBe('code: [redacted].')
+    expect(secrets.redact('/u/p%2540ss/x')).toBe('/u/[redacted]/x')
+
+    secrets.remember('a@ b', page().contents, 'https://example.com')
+    expect(secrets.redact('x a%40 b y')).toBe('x [redacted] y')
+  })
+
+  it('leave reads alone for a password of three characters or fewer, but still refuse requests', () => {
+    const secrets = new AgentSecrets()
+    secrets.remember('ab', page().contents, 'https://example.com')
+    expect(secrets.redact('ab cd ab')).toBe('ab cd ab')
+    expect(secrets.contains('https://example.com/?p=ab')).toBe(true)
+
+    secrets.remember(' ab ', page().contents, 'https://example.com')
+    expect(secrets.redact('ab cd')).toBe('ab cd')
+  })
+
   it('rewrite only the line a password was decoded from, leaving the rest of the text', () => {
     const secrets = new AgentSecrets()
     secrets.remember(SECRET, page().contents, 'https://example.com')

@@ -755,6 +755,13 @@ function instrumentTab(contents: WebContents): void {
   driverCallbacks?.onSessionStatus(true, scopeId)
 }
 
+/** Whether `contents` is the tab the agent drives in `scopeId`'s browser. */
+function isAgentTab(scopeId: string, contents: WebContents): boolean {
+  return (
+    session.withBrowserScope(scopeId, () => session.automationTab())?.view.webContents === contents
+  )
+}
+
 export function initDriver(
   callbacks: DriverCallbacks,
   getMainWindow: () => BrowserWindow | null,
@@ -836,10 +843,15 @@ export function initDriver(
       if (!scopeId || !driverScopeStates.get(resolveDriverScopeId(scopeId))?.agentActing) {
         return false
       }
-      return (
-        session.withBrowserScope(scopeId, () => session.automationTab())?.view.webContents ===
-        contents
-      )
+      return isAgentTab(scopeId, contents)
+    },
+    // Only once the agent has run a browser tool in that chat: every chat has a default
+    // automation tab, and a user who never asked the agent for the browser keeps a plain browser.
+    agentDrives: (contents) => {
+      const scopeId = session.browserScopeIdForContents(contents)
+      if (!scopeId) return false
+      const state = driverScopeStates.get(resolveDriverScopeId(scopeId))
+      return (state?.toolInvocationEpoch ?? 0) > 0 && isAgentTab(scopeId, contents)
     },
     openPasswordSettings: () => {
       const scopeId = session.getActiveBrowserScopeId()

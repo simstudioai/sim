@@ -66,6 +66,8 @@ export interface FillCoordinatorDeps {
   openPasswordSettings?: () => void
   /** Whether the agent is acting on a page now, so its keys never drive the user's list. */
   agentActing?: (contents: WebContents) => boolean
+  /** Whether `contents` is the tab an agent drives, so a password the user fills there is struck from its reads. */
+  agentDrives?: (contents: WebContents) => boolean
 }
 
 interface FillTarget {
@@ -424,8 +426,11 @@ export class FillCoordinator {
       const timeout = setTimeout(() => complete('failed'), FILL_TIMEOUT_MS)
       this.pendingFills.set(contents, { requestId, ...target, complete })
       const password = state.hasPasswordField ? credential.password : undefined
-      // Once a password reaches a page the agent drives, it is struck from everything the agent reads.
-      if (password && target.agentScopeId !== undefined)
+      const byAgent = target.agentScopeId !== undefined
+      // Once a password reaches a page the agent drives, it is struck from everything the agent
+      // reads. The page itself is guarded only for the agent's own fills, so the user's reveal
+      // toggle and their own form keep working.
+      if (password && (byAgent || this.deps.agentDrives?.(contents) === true))
         agentSecrets.remember(password, contents, state.origin)
       try {
         contents.send('browser-credentials:fill', {
@@ -434,7 +439,7 @@ export class FillCoordinator {
           origin: state.origin,
           username: credential.username,
           password,
-          ...(target.agentScopeId !== undefined ? { agent: true } : {}),
+          ...(byAgent ? { agent: true } : {}),
         })
       } catch {
         complete('failed')

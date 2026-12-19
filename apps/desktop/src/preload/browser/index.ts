@@ -233,6 +233,7 @@ const GUARDED_ATTRIBUTES = [
   'placeholder',
   'value',
   'autocomplete',
+  'slot',
 ]
 
 function observeForCopies(root: Node): void {
@@ -560,10 +561,11 @@ document.addEventListener(
 )
 // A page can copy a password into a field without changing its structure; look after every
 // click, keystroke and change, once the page's own handlers and the work they queued have run.
-// Armed where no page can stop the event, and run once per task however many events it saw.
+// Armed on window in the capture phase before any page script runs, so no page listener comes
+// first to stop it; run once per task however many events it saw.
 let sweepQueued = false
 for (const type of ['click', 'input', 'change', 'keyup', 'focusout', 'submit']) {
-  document.addEventListener(
+  window.addEventListener(
     type,
     () => {
       if (sweepQueued || !agentFills.length) return
