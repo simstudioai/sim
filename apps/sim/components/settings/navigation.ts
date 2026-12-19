@@ -41,7 +41,7 @@ export type AccountSettingsSection =
   | 'general'
   | 'desktop'
   | 'billing'
-  | 'api-keys'
+  | 'personal-api-keys'
   | 'admin'
   | 'mothership'
 
@@ -273,7 +273,8 @@ export function getWorkspaceSettingsHref(
 }
 
 export const ACCOUNT_SETTINGS_PATH_ALIASES = {
-  apikeys: 'api-keys',
+  apikeys: 'personal-api-keys',
+  'api-keys': 'personal-api-keys',
 } as const satisfies Readonly<Record<string, AccountSettingsSection>>
 
 export const WORKSPACE_SETTINGS_PATH_ALIASES = {
@@ -587,7 +588,8 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
     planes: {
       account: {
-        id: 'api-keys',
+        id: 'personal-api-keys',
+        label: 'Personal API keys',
         description: 'Create and manage your personal Sim API keys.',
         group: 'developer',
         order: 2,
@@ -980,7 +982,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
   if (id === 'api-keys') {
     return {
       id,
-      label: 'API keys',
+      label: 'Organization API keys',
       description: "Create keys for your organization's automation.",
       icon: TerminalWindow,
       group,

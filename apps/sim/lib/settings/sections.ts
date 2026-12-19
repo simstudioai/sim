@@ -24,7 +24,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     {
       id: 'api-keys',
       label: 'Personal API keys',
-      uiSection: 'api-keys',
+      uiSection: 'personal-api-keys',
       userSetup: 'Key creation and secure one-time display use the API key UI.',
     },
     {

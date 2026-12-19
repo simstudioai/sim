@@ -82,7 +82,7 @@ describe('settings navigation boundaries', () => {
 
     expect(parseAccountPath('general', null)).toBe('general')
     expect(parseAccountPath('/account/settings/billing/credit-usage', null)).toBe('billing')
-    expect(parseAccountPath('/account/settings/apikeys', null)).toBe('api-keys')
+    expect(parseAccountPath('/account/settings/apikeys', null)).toBe('personal-api-keys')
     expect(parseAccountPath('/account/settings/not-a-section', null)).toBeNull()
     expect(parseAccountPath('/account/settings', 'general')).toBe('general')
   })
