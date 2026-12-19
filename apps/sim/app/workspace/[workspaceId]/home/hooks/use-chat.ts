@@ -63,6 +63,7 @@ import {
 } from '@/lib/mothership/constants'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import type { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
 import {
   isTerminalStreamStatus,
@@ -93,6 +94,7 @@ import { executeTerminalToolOnClient } from '@/lib/mothership/tools/client/termi
 import { setCurrentChatTraceparent } from '@/lib/mothership/tools/client/trace-context'
 import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
 import { isNativeFileTool, isUserLocalVfsToolCall } from '@/lib/mothership/tools/local-filesystem'
+import { answerWaitForUser } from '@/lib/mothership/tools/wait-for-user'
 import { initTerminalTransport } from '@/lib/terminal/transport'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
@@ -123,6 +125,7 @@ import { useChatPlanRequired } from '@/app/workspace/[workspaceId]/home/hooks/us
 import { useNativeActiveTabIds } from '@/app/workspace/[workspaceId]/home/hooks/use-desktop-tab-resources'
 import { useMothershipChatOlderMessages } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
 import { resolveEffectiveResourceId } from '@/app/workspace/[workspaceId]/home/resource-view-policy'
+import { ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import {
   fetchMothershipChatActiveStreamId,
@@ -2386,6 +2389,22 @@ export function useChat(
     updateCompletedTurn,
   ])
 
+  /** A desktop notification that opens `chatId`; the desktop app holds it back while that chat is on screen. */
+  const notifyAboutChat = useCallback(
+    (chatId: string, title: string, body: string) => {
+      void getDesktopBridge()?.settings?.notify({
+        title,
+        body,
+        route:
+          notificationRouteRef.current ??
+          (organizationId
+            ? `/o/${organizationId}/chat/${chatId}`
+            : `/workspace/${workspaceId}/chat/${chatId}`),
+      })
+    },
+    [organizationId, workspaceId]
+  )
+
   const processSSEStream = useCallback(
     async (
       reader: ReadableStreamDefaultReader<Uint8Array>,
@@ -2465,6 +2484,16 @@ export function useChat(
         },
         startClientBrowserTool: startClientBrowserToolForStream,
         startClientTerminalTool: startClientTerminalToolForStream,
+        onWaitForUser: (reason) => {
+          const chatId = chatIdRef.current
+          if (chatId) {
+            notifyAboutChat(
+              chatId,
+              'Waiting for you',
+              reason || 'Finish in the browser to continue.'
+            )
+          }
+        },
         startBrowserAgentRun: startBrowserAgentRunForStream,
         endBrowserAgentRun: endBrowserAgentRunForStream,
         clearBrowserAgentRuns: clearStreamResourceActivity,
@@ -2600,6 +2629,7 @@ export function useChat(
       startClientWorkflowTool,
       startClientLocalFilesystemTool,
       startClientTerminalTool,
+      notifyAboutChat,
       getResourceActivityTracker,
       clearResourceActivity,
       adoptResolvedChatId,
@@ -3581,15 +3611,7 @@ export function useChat(
       const hasQueuedFollowUp = !isError && (queue?.length ?? 0) > 0
       const completedChatId = options?.targetChatId ?? chatIdRef.current
       if (!isError && !hasQueuedFollowUp && completedChatId) {
-        void getDesktopBridge()?.settings?.notify({
-          title: 'Task complete',
-          body: 'Sim finished responding.',
-          route:
-            notificationRouteRef.current ??
-            (organizationId
-              ? `/o/${organizationId}/chat/${completedChatId}`
-              : `/workspace/${workspaceId}/chat/${completedChatId}`),
-        })
+        notifyAboutChat(completedChatId, 'Task complete', 'Sim finished responding.')
       }
       reconcileTerminalPreviewSessions()
       const completedActivityTracker = resourceActivityTrackerRef.current
@@ -3649,13 +3671,13 @@ export function useChat(
       clearResourceActivity,
       clearActiveTurn,
       invalidateChatQueries,
+      notifyAboutChat,
       notifyTurnEnded,
       reconcileTerminalPreviewSessions,
       setTransportIdle,
       updateCompletedTurn,
       upsertChatHistory,
       queryClient,
-      workspaceId,
     ]
   )
   finalizeRef.current = finalize
@@ -4456,6 +4478,27 @@ export function useChat(
           return
         }
         queueStore.setEditing(activeChatKey, null)
+      }
+
+      // While the agent waits on the user, a message answers that wait instead of queueing.
+      const waitingCall =
+        sendingRef.current && !fileAttachments?.length && !contexts?.length
+          ? streamingBlocksRef.current.find(
+              (block) =>
+                block.toolCall?.name === WAIT_FOR_USER_TOOL &&
+                block.toolCall.status === ToolCallStatus.executing
+            )?.toolCall
+          : undefined
+      if (waitingCall) {
+        try {
+          await answerWaitForUser(waitingCall.id, { answer: 'message', message: message.trim() })
+          return
+        } catch (error) {
+          logger.warn('Failed to answer the wait for the user; queueing the message instead', {
+            toolCallId: waitingCall.id,
+            error: toError(error).message,
+          })
+        }
       }
 
       options = { ...options, requestMode: options?.requestMode ?? requestModeRef.current }

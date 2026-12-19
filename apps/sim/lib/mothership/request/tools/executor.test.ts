@@ -289,6 +289,27 @@ describe('pendingToolWaitBudgetMs', () => {
     ).toBe(TOOL_WATCHDOG_DEFAULT_MS)
   })
 
+  it('outlasts the whole wait for the user, so the gate never ends it before its timeout', () => {
+    expect(
+      pendingToolWaitBudgetMs({
+        name: 'wait_for_user',
+        status: 'executing',
+        params: { reason: 'Sign in to Acme' },
+      })
+    ).toBeGreaterThan(300_000)
+    expect(
+      pendingToolWaitBudgetMs({
+        name: 'wait_for_user',
+        status: 'executing',
+        params: {
+          reason: 'Sign in to Acme',
+          timeoutSeconds: 900,
+          activity: { id: 'sign-in', title: 'Signing in' },
+        },
+      })
+    ).toBeGreaterThan(900_000)
+  })
+
   it('leaves a bound desktop call to its own deadlines, and only a desktop call', () => {
     const run = { name: 'terminal', status: 'executing' as const, params: { operation: 'run' } }
     expect(pendingToolWaitBudgetMs(run, 'device-1')).toBe(CLIENT_TOOL_RESULT_TIMEOUT_MS)

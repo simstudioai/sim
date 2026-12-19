@@ -34,6 +34,7 @@ import {
   isTerminalAsyncStatus,
 } from '@/lib/mothership/async-runs/lifecycle'
 import { DESKTOP_TOOL_PICKUP_GRACE_MS } from '@/lib/mothership/constants'
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { NAMED_BACKGROUND_DESKTOP_TOOL_NAMES } from '@/lib/mothership/tools/desktop-tools'
 import { USER_LOCAL_VFS_ROOT } from '@/lib/mothership/tools/local-filesystem'
 
@@ -473,7 +474,8 @@ export async function listOverdueDesktopToolCalls(input: { slackMs: number; limi
 /**
  * The caller's live device-bound runs in a workspace, newest first, each with whether one of its
  * calls waits on the user: a call held for their approval (Sim asked, and they have not answered),
- * or a running call that handed control to them (a terminal handoff, a browser takeover).
+ * a running call that handed control to them (a terminal handoff, a browser takeover), or a wait
+ * for them to finish a step in the browser.
  */
 export async function listDesktopActivityRows(input: { userId: string; workspaceId: string }) {
   const runs = await db
@@ -518,6 +520,7 @@ export async function listDesktopActivityRows(input: { userId: string; workspace
             eq(copilotAsyncToolCalls.status, ASYNC_TOOL_STATUS.running),
             or(
               eq(copilotAsyncToolCalls.toolName, 'browser_request_takeover'),
+              eq(copilotAsyncToolCalls.toolName, WAIT_FOR_USER_TOOL),
               and(
                 eq(copilotAsyncToolCalls.toolName, TERMINAL_TOOL_NAME),
                 sql`${copilotAsyncToolCalls.args} ->> 'operation' = 'handoff'`
