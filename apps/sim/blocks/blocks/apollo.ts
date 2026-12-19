@@ -1297,7 +1297,7 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
         if (parsedParams.page) parsedParams.page = Number(parsedParams.page)
         if (parsedParams.per_page) parsedParams.per_page = Number(parsedParams.per_page)
 
-        if (parsedParams.amount !== undefined && parsedParams.amount !== '') {
+        if (parsedParams.amount != null && parsedParams.amount !== '') {
           parsedParams.amount = String(parsedParams.amount)
         }
 

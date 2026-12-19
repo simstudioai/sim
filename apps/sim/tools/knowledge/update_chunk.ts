@@ -44,7 +44,7 @@ export const knowledgeUpdateChunkTool: InternalToolConfig<any, KnowledgeUpdateCh
   operation: {
     secretProvenance: {
       request: (params) =>
-        params.content === undefined ? [] : [{ key: 'chunk-content', inputPaths: [['content']] }],
+        params.content == null ? [] : [{ key: 'chunk-content', inputPaths: [['content']] }],
       response: { incomplete: 'reject' },
     },
     input: (params) => {
@@ -53,8 +53,8 @@ export const knowledgeUpdateChunkTool: InternalToolConfig<any, KnowledgeUpdateCh
         documentId: params.documentId,
         chunkId: params.chunkId,
       }
-      if (params.content !== undefined) input.content = params.content
-      if (params.enabled !== undefined) input.enabled = params.enabled
+      if (params.content != null) input.content = params.content
+      if (params.enabled != null) input.enabled = params.enabled
       return input
     },
   },

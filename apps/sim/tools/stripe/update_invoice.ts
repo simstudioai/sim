@@ -78,7 +78,7 @@ export const stripeUpdateInvoiceTool: ToolConfig<
       const formData = new URLSearchParams()
 
       if (params.description) formData.append('description', params.description)
-      if (params.auto_advance !== undefined) {
+      if (params.auto_advance != null) {
         formData.append('auto_advance', String(params.auto_advance))
       }
 

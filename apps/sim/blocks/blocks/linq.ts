@@ -847,8 +847,8 @@ export const LinqBlock: BlockConfig = {
         }
 
         if (operation === 'update_chat') {
-          if (displayName !== undefined && displayName !== '') rest.displayName = displayName
-          if (groupChatIcon !== undefined && groupChatIcon !== '') {
+          if (displayName != null && displayName !== '') rest.displayName = displayName
+          if (groupChatIcon != null && groupChatIcon !== '') {
             rest.groupChatIcon = groupChatIcon
           }
         }
@@ -875,7 +875,7 @@ export const LinqBlock: BlockConfig = {
 
         if (operation === 'edit_message') {
           if (editText !== undefined) rest.text = editText
-          if (editPartIndex !== undefined && editPartIndex !== '') {
+          if (editPartIndex != null && editPartIndex !== '') {
             rest.partIndex = toFiniteNumber(editPartIndex, 'Part Index')
           }
         }
@@ -904,25 +904,25 @@ export const LinqBlock: BlockConfig = {
         }
 
         if (CONTACT_CARD_WRITE_OPS.includes(operation as (typeof CONTACT_CARD_WRITE_OPS)[number])) {
-          if (contactFirstName !== undefined && contactFirstName !== '') {
+          if (contactFirstName != null && contactFirstName !== '') {
             rest.firstName = contactFirstName
           }
-          if (contactLastName !== undefined && contactLastName !== '') {
+          if (contactLastName != null && contactLastName !== '') {
             rest.lastName = contactLastName
           }
-          if (contactImageUrl !== undefined && contactImageUrl !== '') {
+          if (contactImageUrl != null && contactImageUrl !== '') {
             rest.imageUrl = contactImageUrl
           }
         }
 
         if (WEBHOOK_WRITE_OPS.includes(operation as (typeof WEBHOOK_WRITE_OPS)[number])) {
-          if (webhookTargetUrl !== undefined && webhookTargetUrl !== '') {
+          if (webhookTargetUrl != null && webhookTargetUrl !== '') {
             rest.targetUrl = webhookTargetUrl
           }
-          if (webhookEvents !== undefined && webhookEvents !== '') {
+          if (webhookEvents != null && webhookEvents !== '') {
             rest.subscribedEvents = splitHandles(webhookEvents)
           }
-          if (webhookPhoneNumbers !== undefined && webhookPhoneNumbers !== '') {
+          if (webhookPhoneNumbers != null && webhookPhoneNumbers !== '') {
             rest.phoneNumbers = splitHandles(webhookPhoneNumbers)
           }
         }

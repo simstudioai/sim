@@ -69,10 +69,10 @@ export const linqUpdateWebhookSubscriptionTool: ToolConfig<
     headers: (params) => linqHeaders(params.apiKey),
     body: (params) => {
       const body: Record<string, unknown> = {}
-      if (params.targetUrl !== undefined) body.target_url = params.targetUrl
-      if (params.subscribedEvents !== undefined) body.subscribed_events = params.subscribedEvents
-      if (params.phoneNumbers !== undefined) body.phone_numbers = params.phoneNumbers
-      if (params.isActive !== undefined) body.is_active = params.isActive
+      if (params.targetUrl != null) body.target_url = params.targetUrl
+      if (params.subscribedEvents != null) body.subscribed_events = params.subscribedEvents
+      if (params.phoneNumbers != null) body.phone_numbers = params.phoneNumbers
+      if (params.isActive != null) body.is_active = params.isActive
       return body
     },
   },

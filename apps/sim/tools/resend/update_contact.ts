@@ -55,9 +55,9 @@ export const resendUpdateContactTool: ToolConfig<UpdateContactParams, UpdateCont
       'Content-Type': 'application/json',
     }),
     body: (params: UpdateContactParams) => ({
-      ...(params.firstName !== undefined && { first_name: params.firstName }),
-      ...(params.lastName !== undefined && { last_name: params.lastName }),
-      ...(params.unsubscribed !== undefined && { unsubscribed: params.unsubscribed }),
+      ...(params.firstName != null && { first_name: params.firstName }),
+      ...(params.lastName != null && { last_name: params.lastName }),
+      ...(params.unsubscribed != null && { unsubscribed: params.unsubscribed }),
     }),
   },
 

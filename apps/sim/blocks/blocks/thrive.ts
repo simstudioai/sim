@@ -1,6 +1,11 @@
 import { ThriveIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { defaultFor, noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
+import {
+  defaultFor,
+  mapperOperation,
+  noChangeOptionsUnless,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 const PAGINATED_OPS = [
   'search_users',
@@ -988,17 +993,21 @@ export const ThriveBlock: BlockConfig = {
     ],
     config: {
       tool: (params) => `thrive_${params.operation}`,
-      params: (params) => {
+      params: (params, context) => {
+        // An update leaves a field nobody set (`null`) alone; other operations read it as 0 or off
+        const isUpdate = mapperOperation(params, context).startsWith('update_')
+        const isSet = (value: unknown) =>
+          value !== undefined && value !== '' && !(value === null && isUpdate)
         const result: Record<string, unknown> = {}
         const numberFields = ['page', 'perPage', 'completionPeriod', 'recurrence']
         for (const field of numberFields) {
           const value = params[field]
-          if (value !== undefined && value !== '') result[field] = Number(value)
+          if (isSet(value)) result[field] = Number(value)
         }
         const booleanFields = ['sso', 'apiControlled', 'hideAlternativeContent', 'isRPL']
         for (const field of booleanFields) {
           const value = params[field]
-          if (value !== undefined && value !== '') {
+          if (isSet(value)) {
             result[field] = value === true || value === 'true'
           }
         }

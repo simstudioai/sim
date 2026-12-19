@@ -979,16 +979,22 @@ export const StripeBlock: BlockConfig = {
           throw new Error(`Invalid JSON input: ${getErrorMessage(error)}`)
         }
 
+        // An update leaves a flag nobody set (`null`) alone; other operations read it as off
+        const flag = (value: unknown) =>
+          value === null && operation.startsWith('update_')
+            ? undefined
+            : parseOptionalBoolean(value)
+
         // Every key is assigned, unset ones as `undefined`: the executor merges these over the raw
         // inputs, so an omitted key would let the raw `''` through to the tool
         const parsedBooleans: Record<string, boolean | undefined> = {
-          cancel_at_period_end: parseOptionalBoolean(cancel_at_period_end),
-          auto_advance: parseOptionalBoolean(auto_advance),
-          capture: parseOptionalBoolean(capture),
-          active: parseOptionalBoolean(active),
-          prorate: parseOptionalBoolean(prorate),
-          invoice_now: parseOptionalBoolean(invoice_now),
-          paid_out_of_band: parseOptionalBoolean(paid_out_of_band),
+          cancel_at_period_end: flag(cancel_at_period_end),
+          auto_advance: flag(auto_advance),
+          capture: flag(capture),
+          active: flag(active),
+          prorate: flag(prorate),
+          invoice_now: flag(invoice_now),
+          paid_out_of_band: flag(paid_out_of_band),
         }
 
         // A tool call sends cursors under the tool param names. On the canvas the subscription

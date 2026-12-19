@@ -219,7 +219,7 @@ export const updateTaskDetailsTool: ToolConfig<
     body: (params) => {
       const body: Record<string, any> = {}
 
-      if (params.description !== undefined) {
+      if (params.description != null) {
         body.description = params.description
       }
 

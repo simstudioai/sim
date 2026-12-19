@@ -88,7 +88,7 @@ export const apolloContactBulkUpdateTool: ToolConfig<
           'Apollo contact bulk update cannot combine contact_ids with array-form contact_attributes. Use contact_ids with object-form contact_attributes for uniform updates, or use array-form contact_attributes alone (each entry carries its own id).'
         )
       }
-      if (params.async !== undefined) body.async = params.async
+      if (params.async != null) body.async = params.async
       return body
     },
   },

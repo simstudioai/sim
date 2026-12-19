@@ -90,7 +90,7 @@ export const stripeUpdateSubscriptionTool: ToolConfig<
         })
       }
 
-      if (params.cancel_at_period_end !== undefined) {
+      if (params.cancel_at_period_end != null) {
         formData.append('cancel_at_period_end', String(params.cancel_at_period_end))
       }
 

@@ -88,8 +88,8 @@ export const updateAssignmentTool: ToolConfig<
         audienceId: params.audienceId,
       }
       if (params.contentId) body.contentId = params.contentId
-      if (params.completionPeriod !== undefined) body.completionPeriod = params.completionPeriod
-      if (params.recurrence !== undefined) body.recurrence = params.recurrence
+      if (params.completionPeriod != null) body.completionPeriod = params.completionPeriod
+      if (params.recurrence != null) body.recurrence = params.recurrence
       if (params.alternativeContentIds) {
         body.alternativeContentIds = parseThriveArray<string>(
           params.alternativeContentIds,

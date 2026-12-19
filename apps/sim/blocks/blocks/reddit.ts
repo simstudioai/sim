@@ -2,7 +2,7 @@ import { RedditIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { isToolCall, mapperOperation } from '@/blocks/utils'
+import { isToolCall, mapperOperation, parseOptionalBooleanInput } from '@/blocks/utils'
 
 const REPORT_REASON_FIELD = ['reportReason', 'reportOtherReason'] as const
 
@@ -1381,7 +1381,7 @@ Return ONLY the message content - no meta-commentary.`,
           return {
             id: pick(inputs.modThingId, 'id'),
             how: pick(inputs.distinguishHow, 'how'),
-            sticky: optionalFlag(inputs.distinguishSticky, 'sticky'),
+            sticky: parseOptionalBooleanInput(pick(inputs.distinguishSticky, 'sticky')),
             oauthCredential,
           }
         }

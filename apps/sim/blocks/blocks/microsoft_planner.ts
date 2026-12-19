@@ -873,10 +873,10 @@ Return ONLY the comma-separated category keys - no explanations, no extra text.`
           if (assigneeUserId?.trim()) {
             updateParams.assigneeUserId = assigneeUserId.trim()
           }
-          if (priority !== undefined && String(priority).trim() !== '') {
+          if (priority != null && String(priority).trim() !== '') {
             updateParams.priority = Number(priority)
           }
-          if (percentComplete !== undefined && String(percentComplete).trim() !== '') {
+          if (percentComplete != null && String(percentComplete).trim() !== '') {
             updateParams.percentComplete = Number(percentComplete)
           }
           if (appliedCategories?.trim()) {
