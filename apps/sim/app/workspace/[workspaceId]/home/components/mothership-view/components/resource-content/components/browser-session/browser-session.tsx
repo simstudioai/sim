@@ -643,7 +643,7 @@ export function BrowserSession({
           addMothershipContext({
             kind: 'browser_tab',
             tabId,
-            label: truncateSelectionTitle(title) || 'Browser',
+            label: title ? truncateSelectionTitle(title) : 'Browser',
             ...(url ? { url } : {}),
           }),
         scopeId

@@ -237,7 +237,10 @@ function visualBrowser(app: ElectronApplication, shell: Page, site: string): Vis
               document.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect()
                 .left
             const before = left()
-            await new Promise((resolve) => setTimeout(resolve, 100))
+            // The reveal moves the tab every frame until it lands.
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve))
+            )
             return before === left()
           })
         )
