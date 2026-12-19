@@ -11,8 +11,8 @@ interface FakeSpeech {
 const tracks = vi.hoisted(() => ({
   releases: [] as (() => void)[],
   finished: [] as string[],
-  /** Each track opened, with what was transcribing it before, if anything. */
-  opened: [] as { name: string; speech: unknown }[],
+  /** Each track opened, with what was transcribing it before, if anything, and its microphone. */
+  opened: [] as { name: string; speech: unknown; microphone: string | null }[],
   /** What each track was told to do, by name. */
   told: [] as string[],
   /** Holds back the next flush until the test lets it go. */
@@ -25,9 +25,10 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
       private readonly name: string,
       _clock: unknown,
       _api: unknown,
-      earlier: FakeSpeech | null
+      earlier: FakeSpeech | null,
+      microphone: string | null
     ) {
-      tracks.opened.push({ name, speech: earlier })
+      tracks.opened.push({ name, speech: earlier, microphone })
       this.speech = earlier ?? {
         of: `${name} ${tracks.opened.length}`,
         flush: async () => {},
@@ -36,6 +37,12 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
     }
     open() {
       tracks.told.push(`open ${this.name}`)
+    }
+    switchMicrophone(microphone: string | null) {
+      tracks.told.push(`use ${microphone} on ${this.name}`)
+    }
+    devicesChanged() {
+      tracks.told.push(`devices changed on ${this.name}`)
     }
     async flush() {
       tracks.told.push(`flush ${this.name}`)
@@ -49,8 +56,11 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
 
 const sent: CaptureEvent[] = []
 let capture: (command: CaptureCommand) => unknown
+/** The Mac's inputs, as `enumerateDevices` lists them, and what tells the page they changed. */
+let devices: Partial<MediaDeviceInfo>[]
+let deviceChanged: () => void
 
-const halted = () => sent.map((event) => event.type === 'halted' && event.id)
+const halted = () => sent.flatMap((event) => (event.type === 'halted' ? [event.id] : []))
 async function handOn(): Promise<void> {
   for (const release of tracks.releases.splice(0)) release()
   await vi.advanceTimersByTimeAsync(0)
@@ -71,9 +81,18 @@ beforeEach(async () => {
     clearTimeout,
   }
   vi.stubGlobal('window', page)
+  devices = []
+  vi.stubGlobal('navigator', {
+    mediaDevices: {
+      enumerateDevices: async () => devices,
+      addEventListener: (_type: 'devicechange', listener: () => void) => {
+        deviceChanged = listener
+      },
+    },
+  })
   await import('@/renderer/recorder/index')
   capture = page.meetingCapture as typeof capture
-  capture({ type: 'start', elapsedMs: 0 })
+  capture({ type: 'start', elapsedMs: 0, microphone: null })
 })
 
 it('says it has stopped only once what a pause still held is over too', async () => {
@@ -88,7 +107,7 @@ it('says it has stopped only once what a pause still held is over too', async ()
 
 it('goes on with the sessions of a pause it is resumed from at once', async () => {
   capture({ type: 'halt', id: 1, pausing: true })
-  capture({ type: 'start', elapsedMs: 1_000 })
+  capture({ type: 'start', elapsedMs: 1_000, microphone: null })
   await handOn()
   expect(tracks.opened.slice(2).map(({ speech }) => (speech as FakeSpeech | null)?.of)).toEqual([
     'me 1',
@@ -100,7 +119,7 @@ it('goes on with the sessions of a pause it is resumed from at once', async () =
 
 it('hears nothing more once stopped, though it was being resumed', async () => {
   capture({ type: 'halt', id: 1, pausing: true })
-  capture({ type: 'start', elapsedMs: 1_000 })
+  capture({ type: 'start', elapsedMs: 1_000, microphone: null })
   capture({ type: 'halt', id: 2, pausing: false })
   await handOn()
   await handOn()
@@ -142,4 +161,56 @@ it('lets the sessions of a pause go once nobody resumes it', async () => {
   expect(tracks.finished).toEqual([])
   await vi.advanceTimersByTimeAsync(1)
   expect(tracks.finished.sort()).toEqual(['me 1', 'others 2'])
+})
+
+it('hears only the person through the microphone they chose, then the one they switch to', async () => {
+  capture({ type: 'start', elapsedMs: 1_000, microphone: 'usb' })
+  await handOn()
+  expect(tracks.opened.slice(2).map(({ name, microphone }) => `${name} ${microphone}`)).toEqual([
+    'me usb',
+    'others null',
+  ])
+  tracks.told = []
+  capture({ type: 'microphone', microphone: 'headset' })
+  expect(tracks.told).toEqual(['use headset on me'])
+})
+
+it('waits for a burst of device changes to settle, then names the microphones it may use', async () => {
+  devices = [
+    { kind: 'audioinput', deviceId: 'default', label: 'Default - USB Mic', groupId: 'usb' },
+    { kind: 'audioinput', deviceId: 'usb', label: 'USB Mic', groupId: 'usb' },
+    { kind: 'audiooutput', deviceId: 'speakers', label: 'Speakers', groupId: 'mac' },
+  ]
+  sent.length = 0
+  tracks.told = []
+  for (let change = 0; change < 5; change++) {
+    deviceChanged()
+    await vi.advanceTimersByTimeAsync(100)
+  }
+  expect(tracks.told).toEqual([])
+  await vi.advanceTimersByTimeAsync(500)
+  expect(tracks.told).toEqual(['devices changed on me'])
+  expect(sent).toEqual([
+    { type: 'microphones', microphones: [{ deviceId: 'usb', label: 'USB Mic' }] },
+  ])
+})
+
+it('names no microphone while their names are withheld', async () => {
+  devices = [{ kind: 'audioinput', deviceId: 'usb', label: '', groupId: 'usb' }]
+  sent.length = 0
+  deviceChanged()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(sent).toEqual([{ type: 'microphones', microphones: [] }])
+})
+
+it('waits for the next change of devices when they cannot be listed', async () => {
+  vi.stubGlobal('navigator', {
+    mediaDevices: { enumerateDevices: async () => Promise.reject(new Error('NotAllowedError')) },
+  })
+  sent.length = 0
+  tracks.told = []
+  deviceChanged()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(sent).toEqual([])
+  expect(tracks.told).toEqual([])
 })

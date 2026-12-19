@@ -25,6 +25,7 @@ vi.mock('@/main/meetings/capture-window', () => ({
       halt: () => page.halt(),
       abort() {},
       retry() {},
+      switchMicrophone() {},
     }
   },
 }))
@@ -112,6 +113,8 @@ function launch(): void {
     },
     onSettled: () => {},
     onTranscript: () => {},
+    microphone: () => null,
+    onMicrophones: () => {},
   })
   service.start()
 }

@@ -25,6 +25,7 @@ import { SummaryWatch } from '@/main/meetings/summary-watch'
 import { MeetingWindow } from '@/main/meetings/window'
 import { pillView } from '@/main/meetings/wording'
 import { isAppOrigin } from '@/main/navigation'
+import type { Microphone } from '@/shared/meeting-capture'
 import type { PillCommand } from '@/shared/meeting-pill'
 
 /** Colors the dot beside Sim's icon in the menu bar. */
@@ -58,6 +59,8 @@ export interface MeetingsDeps {
   openMainWindow: (route?: string) => void
   /** Something the tray shows has changed. */
   onTrayChanged: () => void
+  /** Something the app menu shows has changed. */
+  onMenuChanged: () => void
   preferences: () => DesktopPreferences
   panelHost: HostedPanelHost
 }
@@ -78,6 +81,8 @@ export function createMeetings(deps: MeetingsDeps) {
   let stopWatchingCalls: (() => void) | null = null
   /** The prompt a notification is up for. */
   let notified: DesktopMeetingRecording['prompt'] = null
+  /** The microphones the recorder last saw; none until it has been open. */
+  let microphones: Microphone[] = []
 
   const notifier = new MeetingNotifier({ preferences: deps.preferences })
   /** Apart from what is asked about a call or a recording, which comes and goes while one waits. */
@@ -96,6 +101,23 @@ export function createMeetings(deps: MeetingsDeps) {
     onTranscript: (event: DesktopMeetingTranscriptEvent) => {
       for (const page of pages()) page.send('meetings:transcript', event)
     },
+    microphone: () => config.get('meetingMicrophone')?.deviceId ?? null,
+    onMicrophones: (found) => {
+      const changed =
+        found.length !== microphones.length ||
+        found.some(({ deviceId, label }, index) => {
+          const was = microphones[index]
+          return deviceId !== was.deviceId || label !== was.label
+        })
+      microphones = found
+      // The recorder's devices are named afresh each launch, so a chosen one is found by its name,
+      // where that name is no other microphone's too.
+      const chosen = config.get('meetingMicrophone')
+      const named = found.filter(({ label }) => label === chosen?.label)
+      const missing = chosen && !found.some(({ deviceId }) => deviceId === chosen.deviceId)
+      if (missing && named.length === 1) chooseMicrophone(named[0])
+      else if (changed) deps.onMenuChanged()
+    },
     onAccess: (access) => {
       stopWatchingCalls?.()
       calls.reset()
@@ -108,6 +130,7 @@ export function createMeetings(deps: MeetingsDeps) {
       }
       bindShortcuts()
       deps.onTrayChanged()
+      deps.onMenuChanged()
     },
   })
 
@@ -343,6 +366,15 @@ export function createMeetings(deps: MeetingsDeps) {
     if (message) await showShellDialog({ message, buttons: ['OK'], floating: true })
   }
 
+  /** Hears the person through this microphone from now on; null is this Mac's default. */
+  function chooseMicrophone(microphone: Microphone | null): void {
+    // Picked again, it is tried again, as one that would not open may now.
+    service.switchMicrophone(microphone?.deviceId ?? null)
+    if (microphone?.deviceId === config.get('meetingMicrophone')?.deviceId) return
+    config.set('meetingMicrophone', microphone ?? undefined)
+    deps.onMenuChanged()
+  }
+
   function bindShortcuts(): void {
     const allowed = service.access() !== null
     shortcuts.record.bind(allowed ? readMeetingShortcut(config, 'record') : null)
@@ -392,6 +424,37 @@ export function createMeetings(deps: MeetingsDeps) {
       return resumable
         ? [{ label: 'Resume Recording', click: () => void resume() }, start]
         : [start]
+    },
+    /**
+     * The app menu's Microphone submenu, while this person can record. A chosen microphone that is
+     * unplugged stays listed: it is heard through again once it is back.
+     */
+    microphoneMenu(): MenuItemConstructorOptions | null {
+      if (!service.access()) return null
+      const chosen = config.get('meetingMicrophone') ?? null
+      const listed =
+        chosen && !microphones.some(({ deviceId }) => deviceId === chosen.deviceId)
+          ? [...microphones, chosen]
+          : microphones
+      const item = (label: string, microphone: Microphone | null): MenuItemConstructorOptions => ({
+        label,
+        type: 'radio',
+        checked: microphone?.deviceId === chosen?.deviceId,
+        click: () => chooseMicrophone(microphone),
+      })
+      return {
+        label: 'Microphone',
+        submenu: [
+          item('System Default', null),
+          ...listed.map((microphone) => item(microphone.label, microphone)),
+          ...(microphones.length === 0
+            ? [
+                { type: 'separator' as const },
+                { label: 'Other Microphones Appear While Recording', enabled: false },
+              ]
+            : []),
+        ],
+      }
     },
     /** The meeting window's page, for checks that must see every app page before a relaunch. */
     webContents: () => meetingWindow.webContents(),

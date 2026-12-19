@@ -78,6 +78,8 @@ beforeEach(() => {
       asked.push(track)
       return { retryAfterMs: null }
     },
+    microphone: () => null,
+    onMicrophones: () => {},
   }).start(0)
   const [win] = BrowserWindow.instances
   page = win

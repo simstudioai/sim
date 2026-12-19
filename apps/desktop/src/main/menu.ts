@@ -37,6 +37,8 @@ export interface MenuDeps {
   signOut: () => void
   checkForUpdates: () => void
   openDiagnostics: () => void
+  /** The Microphone submenu for meetings, which only a Mac records; null while they cannot be. */
+  microphoneMenu: () => MenuItemConstructorOptions | null
   /** Injectable so each platform's template is testable on any host. */
   platform?: NodeJS.Platform
 }
@@ -51,6 +53,7 @@ interface SharedMenuItems {
   aboutItem: MenuItemConstructorOptions
   settingsItem: MenuItemConstructorOptions
   serverItem: MenuItemConstructorOptions
+  microphoneItems: MenuItemConstructorOptions[]
   checkForUpdatesItem: MenuItemConstructorOptions
   signOutItem: MenuItemConstructorOptions
   folderAccessItem: MenuItemConstructorOptions
@@ -229,6 +232,8 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     label: 'Server…',
     click: deps.openServerSettings,
   }
+  const microphoneMenu = deps.microphoneMenu()
+  const microphoneItems = microphoneMenu ? [microphoneMenu] : []
   const checkForUpdatesItem: MenuItemConstructorOptions = {
     label: 'Check for Updates…',
     click: deps.checkForUpdates,
@@ -341,6 +346,7 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     aboutItem,
     settingsItem,
     serverItem,
+    microphoneItems,
     checkForUpdatesItem,
     signOutItem,
     folderAccessItem,
@@ -432,6 +438,7 @@ function buildMacMenu({
   aboutItem,
   settingsItem,
   serverItem,
+  microphoneItems,
   checkForUpdatesItem,
   signOutItem,
   folderAccessItem,
@@ -447,6 +454,7 @@ function buildMacMenu({
         aboutItem,
         settingsItem,
         serverItem,
+        ...microphoneItems,
         checkForUpdatesItem,
         signOutItem,
         { type: 'separator' },
@@ -477,9 +485,9 @@ function buildMacMenu({
   ]
 }
 
-/**
- * Installs the application menu.
- */
-export function installApplicationMenu(deps: MenuDeps): void {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate(deps)))
+/** Installs the application menu, and returns how to build it again once what it shows changes. */
+export function installApplicationMenu(deps: MenuDeps): () => void {
+  const install = () => Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate(deps)))
+  install()
+  return install
 }
