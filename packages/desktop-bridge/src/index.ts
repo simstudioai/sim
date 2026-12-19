@@ -1267,6 +1267,12 @@ export interface DesktopUpdateState {
    * and the advance action opens the installer in the browser.
    */
   manual?: boolean
+  /**
+   * True when the organization manages updates (the `disableAutoUpdates`
+   * managed preference): the shell never checks for or offers an update, so
+   * `status` stays `idle`.
+   */
+  disabledByPolicy?: boolean
 }
 
 /** The shell updater surface. */
