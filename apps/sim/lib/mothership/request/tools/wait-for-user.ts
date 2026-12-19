@@ -20,8 +20,8 @@ import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secr
 
 const logger = createLogger('WaitForUser')
 
-/** Long enough to read an answer that landed as the wait ran out. */
-const LATE_ANSWER_READ_MS = 5_000
+/** Long enough to read back the stored result once the wait ran out. */
+const SETTLED_READ_MS = 5_000
 
 /** "N minutes" for whole minutes, "N seconds" otherwise, so the agent reads how long it was. */
 function waitDuration(seconds: number): string {
@@ -131,30 +131,33 @@ export async function waitForUserAnswer({
   const waited = Math.min(seconds, Math.round((Date.now() - startedAt) / 1000))
   const timedOut = waitForUserOutcome('timeout', waited)
   const { toolCallId, runId, userId } = wait
-  // Stored the way the chat's own answer is, so a takeover that re-reads the call can restore it.
-  const stored = runId
-    ? await sealClientToolSettlement((await getAsyncToolCall(toolCallId))?.result, {
-        toolCallId,
-        runId,
-        userId,
-        message: timedOut.outcome,
-        data: timedOut,
-      })
-    : timedOut
-  const settled = await settleClientToolCall({
-    toolCallId,
-    status: ASYNC_TOOL_CONFIRMATION_STATUS.success,
-    message: timedOut.outcome,
-    data: stored,
-    guard: { kind: 'open' },
-  })
-  if (settled === 'updated') {
+  const settle = (data: unknown) =>
+    settleClientToolCall({
+      toolCallId,
+      status: ASYNC_TOOL_CONFIRMATION_STATUS.success,
+      message: timedOut.outcome,
+      data,
+      guard: { kind: 'open' },
+    })
+  if (!runId) {
+    await settle(timedOut)
     return {
       status: ASYNC_TOOL_CONFIRMATION_STATUS.success,
       message: timedOut.outcome,
       data: timedOut,
     }
   }
-  const late = await waitForClientToolCompletion({ ...wait, timeoutMs: LATE_ANSWER_READ_MS })
-  return late ? answered(late, seconds) : null
+  // Stored and read back the way the chat's own answer is, so it is projected and persisted for a
+  // takeover or restart that re-reads the call; an answer that won the race is read instead.
+  await settle(
+    await sealClientToolSettlement((await getAsyncToolCall(toolCallId))?.result, {
+      toolCallId,
+      runId,
+      userId,
+      message: timedOut.outcome,
+      data: timedOut,
+    })
+  )
+  const settled = await waitForClientToolCompletion({ ...wait, timeoutMs: SETTLED_READ_MS })
+  return settled ? answered(settled, seconds) : null
 }
