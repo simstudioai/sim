@@ -154,7 +154,8 @@ export function AddMembersModal({
                   className='min-w-0 flex-1'
                 />
                 <Chip onClick={handleToggleAll}>
-                  {allFilteredSelected ? 'Deselect All' : 'Select All'}
+                  {/* With more pages unloaded, the toggle can only cover the rows on screen. */}
+                  {`${allFilteredSelected ? 'Deselect' : 'Select'} ${roster.hasNextPage ? 'shown' : 'all'}`}
                 </Chip>
               </div>
 
