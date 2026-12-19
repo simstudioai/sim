@@ -87,7 +87,7 @@ export function isInternalTriggerProvider(provider: string | null): boolean {
  * trigger a permission group's `disableWebhookTriggers` withholds, on deploy and on resume alike;
  * provider triggers (Slack, GitHub), polling triggers and internal triggers are not governed by it.
  */
-export const GENERIC_WEBHOOK_TRIGGER_ID = 'generic_webhook'
+const GENERIC_WEBHOOK_TRIGGER_ID = 'generic_webhook'
 const GENERIC_WEBHOOK_PROVIDER = 'generic'
 
 /**

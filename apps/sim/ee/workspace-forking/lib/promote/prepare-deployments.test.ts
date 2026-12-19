@@ -95,7 +95,7 @@ describe('prepareForkSyncDeployments webhook-trigger gate', () => {
     } as WorkflowState)
     mocks.prepare.mockImplementation(
       async (input: { params: { admitDraft: GraphAdmission }; workflowState: WorkflowState }) => {
-        const refusal = await input.params.admitDraft(input.workflowState)
+        const refusal = await input.params.admitDraft(input.workflowState, db)
         return refusal
           ? { success: false, error: refusal.message, errorCode: refusal.code }
           : { success: true, operation: { id: 'operation-1' } }

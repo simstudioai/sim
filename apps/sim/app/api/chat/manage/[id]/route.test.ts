@@ -6,6 +6,7 @@
  * the deployment orchestration — not a route-local access helper.
  */
 
+import { db } from '@sim/db'
 import {
   auditMock,
   auditMockFns,
@@ -369,29 +370,32 @@ describe('internal chat deployment routes', () => {
         })
         triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === 'generic_webhook')
         mockPerformFullDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
-          const refusal = await params.admitDraft({
-            blocks: {
-              hook: {
-                id: 'hook',
-                type: 'generic_webhook',
-                name: 'Webhook',
-                position: { x: 0, y: 0 },
-                enabled: true,
-                triggerMode: true,
-                outputs: {},
-                subBlocks: {
-                  selectedTriggerId: {
-                    id: 'selectedTriggerId',
-                    type: 'dropdown',
-                    value: 'generic_webhook',
+          const refusal = await params.admitDraft(
+            {
+              blocks: {
+                hook: {
+                  id: 'hook',
+                  type: 'generic_webhook',
+                  name: 'Webhook',
+                  position: { x: 0, y: 0 },
+                  enabled: true,
+                  triggerMode: true,
+                  outputs: {},
+                  subBlocks: {
+                    selectedTriggerId: {
+                      id: 'selectedTriggerId',
+                      type: 'dropdown',
+                      value: 'generic_webhook',
+                    },
                   },
                 },
               },
-            },
-            edges: [],
-            loops: {},
-            parallels: {},
-          } as WorkflowState)
+              edges: [],
+              loops: {},
+              parallels: {},
+            } as WorkflowState,
+            db
+          )
           return refusal
             ? { success: false, error: refusal.message, errorCode: refusal.code }
             : { success: true, version: 2, latestDeploymentAttempt: { status: 'active' } }

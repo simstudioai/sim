@@ -82,18 +82,17 @@ export interface DeploymentAttemptResult {
   } | null
 }
 
-/** Why an admission hook refused the graph a publish was about to make live. */
-export interface GraphAdmissionRefusal {
-  message: string
-  code: OrchestrationErrorCode
-}
-
 /**
- * Checks the graph a publish is about to make live, before anything is admitted: a refusal
- * refuses the publish with its own message and code. Required on every publish so a new caller
- * decides its gate rather than skipping it by omission.
+ * Checks the graph a publish is about to make live: a refusal refuses the publish with its own
+ * message and code. It runs inside the admission's transaction (`executor`), under the workflow's
+ * deployment lock and before anything is written, so what it reads about the live deployment
+ * cannot change before the publish is admitted. Required on every publish so a new caller decides
+ * its gate rather than skipping it by omission.
  */
-export type GraphAdmission = (graph: WorkflowState) => Promise<GraphAdmissionRefusal | null>
+export type GraphAdmission = (
+  graph: WorkflowState,
+  executor: DbOrTx
+) => Promise<{ message: string; code: OrchestrationErrorCode } | null>
 
 /**
  * The admission for a caller no permission group governs, such as the admin API or a test
@@ -221,8 +220,6 @@ export async function prepareWorkflowSnapshotDeployment(params: {
   workspaceOperationId?: string
 }) {
   const workflowState = params.workflowState
-  const refusal = await params.params.admitDraft(workflowState)
-  if (refusal) return { success: false as const, error: refusal.message, errorCode: refusal.code }
   const validation = await validateDeploymentState(workflowState.blocks)
   if (!validation.success) return validation
 
@@ -245,6 +242,7 @@ export async function prepareWorkflowSnapshotDeployment(params: {
     name: params.params.versionName,
     description: params.params.versionDescription,
     readinessComponents: DEPLOYMENT_READINESS_COMPONENTS,
+    admit: (tx) => params.params.admitDraft(workflowState, tx),
     onPrepareTransaction: async (tx, operation) => {
       if (!operation.deploymentVersionId || operation.version === null) {
         throw new Error('Prepared deployment operation is missing its target version')
@@ -270,7 +268,10 @@ export async function prepareWorkflowSnapshotDeployment(params: {
     return {
       success: false as const,
       error: prepared.error,
-      errorCode: mapPrepareFailureCode(prepared.reason),
+      errorCode:
+        prepared.reason === 'admission_refused'
+          ? prepared.errorCode
+          : mapPrepareFailureCode(prepared.reason),
     }
   }
 
@@ -807,9 +808,6 @@ export async function performActivateVersion(
     return { success: false, error: 'Invalid deployed state structure', errorCode: 'validation' }
   }
 
-  const refusal = await params.admitVersion(versionRow.state as WorkflowState)
-  if (refusal) return { success: false, error: refusal.message, errorCode: refusal.code }
-
   const scheduleValidation = validateWorkflowSchedules(blocks as Record<string, BlockState>)
   if (!scheduleValidation.isValid) {
     return {
@@ -843,6 +841,7 @@ export async function performActivateVersion(
       description: params.description,
       requestId,
       idempotencyKey,
+      admit: (tx) => params.admitVersion(versionRow.state as WorkflowState, tx),
     })
   } catch (error) {
     logger.error('Version activation preparation failed', { requestId, workflowId, version, error })
@@ -866,6 +865,7 @@ async function performStableVersionActivation(params: {
   description?: string | null
   requestId: string
   idempotencyKey: string
+  admit: (tx: DbOrTx) => ReturnType<GraphAdmission>
 }): Promise<PerformActivateVersionResult> {
   const requestIdentity = createDeploymentRequestIdentity(
     {
@@ -887,6 +887,7 @@ async function performStableVersionActivation(params: {
     actorId: params.actorId,
     ...requestIdentity,
     readinessComponents: DEPLOYMENT_READINESS_COMPONENTS,
+    admit: params.admit,
     onPrepareTransaction: async (tx, operation) => {
       if (!operation.deploymentVersionId || operation.version === null) {
         throw new Error('Prepared activation operation is missing its target version')
@@ -920,7 +921,10 @@ async function performStableVersionActivation(params: {
     return {
       success: false as const,
       error: prepared.error,
-      errorCode: mapPrepareFailureCode(prepared.reason),
+      errorCode:
+        prepared.reason === 'admission_refused'
+          ? prepared.errorCode
+          : mapPrepareFailureCode(prepared.reason),
     }
   }
 

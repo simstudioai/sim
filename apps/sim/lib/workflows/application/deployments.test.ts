@@ -1,4 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
+import { db } from '@sim/db'
 import { WorkflowLockedError } from '@sim/platform-authz/workflow'
 import { queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import {
@@ -483,7 +484,7 @@ describe('workflow deployment application use cases', () => {
       liveRows = []
       const admit = async (gate: GraphAdmission) => {
         queueTableRows(schemaMock.webhook, liveRows)
-        return gate({ blocks: publishedBlocks, edges: [], loops: {}, parallels: {} })
+        return gate({ blocks: publishedBlocks, edges: [], loops: {}, parallels: {} }, db)
       }
       mockDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
         const refusal = await admit(params.admitDraft)

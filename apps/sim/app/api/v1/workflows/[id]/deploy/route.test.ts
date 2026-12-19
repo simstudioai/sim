@@ -4,6 +4,7 @@
  * mapping of orchestration results to v1 API responses.
  */
 
+import { db } from '@sim/db'
 import { WorkflowLockedError } from '@sim/platform-authz/workflow'
 import {
   createPersonalApiKeyPrincipal,
@@ -167,9 +168,12 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
         disableWebhookTriggers: true,
       })
       triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === 'generic_webhook')
-      v1LogsMetaMockFns.mockCreateApiResponse.mockReturnValue({ body: {}, headers: {} })
+      v1LogsMetaMockFns.mockCreateApiResponse.mockImplementation((_data, limits) => ({
+        body: { limits },
+        headers: {},
+      }))
       mockPerformFullDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
-        const refusal = await params.admitDraft(WEBHOOK_GRAPH)
+        const refusal = await params.admitDraft(WEBHOOK_GRAPH, db)
         return refusal
           ? { success: false, error: refusal.message, errorCode: refusal.code }
           : { success: true, version: 4, activeDeployment: null, latestDeploymentAttempt: null }

@@ -46,7 +46,7 @@ export async function prepareForkSyncDeployments(
       )
     )
   const byId = new Map(targets.map((target) => [target.id, target]))
-  const admitDraft = webhookTriggerAdmissionForUser(params.userId, params.targetWorkspaceId, tx)
+  const admitDraft = webhookTriggerAdmissionForUser(params.userId, params.targetWorkspaceId)
   for (const item of [...items].sort((a, b) =>
     compareStrings(a.targetWorkflowId, b.targetWorkflowId)
   )) {

@@ -4,6 +4,7 @@
  * and the mapping of activation results to v1 API responses.
  */
 
+import { db } from '@sim/db'
 import { WorkflowLockedError } from '@sim/platform-authz/workflow'
 import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
@@ -158,29 +159,32 @@ describe('POST /api/v1/workflows/[id]/rollback', () => {
     triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === 'generic_webhook')
     mockPerformActivateVersion.mockImplementation(
       async (params: { admitVersion: GraphAdmission }) => {
-        const refusal = await params.admitVersion({
-          blocks: {
-            hook: {
-              id: 'hook',
-              type: 'generic_webhook',
-              name: 'Webhook',
-              position: { x: 0, y: 0 },
-              enabled: true,
-              triggerMode: true,
-              outputs: {},
-              subBlocks: {
-                selectedTriggerId: {
-                  id: 'selectedTriggerId',
-                  type: 'dropdown',
-                  value: 'generic_webhook',
+        const refusal = await params.admitVersion(
+          {
+            blocks: {
+              hook: {
+                id: 'hook',
+                type: 'generic_webhook',
+                name: 'Webhook',
+                position: { x: 0, y: 0 },
+                enabled: true,
+                triggerMode: true,
+                outputs: {},
+                subBlocks: {
+                  selectedTriggerId: {
+                    id: 'selectedTriggerId',
+                    type: 'dropdown',
+                    value: 'generic_webhook',
+                  },
                 },
               },
             },
-          },
-          edges: [],
-          loops: {},
-          parallels: {},
-        } as WorkflowState)
+            edges: [],
+            loops: {},
+            parallels: {},
+          } as WorkflowState,
+          db
+        )
         return refusal
           ? { success: false, error: refusal.message, errorCode: refusal.code }
           : { success: true }

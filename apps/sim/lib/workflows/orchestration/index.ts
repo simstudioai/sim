@@ -5,7 +5,6 @@ export {
 export {
   admitAnyGraph,
   type GraphAdmission,
-  type GraphAdmissionRefusal,
   getWorkflowDeploymentSummary,
   performActivateVersion,
   performFullDeploy,

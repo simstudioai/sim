@@ -4,6 +4,7 @@ import type { DbOrTx } from '@sim/workflow-persistence/types'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
 import type { InferSelectModel } from 'drizzle-orm'
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
+import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   canTransitionDeploymentOperation,
@@ -40,6 +41,12 @@ type MutationFailureReason =
 export type PrepareDeploymentOperationResult =
   | { success: true; operation: WorkflowDeploymentOperation; reused: boolean }
   | { success: false; reason: PrepareFailureReason; error: string }
+  | {
+      success: false
+      reason: 'admission_refused'
+      error: string
+      errorCode: OrchestrationErrorCode
+    }
 
 export type DeploymentOperationMutationResult =
   | { success: true; operation: WorkflowDeploymentOperation }
@@ -52,6 +59,13 @@ interface PrepareOperationBase {
   idempotencyKey?: string
   readinessComponents?: readonly string[]
   tx?: DbOrTx
+  /**
+   * Decides on `tx`, under the workflow lock and once the active version is settled, whether the
+   * request may be admitted at all: a refusal writes nothing and is returned with its own code.
+   * What it reads cannot change between its decision and the admission, since every other
+   * deployment of the workflow waits on the same lock.
+   */
+  admit?: (tx: DbOrTx) => Promise<{ message: string; code: OrchestrationErrorCode } | null>
   onPrepareTransaction?: (tx: DbOrTx, operation: WorkflowDeploymentOperation) => Promise<void>
 }
 
@@ -840,6 +854,16 @@ async function prepareOperation(
       )
       .orderBy(desc(workflowDeploymentVersion.version))
       .limit(1)
+
+    const refusal = await params.admit?.(tx)
+    if (refusal) {
+      return {
+        success: false,
+        reason: 'admission_refused',
+        error: refusal.message,
+        errorCode: refusal.code,
+      }
+    }
 
     const targetResult = await resolveTarget({
       tx,

@@ -23,7 +23,6 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
 import { v2WorkflowErrorPolicies } from '@/lib/workflows/api'
 import { activateWorkflowVersion, deployWorkflow } from '@/lib/workflows/application/deployments'
 
@@ -42,7 +41,6 @@ const liveWebhookId = generateId()
 const liveHookId = generateId()
 const addedHookId = generateId()
 const otherHookId = generateId()
-const pollingBlockId = generateId()
 
 const deployer = createSessionPrincipal({ userId: deployerId })
 
@@ -213,7 +211,7 @@ beforeAll(async () => {
     blockId: liveHookId,
     provider: 'generic',
     providerConfig: { triggerId: 'generic_webhook' },
-    path: `deploy-webhook-gate-${generateId()}`,
+    path: liveHookId,
     isActive: true,
     failedCount: 0,
     registrationStatus: 'active',
@@ -268,25 +266,6 @@ check('republishing a paused webhook trigger is refused, as resuming it is', asy
   }
 })
 
-check(
-  'republishing the live generic webhook beside a new polling trigger passes the gate',
-  async () => {
-    await db.insert(workflowBlocks).values({
-      id: pollingBlockId,
-      workflowId,
-      type: 'rss',
-      name: 'RSS feed',
-      positionX: '0',
-      positionY: '0',
-      triggerMode: true,
-      subBlocks: {
-        selectedTriggerId: { id: 'selectedTriggerId', type: 'dropdown', value: 'rss_poller' },
-      },
-    })
-    const error = await deploy().then(
-      () => null,
-      (caught: unknown) => caught
-    )
-    expect(error).not.toBeInstanceOf(PermissionGroupCapabilityError)
-  }
-)
+check('republishing the generic webhook the live deployment already runs deploys', async () => {
+  await expect(deploy()).resolves.toMatchObject({ success: true })
+})

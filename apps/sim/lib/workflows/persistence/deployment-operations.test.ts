@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import { dbChainMockFns, resetDbChainMock, schemaMock } from '@sim/testing'
 import { idMock, idMockFns } from '@sim/testing/mocks/id.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -181,6 +182,43 @@ describe('deployment operation persistence', () => {
     )
     expect(dbChainMockFns.update).not.toHaveBeenCalledWith(schemaMock.workflow)
     expect(dbChainMockFns.update).not.toHaveBeenCalledWith(schemaMock.workflowDeploymentVersion)
+  })
+
+  /**
+   * A gate on what is live must read it where no concurrent deployment can
+   * change it before this one is admitted: on the transaction that holds the
+   * workflow lock, once the active version this attempt supersedes is read.
+   */
+  it('decides admission on the locking transaction after the lock and active version, writing nothing on refusal', async () => {
+    dbChainMockFns.for.mockResolvedValueOnce([{ id: WORKFLOW_ID, archivedAt: null }])
+    dbChainMockFns.limit.mockResolvedValueOnce([{ id: 'version-live' }])
+    const admit = vi
+      .fn()
+      .mockResolvedValue({ message: 'Refused under the lock', code: 'forbidden' })
+
+    const result = await prepareWorkflowDeployment({
+      workflowId: WORKFLOW_ID,
+      actorId: 'user-1',
+      requestHash: 'hash-1',
+      workflowState: workflowState(),
+      tx: db,
+      admit,
+    })
+
+    expect(result).toEqual({
+      success: false,
+      reason: 'admission_refused',
+      error: 'Refused under the lock',
+      errorCode: 'forbidden',
+    })
+    expect(admit).toHaveBeenCalledWith(db)
+    const [lockedAt] = dbChainMockFns.for.mock.invocationCallOrder
+    const [activeVersionReadAt] = dbChainMockFns.limit.mock.invocationCallOrder
+    const [admittedAt] = admit.mock.invocationCallOrder
+    expect(lockedAt).toBeLessThan(admittedAt)
+    expect(activeVersionReadAt).toBeLessThan(admittedAt)
+    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+    expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })
 
   it('rejects reuse of an idempotency key with a different request hash', async () => {

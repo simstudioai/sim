@@ -204,11 +204,12 @@ interface PublishTarget {
 async function webhookTriggerRefusal(
   principal: Principal,
   target: PublishTarget,
-  graph: WorkflowState
+  graph: WorkflowState,
+  executor: DbOrTx
 ): Promise<OrchestrationError | null> {
   const triggers = genericWebhookTriggerBlocks(graph.blocks)
   if (triggers.length === 0 || !(await isWebhookTriggerWithheld(principal, target))) return null
-  const created = await findNewWebhookTriggers(target.workflowId, triggers)
+  const created = await findNewWebhookTriggers(target.workflowId, triggers, executor)
   return created.length > 0 ? capabilityRefusalError('triggers.webhook') : null
 }
 
@@ -218,15 +219,15 @@ async function webhookTriggerRefusal(
  * established, inside the caller's transaction: a fork sync deploys every copied
  * graph in the destination exactly as a deploy there would. Forking admits only
  * a person as its subject, so `userId` is the governed principal. The group is
- * read on `executor`, once per sync, and only when a graph has a trigger.
+ * read on the admission's transaction, once per sync, and only when a graph
+ * has a trigger.
  */
 export function webhookTriggerAdmissionForUser(
   userId: string,
-  workspaceId: string,
-  executor: DbOrTx
+  workspaceId: string
 ): (workflowId: string) => GraphAdmission {
   let withheld: Promise<boolean> | undefined
-  return (workflowId) => async (graph) => {
+  return (workflowId) => async (graph, executor) => {
     const triggers = genericWebhookTriggerBlocks(graph.blocks)
     if (triggers.length === 0) return null
     withheld ??= resolvePermissionGroupConfig(userId, workspaceId, undefined, executor).then(
@@ -242,18 +243,20 @@ export function webhookTriggerAdmissionForUser(
 
 /**
  * Runs a publish under a gate the orchestration applies to the exact graph it
- * is about to make live, so an edit landing between a check and the snapshot
- * can never go live unchecked. The gate's own error is thrown once the publish
+ * is about to make live, inside the admission's transaction and under the
+ * workflow's deployment lock, so neither an edit to the draft nor a concurrent
+ * deployment changing what is live can slip between the check and the
+ * admission. The gate's own error is thrown once the publish
  * returns, so a capability refusal keeps its detail code past the
  * orchestration's result.
  */
 async function withGraphAdmission<R>(
-  gate: (graph: WorkflowState) => Promise<OrchestrationError | null>,
+  gate: (graph: WorkflowState, executor: DbOrTx) => Promise<OrchestrationError | null>,
   publish: (admit: GraphAdmission) => Promise<R>
 ): Promise<R> {
   let refusal: OrchestrationError | null = null
-  const result = await publish(async (graph) => {
-    refusal = await gate(graph)
+  const result = await publish(async (graph, executor) => {
+    refusal = await gate(graph, executor)
     return refusal ? { message: refusal.message, code: refusal.code } : null
   })
   if (refusal) throw refusal
@@ -269,7 +272,10 @@ export function withWebhookTriggerAdmission<R>(
   target: PublishTarget,
   publish: (admit: GraphAdmission) => Promise<R>
 ): Promise<R> {
-  return withGraphAdmission((graph) => webhookTriggerRefusal(principal, target, graph), publish)
+  return withGraphAdmission(
+    (graph, executor) => webhookTriggerRefusal(principal, target, graph, executor),
+    publish
+  )
 }
 
 /**
@@ -288,8 +294,8 @@ export function withDeployAdmission<R>(
   publish: (admission: DraftAdmission) => Promise<R>
 ): Promise<R> {
   return withGraphAdmission(
-    async (draft) => {
-      const refusal = await webhookTriggerRefusal(principal, context, draft)
+    async (draft, executor) => {
+      const refusal = await webhookTriggerRefusal(principal, context, draft, executor)
       if (refusal || expected === undefined) return refusal
       return (await draftSourceFingerprint(principal, context, draft)) === expected
         ? null
