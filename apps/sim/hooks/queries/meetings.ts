@@ -252,20 +252,33 @@ function recheckAccess(client: QueryClient, organizationId: string, meetingId: s
   return client.invalidateQueries({ queryKey: meetingKeys.meeting(organizationId, meetingId) })
 }
 
-export function useRenameMeeting(organizationId: string, meetingId: string) {
+/**
+ * A change that answers with the meeting as it now is. The lists show its title, status and gist,
+ * so they are read again.
+ */
+function useMeetingMutation<Variables>(
+  organizationId: string,
+  meetingId: string,
+  change: (variables: Variables) => Promise<{ meeting: Meeting }>
+) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (title: string) =>
-      requestJson(updateMeetingContract, {
-        params: { id: organizationId, meetingId },
-        body: { title },
-      }),
+    mutationFn: change,
     onSuccess: ({ meeting }) => {
       client.setQueryData(meetingKeys.meeting(organizationId, meetingId), meeting)
       void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
     },
     onError: () => recheckAccess(client, organizationId, meetingId),
   })
+}
+
+export function useRenameMeeting(organizationId: string, meetingId: string) {
+  return useMeetingMutation(organizationId, meetingId, (title: string) =>
+    requestJson(updateMeetingContract, {
+      params: { id: organizationId, meetingId },
+      body: { title },
+    })
+  )
 }
 
 /**
@@ -336,17 +349,14 @@ export function useRestoreMeeting(organizationId: string) {
   })
 }
 
+/** Writes the summary again; `replaceEdits` writes over the one its owner edited. */
 export function useRetryMeetingSummary(organizationId: string, meetingId: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      requestJson(retryMeetingSummaryContract, { params: { id: organizationId, meetingId } }),
-    onSuccess: ({ meeting }) => {
-      client.setQueryData(meetingKeys.meeting(organizationId, meetingId), meeting)
-      void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
-    },
-    onError: () => recheckAccess(client, organizationId, meetingId),
-  })
+  return useMeetingMutation(organizationId, meetingId, (replaceEdits: boolean) =>
+    requestJson(retryMeetingSummaryContract, {
+      params: { id: organizationId, meetingId },
+      body: { replaceEdits },
+    })
+  )
 }
 
 export function useMeetingShares(organizationId: string, meetingId: string, enabled: boolean) {
@@ -422,25 +432,8 @@ export function useMeetingCalendarEvents(organizationId: string, meetingId: stri
   })
 }
 
-/** A linked event can name the meeting, so the lists that show its title are read again. */
-function useCalendarEventMutation<Variables>(
-  organizationId: string,
-  meetingId: string,
-  change: (variables: Variables) => Promise<{ meeting: Meeting }>
-) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: change,
-    onSuccess: ({ meeting }) => {
-      client.setQueryData(meetingKeys.meeting(organizationId, meetingId), meeting)
-      void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
-    },
-    onError: () => recheckAccess(client, organizationId, meetingId),
-  })
-}
-
 export function useLinkCalendarEvent(organizationId: string, meetingId: string) {
-  return useCalendarEventMutation(
+  return useMeetingMutation(
     organizationId,
     meetingId,
     ({ provider, calendarId, eventId }: NearbyCalendarEvent) =>
@@ -452,7 +445,7 @@ export function useLinkCalendarEvent(organizationId: string, meetingId: string) 
 }
 
 export function useUnlinkCalendarEvent(organizationId: string, meetingId: string) {
-  return useCalendarEventMutation(organizationId, meetingId, () =>
+  return useMeetingMutation(organizationId, meetingId, () =>
     requestJson(unlinkMeetingCalendarEventContract, { params: { id: organizationId, meetingId } })
   )
 }

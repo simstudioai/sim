@@ -127,7 +127,10 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       timeZone: row.timeZone,
       owner: { id: row.ownerUserId, name: row.ownerName },
       isOwner: row.isOwner,
-      summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
+      summary:
+        row.gist !== null && row.body !== null
+          ? { gist: row.gist, body: row.body, edited: row.editedByOwnerAt !== null }
+          : null,
       summaryFailure,
       outOfUsage: summaryFailure === 'out_of_usage',
       importSource: row.importSource,

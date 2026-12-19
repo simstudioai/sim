@@ -11,7 +11,16 @@ import {
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { Calendar, FileText, MessageSquareText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
+import {
+  Calendar,
+  FileText,
+  MessageSquareText,
+  Mic,
+  Pencil,
+  RefreshCw,
+  Send,
+  Trash,
+} from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -25,16 +34,19 @@ import { LinkEventModal } from '@/app/o/[organizationId]/meetings/[meetingId]/li
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { MeetingEvent } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-event'
-import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
+import {
+  MeetingSummary,
+  useSummarizeAgain,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
 import {
   MEETING_TABS,
   meetingParsers,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
-import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
+import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { resumeAction } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -88,6 +100,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
   const [deleting, setDeleting] = useState(false)
   const [linkingEvent, setLinkingEvent] = useState(false)
   const rename = useRenameMeeting(organizationId, meeting.id)
+  const regenerate = useSummarizeAgain(organizationId, meeting)
   const { editingId, editValue, isSaving, setEditValue, startRename, submitRename, cancelRename } =
     useInlineRename({
       onSave: (_id, title) =>
@@ -129,6 +142,12 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
   const status =
     !stopped && (localPhase === 'saving' || localPhase === 'stopped') ? 'saving' : meeting.status
   const description = describeMeeting(meeting)
+  const canRegenerate =
+    (meeting.status === 'ready' || meeting.status === 'failed') &&
+    meeting.summary !== null &&
+    meeting.transcriptUnavailable === null &&
+    meeting.importSource === null &&
+    !isBeingRecorded
 
   return (
     <Resource>
@@ -162,6 +181,16 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                           label: 'Link calendar event',
                           icon: Calendar,
                           onClick: () => setLinkingEvent(true),
+                        },
+                      ]
+                    : []),
+                  ...(canRegenerate
+                    ? [
+                        {
+                          label: 'Regenerate summary',
+                          icon: RefreshCw,
+                          onClick: regenerate.start,
+                          disabled: regenerate.isPending,
                         },
                       ]
                     : []),
@@ -277,6 +306,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                   meeting={meeting}
                   isBeingRecorded={isBeingRecorded}
                   onLineSelect={showLine}
+                  onTranscriptOpen={() => void setPanel({ panel: 'transcript', line: null })}
                 />
               )}
             </div>
@@ -317,6 +347,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
           onClose={() => setLinkingEvent(false)}
         />
       )}
+      {regenerate.modal}
       {deleting && (
         <DeleteMeetingModal
           organizationId={organizationId}

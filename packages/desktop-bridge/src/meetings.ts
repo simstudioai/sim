@@ -41,6 +41,15 @@ export type MeetingRemedy =
 export interface MeetingMessage {
   text: string
   remedy?: MeetingRemedy
+  /** The macOS privacy settings where Sim is allowed to hear what it cannot. */
+  settings?: 'microphone' | 'call-audio'
+}
+
+/** Whether a recording is under way, paused or not. */
+export function isLivePhase(
+  phase: DesktopMeetingRecording['phase']
+): phase is 'recording' | 'paused' {
+  return phase === 'recording' || phase === 'paused'
 }
 
 function describeNotice(notice: DesktopMeetingNotice): MeetingMessage | null {
@@ -66,16 +75,18 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
       return {
         text: 'Only your microphone is being transcribed',
         remedy: { type: 'retry', track: 'others' },
+        settings: 'call-audio',
       }
     }
     if (me === 'failed') {
       return {
         text: 'Only the call is being transcribed',
         remedy: { type: 'retry', track: 'me' },
+        settings: 'microphone',
       }
     }
   }
-  if (connection === 'reconnecting' && (phase === 'recording' || phase === 'paused')) {
+  if (connection === 'reconnecting' && isLivePhase(phase)) {
     const unheard =
       phase === 'recording' &&
       me !== 'live' &&

@@ -1,14 +1,19 @@
 'use client'
 
 import { memo, type ReactNode, useEffect, useState } from 'react'
-import type { DesktopMeetingRecording, SimMeetingWindowApi } from '@sim/desktop-bridge'
-import { Badge, Button, Chip, ChipLink, cn, OverflowText } from '@sim/emcn'
-import { FileText, MessageSquareText, Minus, PanelLeft } from '@sim/emcn/icons'
+import {
+  type DesktopMeetingMicrophones,
+  type DesktopMeetingRecording,
+  isLivePhase,
+  type SimMeetingWindowApi,
+} from '@sim/desktop-bridge'
+import { Badge, Button, Chip, ChipDropdown, ChipLink, cn, OverflowText } from '@sim/emcn'
+import { FileText, MessageSquareText, Mic, Minus, PanelLeft } from '@sim/emcn/icons'
+import { formatElapsed } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingWindow } from '@/lib/desktop/meetings'
-import { formatOffset } from '@/lib/meetings/offset'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import MeetingWindowLoading from '@/app/(meeting-window)/o/[organizationId]/meetings/[meetingId]/live/loading'
 import { Ask } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
@@ -34,6 +39,59 @@ const PHASE = {
   paused: { variant: 'orange', label: 'Paused' },
 } as const
 
+/** Stands for this Mac's default microphone among the device ids. */
+const SYSTEM_DEFAULT = 'system-default'
+
+interface MicrophoneChoiceProps {
+  meetings: SimMeetingWindowApi['meetings']
+}
+
+/** Which microphone hears the person, where the app lets this window choose. */
+function MicrophoneChoice({ meetings }: MicrophoneChoiceProps) {
+  const [choice, setChoice] = useState<DesktopMeetingMicrophones>()
+
+  useEffect(() => {
+    const { getMicrophones, onMicrophones } = meetings
+    if (!getMicrophones || !onMicrophones) return
+    let told = false
+    let disposed = false
+    const unsubscribe = onMicrophones((next) => {
+      told = true
+      setChoice(next)
+    })
+    // What is sent meanwhile is newer than the answer.
+    void getMicrophones().then((current) => {
+      if (!told && !disposed) setChoice(current)
+    })
+    return () => {
+      disposed = true
+      unsubscribe()
+    }
+  }, [meetings])
+
+  const { chooseMicrophone } = meetings
+  if (!choice || !chooseMicrophone) return null
+  const options = [
+    { value: SYSTEM_DEFAULT, label: 'System default' },
+    ...choice.microphones.map(({ deviceId, label }) => ({ value: deviceId, label })),
+  ]
+  const chosen = choice.chosen ?? SYSTEM_DEFAULT
+  const name = options.find(({ value }) => value === chosen)?.label
+  return (
+    <ChipDropdown
+      variant='ghost'
+      iconOnly
+      leftIcon={Mic}
+      aria-label={`Microphone: ${name}`}
+      value={chosen}
+      options={options}
+      align='end'
+      matchTriggerWidth={false}
+      onChange={(value) => void chooseMicrophone(value === SYSTEM_DEFAULT ? null : value)}
+    />
+  )
+}
+
 interface RecordingControlsProps {
   recording: DesktopMeetingRecording
   bridge: SimMeetingWindowApi
@@ -53,14 +111,15 @@ function RecordingControls({ recording, bridge, pageHref, children }: RecordingC
     explainRefusal(await meetings.resume())
   }
 
-  if (phase === 'recording' || phase === 'paused') {
+  if (isLivePhase(phase)) {
     const { variant, label } = PHASE[phase]
     return (
       <div className='flex items-center gap-1'>
         <Badge variant={variant} dot className='mr-auto whitespace-nowrap tabular-nums'>
-          {label} {formatOffset(elapsed)}
+          {label} {formatElapsed(elapsed)}
         </Badge>
         {children}
+        <MicrophoneChoice meetings={meetings} />
         {phase === 'recording' ? (
           <Chip onClick={() => void meetings.pause()}>Pause</Chip>
         ) : (
@@ -75,7 +134,7 @@ function RecordingControls({ recording, bridge, pageHref, children }: RecordingC
   return (
     <div className='flex items-center gap-1'>
       <Badge variant='gray' className='mr-auto whitespace-nowrap tabular-nums'>
-        {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatOffset(elapsed)}`}
+        {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatElapsed(elapsed)}`}
       </Badge>
       {children}
       {recording.resumableUntil && <Chip onClick={() => void resume()}>Resume</Chip>}
@@ -102,16 +161,20 @@ function RecordingNotice({ recording, meetings }: RecordingNoticeProps) {
   if (!message) return null
   const apply = (remedy: RecordingRemedy) =>
     void (remedy.type === 'retry' ? meetings.retryTrack(remedy.track) : meetings.keepRecording())
-  const { text, remedy } = message
+  const { text, remedy, settings } = message
+  const openSettings =
+    settings === 'call-audio'
+      ? meetings.openCallAudioSettings
+      : settings === 'microphone'
+        ? meetings.openMicrophoneSettings
+        : undefined
   return (
     <div
       role='status'
       className='flex shrink-0 items-center gap-2 border-[var(--border)] border-b px-3 py-2 text-[var(--text-body)] text-small'
     >
       <p className='min-w-0 flex-1'>{text}</p>
-      {remedy?.type === 'retry' && remedy.track === 'others' && (
-        <Chip onClick={() => void meetings.openCallAudioSettings()}>Settings</Chip>
-      )}
+      {openSettings && <Chip onClick={() => void openSettings()}>Settings</Chip>}
       {remedy && (
         <Chip variant='border' onClick={() => apply(remedy)}>
           {remedy.type === 'retry' ? 'Retry' : 'Keep recording'}

@@ -1,7 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, Chip, ChipCombobox, type ComboboxOption, toast } from '@sim/emcn'
+import {
+  Avatar,
+  Chip,
+  ChipCombobox,
+  type ComboboxOption,
+  chipContentIconClass,
+  toast,
+} from '@sim/emcn'
+import { Link } from '@sim/emcn/icons'
 import {
   ShareDialog,
   ShareDialogAddPeople,
@@ -10,7 +18,7 @@ import {
 } from '@/components/share-dialog'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
-import type { Meeting } from '@/lib/api/contracts/meetings'
+import type { MeetingListItem } from '@/lib/api/contracts/meetings'
 import { MEETING_SHARE_BATCH_MAX } from '@/lib/meetings/constants'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { copyMeetingLink } from '@/app/o/[organizationId]/meetings/copy-meeting-link'
@@ -88,7 +96,7 @@ function SharedPersonRow({
 
 interface ShareMeetingModalProps {
   organizationId: string
-  meeting: Meeting
+  meeting: Pick<MeetingListItem, 'id' | 'title' | 'owner'>
   open: boolean
   onClose: () => void
 }
@@ -169,6 +177,13 @@ export function ShareMeetingModal({
       name={meeting.title}
       pending={share.isPending}
       error={share.error?.message ?? shares.error?.message}
+      secondaryActions={[
+        {
+          label: 'Copy link',
+          leftAdornment: <Link className={chipContentIconClass} />,
+          onClick: () => void copyMeetingLink(organizationId, meeting.id),
+        },
+      ]}
       primaryAction={{
         label: share.isPending ? 'Sharing...' : 'Share',
         disabled: selected.length === 0 || tooMany || share.isPending,

@@ -1,5 +1,5 @@
+import { formatElapsed } from '@sim/utils/formatting'
 import type { Meeting, TranscriptLine } from '@/lib/api/contracts/meetings'
-import { formatOffset } from '@/lib/meetings/offset'
 
 export type TranscriptRow =
   | { kind: 'resumed'; key: string }
@@ -103,9 +103,9 @@ export function transcriptText(
 ): string {
   const text = lines.map((line) =>
     line.kind === 'gap'
-      ? `[${formatOffset(line.startMs)}] (not transcribed)`
-      : `[${formatOffset(line.startMs)}] ${speakerName(line, microphone)}: ${line.text}`
+      ? `[${formatElapsed(line.startMs)}] (not transcribed)`
+      : `[${formatElapsed(line.startMs)}] ${speakerName(line, microphone)}: ${line.text}`
   )
-  if (fullAtMs !== null) text.push(`[${formatOffset(fullAtMs)}] (transcript full)`)
+  if (fullAtMs !== null) text.push(`[${formatElapsed(fullAtMs)}] (transcript full)`)
   return text.join('\n')
 }

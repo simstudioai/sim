@@ -37,8 +37,8 @@ export interface MenuDeps {
   signOut: () => void
   checkForUpdates: () => void
   openDiagnostics: () => void
-  /** The Microphone submenu for meetings, which only a Mac records; null while they cannot be. */
-  microphoneMenu: () => MenuItemConstructorOptions | null
+  /** The Meetings submenu, which only a Mac records; null while they cannot be. */
+  meetingsMenu: () => MenuItemConstructorOptions | null
   /** Injectable so each platform's template is testable on any host. */
   platform?: NodeJS.Platform
 }
@@ -53,7 +53,7 @@ interface SharedMenuItems {
   aboutItem: MenuItemConstructorOptions
   settingsItem: MenuItemConstructorOptions
   serverItem: MenuItemConstructorOptions
-  microphoneItems: MenuItemConstructorOptions[]
+  meetingsItems: MenuItemConstructorOptions[]
   checkForUpdatesItem: MenuItemConstructorOptions
   signOutItem: MenuItemConstructorOptions
   folderAccessItem: MenuItemConstructorOptions
@@ -232,8 +232,8 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     label: 'Server…',
     click: deps.openServerSettings,
   }
-  const microphoneMenu = deps.microphoneMenu()
-  const microphoneItems = microphoneMenu ? [microphoneMenu] : []
+  const meetingsMenu = deps.meetingsMenu()
+  const meetingsItems = meetingsMenu ? [meetingsMenu] : []
   const checkForUpdatesItem: MenuItemConstructorOptions = {
     label: 'Check for Updates…',
     click: deps.checkForUpdates,
@@ -346,7 +346,7 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     aboutItem,
     settingsItem,
     serverItem,
-    microphoneItems,
+    meetingsItems,
     checkForUpdatesItem,
     signOutItem,
     folderAccessItem,
@@ -438,7 +438,7 @@ function buildMacMenu({
   aboutItem,
   settingsItem,
   serverItem,
-  microphoneItems,
+  meetingsItems,
   checkForUpdatesItem,
   signOutItem,
   folderAccessItem,
@@ -454,7 +454,7 @@ function buildMacMenu({
         aboutItem,
         settingsItem,
         serverItem,
-        ...microphoneItems,
+        ...meetingsItems,
         checkForUpdatesItem,
         signOutItem,
         { type: 'separator' },
