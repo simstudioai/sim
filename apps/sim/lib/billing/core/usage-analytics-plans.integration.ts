@@ -12,7 +12,7 @@ import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastruc
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray, type SQL, sql } from 'drizzle-orm'
+import { eq, getTableName, inArray, type SQL, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildUsageAnalyticsScope } from '@/lib/billing/core/usage-analytics'
 import {
@@ -65,7 +65,7 @@ async function seedLedger() {
   await awaitSnapshotsAfter(seeded)
   await db.execute(sql`VACUUM ANALYZE ${usageLog}`)
   const [pages] = await db.execute<{ relpages: number; relallvisible: number }>(sql`
-    SELECT relpages, relallvisible FROM pg_class WHERE oid = ${usageLog}::regclass`)
+    SELECT relpages, relallvisible FROM pg_class WHERE oid = ${getTableName(usageLog)}::regclass`)
   expect(pages.relallvisible, 'VACUUM left usage_log pages not all-visible').toBe(pages.relpages)
 }
 
