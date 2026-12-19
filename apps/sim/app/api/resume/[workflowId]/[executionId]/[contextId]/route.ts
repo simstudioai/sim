@@ -173,6 +173,7 @@ export const GET = withRouteHandler(
       workflowId,
       executionId,
       contextId,
+      includeTimePauses: parsed.data.query.includeTimePauses,
     })
 
     if (!detail) {

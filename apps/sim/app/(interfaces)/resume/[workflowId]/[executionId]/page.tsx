@@ -1,9 +1,9 @@
+import type { SessionPrincipal } from '@sim/auth/principal'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { asOrchestrationError } from '@/lib/core/orchestration/types'
-import { readPausedWorkflowExecution } from '@/lib/workflows/application/read-paused-workflow-execution'
 import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-execution-unavailable'
+import { readResumePageAccess } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-page-access'
 import ResumeExecutionPage from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-page-client'
 
 export const metadata: Metadata = {
@@ -43,29 +43,20 @@ export default async function ResumeExecutionPageWrapper({
   }
   if (!session.session?.id) throw new Error('Authenticated session is missing its session ID')
 
-  try {
-    if (!readPausedWorkflowExecution.authorize) {
-      throw new Error('Paused execution read use case does not expose authorization')
-    }
-    await readPausedWorkflowExecution.authorize({
-      principal: {
-        kind: 'session',
-        userId: session.user.id,
-        sessionId: session.session.id,
-      },
-      input: { workflowId, executionId },
-    })
-  } catch (error) {
-    const classified = asOrchestrationError(error)
-    if (classified?.code !== 'forbidden' && classified?.code !== 'not_found') throw error
-    return <ResumeExecutionUnavailable />
+  const principal: SessionPrincipal = {
+    kind: 'session',
+    userId: session.user.id,
+    sessionId: session.session.id,
   }
+  const access = await readResumePageAccess(principal, { workflowId, executionId })
+  if (!access.canRead) return <ResumeExecutionUnavailable />
 
   return (
     <ResumeExecutionPage
       key={`${workflowId}:${executionId}:${initialContextId ?? ''}`}
       params={resolvedParams}
       initialContextId={initialContextId}
+      resumeRefusal={access.resumeRefusal}
     />
   )
 }

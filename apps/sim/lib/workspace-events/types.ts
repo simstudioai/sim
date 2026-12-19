@@ -69,6 +69,8 @@ export type SimEventPayload = Record<SimEventPayloadFieldKey, unknown> & {
   durationMs: number | null
   cost: number | null
   finalOutput: unknown
+  /** Set only on the execution_error a paused run raises when Sim stops resuming it. */
+  resumeUrl: string | null
   triggeringRun: SimRunSummary | null
   version: number | null
   schedule: SimScheduleSummary | null
