@@ -26,8 +26,6 @@
     "type-check": "bun check",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
     "test": "bun run scripts/build-native.ts && vitest run",
     "test:watch": "bun run scripts/build-native.ts && vitest",
     "test:e2e": "playwright test"

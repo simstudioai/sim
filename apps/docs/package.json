@@ -15,8 +15,6 @@
     "type-check": "bun run content:generate && next typegen && bun check",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
     "llms-full:generate": "bun run content:generate",
     "test:navigation:e2e": "bun scripts/test-navigation-e2e.ts",
     "content:generate": "bun scripts/compile-content.ts",

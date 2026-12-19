@@ -48,8 +48,6 @@
     "type-check": "bun check",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
     "generate:pi-model-catalog": "bun run scripts/generate-pi-model-catalog.ts",
     "generate:disposable-email-domains": "bun run scripts/generate-disposable-email-domains.ts",
     "org:consolidate-users": "bun run scripts/consolidate-users-into-organization.ts",

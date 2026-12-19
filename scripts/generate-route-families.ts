@@ -56,14 +56,14 @@ ${families.map((family) => `  '${family}',`).join('\n')}
 `
 }
 
-/** Formatted by biome before writing or comparing, so the checked-in file never disagrees with it. */
+/** Formatted by `bun fmt` before writing or comparing, so the checked-in file never disagrees with it. */
 function formatted(source: string): string {
-  const result = Bun.spawnSync(['bunx', 'biome', 'format', '--stdin-file-path', OUTPUT], {
+  const result = Bun.spawnSync([process.execPath, 'fmt', '--stdin-filepath', OUTPUT], {
     stdin: Buffer.from(source),
     cwd: ROOT,
   })
   if (result.exitCode !== 0) {
-    throw new Error(`biome format failed: ${result.stderr.toString()}`)
+    throw new Error(`bun fmt failed: ${result.stderr.toString()}`)
   }
   return result.stdout.toString()
 }

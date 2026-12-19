@@ -36,7 +36,6 @@ import {
   type Operation,
   type OperationDoc,
 } from './generate-v2-cli-api'
-import { localBin } from './local-bin'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_ROOT = path.join(ROOT, 'apps/sim')
@@ -151,19 +150,18 @@ export function render(operations: readonly McpOperation[]): string {
 }
 
 /**
- * Runs the emitted source through `biome check --write`, not only the
- * formatter: the import list is sorted too, and lint-staged applies exactly
- * that to a committed file, so anything less leaves a file the hook rewrites
- * and `--check` then reports as stale.
+ * Runs the emitted source through `bun fmt`, which also sorts the import list:
+ * the pre-commit hook applies exactly that to a committed file, so anything less
+ * leaves a file the hook rewrites and `--check` then reports as stale.
  */
 function format(source: string): string {
-  const result = spawnSync(localBin('biome'), ['check', '--write', `--stdin-file-path=${OUTPUT}`], {
+  const result = spawnSync(process.execPath, ['fmt', `--stdin-filepath=${OUTPUT}`], {
     cwd: ROOT,
     encoding: 'utf8',
     input: source,
   })
   if (result.status !== 0 || !result.stdout) {
-    throw new Error(`biome failed on the generated operation table: ${result.stderr ?? ''}`)
+    throw new Error(`bun fmt failed on the generated operation table: ${result.stderr ?? ''}`)
   }
   return result.stdout
 }

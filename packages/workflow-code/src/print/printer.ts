@@ -45,7 +45,7 @@ import { printKey } from './strings'
 import { arrowExpr, type Expr, objectExpr, type Property, type StatementList } from './syntax'
 import { findBuilder } from './tools'
 
-/** biome.json's line width. */
+/** bunfig.toml `[fmt] printWidth`. */
 const LINE_WIDTH = 100
 
 interface PrintedFile {

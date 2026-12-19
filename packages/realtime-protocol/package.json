@@ -44,9 +44,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format ."
+    "lint:check": "biome check ."
   },
   "dependencies": {
     "@sim/workflow-types": "workspace:*",

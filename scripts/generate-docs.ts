@@ -757,10 +757,10 @@ export async function generateIconMappings(): Promise<{
 }
 
 /**
- * Sort strings to match Biome's organizeImports order:
- * case-insensitive character-by-character, uppercase before lowercase as tiebreaker.
+ * Case-insensitive character-by-character order, uppercase before lowercase as tiebreaker.
+ * The icon-mapping writers pass their output through `bun fmt`, which sorts imports itself.
  */
-function biomeSortCompare(a: string, b: string): number {
+function compareImportNames(a: string, b: string): number {
   const minLen = Math.min(a.length, b.length)
   for (let i = 0; i < minLen; i++) {
     const al = a[i].toLowerCase()
@@ -819,7 +819,7 @@ ${coreTypeEntries}
 ])
 `
 
-    emitGeneratedFile(iconMappingPath, content)
+    emitGeneratedFile(iconMappingPath, formatGeneratedSource(content, iconMappingPath, rootDir))
     if (!CHECK_ONLY) console.log('✓ Icon mapping file written to docs app')
   } catch (error) {
     console.error('Error writing icon mapping:', error)
@@ -1987,7 +1987,7 @@ export const blockTypeToIconMap: Record<string, IconComponent> = {
 ${mappingEntries}
 }
 `
-    emitGeneratedFile(iconMappingPath, content)
+    emitGeneratedFile(iconMappingPath, formatGeneratedSource(content, iconMappingPath, rootDir))
     if (!CHECK_ONLY) console.log('✓ Integration icon mapping written')
   } catch (error) {
     console.error('Error writing integration icon mapping:', error)
@@ -2766,8 +2766,8 @@ function resolveIconSource(fileContent: string, iconName: string): string {
   return DEFAULT_ICON_SOURCE
 }
 
-/** Biome's configured `formatter.lineWidth` for this repo. */
-const BIOME_LINE_WIDTH = 100
+/** bunfig.toml `[fmt] printWidth`. */
+const LINE_WIDTH = 100
 
 /**
  * Quote an icon-map key that is not a bare JS identifier. Trigger providers use
@@ -2783,8 +2783,7 @@ function formatIconMapKey(key: string): string {
  * referenced by a mapping, so icons sourced outside `@/components/icons`
  * (e.g. `@sim/emcn/icons`) resolve in the generated file. Output is emitted
  * pre-formatted — package specifiers before `@/` aliases, specifiers sorted,
- * and collapsed to one line when it fits — because these files are written
- * verbatim and never passed through Biome.
+ * and collapsed to one line when it fits; `bun fmt` then settles the final order.
  */
 function renderIconImports(iconRefs: IconRef[]): string {
   const bySource = new Map<string, Set<string>>()
@@ -2798,11 +2797,11 @@ function renderIconImports(iconRefs: IconRef[]): string {
   }
   const isAlias = (source: string) => source.startsWith('@/') || source.startsWith('.')
   return [...bySource.entries()]
-    .sort(([a], [b]) => Number(isAlias(a)) - Number(isAlias(b)) || biomeSortCompare(a, b))
+    .sort(([a], [b]) => Number(isAlias(a)) - Number(isAlias(b)) || compareImportNames(a, b))
     .map(([source, names]) => {
-      const sorted = [...names].sort(biomeSortCompare)
+      const sorted = [...names].sort(compareImportNames)
       const singleLine = `import { ${sorted.join(', ')} } from '${source}'`
-      if (singleLine.length <= BIOME_LINE_WIDTH) return singleLine
+      if (singleLine.length <= LINE_WIDTH) return singleLine
       const specifiers = sorted.map((name) => `  ${name},`).join('\n')
       return `import {\n${specifiers}\n} from '${source}'`
     })

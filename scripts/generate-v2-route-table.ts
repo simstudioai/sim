@@ -56,16 +56,16 @@ ${lines.join('\n')}
 }
 
 /**
- * The table goes through biome's own formatter before it is written or compared, so
- * lint-staged and `biome check` on the checked-in file never disagree with `--check`.
+ * The table goes through `bun fmt` before it is written or compared, so the pre-commit
+ * hook and `bun run format:check` on the checked-in file never disagree with `--check`.
  */
 function formatted(source: string): string {
-  const result = Bun.spawnSync(['bunx', 'biome', 'format', '--stdin-file-path', OUTPUT], {
+  const result = Bun.spawnSync([process.execPath, 'fmt', '--stdin-filepath', OUTPUT], {
     stdin: Buffer.from(source),
     cwd: ROOT,
   })
   if (result.exitCode !== 0) {
-    throw new Error(`biome format failed: ${result.stderr.toString()}`)
+    throw new Error(`bun fmt failed: ${result.stderr.toString()}`)
   }
   return result.stdout.toString()
 }

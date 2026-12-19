@@ -23,3 +23,87 @@ minimumReleaseAgeExcludes = [
 
 [run]
 env = { NEXT_PUBLIC_APP_URL = "http://localhost:3000" }
+
+# Formatter: `bun fmt` (Prettier-compatible). `bun run format` writes, `bun run format:check` checks.
+[fmt]
+printWidth = 100
+tabWidth = 2
+useTabs = false
+endOfLine = "lf"
+semi = false
+singleQuote = true
+jsxSingleQuote = true
+quoteProps = "as-needed"
+trailingComma = "es5"
+arrowParens = "always"
+bracketSameLine = false
+bracketSpacing = true
+# Never reformat the contents of css/html/graphql/markdown tagged templates: that changes the string value.
+embeddedLanguageFormatting = "off"
+ignorePatterns = [
+  "**/next-env.d.ts",
+  "**/public/sw.js",
+  "**/public/workbox-*.js",
+  "**/public/worker-*.js",
+  "**/public/fallback-*.js",
+  "apps/sim/tools/generated/**",
+  "apps/sim/blocks/generated/**",
+  "apps/sim/lib/mothership/generated/**",
+  "apps/sim/blocks/sdk-names.generated.ts",
+  "packages/desktop-bridge/src/computer-use.generated.ts",
+  "packages/workflow-sdk/src/codegen/*.generated.ts",
+  "packages/workflow-sdk/cookbook/workspace/tools/*.js",
+  "apps/docs/.content/**",
+  "apps/desktop/release/**",
+  "**/venv/**",
+  "**/.venv/**",
+  "uploads/**",
+  "apps/*/uploads/**",
+  "apps/sim/lib/execution/sandbox/bundles/*.cjs",
+  "**/test-results/**",
+  "**/playwright-report/**",
+  "build/**",
+  "apps/*/build/**",
+  "packages/*/build/**",
+  # Machine-written JSON too large to diff by hand.
+  "packages/db/migrations/meta/*_snapshot.json",
+  "apps/docs/openapi-v2-*.json",
+  "apps/docs/scripts/fixtures/content-baseline.json",
+  "packages/deployment-config/src/integrations.json",
+  "packages/workflow-sdk/test/fixtures/catalog.json",
+  # `source(none)` and `@utility` files are left as written.
+  "apps/sim/app/_styles/tailwind.css",
+  "packages/auth-ui/src/utilities.css",
+  # Only code, JSON and CSS are formatted.
+  "**/*.md", "**/*.mdx", "**/*.yml", "**/*.yaml", "**/*.html", "**/*.toml",
+  "**/*.vue", "**/*.svelte", "**/*.scss", "**/*.less", "**/*.hbs", "**/*.handlebars",
+  # Route folders named like files hold code that is formatted.
+  "!apps/sim/app/api/desktop/update/latest.yml/",
+  "!apps/sim/app/api/desktop/update/latest-mac.yml/",
+  "!apps/docs/app/llms.mdx/",
+]
+
+[fmt.sortImports]
+newlinesBetween = false
+groups = [["builtin", "react"], "external", "components", "lib", "app", "internal", ["parent", "sibling", "index"]]
+customGroups = [
+  { groupName = "react", elementNamePattern = ["react", "react/**"] },
+  { groupName = "components", elementNamePattern = ["@/components/**"] },
+  { groupName = "lib", elementNamePattern = ["@/lib/**"] },
+  { groupName = "app", elementNamePattern = ["@/app/**"] },
+]
+
+[fmt.sortTailwindcss]
+stylesheet = "./apps/sim/app/_styles/globals.css"
+
+[[fmt.overrides]]
+files = ["apps/docs/**"]
+options = { sortTailwindcss = { stylesheet = "./apps/docs/app/global.css" } }
+
+[[fmt.overrides]]
+files = ["*.css"]
+options = { singleQuote = false }
+
+[[fmt.overrides]]
+files = ["*.jsonc"]
+options = { trailingComma = "none" }

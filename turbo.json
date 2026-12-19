@@ -86,14 +86,6 @@
       "dependsOn": ["transit"],
       "outputs": []
     },
-    "format": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome.json"],
-      "outputs": []
-    },
-    "format:check": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome.json"],
-      "outputs": []
-    },
     "lint:check": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome.json"],
       "dependsOn": ["transit"],

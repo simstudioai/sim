@@ -43,8 +43,6 @@
     "type-check": "bun check",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
     "test": "vitest run",
     "test:watch": "vitest"
   },

@@ -89,9 +89,7 @@
     "test": "vitest run",
     "type-check": "bun check",
     "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format ."
+    "lint:check": "biome check ."
   },
   "dependencies": {
     "@sim/logger": "workspace:*",

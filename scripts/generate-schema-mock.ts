@@ -138,7 +138,7 @@ export const GENERATED_DB_CONSTANTS = ${json(barrelConstants)} as const
 `
 }
 
-const format = Bun.spawnSync(['bunx', 'biome', 'format', '--stdin-file-path', OUTPUT_PATH], {
+const format = Bun.spawnSync([process.execPath, 'fmt', '--stdin-filepath', OUTPUT_PATH], {
   cwd: ROOT,
   stdin: new TextEncoder().encode(render()),
 })

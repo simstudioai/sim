@@ -460,16 +460,8 @@ async function generate() {
       process.env.DOCS_COMPATIBILITY_REPORT_PATH ??
       path.join(DOCS_ROOT, 'test-results/compatibility.json')
     const formattedReport = execFileSync(
-      'bun',
-      [
-        'x',
-        '--no-install',
-        'biome',
-        'format',
-        '--stdin-file-path',
-        reportPath,
-        `--files-max-size=${MAX_CONTENT_BYTES}`,
-      ],
+      process.execPath,
+      ['fmt', '--stdin-filepath', reportPath],
       {
         cwd: DOCS_ROOT,
         encoding: 'utf8',

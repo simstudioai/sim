@@ -668,28 +668,27 @@ export function render(operations: Operation[], docs: Map<string, OperationDoc>)
 }
 
 /**
- * Runs the emitted source through Biome so the generated file is a fixed point
+ * Runs the emitted source through `bun fmt` so the generated file is a fixed point
  * of the repo's formatter.
  *
- * Without this the file is rewritten on the way into a commit: lint-staged runs
- * `biome check --write` on explicit paths, which bypasses the `files.includes`
- * exclusion in biome.json. The result was a generated file that no longer
- * matched its generator, so `--check` failed in CI complaining about contract
- * drift that had not happened. Formatting here means the hook has nothing left
- * to change.
+ * Without this the file is rewritten on the way into a commit: the pre-commit hook
+ * formats staged files, so a generated file that differs from the formatter's output
+ * no longer matches its generator and `--check` fails in CI complaining about
+ * contract drift that had not happened. Formatting here means the hook has nothing
+ * left to change.
  */
 function format(source: string): string {
   const result = spawnSync(
-    path.join(ROOT, 'node_modules/.bin/biome'),
-    ['format', `--stdin-file-path=${OUTPUT}`],
-    { input: source, encoding: 'utf8' }
+    process.execPath,
+    ['fmt', `--stdin-filepath=${OUTPUT}`],
+    { input: source, encoding: 'utf8', cwd: ROOT }
   )
 
   if (result.status !== 0 || !result.stdout) {
     // Fail loudly: silently emitting unformatted output would reintroduce the
     // exact hook-rewrites-generated-file loop this exists to close.
     throw new Error(
-      `biome failed to format the generated output (status ${result.status}): ${result.stderr ?? ''}`
+      `bun fmt failed to format the generated output (status ${result.status}): ${result.stderr ?? ''}`
     )
   }
 
