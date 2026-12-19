@@ -817,6 +817,14 @@ describe('collectSnapshot', () => {
     expect(line).toMatch(/^- combobox "Region" \[ref=\d+\] selected="Region 3"$/)
   })
 
+  it('keeps an unlabeled dropdown actionable by its ref', () => {
+    document.body.innerHTML = '<select><option>A</option><option>B</option></select>'
+    visible(document.querySelector('select') as HTMLSelectElement)
+    const ref = Number(outlineOf(collectSnapshot()).match(/\[ref=(\d+)\]/)?.[1])
+
+    expect(selectOptionInElement(ref, 'B')).toMatchObject({ selected: 'B' })
+  })
+
   it('labels file inputs and refuses to open a native chooser', () => {
     document.body.innerHTML = '<input type="file" aria-label="Upload receipt" />'
     visible(document.querySelector('input') as HTMLInputElement)

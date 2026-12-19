@@ -1101,7 +1101,9 @@ export function collectSnapshot(
         Boolean(locator.ancestor) ||
         Boolean(locator.context) ||
         stableAttributePresent
-      if (!hasIdentitySignal) return false
+      // A dropdown's name leaves out its option text, so a bare unlabeled one carries no signal;
+      // the still-mounted node its ref was issued for is that dropdown all the same.
+      if (!hasIdentitySignal) return connected && locator.tag === 'SELECT'
       if (locator.ancestor && ancestorSignature(candidate) !== locator.ancestor) return false
       // Full row text is useful to disambiguate a detached replacement and a
       // generic recycled action button. It is intentionally not a hard check
