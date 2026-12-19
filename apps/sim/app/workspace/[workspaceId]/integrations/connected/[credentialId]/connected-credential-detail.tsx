@@ -455,6 +455,8 @@ export function ConnectedCredentialDetail({
       {credential.type !== 'personal_token' && (
         <AddPeopleModal
           credentialId={credential.id}
+          kind='integration'
+          name={credential.displayName}
           open={isShareModalOpen}
           onOpenChange={setIsShareModalOpen}
         />
