@@ -468,6 +468,7 @@ export function BrowserSession({
   )
   const suspended = useBrowserSessionStore((state) => state.sessions[scopeId]?.suspended ?? false)
   const tabs = useBrowserSessionStore((state) => state.sessions[scopeId]?.tabs)
+  const activeTab = tabs?.find((tab) => tab.tabId === activeTabId)
   const showEmptyState = Boolean(
     pageState &&
       !pageState.loading &&
@@ -1303,6 +1304,16 @@ export function BrowserSession({
                   }}
                   onKeyDown={(event) => {
                     event.stopPropagation()
+                    if (
+                      (event.metaKey || event.ctrlKey) &&
+                      !event.altKey &&
+                      !event.shiftKey &&
+                      event.key.toLowerCase() === 'e'
+                    ) {
+                      event.preventDefault()
+                      askAboutPage()
+                      return
+                    }
                     // Keys during an IME composition edit the composed text, not the URL.
                     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
                     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -1456,6 +1467,19 @@ export function BrowserSession({
                 Find in Page
                 <DropdownMenuShortcut>{formatShortcut('F')}</DropdownMenuShortcut>
               </DropdownMenuItem>
+              {activeTab && (activeTab.audible || activeTab.muted) && (
+                <DropdownMenuItem
+                  onSelect={afterToolbarClose(() =>
+                    sendBrowserPanelAction(
+                      'set-audio-muted',
+                      { tabId: activeTab.tabId, muted: !activeTab.muted },
+                      scopeId
+                    )
+                  )}
+                >
+                  {activeTab.muted ? 'Unmute Tab' : 'Mute Tab'}
+                </DropdownMenuItem>
+              )}
               <BrowserContinueSignInMenuItems
                 controller={continueSignIn}
                 afterClose={afterToolbarClose}

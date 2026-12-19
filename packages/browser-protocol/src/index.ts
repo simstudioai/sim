@@ -598,7 +598,10 @@ const MAX_SEARCH_QUERY_LENGTH = 2_048
 
 /** The Google results page the omnibox and the page menu both search. */
 export function googleSearchUrl(query: string): string {
-  return `https://www.google.com/search?q=${encodeURIComponent(query.trim().slice(0, MAX_SEARCH_QUERY_LENGTH))}`
+  let cut = query.trim().slice(0, MAX_SEARCH_QUERY_LENGTH)
+  // A lone high surrogate left by the cut would make encodeURIComponent throw.
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1)
+  return `https://www.google.com/search?q=${encodeURIComponent(cut)}`
 }
 
 export const BROWSER_DATA_KINDS = ['cookies', 'site-data', 'cache'] as const

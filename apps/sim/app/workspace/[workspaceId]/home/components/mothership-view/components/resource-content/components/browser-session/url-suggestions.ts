@@ -272,8 +272,11 @@ function matchOpenTabs(
     const hostname = browserTabHostname(tab.url)
     if (!hostname) continue
     let score: number | null = null
-    for (const term of [tab.title, hostname]) {
-      const match = fuzzyMatch(term, query)
+    // A title is long free text, where a scattered match would find almost any query.
+    for (const match of [
+      fuzzyMatch(tab.title, query, { scatter: false }),
+      fuzzyMatch(hostname, query),
+    ]) {
       if (match.matched && (score === null || match.score > score)) score = match.score
     }
     if (score === null) continue
