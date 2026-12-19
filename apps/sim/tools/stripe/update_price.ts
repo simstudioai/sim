@@ -70,7 +70,7 @@ export const stripeUpdatePriceTool: ToolConfig<
     body: (params) => {
       const formData = new URLSearchParams()
 
-      if (params.active !== undefined) formData.append('active', String(params.active))
+      if (params.active != null) formData.append('active', String(params.active))
 
       if (params.metadata) {
         Object.entries(params.metadata).forEach(([key, value]) => {

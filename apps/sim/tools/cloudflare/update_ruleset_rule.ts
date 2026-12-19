@@ -144,8 +144,8 @@ export const updateRulesetRuleTool: ToolConfig<
         action: params.action,
         expression: params.expression,
       }
-      if (params.description !== undefined) body.description = params.description
-      if (params.enabled !== undefined) body.enabled = params.enabled
+      if (params.description != null) body.description = params.description
+      if (params.enabled != null) body.enabled = params.enabled
       if (params.ref) body.ref = params.ref
 
       const actionParameters = parseJsonObjectParam(params.actionParameters, 'Action Parameters')
@@ -170,12 +170,12 @@ export const updateRulesetRuleTool: ToolConfig<
       const logging = parseJsonObjectParam(params.logging, 'Logging Configuration')
       if (logging) body.logging = logging
 
-      if (params.exposed_credential_check !== undefined && params.exposed_credential_check !== '')
+      if (params.exposed_credential_check != null && params.exposed_credential_check !== '')
         body.exposed_credential_check = parseJsonObjectParam(
           params.exposed_credential_check,
           'exposed_credential_check'
         )
-      if (params.position !== undefined && params.position !== '')
+      if (params.position != null && params.position !== '')
         body.position = parseJsonObjectParam(params.position, 'position')
       return body
     },

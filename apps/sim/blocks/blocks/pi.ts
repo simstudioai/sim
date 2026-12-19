@@ -528,6 +528,7 @@ export const PiBlock: BlockConfig = {
         { label: 'high', id: 'high' },
         { label: 'max', id: 'max' },
       ],
+      fillWhenShown: 'none',
       tooltip:
         "Requested reasoning effort for Pi. Pi clamps it to the selected model's supported levels; models without reasoning run with thinking off. Higher levels usually increase latency and token cost.",
       mode: 'advanced',

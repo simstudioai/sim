@@ -112,20 +112,20 @@ export const salesforceUpdateTaskTool: ToolConfig<
     }),
     body: (params) => {
       const body: Record<string, string | null> = {}
-      if (params.subject !== undefined) body.Subject = params.subject === '' ? null : params.subject
-      if (params.status !== undefined) {
+      if (params.subject != null) body.Subject = params.subject === '' ? null : params.subject
+      if (params.status != null) {
         if (!params.status.trim()) throw new Error('Task status cannot be empty')
         body.Status = params.status
       }
-      if (params.priority !== undefined) {
+      if (params.priority != null) {
         if (!params.priority.trim()) throw new Error('Task priority cannot be empty')
         body.Priority = params.priority
       }
-      if (params.activityDate !== undefined)
+      if (params.activityDate != null)
         body.ActivityDate = params.activityDate === '' ? null : params.activityDate
       if (params.whoId) body.WhoId = params.whoId.trim()
       if (params.whatId) body.WhatId = params.whatId.trim()
-      if (params.description !== undefined)
+      if (params.description != null)
         body.Description = params.description === '' ? null : params.description
       return body
     },

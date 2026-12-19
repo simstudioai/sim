@@ -77,12 +77,11 @@ export const clerkUpdateOrganizationTool: ToolConfig<
     body: (params) => {
       const body: Record<string, unknown> = {}
 
-      if (params.name !== undefined) body.name = params.name
-      if (params.slug !== undefined) body.slug = params.slug
-      if (params.maxAllowedMemberships !== undefined)
+      if (params.name != null) body.name = params.name
+      if (params.slug != null) body.slug = params.slug
+      if (params.maxAllowedMemberships != null)
         body.max_allowed_memberships = params.maxAllowedMemberships
-      if (params.adminDeleteEnabled !== undefined)
-        body.admin_delete_enabled = params.adminDeleteEnabled
+      if (params.adminDeleteEnabled != null) body.admin_delete_enabled = params.adminDeleteEnabled
 
       return body
     },

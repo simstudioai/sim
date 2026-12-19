@@ -1,6 +1,11 @@
 import { ThriveIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
+import {
+  defaultFor,
+  mapperOperation,
+  noChangeOptionsUnless,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 const PAGINATED_OPS = [
   'search_users',
@@ -375,6 +380,7 @@ export const ThriveBlock: BlockConfig = {
           { label: 'Ref', id: 'ref' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_user'], 'email'),
       condition: { field: 'operation', value: USER_FIELD_OPS },
       mode: 'advanced',
     },
@@ -391,6 +397,7 @@ export const ThriveBlock: BlockConfig = {
           { label: 'Administrator', id: 'administrator' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_user'], 'learner'),
       condition: { field: 'operation', value: USER_FIELD_OPS },
       mode: 'advanced',
     },
@@ -508,6 +515,7 @@ export const ThriveBlock: BlockConfig = {
         { label: 'Expired', id: 'expired' },
         { label: 'New', id: 'new' },
       ],
+      fillWhenShown: 'active',
       condition: { field: 'operation', value: 'search_users' },
       mode: 'advanced',
     },
@@ -523,6 +531,7 @@ export const ThriveBlock: BlockConfig = {
         { label: 'Scheduled', id: 'scheduled' },
         { label: 'Unassigned', id: 'unassigned' },
       ],
+      fillWhenShown: 'archived',
       condition: { field: 'operation', value: 'list_enrolments' },
       mode: 'advanced',
     },
@@ -566,6 +575,7 @@ export const ThriveBlock: BlockConfig = {
         { label: 'Audience', id: 'audience' },
         { label: 'Structure', id: 'structure' },
       ],
+      fillWhenShown: 'audience',
       condition: { field: 'operation', value: 'create_audience' },
       mode: 'advanced',
     },
@@ -983,17 +993,21 @@ export const ThriveBlock: BlockConfig = {
     ],
     config: {
       tool: (params) => `thrive_${params.operation}`,
-      params: (params) => {
+      params: (params, context) => {
+        // An update leaves a field nobody set (`null`) alone; other operations read it as 0 or off
+        const isUpdate = mapperOperation(params, context).startsWith('update_')
+        const isSet = (value: unknown) =>
+          value !== undefined && value !== '' && !(value === null && isUpdate)
         const result: Record<string, unknown> = {}
         const numberFields = ['page', 'perPage', 'completionPeriod', 'recurrence']
         for (const field of numberFields) {
           const value = params[field]
-          if (value !== undefined && value !== '') result[field] = Number(value)
+          if (isSet(value)) result[field] = Number(value)
         }
         const booleanFields = ['sso', 'apiControlled', 'hideAlternativeContent', 'isRPL']
         for (const field of booleanFields) {
           const value = params[field]
-          if (value !== undefined && value !== '') {
+          if (isSet(value)) {
             result[field] = value === true || value === 'true'
           }
         }

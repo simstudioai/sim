@@ -137,8 +137,8 @@ export const updateExperimentTool: ToolConfig<
     body: (params) => {
       const body: Record<string, any> = {}
 
-      if (params.name !== undefined) body.name = params.name
-      if (params.description !== undefined) body.description = params.description
+      if (params.name != null) body.name = params.name
+      if (params.description != null) body.description = params.description
 
       if (params.parameters) {
         try {
@@ -156,9 +156,9 @@ export const updateExperimentTool: ToolConfig<
         }
       }
 
-      if (params.startDate !== undefined) body.start_date = params.startDate
-      if (params.endDate !== undefined) body.end_date = params.endDate
-      if (params.archived !== undefined) body.archived = params.archived
+      if (params.startDate != null) body.start_date = params.startDate
+      if (params.endDate != null) body.end_date = params.endDate
+      if (params.archived != null) body.archived = params.archived
 
       return body
     },

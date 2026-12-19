@@ -32,7 +32,7 @@ import {
   type WorkflowSearchSubflowFieldId,
   workflowSearchSubflowFieldMatchesExpected,
 } from '@/lib/workflows/search-replace/subflow-fields'
-import { getSubBlocksDependingOnChange } from '@/lib/workflows/subblocks/dependencies'
+import { getDependentResets } from '@/lib/workflows/subblocks/dependencies'
 import { isSyntheticToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
 import { useSocket } from '@/app/workspace/providers/socket-provider'
 import { getBlock } from '@/blocks'
@@ -1624,18 +1624,15 @@ export function useCollaborativeWorkflow() {
         const blockType = useWorkflowStore.getState().blocks?.[blockId]?.type
         const blockConfig = blockType ? getBlock(blockType) : null
         if (blockConfig?.subBlocks && Array.isArray(blockConfig.subBlocks)) {
-          const dependents = getSubBlocksDependingOnChange(blockConfig.subBlocks, subblockId)
-          for (const dep of dependents) {
-            if (!dep?.id || dep.id === subblockId) continue
-            const currentDepValue = useSubBlockStore.getState().getValue(blockId, dep.id)
-            if (
-              currentDepValue === '' ||
-              currentDepValue === null ||
-              currentDepValue === undefined
-            ) {
-              continue
-            }
-            collaborativeSetSubblockValue(blockId, dep.id, '', { _visited: visited })
+          // The store already holds `value`: it was written above.
+          const blockValues = activeWorkflowId
+            ? useSubBlockStore.getState().workflowValues[activeWorkflowId]?.[blockId]
+            : undefined
+          const resets = getDependentResets(blockConfig.subBlocks, subblockId, blockValues ?? {})
+          for (const reset of resets) {
+            collaborativeSetSubblockValue(blockId, reset.subBlockId, reset.value, {
+              _visited: visited,
+            })
           }
         }
       } catch {

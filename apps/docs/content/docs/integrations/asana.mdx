@@ -127,9 +127,9 @@ Update an existing task in Asana
 | `taskGid` | string | Yes | Asana task GID \(numeric string\) of the task to update |
 | `name` | string | No | Updated name for the task |
 | `notes` | string | No | Updated notes or description for the task |
-| `assignee` | string | No | Updated assignee user GID |
+| `assignee` | string | No | Updated assignee user GID. Pass null to unassign the task. |
 | `completed` | boolean | No | Mark task as completed or not completed |
-| `due_on` | string | No | Updated due date in YYYY-MM-DD format |
+| `due_on` | string | No | Updated due date in YYYY-MM-DD format. Pass null to remove the due date. |
 
 #### Output
 

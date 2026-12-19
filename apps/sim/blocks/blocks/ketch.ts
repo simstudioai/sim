@@ -150,6 +150,7 @@ export const KetchBlock: BlockConfig = {
         { label: 'Correct', id: 'correct' },
         { label: 'Restrict Processing', id: 'restrict_processing' },
       ],
+      fillWhenShown: 'access',
       condition: { field: 'operation', value: 'invoke_right' },
       required: { field: 'operation', value: 'invoke_right' },
     },

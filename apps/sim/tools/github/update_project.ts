@@ -79,11 +79,11 @@ export const updateProjectTool: ToolConfig<UpdateProjectParams, ProjectResponse>
         projectId: params.project_id,
       }
 
-      if (params.title !== undefined) {
+      if (params.title != null) {
         inputFields.push('title: $title')
         variables.title = params.title
       }
-      if (params.shortDescription !== undefined) {
+      if (params.shortDescription != null) {
         inputFields.push('shortDescription: $shortDescription')
         variables.shortDescription = params.shortDescription
       }
@@ -99,8 +99,8 @@ export const updateProjectTool: ToolConfig<UpdateProjectParams, ProjectResponse>
       }
 
       const variableDefs = ['$projectId: ID!']
-      if (params.title !== undefined) variableDefs.push('$title: String')
-      if (params.shortDescription !== undefined) variableDefs.push('$shortDescription: String')
+      if (params.title != null) variableDefs.push('$title: String')
+      if (params.shortDescription != null) variableDefs.push('$shortDescription: String')
       if (projectPublic !== undefined) variableDefs.push('$project_public: Boolean')
       if (closed !== undefined) variableDefs.push('$closed: Boolean')
 

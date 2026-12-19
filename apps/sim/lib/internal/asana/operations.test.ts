@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AsanaOperationError } from '@/lib/internal/asana/errors'
-import { executeAsanaAddFollowers, executeAsanaGetTask } from '@/lib/internal/asana/operations'
+import {
+  executeAsanaAddFollowers,
+  executeAsanaGetTask,
+  executeAsanaUpdateTask,
+} from '@/lib/internal/asana/operations'
 
 const AUTH = { accessToken: 'access-token' }
 
@@ -75,5 +79,14 @@ describe('Asana operations', () => {
     expect(parsedUrl.searchParams.get('workspace')).toBe('workspace1')
     expect(parsedUrl.searchParams.get('assignee')).toBe('me')
     expect(parsedUrl.searchParams.get('offset')).toBe('tok')
+  })
+
+  it('updates only the task fields someone set', async () => {
+    const task = { ...AUTH, taskGid: '1' }
+    await executeAsanaUpdateTask({ ...task, name: 'Renamed', notes: null, completed: null })
+    await executeAsanaUpdateTask({ ...task, completed: false, notes: '', assignee: null })
+
+    const sent = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).data)
+    expect(sent).toEqual([{ name: 'Renamed' }, { completed: false, notes: '', assignee: null }])
   })
 })

@@ -198,23 +198,23 @@ export const updateTextStyleTool: ToolConfig<UpdateTextStyleParams, UpdateTextSt
       const style: Record<string, unknown> = {}
       const fieldList: string[] = []
 
-      if (params.bold !== undefined) {
+      if (params.bold != null) {
         style.bold = params.bold
         fieldList.push('bold')
       }
-      if (params.italic !== undefined) {
+      if (params.italic != null) {
         style.italic = params.italic
         fieldList.push('italic')
       }
-      if (params.underline !== undefined) {
+      if (params.underline != null) {
         style.underline = params.underline
         fieldList.push('underline')
       }
-      if (params.strikethrough !== undefined) {
+      if (params.strikethrough != null) {
         style.strikethrough = params.strikethrough
         fieldList.push('strikethrough')
       }
-      if (params.smallCaps !== undefined) {
+      if (params.smallCaps != null) {
         style.smallCaps = params.smallCaps
         fieldList.push('smallCaps')
       }
@@ -222,7 +222,7 @@ export const updateTextStyleTool: ToolConfig<UpdateTextStyleParams, UpdateTextSt
         style.fontFamily = params.fontFamily
         fieldList.push('fontFamily')
       }
-      if (params.fontSize !== undefined) {
+      if (params.fontSize != null) {
         style.fontSize = { magnitude: params.fontSize, unit: 'PT' }
         fieldList.push('fontSize')
       }
@@ -256,7 +256,9 @@ export const updateTextStyleTool: ToolConfig<UpdateTextStyleParams, UpdateTextSt
         }
       }
 
-      const fields = resolveUpdateFieldMask(params.fields, fieldList, style)
+      const switches = ['bold', 'italic', 'underline', 'strikethrough', 'smallCaps'] as const
+      const switchesLeftOff = switches.filter((name) => params[name] === null)
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, style, switchesLeftOff)
 
       const updateRequest: Record<string, unknown> = {
         objectId,

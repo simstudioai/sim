@@ -4,6 +4,7 @@ import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   createVersionedToolSelector,
+  defaultFor,
   mapperOperation,
   NO_CHANGE_OPTION,
   noChangeOptionsUnless,
@@ -360,6 +361,7 @@ export const IntercomBlock: BlockConfig = {
           { label: 'User', id: 'user' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_contact'], 'lead'),
       condition: {
         field: 'operation',
         value: ['create_contact', 'update_contact'],
@@ -564,6 +566,7 @@ Return ONLY the query - no explanations.`,
         { label: 'Descending', id: 'descending' },
         { label: 'Ascending', id: 'ascending' },
       ],
+      fillWhenShown: 'descending',
       condition: {
         field: 'operation',
         value: ['search_contacts', 'search_conversations'],
@@ -702,6 +705,7 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
         { label: 'HTML', id: 'html' },
         { label: 'Plain Text', id: 'plaintext' },
       ],
+      fillWhenShown: 'html',
       condition: {
         field: 'operation',
         value: ['get_conversation'],
@@ -715,6 +719,7 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
         { label: 'False', id: 'false' },
         { label: 'True', id: 'true' },
       ],
+      fillWhenShown: 'false',
       condition: {
         field: 'operation',
         value: ['get_conversation'],
@@ -738,6 +743,7 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
         { label: 'Descending', id: 'desc' },
         { label: 'Ascending', id: 'asc' },
       ],
+      fillWhenShown: 'desc',
       condition: {
         field: 'operation',
         value: ['list_conversations'],
@@ -948,6 +954,7 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
         { label: 'False', id: 'false' },
         { label: 'True', id: 'true' },
       ],
+      fillWhenShown: 'false',
       condition: {
         field: 'operation',
         value: ['create_ticket'],

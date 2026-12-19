@@ -55,6 +55,7 @@ export const TextractBlock: BlockConfig = {
         { id: 'sync', label: 'Single Page (JPEG, PNG, 1-page PDF)' },
         { id: 'async', label: 'Multi-Page (PDF, TIFF via S3)' },
       ],
+      fillWhenShown: 'sync',
       tooltip:
         'Single Page uses synchronous API for JPEG, PNG, or single-page PDF. Multi-Page uses async API for multi-page PDF/TIFF stored in S3.',
     },
@@ -461,6 +462,7 @@ export const TextractV2Block: BlockConfig = {
         { id: 'sync', label: 'Single Page (JPEG, PNG, 1-page PDF)' },
         { id: 'async', label: 'Multi-Page (PDF, TIFF via S3)' },
       ],
+      fillWhenShown: 'sync',
       tooltip:
         'Single Page uses synchronous API for JPEG, PNG, or single-page PDF. Multi-Page uses async API for multi-page PDF/TIFF stored in S3.',
       condition: { field: 'operation', value: 'analyze_id', not: true },

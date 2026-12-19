@@ -69,7 +69,9 @@ export const discordUpdateRoleTool: ToolConfig<DiscordUpdateRoleParams, DiscordU
       body: (params: DiscordUpdateRoleParams) => {
         const body: Record<string, unknown> = {}
         if (params.name) body.name = params.name
-        if (params.color !== undefined) body.color = Number(params.color)
+        if (params.color != null && String(params.color).trim() !== '') {
+          body.color = Number(params.color)
+        }
         if (typeof params.hoist === 'boolean') body.hoist = params.hoist
         if (typeof params.mentionable === 'boolean') body.mentionable = params.mentionable
         return body

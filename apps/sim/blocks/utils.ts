@@ -1033,18 +1033,18 @@ interface DropdownOption {
 }
 
 /**
- * The option an optional dropdown on an update operation leads with. A dropdown seeds its first
- * option into an untouched field, so without it every run would overwrite the provider's value.
+ * The option an optional dropdown on an update operation leads with, so someone who picked a value
+ * can return to leaving the provider's value alone. An untouched optional field is already unset;
+ * the `''` it stores also stays valid for blocks saved with "No change" chosen.
  */
 export const NO_CHANGE_OPTION: DropdownOption = { label: 'No change', id: '' }
 
 /**
  * Options for an optional dropdown that create and update operations share. A known
- * `seedingOperations` operation lists `options` alone, so it still seeds its first option, on the
- * canvas and in an agent tool row alike. Any other operation leads with "No change". Called without
- * values (Copilot validation, catalogs), "No change" goes last so the listed default stays first.
- * Pair it with `dependsOn: ['operation']` so switching the operation clears the value and it
- * reseeds.
+ * `seedingOperations` operation lists `options` alone; any other operation leads with "No change".
+ * Called without values (Copilot validation, catalogs), "No change" goes last so the listed default
+ * stays first. A create default is declared separately, with `defaultFor`, and the field takes
+ * `dependsOn: ['operation']` so switching the operation resets it.
  */
 export function noChangeOptionsUnless(
   seedingOperations: readonly string[],
@@ -1056,6 +1056,22 @@ export function noChangeOptionsUnless(
     return typeof operation === 'string' && seedingOperations.includes(operation)
       ? [...options]
       : [NO_CHANGE_OPTION, ...options]
+  }
+}
+
+/**
+ * A default that applies only on the listed operations, for a field that create and update
+ * operations share: a create gets `value`, and an update leaves the field unset so it does not
+ * overwrite the provider's value. Use it as a field's `value` or `fillWhenShown`, and give the field
+ * `dependsOn: ['operation']` so switching the operation resets it (`blocks.test.ts` checks this).
+ */
+export function defaultFor<T extends string | number | boolean>(
+  operations: readonly string[],
+  value: T
+): (params?: Record<string, unknown>) => T | undefined {
+  return (params) => {
+    const operation = params?.operation
+    return typeof operation === 'string' && operations.includes(operation) ? value : undefined
   }
 }
 

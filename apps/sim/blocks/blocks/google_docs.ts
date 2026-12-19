@@ -617,6 +617,7 @@ Return ONLY the text to insert - no explanations, no extra text.`,
         },
         { label: 'Numbered: Zero Decimal / Alpha / Roman', id: 'NUMBERED_ZERODECIMAL_ALPHA_ROMAN' },
       ],
+      fillWhenShown: 'BULLET_DISC_CIRCLE_SQUARE',
       condition: { field: 'operation', value: 'create_paragraph_bullets' },
     },
     // Create Named Range fields

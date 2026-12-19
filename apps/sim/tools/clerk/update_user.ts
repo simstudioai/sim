@@ -118,20 +118,19 @@ export const clerkUpdateUserTool: ToolConfig<ClerkUpdateUserParams, ClerkUpdateU
     body: (params) => {
       const body: Record<string, unknown> = {}
 
-      if (params.firstName !== undefined) body.first_name = params.firstName?.trim()
-      if (params.lastName !== undefined) body.last_name = params.lastName?.trim()
-      if (params.username !== undefined) body.username = params.username?.trim()
-      if (params.password !== undefined) body.password = params.password
-      if (params.externalId !== undefined) body.external_id = params.externalId?.trim()
-      if (params.primaryEmailAddressId !== undefined)
+      if (params.firstName != null) body.first_name = params.firstName?.trim()
+      if (params.lastName != null) body.last_name = params.lastName?.trim()
+      if (params.username != null) body.username = params.username?.trim()
+      if (params.password != null) body.password = params.password
+      if (params.externalId != null) body.external_id = params.externalId?.trim()
+      if (params.primaryEmailAddressId != null)
         body.primary_email_address_id = params.primaryEmailAddressId?.trim()
-      if (params.primaryPhoneNumberId !== undefined)
+      if (params.primaryPhoneNumberId != null)
         body.primary_phone_number_id = params.primaryPhoneNumberId?.trim()
-      if (params.publicMetadata !== undefined) body.public_metadata = params.publicMetadata
-      if (params.privateMetadata !== undefined) body.private_metadata = params.privateMetadata
-      if (params.unsafeMetadata !== undefined) body.unsafe_metadata = params.unsafeMetadata
-      if (params.skipPasswordChecks !== undefined)
-        body.skip_password_checks = params.skipPasswordChecks
+      if (params.publicMetadata != null) body.public_metadata = params.publicMetadata
+      if (params.privateMetadata != null) body.private_metadata = params.privateMetadata
+      if (params.unsafeMetadata != null) body.unsafe_metadata = params.unsafeMetadata
+      if (params.skipPasswordChecks != null) body.skip_password_checks = params.skipPasswordChecks
 
       return body
     },

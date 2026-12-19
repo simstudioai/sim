@@ -197,11 +197,11 @@ export const updateRateLimitRuleTool: ToolConfig<
         period: params.period,
         requests_per_period: params.requestsPerPeriod,
       }
-      if (params.mitigationTimeout !== undefined) {
+      if (params.mitigationTimeout != null) {
         ratelimit.mitigation_timeout = params.mitigationTimeout
       }
       if (params.counting_expression) ratelimit.counting_expression = params.counting_expression
-      if (params.requestsToOrigin !== undefined) {
+      if (params.requestsToOrigin != null) {
         ratelimit.requests_to_origin = params.requestsToOrigin
       }
 
@@ -210,8 +210,8 @@ export const updateRateLimitRuleTool: ToolConfig<
         expression: params.expression,
         ratelimit,
       }
-      if (params.description !== undefined) body.description = params.description
-      if (params.enabled !== undefined) body.enabled = params.enabled
+      if (params.description != null) body.description = params.description
+      if (params.enabled != null) body.enabled = params.enabled
       if (params.ref) body.ref = params.ref
 
       /**
@@ -227,16 +227,15 @@ export const updateRateLimitRuleTool: ToolConfig<
       const logging = parseJsonObjectParam(params.logging, 'Logging Configuration')
       if (logging) body.logging = logging
 
-      if (params.exposed_credential_check !== undefined && params.exposed_credential_check !== '')
+      if (params.exposed_credential_check != null && params.exposed_credential_check !== '')
         body.exposed_credential_check = parseJsonObjectParam(
           params.exposed_credential_check,
           'exposed_credential_check'
         )
-      if (params.position !== undefined && params.position !== '')
+      if (params.position != null && params.position !== '')
         body.position = parseJsonObjectParam(params.position, 'position')
-      if (params.score_per_period !== undefined)
-        ratelimit.score_per_period = params.score_per_period
-      if (params.score_response_header_name !== undefined)
+      if (params.score_per_period != null) ratelimit.score_per_period = params.score_per_period
+      if (params.score_response_header_name != null)
         ratelimit.score_response_header_name = params.score_response_header_name
       return body
     },

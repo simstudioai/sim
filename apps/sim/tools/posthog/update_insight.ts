@@ -127,8 +127,8 @@ export const updateInsightTool: ToolConfig<
     body: (params) => {
       const body: Record<string, any> = {}
 
-      if (params.name !== undefined) body.name = params.name
-      if (params.description !== undefined) body.description = params.description
+      if (params.name != null) body.name = params.name
+      if (params.description != null) body.description = params.description
 
       if (params.query) {
         try {
@@ -152,7 +152,7 @@ export const updateInsightTool: ToolConfig<
           .filter((tag: string) => tag.length > 0)
       }
 
-      if (params.favorited !== undefined) body.favorited = params.favorited
+      if (params.favorited != null) body.favorited = params.favorited
 
       return body
     },

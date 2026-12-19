@@ -130,6 +130,7 @@ Return ONLY the search query - no explanations, no quotes around the whole thing
         { label: 'Include', id: 'i' },
         { label: 'Exclude', id: 'e' },
       ],
+      fillWhenShown: 'i',
       condition: { field: 'siteSearch', value: '', not: true },
       mode: 'advanced',
     },

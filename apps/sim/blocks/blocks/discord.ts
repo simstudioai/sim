@@ -767,6 +767,7 @@ export const DiscordBlock: BlockConfig = {
       id: 'nick',
       title: 'Nickname',
       type: 'short-input',
+      nullClears: true,
       placeholder: 'Enter new nickname',
       condition: {
         field: 'operation',

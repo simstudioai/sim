@@ -11,11 +11,11 @@ import type { ToolConfig } from '@/tools/types'
 
 function updateIssueBody(params: UpdateIssueParams): Record<string, unknown> {
   const body: Record<string, unknown> = {}
-  if (params.title !== undefined) body.title = params.title
-  if (params.body !== undefined) body.body = params.body
+  if (params.title != null) body.title = params.title
+  if (params.body != null) body.body = params.body
   if (params.state) body.state = params.state
-  if (params.labels !== undefined) body.labels = params.labels
-  if (params.assignees !== undefined) body.assignees = params.assignees
+  if (params.labels != null) body.labels = params.labels
+  if (params.assignees != null) body.assignees = params.assignees
   return body
 }
 

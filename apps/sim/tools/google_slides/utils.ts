@@ -70,7 +70,7 @@ export function buildTextRange(input: TextRangeInput | undefined) {
  * Slides API treats absence as targeting the shape itself (not a table cell).
  */
 export function buildCellLocation(input: CellLocationInput | undefined) {
-  if (input?.rowIndex === undefined || input?.columnIndex === undefined) return undefined
+  if (input?.rowIndex == null || input.columnIndex == null) return undefined
   return { rowIndex: input.rowIndex, columnIndex: input.columnIndex }
 }
 
@@ -194,16 +194,17 @@ function pageElementText(element: SlidesPageElement): string[] {
 
 /**
  * The FieldMask for a style or properties update: the caller's own mask, else the fields it set,
- * else the keys of its raw JSON. Never falls back to `*`, which resets every property the request
- * leaves out.
+ * else the keys of its raw JSON, else the switches a block left off, which a mask entry without a
+ * value turns off. Never falls back to `*`, which resets every property the request leaves out.
  */
 export function resolveUpdateFieldMask(
   explicitMask: string | undefined,
   setFields: string[],
-  properties: Record<string, unknown>
+  properties: Record<string, unknown>,
+  switchesLeftOff: string[] = []
 ): string {
-  const mask =
-    explicitMask?.trim() || (setFields.length > 0 ? setFields : Object.keys(properties)).join(',')
+  const named = [setFields, Object.keys(properties), switchesLeftOff]
+  const mask = explicitMask?.trim() || named.find((fields) => fields.length > 0)?.join(',')
   if (!mask) throw new Error('Set at least one property to update')
   return mask
 }

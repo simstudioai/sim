@@ -49,6 +49,7 @@ export const MistralParseBlock: BlockConfig = {
         { id: 'url', label: 'PDF Document URL' },
         { id: 'upload', label: 'Upload PDF Document' },
       ],
+      fillWhenShown: 'url',
     },
     {
       id: 'filePath',
@@ -80,6 +81,7 @@ export const MistralParseBlock: BlockConfig = {
         { id: 'text', label: 'Plain Text' },
         { id: 'json', label: 'JSON (Raw)' },
       ],
+      fillWhenShown: 'markdown',
     },
     {
       id: 'pages',
@@ -208,6 +210,7 @@ export const MistralParseV2Block: BlockConfig = {
         { id: 'text', label: 'Plain Text' },
         { id: 'json', label: 'JSON' },
       ],
+      fillWhenShown: 'markdown',
     },
     {
       id: 'pages',
@@ -358,6 +361,7 @@ export const MistralParseV3Block: BlockConfig = {
         { id: 'text', label: 'Plain Text' },
         { id: 'json', label: 'JSON' },
       ],
+      fillWhenShown: 'markdown',
     },
     {
       id: 'pages',

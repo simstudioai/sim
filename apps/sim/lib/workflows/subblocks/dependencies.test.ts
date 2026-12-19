@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getDependentResets,
   getSubBlocksDependingOnChange,
   getTransitiveSubBlockDependents,
 } from '@/lib/workflows/subblocks/dependencies'
+import { SpotifyBlock } from '@/blocks/blocks/spotify'
 import type { SubBlockConfig } from '@/blocks/types'
 
 describe('getSubBlocksDependingOnChange', () => {
@@ -80,5 +82,40 @@ describe('getTransitiveSubBlockDependents', () => {
       { subBlockId: 'issue', reason: 'issue depends on project' },
       { subBlockId: 'assignee', reason: 'assignee depends on issue' },
     ])
+  })
+})
+
+describe('getDependentResets', () => {
+  it('unsets a create default when the operation changes to an update', () => {
+    const resets = getDependentResets(SpotifyBlock.subBlocks, 'operation', {
+      operation: 'spotify_update_playlist',
+      public: true,
+    })
+    expect(resets).toContainEqual({ subBlockId: 'public', value: null })
+  })
+
+  it('brings back a create default when the operation changes to a create', () => {
+    const resets = getDependentResets(SpotifyBlock.subBlocks, 'operation', {
+      operation: 'spotify_create_playlist',
+      public: null,
+    })
+    expect(resets).toContainEqual({ subBlockId: 'public', value: true })
+  })
+
+  it('clears a selection, rather than refilling a default, when another field changes', () => {
+    const subBlocks: SubBlockConfig[] = [
+      { id: 'credential', title: 'Credential', type: 'oauth-input' },
+      {
+        id: 'folder',
+        title: 'Folder',
+        type: 'dropdown',
+        options: [{ label: 'Inbox', id: 'INBOX' }],
+        value: () => 'INBOX',
+        dependsOn: ['credential'],
+      },
+    ]
+    expect(
+      getDependentResets(subBlocks, 'credential', { credential: 'other', folder: 'Archive' })
+    ).toEqual([{ subBlockId: 'folder', value: '' }])
   })
 })

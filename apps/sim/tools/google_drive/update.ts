@@ -97,13 +97,13 @@ export const updateTool: ToolConfig<GoogleDriveUpdateParams, GoogleDriveUpdateRe
     }),
     body: (params) => {
       const body: Record<string, unknown> = {}
-      if (params.name !== undefined) {
+      if (params.name != null) {
         body.name = params.name
       }
-      if (params.description !== undefined) {
+      if (params.description != null) {
         body.description = params.description
       }
-      if (params.starred !== undefined) {
+      if (params.starred != null) {
         body.starred = params.starred
       }
       return body

@@ -156,6 +156,7 @@ export const OtterBlock: BlockConfig = {
         { label: 'No', id: 'false' },
         { label: 'Yes', id: 'true' },
       ],
+      fillWhenShown: 'false',
       placeholder: 'No (default)',
       description: 'Also return conversations shared with you. Ignored when a channel ID is set.',
       condition: { field: 'operation', value: 'list_conversations' },
