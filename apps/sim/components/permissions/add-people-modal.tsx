@@ -129,6 +129,7 @@ export function AddPeopleModal({
       onClose={handleClose}
       kind={kind}
       name={name}
+      pending={isAdding}
       error={submitError}
       primaryAction={{
         label: isAdding ? 'Adding...' : 'Add',

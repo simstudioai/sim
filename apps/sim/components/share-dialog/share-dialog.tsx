@@ -167,21 +167,24 @@ export function ShareDialogAccess<T extends string>({
 }: ShareDialogAccessProps<T>) {
   return (
     <ChipModalField type='custom' title='General access' hint={hint}>
-      <ChipButtonGroup
-        value={value}
-        onValueChange={(next) => {
-          const option = options.find((each) => each.value === next)
-          if (option) onValueChange(option.value)
-        }}
-        aria-label='General access'
-        disabled={disabled}
-      >
-        {options.map((option) => (
-          <ChipButtonGroupItem key={option.value} value={option.value}>
-            {option.label}
-          </ChipButtonGroupItem>
-        ))}
-      </ChipButtonGroup>
+      {(aria) => (
+        <ChipButtonGroup
+          {...aria}
+          value={value}
+          onValueChange={(next) => {
+            const option = options.find((each) => each.value === next)
+            if (option) onValueChange(option.value)
+          }}
+          aria-label='General access'
+          disabled={disabled}
+        >
+          {options.map((option) => (
+            <ChipButtonGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ChipButtonGroupItem>
+          ))}
+        </ChipButtonGroup>
+      )}
     </ChipModalField>
   )
 }
