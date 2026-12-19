@@ -1010,12 +1010,14 @@ function FilesContent() {
             description:
               uploadedCount === 0 && failures.length === 1 ? failures[0].message : description,
           })
-        } else if (uploadedCount > 0 && uploadedCount === results.length) {
+        } else if (uploadedCount === results.length) {
           toast.success(
             uploadedCount === 1
               ? `Uploaded "${allowedFiles[0].name}"`
               : `Uploaded ${uploadedCount} files`
           )
+        } else if (uploadedCount > 0) {
+          toast.success(`Uploaded ${uploadedCount} of ${results.length} files`)
         }
       } finally {
         setUploadProgress({ completed: 0, total: 0, currentPercent: 0 })
