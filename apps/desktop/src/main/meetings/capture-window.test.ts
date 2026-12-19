@@ -55,6 +55,9 @@ import { createMeetingCapture } from '@/main/meetings/capture-window'
 const SECOND = 1_000
 
 let capture: ReturnType<typeof createMeetingCapture>
+let chosen: string | null
+let microphones: unknown[]
+let heard: unknown[]
 
 const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 /** The page has heard out the nth time it was told to stop. */
@@ -67,10 +70,15 @@ function heardOut(nth: number): void {
 beforeEach(() => {
   vi.useFakeTimers()
   opened.pages = []
+  chosen = null
+  microphones = []
+  heard = []
   capture = createMeetingCapture({
-    onEvent: () => {},
+    onEvent: (event) => void heard.push(event),
     onCrash: () => {},
     openSpeechSession: async () => ({ retryAfterMs: null }),
+    microphone: () => chosen,
+    onMicrophones: (found) => void microphones.push(found),
   })
   capture.start(0)
 })
@@ -144,4 +152,20 @@ it('does not wait for ever for a page that never answers', async () => {
   await advance(5 * SECOND)
   await stopped
   expect(opened.pages[0].destroyed).toBe(true)
+})
+
+it('hears through the microphone chosen, and hands the ones the page sees to the menu alone', async () => {
+  chosen = 'usb'
+  capture.start(SECOND)
+  capture.switchMicrophone(null)
+  await advance(0)
+  const [page] = opened.pages
+  expect(page.commands.slice(1)).toEqual([
+    { type: 'start', elapsedMs: SECOND, microphone: 'usb' },
+    { type: 'microphone', microphone: null },
+  ])
+  const found = [{ deviceId: 'usb', label: 'USB Mic' }]
+  page.say({ type: 'microphones', microphones: found })
+  expect(microphones).toEqual([found])
+  expect(heard).toEqual([])
 })

@@ -1,5 +1,6 @@
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import type { MenuItemConstructorOptions } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Electron's global shortcuts, where another app may already hold some. */
@@ -34,7 +35,7 @@ vi.mock('electron', async () => ({
 /** The recording itself, which has its own tests: here only what is shown of it matters. */
 const fake = vi.hoisted(() => ({
   deps: null as unknown as Record<
-    'onAccess' | 'onRecording' | 'onSettled',
+    'onAccess' | 'onRecording' | 'onSettled' | 'onMicrophones',
     (value: unknown) => void
   >,
   recording: null as unknown,
@@ -78,6 +79,7 @@ vi.mock('@/main/meetings/service', () => ({
       keepRecording: call('keepRecording'),
       askStillRecording: call('ask'),
       callWentOn: call('went on'),
+      switchMicrophone: (deviceId: string | null) => fake.calls.push(`use ${deviceId}`),
       readSummaryState: async ({ id }: { id: string }) => {
         const state = fake.summaries.get(id)
         if (state instanceof Error) throw state
@@ -163,6 +165,8 @@ let onScreen: string | null
 let meetings: ReturnType<typeof createMeetings>
 /** The routes opened in Sim's own window. */
 let opened: (string | undefined)[]
+/** How many times the app menu was asked to show something new. */
+let menuChanges: number
 
 function allow(allowed: boolean): void {
   fake.access = allowed ? { organizationId: 'org-1' } : null
@@ -195,11 +199,20 @@ beforeEach(() => {
   onScreen = null
   microphone.onChange = null
   settings = { meetingRecordShortcut: RECORD, meetingHideShortcut: HIDE }
+  menuChanges = 0
   meetings = createMeetings({
-    config: { get: (key: string) => settings[key], set: () => {} },
+    config: {
+      get: (key: string) => settings[key],
+      set: (key: string, value: unknown) => {
+        settings[key] = value
+      },
+    },
     origin: () => 'https://sim.test',
     appPages: () => [],
     onTrayChanged: () => {},
+    onMenuChanged: () => {
+      menuChanges += 1
+    },
     readOrganizationId: async () => {
       if (onScreen === 'unknown') throw new Error('The workspace could not be read')
       return onScreen
@@ -218,6 +231,7 @@ describe('for someone who may not record', () => {
       expect(meetings.shortcuts()).toBeNull()
       expect(keys.bound.size).toBe(0)
       expect(microphone.onChange).toBeNull()
+      expect(meetings.microphoneMenu()).toBeNull()
     }
     meetings.bindShortcuts()
     nothing()
@@ -234,6 +248,62 @@ describe('for someone who may not record', () => {
     show({})
     allow(false)
     expect(trayLabels()).toContain('Stop Recording')
+  })
+})
+
+describe('choosing a microphone', () => {
+  const USB = { deviceId: 'usb', label: 'USB Mic' }
+  const BUILT_IN = { deviceId: 'built-in', label: 'MacBook Pro Microphone' }
+  const items = () =>
+    (meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[])
+      .filter(({ type, enabled }) => type !== 'separator' && enabled !== false)
+      .map(({ label, checked }) => `${checked ? '✓ ' : ''}${label}`)
+
+  it('lists the microphones the recorder saw, and switches to the one chosen at once', () => {
+    allow(true)
+    expect(menuChanges).toBe(1)
+    expect(items()).toEqual(['✓ System Default'])
+    fake.deps.onMicrophones([BUILT_IN, USB])
+    expect(menuChanges).toBe(2)
+    fake.deps.onMicrophones([BUILT_IN, USB])
+    expect(menuChanges).toBe(2)
+    expect(items()).toEqual(['✓ System Default', 'MacBook Pro Microphone', 'USB Mic'])
+
+    const submenu = meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[]
+    submenu[2].click?.({} as never, undefined, {} as never)
+    submenu[2].click?.({} as never, undefined, {} as never)
+    expect(fake.calls).toEqual(['use usb'])
+    expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
+  })
+
+  it('finds the chosen microphone again by name once the recorder names it anew', () => {
+    settings.meetingMicrophone = { deviceId: 'last-launch', label: USB.label }
+    allow(true)
+    const changes = menuChanges
+    fake.deps.onMicrophones([BUILT_IN, USB])
+    expect(fake.calls).toEqual(['use usb'])
+    expect(menuChanges).toBe(changes + 1)
+    expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
+  })
+
+  it('does not guess between microphones of the same name', () => {
+    settings.meetingMicrophone = { deviceId: 'last-launch', label: USB.label }
+    allow(true)
+    fake.deps.onMicrophones([USB, { deviceId: 'usb-2', label: USB.label }])
+    expect(fake.calls).toEqual([])
+  })
+
+  it('keeps a chosen microphone that is unplugged, for when it is back', () => {
+    settings.meetingMicrophone = USB
+    allow(true)
+    fake.deps.onMicrophones([BUILT_IN])
+    expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
+
+    const changes = menuChanges
+    const submenu = meetings.microphoneMenu()?.submenu as MenuItemConstructorOptions[]
+    submenu[0].click?.({} as never, undefined, {} as never)
+    expect(menuChanges).toBe(changes + 1)
+    expect(items()).toEqual(['✓ System Default', 'MacBook Pro Microphone'])
   })
 })
 

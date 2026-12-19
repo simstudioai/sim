@@ -39,6 +39,7 @@ import {
 } from '@/main/meetings/outbox'
 import { MeetingRecorder } from '@/main/meetings/recorder'
 import { probeSession, readSessionAccount } from '@/main/session-lifecycle'
+import type { Microphone } from '@/shared/meeting-capture'
 
 const logger = createLogger('MeetingService')
 
@@ -69,6 +70,10 @@ interface MeetingServiceDeps {
   /** This person can now record meetings there, or nowhere. */
   onAccess(access: MeetingAccess | null): void
   onTranscript(event: DesktopMeetingTranscriptEvent): void
+  /** The microphone chosen to hear the person through; null is this Mac's default. */
+  microphone(): string | null
+  /** The microphones this Mac has, as the recorder last saw them. */
+  onMicrophones(microphones: Microphone[]): void
 }
 
 interface Account {
@@ -113,6 +118,8 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     onCrash: () => account?.recorder.captureCrashed(),
     openSpeechSession: async (track) =>
       (await account?.recorder.openSpeechSession(track)) ?? { retryAfterMs: null },
+    microphone: deps.microphone,
+    onMicrophones: deps.onMicrophones,
   })
 
   /** Names this install to Sim, which lets only the Mac that recorded a meeting resume it. */
@@ -352,6 +359,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     askStillRecording: () => account?.recorder.askStillRecording(),
     callWentOn: () => account?.recorder.callWentOn(),
     retryTrack: (track: DesktopMeetingTrack) => account?.recorder.retryTrack(track),
+    switchMicrophone: capture.switchMicrophone,
     /** Whether a recording is under way, or still being put away. */
     hasUnfinished(): boolean {
       const phase = account?.recorder.state()?.phase
