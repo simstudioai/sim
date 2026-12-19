@@ -170,7 +170,7 @@ async function buildUrlDocument(
     }
     const resolution = await resolveInternalFileUrl(
       filePath,
-      context.userId ?? '',
+      { userId: context.userId ?? '', workspaceId: context.workspaceId },
       context.requestId,
       logger
     )

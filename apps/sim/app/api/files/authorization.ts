@@ -839,8 +839,9 @@ async function verifyRegularFileAccess(
  *
  * Validates that `key` is a non-empty string and that the run may read the file: its user has
  * access and, for a workspace-owned file, the file belongs to the run's workspace. An unattended
- * run's user is the workspace's billed account, whose grants can reach other workspaces, so the
- * workspace is never optional. Returns a 404 `NextResponse` on any failure so callers can
+ * run's user is the workspace's billed account, whose grants can reach other workspaces, so every
+ * caller must state the workspace; `undefined` (no binding) is only for a caller acting as a real
+ * person outside any workspace. Returns a 404 `NextResponse` on any failure so callers can
  * `return` it immediately; returns `null` when access is granted.
  */
 export async function assertToolFileAccess(

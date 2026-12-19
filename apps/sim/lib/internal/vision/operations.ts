@@ -87,12 +87,7 @@ async function resolveUrlImage(
   const internal = isInternalFileUrl(source)
   if (internal) {
     context.signal?.throwIfAborted()
-    const resolution = await resolveInternalFileUrl(
-      source,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const resolution = await resolveInternalFileUrl(source, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (resolution.error) fail(resolution.error.message, resolution.error.status)
     source = resolution.fileUrl || source

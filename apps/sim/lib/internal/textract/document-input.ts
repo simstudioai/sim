@@ -157,7 +157,12 @@ export async function resolveDocumentInput(
     const isInternalFilePath = isInternalFileUrl(fileUrl)
 
     if (isInternalFilePath) {
-      const resolution = await resolveInternalFileUrl(fileUrl, userId, requestId, logger)
+      const resolution = await resolveInternalFileUrl(
+        fileUrl,
+        { userId, workspaceId },
+        requestId,
+        logger
+      )
       if (resolution.error) {
         return {
           ok: false,

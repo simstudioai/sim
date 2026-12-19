@@ -60,6 +60,8 @@ export interface ResolveFileInputOptions {
   file?: RawFileInput
   filePath?: string
   userId: string
+  /** The run's workspace: a stored file must belong to it (see `verifyFileAccess`). */
+  workspaceId: string | undefined
   requestId: string
   logger: Logger
   /**
@@ -87,6 +89,7 @@ export async function resolveFileInputToUrl(
     file,
     filePath,
     userId,
+    workspaceId,
     requestId,
     logger,
     presignExpirySeconds = 5 * 60,
@@ -112,7 +115,9 @@ export async function resolveFileInputToUrl(
     // point at a different object than the verified key.
     if (userFile.key) {
       const context = resolveTrustedFileContext(userFile.key, userFile.context)
-      const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context)
+      const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context, {
+        workspaceId,
+      })
 
       if (!hasAccess) {
         logger.warn('Unauthorized presigned URL generation attempt', {
@@ -149,7 +154,7 @@ export async function resolveFileInputToUrl(
     if (fileUrl && isInternalFileUrl(fileUrl)) {
       const resolution = await resolveInternalFileUrl(
         fileUrl,
-        userId,
+        { userId, workspaceId },
         requestId,
         logger,
         presignExpirySeconds
@@ -169,7 +174,7 @@ export async function resolveFileInputToUrl(
     if (isInternalFileUrl(filePath)) {
       const resolution = await resolveInternalFileUrl(
         filePath,
-        userId,
+        { userId, workspaceId },
         requestId,
         logger,
         presignExpirySeconds
@@ -313,9 +318,13 @@ export async function downloadFileFromUrl(
   })
 }
 
+/**
+ * Mints a presigned URL for an internal serve path the reader may access. `workspaceId` is the
+ * run's workspace, so an unattended run's billed account cannot reach another workspace's file.
+ */
 export async function resolveInternalFileUrl(
   filePath: string,
-  userId: string,
+  reader: { userId: string; workspaceId: string | undefined },
   requestId: string,
   logger: Logger,
   presignExpirySeconds = 5 * 60
@@ -327,7 +336,10 @@ export async function resolveInternalFileUrl(
   try {
     const storageKey = extractStorageKey(filePath)
     const context = inferContextFromKey(storageKey)
-    const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context)
+    const { userId, workspaceId } = reader
+    const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context, {
+      workspaceId,
+    })
 
     if (!hasAccess) {
       logger.warn('Unauthorized presigned URL generation attempt', {

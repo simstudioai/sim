@@ -152,7 +152,7 @@ describe('Vision operations', () => {
 
     expect(mockResolveInternalFileUrl).toHaveBeenCalledWith(
       '/api/files/serve/s3/workspace/workspace-1/image.png',
-      'user-1',
+      expect.objectContaining({ userId: 'user-1', workspaceId: 'workspace-1' }),
       'request-1',
       expect.anything()
     )

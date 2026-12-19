@@ -8,13 +8,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { resolveInternalFileUrl } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
-/**
- * An unattended run authorizes its integration blocks' file reads as the workspace's billed
- * account. In an organization that is the owner, a derived admin of every workspace in it, so the
- * run's own workspace must bound what that identity can read.
- */
+/** An unattended run reads files as the org owner, so the run's workspace must bound the read. */
 
 const logger = createLogger('ToolFileAccessIntegration')
 const organizationId = generateId()
@@ -129,6 +126,15 @@ it('binds an integration block file read to the run workspace, not the billed ac
   await check('the file owning workspace run still reads it', async () => {
     expect(await readerCanRead(otherFileKey, ownerId, otherWorkspaceId)).toBe(true)
     expect(await readerCanRead(otherExecutionKey, ownerId, otherWorkspaceId)).toBe(true)
+  })
+  await check('billed org owner cannot presign another workspace file by serve URL', async () => {
+    const resolution = await resolveInternalFileUrl(
+      `/api/files/serve/${otherFileKey}`,
+      { userId: ownerId, workspaceId: runWorkspaceId },
+      'request',
+      logger
+    )
+    expect(resolution.error?.status).toBe(404)
   })
   await check('a member run still cannot read a workspace it is not in', async () => {
     expect(await readerCanRead(otherFileKey, memberId, runWorkspaceId)).toBe(false)

@@ -251,7 +251,12 @@ export async function executeSttOperation(
             { status: 401 }
           )
         }
-        const resolution = await resolveInternalFileUrl(audioUrl, userId, requestId, logger)
+        const resolution = await resolveInternalFileUrl(
+          audioUrl,
+          { userId, workspaceId },
+          requestId,
+          logger
+        )
         if (resolution.error) {
           return Response.json(
             { error: resolution.error.message },
