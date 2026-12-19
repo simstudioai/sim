@@ -1,6 +1,7 @@
 /** Access grants against real Postgres: resolution, the request outcome, and housekeeping (SIM-1719). */
 
 import type {
+  DelegatedPrincipal,
   OAuthAccessTokenPrincipal,
   SessionPrincipal,
   WorkflowExecutionPrincipal,
@@ -43,7 +44,11 @@ import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { requireUserCredentialCapabilities } from '@/lib/core/application/workspace-authorization'
-import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import {
+  createCopilotApplicationPrincipal,
+  createCopilotChatPrincipal,
+  requireTrustedCopilotExecutionContext,
+} from '@/lib/mothership/auth/application-delegation'
 import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
@@ -723,6 +728,34 @@ describe('access grants', () => {
 
     await expect(assertMcp(true)).resolves.toBeUndefined()
     await expect(assertMcp(false)).rejects.toThrow('MCP tools are not allowed')
+  })
+
+  it('counts grants in a workflow Chat starts only when the person is acting', async () => {
+    await grant({ items: ['feature:disableMcpTools'] })
+    /** The principal Chat's run_workflow runs a child workflow under. */
+    const chatRunPrincipal = (userIsActing: boolean) =>
+      createCopilotApplicationPrincipal(
+        requireTrustedCopilotExecutionContext({
+          copilotToolExecution: true,
+          userId: granteeId,
+          workspaceId,
+          toolCallId: generateId(),
+          userIsActing,
+        }),
+        { audience: 'sim:workflows', ttlMs: 60_000, createDelegationId: () => generateId() }
+      )
+    const assertMcpInRun = (principal: DelegatedPrincipal) =>
+      assertPermissionsAllowed({
+        userId: granteeId,
+        workspaceId,
+        toolKind: 'mcp',
+        ctx: runContext(principal as WorkflowExecutionPrincipal),
+      })
+
+    await expect(assertMcpInRun(chatRunPrincipal(true))).resolves.toBeUndefined()
+    await expect(assertMcpInRun(chatRunPrincipal(false))).rejects.toThrow(
+      'MCP tools are not allowed'
+    )
   })
 
   it('approving with the policy outcome changes the group as before', async () => {

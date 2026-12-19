@@ -325,7 +325,7 @@ export interface CopilotLifecycleOptions extends OrchestratorOptions {
   userPermission?: PermissionType
   secretMountPolicy?: SecretMountPolicy
   secretActorUserId?: string | null
-  /** See `ToolExecutionContext.userIsActing`. */
+  /** See `TurnSecretAuthority.userIsActing`; a turn that does not say counts no grants. */
   userIsActing?: boolean
 }
 
@@ -1361,8 +1361,7 @@ function turnSecretAuthority(
       ? options.secretActorUserId
       : options.executionContext?.secretActorUserId
   const secretActorUserId = declared === undefined ? userId : declared
-  const userIsActing =
-    options.userIsActing ?? options.executionContext?.userIsActing ?? secretActorUserId === userId
+  const userIsActing = options.userIsActing ?? options.executionContext?.userIsActing ?? false
   if (requestMode === 'assistant') return { ...NO_SECRET_AUTHORITY, userIsActing }
   return {
     secretMountPolicy: normalizeSecretMountPolicy(

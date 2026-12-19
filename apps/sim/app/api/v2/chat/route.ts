@@ -399,6 +399,7 @@ export const POST = withRouteHandler(
           billingAttribution,
           ...(userPermission ? { userPermission } : {}),
           secretActorUserId: userId,
+          userIsActing: true,
           secretMountPolicy,
           environmentContext,
           onEvent,

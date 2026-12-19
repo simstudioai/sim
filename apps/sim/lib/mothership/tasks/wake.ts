@@ -83,6 +83,8 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
       interactive: false,
       billingAttribution,
       ...(access.permission ? { userPermission: access.permission } : {}),
+      /** A task the person scheduled in their own chat is their own request. */
+      userIsActing: true,
     })
     if (result.success && !result.content && result.contentBlocks.length === 0) return
     const userMessage = buildPersistedUserMessage({

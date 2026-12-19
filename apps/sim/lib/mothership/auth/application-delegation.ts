@@ -4,6 +4,7 @@ import type {
   ResourceDelegatedPrincipal,
   ResourceDelegationScope,
 } from '@sim/auth/principal'
+import { markActingCopilotPrincipal } from '@/lib/core/application/copilot-workspace-invocation'
 import { requireResourceDelegation } from '@/lib/core/application/resource-delegation'
 import { TOOL_WATCHDOG_LONG_RUNNING_MS } from '@/lib/mothership/constants'
 import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
@@ -30,6 +31,11 @@ export interface CopilotExecutionContext {
   copilotToolExecution?: boolean
   copilotInteractionMode?: 'interactive' | 'headless'
   copilotResourceAdmission?: CopilotResourceAdmission
+  /**
+   * Whether the turn's user is the person acting (`TurnSecretAuthority.userIsActing`); only then
+   * do principals minted from this context count their access grants.
+   */
+  userIsActing?: boolean
 }
 
 type CopilotResourcePrincipal = Extract<ResourceDelegatedPrincipal, { serviceId: 'copilot' }>
@@ -132,6 +138,7 @@ export function requireTrustedCopilotResourceExecutionContext(
     copilotToolExecution: true,
     copilotResourceAdmission: context.copilotResourceAdmission,
     invocation: admission.invocation,
+    ...(context.userIsActing === true ? { userIsActing: true } : {}),
     ...(context.chatId ? { chatId: context.chatId } : {}),
     ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
     ...(context.organizationId ? { organizationId: context.organizationId } : {}),
@@ -177,6 +184,7 @@ export function createCopilotResourceApplicationPrincipal(
     scope: options.scope,
     maxTtlMs: options.ttlMs,
   })
+  if (trustedContext.userIsActing) markActingCopilotPrincipal(principal)
   return principal
 }
 
@@ -280,6 +288,7 @@ export function requireTrustedCopilotExecutionContext(
     ...(context.executionId ? { executionId: context.executionId } : {}),
     toolCallId: context.toolCallId,
     copilotToolExecution: true,
+    ...(context.userIsActing === true ? { userIsActing: true } : {}),
     ...(context.requestMode ? { requestMode: context.requestMode } : {}),
     ...(context.copilotInteractionMode
       ? { copilotInteractionMode: context.copilotInteractionMode }
@@ -359,7 +368,7 @@ export function createCopilotApplicationPrincipal(
   options: CreateCopilotApplicationPrincipalOptions
 ): DelegatedPrincipal {
   const delegationId = options.createDelegationId(trustedContext)
-  return createTrustedCopilotPrincipal(
+  const principal = createTrustedCopilotPrincipal(
     {
       userId: trustedContext.userId,
       workspaceId: trustedContext.workspaceId,
@@ -369,6 +378,8 @@ export function createCopilotApplicationPrincipal(
     },
     options
   )
+  if (trustedContext.userIsActing) markActingCopilotPrincipal(principal)
+  return principal
 }
 
 /** Creates a chat-bound organization delegation from authenticated service context. */

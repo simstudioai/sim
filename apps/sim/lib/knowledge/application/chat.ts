@@ -298,6 +298,7 @@ async function answerSearchChat(
       interactive: false,
       autoExecuteTools: true,
       secretActorUserId: null,
+      userIsActing: false,
       billingAttribution,
       resolvedSecretTraceRegistry: registry,
       abortSignal: controller.signal,

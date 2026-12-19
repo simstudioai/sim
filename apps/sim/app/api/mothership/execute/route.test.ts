@@ -389,8 +389,7 @@ describe('mothership private trace provenance transport', () => {
       )
 
       expect(response.status).toBe(200)
-      const [, options] = mockRunHeadlessCopilotLifecycle.mock.calls.at(-1)!
-      expect(options.userIsActing).toBe(userIsActing)
+      expect(mockRunHeadlessCopilotLifecycle.mock.calls.at(-1)?.[1].userIsActing).toBe(userIsActing)
     }
   )
 

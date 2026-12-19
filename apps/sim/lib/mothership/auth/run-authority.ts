@@ -8,8 +8,8 @@ import {
 
 /**
  * The authority a run's tool context grants. A context that names no secret actor acts for its own
- * user, as {@link TurnSecretAuthority} defaults it everywhere else; one that does not say whether
- * its user is acting counts them as acting exactly when they are its secret actor.
+ * user, as {@link TurnSecretAuthority} defaults it everywhere else; one that does not say its user
+ * is acting counts no grants.
  */
 export function runSecretAuthority(context: {
   userId: string
@@ -17,12 +17,11 @@ export function runSecretAuthority(context: {
   secretMountPolicy?: SecretMountPolicy
   userIsActing?: boolean
 }): TurnSecretAuthority {
-  const secretActorUserId =
-    context.secretActorUserId === undefined ? context.userId : context.secretActorUserId
   return {
-    secretActorUserId,
+    secretActorUserId:
+      context.secretActorUserId === undefined ? context.userId : context.secretActorUserId,
     secretMountPolicy: normalizeSecretMountPolicy(context.secretMountPolicy),
-    userIsActing: context.userIsActing ?? secretActorUserId === context.userId,
+    userIsActing: context.userIsActing === true,
   }
 }
 

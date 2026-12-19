@@ -325,7 +325,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
   authorizationOptions: {
     delegation: { audience: INTEGRATION_CATALOG_AUDIENCE, isWithinScope: () => true },
   },
-  async execute({ principal, input, context }) {
+  async execute({ input, context }) {
     if (input.mcpExecution && context.organizationId)
       throw new OrchestrationError('forbidden', 'Executor catalogs require workspace agent scope')
     let workspaceId = context.workspaceId
@@ -372,7 +372,13 @@ const catalogUseCase = defineAuthorizedChatUseCase({
         userId: context.userId,
         workspaceId,
         toolKind: 'mcp',
-        grants: principalHoldsGrants(principal, context.userId),
+        /**
+         * Listing is not authorization: a chat lists what its user could hold, and execution
+         * decides. A Sim Chat block lists by the principal of the run that started it.
+         */
+        grants: input.mcpExecution?.principal
+          ? principalHoldsGrants(parsePrincipal(input.mcpExecution.principal), context.userId)
+          : !input.mcpExecution,
       })
     } catch (error) {
       if (selectionScoped || targeted || !(error instanceof McpToolsNotAllowedError)) throw error

@@ -21,7 +21,8 @@ export interface TurnSecretAuthority {
   secretActorUserId: string | null
   /**
    * Whether the turn's user is the person acting, so their access grants count. False for a stand-in:
-   * an unattributed inbox message, or a workflow block a schedule, webhook or API key started.
+   * an unattributed inbox message, a Search chat, or a workflow block a schedule, webhook or API key
+   * started.
    */
   userIsActing: boolean
 }

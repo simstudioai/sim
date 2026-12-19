@@ -26,7 +26,7 @@ export function createServerToolHandler(toolId: string): ToolHandler {
     try {
       const result = await routeExecution(toolId, enrichedParams, {
         userId: context.userId,
-        userHoldsGrants: runHoldsGrants(context),
+        userIsActing: runHoldsGrants(context),
         workspaceId: context.workspaceId,
         organizationId: context.organizationId,
         chatOrganizationId: context.chatOrganizationId,

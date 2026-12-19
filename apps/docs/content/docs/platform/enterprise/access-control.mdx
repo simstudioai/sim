@@ -185,7 +185,7 @@ In the API, send `appliesEverywhere: true` or a non-empty `workspaceIds`, not bo
 - Search API, OAuth apps, and other settings that only apply outside a workspace need a grant that applies everywhere.
 - Grants apply only to organization members. Someone who leaves the organization is taken off every grant.
 - A grant limited to workspaces applies nowhere once its workspaces are all gone; it never widens to everywhere.
-- A grant applies only when the person it names is the one acting: running a workflow in the editor, in Chat, and in Chat tasks they scheduled. Workflow runs a schedule, webhook, or API key starts, including any **Sim Chat** block in them, and public chats use the group alone.
+- A grant applies only when the person it names is the one acting: running a workflow in the editor, in Chat, in Chat tasks they scheduled, and in their own API calls with a personal API key, such as running a tool or an MCP server. Workflow runs a schedule, webhook, or workspace API key starts, including any **Sim Chat** block in them, and public chats use the group alone.
 
 To see what decided each of a member's settings, use **Check access** in **Settings → Grants**, or **View access** on a member. On an item of a grant, **Who has this** lists the groups and grants that give it.
 

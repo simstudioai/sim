@@ -101,7 +101,7 @@ export const generateAudioServerTool: BaseServerTool<GenerateAudioArgs, Generate
       !(await isModelVendorAllowed('falai', {
         userId: context.userId,
         workspaceId,
-        grants: context.userHoldsGrants === true,
+        grants: context.userIsActing === true,
       }))
     ) {
       return {

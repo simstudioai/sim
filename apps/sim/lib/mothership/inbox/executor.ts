@@ -280,6 +280,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       billingAttribution,
       ...(userPermission ? { userPermission } : {}),
       secretActorUserId: actor.secretActorUserId,
+      userIsActing: actor.secretActorUserId !== null,
       secretMountPolicy,
     })
 

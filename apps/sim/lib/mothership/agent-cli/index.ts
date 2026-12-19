@@ -15,8 +15,6 @@ export interface AgentCliExecutionContext extends Omit<ServerToolContext, 'abort
   /** Null when the run has no caller of its own, as for an unattributed inbox message. */
   secretActorUserId?: string | null
   secretMountPolicy?: SecretMountPolicy
-  /** See `TurnSecretAuthority.userIsActing`. */
-  userIsActing?: boolean
   signal?: AbortSignal
 }
 

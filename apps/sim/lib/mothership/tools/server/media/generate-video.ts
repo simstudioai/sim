@@ -87,7 +87,7 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
       !(await isModelVendorAllowed('falai', {
         userId: context.userId,
         workspaceId,
-        grants: context.userHoldsGrants === true,
+        grants: context.userIsActing === true,
       }))
     ) {
       return {

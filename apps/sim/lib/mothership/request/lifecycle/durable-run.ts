@@ -26,8 +26,8 @@ export function isDurableStreamRun(requestContext: AnyColumn): SQL {
 const RecordedSecretAuthoritySchema = z.object({
   secretMountPolicy: secretMountPolicySchema,
   secretActorUserId: z.string().nullable(),
-  /** When absent, the user acted exactly when they were the secret actor. */
-  userIsActing: z.boolean().optional(),
+  /** A record without it counts no grants. */
+  userIsActing: z.boolean().default(false),
 })
 
 /**
@@ -36,7 +36,5 @@ const RecordedSecretAuthoritySchema = z.object({
  */
 export function parseRecordedSecretAuthority(value: unknown): TurnSecretAuthority | undefined {
   const recorded = RecordedSecretAuthoritySchema.safeParse(value)
-  if (!recorded.success) return undefined
-  const { userIsActing, ...authority } = recorded.data
-  return { ...authority, userIsActing: userIsActing ?? authority.secretActorUserId !== null }
+  return recorded.success ? recorded.data : undefined
 }
