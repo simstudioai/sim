@@ -1300,6 +1300,61 @@ export function useUploadWorkspaceFile() {
   })
 }
 
+interface UploadFileBatchParams {
+  workspaceId: string
+  files: readonly File[]
+  folderId?: string | null
+  skipToast?: boolean
+  onProgress?: (event: UploadProgressEvent) => void
+  /** Runs as each upload settles, before the next one starts. */
+  onFileSettled?: (index: number, result: PromiseSettledResult<UploadFileResponse>) => void
+}
+
+/**
+ * Uploads files one at a time and refreshes the workspace's file reads once the batch settles,
+ * failures included (a lost response may follow a stored file). Refreshing per file would
+ * refetch every list, lookup, and folder size once per upload, a burst that trips the read rate
+ * limit on a large batch. Open file browsers, the uploader's included, still see each file
+ * land through the coalesced `workspace-files-changed` broadcast.
+ */
+export function useUploadWorkspaceFileBatch() {
+  const queryClient = useQueryClient()
+  const { mutateAsync: uploadFile } = useUploadWorkspaceFile()
+  return async ({
+    workspaceId,
+    files,
+    folderId,
+    skipToast,
+    onProgress,
+    onFileSettled,
+  }: UploadFileBatchParams): Promise<PromiseSettledResult<UploadFileResponse>[]> => {
+    const results: PromiseSettledResult<UploadFileResponse>[] = []
+    try {
+      for (const [index, file] of files.entries()) {
+        let result: PromiseSettledResult<UploadFileResponse>
+        try {
+          const value = await uploadFile({
+            workspaceId,
+            file,
+            folderId,
+            skipToast,
+            skipInvalidation: true,
+            onProgress,
+          })
+          result = { status: 'fulfilled', value }
+        } catch (reason) {
+          result = { status: 'rejected', reason }
+        }
+        results.push(result)
+        onFileSettled?.(index, result)
+      }
+    } finally {
+      if (files.length > 0) void invalidateAfterFileWrite(queryClient, workspaceId)
+    }
+    return results
+  }
+}
+
 type CreateWorkspaceFileParams = CreateWorkspaceFileBody & {
   workspaceId: string
 }

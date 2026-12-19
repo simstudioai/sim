@@ -7,7 +7,6 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { randomFloat } from '@sim/utils/random'
-import { useQueryClient } from '@tanstack/react-query'
 import { Progress } from '@/components/ui/progress'
 import { requestJson } from '@/lib/api/client/request'
 import { fileDeleteContract } from '@/lib/api/contracts/storage-transfer'
@@ -29,15 +28,11 @@ import { useResourceFolders } from '@/app/workspace/[workspaceId]/w/[workflowId]
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { findConfiguredModelProvider } from '@/blocks/utils'
-import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
-import {
-  workspaceFileListParams,
-  workspaceFilesKeys,
-} from '@/hooks/queries/utils/workspace-file-keys'
+import { workspaceFileListParams } from '@/hooks/queries/utils/workspace-file-keys'
 import {
   distinctFiles,
   useCloudStorageConfigured,
-  useUploadWorkspaceFile,
+  useUploadWorkspaceFileBatch,
   useWorkspaceFileList,
   useWorkspaceFileSelectionCandidates,
 } from '@/hooks/queries/workspace-files'
@@ -409,8 +404,7 @@ export function FileUpload({
   const showCloudStorageWarning =
     requiresCloudStorage && !loadingCloudStatus && cloudConfigured !== true
 
-  const uploadFileMutation = useUploadWorkspaceFile()
-  const queryClient = useQueryClient()
+  const uploadFileBatch = useUploadWorkspaceFileBatch()
 
   const value = isControlled ? controlledValue : isPreview ? previewValue : storeValue
   const filesArray = useMemo<UploadedFile[]>(() => toFileArray(value), [value])
@@ -704,27 +698,27 @@ export function FileUpload({
     const uploadedFiles: UploadedFile[] = []
     const failures = [...rejections]
 
-    for (const file of validFiles) {
-      try {
-        const data = await uploadFileMutation.mutateAsync({
-          workspaceId,
-          file,
-          folderId: uploadTargetFolderId,
-          skipToast: true,
-          skipInvalidation: true,
-        })
-
+    const results = await uploadFileBatch({
+      workspaceId,
+      files: validFiles,
+      folderId: uploadTargetFolderId,
+      skipToast: true,
+    })
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'fulfilled') {
+        const { file } = result.value
         uploadedFiles.push({
-          name: data.file.name,
-          path: data.file.url,
-          key: data.file.key,
-          id: data.file.id,
-          size: data.file.size,
-          type: data.file.type,
+          name: file.name,
+          path: file.url,
+          key: file.key,
+          id: file.id,
+          size: file.size,
+          type: file.type,
         })
-      } catch (error) {
-        logger.error(`Error uploading ${file.name}:`, error)
-        failures.push(`${file.name}: ${getErrorMessage(error, 'Upload failed')}`)
+      } else {
+        const { name } = validFiles[index]
+        logger.error(`Error uploading ${name}:`, result.reason)
+        failures.push(`${name}: ${getErrorMessage(result.reason, 'Upload failed')}`)
       }
     }
 
@@ -747,9 +741,6 @@ export function FileUpload({
     }
 
     if (uploadedFiles.length > 0) {
-      void invalidateWorkspaceFileReads(queryClient, workspaceId)
-      void queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
-
       const wasAdded = commitValue((current) => {
         if (multiple) return mergeFiles(current, uploadedFiles)
         const wasChangedMeanwhile = current.length > 0 && current[0].path !== replacedPath

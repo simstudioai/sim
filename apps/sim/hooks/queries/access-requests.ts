@@ -1,6 +1,12 @@
 'use client'
 
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  replaceEqualDeep,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type AccessRequestRecord,
@@ -35,7 +41,14 @@ import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys
 import { workspaceBudgetKeys } from '@/hooks/queries/utils/workspace-budget-keys'
 import { workspaceUsageKeys } from '@/hooks/queries/utils/workspace-usage-keys'
 
-const ACCESS_REQUESTS_POLL_INTERVAL = 30_000
+/**
+ * No push channel carries an admin's decision or a direct permission-group edit, so reads poll.
+ * While a request is pending its outcome reaches the requester within one fast poll; otherwise
+ * access changes only through an admin's direct edit, which a slow poll and a refetch on focus
+ * pick up.
+ */
+const PENDING_REQUEST_POLL_INTERVAL = 30_000
+const IDLE_DISCOVERY_POLL_INTERVAL = 5 * 60_000
 
 /** A workspace's budget reports its pending budget request, so every change to one refreshes it. */
 function invalidateBudgetOfRequest(queryClient: QueryClient, request: AccessRequestRecord) {
@@ -49,17 +62,20 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
   return useQuery({
     queryKey: accessRequestKeys.discovery(query),
     queryFn: async ({ signal }) => {
+      const previous = queryClient.getQueryData(accessRequestKeys.discovery(query))
       const result = await requestJson(discoverAccessRequestsContract, { query, signal })
       if (query.kind === 'workspace') {
-        void queryClient.refetchQueries(
-          {
-            queryKey: permissionGroupKeys.userConfig(query.workspaceId),
-            exact: true,
-            type: 'active',
-            stale: true,
-          },
-          { cancelRefetch: false }
-        )
+        // Each discovery read doubles as the permission config's slow refresh for the fields
+        // discovery does not report; a change in discovery means the config changed now.
+        const configKey = permissionGroupKeys.userConfig(query.workspaceId)
+        if (previous && replaceEqualDeep(previous, result) !== previous) {
+          void queryClient.invalidateQueries({ queryKey: configKey, exact: true })
+        } else {
+          void queryClient.refetchQueries(
+            { queryKey: configKey, exact: true, type: 'active', stale: true },
+            { cancelRefetch: false }
+          )
+        }
         const usageKey = workspaceUsageKeys.gate(query.workspaceId)
         const usage = queryClient.getQueryData<WorkspaceUsageGate>(usageKey)
         if (usage?.isExceeded && isAdminRaisedScope(usage.scope)) {
@@ -82,8 +98,13 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
     enabled:
       Boolean(query.kind === 'workspace' ? query.workspaceId : query.organizationId) && enabled,
     staleTime: ACCESS_REQUESTS_STALE_TIME,
-    refetchInterval: (query) =>
-      query.state.data?.organizationId === null ? false : ACCESS_REQUESTS_POLL_INTERVAL,
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state: { data } }) => {
+      if (data?.organizationId === null) return false
+      return data?.entries.some((entry) => entry.pendingRequestId)
+        ? PENDING_REQUEST_POLL_INTERVAL
+        : IDLE_DISCOVERY_POLL_INTERVAL
+    },
   })
 }
 
@@ -108,7 +129,11 @@ export function useMyAccessRequests(
     enabled:
       Boolean(scope.kind === 'workspace' ? scope.workspaceId : scope.organizationId) && enabled,
     staleTime: ACCESS_REQUESTS_STALE_TIME,
-    refetchInterval: ACCESS_REQUESTS_POLL_INTERVAL,
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state: { data } }) =>
+      data?.requests.some((request) => request.status === 'pending')
+        ? PENDING_REQUEST_POLL_INTERVAL
+        : false,
   })
 }
 
@@ -133,7 +158,7 @@ export function useOrganizationAccessRequests(
       }),
     enabled: Boolean(organizationId),
     staleTime: ACCESS_REQUESTS_STALE_TIME,
-    refetchInterval: ACCESS_REQUESTS_POLL_INTERVAL,
+    refetchInterval: PENDING_REQUEST_POLL_INTERVAL,
   })
 }
 
