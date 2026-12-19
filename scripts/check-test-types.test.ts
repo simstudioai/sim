@@ -170,9 +170,10 @@ describe('check-test-types command', () => {
   beforeEach(() => {
     fixture = mkdtempSync(path.join(REPO, 'node_modules/.test-types-'))
     mkdirSync(path.join(fixture, 'scripts'))
-    for (const file of ['scripts/check-test-types.ts', 'scripts/local-bin.ts']) {
-      copyFileSync(path.join(REPO, file), path.join(fixture, file))
-    }
+    copyFileSync(
+      path.join(REPO, 'scripts/check-test-types.ts'),
+      path.join(fixture, 'scripts/check-test-types.ts')
+    )
     writeFileSync(baselineFile(), `${JSON.stringify(BASELINE, null, 2)}\n`)
   })
 

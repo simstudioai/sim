@@ -33,10 +33,6 @@ trailingComma = "es5"
 # Reformatting a tagged template (css``, html``) changes its string value.
 embeddedLanguageFormatting = "off"
 ignorePatterns = [
-  "**/public/sw.js",
-  "**/public/workbox-*.js",
-  "**/public/worker-*.js",
-  "**/public/fallback-*.js",
   "apps/sim/tools/generated/**",
   "apps/sim/blocks/generated/**",
   "apps/sim/lib/mothership/generated/**",
@@ -66,7 +62,6 @@ ignorePatterns = [
   "packages/auth-ui/src/utilities.css",
   # Only code, JSON and CSS are formatted.
   "**/*.md", "**/*.mdx", "**/*.yml", "**/*.yaml", "**/*.html", "**/*.toml",
-  "**/*.vue", "**/*.svelte", "**/*.scss", "**/*.less", "**/*.hbs", "**/*.handlebars",
   # Route folders named like files hold code that is formatted.
   "!apps/sim/app/api/desktop/update/latest.yml/",
   "!apps/sim/app/api/desktop/update/latest-mac.yml/",
@@ -102,7 +97,7 @@ options = { trailingComma = "none" }
 # oxlint semantics and report format; without an oxlint dependency bun lint would use ESLint's.
 flavor = "oxlint"
 plugins = ["react", "react-hooks", "jsx-a11y", "nextjs", "vitest", "jest"]
-ignorePatterns = ["**/.next/", "/out/", "packages/*/out/", "apps/*/build/", "packages/*/build/", "**/.bun/", "**/.cache/", "**/coverage/", "**/public/sw.js", "**/public/workbox-*.js", "**/public/worker-*.js", "**/public/fallback-*.js", "apps/sim/tools/generated/", "apps/sim/blocks/generated/", "apps/sim/lib/mothership/generated/", "apps/sim/blocks/sdk-names.generated.ts", "packages/desktop-bridge/src/computer-use.generated.ts", "packages/workflow-sdk/src/codegen/core-text.generated.ts", "packages/workflow-sdk/src/codegen/cookbook-text.generated.ts", "packages/workflow-sdk/src/codegen/workspace-cookbook-text.generated.ts", "packages/workflow-sdk/src/codegen/workspace-text.generated.ts", "packages/workflow-sdk/cookbook/workspace/tools/*.js", "**/venv/", "**/.venv/", "apps/*/uploads/", "apps/sim/lib/execution/sandbox/bundles/*.cjs", "**/test-results/", "**/playwright-report/"]
+ignorePatterns = ["**/.next/", "/out/", "packages/*/out/", "apps/*/build/", "packages/*/build/", "**/.bun/", "**/.cache/", "**/coverage/", "apps/sim/tools/generated/", "apps/sim/blocks/generated/", "apps/sim/lib/mothership/generated/", "apps/sim/blocks/sdk-names.generated.ts", "packages/desktop-bridge/src/computer-use.generated.ts", "packages/workflow-sdk/src/codegen/*.generated.ts", "packages/workflow-sdk/cookbook/workspace/tools/*.js", "**/venv/", "**/.venv/", "apps/*/uploads/", "apps/sim/lib/execution/sandbox/bundles/*.cjs", "**/test-results/", "**/playwright-report/"]
 
 # Only the rules listed in [lint.rules] run.
 [lint.categories]
