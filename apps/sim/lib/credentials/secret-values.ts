@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { credential, environment, workspaceEnvironment } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { lockCredentialForAdminWrite } from '@/lib/credentials/access'
@@ -257,6 +257,146 @@ export async function deleteWorkspaceSecret(params: {
   if (!deleted) return false
   invalidateEffectiveDecryptedEnvCache({ workspaceId })
   return true
+}
+
+/**
+ * Stores several workspace secrets at once: the values merge into the workspace's map, each new
+ * key gets its credential row and each overwritten one its rotation (a legacy key with no record
+ * gets one, an existing record its new `updatedAt`), all in one transaction under the map lock,
+ * as {@link setWorkspaceSecret} does for one key.
+ *
+ * The caller has already checked the keys against what it read; the lock-held recheck returns the
+ * keys `userId` may not write when a concurrent change made any unwritable, and writes nothing.
+ */
+export async function setWorkspaceSecrets(params: {
+  workspaceId: string
+  variables: Record<string, string>
+  userId: string
+}): Promise<{ unwritable: string[] } | { totalKeys: number }> {
+  const { workspaceId, variables, userId } = params
+  const encryptedIncoming = Object.fromEntries(
+    await Promise.all(
+      Object.entries(variables).map(async ([key, value]) => {
+        const { encrypted } = await encryptSecret(value)
+        return [key, encrypted] as const
+      })
+    )
+  )
+
+  const saved = await db.transaction(async (tx) => {
+    await lockWorkspaceEnvMap(tx, workspaceId)
+    const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+      workspaceId,
+      envKeys: Object.keys(variables),
+      userId,
+    })
+    if (unwritable.length > 0) return { unwritable }
+
+    const [existingRow] = await tx
+      .select({ variables: workspaceEnvironment.variables })
+      .from(workspaceEnvironment)
+      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
+      .limit(1)
+    const existing = (existingRow?.variables as Record<string, string> | null) ?? {}
+    const merged = { ...existing, ...encryptedIncoming }
+    const names = Object.keys(variables)
+    const rotatedKeys = names.filter((key) => Object.hasOwn(existing, key))
+    const updatedAt = new Date()
+
+    await tx
+      .insert(workspaceEnvironment)
+      .values({
+        id: generateId(),
+        workspaceId,
+        variables: merged,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [workspaceEnvironment.workspaceId],
+        set: { variables: merged, updatedAt: new Date() },
+      })
+
+    /**
+     * Inside the transaction because a value committed without its credential row cannot be
+     * repaired by retrying: the key is in the map by then, so the next attempt reads it as
+     * pre-existing, computes an empty `newKeys`, and never creates the row.
+     */
+    await createWorkspaceEnvCredentials({
+      workspaceId,
+      newKeys: names.filter((key) => !Object.hasOwn(existing, key)),
+      rotatedKeys,
+      actingUserId: userId,
+      updatedAt,
+      executor: tx,
+    })
+    if (rotatedKeys.length > 0) {
+      await tx
+        .update(credential)
+        .set({ updatedAt })
+        .where(
+          and(
+            eq(credential.workspaceId, workspaceId),
+            eq(credential.type, 'env_workspace'),
+            inArray(credential.envKey, rotatedKeys)
+          )
+        )
+    }
+
+    return { totalKeys: Object.keys(merged).length }
+  })
+
+  if ('totalKeys' in saved) invalidateEffectiveDecryptedEnvCache({ workspaceId })
+  return saved
+}
+
+/**
+ * Removes several workspace secrets at once, with their credential rows, under the map lock.
+ * Returns the names it removed and how many keys remain, or `null` when none of `names` was
+ * stored and nothing changed.
+ *
+ * Like {@link setWorkspaceSecrets}, it rechecks the keys under the lock and returns the ones
+ * `userId` may not remove, writing nothing, when a concurrent change (a revoked credential admin)
+ * made any of them off-limits since the caller checked.
+ */
+export async function deleteWorkspaceSecrets(params: {
+  workspaceId: string
+  names: string[]
+  userId: string
+}): Promise<{ unwritable: string[] } | { removed: string[]; remainingKeysCount: number } | null> {
+  const { workspaceId, names, userId } = params
+
+  const result = await db.transaction(async (tx) => {
+    await lockWorkspaceEnvMap(tx, workspaceId)
+    const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+      workspaceId,
+      envKeys: names,
+      userId,
+    })
+    if (unwritable.length > 0) return { unwritable }
+    const [row] = await tx
+      .select({ variables: workspaceEnvironment.variables })
+      .from(workspaceEnvironment)
+      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
+      .limit(1)
+    if (!row) return null
+
+    const variables = { ...((row.variables as Record<string, string> | null) ?? {}) }
+    const removed = names.filter((name) => Object.hasOwn(variables, name))
+    if (removed.length === 0) return null
+    for (const name of removed) delete variables[name]
+
+    await tx
+      .update(workspaceEnvironment)
+      .set({ variables, updatedAt: new Date() })
+      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
+    await deleteWorkspaceEnvCredentials({ workspaceId, removedKeys: removed, executor: tx })
+
+    return { removed, remainingKeysCount: Object.keys(variables).length }
+  })
+
+  if (result && 'removed' in result) invalidateEffectiveDecryptedEnvCache({ workspaceId })
+  return result
 }
 
 /** Removes one caller-owned personal secret without reading or decrypting its value. */

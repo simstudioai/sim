@@ -1849,7 +1849,7 @@ async function resolveAdvisoryAgentToolReference(
   if (kind === 'custom-tool') {
     const found = await getCustomToolById({ toolId: value, ...context })
     if (!found)
-      return `custom tool id "${value}" does not resolve to a custom tool in this workspace - create it with manage_custom_tool and use the returned id, otherwise the agent will not see the tool`
+      return `custom tool id "${value}" does not resolve to a custom tool in this workspace - create it with \`custom-tools create\` and use the returned id, otherwise the agent will not see the tool`
   } else if (kind === 'mcp-tool') {
     const result = await validateSelectorIds('mcp-server-selector', value, context, options)
     if (result.invalid.length > 0)
@@ -1857,7 +1857,7 @@ async function resolveAdvisoryAgentToolReference(
   } else {
     const found = await getSkillById({ skillId: value, workspaceId: context.workspaceId })
     if (!found)
-      return `skill id "${value}" does not resolve to a builtin or workspace skill - use manage_skill (operation "list") to get valid ids`
+      return `skill id "${value}" does not resolve to a builtin or workspace skill - run \`skills list\` to get valid ids`
   }
   return undefined
 }
@@ -2009,7 +2009,7 @@ export async function preValidateCredentialInputs(
     for (const toolId of candidateToolIds) {
       const tool = getTool(toolId)
       if (!tool?.hosting) continue
-      // The enabled predicate is tool-defined; guard it so a throw can't break edit_workflow. On
+      // The enabled predicate is tool-defined; guard it so a throw can't break the edit. On
       // a throw the hosting state is unknown, so fail toward treating the key as managed (strip)
       // rather than preserving a key that may actually be platform-managed.
       if (tool.hosting.enabled) {

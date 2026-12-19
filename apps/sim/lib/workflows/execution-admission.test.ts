@@ -22,7 +22,6 @@ const checkAttributedUsageLimitsMock = billingUsageGateCacheMockFns.mockCheckExe
 vi.mock('@/lib/billing/calculations/usage-reservation', () => billingUsageReservationMock)
 const reserveExecutionSlotMock = billingUsageReservationMockFns.mockReserveExecutionSlot
 
-import { applyCreateWorkflowOutputToContext } from '@/lib/mothership/request/tools/workflow-context'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import {
   prepareWorkflowExecutionAdmission,
@@ -43,7 +42,7 @@ const billingAttribution: BillingAttributionSnapshot = {
   payerSubscription: null,
 }
 
-const childBillingAttribution: BillingAttributionSnapshot = Object.freeze({
+const childBillingAttribution = Object.freeze<BillingAttributionSnapshot>({
   actorUserId: 'user-1',
   workspaceId: 'workspace-2',
   organizationId: 'organization-2',
@@ -74,80 +73,13 @@ function createContext(): ExecutionContext {
   }
 }
 
-describe('create_workflow execution context', () => {
+describe('resolveWorkflowExecutionBillingAttribution', () => {
   beforeEach(() => {
     checkAttributedUsageLimitsMock.mockResolvedValue({
       isExceeded: false,
       payerUsage: { currentUsage: 1, limit: 10 },
     })
     reserveExecutionSlotMock.mockResolvedValue({ reserved: true, created: true })
-  })
-
-  it('adopts a same-workspace workflow without replacing its billing snapshot', () => {
-    const context = createContext()
-
-    applyCreateWorkflowOutputToContext(
-      { workflowId: 'workflow-2', workspaceId: 'workspace-1' },
-      context
-    )
-
-    expect(context).toMatchObject({
-      userId: 'user-1',
-      workflowId: 'workflow-2',
-      workspaceId: 'workspace-1',
-      billingAttribution,
-    })
-    expect(context.billingAttribution).toBe(billingAttribution)
-  })
-
-  it('does not adopt a cross-workspace workflow', () => {
-    const context = createContext()
-
-    applyCreateWorkflowOutputToContext(
-      { workflowId: 'workflow-2', workspaceId: 'workspace-2' },
-      context
-    )
-
-    expect(context).toMatchObject({
-      userId: 'user-1',
-      workflowId: '',
-      workspaceId: 'workspace-1',
-      billingAttribution,
-    })
-    expect(context.billingAttribution).toBe(billingAttribution)
-  })
-
-  it.each([
-    ['missing workspace scope', { workflowId: 'workflow-2' }],
-    ['non-string workspace scope', { workflowId: 'workflow-2', workspaceId: 2 }],
-    ['missing workflow id', { workspaceId: 'workspace-1' }],
-    ['non-string workflow id', { workflowId: 2, workspaceId: 'workspace-1' }],
-    ['non-object output', 'workflow-2'],
-  ])('does not adopt output with %s', (_case, output) => {
-    const context = createContext()
-
-    applyCreateWorkflowOutputToContext(output, context)
-
-    expect(context).toMatchObject({
-      workflowId: '',
-      workspaceId: 'workspace-1',
-      billingAttribution,
-    })
-  })
-
-  it('does not replace an existing rooted workflow context', () => {
-    const context = { ...createContext(), workflowId: 'workflow-1' }
-
-    applyCreateWorkflowOutputToContext(
-      { workflowId: 'workflow-2', workspaceId: 'workspace-2' },
-      context
-    )
-
-    expect(context).toMatchObject({
-      workflowId: 'workflow-1',
-      workspaceId: 'workspace-1',
-      billingAttribution,
-    })
   })
 
   it('reuses the root snapshot for same-workspace workflow execution', async () => {

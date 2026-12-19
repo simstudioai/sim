@@ -3,8 +3,9 @@ import {
   permissionGroupScopeMock,
   permissionGroupScopeMockFns,
 } from '@sim/testing/mocks/permission-group-scope.mock'
-import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
+import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
+import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -13,7 +14,8 @@ const mocks = vi.hoisted(() => ({
   readLogStatsSegments: vi.fn(),
 }))
 
-vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
+vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
+vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 
 vi.mock('@/lib/logs/folder-expansion', () => ({
   expandFolderIdsWithDescendants: mocks.expandFolderIdsWithDescendants,
@@ -39,8 +41,11 @@ function makeRequest(query = '') {
 
 describe('GET /api/logs/stats', () => {
   beforeEach(() => {
-    authMockFns.mockGetSession.mockResolvedValue({ user: { id: 'user-1' } })
-    permissionsMockFns.mockCheckWorkspaceAccess.mockResolvedValue({ hasAccess: true })
+    authMockFns.mockGetSession.mockResolvedValue({
+      user: { id: 'user-1' },
+      session: { id: 'session-1' },
+    })
+    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
     mocks.readLogStatsBounds.mockResolvedValue({
       minStartedAt: new Date('2026-08-01T00:00:00.000Z'),
       maxStartedAt: new Date('2026-08-02T00:00:00.000Z'),
@@ -55,10 +60,16 @@ describe('GET /api/logs/stats', () => {
     const response = await GET(makeRequest('&costOperator=%3E&costValue=0.5'))
 
     expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toEqual({
-      error: capabilityRefusal('logs.cost'),
-      details: { code: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' },
-    })
+    await expect(response.json()).resolves.toEqual({ error: capabilityRefusal('logs.cost') })
+    expect(mocks.readLogStatsBounds).not.toHaveBeenCalled()
+  })
+
+  it('refuses a caller with no access to the workspace instead of answering with zeroed stats', async () => {
+    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
+
+    const response = await GET(makeRequest())
+
+    expect(response.status).toBe(403)
     expect(mocks.readLogStatsBounds).not.toHaveBeenCalled()
   })
 })

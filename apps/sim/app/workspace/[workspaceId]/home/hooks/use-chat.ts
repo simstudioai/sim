@@ -690,7 +690,6 @@ export interface UseChatOptions {
   apiPath?: string
   stopPath?: string
   workflowId?: string
-  onToolResult?: (toolName: string, success: boolean, result: unknown) => void
   onTitleUpdate?: () => void
   onStreamEnd?: (chatId: string, messages: ChatMessage[]) => void
   initialActiveResourceId?: string | null
@@ -751,7 +750,7 @@ export function getMothershipUseChatOptions(
 export function getWorkflowCopilotUseChatOptions(
   options: Pick<
     UseChatOptions,
-    'workflowId' | 'onToolResult' | 'onTitleUpdate' | 'onStreamEnd' | 'onRequestStarted'
+    'workflowId' | 'onTitleUpdate' | 'onStreamEnd' | 'onRequestStarted'
   > = {}
 ): UseChatOptions {
   return {
@@ -830,8 +829,6 @@ export function useChat(
   heldSendSurfaceRef.current = heldSendSurface
   /** Withdrawn first messages the unmount queued itself, so their handoff is skipped. */
   const withdrawnHeldAtUnmountRef = useRef<Set<string> | null>(null)
-  const onToolResultRef = useRef(options?.onToolResult)
-  onToolResultRef.current = options?.onToolResult
   const onTitleUpdateRef = useRef(options?.onTitleUpdate)
   onTitleUpdateRef.current = options?.onTitleUpdate
   const notificationRouteRef = useRef(options?.notificationRoute)
@@ -2497,7 +2494,6 @@ export function useChat(
         resourcesRef,
         activeResourceIdRef,
         onTitleUpdateRef,
-        onToolResultRef,
         onResourceEventRef,
         previewSessionRef,
         previewSessionsRef,

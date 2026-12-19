@@ -1,6 +1,5 @@
-import { hybridAuthMockFns } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
-import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/folder-queries.mock'
+import { folderQueriesMock } from '@sim/testing/mocks/folder-queries.mock'
 import { permissionsMock } from '@sim/testing/mocks/permissions.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
@@ -11,13 +10,9 @@ import {
   tableApplicationTablesMockFns,
 } from '@sim/testing/mocks/table-application-tables.mock'
 import { tableBillingMock } from '@sim/testing/mocks/table-billing.mock'
-import {
-  tableRouteUtilsMock,
-  tableRouteUtilsMockFns,
-} from '@sim/testing/mocks/table-route-utils.mock'
-import { tableServiceMock, tableServiceMockFns } from '@sim/testing/mocks/table-service.mock'
+import { tableRouteUtilsMock } from '@sim/testing/mocks/table-route-utils.mock'
+import { tableServiceMock } from '@sim/testing/mocks/table-service.mock'
 import { tableWireMock } from '@sim/testing/mocks/table-wire.mock'
-import type { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/table/api', () => tableApiMock)
@@ -32,20 +27,10 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/app/api/table/utils', () => tableRouteUtilsMock)
 vi.mock('@/lib/table/wire', () => tableWireMock)
 
-import { GET, PATCH } from '@/app/api/table/[tableId]/route'
+import { GET } from '@/app/api/table/[tableId]/route'
 
 const { mockReadTableDetailsUseCase: mockReadTable } = tableApplicationTablesMockFns
 const { mockAuthenticate } = tableApiMockFns
-const { mockFindActiveFolder } = folderQueriesMockFns
-const { mockCheckAccess } = tableRouteUtilsMockFns
-
-const {
-  mockDeleteTable,
-  mockGetTableById,
-  mockMoveTableToFolder,
-  mockRenameTable,
-  mockUpdateTableLocks,
-} = tableServiceMockFns
 
 const TABLE = {
   id: 'tbl_1',
@@ -61,43 +46,7 @@ const TABLE = {
   },
 }
 
-function patchRequest(body: unknown): NextRequest {
-  return createMockRequest({ method: 'PATCH', url: 'http://localhost:3000/api/table/tbl_1', body })
-}
-
 const routeContext = createRouteContext({ tableId: 'tbl_1' })
-
-describe('PATCH /api/table/[tableId] folder moves', () => {
-  beforeEach(() => {
-    mockMoveTableToFolder.mockResolvedValue({ name: 'Table' })
-    mockRenameTable.mockResolvedValue({ id: 'tbl_1', name: 'Table' })
-    mockDeleteTable.mockResolvedValue({ archived: { name: 'Table', workspaceId: 'workspace-1' } })
-    mockUpdateTableLocks.mockResolvedValue({
-      table: { ...TABLE, locks: {} },
-      previousLocks: {},
-    })
-    hybridAuthMockFns.mockCheckSessionOrInternalAuth.mockResolvedValue({
-      success: true,
-      userId: 'user-1',
-      authType: 'session',
-    })
-    mockCheckAccess.mockResolvedValue({ ok: true, table: TABLE })
-    mockGetTableById.mockResolvedValue({ ...TABLE, folderId: 'folder-1' })
-    mockFindActiveFolder.mockResolvedValue({ id: 'folder-1' })
-  })
-
-  it('rejects a folder from another workspace or resource tree without writing', async () => {
-    mockFindActiveFolder.mockResolvedValue(null)
-
-    const response = await PATCH(
-      patchRequest({ workspaceId: 'workspace-1', folderId: 'kb-folder' }),
-      routeContext
-    )
-
-    expect(response.status).toBe(404)
-    expect(mockMoveTableToFolder).not.toHaveBeenCalled()
-  })
-})
 
 describe('GET /api/table/[tableId] application adapter', () => {
   beforeEach(() => {

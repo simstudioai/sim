@@ -400,9 +400,9 @@ describe('sse-handlers tool lifecycle', () => {
     const event: StreamEvent = {
       type: MothershipStreamV1EventType.tool,
       payload: {
-        toolCallId: 'deploy-1',
-        toolName: 'deploy_as_api',
-        arguments: { versionName: 'v2' },
+        toolCallId: 'cancel-1',
+        toolName: 'cancel_workflow_run',
+        arguments: { runId: 'run-9' },
         executor: MothershipStreamV1ToolExecutor.sim,
         mode: MothershipStreamV1ToolMode.async,
         phase: MothershipStreamV1ToolPhase.call,
@@ -415,10 +415,10 @@ describe('sse-handlers tool lifecycle', () => {
     // because the decision is posted against it after a reload.
     expect(upsertAsyncToolCall).toHaveBeenCalledWith({
       runId: 'run-1',
-      toolCallId: 'deploy-1',
-      toolName: 'deploy_as_api',
-      executableName: 'deploy_as_api',
-      args: { versionName: 'v2' },
+      toolCallId: 'cancel-1',
+      toolName: 'cancel_workflow_run',
+      executableName: 'cancel_workflow_run',
+      args: { runId: 'run-9' },
       status: ASYNC_TOOL_STATUS.pending,
       permissionRequested: true,
     })
@@ -641,15 +641,15 @@ describe('sse-handlers tool lifecycle', () => {
     context.runId = 'run-1'
     context.toolPermissions = {
       enabled: true,
-      autoAllowed: new Set(['deploy_as_api']),
+      autoAllowed: new Set(['cancel_workflow_run']),
       autoAllowPermitted: true,
     }
 
     const event: StreamEvent = {
       type: MothershipStreamV1EventType.tool,
       payload: {
-        toolCallId: 'deploy-2',
-        toolName: 'deploy_as_api',
+        toolCallId: 'cancel-2',
+        toolName: 'cancel_workflow_run',
         arguments: {},
         executor: MothershipStreamV1ToolExecutor.sim,
         mode: MothershipStreamV1ToolMode.async,

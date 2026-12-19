@@ -134,7 +134,7 @@ describe('prepared file write across tool invocations', () => {
     const applyContext = { ...prepareContext, toolCallId: 'apply' }
     const applied = await editContentServerTool.execute({ content }, applyContext)
     expect(applied.success, applied.message).toBe(true)
-    expect(extractResourcesFromToolResult('apply_file_edit', { content }, applied)).toEqual([
+    expect(extractResourcesFromToolResult('apply_file_edit', applied)).toEqual([
       { type: 'file', id: created.id, title: created.name },
     ])
     expect(executeFileUseCase).toHaveBeenNthCalledWith(

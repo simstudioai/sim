@@ -147,7 +147,7 @@ afterAll(async () => {
   await db.$client.end()
 })
 
-describe('chat upload reads racing with save_upload', () => {
+describe('chat upload reads racing with saving the upload to the workspace', () => {
   it.each(['creator', 'workspace'] as const)(
     'keeps byte-identical forked files usable with anonymized encrypted origins across a different %s',
     async (kind) => {

@@ -3868,10 +3868,7 @@ const v2WorkflowSkippedItemSchema = z
 
 /**
  * The envelope every block-configuring `params` shares, published because a
- * caller holding only the JSON type `object` cannot discover it. The wording is
- * the guidance the Copilot tool catalog has carried for `edit_workflow` since
- * before this endpoint existed — the two are the same engine, so they should
- * not describe it differently.
+ * caller holding only the JSON type `object` cannot discover it.
  */
 const WORKFLOW_OPERATION_PARAM_ENVELOPE =
   '`inputs` maps sub-block ids directly to values, never through `subBlocks`. Keep `retry`, ' +
