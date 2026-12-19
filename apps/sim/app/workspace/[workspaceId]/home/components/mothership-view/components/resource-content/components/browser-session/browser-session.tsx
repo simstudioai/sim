@@ -61,6 +61,7 @@ import { onFocusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-short
 import {
   loadBrowserSearchSuggestions,
   loadBrowserSuggestionSources,
+  onBrowserAddPageToChat,
   onBrowserAddToChat,
   onBrowserAppearanceThemeChanged,
   onBrowserFillAvailability,
@@ -159,17 +160,13 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   )
 }
 
-/**
- * Converts a native page selection into the browser-tab mention shown in chat.
- * Without selected text it mentions the page itself, as the @-menu does.
- */
+/** Converts a native page selection into the browser-tab mention shown in chat. */
 function browserSelectionContext({
   text,
   tabId,
   url,
   title,
 }: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> {
-  if (!text) return { kind: 'browser_tab', tabId, label: title || 'Browser' }
   return {
     kind: 'browser_tab',
     tabId,
@@ -634,6 +631,21 @@ export function BrowserSession({
     [scopeId]
   )
 
+  useEffect(
+    () =>
+      onBrowserAddPageToChat(
+        ({ tabId, url, title }) =>
+          addMothershipContext({
+            kind: 'browser_tab',
+            tabId,
+            label: title || 'Browser',
+            ...(url ? { url } : {}),
+          }),
+        scopeId
+      ),
+    [scopeId]
+  )
+
   // Reloaded whenever the panel comes back on screen, so an import or a fresh
   // sign-in elsewhere in the app shows up without a reload.
   useEffect(() => {
@@ -774,28 +786,13 @@ export function BrowserSession({
     return onBrowserFindClose(() => setFindOpen(false), scopeId)
   }, [scopeId])
 
-  /**
-   * Attaches the page to chat. A current shell adds the page's live selection;
-   * an older one ignores the action, so the page is attached from here.
-   */
+  /** Installed shells without Ask About This Page get neither the button nor the shortcut. */
+  const canAskAboutPage = supportsBrowserPanelAction('ask-about-page')
+
+  /** The shell attaches the page, with its live selection if it has one. */
   const askAboutPage = useCallback(() => {
-    if (showEmptyState) return
-    if (supportsBrowserPanelAction('ask-about-page')) {
-      sendBrowserPanelAction('ask-about-page', {}, scopeId)
-      return
-    }
-    const pageState = useBrowserSessionStore.getState().sessions[scopeId]?.pageState
-    if (pageState) {
-      addMothershipContext(
-        browserSelectionContext({
-          text: '',
-          tabId: pageState.tabId,
-          title: pageState.title,
-          scopeId,
-        })
-      )
-    }
-  }, [scopeId, showEmptyState])
+    if (canAskAboutPage && !showEmptyState) sendBrowserPanelAction('ask-about-page', {}, scopeId)
+  }, [canAskAboutPage, scopeId, showEmptyState])
 
   useEffect(() => {
     if (!panelVisible) return
@@ -810,14 +807,14 @@ export function BrowserSession({
       if (key === 'f') {
         event.preventDefault()
         openFind()
-      } else if (key === 'e') {
+      } else if (key === 'e' && canAskAboutPage) {
         event.preventDefault()
         askAboutPage()
       }
     }
     panel.addEventListener('keydown', handleShortcut)
     return () => panel.removeEventListener('keydown', handleShortcut)
-  }, [panelVisible, openFind, askAboutPage])
+  }, [panelVisible, openFind, askAboutPage, canAskAboutPage])
 
   // Unmounting the bar strands focus on a removed node; the shell hands it back
   // to the page when it stops the find, which is where native focus is owned.
@@ -1327,6 +1324,7 @@ export function BrowserSession({
                   onKeyDown={(event) => {
                     event.stopPropagation()
                     if (
+                      canAskAboutPage &&
                       (event.metaKey || event.ctrlKey) &&
                       !event.altKey &&
                       !event.shiftKey &&
@@ -1441,18 +1439,20 @@ export function BrowserSession({
           {findOpen && (
             <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
           )}
-          <Button
-            type='button'
-            variant='ghost-secondary'
-            size='sm'
-            aria-label='Ask about this page'
-            title={`Ask about this page (${formatShortcut('E')})`}
-            disabled={!pageState || showEmptyState}
-            className='size-[30px] shrink-0 p-0'
-            onClick={askAboutPage}
-          >
-            <MessageSquareText className='size-[14px]' />
-          </Button>
+          {canAskAboutPage && (
+            <Button
+              type='button'
+              variant='ghost-secondary'
+              size='sm'
+              aria-label='Ask about this page'
+              title={`Ask about this page (${formatShortcut('E')})`}
+              disabled={!pageState || showEmptyState}
+              className='size-[30px] shrink-0 p-0'
+              onClick={askAboutPage}
+            >
+              <MessageSquareText className='size-[14px]' />
+            </Button>
+          )}
           <BrowserDownloads
             scopeId={scopeId}
             open={activeOverlay === 'downloads'}

@@ -30,6 +30,7 @@ import type {
   BrowserAddToChatPayload,
   BrowserCredentialMetadata,
   BrowserDownloadsState,
+  BrowserPageReference,
   BrowserSiteInfo,
   BrowserToolbarCommand,
   DesktopAppearanceTheme,
@@ -464,6 +465,18 @@ export function onBrowserAddToChat(
   return (
     bridge()?.onAddToChat((payload) => {
       if (payload.scopeId === scopeId) callback(payload)
+    }) ?? (() => {})
+  )
+}
+
+/** Routes a whole-page Ask About This Page only to the browser panel for its owning chat. */
+export function onBrowserAddPageToChat(
+  callback: (page: BrowserPageReference) => void,
+  scopeId = currentBrowserScopeId()
+): () => void {
+  return (
+    bridge()?.onAddPageToChat?.((page) => {
+      if (page.scopeId === scopeId) callback(page)
     }) ?? (() => {})
   )
 }

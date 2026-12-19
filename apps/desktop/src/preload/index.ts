@@ -27,6 +27,7 @@ import type {
   BrowserFillAvailability,
   BrowserImportProfile,
   BrowserImportResult,
+  BrowserPageReference,
   BrowserPasswordImportResult,
   BrowserPendingSignIn,
   BrowserSiteInfo,
@@ -427,6 +428,13 @@ const api: SimDesktopApi = {
       ipcRenderer.on('browser-agent:add-to-chat', listener)
       return () => {
         ipcRenderer.removeListener('browser-agent:add-to-chat', listener)
+      }
+    },
+    onAddPageToChat: (callback: (page: BrowserPageReference) => void): (() => void) => {
+      const listener = (_event: unknown, page: BrowserPageReference) => callback(page)
+      ipcRenderer.on('browser-agent:add-page-to-chat', listener)
+      return () => {
+        ipcRenderer.removeListener('browser-agent:add-page-to-chat', listener)
       }
     },
     onAppearanceThemeChanged: (callback: (theme: DesktopAppearanceTheme) => void): (() => void) => {

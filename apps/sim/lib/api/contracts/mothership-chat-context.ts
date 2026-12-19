@@ -22,9 +22,15 @@ const CHAT_SELECTION_TEXT_MAX_LENGTH = 100_000
 const CHAT_SELECTION_SOURCE_URL_MAX_LENGTH = 8_192
 const TERMINAL_SELECTION_LINE_MAX = 10_000_000
 
-/** Non-strings pass through for the schema to reject; strings are sanitized. */
+/**
+ * Non-strings pass through for the schema to reject; strings are sanitized, and an
+ * address too long to keep is dropped rather than failing the whole message.
+ */
 function sanitizeBrowserSelectionUrl(value: unknown): unknown {
-  return typeof value === 'string' ? safeBrowserSelectionUrl(value) : value
+  if (typeof value !== 'string') return value
+  return value.length > CHAT_SELECTION_SOURCE_URL_MAX_LENGTH
+    ? undefined
+    : safeBrowserSelectionUrl(value)
 }
 
 const BrowserTextSelectionSchema = z
@@ -106,6 +112,11 @@ export const chatContextSchema = z
     serverId: z.string().optional(),
     scheduleId: z.string().optional(),
     tabId: z.string().optional(),
+    /** The attached page's address on a `browser_tab` context without a selection. */
+    url: z.preprocess(
+      sanitizeBrowserSelectionUrl,
+      z.string().max(CHAT_SELECTION_SOURCE_URL_MAX_LENGTH).optional()
+    ),
     terminalId: z.string().optional(),
     text: z.string().max(MAX_FILE_SELECTION_TEXT_LENGTH).optional(),
     fileName: z.string().optional(),
@@ -124,6 +135,7 @@ export const chatContextSchema = z
         kind,
         snapshot,
         selection,
+        url,
         workspaceId,
         projectId,
         owner,
@@ -133,6 +145,13 @@ export const chatContextSchema = z
       },
       refinementContext
     ) => {
+      if (url !== undefined && kind !== 'browser_tab') {
+        refinementContext.addIssue({
+          code: 'custom',
+          path: ['url'],
+          message: 'A page address belongs only to a browser_tab context',
+        })
+      }
       if ((kind === 'browser_page') !== (snapshot !== undefined)) {
         refinementContext.addIssue({
           code: 'custom',

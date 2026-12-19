@@ -413,6 +413,11 @@ export interface SimDesktopBrowserAgentApi {
   onToolbarCommand(callback: (command: BrowserToolbarCommand, scopeId: string) => void): () => void
   /** Subscribe when selected page text is attached to the owning chat input. */
   onAddToChat(callback: (payload: BrowserAddToChatPayload) => void): () => void
+  /**
+   * Subscribe when the user asks about a whole page with nothing selected.
+   * Optional for installed shells that predate Ask About This Page.
+   */
+  onAddPageToChat?(callback: (page: BrowserPageReference) => void): () => void
   /** Subscribe when the device-level browser appearance preference changes. */
   onAppearanceThemeChanged(callback: (theme: DesktopAppearanceTheme) => void): () => void
   /** Subscribe to live tab-list changes. */
@@ -447,15 +452,19 @@ export interface BrowserDownloadsState {
 /** Renderer navigation requested by the native browser toolbar menu. */
 export type BrowserToolbarCommand = 'browser-settings' | 'import' | 'passwords'
 
-/** Selected text and live page identity handed from the native browser to Sim. */
-export interface BrowserAddToChatPayload {
-  /** Selected page text; empty when the user attached the whole page (Ask About This Page). */
-  text: string
+/** Live identity of one browser page, handed from the native browser to Sim. */
+export interface BrowserPageReference {
   tabId: string
   /** Current public web address. Omitted for non-http(s) pages. */
   url?: string
   title?: string
   scopeId: string
+}
+
+/** Selected text and the page it came from. */
+export interface BrowserAddToChatPayload extends BrowserPageReference {
+  /** Selected page text, never empty. */
+  text: string
 }
 
 /**
