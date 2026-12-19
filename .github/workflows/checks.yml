@@ -53,7 +53,29 @@ jobs:
       # it checks out just those (a blobless clone fetches only their contents): about 2 s instead
       # of 14 s for the whole tree, on the path of every other job. Its output on 16 staging commits
       # was identical to a full checkout's.
+      #
+      # About 1 in 150 connections to github.com stalls in the TLS handshake while the server keeps
+      # the TCP connection alive, so git waits out curl's 300 s connect timeout (git exposes no
+      # shorter one, and TCP keepalive cannot see the stall). Healthy checkouts take at most 44 s,
+      # so each plain checkout gets a time limit and one fresh attempt; the stalled attempt stays
+      # in the log, and a checkout that fails twice fails the job.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/
+            /scripts/
+            **/package.json
+            **/turbo.json
+      - name: Checkout code (after a stalled connection)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
@@ -190,9 +212,17 @@ jobs:
         name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      # Time limit and fresh attempt: see the changes job.
       - &checkout-plain
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - &checkout-plain-again
+        name: Checkout code (after a stalled connection)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
       - name: Setup workspace
@@ -329,7 +359,11 @@ jobs:
 
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # see the changes job
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -499,6 +533,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
 
       - name: Setup workspace
@@ -634,6 +669,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -794,7 +830,16 @@ jobs:
           fetch-depth: 2
       - &checkout-plain-depth-2
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # see the changes job
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 2
+      - &checkout-plain-depth-2-again
+        name: Checkout code (after a stalled connection)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
@@ -951,6 +996,7 @@ jobs:
     steps:
       - *checkout-mirror-depth-2
       - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -981,6 +1027,7 @@ jobs:
     steps:
       - *checkout-mirror-depth-2
       - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1044,6 +1091,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1085,10 +1133,14 @@ jobs:
         with:
           fetch-depth: 2
       - name: Checkout code
+        id: checkout
         if: (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # see the changes job
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1197,6 +1249,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1255,6 +1308,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1328,6 +1382,14 @@ jobs:
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s; see the changes job
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          sparse-checkout: .github/scripts
+      - name: Checkout code (after a stalled connection)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           sparse-checkout: .github/scripts
