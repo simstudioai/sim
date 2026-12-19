@@ -176,6 +176,8 @@ export interface DesktopChatCapabilities {
     computerUseAppCommands?: true
     /** The shell runs `browser_fill_saved_login`. */
     browserSavedLogins?: true
+    /** This bundle shows a wait for the user with its Done button. */
+    waitForUser?: true
     browserSessions?: BrowserKnownSession[]
     terminals?: DesktopTerminalHint[]
     /** The desktop's background executor, offered to run this turn's desktop tools. */
@@ -255,7 +257,7 @@ export async function getDesktopChatCapabilities(
             ...(localFiles ? { localFiles: true as const } : {}),
             ...(bridge?.localReadClaims === true ? { localReadClaims: true as const } : {}),
             ...(localFilesystem ? { localFilesystem: true as const } : {}),
-            ...(browser ? { browser: true as const } : {}),
+            ...(browser ? { browser: true as const, waitForUser: true as const } : {}),
             ...(terminal ? { terminal: true as const } : {}),
             ...(computerUse ? { computerUse: true as const } : {}),
             ...(platform ? { platform } : {}),

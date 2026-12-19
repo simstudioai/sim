@@ -49,9 +49,17 @@ function isSettledDelivery(response: Response, toolCallId: string): boolean {
   return true
 }
 
+/** Whether a delivered result was taken, or found the call already settled by someone else. */
+async function deliveryOutcome(response: Response): Promise<{ alreadySettled: boolean }> {
+  if (!response.ok) return { alreadySettled: true }
+  const body: unknown = await response.json().catch(() => null)
+  return { alreadySettled: isRecordLike(body) && body.alreadySettled === true }
+}
+
 /**
  * Persist a client-executed tool result and wake the server-side async waiter.
- * Shared by workflow execution and desktop-native client tools.
+ * Shared by workflow execution and desktop-native client tools. `alreadySettled` reports a result
+ * that arrived after the call was settled (or is held by the desktop app), so it was not taken.
  */
 export async function reportClientToolCompletion(
   toolCallId: string,
@@ -59,8 +67,9 @@ export async function reportClientToolCompletion(
   message?: string,
   data?: AsyncCompletionData,
   executionId?: string,
-  signal?: AbortSignal
-): Promise<void> {
+  signal?: AbortSignal,
+  maxAttempts = 5
+): Promise<{ alreadySettled: boolean }> {
   const basePayload = {
     toolCallId,
     ...(executionId ? { executionId } : {}),
@@ -83,15 +92,14 @@ export async function reportClientToolCompletion(
 
   // A lost confirmation strands the server-side waiter forever (the turn shows
   // the tool as running indefinitely), so ride out multi-second network blips:
-  // five bounded 15-second attempts with jittered exponential backoff. The
-  // confirm endpoint claims each resume exactly once, so duplicate deliveries
+  // by default five bounded 15-second attempts with jittered exponential backoff.
+  // The confirm endpoint claims each resume exactly once, so duplicate deliveries
   // from retries are discarded server-side.
-  const maxAttempts = 5
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     signal?.throwIfAborted()
     try {
       const response = await send(body)
-      if (isSettledDelivery(response, toolCallId)) return
+      if (isSettledDelivery(response, toolCallId)) return deliveryOutcome(response)
 
       if (isRecordLike(data) && bodySize > largePayloadThreshold) {
         const { logs: _logs, ...dataWithoutLogs } = data
@@ -109,7 +117,7 @@ export async function reportClientToolCompletion(
             data: dataWithoutLogs,
           })
         )
-        if (isSettledDelivery(retryResponse, toolCallId)) return
+        if (isSettledDelivery(retryResponse, toolCallId)) return deliveryOutcome(retryResponse)
         lastError = new Error(`Completion retry failed with status ${retryResponse.status}`)
       } else {
         lastError = new Error(`Completion failed with status ${response.status}`)

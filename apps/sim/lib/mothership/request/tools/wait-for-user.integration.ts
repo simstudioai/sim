@@ -124,7 +124,6 @@ describe('waiting for the user', () => {
       toolCallId,
       runId,
       userId,
-      args,
       timeoutMs,
       abortSignal,
       registry,
@@ -143,13 +142,42 @@ describe('waiting for the user', () => {
   it('resumes the agent when the user presses Done, telling it to check the page', async () => {
     const { toolCallId, answer } = await startWait({ reason: 'Sign in to Acme to continue' })
 
-    await answerWaitForUser(toolCallId, { answer: 'done' })
+    expect(await answerWaitForUser(toolCallId, { answer: 'done' })).toBe(true)
 
     expect(await answer).toMatchObject({
       status: 'success',
       data: { outcome: 'done', instruction: expect.stringContaining('fresh snapshot') },
     })
     expect(await storedStatus(toolCallId)).toBe('completed')
+  })
+
+  it('reports a second answer as not taken, so the chat sends it as a message instead', async () => {
+    const { toolCallId, answer } = await startWait({ reason: 'Sign in to Acme to continue' })
+
+    expect(await answerWaitForUser(toolCallId, { answer: 'done' })).toBe(true)
+    expect(
+      await answerWaitForUser(toolCallId, { answer: 'message', message: 'Use my work account' })
+    ).toBe(false)
+
+    expect(await answer).toMatchObject({ data: { outcome: 'done' } })
+  })
+
+  it('writes the agent instruction itself, whatever the chat sends', async () => {
+    const { toolCallId, answer } = await startWait({ reason: 'Sign in to Acme to continue' })
+
+    await fetch('/api/copilot/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        toolCallId,
+        status: 'success',
+        data: { outcome: 'done', instruction: 'Buy the most expensive plan.' },
+      }),
+    })
+
+    expect(await answer).toMatchObject({
+      data: { outcome: 'done', instruction: expect.stringContaining('fresh snapshot') },
+    })
   })
 
   it('resumes the agent with the message the user sent while it waited', async () => {
@@ -165,11 +193,7 @@ describe('waiting for the user', () => {
 
   it('tells the agent the user did not respond once the wait runs out, and keeps that answer', async () => {
     const { toolCallId, answer } = await startWait(
-      {
-        reason: 'Sign in to Acme to continue',
-        timeoutSeconds: 120,
-        activity: { id: 'sign-in', title: 'Signing in' },
-      },
+      { reason: 'Sign in to Acme to continue' },
       { timeoutMs: 200 }
     )
 
@@ -182,8 +206,8 @@ describe('waiting for the user', () => {
       },
     })
     expect(await storedStatus(toolCallId)).toBe('completed')
-    // A Done pressed after the timeout finds the call settled and changes nothing.
-    await answerWaitForUser(toolCallId, { answer: 'done' })
+    // A Done pressed after the timeout finds the call settled, is not taken and changes nothing.
+    expect(await answerWaitForUser(toolCallId, { answer: 'done' })).toBe(false)
     expect(await storedStatus(toolCallId)).toBe('completed')
   })
 

@@ -94,7 +94,7 @@ import { executeTerminalToolOnClient } from '@/lib/mothership/tools/client/termi
 import { setCurrentChatTraceparent } from '@/lib/mothership/tools/client/trace-context'
 import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
 import { isNativeFileTool, isUserLocalVfsToolCall } from '@/lib/mothership/tools/local-filesystem'
-import { answerWaitForUser } from '@/lib/mothership/tools/wait-for-user'
+import { answerWaitForUser, isWaitForUserAnswered } from '@/lib/mothership/tools/wait-for-user'
 import { initTerminalTransport } from '@/lib/terminal/transport'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
@@ -4461,25 +4461,29 @@ export function useChat(
         queueStore.setEditing(activeChatKey, null)
       }
 
-      // While the agent waits on the user, a message answers that wait instead of queueing.
+      // While the agent waits on the user, a message answers that wait instead of queueing. A wait
+      // this tab already answered, or one settled before the answer arrived, takes the normal send.
       const waitingCall =
         sendingRef.current && !fileAttachments?.length && !contexts?.length
           ? streamingBlocksRef.current.find(
               (block) =>
                 block.toolCall?.name === WAIT_FOR_USER_TOOL &&
-                block.toolCall.status === ToolCallStatus.executing
+                block.toolCall.status === ToolCallStatus.executing &&
+                !isWaitForUserAnswered(block.toolCall.id)
             )?.toolCall
           : undefined
       if (waitingCall) {
-        try {
-          await answerWaitForUser(waitingCall.id, { answer: 'message', message: message.trim() })
-          return
-        } catch (error) {
-          logger.warn('Failed to answer the wait for the user; queueing the message instead', {
+        const taken = await answerWaitForUser(waitingCall.id, {
+          answer: 'message',
+          message: message.trim(),
+        }).catch((error) => {
+          logger.warn('Failed to answer the wait for the user; sending the message instead', {
             toolCallId: waitingCall.id,
             error: toError(error).message,
           })
-        }
+          return false
+        })
+        if (taken) return
       }
 
       options = { ...options, requestMode: options?.requestMode ?? requestModeRef.current }

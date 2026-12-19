@@ -359,9 +359,8 @@ export const TOOL_DEADLINE_SETTLE_MARGIN_MS = 90_000;
  * the call's timeout. Offered only when {@link DesktopContext.waitForUser} is set.
  */
 export const WAIT_FOR_USER_TOOL = "wait_for_user";
-/** How long a `wait_for_user` call waits when the agent names no timeout, in seconds. */
-export const WAIT_FOR_USER_DEFAULT_SECONDS = 300;
-export const WAIT_FOR_USER_MAX_SECONDS = 900;
+/** How long a `wait_for_user` call waits for the user before Sim settles it as unanswered. */
+export const WAIT_FOR_USER_SECONDS = 300;
 
 export const WaitForUserInputSchema = z.strictObject({
   reason: z
@@ -372,13 +371,6 @@ export const WaitForUserInputSchema = z.strictObject({
     .describe(
       'One short line shown to the user above a Done button, saying what they need to do, e.g. "Sign in to Acme to continue".',
     ),
-  timeoutSeconds: z
-    .number()
-    .int()
-    .min(30)
-    .max(WAIT_FOR_USER_MAX_SECONDS)
-    .optional()
-    .describe(`How long to wait for the user, in seconds. Default ${WAIT_FOR_USER_DEFAULT_SECONDS}.`),
 });
 
 /** The `clientCapabilities` token a Sim sends when it honors `StreamToolDeadline`. */

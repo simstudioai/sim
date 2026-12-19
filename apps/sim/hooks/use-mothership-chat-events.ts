@@ -3,6 +3,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { QueryClient } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
+import { LRUCache } from 'lru-cache'
 import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { getDesktopBridge } from '@/lib/desktop'
 import { suspendDesktopChatScopes } from '@/lib/desktop/chat-scope'
@@ -39,6 +40,8 @@ interface ChatStatusEventPayload {
   chatId?: string
   type?: ChatStatusEventType
   streamId?: string
+  /** `waiting` only: the call that waits. */
+  toolCallId?: string
   /** Whether the chat is the viewer's own; absent when the server could not tell. */
   ownChat?: boolean
 }
@@ -106,6 +109,7 @@ function parseChatStatusEventPayload(data: unknown): ChatStatusEventPayload | nu
     ...(typeof record.chatId === 'string' ? { chatId: record.chatId } : {}),
     ...(isChatStatusEventType(record.type) ? { type: record.type } : {}),
     ...(typeof record.streamId === 'string' ? { streamId: record.streamId } : {}),
+    ...(typeof record.toolCallId === 'string' ? { toolCallId: record.toolCallId } : {}),
     ...(typeof record.ownChat === 'boolean' ? { ownChat: record.ownChat } : {}),
   }
 }
@@ -199,6 +203,9 @@ function chatRoute(owner: MothershipChatOwner, chatId: string): string {
     : `/o/${owner.organizationId}/chat/${chatId}`
 }
 
+/** Waits this window already announced, by call id. */
+const announcedWaits = new LRUCache<string, true>({ max: 200 })
+
 /**
  * Tells the user a chat of theirs waits on them in the browser. The desktop app holds the
  * notification back only while the focused window shows that chat, so this covers a chat on
@@ -213,6 +220,11 @@ function announceWaitForUser(
   if (payload.ownChat !== true || !payload.chatId) return
   queryClient.invalidateQueries({ queryKey: desktopActivityKeys.lists() })
   if (!announce) return
+  // A takeover re-hands the same wait; the user already heard about it.
+  if (payload.toolCallId) {
+    if (announcedWaits.has(payload.toolCallId)) return
+    announcedWaits.set(payload.toolCallId, true)
+  }
   void getDesktopBridge()
     ?.settings?.notify({
       title: 'Waiting for you',

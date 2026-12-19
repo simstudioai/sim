@@ -1,8 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
-import {
-  WAIT_FOR_USER_DEFAULT_SECONDS,
-  WaitForUserInputSchema,
-} from '@/lib/mothership/generated/protocol'
+import { LRUCache } from 'lru-cache'
 import { reportClientToolCompletion } from '@/lib/mothership/tools/client/completion'
 
 /** What the chat reports for a waiting call: the Done button, or a message the user sent. */
@@ -13,16 +10,6 @@ export type WaitForUserOutcome =
   | { outcome: 'done'; instruction: string }
   | { outcome: 'message'; userMessage: string }
   | { outcome: 'timeout'; instruction: string }
-
-/** How long the call waits for the user, in seconds; arguments the worker would refuse keep the default. */
-export function waitForUserSeconds(args: unknown): number {
-  // Only the field: the call's arguments also carry the worker's activity label.
-  const timeout = isRecordLike(args) ? args.timeoutSeconds : undefined
-  return (
-    WaitForUserInputSchema.shape.timeoutSeconds.safeParse(timeout).data ??
-    WAIT_FOR_USER_DEFAULT_SECONDS
-  )
-}
 
 /** The reason the agent gave, shown above the Done button. */
 export function waitForUserReason(args: unknown): string {
@@ -44,7 +31,49 @@ export function readWaitForUserOutcome(output: unknown): WaitForUserOutcome | nu
   return null
 }
 
-/** Answers a waiting call for the user, from the Done button or a chat message. */
-export function answerWaitForUser(toolCallId: string, answer: WaitForUserAnswer): Promise<void> {
-  return reportClientToolCompletion(toolCallId, 'success', answer.answer, answer)
+const answeredWaits = new LRUCache<string, true>({ max: 200 })
+
+/**
+ * Whether this tab already answered the wait. The call stays executing on screen until the
+ * server's result arrives, so a message sent in that gap must not be taken as another answer.
+ */
+export function isWaitForUserAnswered(toolCallId: string): boolean {
+  return answeredWaits.has(toolCallId)
+}
+
+/** One quick retry, each attempt short: a message that cannot answer the wait is sent normally. */
+const ANSWER_ATTEMPTS = 2
+const ANSWER_ATTEMPT_TIMEOUT_MS = 5_000
+
+/**
+ * Answers a waiting call for the user, from the Done button or a chat message. False when the
+ * wait was already settled (a Done elsewhere, an earlier reply, or its timeout), so this answer
+ * was not taken. After a failed attempt a settled call may be this answer's own first delivery,
+ * so it counts as taken: a message is never delivered twice. Throws, leaving the wait open, when
+ * the answer could not be delivered.
+ */
+export async function answerWaitForUser(
+  toolCallId: string,
+  answer: WaitForUserAnswer
+): Promise<boolean> {
+  answeredWaits.set(toolCallId, true)
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { alreadySettled } = await reportClientToolCompletion(
+        toolCallId,
+        'success',
+        answer.answer,
+        answer,
+        undefined,
+        AbortSignal.timeout(ANSWER_ATTEMPT_TIMEOUT_MS),
+        1
+      )
+      return attempt > 1 || !alreadySettled
+    } catch (error) {
+      if (attempt >= ANSWER_ATTEMPTS) {
+        answeredWaits.delete(toolCallId)
+        throw error
+      }
+    }
+  }
 }
