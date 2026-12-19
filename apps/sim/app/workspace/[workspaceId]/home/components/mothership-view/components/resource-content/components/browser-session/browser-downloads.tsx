@@ -169,14 +169,13 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
           return (
             <DropdownMenuItem
               key={download.id}
-              disabled={!completed}
-              // Only a finished file opens, but one still arriving is not unavailable: keep it legible.
-              className={cn(
-                'h-auto min-h-[42px] py-2',
-                download.state === 'progressing' && 'data-[disabled]:opacity-100'
-              )}
-              onSelect={() => {
+              // A file still arriving is not unavailable, only not ready to open yet.
+              disabled={!completed && download.state !== 'progressing'}
+              aria-disabled={!completed}
+              className='h-auto min-h-[42px] py-2'
+              onSelect={(event) => {
                 if (completed) void showBrowserDownloadInFolder(download.id, scopeId)
+                else event.preventDefault()
               }}
             >
               {download.state === 'progressing' ? (

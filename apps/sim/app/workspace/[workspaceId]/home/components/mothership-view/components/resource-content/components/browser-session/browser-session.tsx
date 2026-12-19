@@ -85,6 +85,7 @@ import {
   resolveDesktopAppearanceTheme,
 } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
+import { truncateSelectionTitle } from '@/lib/mothership/chat/selection-context'
 import { addMothershipContext } from '@/lib/mothership/events'
 import {
   BrowserContinueSignInMenuItems,
@@ -177,7 +178,8 @@ export function browserSelectionContext({
     selection: {
       text,
       ...(url ? { url } : {}),
-      ...(title ? { title } : {}),
+      // Installed shells send the title uncapped; the chat's contract allows 512 characters.
+      ...(title ? { title: truncateSelectionTitle(title) } : {}),
     },
   }
 }
@@ -641,7 +643,7 @@ export function BrowserSession({
           addMothershipContext({
             kind: 'browser_tab',
             tabId,
-            label: title || 'Browser',
+            label: truncateSelectionTitle(title) || 'Browser',
             ...(url ? { url } : {}),
           }),
         scopeId

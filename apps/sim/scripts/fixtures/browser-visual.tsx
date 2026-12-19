@@ -83,22 +83,18 @@ function Chat() {
   return (
     <section className='flex min-w-[min(400px,100%)] flex-1 flex-col gap-3 p-4' aria-label='Chat'>
       <div className='flex flex-1 flex-col justify-end gap-3'>
-        <div id='wait-waiting'>
-          <WaitForUserCard
-            toolCallId='visual-review-wait'
-            reason='Sign in to your account in the browser, then press Done.'
-            waiting
-            output={undefined}
-          />
-        </div>
-        <div id='wait-settled'>
-          <WaitForUserCard
-            toolCallId='visual-review-wait-settled'
-            reason='Approve the two-factor prompt on your phone.'
-            waiting={false}
-            output={{ outcome: 'done', instruction: 'Continue.' }}
-          />
-        </div>
+        <WaitForUserCard
+          toolCallId='visual-review-wait'
+          reason='Sign in to your account in the browser, then press Done.'
+          waiting
+          output={undefined}
+        />
+        <WaitForUserCard
+          toolCallId='visual-review-wait-settled'
+          reason='Approve the two-factor prompt on your phone.'
+          waiting={false}
+          output={{ outcome: 'done', instruction: 'Continue.' }}
+        />
       </div>
       <Composer />
     </section>

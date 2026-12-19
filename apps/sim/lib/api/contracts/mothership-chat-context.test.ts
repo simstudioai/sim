@@ -8,24 +8,29 @@ import { CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH } from '@/lib/mothership/chat/se
 const browserTab = (fields: Record<string, unknown>) =>
   chatContextSchema.safeParse({ kind: 'browser_tab', label: 'Browser', tabId: 'tab-1', ...fields })
 
+/** A browser selection's title or address after parsing; undefined when it was dropped. */
+function selectionField(parsed: ReturnType<typeof browserTab>, field: 'title' | 'url') {
+  const selection = parsed.data?.selection
+  return selection && field in selection ? (selection as Record<string, string>)[field] : undefined
+}
+
 describe('browser_tab chat context', () => {
   it('shortens an overlong selection title from an installed shell instead of refusing it', () => {
     const parsed = browserTab({ selection: { text: 'quote', title: 'T'.repeat(5_000) } })
 
     expect(parsed.success).toBe(true)
-    const title =
-      parsed.data?.selection && 'title' in parsed.data.selection ? parsed.data.selection.title : ''
-    expect(title?.length).toBeLessThanOrEqual(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH)
-    expect(title?.startsWith('TTT')).toBe(true)
+    const title = selectionField(parsed, 'title') ?? ''
+    expect(title.length).toBeLessThanOrEqual(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH)
+    expect(title.startsWith('TTT')).toBe(true)
   })
 
   it('never leaves half of an emoji at the cut', () => {
     const title = `${'a'.repeat(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH - 4)}😀${'b'.repeat(40)}`
     const parsed = browserTab({ selection: { text: 'quote', title } })
 
-    const kept =
-      parsed.data?.selection && 'title' in parsed.data.selection ? parsed.data.selection.title : ''
-    expect(kept).toBe(`${'a'.repeat(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH - 4)}...`)
+    expect(selectionField(parsed, 'title')).toBe(
+      `${'a'.repeat(CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH - 4)}...`
+    )
   })
 
   it.each([
@@ -43,11 +48,7 @@ describe('browser_tab chat context', () => {
     expect(page.success).toBe(true)
     expect(page.data?.url).toBe(kept)
     expect(selection.success).toBe(true)
-    expect(
-      selection.data?.selection && 'url' in selection.data.selection
-        ? selection.data.selection.url
-        : undefined
-    ).toBe(kept)
+    expect(selectionField(selection, 'url')).toBe(kept)
   })
 
   it('refuses a page address on any other kind of context', () => {

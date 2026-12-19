@@ -1,5 +1,3 @@
-import { once } from 'node:events'
-import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import type { BrowserPanelAction, BrowserTabsState } from '@sim/browser-protocol'
@@ -8,6 +6,7 @@ import {
   type DesktopBridge,
   expect,
   focusFirstWindow,
+  serve,
   ToolAuthorizer,
   test,
 } from './harness'
@@ -26,12 +25,14 @@ const FIXTURE = fileURLToPath(
 /** Matches Next's browser Buffer polyfill, which application code relies on. */
 const BROWSER_BUFFER = fileURLToPath(new URL('./fixtures/browser-buffer.ts', import.meta.url))
 /**
- * Server modules the composer's resource menus reach through shared query helpers but never call
- * in the browser; Next leaves them out of the client bundle, esbuild has to be told.
+ * Server modules client code reaches without calling them: the composer's resource menu imports
+ * `hooks/queries/logs`, whose `lib/logs/filters` imports the database schema, and the tab icon's
+ * `components/ui` barrel reaches `node:crypto` through the password generator. Next tree-shakes
+ * them out of the client bundle; esbuild has to be told.
  */
 const EMPTY_MODULE = fileURLToPath(new URL('./fixtures/empty-module.cjs', import.meta.url))
 const SCOPE = 'browser-visual-review'
-const PRIMARY = process.platform === 'darwin' ? 'Meta' : 'Control'
+const IS_MAC = process.platform === 'darwin'
 
 const SHELL_PAGE =
   '<!doctype html><html><head><link rel="stylesheet" href="/fixture.css"></head><body style="margin:0"><div id="root"></div><script src="/fixture.js"></script></body></html>'
@@ -90,7 +91,6 @@ interface VisualBrowser {
   tabId(url: string): Promise<string>
   act(action: BrowserPanelAction): Promise<void>
   openTab(url: string): Promise<void>
-  /** Saves the window, with the native page where it shows, as `visual-<name>.png`. */
   /**
    * Saves the window as `visual-<name>.png`. The shell's screenshot leaves out the native page, so
    * the page's frame is laid where it shows unless Sim draws that area itself (`page: false`).
@@ -138,7 +138,7 @@ test('browser chrome visual review captures', async ({ desktop }) => {
           'Content-Length': String(slow ? DOWNLOAD_SLOW_BYTES : DOWNLOAD_DONE_BYTES),
         })
         if (slow) {
-          response.write(Buffer.alloc(DOWNLOAD_SLOW_BYTES / 3))
+          response.write(Buffer.alloc(1024 * 1024))
           held.add(response)
         } else {
           response.end(Buffer.alloc(DOWNLOAD_DONE_BYTES))
@@ -240,6 +240,7 @@ function visualBrowser(app: ElectronApplication, shell: Page, site: string): Vis
           })
         )
         .toBe(true)
+      // Tab fills and the loading bar fade out after a switch.
       await shell.waitForTimeout(250)
       await shell.evaluate(
         async ({ scope, page }) => {
@@ -287,21 +288,32 @@ function visualBrowser(app: ElectronApplication, shell: Page, site: string): Vis
   }
 }
 
-/**
- * The tab set every capture shares: the page in front, one the agent is working in, one playing
- * sound, two left idle until they unloaded, one still loading, and one that failed to load. Two downloads, one finished and one still running, belong to the same browser.
- */
-/** A loopback port nothing listens on, so a page there is refused the way a down site is. */
-async function closedPort(): Promise<number> {
-  const server = createServer()
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const address = server.address()
-  await new Promise((resolve) => server.close(resolve))
-  if (typeof address !== 'object' || !address) throw new Error('No port was assigned')
-  return address.port
+/** A loopback site nothing listens on, so a page there is refused the way a down site is. */
+async function closedSite(): Promise<string> {
+  const server = await serve(() => undefined)
+  await server.close()
+  return `${server.site}/`
 }
 
+/**
+ * Whether `check` came true in time. A runner that cannot reach the state leaves a note on the
+ * report instead of failing, and the captures show what it could reach.
+ */
+function reached(check: Promise<void>, note: () => string | Promise<string>): Promise<boolean> {
+  return check.then(
+    () => true,
+    async () => {
+      test.info().annotations.push({ type: 'visual-review', description: await note() })
+      return false
+    }
+  )
+}
+
+/**
+ * The tab set every capture shares: the page in front, one the agent is working in, one playing
+ * sound, two left idle until they unloaded, one still loading, and one that failed to load. Two
+ * downloads, one finished and one still running, belong to the same browser.
+ */
 async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Promise<void> {
   const { app, shell, site } = browser
   const notes = `${site}/notes`
@@ -312,19 +324,12 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
   await browser.openTab(`${site}/archive`)
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   // A tab playing sound is never unloaded, so it has to be audible before the idle sweep.
-  const audible = await expect
-    .poll(async () => (await browser.tabs()).tabs.some((tab) => tab.audible), { timeout: 10_000 })
-    .toBe(true)
-    .then(
-      () => true,
-      () => false
-    )
-  if (!audible) {
-    test.info().annotations.push({
-      type: 'visual-review',
-      description: 'No tab became audible on this runner; the strip shows no speaker.',
-    })
-  }
+  await reached(
+    expect
+      .poll(async () => (await browser.tabs()).tabs.some((tab) => tab.audible), { timeout: 10_000 })
+      .toBe(true),
+    () => 'No tab became audible on this runner; the strip shows no speaker.'
+  )
 
   // Leaving the chat and coming back sweeps for tabs idle past the limit; the clock says 31
   // minutes passed, so every tab but the one in front gives its page back.
@@ -343,19 +348,12 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
       app.evaluate(({ webContents }) =>
         webContents.getAllWebContents().map((contents) => contents.getURL())
       )
-    const unloaded = await expect
-      .poll(async () => (await pageUrls()).includes(`${site}/archive`), { timeout: 15_000 })
-      .toBe(false)
-      .then(
-        () => true,
-        () => false
-      )
-    if (!unloaded) {
-      test.info().annotations.push({
-        type: 'visual-review',
-        description: `The idle archive tab stayed loaded; live pages: ${(await pageUrls()).join(', ')}`,
-      })
-    }
+    await reached(
+      expect
+        .poll(async () => (await pageUrls()).includes(`${site}/archive`), { timeout: 15_000 })
+        .toBe(false),
+      async () => `The idle archive tab stayed loaded; live pages: ${(await pageUrls()).join(', ')}`
+    )
   } finally {
     await app.evaluate(() => {
       const { simE2eRealNow } = globalThis as typeof globalThis & { simE2eRealNow?: () => number }
@@ -364,7 +362,7 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
   }
 
   await browser.openTab(`${site}/slow`)
-  await browser.openTab(`http://localhost:${await closedPort()}/`)
+  await browser.openTab(await closedSite())
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   await reviewStep('a finished and a running download', async () => {
     await browser.act({ action: 'navigate', url: `${site}/files/report.pdf` })
@@ -459,12 +457,12 @@ async function captureTheme(
         contents.sendInputEvent({ ...input, type: 'keyDown' })
         contents.sendInputEvent({ ...input, type: 'keyUp' })
       },
-      { url: notes, modifier: PRIMARY === 'Meta' ? 'meta' : 'control' }
+      { url: notes, modifier: IS_MAC ? 'meta' : 'control' }
     )
     const find = shell.getByRole('textbox', { name: 'Find in page' })
     await expect(find).toBeFocused()
     await shell.keyboard.type('planning')
-    await shell.waitForTimeout(500)
+    await expect(shell.getByText(/^\d+\/\d+$/)).toBeVisible()
     await browser.capture(`${theme}-find-bar`)
     await shell.keyboard.press('Escape')
   })
@@ -481,14 +479,15 @@ async function captureTheme(
     const composer = shell.locator('#composer')
     await expect(composer).toContainText('Quarterly planning notes')
     await browser.capture(`${theme}-ask-about-page`)
-    await browser.capture(`${theme}-composer-chip`, { crop: { locator: composer } })
+    await browser.capture(`${theme}-composer-chip`, { crop: { locator: composer }, page: false })
     await composer.locator('textarea').focus()
-    await shell.keyboard.press(`${PRIMARY}+A`)
+    await shell.keyboard.press(IS_MAC ? 'Meta+A' : 'Control+A')
     await shell.keyboard.press('Backspace')
   })
 
   await browser.capture(`${theme}-wait-card`, {
     crop: { locator: shell.getByRole('region', { name: 'Chat' }) },
+    page: false,
   })
 
   await reviewStep('loading with Stop', async () => {

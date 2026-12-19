@@ -109,4 +109,11 @@ describe('browser selection sent to chat', () => {
       selection: { text: 'Quarterly goals', url: 'https://example.com/a', title: 'Example' },
     })
   })
+
+  it("fits an installed shell's uncapped title within the chat's limit", () => {
+    const context = browserSelectionContext({ ...page, title: 'T'.repeat(5_000), text: 'quote' })
+
+    const title = context?.selection && 'title' in context.selection ? context.selection.title : ''
+    expect(title?.length).toBeLessThanOrEqual(512)
+  })
 })
