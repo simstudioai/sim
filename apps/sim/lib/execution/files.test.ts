@@ -458,14 +458,40 @@ describe('workflow input files', () => {
       expect(mockUploadExecutionFile).not.toHaveBeenCalled()
     })
 
-    it('keeps downloading internal file URL uploads for a workspace member', async () => {
-      mockDownloadFileFromUrl.mockResolvedValue(Buffer.from('bytes'))
-      await processExecutionFiles(
+    it('refuses a workspace member an internal file URL from another workspace', async () => {
+      const otherWorkspaceFile = {
+        ...stored,
+        key: 'workspace/22222222-2222-4222-8222-222222222222/secret.pdf',
+        workspaceId: '22222222-2222-4222-8222-222222222222',
+      }
+      mockGetFileMetadataByKey.mockResolvedValue(otherWorkspaceFile)
+      mockDownloadFileFromUrl.mockResolvedValue(Buffer.from('secret'))
+      await expect(
+        processExecutionFiles(
+          [
+            {
+              type: 'url',
+              name: 'secret.pdf',
+              data: `/api/files/serve/s3/${encodeURIComponent(otherWorkspaceFile.key)}?context=workspace`,
+            },
+          ],
+          scope,
+          'request',
+          'billing-owner',
+          'workspace'
+        )
+      ).rejects.toThrow('File not found in this workspace')
+      expect(mockDownloadFileFromUrl).not.toHaveBeenCalled()
+      expect(mockUploadExecutionFile).not.toHaveBeenCalled()
+    })
+
+    it('resolves a workspace member internal file URL to the stored file in this workspace', async () => {
+      const [file] = await processExecutionFiles(
         [
           {
             type: 'url',
-            name: 'secret.txt',
-            data: `/api/files/serve/s3/${encodeURIComponent(priorRun.key)}?context=execution`,
+            name: 'report.pdf',
+            data: `/api/files/serve/s3/${encodeURIComponent(stored.key)}?context=workspace`,
           },
         ],
         scope,
@@ -473,8 +499,9 @@ describe('workflow input files', () => {
         'actor',
         'workspace'
       )
-      expect(mockDownloadFileFromUrl).toHaveBeenCalledTimes(1)
-      expect(mockUploadExecutionFile).toHaveBeenCalledTimes(1)
+      expect(file).toMatchObject({ id: stored.id, key: stored.key })
+      expect(mockDownloadFileFromUrl).not.toHaveBeenCalled()
+      expect(mockUploadExecutionFile).not.toHaveBeenCalled()
     })
 
     it('still resolves files this execution stored before handing its input on', async () => {
