@@ -35,6 +35,7 @@ export interface A2AOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 async function resolveA2AFiles(
@@ -48,12 +49,7 @@ async function resolveA2AFiles(
 
   for (const userFile of userFiles) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) {
       let message = 'File not found'

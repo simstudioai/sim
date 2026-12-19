@@ -54,6 +54,7 @@ export interface MistralOperationContext {
   signal?: AbortSignal
   trustedCaller?: 'knowledge-ingestion'
   userId?: string
+  workspaceId: string | undefined
 }
 
 function fileSizeError(): MistralOperationError {
@@ -97,7 +98,7 @@ async function buildInlineDocument(
   if (!base64) {
     const denied = await assertToolFileAccess(
       userFile.key,
-      context.userId ?? '',
+      { userId: context.userId ?? '', workspaceId: context.workspaceId },
       context.requestId,
       logger
     )

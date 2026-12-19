@@ -24,6 +24,7 @@ export interface LinqOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -66,12 +67,7 @@ export async function executeLinqCreateAttachment(
       logger
     )[0]
     if (!userFile) throw new LinqOperationError('No valid file provided', 400)
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied)
       throw new LinqOperationError('File not found', denied.status, await deniedBody(denied))

@@ -29,7 +29,7 @@ export interface DocuSignOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
-  workspaceId?: string
+  workspaceId: string | undefined
   workflowId?: string
   executionId?: string
 }
@@ -95,12 +95,7 @@ export async function executeDocuSignSendEnvelope(
       const files = processFilesToUserFiles([parsed as RawFileInput], context.requestId, logger)
       const file = files[0]
       if (file) {
-        const denied = await assertToolFileAccess(
-          file.key,
-          context.userId,
-          context.requestId,
-          logger
-        )
+        const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
         if (denied) throw new DocuSignOperationError('File not found', denied.status)
         if (file.size > MAX_DOCUSIGN_DOCUMENT_BYTES) {
           throw new DocuSignOperationError('Document is too large to send through DocuSign', 413)

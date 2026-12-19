@@ -21,7 +21,12 @@ async function bodyFromResponse(response: Response): Promise<unknown> {
 
 export async function resolveGoogleDriveUploadFile(
   file: RawFileInput,
-  context: { requestId: string; signal?: AbortSignal; userId?: string }
+  context: {
+    requestId: string
+    signal?: AbortSignal
+    userId?: string
+    workspaceId: string | undefined
+  }
 ) {
   context.signal?.throwIfAborted()
   if (!context.userId) {
@@ -41,7 +46,12 @@ export async function resolveGoogleDriveUploadFile(
     })
   }
 
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId: context.userId, workspaceId: context.workspaceId },
+    context.requestId,
+    logger
+  )
   context.signal?.throwIfAborted()
   if (denied) {
     throw new GoogleDriveOperationError(denied.status, await bodyFromResponse(denied))

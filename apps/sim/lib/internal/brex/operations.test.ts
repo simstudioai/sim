@@ -68,7 +68,7 @@ describe('Brex receipt operations', () => {
     )
     const response = await executeBrexMatchReceipt(
       { apiKey: 'token', file: rawFile },
-      { userId: 'user-1', requestId: 'request-1' }
+      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
     )
 
     expect(response.status).toBe(404)

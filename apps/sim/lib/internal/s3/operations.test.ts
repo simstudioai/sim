@@ -44,6 +44,7 @@ const CONTEXT = {
   headers: new Headers(),
   requestId: 'request-1',
   userId: 'user-1',
+  workspaceId: 'workspace-1',
 }
 
 describe('S3 operations', () => {

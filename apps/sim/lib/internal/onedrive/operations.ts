@@ -356,7 +356,7 @@ async function writeExcelValues(
 
 export async function uploadOneDriveFile(
   input: OneDriveUploadInput,
-  context: OneDriveOperationContext
+  context: OneDriveOperationContext & { workspaceId: string | undefined }
 ) {
   context.signal?.throwIfAborted()
   const excelValues = normalizeExcelValues(input.values)
@@ -386,7 +386,12 @@ export async function uploadOneDriveFile(
     } catch (error) {
       throw new OneDriveOperationError(getErrorMessage(error, 'Failed to process file'), 400)
     }
-    const denied = await assertToolFileAccess(userFile.key, context.userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      userFile.key,
+      { userId: context.userId, workspaceId: context.workspaceId },
+      requestId,
+      logger
+    )
     context.signal?.throwIfAborted()
     if (denied) throw new OneDriveOperationError('File not found', denied.status)
     mimeType = userFile.type || 'application/octet-stream'

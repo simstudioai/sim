@@ -66,7 +66,7 @@ describe('Jupyter upload file resolution', () => {
         token: 'token',
         file: FILE,
       },
-      { userId: 'user-1', requestId: 'request-1', logger }
+      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1', logger }
     )
 
     expect(result).toEqual({ success: false, response: denied })

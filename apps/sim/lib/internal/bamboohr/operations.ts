@@ -18,6 +18,7 @@ const REQUEST_TIMEOUT_MS = 60_000
 
 export interface BambooHROperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -50,7 +51,7 @@ export async function executeBambooHRUploadEmployeeFile(
   if (typeof input.file === 'string') return failure('Invalid file input', 400)
   const userFile = processFilesToUserFiles([input.file], context.requestId, logger)[0]
   if (!userFile) return failure('Invalid file input', 400)
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   if (denied) return denied
 
   let buffer: Buffer

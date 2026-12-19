@@ -18,6 +18,7 @@ export interface SlackFileInputContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 /** Resolves and consumes one Slack attachment at a time under one aggregate byte cap. */
@@ -38,7 +39,7 @@ export async function forEachSlackAttachmentFile(
     context.signal?.throwIfAborted()
     const denied = await assertToolFileAccess(
       file.key,
-      context.userId,
+      { userId: context.userId, workspaceId: context.workspaceId },
       context.requestId,
       context.logger
     )

@@ -18,12 +18,13 @@ export async function resolveJupyterUploadFile(
   input: JupyterUploadBody,
   context: {
     userId: string
+    workspaceId: string | undefined
     requestId: string
     logger: JupyterLogger
     signal?: AbortSignal
   }
 ): Promise<JupyterUploadFileResolution> {
-  const { userId, requestId, logger, signal } = context
+  const { requestId, logger, signal } = context
   signal?.throwIfAborted()
 
   if (input.file) {
@@ -36,7 +37,7 @@ export async function resolveJupyterUploadFile(
     }
     const userFile = userFiles[0]
 
-    const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+    const denied = await assertToolFileAccess(userFile.key, context, requestId, logger)
     signal?.throwIfAborted()
     if (denied) return { success: false, response: denied }
 

@@ -27,6 +27,7 @@ export interface VisionOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 interface ResolvedImage {
@@ -55,7 +56,7 @@ async function resolveFileImage(
   let base64 = file.base64
   if (!base64) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
+    const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) {
       fail('File not found', denied.status, (await denied.json()) as Record<string, unknown>)

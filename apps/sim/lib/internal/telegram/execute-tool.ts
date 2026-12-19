@@ -37,6 +37,7 @@ export const executeTelegramTool: InternalToolOperationHandler<
   try {
     return await sendTelegramDocument(parsed.data, {
       userId,
+      workspaceId: request.context.workspaceId,
       requestId: request.requestId,
       signal: request.signal,
     })

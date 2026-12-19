@@ -92,6 +92,7 @@ import type { ToolResponse } from '@/tools/types'
 export interface AgiloftOperationContext {
   requestId: string
   userId?: string
+  workspaceId: string | undefined
   signal?: AbortSignal
 }
 

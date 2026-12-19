@@ -27,6 +27,7 @@ export interface SailPointOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 type InputRecord = SailPointInput & Record<string, unknown>
@@ -301,7 +302,7 @@ async function executeLoad(
 
     const denied = await assertToolFileAccess(
       userFile.key,
-      context.userId,
+      { userId: context.userId, workspaceId: context.workspaceId },
       context.requestId,
       logger
     )

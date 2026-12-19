@@ -49,6 +49,7 @@ const { mockProcessFilesToUserFiles: mockProcessFiles } = fileUtilsMockFns
 const context = {
   requestId: 'request-1',
   userId: 'user-1',
+  workspaceId: 'workspace-1',
 }
 
 beforeEach(() => {

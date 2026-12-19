@@ -40,6 +40,7 @@ export interface SlackOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 function failure(status: number, error: string): never {
@@ -309,6 +310,7 @@ async function uploadSlackFiles(
       requestId: context.requestId,
       signal: context.signal,
       userId: context.userId,
+      workspaceId: context.workspaceId,
     },
     async (file) => {
       context.signal?.throwIfAborted()

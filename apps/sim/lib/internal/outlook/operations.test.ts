@@ -58,6 +58,7 @@ const MAIL_INPUT = {
 const MAIL_CONTEXT = {
   requestId: 'request-1',
   userId: 'user-1',
+  workspaceId: 'workspace-1',
 }
 
 const RAW_ATTACHMENT = {

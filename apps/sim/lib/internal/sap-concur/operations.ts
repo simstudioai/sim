@@ -55,6 +55,7 @@ export interface SapConcurOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 export interface SapConcurOperationErrorBody {
@@ -200,7 +201,12 @@ async function resolveUploadFile(
     })
   }
   const userFile = userFiles[0]
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId: context.userId, workspaceId: context.workspaceId },
+    context.requestId,
+    logger
+  )
   context.signal?.throwIfAborted()
   if (denied) throw await operationErrorFromResponse(denied)
 

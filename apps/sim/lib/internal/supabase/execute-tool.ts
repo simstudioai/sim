@@ -35,6 +35,7 @@ export const executeSupabaseTool: InternalToolOperationHandler = async (request)
 
   return executeSupabaseStorageUpload(parsed.data, {
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
     requestId: request.requestId,
     signal: request.signal,
   })

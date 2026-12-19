@@ -121,6 +121,7 @@ export const executeGoogleDriveTool: InternalToolOperationHandler<
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
     })
     request.signal?.throwIfAborted()
     return result instanceof Response || isInternalToolFileResult(result)

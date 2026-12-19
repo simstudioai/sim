@@ -372,6 +372,7 @@ export async function assertUserFileContentAccess(
       : undefined
   const hasAccess = await verifyFileAccess(file.key, options.userId, undefined, context, {
     knowledgeAccess,
+    workspaceId: options.workspaceId,
   })
   if (!hasAccess) {
     throw new Error('File is not available in this execution.')

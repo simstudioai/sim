@@ -136,6 +136,7 @@ interface SttOutput {
 export interface SttOperationContext {
   headers: Headers
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -144,7 +145,7 @@ export async function executeSttOperation(
   body: SttOperationInput,
   context: SttOperationContext
 ): Promise<Response> {
-  const { headers, requestId, signal, userId } = context
+  const { headers, requestId, signal, userId, workspaceId } = context
   signal?.throwIfAborted()
   logger.info('STT transcription request started', { requestId })
 
@@ -186,7 +187,12 @@ export async function executeSttOperation(
       const file = Array.isArray(body.audioFile) ? body.audioFile[0] : body.audioFile
       logger.info('Processing uploaded audio', { requestId })
 
-      const deniedAudio = await assertToolFileAccess(file.key, userId, requestId, logger)
+      const deniedAudio = await assertToolFileAccess(
+        file.key,
+        { userId, workspaceId },
+        requestId,
+        logger
+      )
       if (deniedAudio) return deniedAudio
       if (!(await isModelSafeWorkspaceFileKey(file.key))) {
         return Response.json({ error: MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE }, { status: 400 })
@@ -207,7 +213,12 @@ export async function executeSttOperation(
         : body.audioFileReference
       logger.info('Processing referenced audio', { requestId })
 
-      const deniedRef = await assertToolFileAccess(file.key, userId, requestId, logger)
+      const deniedRef = await assertToolFileAccess(
+        file.key,
+        { userId, workspaceId },
+        requestId,
+        logger
+      )
       if (deniedRef) return deniedRef
       if (!(await isModelSafeWorkspaceFileKey(file.key))) {
         return Response.json({ error: MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE }, { status: 400 })

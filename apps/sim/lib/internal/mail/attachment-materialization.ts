@@ -14,6 +14,7 @@ export interface MailAttachmentContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 export interface MaterializedMailAttachment {
@@ -73,7 +74,7 @@ export async function materializeAuthorizedMailAttachments(
 
   for (const file of files) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
+    const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) {
       throw new MailAttachmentMaterializationError(

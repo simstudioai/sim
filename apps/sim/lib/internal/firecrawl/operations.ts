@@ -26,6 +26,7 @@ const logger = createLogger('FirecrawlParse')
 export interface FirecrawlOperationContext {
   headers: Headers
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -57,12 +58,7 @@ export async function executeFirecrawlParse(
     const userFile = processFilesToUserFiles([input.file], context.requestId, logger)[0]
     if (!userFile) return failureResponse('File input is required', 400)
 
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) return denied
     if (hasModelInput && !(await isModelSafeWorkspaceFileKey(userFile.key))) {
