@@ -5,6 +5,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { isFolderPathEffectivelyLocked } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
+import { webhookTriggerAdmissionForUser } from '@/lib/workflows/application/deployments'
 import { prepareWorkflowSnapshotDeployment } from '@/lib/workflows/orchestration/deploy'
 import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
 
@@ -45,6 +46,7 @@ export async function prepareForkSyncDeployments(
       )
     )
   const byId = new Map(targets.map((target) => [target.id, target]))
+  const admitDraft = webhookTriggerAdmissionForUser(params.userId, params.targetWorkspaceId)
   for (const item of [...items].sort((a, b) =>
     compareStrings(a.targetWorkflowId, b.targetWorkflowId)
   )) {
@@ -67,7 +69,12 @@ export async function prepareForkSyncDeployments(
     const workflowState = await loadWorkflowDeploymentSnapshot(workflowId, tx)
     if (!workflowState) throw new Error('A synced workflow is missing its admitted graph')
     const prepared = await prepareWorkflowSnapshotDeployment({
-      params: { workflowId, userId: params.userId, requestId: params.requestId },
+      params: {
+        workflowId,
+        userId: params.userId,
+        requestId: params.requestId,
+        admitDraft: admitDraft(workflowId),
+      },
       actorId: params.userId,
       requestId: params.requestId,
       idempotencyKey: `${params.promoteRunId}:${workflowId}`,

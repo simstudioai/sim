@@ -20,6 +20,7 @@ import type {
   BrowserAddToChatPayload,
   BrowserDownloadInfo,
   BrowserDownloadsState,
+  BrowserPageReference,
   DesktopAppearanceTheme,
   DesktopZoomPercent,
 } from '@sim/desktop-bridge'
@@ -53,8 +54,8 @@ import {
 } from 'electron'
 import {
   hasBeforeUnloadListener,
+  hasSessionStorage,
   isDispatchingAgentInput,
-  resetPageScale,
 } from '@/main/browser-agent/cdp'
 import {
   attachAgentContextMenu,
@@ -95,6 +96,7 @@ import {
   withSessionCookieLifetime,
 } from '@/main/browser-agent/session-cookies'
 import { clearHostVerdictCache } from '@/main/browser-agent/url-guard'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 import { suggestedFilename, uniqueDownloadPath } from '@/main/downloads'
 import { withinWindow } from '@/main/input-activity'
@@ -141,8 +143,11 @@ export interface AgentTab {
   restoreTitle?: string
   /** Last time the tab was on screen; idle unloading counts from here or the agent's last action. */
   lastShownAt: number
-  /** Last key the page received; a page typed into since it loaded stays loaded. */
-  lastKeyInputAt?: number
+  /**
+   * Last key or click the user gave the page. A page edited since it loaded stays loaded: a
+   * click can pick a file or build state that restoring the history cannot bring back.
+   */
+  lastUserInputAt?: number
   /** The document (by commit time) that answered the unload probe with possible unsaved work. */
   keptLoadedDocumentAt?: number
   pageIssue?: BrowserPageIssue
@@ -151,10 +156,10 @@ export interface AgentTab {
   recoveringUnresponsive?: boolean
   pendingMediaPermission?: PendingMediaPermission
   /**
-   * A find or ask-about-page key waiting on the page's word: `run` acts on it
-   * unless the page kept the key, and the timer runs it when the page never says.
+   * Find and ask-about-page keys waiting on the page's word: `run` acts on one
+   * unless the page kept it, and its timer runs it when the page never says.
    */
-  pendingPageKey?: { timer: ReturnType<typeof setTimeout>; run: () => void }
+  pendingPageKeys?: Partial<Record<PageKey, PendingPageKey>>
   mediaPermissionGrant?: MediaPermissionGrant
   lastRealUserGestureAt?: number
   /**
@@ -186,6 +191,23 @@ export interface AgentTab {
   pendingLeave?: () => unknown
   /** The user chose Leave; the replayed navigation must not ask again. */
   allowNextUnload?: boolean
+}
+
+/**
+ * Whether a tab view's page is gone. Electron drops a view's contents while tearing it down,
+ * before the 'destroyed' handler unlists the tab, so a missing contents counts as closed.
+ */
+function isViewClosed(view: WebContentsView): boolean {
+  const contents: WebContents | undefined = view.webContents
+  return !contents || contents.isDestroyed()
+}
+
+/** A browser key the page gets first, named by its letter as the browser preload reports it. */
+type PageKey = 'f' | 'e'
+
+interface PendingPageKey {
+  timer: ReturnType<typeof setTimeout>
+  run: () => void
 }
 
 interface PendingMediaPermission {
@@ -285,8 +307,8 @@ const TAB_RESTORE_TIMEOUT_MS = 20_000
  */
 const IDLE_TAB_UNLOAD_MS = 30 * 60_000
 const IDLE_TAB_SWEEP_INTERVAL_MS = 60_000
-/** How long a page has to answer whether it listens for beforeunload before it is kept loaded. */
-const BEFORE_UNLOAD_PROBE_TIMEOUT_MS = 2_000
+/** How long a page has to answer {@link holdsUnrestorableState} before it is kept loaded. */
+const PAGE_STATE_PROBE_TIMEOUT_MS = 2_000
 const MEDIA_PERMISSION_GESTURE_WINDOW_MS = 10_000
 /** How long the page has to say whether it kept a key; its own handlers run well inside it. */
 const PAGE_KEY_TIMEOUT_MS = 500
@@ -295,6 +317,8 @@ const MEDIA_PERMISSION_PROMPT_TIMEOUT_MS = 30_000
 const PAGE_SELECTION_READ_TIMEOUT_MS = 500
 /** Matches the chat's selection limit, so a select-all on a long page still attaches. */
 const MAX_CHAT_SELECTION_LENGTH = 100_000
+/** A page title rides along as the chat mention's label, which the chat caps well above this. */
+const MAX_CHAT_PAGE_TITLE_LENGTH = 200
 /** A world of Sim's own, so a page that overrides `getSelection` cannot change what is read. */
 const PAGE_SELECTION_WORLD_ID = 1_001
 /** Chromium's transient user activation lifetime. */
@@ -1594,7 +1618,7 @@ function tabUrl(tab: AgentTab): string {
 }
 
 function browserSessionSnapshot(): BrowserSessionSnapshot {
-  const liveTabs = tabs.filter((tab) => !tab.view.webContents.isDestroyed())
+  const liveTabs = tabs.filter((tab) => !isViewClosed(tab.view))
   const activeIndex = liveTabs.findIndex((tab) => tab.id === currentScope.activeTabId)
   const downloads = (browserDownloadsByScope.get(getBrowserScopeId()) ?? [])
     .filter(isFinishedBrowserDownload)
@@ -1854,7 +1878,7 @@ export async function respondToMediaPermission(requestId: string, allowed: boole
   const osAllowed = await ensureOsMediaAccess(pending.request.devices)
   if (
     tab.pendingMediaPermission !== pending ||
-    tab.view.webContents.isDestroyed() ||
+    isViewClosed(tab.view) ||
     mediaOrigin(contents.getURL()) !== pending.request.origin ||
     contents.getURL() !== pending.documentUrl ||
     tab.id !== currentScope.activeTabId ||
@@ -2239,7 +2263,7 @@ function noteViewShown(view: WebContentsView): void {
 
 function applyPendingUserFocus(view: WebContentsView): void {
   const tab = activeTab()
-  if (!tab?.pendingUserFocus || tab.view !== view || view.webContents.isDestroyed()) return
+  if (!tab?.pendingUserFocus || tab.view !== view || isViewClosed(view)) return
   // A renderer modal can hide the view while the panel keeps its bounds.
   if (!view.getVisible() || !isPanelVisible()) return
   if (getBrowserScopeId() !== getActiveBrowserScopeId()) return
@@ -2288,7 +2312,7 @@ function answerPageDialog(tab: AgentTab, accept: boolean): void {
   const dialog = tab.pageDialog
   if (!dialog) return
   tab.pageDialog = undefined
-  if (!tab.view.webContents.isDestroyed()) events?.onPageStateChanged(tab.view.webContents)
+  if (!isViewClosed(tab.view)) events?.onPageStateChanged(tab.view.webContents)
   dialog.respond(accept)
 }
 
@@ -2305,7 +2329,7 @@ function invalidatePageDialog(tab: AgentTab): void {
   tab.pendingLeave = undefined
   tab.allowNextUnload = false
   tab.pageDialog = undefined
-  if (hadPageDialog && !tab.view.webContents.isDestroyed()) {
+  if (hadPageDialog && !isViewClosed(tab.view)) {
     events?.onPageStateChanged(tab.view.webContents)
   }
 }
@@ -2401,7 +2425,7 @@ function publishPageIssue(tab: AgentTab, focusRecovery = false): void {
   const pageHadFocus =
     !currentScope.browserChromeFocused &&
     (currentScope.focusedBrowserTabId === tab.id ||
-      (!tab.view.webContents.isDestroyed() && tab.view.webContents.isFocused()))
+      (!isViewClosed(tab.view) && tab.view.webContents.isFocused()))
   if (
     focusRecovery &&
     pageHadFocus &&
@@ -2585,7 +2609,7 @@ function runTabShortcut(
 }
 
 /**
- * Hands the page itself to its chat, with whatever text is selected on it.
+ * Hands the page itself to its chat, as a selection when text is selected on it.
  * The selection is read from the top-level document only.
  */
 export async function addPageToChat(contents: WebContents): Promise<void> {
@@ -2596,30 +2620,55 @@ export async function addPageToChat(contents: WebContents): Promise<void> {
     PAGE_SELECTION_READ_TIMEOUT_MS,
     'Reading the page selection timed out'
   )
-    .then((value: unknown) => (typeof value === 'string' && value.trim() ? value : ''))
+    .then((value: unknown) => (typeof value === 'string' ? value : ''))
     .catch(() => '')
-  if (!contents.isDestroyed()) sendPageToChat(contents, selection)
+  if (contents.isDestroyed()) return
+  if (selection.trim()) {
+    addSelectionToChat(contents, selection)
+    return
+  }
+  const target = chatTargetFor(contents)
+  if (!target) return
+  // Its own channel: renderers older than whole-page asks never subscribe to it, so
+  // they cannot turn the page into an empty selection their chat would reject.
+  target.win.webContents.focus()
+  target.win.webContents.send('browser-agent:add-page-to-chat', target.page)
 }
 
-/** Hands a page, with any selected text, to the exact app window and chat hosting its tab. */
-function sendPageToChat(contents: WebContents, selection: string): void {
-  if (getBrowserScopeId() !== getActiveBrowserScopeId()) return
-  const text = truncateAtCodePoint(selection, MAX_CHAT_SELECTION_LENGTH, '')
+/** Hands selected page text to the exact app window and chat hosting its tab. */
+function addSelectionToChat(contents: WebContents, selection: string): void {
+  const text = truncateAtCodePoint(agentSecrets.redact(selection), MAX_CHAT_SELECTION_LENGTH, '')
+  const target = text.trim() ? chatTargetFor(contents) : null
+  if (!target) return
+  const payload: BrowserAddToChatPayload = { text, ...target.page }
+  target.win.webContents.focus()
+  target.win.webContents.send('browser-agent:add-to-chat', payload)
+}
+
+/** The visible window and page identity a chat attachment for this tab goes to. */
+function chatTargetFor(
+  contents: WebContents
+): { win: BrowserWindow; page: BrowserPageReference } | null {
+  if (getBrowserScopeId() !== getActiveBrowserScopeId()) return null
   const tab = tabs.find((entry) => entry.view.webContents === contents)
   const win = panelWindow()
-  if (!tab || !win || win.isDestroyed()) return
-
-  const currentUrl = contents.getURL()
-  const title = contents.getTitle().trim()
-  const payload: BrowserAddToChatPayload = {
-    text,
-    tabId: tab.id,
-    scopeId: getBrowserScopeId(),
-    ...(/^https?:\/\//i.test(currentUrl) ? { url: currentUrl } : {}),
-    ...(title ? { title } : {}),
+  if (!tab || !win || win.isDestroyed()) return null
+  // What goes to the chat reaches the model, so it carries no password the agent filled.
+  const url = agentSecrets.redact(contents.getURL())
+  const title = truncateAtCodePoint(
+    agentSecrets.redact(contents.getTitle().trim()),
+    MAX_CHAT_PAGE_TITLE_LENGTH,
+    ''
+  )
+  return {
+    win,
+    page: {
+      tabId: tab.id,
+      scopeId: getBrowserScopeId(),
+      ...(/^https?:\/\//i.test(url) ? { url } : {}),
+      ...(title ? { title } : {}),
+    },
   }
-  win.webContents.focus()
-  win.webContents.send('browser-agent:add-to-chat', payload)
 }
 
 /**
@@ -2643,11 +2692,12 @@ function openRendererFind(): void {
  * types into one) is left to handle it; a built-in viewer's frame, such as the PDF viewer's, has
  * no bindings of its own and gets Sim's.
  */
-function awaitPageKey(tab: AgentTab, run: () => void): void {
-  clearTimeout(tab.pendingPageKey?.timer)
+function awaitPageKey(tab: AgentTab, key: PageKey, run: () => void): void {
+  const pending = (tab.pendingPageKeys ??= {})
+  clearTimeout(pending[key]?.timer)
   const timer = setTimeout(
     bindToBrowserScope(tab.scopeId, () => {
-      tab.pendingPageKey = undefined
+      delete pending[key]
       const contents = tab.view.webContents
       if (contents.isDestroyed()) return
       const frame = contents.focusedFrame
@@ -2656,16 +2706,16 @@ function awaitPageKey(tab: AgentTab, run: () => void): void {
     }),
     PAGE_KEY_TIMEOUT_MS
   )
-  tab.pendingPageKey = { timer, run }
+  pending[key] = { timer, run }
 }
 
 /** The page's answer to the user's pending key: `handled` when one of its listeners kept it. */
-export function notePageKeyFromPage(contents: WebContents, handled: boolean): void {
+export function notePageKeyFromPage(contents: WebContents, key: PageKey, handled: boolean): void {
   const scoped = scopedTabForContents(contents)
-  const pending = scoped?.tab.pendingPageKey
+  const pending = scoped?.tab.pendingPageKeys?.[key]
   if (!scoped || !pending) return
   clearTimeout(pending.timer)
-  scoped.tab.pendingPageKey = undefined
+  delete scoped.tab.pendingPageKeys?.[key]
   if (!handled) withBrowserScope(scoped.scopeId, pending.run)
 }
 
@@ -2681,7 +2731,7 @@ function openFindForTab(tab: AgentTab): void {
 function stopFindOnTab(tabId: string | null): void {
   if (tabId === null) return
   const tab = tabs.find((entry) => entry.id === tabId)
-  if (tab && !tab.view.webContents.isDestroyed()) {
+  if (tab && !isViewClosed(tab.view)) {
     tab.view.webContents.stopFindInPage('clearSelection')
   }
   if (currentScope.findingTabId === tabId) {
@@ -2875,7 +2925,7 @@ function createTabView(url?: string, popup?: AdoptedPopup): WebContentsView {
     view.setBounds({ x: 0, y: 0, width: Math.max(1, width), height: Math.max(1, height) })
     return initializeTabView(view, scopeId, appSession?.origin)
   } catch (error) {
-    if (!view.webContents.isDestroyed()) view.webContents.close()
+    if (!isViewClosed(view)) view.webContents.close()
     throw error
   }
 }
@@ -2962,7 +3012,7 @@ function initializeTabView(
   attachAgentContextMenu(contents, {
     addToChat: (text) =>
       withBrowserScope(scopeId, () => {
-        if (text.trim()) sendPageToChat(contents, text)
+        addSelectionToChat(contents, text)
       }),
     openTab: (url, referrer) =>
       withBrowserScope(scopeId, () =>
@@ -2987,7 +3037,7 @@ function initializeTabView(
     'context-menu',
     bindToBrowserScope(scopeId, (_event, params) => {
       const tab = tabs.find((entry) => entry.view === view)
-      if (tab && params.isEditable) tab.lastKeyInputAt = Date.now()
+      if (tab && params.isEditable) tab.lastUserInputAt = Date.now()
     })
   )
   // Chromium leaves Control-wheel zoom to the embedder; step the page menu's ladder.
@@ -3027,10 +3077,7 @@ function initializeTabView(
             const win = panelWindow()
             if (current?.id === currentScope.activeTabId || !win || win.isDestroyed()) return
             if (contents.isDestroyed() || !contents.isFocused()) return
-            if (
-              returnTo?.id === currentScope.activeTabId &&
-              !returnTo.view.webContents.isDestroyed()
-            ) {
+            if (returnTo?.id === currentScope.activeTabId && !isViewClosed(returnTo.view)) {
               returnTo.view.webContents.focus()
             } else {
               win.webContents.focus()
@@ -3052,6 +3099,7 @@ function initializeTabView(
         return
       }
       if (tab && tab.id === currentScope.automationTabId) noteUserIntervention(tab.id)
+      if (tab && mouse.type === 'mouseDown') tab.lastUserInputAt = Date.now()
       if (tab?.id === currentScope.activeTabId) {
         currentScope.visibleTabUserSelected = true
         if (mouse.type === 'mouseDown') {
@@ -3090,6 +3138,9 @@ function initializeTabView(
     withBrowserScope(scopeId, () => {
       const agentOwned = agentOwnsPopupFrom(contents)
       const background = details.disposition === 'background-tab'
+      // Its request would be refused too; denied here, the address never reaches the tab strip.
+      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url))
+        return { action: 'deny' }
       const adopt = canAdoptPopup(contents, details.url)
       // Only Chromium can carry a form POST with its initiator; never reissue one as a GET.
       if (details.postBody && (!adopt || background)) {
@@ -3207,7 +3258,7 @@ function initializeTabView(
       const shortcut = browserShortcutForInput(input)
       if (!shortcut) {
         // A key the page receives (paste included), not a shortcut, may be editing what it holds.
-        if (input.type === 'keyDown' && tab) tab.lastKeyInputAt = Date.now()
+        if (input.type === 'keyDown' && tab) tab.lastUserInputAt = Date.now()
         return
       }
       if (isUserOnlyShortcut(shortcut)) {
@@ -3217,7 +3268,7 @@ function initializeTabView(
           return
         }
         if (shortcut === 'ask-about-page') {
-          awaitPageKey(tab, () => void addPageToChat(contents))
+          awaitPageKey(tab, 'e', () => void addPageToChat(contents))
           return
         }
         event.preventDefault()
@@ -3225,7 +3276,7 @@ function initializeTabView(
         return
       }
       if (shortcut === 'find' && !agentInput && tab) {
-        awaitPageKey(tab, () => openFindForTab(tab))
+        awaitPageKey(tab, 'f', () => openFindForTab(tab))
         return
       }
 
@@ -3289,9 +3340,9 @@ function initializeTabView(
       const tab = tabs.find((entry) => entry.view === view)
       if (!tab) return
       dismissFind(tab.id)
-      // The key belonged to the page being left; it cannot act on the next one.
-      clearTimeout(tab.pendingPageKey?.timer)
-      tab.pendingPageKey = undefined
+      // Keys belonged to the page being left; they cannot act on the next one.
+      for (const pending of Object.values(tab.pendingPageKeys ?? {})) clearTimeout(pending.timer)
+      tab.pendingPageKeys = undefined
     })
   )
   // A tab persists its latest top-level location, including user-driven
@@ -3382,7 +3433,7 @@ function initializeTabView(
 
 /** True while any tab exists. */
 export function hasSession(): boolean {
-  return tabs.some((tab) => !tab.view.webContents.isDestroyed())
+  return tabs.some((tab) => !isViewClosed(tab.view))
 }
 
 /**
@@ -3421,15 +3472,10 @@ function applyAutomationTabPolicy(): void {
   const now = Date.now()
   const previouslyDriven = tabs.find((tab) => tab.id === currentScope.agentDrivenTabId)
   if (previouslyDriven) previouslyDriven.lastAgentActionAt = now
-  if (driven) {
-    driven.lastAgentActionAt = now
-    if (!driven.view.webContents.isDestroyed()) {
-      void resetPageScale(driven.view.webContents).catch(() => {})
-    }
-  }
+  if (driven) driven.lastAgentActionAt = now
   currentScope.agentDrivenTabId = driven?.id ?? null
   for (const tab of tabs) {
-    if (tab.view.webContents.isDestroyed()) continue
+    if (isViewClosed(tab.view)) continue
     const exempt = currentScope.automationActive && tab.id === currentScope.automationTabId
     tab.view.webContents.setBackgroundThrottling(!exempt)
   }
@@ -3452,7 +3498,7 @@ function browserBackgroundColor(): string {
 function updateTabBackgrounds(): void {
   const color = browserBackgroundColor()
   for (const tab of tabs) {
-    if (!tab.view.webContents.isDestroyed()) {
+    if (!isViewClosed(tab.view)) {
       tab.view.setBackgroundColor(color)
     }
   }
@@ -3470,7 +3516,7 @@ function setBrowserTheme(theme: BrowserTheme): void {
     withBrowserScope(scopeId, () => {
       updateTabBackgrounds()
       for (const tab of tabs) {
-        if (!tab.view.webContents.isDestroyed()) {
+        if (!isViewClosed(tab.view)) {
           events?.onTabThemeChanged(tab.view.webContents, theme)
         }
       }
@@ -3608,7 +3654,7 @@ function closeTabAfterFailedRestore(tab: AgentTab): void {
     })
   }
   try {
-    if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close()
+    if (!isViewClosed(tab.view)) tab.view.webContents.close()
   } catch (error) {
     logger.warn('Could not close browser tab after browser restore failed', {
       error: getErrorMessage(error),
@@ -3621,7 +3667,7 @@ function isPendingTabRestoreLive(pending: PendingTabRestore): boolean {
   const state = browserScopeStates.get(resolveBrowserScopeId(pending.tab.scopeId))
   return Boolean(
     state?.tabs.includes(pending.tab) &&
-    !pending.tab.view.webContents.isDestroyed() &&
+    !isViewClosed(pending.tab.view) &&
     pending.tab.pendingRestoreUrl === pending.url
   )
 }
@@ -3783,8 +3829,8 @@ function discardPendingTabRestore(tab: AgentTab): void {
 /**
  * Whether a tab may give its renderer back. Never the agent's target, the
  * page on screen, a page playing sound or holding a camera or microphone, a
- * page waiting on the user (a dialog or prompt), a page someone typed into
- * since it loaded, a popup or the page that opened it (they talk through
+ * page waiting on the user (a dialog or prompt), a page someone typed into or
+ * clicked since it loaded, a popup or the page that opened it (they talk through
  * `window.opener`), or any page of a chat with a download in progress.
  */
 function canUnloadTab(tab: AgentTab, now: number): boolean {
@@ -3798,7 +3844,7 @@ function canUnloadTab(tab: AgentTab, now: number): boolean {
   if (tab.nativePageDialogOpen || tab.pageDialog) return false
   if (tab.pendingMediaPermission || tab.mediaPermissionGrant) return false
   // The agent fills fields without key events, so any page it clicked or typed in counts too.
-  const lastEditAt = Math.max(tab.lastKeyInputAt ?? 0, tab.lastAgentInputAt ?? 0)
+  const lastEditAt = Math.max(tab.lastUserInputAt ?? 0, tab.lastAgentInputAt ?? 0)
   if (lastEditAt > (tab.documentCommittedAt ?? 0)) return false
   if (tab.keptLoadedDocumentAt === (tab.documentCommittedAt ?? 0)) return false
   if (state.tabs.some((entry) => entry.id === tab.openerTabId || entry.openerTabId === tab.id)) {
@@ -3812,13 +3858,16 @@ function canUnloadTab(tab: AgentTab, now: number): boolean {
   return url !== null && url !== 'about:blank'
 }
 
-/** A page that listens for beforeunload may hold unsaved work; an unanswered probe counts as yes. */
-function mayHoldUnsavedWork(contents: WebContents): Promise<boolean> {
-  return withTimeout(
-    hasBeforeUnloadListener(contents),
-    BEFORE_UNLOAD_PROBE_TIMEOUT_MS,
-    'The page did not answer the beforeunload probe'
-  ).catch(() => true)
+/**
+ * Whether the page holds state a fresh view cannot restore: a beforeunload listener
+ * (unsaved work) or `sessionStorage`, which belongs to the old view and often holds a
+ * sign-in. A failed or unanswered probe counts as yes.
+ */
+function holdsUnrestorableState(contents: WebContents): Promise<boolean> {
+  const probes = Promise.all([hasBeforeUnloadListener(contents), hasSessionStorage(contents)])
+  return withTimeout(probes, PAGE_STATE_PROBE_TIMEOUT_MS, 'The page did not answer the state probe')
+    .then((answers) => answers.includes(true))
+    .catch(() => true)
 }
 
 /**
@@ -3866,7 +3915,7 @@ async function unloadIdleTabs(): Promise<void> {
     )
     for (const tab of candidates) {
       const contents = tab.view.webContents
-      if (await mayHoldUnsavedWork(contents)) {
+      if (await holdsUnrestorableState(contents)) {
         // Asked once per page: probing again would wake the renderer every sweep.
         tab.keptLoadedDocumentAt = tab.documentCommittedAt ?? 0
         continue
@@ -3920,7 +3969,7 @@ export function navigationTarget(contents: WebContents): WebContents {
   let current = contents
   for (let count = 0; count < 20; count++) {
     const target = routedNavigations.get(current)
-    if (!target || target.view.webContents.isDestroyed()) return current
+    if (!target || isViewClosed(target.view)) return current
     current = target.view.webContents
   }
   throw new SessionError('Too many browser session redirects.')
@@ -4299,7 +4348,7 @@ function focusedTabForShortcut(ownerWindow?: BrowserWindow | null): AgentTab | n
   return (
     tabs.find(
       (tab) =>
-        !tab.view.webContents.isDestroyed() &&
+        !isViewClosed(tab.view) &&
         (tab.id === currentScope.focusedBrowserTabId || tab.view.webContents.isFocused())
     ) ?? null
   )
@@ -4388,11 +4437,7 @@ export function setPanelFocused(
       // The renderer reports losing focus when the user clicks into the native
       // page too; that page's own focus claim must survive the report.
       const claimed = tabs.find((tab) => tab.id === currentScope.focusedBrowserTabId)
-      if (
-        claimed &&
-        !claimed.view.webContents.isDestroyed() &&
-        claimed.view.webContents.isFocused()
-      ) {
+      if (claimed && !isViewClosed(claimed.view) && claimed.view.webContents.isFocused()) {
         return
       }
       clearFocusedBrowserTab()
@@ -4439,7 +4484,7 @@ function closeLiveTabs(): void {
     discardPendingTabRestore(tab)
     revokeTabMediaPermissions(tab, false)
     detachIfAttached(tab.view)
-    if (!tab.view.webContents.isDestroyed()) {
+    if (!isViewClosed(tab.view)) {
       tab.view.webContents.close()
     }
   }
@@ -4589,7 +4634,7 @@ export async function clearAgentData(kinds: readonly BrowserDataKind[]): Promise
 
 export function listTabs(): BrowserTabState[] {
   return tabs
-    .filter((tab) => !tab.view.webContents.isDestroyed())
+    .filter((tab) => !isViewClosed(tab.view))
     .map((tab) => {
       const issue = tab.pageIssue
       const contents = tab.view.webContents
@@ -4645,13 +4690,13 @@ export function peekTabsState(): BrowserTabsState {
 
 export function activeTab(): AgentTab | null {
   const tab = tabs.find((entry) => entry.id === currentScope.activeTabId) ?? null
-  if (!tab || tab.view.webContents.isDestroyed()) return null
+  if (!tab || isViewClosed(tab.view)) return null
   return tab
 }
 
 export function automationTab(): AgentTab | null {
   const tab = tabs.find((entry) => entry.id === currentScope.automationTabId) ?? null
-  if (!tab || tab.view.webContents.isDestroyed()) return null
+  if (!tab || isViewClosed(tab.view)) return null
   return tab
 }
 

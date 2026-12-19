@@ -2254,6 +2254,7 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -2654,6 +2655,7 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -4179,6 +4181,7 @@ export type CreateOrganizationAccessRequestBody = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -4271,6 +4274,7 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -4556,6 +4560,7 @@ export type CreatePermissionGroupBody = {
     invitationApproval?: 'none' | 'required'
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
+    disableBrowserSavedLogins?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4646,6 +4651,7 @@ type CreatePermissionGroupResponseRef0 = {
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
+    disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -6074,6 +6080,7 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -6166,6 +6173,7 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -7268,6 +7276,7 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -7385,6 +7394,7 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -9006,6 +9016,7 @@ type GetMemberEffectiveAccessResponseRef0 = {
       | 'invitationApproval'
       | 'disableBrowserTelemetry'
       | 'allowSearchApi'
+      | 'disableBrowserSavedLogins'
     value: boolean | Array<string> | string | null
     source: 'group' | 'grant' | 'none'
     grants: Array<{
@@ -9411,6 +9422,7 @@ type GetPermissionGroupResponseRef0 = {
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
+    disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -12007,6 +12019,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
+    disableBrowserSavedLogins: boolean
   } | null
   entitled: boolean
   organizationId: string | null
@@ -13662,6 +13675,7 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -13797,6 +13811,7 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -13933,6 +13948,7 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -14491,6 +14507,7 @@ type ListPermissionGroupsResponseRef0 = {
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
+    disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -17041,6 +17058,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
             | 'disableBrowserTelemetry'
+            | 'disableBrowserSavedLogins'
         }
       | {
           kind: 'integration'
@@ -17161,6 +17179,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
+      | 'disableBrowserSavedLogins'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17240,6 +17259,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
             | 'disableBrowserTelemetry'
+            | 'disableBrowserSavedLogins'
         }
       | {
           kind: 'integration'
@@ -17360,6 +17380,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
+      | 'disableBrowserSavedLogins'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17425,6 +17446,7 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
             | 'disableBrowserTelemetry'
+            | 'disableBrowserSavedLogins'
         }
       | {
           kind: 'integration'
@@ -17545,6 +17567,7 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
+      | 'disableBrowserSavedLogins'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17619,6 +17642,7 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
             | 'disableBrowserTelemetry'
+            | 'disableBrowserSavedLogins'
         }
       | {
           kind: 'integration'
@@ -17739,6 +17763,7 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
+      | 'disableBrowserSavedLogins'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -19601,6 +19626,7 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
           | 'disableBrowserTelemetry'
+          | 'disableBrowserSavedLogins'
       }
     | {
         kind: 'integration'
@@ -21864,6 +21890,7 @@ export type UpdatePermissionGroupBody = {
     invitationApproval?: 'none' | 'required'
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
+    disableBrowserSavedLogins?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -21954,6 +21981,7 @@ type UpdatePermissionGroupResponseRef0 = {
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
+    disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
   membershipMode: string

@@ -150,6 +150,7 @@ const FEATURE_PARENTS: Partial<
   disableKnowledgeBaseFileUpload: ['hideKnowledgeBaseTab'],
   disableKnowledgeBaseExport: ['hideKnowledgeBaseTab'],
   disableComputerUse: ['hideCopilot'],
+  disableBrowserSavedLogins: ['hideCopilot'],
   disableTableCreation: ['hideTablesTab'],
   disableTableExport: ['hideTablesTab'],
   disableBulkFileDownload: ['hideFilesTab'],

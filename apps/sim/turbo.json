@@ -36,6 +36,7 @@
         "!scripts/test-markdown-viewer-e2e.ts",
         "!scripts/test-workflow-code-ui-e2e.ts",
         "!scripts/test-sign-in-lockout-e2e.ts",
+        "!scripts/test-sso-oidc-e2e.ts",
         "!scripts/test-project-file*-e2e.ts",
         "!scripts/test-scim-e2e.ts",
         "!scripts/test-search-*-e2e.ts",
@@ -182,6 +183,11 @@
       "inputs": ["scripts/test-sign-in-lockout-e2e.ts"],
       "cache": false
     },
+    "ci:e2e-sso-oidc": {
+      "dependsOn": ["ci:server"],
+      "inputs": ["scripts/test-sso-oidc-e2e.ts"],
+      "cache": false
+    },
     "ci:e2e-public-routes": {
       "dependsOn": ["ci:server", "ci:ui"],
       "inputs": ["scripts/test-public-routes-e2e.ts"],
@@ -214,6 +220,7 @@
         "!scripts/test-markdown-viewer-e2e.ts",
         "!scripts/test-workflow-code-ui-e2e.ts",
         "!scripts/test-sign-in-lockout-e2e.ts",
+        "!scripts/test-sso-oidc-e2e.ts",
         "!scripts/test-project-file*-e2e.ts",
         "!scripts/test-scim-e2e.ts",
         "!scripts/test-search-*-e2e.ts",

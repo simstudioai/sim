@@ -22,6 +22,7 @@ import {
   COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS,
   COPILOT_WORKFLOW_TOOL_NO_VIEWER_GRACE_MS,
   DESKTOP_TOOL_PICKUP_GRACE_MS,
+  STORED_RESULT_READ_MS,
 } from '@/lib/mothership/constants'
 import {
   MothershipStreamV1ToolExecutor,
@@ -641,9 +642,6 @@ function isWaitingForUserElsewhere(context: StreamingContext, toolCallId: string
   return false
 }
 
-/** How long a client wait lasts at least: enough to read a result the client already saved. */
-const STORED_RESULT_READ_MS = 5_000
-
 /**
  * The completion a client wait reports for a call Sim settled itself: whatever the settlement
  * left on the call, which is the desktop's own result when that landed first.
@@ -1217,25 +1215,27 @@ async function dispatchToolExecution(
           await refuseToolCall(toolCallId, context, execContext, ALREADY_WAITING_FOR_USER_MESSAGE)
           completion = settledClientCompletion(toolCall)
         } else if (toolName === WAIT_FOR_USER_TOOL) {
-          completion = await waitForUserAnswer({
-            ...(execContext.chatId
-              ? {
-                  chat: {
-                    chatId: execContext.chatId,
-                    userId: execContext.userId,
-                    workspaceId: execContext.workspaceId,
-                    organizationId: execContext.organizationId,
-                  },
-                }
-              : {}),
-            toolCallId,
-            runId: context.runId,
-            userId: execContext.userId,
-            args,
-            timeoutMs,
-            abortSignal: options.abortSignal,
-            registry: execContext.resolvedSecretTraceRegistry,
-          })
+          // Only a run can be resumed by the user's answer.
+          completion = !context.runId
+            ? errorCompletion('Waiting for the user needs a chat run.')
+            : await waitForUserAnswer({
+                ...(execContext.chatId
+                  ? {
+                      chat: {
+                        chatId: execContext.chatId,
+                        userId: execContext.userId,
+                        workspaceId: execContext.workspaceId,
+                        organizationId: execContext.organizationId,
+                      },
+                    }
+                  : {}),
+                toolCallId,
+                runId: context.runId,
+                userId: execContext.userId,
+                timeoutMs,
+                abortSignal: options.abortSignal,
+                registry: execContext.resolvedSecretTraceRegistry,
+              })
         } else {
           completion = await waitForClientToolCompletion({
             toolCallId,

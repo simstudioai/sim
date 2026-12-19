@@ -181,7 +181,10 @@ describe('hostFirstUrl', () => {
       host: 'github.com',
       rest: '/sim/pulls?q=1#top',
     })
-    expect(hostFirstUrl('http://localhost:3000/')).toEqual({ host: 'localhost:3000', rest: '' })
+    expect(hostFirstUrl('http://localhost:3000/')).toEqual({
+      host: 'http://localhost:3000',
+      rest: '',
+    })
   })
 
   it('leaves anything that is not a web address alone', () => {

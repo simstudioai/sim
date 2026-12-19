@@ -771,7 +771,10 @@ export async function capturePanelSnapshot(
       }
       const encoded: Pick<BrowserPanelSnapshot, 'dataUrl' | 'png'> =
         encoding === 'png' ? { png: new Uint8Array(image.toPNG()) } : { dataUrl: image.toDataURL() }
-      const bytes = encoded.png?.byteLength ?? encoded.dataUrl?.length ?? 0
+      // Measured as base64, the way a data URL already is, so both encodings share one limit.
+      const bytes = encoded.png
+        ? Math.ceil(encoded.png.byteLength / 3) * 4
+        : (encoded.dataUrl?.length ?? 0)
       if (bytes > MAX_PANEL_SNAPSHOT_ENCODED_BYTES) {
         logger.warn('Browser panel snapshot exceeded the encoded size limit', { bytes })
         return null

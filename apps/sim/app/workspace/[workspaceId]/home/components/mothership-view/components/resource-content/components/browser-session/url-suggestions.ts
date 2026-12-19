@@ -291,8 +291,10 @@ function matchOpenTabs(
 
 /**
  * A web address split the way the unfocused address field shows it: the host
- * (without `www.`) to read at a glance, and the rest de-emphasized. Null for
- * anything that is not an http(s) URL, which the field shows as typed.
+ * (without `www.`) to read at a glance, and the rest de-emphasized. A plain
+ * `http:` page keeps its scheme, so hiding it never makes an unencrypted page
+ * look like a secure one. Null for anything that is not an http(s) URL, which
+ * the field shows as typed.
  */
 export function hostFirstUrl(url: string): { host: string; rest: string } | null {
   let parsed: URL
@@ -303,7 +305,11 @@ export function hostFirstUrl(url: string): { host: string; rest: string } | null
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
   const path = parsed.pathname === '/' ? '' : parsed.pathname
-  return { host: parsed.host.replace(/^www\./, ''), rest: `${path}${parsed.search}${parsed.hash}` }
+  const host = parsed.host.replace(/^www\./, '')
+  return {
+    host: parsed.protocol === 'http:' ? `http://${host}` : host,
+    rest: `${path}${parsed.search}${parsed.hash}`,
+  }
 }
 
 /**

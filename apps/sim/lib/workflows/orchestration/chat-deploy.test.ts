@@ -26,6 +26,7 @@ const basePayload = {
   userId: 'user-1',
   identifier: 'my-chat',
   title: 'Support',
+  admitDraft: async () => null,
 }
 
 describe('performChatDeploy password guards', () => {

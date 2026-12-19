@@ -16,6 +16,13 @@ vi.mock('@/lib/mothership/request/http', () => copilotHttpMock)
 vi.mock('@/lib/mothership/application/workspace-target', () => mothershipWorkspaceTargetMock)
 vi.mock('@/lib/mothership/async-runs/repository', () => mothershipAsyncRunsMock)
 
+const { mockSavedLoginAvailable } = vi.hoisted(() => ({
+  mockSavedLoginAvailable: vi.fn(async () => true),
+}))
+vi.mock('@/lib/desktop/application/availability', () => ({
+  isSavedLoginSignInAllowedForChat: mockSavedLoginAvailable,
+}))
+
 import { POST } from './route'
 
 const claimDesktopToolCall = mothershipAsyncRunsMockFns.mockClaimDesktopToolCall
@@ -52,6 +59,24 @@ describe('desktop tool authorization', () => {
       status: 'active',
     })
     claimDesktopToolCall.mockResolvedValue({ outcome: 'claimed' })
+  })
+
+  it('never hands over a saved-login call the chat permission group withholds', async () => {
+    getAsyncToolCall.mockResolvedValue({
+      toolCallId: 'login-tool',
+      runId: 'run-1',
+      status: 'pending',
+      toolName: 'browser_fill_saved_login',
+      args: { elementId: 4 },
+    })
+    mockSavedLoginAvailable.mockResolvedValueOnce(false)
+    const withheld = await POST(request('login-tool'), createRouteContext({}))
+    expect(withheld.status).toBe(403)
+    expect(claimDesktopToolCall).not.toHaveBeenCalled()
+
+    mockSavedLoginAvailable.mockResolvedValueOnce(true)
+    const allowed = await POST(request('login-tool'), createRouteContext({}))
+    expect(allowed.status).toBe(200)
   })
 
   it('never returns presentation activity as an executable browser argument', async () => {

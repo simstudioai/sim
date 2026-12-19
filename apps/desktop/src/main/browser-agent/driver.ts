@@ -93,9 +93,11 @@ import {
   withFailedPostActionObservation,
   withPostActionObservation,
 } from '@/main/browser-agent/post-action-observation'
+import { describeSavedLoginResult, focusLoginField } from '@/main/browser-agent/saved-login'
 import * as session from '@/main/browser-agent/session'
 import { checkAgentUrl } from '@/main/browser-agent/url-guard'
 import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/browser-credentials'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { ConfigStore } from '@/main/config'
 import { trackInputActivity } from '@/main/input-activity'
 import { desktopFeatures } from '@/shared/platform-features'
@@ -701,7 +703,7 @@ function instrumentTab(contents: WebContents): void {
         kind: 'load-error',
         code: errorCode,
         description: errorDescription,
-        url: validatedURL || contents.getURL(),
+        url: agentSecrets.redact(validatedURL || contents.getURL()),
       })
     })
   )
@@ -801,6 +803,37 @@ export function initDriver(
         }
       })
     },
+    promptHost: (requestedScopeId) => {
+      const scopeId = session.getActiveBrowserScopeId()
+      const window = panelWindow()
+      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+        return null
+      // A chat's request is asked over that chat's own panel, never over another chat's page.
+      if (requestedScopeId && session.resolveBrowserScopeId(requestedScopeId) !== scopeId)
+        return null
+      const tab = session.withBrowserScope(scopeId, () => session.activeTab())
+      if (!tab?.view.getVisible()) return null
+      const panel = tab.view.getBounds()
+      const content = window.getContentBounds()
+      return {
+        window,
+        anchor: { x: content.x + panel.x, y: content.y + panel.y, width: panel.width, height: 0 },
+      }
+    },
+    // A key the agent pressed is not the user choosing a login, even though Chromium trusts it.
+    agentActing: (contents) => {
+      if (cdp.isDispatchingAgentInput(contents)) return true
+      const scopeId = session.browserScopeIdForContents(contents)
+      return Boolean(
+        scopeId && driverScopeStates.get(resolveDriverScopeId(scopeId))?.activeToolCallId
+      )
+    },
+    openPasswordSettings: () => {
+      const scopeId = session.getActiveBrowserScopeId()
+      const window = panelWindow()
+      if (!scopeId || !window || window.isDestroyed()) return
+      window.webContents.send('browser-agent:toolbar-command', 'passwords', scopeId)
+    },
     getActiveContents: (scopeId) => {
       const activeScopeId = session.getActiveBrowserScopeId()
       if (!activeScopeId) return null
@@ -822,7 +855,7 @@ export function initDriver(
   })
   session.initSession(
     {
-      onPanelGeometryChanged: () => fillCoordinator()?.dismissPicker(),
+      onPanelGeometryChanged: () => fillCoordinator()?.followPanel(),
       onSessionClosed: () => {
         driverCallbacks?.onSessionStatus(false, session.getBrowserScopeId())
       },
@@ -1142,7 +1175,9 @@ export function browserToolWatchdogMs(
     tool === 'browser_switch_tab' ||
     tool === 'browser_upload_file' ||
     tool === 'browser_save_download' ||
-    tool === 'browser_batch'
+    tool === 'browser_batch' ||
+    // May wait on the user to allow signing in to the site.
+    tool === 'browser_fill_saved_login'
   ) {
     return BROWSER_NAVIGATION_NATIVE_WATCHDOG_MS
   }
@@ -1418,6 +1453,10 @@ function sanitizeBrowserResult(
   fieldName = ''
 ): unknown {
   if (typeof value === 'string') {
+    const screenshot = fieldName === 'dataUrl' && value.startsWith('data:image/')
+    // Redacted before this cut, so it never leaves part of a password behind; a page read that
+    // cut a value earlier loses it whole. Pixels are beyond text redaction.
+    const text = screenshot ? value : agentSecrets.redact(value)
     const maxLength =
       fieldName === 'title'
         ? 500
@@ -1429,25 +1468,25 @@ function sanitizeBrowserResult(
               ? 500_000
               : fieldName === 'text'
                 ? 30_000
-                : fieldName === 'dataUrl' && value.startsWith('data:image/')
+                : screenshot
                   ? 8_000_000
                   : 100_000
     let clean = ''
-    for (let index = 0; index < value.length && clean.length < maxLength; index++) {
-      const code = value.charCodeAt(index)
+    for (let index = 0; index < text.length && clean.length < maxLength; index++) {
+      const code = text.charCodeAt(index)
       if (code === 0) {
         clean += '\uFFFD'
       } else if (code >= 0xd800 && code <= 0xdbff) {
-        const next = value.charCodeAt(index + 1)
+        const next = text.charCodeAt(index + 1)
         if (next >= 0xdc00 && next <= 0xdfff) {
           if (clean.length + 2 > maxLength) break
-          clean += value[index] + value[index + 1]
+          clean += text[index] + text[index + 1]
           index++
         } else {
           clean += '\uFFFD'
         }
       } else {
-        clean += code >= 0xdc00 && code <= 0xdfff ? '\uFFFD' : value[index]
+        clean += code >= 0xdc00 && code <= 0xdfff ? '\uFFFD' : text[index]
       }
     }
     return clean
@@ -1474,12 +1513,12 @@ function sanitizeBrowserResult(
 }
 
 /**
- * Covers focusing, clicking, and typing: the agent has no legitimate reason to
- * reach a credential field. The user can enter credentials directly in the
- * visible embedded browser before the agent resumes from a fresh snapshot.
+ * Covers focusing, clicking, and typing: the agent never types a password. It
+ * can fill a login the user saved, which it never sees, or the user can enter
+ * credentials in the visible embedded browser before the agent resumes.
  */
 const PASSWORD_REFUSAL =
-  'Refusing to act on a password field. Ask the user to enter their credentials in the visible browser, then take a fresh browser_snapshot.'
+  'Refusing to act on a password field. If your tools include one that signs in with a login the user saved, use it on this field; otherwise ask the user to enter their credentials in the visible browser, then take a fresh browser_snapshot.'
 
 /** Maps sentinel `{ error: ... }` results from injected functions to ToolErrors. */
 const FILE_INPUT_REFUSAL =
@@ -1716,6 +1755,7 @@ const BROWSER_TOOL_USES_PAGE = {
   browser_hover: true,
   browser_drag: true,
   browser_zoom: false,
+  browser_fill_saved_login: true,
   browser_request_takeover: false,
 } as const satisfies Readonly<Record<BrowserToolName, boolean>>
 
@@ -2107,6 +2147,8 @@ const SETTLE_PROBE_INTERVAL_MS = 250
 /** Structural quiet that counts as settled, and the most an observation waits for it. */
 const DOM_QUIET_MS = 150
 const DOM_SETTLE_MAX_MS = 2_000
+/** How often browser_wait_for rechecks its conditions. */
+const WAIT_FOR_POLL_MS = 100
 
 /**
  * First-touch page probe with a short settle grace. A live view re-rendering
@@ -2155,12 +2197,14 @@ async function waitForDomQuiet(
     executionDeadline ?? Number.POSITIVE_INFINITY
   )
   while (!signal.aborted && Date.now() + 25 < until) {
+    if (target.isDestroyed()) return
     const probe = await execInPage(target, readDomQuiet, [], false, executionDeadline).catch(
       () => null
     )
     // A failed probe while the tab loads is a document swapping mid-navigation, so keep waiting;
     // one that fails on a loaded tab (a page that cannot be scripted) has nothing to settle.
-    if (probe === null && !('isLoading' in target && target.isLoading())) return
+    if (probe === null && (target.isDestroyed() || !('isLoading' in target && target.isLoading())))
+      return
     const state = toRecord(probe)
     const quietMs = typeof state.quietMs === 'number' ? state.quietMs : 0
     if (quietMs >= DOM_QUIET_MS && state.loading === false) return
@@ -2725,6 +2769,7 @@ async function captureSnapshot(
   const outlineLines = sections.join('\n').split('\n')
   if (outlineLines.length > COMBINED_SNAPSHOT_LINE_CAP) truncated = true
   const visibleOutlineLines = outlineLines.slice(0, COMBINED_SNAPSHOT_LINE_CAP)
+  const omittedFromY = num(mainSnapshot, 'omittedFromY')
   state.snapshotTargets = new Map(
     Array.from(targets).filter(
       ([elementId]) =>
@@ -2738,9 +2783,14 @@ async function captureSnapshot(
   }
   for (const [ref, target] of targets) rememberIssuedRef(state, ref, target)
   state.snapshotTabId = capturedTabId
+  const truncationNote = truncated
+    ? [
+        `- (outline incomplete: ${visibleOutlineLines.length} lines shown${omittedFromY === undefined ? '' : `; the first omitted content is near page y=${omittedFromY}`}. Use browser_find for a specific control, or browser_snapshot with elementId for one section.)`,
+      ]
+    : []
   return {
-    ...omit(mainSnapshot, ['refIds', 'refLineIndexes', 'nextElementId']),
-    outline: visibleOutlineLines.join('\n'),
+    ...omit(mainSnapshot, ['refIds', 'refLineIndexes', 'nextElementId', 'omittedFromY']),
+    outline: [...visibleOutlineLines, ...truncationNote].join('\n'),
     truncated,
     capturedCrossOriginFrames,
     unreadableCrossOriginFrames,
@@ -3126,7 +3176,7 @@ async function executeToolInner(
             ...(foundInFrame ? { foundInFrame: true } : {}),
           }
         }
-        await sleep(300)
+        await interruptibleSleep(WAIT_FOR_POLL_MS, signal)
       }
       return {
         found: false,
@@ -5014,7 +5064,7 @@ async function executeToolInner(
       const notes: string[] = []
       if (pointTarget.secret === true) {
         notes.push(
-          'The point resolves to a password field. Focusing it is fine, but typing there is refused — ask the user to enter credentials in the visible browser, then take a fresh browser_snapshot.'
+          'The point resolves to a password field. Focusing it is fine, but typing there is refused. If your tools include one that signs in with a login the user saved, use it on this field; otherwise ask the user to enter credentials in the visible browser, then take a fresh browser_snapshot.'
         )
       }
       if (pointTarget.crossOriginFrame === true) {
@@ -5292,6 +5342,40 @@ async function executeToolInner(
       contents.setZoomFactor(next)
       await sleep(100)
       return { action, zoomPercent: zoomPercentOf(contents.getZoomFactor()) }
+    }
+
+    case 'browser_fill_saved_login': {
+      const elementId = requireNum(params, 'elementId')
+      const target = pageTargetForElement(elementId)
+      const contents = session.requireAutomationTab().view.webContents
+      // The browser preload, which does the fill, runs only in the top document.
+      if (target !== contents) {
+        throw new ToolError(
+          'That field is inside an embedded frame, where saved logins cannot be filled. Ask the user to sign in in the visible browser, then take a fresh browser_snapshot.'
+        )
+      }
+      const coordinator = fillCoordinator()
+      if (!coordinator) throw new ToolError('Saved logins are unavailable in this browser.')
+      const focusField = async () => {
+        const focused = toRecord(
+          await execInPage(target, focusLoginField, [elementId], false, executionDeadline)
+        )
+        if (focused.error !== 'not-login-field') unwrapPageResult(focused)
+        if (focused.focused !== true) {
+          throw new ToolError(
+            'That element is not a username, email, or password field that can take focus. Target the sign-in form field itself.'
+          )
+        }
+        assertCurrentExecution()
+      }
+      return describeSavedLoginResult(
+        await coordinator.signInForAgent(contents, session.getBrowserScopeId(), {
+          focusField,
+          usernameHint: str(params, 'username'),
+          signal,
+          deadline: executionDeadline,
+        })
+      )
     }
 
     case 'browser_request_takeover': {

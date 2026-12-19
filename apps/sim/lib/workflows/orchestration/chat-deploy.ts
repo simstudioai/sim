@@ -42,8 +42,8 @@ export interface ChatDeployPayload {
   captureDeploymentAnalytics?: false
   projectLegacyAudit?: boolean
   captureLegacyTelemetry?: boolean
-  /** Checks the draft a redeploy this chat write needs would publish (see `performFullDeploy`). */
-  admitDraft?: PerformFullDeployParams['admitDraft']
+  /** The gates on the draft a redeploy this chat write needs would publish (see `performFullDeploy`). */
+  admitDraft: PerformFullDeployParams['admitDraft']
 }
 
 export interface PerformChatDeployResult {
@@ -203,7 +203,7 @@ export async function performChatDeploy(
       requestId: params.requestId,
       idempotencyKey: params.idempotencyKey,
       captureAnalytics: params.captureDeploymentAnalytics,
-      ...(params.admitDraft ? { admitDraft: params.admitDraft } : {}),
+      admitDraft: params.admitDraft,
     })
     if (!deployResult.success) {
       return {

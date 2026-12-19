@@ -42,7 +42,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Globe,
-  Link,
   MessageSquareText,
   RefreshCw,
   Search,
@@ -61,6 +60,7 @@ import { onFocusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-short
 import {
   loadBrowserSearchSuggestions,
   loadBrowserSuggestionSources,
+  onBrowserAddPageToChat,
   onBrowserAddToChat,
   onBrowserAppearanceThemeChanged,
   onBrowserFillAvailability,
@@ -85,6 +85,7 @@ import {
   resolveDesktopAppearanceTheme,
 } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
+import { truncateSelectionTitle } from '@/lib/mothership/chat/selection-context'
 import { addMothershipContext } from '@/lib/mothership/events'
 import {
   BrowserContinueSignInMenuItems,
@@ -137,7 +138,7 @@ const suggestionRowId = (index: number) => `${SUGGESTIONS_LIST_ID}-${index}`
 /** A browser-imported icon stays local; otherwise the site's favicon. */
 function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   const [failedIcon, setFailedIcon] = useState<string | null>(null)
-  const fallback = <Link className='size-4 shrink-0 text-[var(--text-icon)]' />
+  const fallback = <Globe className='size-4 shrink-0 text-[var(--text-icon)]' />
   if (suggestion.icon) {
     if (failedIcon === suggestion.icon) return fallback
     const icon = suggestion.icon
@@ -160,16 +161,16 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
 }
 
 /**
- * Converts a native page selection into the browser-tab mention shown in chat.
- * Without selected text it mentions the page itself, as the @-menu does.
+ * Converts a native page selection into the browser-tab mention shown in chat. A blank selection
+ * has nothing to quote, so it becomes nothing.
  */
-function browserSelectionContext({
+export function browserSelectionContext({
   text,
   tabId,
   url,
   title,
-}: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> {
-  if (!text) return { kind: 'browser_tab', tabId, label: title || 'Browser' }
+}: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> | null {
+  if (!text.trim()) return null
   return {
     kind: 'browser_tab',
     tabId,
@@ -177,7 +178,8 @@ function browserSelectionContext({
     selection: {
       text,
       ...(url ? { url } : {}),
-      ...(title ? { title } : {}),
+      // Installed shells send the title uncapped; the chat's contract allows 512 characters.
+      ...(title ? { title: truncateSelectionTitle(title) } : {}),
     },
   }
 }
@@ -627,8 +629,23 @@ export function BrowserSession({
 
   useEffect(
     () =>
-      onBrowserAddToChat(
-        (payload) => addMothershipContext(browserSelectionContext(payload)),
+      onBrowserAddToChat((payload) => {
+        const context = browserSelectionContext(payload)
+        if (context) addMothershipContext(context)
+      }, scopeId),
+    [scopeId]
+  )
+
+  useEffect(
+    () =>
+      onBrowserAddPageToChat(
+        ({ tabId, url, title }) =>
+          addMothershipContext({
+            kind: 'browser_tab',
+            tabId,
+            label: title ? truncateSelectionTitle(title) : 'Browser',
+            ...(url ? { url } : {}),
+          }),
         scopeId
       ),
     [scopeId]
@@ -774,28 +791,13 @@ export function BrowserSession({
     return onBrowserFindClose(() => setFindOpen(false), scopeId)
   }, [scopeId])
 
-  /**
-   * Attaches the page to chat. A current shell adds the page's live selection;
-   * an older one ignores the action, so the page is attached from here.
-   */
+  /** Installed shells without Ask About This Page get neither the button nor the shortcut. */
+  const canAskAboutPage = supportsBrowserPanelAction('ask-about-page')
+
+  /** The shell attaches the page, with its live selection if it has one. */
   const askAboutPage = useCallback(() => {
-    if (showEmptyState) return
-    if (supportsBrowserPanelAction('ask-about-page')) {
-      sendBrowserPanelAction('ask-about-page', {}, scopeId)
-      return
-    }
-    const pageState = useBrowserSessionStore.getState().sessions[scopeId]?.pageState
-    if (pageState) {
-      addMothershipContext(
-        browserSelectionContext({
-          text: '',
-          tabId: pageState.tabId,
-          title: pageState.title,
-          scopeId,
-        })
-      )
-    }
-  }, [scopeId, showEmptyState])
+    if (canAskAboutPage && !showEmptyState) sendBrowserPanelAction('ask-about-page', {}, scopeId)
+  }, [canAskAboutPage, scopeId, showEmptyState])
 
   useEffect(() => {
     if (!panelVisible) return
@@ -810,14 +812,14 @@ export function BrowserSession({
       if (key === 'f') {
         event.preventDefault()
         openFind()
-      } else if (key === 'e') {
+      } else if (key === 'e' && canAskAboutPage) {
         event.preventDefault()
         askAboutPage()
       }
     }
     panel.addEventListener('keydown', handleShortcut)
     return () => panel.removeEventListener('keydown', handleShortcut)
-  }, [panelVisible, openFind, askAboutPage])
+  }, [panelVisible, openFind, askAboutPage, canAskAboutPage])
 
   // Unmounting the bar strands focus on a removed node; the shell hands it back
   // to the page when it stops the find, which is where native focus is owned.
@@ -1327,6 +1329,7 @@ export function BrowserSession({
                   onKeyDown={(event) => {
                     event.stopPropagation()
                     if (
+                      canAskAboutPage &&
                       (event.metaKey || event.ctrlKey) &&
                       !event.altKey &&
                       !event.shiftKey &&
@@ -1379,6 +1382,9 @@ export function BrowserSession({
               // Focus has to stay in the omnibox: the user is still typing, and
               // the list is driven by arrow keys rather than by tabbing into it.
               onOpenAutoFocus={(event) => event.preventDefault()}
+              // The omnibox backs out of Escape one step at a time itself; closing
+              // here first would blur it and skip those steps.
+              onEscapeKeyDown={(event) => event.preventDefault()}
               onInteractOutside={(event) => {
                 if (event.target === urlInputRef.current) event.preventDefault()
               }}
@@ -1405,7 +1411,8 @@ export function BrowserSession({
                     {suggestion.kind === 'search' ? (
                       <>
                         <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
-                        <span className='truncate'>{suggestion.query}</span>
+                        <OverflowText label={suggestion.query} className='min-w-0 flex-1' />
+                        <span className='shrink-0 text-[var(--text-muted)]'>Search Google</span>
                       </>
                     ) : suggestion.kind === 'tab' ? (
                       <>
@@ -1438,21 +1445,20 @@ export function BrowserSession({
               ))}
             </PopoverContent>
           </Popover>
-          {findOpen && (
-            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
+          {canAskAboutPage && (
+            <Button
+              type='button'
+              variant='ghost-secondary'
+              size='sm'
+              aria-label='Ask about this page'
+              title={`Ask about this page (${formatShortcut('E')})`}
+              disabled={!pageState || showEmptyState}
+              className='size-[30px] shrink-0 p-0'
+              onClick={askAboutPage}
+            >
+              <MessageSquareText className='size-[14px]' />
+            </Button>
           )}
-          <Button
-            type='button'
-            variant='ghost-secondary'
-            size='sm'
-            aria-label='Ask about this page'
-            title={`Ask about this page (${formatShortcut('E')})`}
-            disabled={!pageState || showEmptyState}
-            className='size-[30px] shrink-0 p-0'
-            onClick={askAboutPage}
-          >
-            <MessageSquareText className='size-[14px]' />
-          </Button>
           <BrowserDownloads
             scopeId={scopeId}
             open={activeOverlay === 'downloads'}
@@ -1544,6 +1550,12 @@ export function BrowserSession({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {/* Docked under the toolbar, like the notices, so the address keeps its width. */}
+        {findOpen && (
+          <div className='flex justify-end border-t border-[var(--border)] px-2.5 py-1.5'>
+            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
+          </div>
+        )}
         {themeNoticeVersion > 0 && (
           <BrowserThemeNotice key={themeNoticeVersion} scopeId={scopeId} />
         )}

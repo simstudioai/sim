@@ -67,6 +67,10 @@
     {
       "group": "sign-in-lockout",
       "task": "ci:e2e-sign-in-lockout"
+    },
+    {
+      "group": "sso-oidc",
+      "task": "ci:e2e-sso-oidc"
     }
   ],
   "production": [

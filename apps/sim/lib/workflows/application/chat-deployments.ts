@@ -15,6 +15,7 @@ import {
 } from '@/lib/chat-deployments/queries'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
+import { withDeployAdmission } from '@/lib/workflows/application/deployments'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { performChatDeploy } from '@/lib/workflows/orchestration'
@@ -147,29 +148,32 @@ export const deployWorkflowChat = defineAuthorizedWorkflowUseCase({
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
-    const result = await performChatDeploy({
-      workflowId: context.workflowId,
-      userId: attribution.attributedUserId,
-      actorId: attribution.attributedUserId,
-      actor: toPrincipalActor(principal),
-      identifier,
-      title,
-      description,
-      customizations,
-      authType,
-      password: input.password,
-      allowedEmails,
-      outputConfigs,
-      includeThinking,
-      includeToolCalls,
-      workspaceId: context.workspaceId,
-      requestId: input.requestId,
-      idempotencyKey: input.idempotencyKey,
-      projectLegacyAudit: false,
-      ...(principal.kind === 'delegated'
-        ? { captureDeploymentAnalytics: false as const, captureLegacyTelemetry: false }
-        : {}),
-    }).catch(chatIdentifierUniquenessConflict(identifier))
+    const result = await withDeployAdmission(principal, context, undefined, (admission) =>
+      performChatDeploy({
+        workflowId: context.workflowId,
+        userId: attribution.attributedUserId,
+        actorId: attribution.attributedUserId,
+        actor: toPrincipalActor(principal),
+        identifier,
+        title,
+        description,
+        customizations,
+        authType,
+        password: input.password,
+        allowedEmails,
+        outputConfigs,
+        includeThinking,
+        includeToolCalls,
+        workspaceId: context.workspaceId,
+        requestId: input.requestId,
+        idempotencyKey: input.idempotencyKey,
+        projectLegacyAudit: false,
+        ...(principal.kind === 'delegated'
+          ? { captureDeploymentAnalytics: false as const, captureLegacyTelemetry: false }
+          : {}),
+        ...admission,
+      }).catch(chatIdentifierUniquenessConflict(identifier))
+    )
     if (!result.success) {
       /**
        * Classified by the orchestration rather than flattened to a `400`: an

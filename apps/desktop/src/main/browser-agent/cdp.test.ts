@@ -554,6 +554,105 @@ describe('browser-agent CDP instrumentation', () => {
   })
 })
 
+describe('browser-agent pinch zoom reset', () => {
+  /** An instrumented tab and a way to pinch it the way the user's trackpad does. */
+  async function pinchFixture() {
+    const contents = new WebContentsView().webContents
+    vi.mocked(contents.debugger.sendCommand).mockResolvedValue({})
+    await ensureInstrumented(contents, {
+      onDialog: vi.fn(),
+      dialogResponse: () => null,
+      ...shellAnswersDialogs,
+    })
+    const onInput = vi
+      .mocked(contents.on)
+      .mock.calls.find(([event]) => String(event) === 'input-event')?.[1] as
+      ((event: unknown, input: { type: string }) => void) | undefined
+    expect(onInput).toBeTypeOf('function')
+    vi.mocked(contents.debugger.sendCommand).mockClear()
+    return { contents, pinch: () => onInput?.({}, { type: 'gesturePinchUpdate' }) }
+  }
+
+  const sentMethods = (contents: WebContents) =>
+    vi.mocked(contents.debugger.sendCommand).mock.calls.map(([method]) => method)
+
+  it('leaves an unpinched page alone', async () => {
+    const { contents } = await pinchFixture()
+
+    await insertText(contents, 'a')
+
+    expect(sentMethods(contents)).toEqual(['Input.insertText'])
+  })
+
+  it('resets a pinch once, before the next input reaches the page', async () => {
+    const { contents, pinch } = await pinchFixture()
+    pinch()
+
+    await insertText(contents, 'a')
+    await insertText(contents, 'b')
+
+    expect(sentMethods(contents)).toEqual([
+      'Emulation.resetPageScaleFactor',
+      'Input.insertText',
+      'Input.insertText',
+    ])
+  })
+
+  it('resets a pinch before a screenshot measures the page', async () => {
+    const { contents, pinch } = await pinchFixture()
+    pinch()
+
+    // The mocked page reports no viewport, so the capture stops once it has measured.
+    await expect(captureScreenshot(contents)).rejects.toThrow('could not be verified')
+
+    expect(sentMethods(contents).slice(0, 2)).toEqual([
+      'Emulation.resetPageScaleFactor',
+      'Page.getLayoutMetrics',
+    ])
+  })
+
+  it('tries the reset again on the next input after it fails', async () => {
+    const { contents, pinch } = await pinchFixture()
+    vi.mocked(contents.debugger.sendCommand).mockRejectedValueOnce(new Error('detached'))
+    pinch()
+
+    await insertText(contents, 'a')
+    await insertText(contents, 'b')
+
+    expect(sentMethods(contents)).toEqual([
+      'Emulation.resetPageScaleFactor',
+      'Input.insertText',
+      'Emulation.resetPageScaleFactor',
+      'Input.insertText',
+    ])
+  })
+
+  it('never sends input whose reset outlived the input deadline', async () => {
+    vi.useFakeTimers()
+    try {
+      const { contents, pinch } = await pinchFixture()
+      let finishReset: (value: unknown) => void = () => undefined
+      vi.mocked(contents.debugger.sendCommand).mockImplementationOnce(
+        () => new Promise((resolve) => (finishReset = resolve))
+      )
+      pinch()
+
+      const insertion = insertText(contents, 'late')
+      const rejection = expect(insertion).rejects.toThrow(
+        'did not acknowledge input within 5 seconds'
+      )
+      await vi.advanceTimersByTimeAsync(5_000)
+      await rejection
+      finishReset({})
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(sentMethods(contents)).toEqual(['Emulation.resetPageScaleFactor'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('browser-agent file input handles', () => {
   async function fileInputFixture(childSession = false) {
     const contents = new WebContentsView().webContents

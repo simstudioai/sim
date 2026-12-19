@@ -1826,7 +1826,7 @@ describe('browser-agent session', () => {
       expect(event.preventDefault).not.toHaveBeenCalled()
       expect(openFindCalls()).toHaveLength(0)
 
-      session.notePageKeyFromPage(contents as unknown as WebContents, false)
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'f', false)
       expect(openFindCalls()).toHaveLength(1)
     })
 
@@ -1834,7 +1834,7 @@ describe('browser-agent session', () => {
       const contents = (session.ensureTab().view as unknown as MockView).webContents
       pressFind(contents)
 
-      session.notePageKeyFromPage(contents as unknown as WebContents, true)
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'f', true)
 
       expect(openFindCalls()).toHaveLength(0)
     })
@@ -1849,7 +1849,7 @@ describe('browser-agent session', () => {
           handler({ isMainFrame: true, isSameDocument: false, url: 'https://example.com/next' })
         }
         await vi.advanceTimersByTimeAsync(1_000)
-        session.notePageKeyFromPage(contents as unknown as WebContents, false)
+        session.notePageKeyFromPage(contents as unknown as WebContents, 'f', false)
 
         expect(openFindCalls()).toHaveLength(0)
       } finally {
@@ -1860,7 +1860,7 @@ describe('browser-agent session', () => {
     it('ignores a page report no user keypress asked for', () => {
       const contents = (session.ensureTab().view as unknown as MockView).webContents
 
-      session.notePageKeyFromPage(contents as unknown as WebContents, false)
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'f', false)
 
       expect(openFindCalls()).toHaveLength(0)
     })
@@ -1891,6 +1891,129 @@ describe('browser-agent session', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+  })
+
+  describe('ask about this page', () => {
+    type PageContents = MockView['webContents'] & {
+      executeJavaScriptInIsolatedWorld: ReturnType<typeof vi.fn>
+    }
+    const chatSends = () =>
+      vi
+        .mocked(win.webContents.send)
+        .mock.calls.filter(
+          ([channel]) =>
+            channel === 'browser-agent:add-to-chat' || channel === 'browser-agent:add-page-to-chat'
+        )
+
+    function pageWithSelection(selection: Promise<unknown>): PageContents {
+      const contents = (session.ensureTab().view as unknown as MockView).webContents as PageContents
+      contents.getURL.mockReturnValue('https://example.com/pricing')
+      contents.getTitle.mockReturnValue('t'.repeat(500))
+      contents.executeJavaScriptInIsolatedWorld.mockReturnValue(selection)
+      return contents
+    }
+
+    function pressKey(contents: MockView['webContents'], key: 'e' | 'f') {
+      const keyDown = contents.on.mock.calls.find(
+        ([eventName]) => eventName === 'before-input-event'
+      )?.[1] as (event: { preventDefault: () => void }, input: Record<string, unknown>) => void
+      const event = { preventDefault: vi.fn() }
+      keyDown(event, {
+        type: 'keyDown',
+        key,
+        code: `Key${key.toUpperCase()}`,
+        isAutoRepeat: false,
+        isComposing: false,
+        shift: false,
+        alt: false,
+        control: process.platform !== 'darwin',
+        meta: process.platform === 'darwin',
+      })
+      return event
+    }
+
+    beforeEach(() => {
+      panel.setPanelBounds({ x: 100, y: 50, width: 800, height: 600 })
+      vi.mocked(win.webContents.send).mockClear()
+    })
+
+    it('sends a page with nothing selected on its own channel, never as an empty selection', async () => {
+      const contents = pageWithSelection(Promise.resolve('  \n '))
+
+      await session.addPageToChat(contents as unknown as WebContents)
+
+      // Renderers older than whole-page asks only listen on add-to-chat, and their chat
+      // rejects a selection without text, so a whole page must never arrive there.
+      expect(chatSends()).toEqual([
+        [
+          'browser-agent:add-page-to-chat',
+          {
+            tabId: expect.any(String),
+            scopeId: 'chat-test',
+            url: 'https://example.com/pricing',
+            title: 't'.repeat(200),
+          },
+        ],
+      ])
+    })
+
+    it('sends selected text as a selection', async () => {
+      const contents = pageWithSelection(Promise.resolve('Pro plan: $20'))
+
+      await session.addPageToChat(contents as unknown as WebContents)
+
+      expect(chatSends()).toEqual([
+        [
+          'browser-agent:add-to-chat',
+          expect.objectContaining({ text: 'Pro plan: $20', url: 'https://example.com/pricing' }),
+        ],
+      ])
+    })
+
+    it('attaches the page without its selection when the page never answers', async () => {
+      vi.useFakeTimers()
+      try {
+        const contents = pageWithSelection(new Promise(() => {}))
+        const asked = session.addPageToChat(contents as unknown as WebContents)
+
+        await vi.advanceTimersByTimeAsync(500)
+        await asked
+
+        expect(chatSends().map(([channel]) => channel)).toEqual(['browser-agent:add-page-to-chat'])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('sends nothing for a chat whose browser is no longer the visible one', async () => {
+      const contents = pageWithSelection(Promise.resolve(''))
+      session.activateBrowserScope('chat-elsewhere')
+
+      await session.withBrowserScope('chat-test', () =>
+        session.addPageToChat(contents as unknown as WebContents)
+      )
+
+      expect(chatSends()).toHaveLength(0)
+    })
+
+    it('leaves Mod+E to a page that kept it, without touching a pending Mod+F', async () => {
+      const contents = pageWithSelection(Promise.resolve(''))
+      const findEvent = pressKey(contents, 'f')
+      const askEvent = pressKey(contents, 'e')
+
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'e', true)
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'f', false)
+      await Promise.resolve()
+
+      expect(askEvent.preventDefault).not.toHaveBeenCalled()
+      expect(findEvent.preventDefault).not.toHaveBeenCalled()
+      expect(
+        vi
+          .mocked(win.webContents.send)
+          .mock.calls.filter(([channel]) => channel === 'browser-agent:open-find')
+      ).toHaveLength(1)
+      expect(chatSends()).toHaveLength(0)
     })
   })
 

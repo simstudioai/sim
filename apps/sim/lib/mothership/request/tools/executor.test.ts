@@ -112,6 +112,7 @@ import {
   MothershipStreamV1ToolOutcome,
   MothershipStreamV1ToolPhase,
 } from '@/lib/mothership/generated/mothership-stream-v1'
+import { WAIT_FOR_USER_SECONDS } from '@/lib/mothership/generated/protocol'
 import { GenerateApiKey } from '@/lib/mothership/generated/tool-catalog-v1'
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { handleClientCompletion } from '@/lib/mothership/request/handlers/types'
@@ -296,18 +297,7 @@ describe('pendingToolWaitBudgetMs', () => {
         status: 'executing',
         params: { reason: 'Sign in to Acme' },
       })
-    ).toBeGreaterThan(300_000)
-    expect(
-      pendingToolWaitBudgetMs({
-        name: 'wait_for_user',
-        status: 'executing',
-        params: {
-          reason: 'Sign in to Acme',
-          timeoutSeconds: 900,
-          activity: { id: 'sign-in', title: 'Signing in' },
-        },
-      })
-    ).toBeGreaterThan(900_000)
+    ).toBeGreaterThan(WAIT_FOR_USER_SECONDS * 1000)
   })
 
   it('leaves a bound desktop call to its own deadlines, and only a desktop call', () => {

@@ -44,16 +44,16 @@ const {
   mockCreateUserToolSchema,
   mockDashboardAvailability,
   mockSecretNames,
-  mockComputerUseAvailable,
+  mockDesktopAvailability,
 } = vi.hoisted(() => ({
   mockDashboardAvailability: vi.fn(async () => false),
-  mockComputerUseAvailable: vi.fn(async () => false),
+  mockDesktopAvailability: vi.fn(async () => ({ computerUse: false, savedLoginSignIn: false })),
   mockCreateUserToolSchema: vi.fn(() => ({ type: 'object', properties: {} })),
   mockSecretNames: vi.fn(async () => ({ names: [] as string[] })),
 }))
 
-vi.mock('@/lib/computer-use/application/availability', () => ({
-  isComputerUseAvailableFor: mockComputerUseAvailable,
+vi.mock('@/lib/desktop/application/availability', () => ({
+  desktopAvailabilityFor: mockDesktopAvailability,
 }))
 
 // The inventory reads nine application worlds; these suites exercise the request shape, not the reads.
@@ -876,7 +876,10 @@ describe('desktop request capabilities', () => {
   it.each([false, true])(
     'rechecks the server rollout for a forged computer capability (enabled=%s)',
     async (enabled) => {
-      mockComputerUseAvailable.mockResolvedValueOnce(enabled)
+      mockDesktopAvailability.mockResolvedValueOnce({
+        computerUse: enabled,
+        savedLoginSignIn: false,
+      })
       const payload = await buildCopilotRequestPayload({
         message: 'Use Notes',
         workspaceId: 'workspace',
@@ -894,7 +897,10 @@ describe('desktop request capabilities', () => {
   it.each([false, true])(
     'offers app commands only where computer use itself is allowed (allowed=%s)',
     async (allowed) => {
-      mockComputerUseAvailable.mockResolvedValueOnce(allowed)
+      mockDesktopAvailability.mockResolvedValueOnce({
+        computerUse: allowed,
+        savedLoginSignIn: false,
+      })
       const payload = await buildCopilotRequestPayload({
         message: 'Add my sprint reminders',
         workspaceId: 'workspace',
@@ -911,6 +917,48 @@ describe('desktop request capabilities', () => {
     }
   )
 
+  it.each([false, true])(
+    'offers agent sign-in only where the permission group allows it (allowed=%s)',
+    async (allowed) => {
+      mockDesktopAvailability.mockResolvedValueOnce({
+        computerUse: false,
+        savedLoginSignIn: allowed,
+      })
+      const payload = await buildCopilotRequestPayload({
+        message: 'Sign me in to the dashboard',
+        workspaceId: 'workspace',
+        userId: 'user',
+        principal: { kind: 'session', userId: 'user', sessionId: 'session' },
+        userMessageId: 'message',
+        mode: 'agent',
+        model: 'gpt-6-astra',
+        browser: true,
+        browserSavedLogins: true,
+      })
+      expect(payload.desktop?.browserSavedLogins ?? false).toBe(allowed)
+    }
+  )
+
+  it('offers each desktop tool by its own answer from one availability read', async () => {
+    mockDesktopAvailability.mockClear()
+    mockDesktopAvailability.mockResolvedValueOnce({ computerUse: true, savedLoginSignIn: false })
+    const payload = await buildCopilotRequestPayload({
+      message: 'Sign me in, then open Notes',
+      workspaceId: 'workspace',
+      userId: 'user',
+      principal: { kind: 'session', userId: 'user', sessionId: 'session' },
+      userMessageId: 'message',
+      mode: 'agent',
+      model: 'gpt-6-astra',
+      browser: true,
+      computerUse: true,
+      browserSavedLogins: true,
+    })
+    expect(payload.desktop?.computerUse).toBe(true)
+    expect(payload.desktop?.browserSavedLogins ?? false).toBe(false)
+    expect(mockDesktopAvailability).toHaveBeenCalledTimes(1)
+  })
+
   it('preserves desktop capabilities and current session hints on the worker wire', async () => {
     const payload = await buildCopilotRequestPayload({
       message: 'Inspect my local page',
@@ -920,6 +968,7 @@ describe('desktop request capabilities', () => {
       mode: 'ask',
       model: 'gpt-6-astra',
       browser: true,
+      waitForUser: true,
       terminalCapable: true,
       desktopPlatform: 'win32',
       terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
@@ -940,6 +989,24 @@ describe('desktop request capabilities', () => {
       ],
     })
   })
+
+  it('offers the wait for the user only to a renderer that shows its Done button', async () => {
+    const payload = (waitForUser: boolean) =>
+      buildCopilotRequestPayload({
+        message: 'Sign in to my bank',
+        workspaceId: 'workspace',
+        userId: 'user',
+        userMessageId: 'message',
+        mode: 'agent',
+        model: 'gpt-6-astra',
+        browser: true,
+        waitForUser,
+      })
+    // A tab still on an older bundle advertises the browser but cannot show the button.
+    expect((await payload(false)).desktop?.waitForUser).toBe(false)
+    expect((await payload(true)).desktop?.waitForUser).toBe(true)
+  })
+
   it('advertises native files in org mode independently of browser and terminal', async () => {
     const payload = await buildCopilotRequestPayload({
       message: 'Read and import my report',

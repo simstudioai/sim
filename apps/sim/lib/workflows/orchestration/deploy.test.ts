@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import {
   dbChainMock,
   dbChainMockFns,
@@ -82,6 +83,7 @@ vi.mock('@/lib/workflows/schedules', () => ({
 // Resolves to the global @sim/platform-authz/workflow mock, so instanceof matches.
 import { WorkflowLockedError } from '@sim/platform-authz/workflow'
 import {
+  admitAnyGraph,
   getWorkflowDeploymentSummary,
   performActivateVersion,
   performFullDeploy,
@@ -306,7 +308,12 @@ describe('performFullDeploy workspace event emission', () => {
       { id: 'workflow-1', name: 'My Workflow', workspaceId: 'workspace-1' },
     ])
 
-    const params = { workflowId: 'workflow-1', userId: 'user-1', requestId: 'request-1' }
+    const params = {
+      workflowId: 'workflow-1',
+      userId: 'user-1',
+      requestId: 'request-1',
+      admitDraft: admitAnyGraph,
+    }
     await performFullDeploy(params)
     await performFullDeploy(params)
 
@@ -346,11 +353,13 @@ describe('performFullDeploy workspace event emission', () => {
       idempotencyKey: 'copilot:execution-1:tool-call:call-1',
     }
     await performFullDeploy({
+      admitDraft: admitAnyGraph,
       ...params,
       versionName: 'First wording',
       versionDescription: 'First description',
     })
     await performFullDeploy({
+      admitDraft: admitAnyGraph,
       ...params,
       versionName: 'Retry wording',
       versionDescription: 'Rephrased description',
@@ -415,6 +424,7 @@ describe('performFullDeploy workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performFullDeploy({
+      admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
       userId: 'user-1',
       requestId: 'request-1',
@@ -487,6 +497,7 @@ describe('performFullDeploy workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performFullDeploy({
+      admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
       userId: 'user-1',
       requestId: 'request-2',
@@ -513,6 +524,72 @@ describe('performFullDeploy workspace event emission', () => {
     expect(mockEmitWorkflowDeployedEvent).not.toHaveBeenCalled()
   })
 
+  /**
+   * The gate's graph checks query the pool (the permission group, the draft
+   * fingerprint), which inside the admission transaction would hold a second
+   * connection, so they run before it opens; only the part it hands back runs
+   * on the transaction, under the lock.
+   */
+  it('runs the draft gate before the admission transaction and its locked part on it', async () => {
+    const locked = vi
+      .fn()
+      .mockResolvedValue({ message: 'Refused by the draft gate', code: 'forbidden' })
+    const admitDraft = vi.fn().mockResolvedValue(locked)
+    mockPrepareWorkflowDeployment.mockImplementation(
+      async (input: {
+        admit?: (tx: unknown) => Promise<{ message: string; code: string } | null>
+      }) => {
+        expect(admitDraft).toHaveBeenCalledWith(
+          expect.objectContaining({ blocks: expect.any(Object) }),
+          db
+        )
+        expect(locked).not.toHaveBeenCalled()
+        const refusal = await input.admit?.(mockTx)
+        return refusal
+          ? {
+              success: false,
+              reason: 'admission_refused',
+              error: refusal.message,
+              errorCode: refusal.code,
+            }
+          : { success: false, reason: 'invalid_request', error: 'unexpected admission' }
+      }
+    )
+
+    const result = await performFullDeploy({
+      admitDraft,
+      workflowId: 'workflow-1',
+      userId: 'user-1',
+    })
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Refused by the draft gate',
+      errorCode: 'forbidden',
+    })
+    expect(locked).toHaveBeenCalledWith(mockTx)
+    expect(mockEnqueueWorkflowDeploymentPreparation).not.toHaveBeenCalled()
+  })
+
+  it('refuses from the draft gate before opening the admission transaction', async () => {
+    const admitDraft = vi
+      .fn()
+      .mockResolvedValue({ message: 'Refused by the draft gate', code: 'conflict' })
+
+    const result = await performFullDeploy({
+      admitDraft,
+      workflowId: 'workflow-1',
+      userId: 'user-1',
+    })
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Refused by the draft gate',
+      errorCode: 'conflict',
+    })
+    expect(mockPrepareWorkflowDeployment).not.toHaveBeenCalled()
+  })
+
   it('surfaces v2 admission failure without falling back to legacy activation', async () => {
     mockPrepareWorkflowDeployment.mockResolvedValueOnce({
       success: false,
@@ -521,6 +598,7 @@ describe('performFullDeploy workspace event emission', () => {
     })
 
     const result = await performFullDeploy({
+      admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
       userId: 'user-1',
     })
@@ -575,6 +653,7 @@ describe('performFullDeploy workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performFullDeploy({
+      admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
       userId: 'user-1',
       requestId: 'request-conflict',
@@ -648,6 +727,7 @@ describe('performActivateVersion workspace event emission', () => {
     })
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -676,6 +756,7 @@ describe('performActivateVersion workspace event emission', () => {
     mockUpdateDeploymentVersionMetadata.mockRejectedValueOnce(new Error('metadata write failed'))
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -719,6 +800,7 @@ describe('performActivateVersion workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -781,6 +863,7 @@ describe('performActivateVersion workspace event emission', () => {
     mockGetDeploymentOperation.mockResolvedValue(deploymentStatus.latestOperation)
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -803,6 +886,64 @@ describe('performActivateVersion workspace event emission', () => {
     expect(mockEmitWorkflowDeployedEvent).not.toHaveBeenCalled()
   })
 
+  it('runs the version gate before the admission transaction and its locked part on it', async () => {
+    const locked = vi
+      .fn()
+      .mockResolvedValue({ message: 'Refused by the version gate', code: 'forbidden' })
+    const admitVersion = vi.fn().mockResolvedValue(locked)
+    mockPrepareWorkflowVersionActivation.mockImplementation(
+      async (input: {
+        admit?: (tx: unknown) => Promise<{ message: string; code: string } | null>
+      }) => {
+        expect(admitVersion).toHaveBeenCalledWith({ blocks: {} }, db)
+        expect(locked).not.toHaveBeenCalled()
+        const refusal = await input.admit?.(mockTx)
+        return refusal
+          ? {
+              success: false,
+              reason: 'admission_refused',
+              error: refusal.message,
+              errorCode: refusal.code,
+            }
+          : { success: false, reason: 'invalid_request', error: 'unexpected admission' }
+      }
+    )
+
+    const result = await performActivateVersion({
+      workflowId: 'workflow-1',
+      version: 2,
+      userId: 'user-1',
+      admitVersion,
+    })
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Refused by the version gate',
+      errorCode: 'forbidden',
+    })
+    expect(locked).toHaveBeenCalledWith(mockTx)
+    expect(mockEnqueueWorkflowDeploymentPreparation).not.toHaveBeenCalled()
+  })
+
+  it('does not consult the version gate for a version that is already live', async () => {
+    dbChainMockFns.limit
+      .mockResolvedValueOnce([{ id: 'dv-2', state: { blocks: {} }, isActive: true }])
+      .mockResolvedValueOnce([{ deployedAt: new Date() }])
+    const admitVersion = vi
+      .fn()
+      .mockResolvedValue({ message: 'Refused by the version gate', code: 'forbidden' })
+
+    const result = await performActivateVersion({
+      workflowId: 'workflow-1',
+      version: 2,
+      userId: 'user-1',
+      admitVersion,
+    })
+
+    expect(result.success).toBe(true)
+    expect(admitVersion).not.toHaveBeenCalled()
+  })
+
   it('does not emit when the version is already active (no-op activation)', async () => {
     /**
      * Per-chain overrides answer the two selects directly (version row, then
@@ -814,6 +955,7 @@ describe('performActivateVersion workspace event emission', () => {
       .mockResolvedValueOnce([{ deployedAt: new Date() }])
 
     const result = await performActivateVersion({
+      admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
       userId: 'user-1',
@@ -833,11 +975,20 @@ describe('mutation lock on the orchestration entry points', () => {
   })
 
   it.each([
-    ['performFullDeploy', () => performFullDeploy({ workflowId: 'wf-1', userId: 'user-1' })],
+    [
+      'performFullDeploy',
+      () => performFullDeploy({ admitDraft: admitAnyGraph, workflowId: 'wf-1', userId: 'user-1' }),
+    ],
     ['performFullUndeploy', () => performFullUndeploy({ workflowId: 'wf-1', userId: 'user-1' })],
     [
       'performActivateVersion',
-      () => performActivateVersion({ workflowId: 'wf-1', version: 2, userId: 'user-1' }),
+      () =>
+        performActivateVersion({
+          admitVersion: admitAnyGraph,
+          workflowId: 'wf-1',
+          version: 2,
+          userId: 'user-1',
+        }),
     ],
   ])('%s returns a lock denial instead of throwing', async (_name, call) => {
     // Callers like performChatDeploy and the copilot deploy tools consume the

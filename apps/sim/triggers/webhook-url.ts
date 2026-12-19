@@ -3,6 +3,7 @@ import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
 import { getBlock } from '@/blocks/registry'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 import { getTrigger, isTriggerValid } from '@/triggers'
+import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 function subBlockValue(block: BlockState, subBlockId: string): unknown {
   return block.subBlocks?.[subBlockId]?.value
@@ -52,6 +53,36 @@ export function resolveBlockTriggerId(block: BlockState): string | undefined {
   }
 
   return undefined
+}
+
+/** A block that deploys as a Generic Webhook trigger, and the trigger it deploys as. */
+export interface WebhookTriggerBlock {
+  blockId: string
+  triggerId: string
+}
+
+/**
+ * The Generic Webhook triggers deploying `blocks` registers: every enabled block that resolves to
+ * the trigger {@link isGenericWebhookTrigger} names, by the same resolution the deploy's webhook
+ * registration uses (`lib/webhooks/deploy`), so a gate on this answer covers every such row that
+ * registration writes.
+ */
+export function genericWebhookTriggerBlocks(
+  blocks: Record<string, BlockState>
+): WebhookTriggerBlock[] {
+  const triggers: WebhookTriggerBlock[] = []
+  for (const block of Object.values(blocks)) {
+    if (!block || block.enabled === false) continue
+    const triggerId = resolveBlockTriggerId(block)
+    if (
+      triggerId !== undefined &&
+      isTriggerValid(triggerId) &&
+      isGenericWebhookTrigger({ triggerId, provider: getTrigger(triggerId).provider })
+    ) {
+      triggers.push({ blockId: block.id, triggerId })
+    }
+  }
+  return triggers
 }
 
 /**

@@ -112,8 +112,6 @@ export type PageNavigation = 'back' | 'forward' | 'reload'
 interface AgentContextMenuHandlers {
   addToChat(text: string): void
   searchWeb(query: string): void
-  /** macOS dictionary lookup of the selection; absent on other platforms. */
-  lookUp?: () => void
   replaceMisspelling(word: string): void
   addToDictionary(word: string): void
   undo(): void
@@ -201,7 +199,6 @@ export function buildAgentContextMenuTemplate(
     template.push(
       { label: 'Add to chat', click: () => handlers.addToChat(selectionText) },
       { label: `Search Google for ${quote}`, click: () => handlers.searchWeb(selectionText) },
-      ...(handlers.lookUp ? [{ label: `Look Up ${quote}`, click: handlers.lookUp }] : []),
       { type: 'separator' }
     )
   }
@@ -308,8 +305,6 @@ export function attachAgentContextMenu(contents: WebContents, host: AgentContext
       {
         addToChat: (text) => host.addToChat(text),
         searchWeb: (query) => host.searchWeb(query),
-        lookUp:
-          process.platform === 'darwin' ? () => contents.showDefinitionForSelection() : undefined,
         replaceMisspelling: (word) => contents.replaceMisspelling(word),
         addToDictionary: (word) => contents.session.addWordToSpellCheckerDictionary(word),
         undo: () => contents.undo(),

@@ -258,7 +258,7 @@ it.each([false, true])(
                   kind: 'browser_tab' as const,
                   tabId: 'tab-a',
                   label: 'Browser',
-                  selection: { text: 'Selected passage', title: 'x'.repeat(513) },
+                  selection: { text: 'x'.repeat(100_001) },
                 },
               ]
             : []),

@@ -1180,7 +1180,8 @@ describe('handleUnifiedChatPost', () => {
       'chat-1',
       expect.any(ResolvedSecretTraceRegistry),
       undefined,
-      'agent'
+      'agent',
+      false
     )
   })
 

@@ -17,6 +17,7 @@ import type {
 } from '@sim/browser-protocol'
 import type {
   BrowserAddToChatPayload,
+  BrowserAgentSignIn,
   BrowserBringBackResult,
   BrowserChromeImportResult,
   BrowserContinueSignInResult,
@@ -26,6 +27,7 @@ import type {
   BrowserFillAvailability,
   BrowserImportProfile,
   BrowserImportResult,
+  BrowserPageReference,
   BrowserPasswordImportResult,
   BrowserPendingSignIn,
   BrowserSiteInfo,
@@ -289,6 +291,7 @@ const api: SimDesktopApi = {
   browserAgent: {
     supportsAtomicPanelOcclusion: true,
     optionalPanelActions: ['stop', 'set-audio-muted', 'ask-about-page'] as const,
+    savedLoginFill: true,
     executeTool: (
       toolCallId: string,
       tool: BrowserToolName,
@@ -427,6 +430,13 @@ const api: SimDesktopApi = {
         ipcRenderer.removeListener('browser-agent:add-to-chat', listener)
       }
     },
+    onAddPageToChat: (callback: (page: BrowserPageReference) => void): (() => void) => {
+      const listener = (_event: unknown, page: BrowserPageReference) => callback(page)
+      ipcRenderer.on('browser-agent:add-page-to-chat', listener)
+      return () => {
+        ipcRenderer.removeListener('browser-agent:add-page-to-chat', listener)
+      }
+    },
     onAppearanceThemeChanged: (callback: (theme: DesktopAppearanceTheme) => void): (() => void) => {
       const listener = (_event: unknown, theme: DesktopAppearanceTheme) => callback(theme)
       ipcRenderer.on('browser-agent:appearance-theme-changed', listener)
@@ -533,6 +543,13 @@ const api: SimDesktopApi = {
     fill: (id: string, scopeId: string): Promise<boolean> =>
       ipcRenderer.invoke('browser-credentials:fill-selected', id, scopeId),
     onFillAvailability: subscribeFillAvailability,
+    listNeverSaved: (): Promise<string[]> => ipcRenderer.invoke('browser-credentials:never-saved'),
+    allowSaving: (origin: string): Promise<string[]> =>
+      ipcRenderer.invoke('browser-credentials:allow-saving', origin),
+    listAgentSignIns: (): Promise<BrowserAgentSignIn[]> =>
+      ipcRenderer.invoke('browser-credentials:agent-sign-ins'),
+    revokeAgentSignIn: (origin: string, credentialId: string): Promise<BrowserAgentSignIn[]> =>
+      ipcRenderer.invoke('browser-credentials:revoke-agent-sign-in', origin, credentialId),
   },
   terminal: {
     restoreScope: (scopeId: string): Promise<ScopedTerminalTabsState> =>

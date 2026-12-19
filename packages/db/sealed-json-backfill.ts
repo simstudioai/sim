@@ -42,12 +42,16 @@ export interface SealedJsonBackfillOptions {
   afterId?: string
   /** Stop, returning `done: false`, once a batch ends past this time (epoch ms). */
   deadline?: number
-  /** Lock and statement timeouts each write sets on itself. */
+  /** Lock timeout each write sets on itself. */
   lockTimeout?: string
+  /**
+   * Statement timeout each batch's reads and write set on themselves, rather than inheriting the
+   * connection role's, since one stored row can take minutes to read and rewrite.
+   */
   statementTimeout?: string
   /**
-   * Return, with `done: false` and the last committed `lastId`, instead of throwing when a batch hits
-   * its lock or statement timeout, so a manual run can resume where it stopped.
+   * Return, with `done: false` and the last committed `lastId`, instead of throwing when a batch's
+   * read or write hits its lock or statement timeout, so a manual run can resume where it stopped.
    */
   stopOnTimeout?: boolean
 }
@@ -144,25 +148,38 @@ export async function backfillSealedJsonColumn(
   }
 
   for (;;) {
-    const sizes = await sql.unsafe<{ id: string; size: number }[]>(
-      `SELECT id::text AS id, pg_column_size(${column})::bigint AS size FROM ${table}
-       WHERE ${table}.id > $1::${idType} AND ${column} IS NOT NULL ${filter}
-       ORDER BY ${table}.id LIMIT $2`,
-      [result.lastId, batchSize]
-    )
-    if (sizes.length === 0) {
+    let batch: { ids: string[]; rows: StoredRow[] } | null
+    try {
+      batch = await sql.begin(async (tx) => {
+        await tx`SELECT set_config('statement_timeout', ${statementTimeout}, true)`
+        const sizes = await tx.unsafe<{ id: string; size: number }[]>(
+          `SELECT id::text AS id, pg_column_size(${column})::bigint AS size FROM ${table}
+           WHERE ${table}.id > $1::${idType} AND ${column} IS NOT NULL ${filter}
+           ORDER BY ${table}.id LIMIT $2`,
+          [result.lastId, batchSize]
+        )
+        if (sizes.length === 0) return null
+        const ids = takeWithinBytes(
+          sizes.map((row) => ({ id: row.id, size: Number(row.size) })),
+          maxBatchBytes
+        )
+        const rows = await tx.unsafe<StoredRow[]>(
+          `SELECT id::text AS id, ${column}::text AS stored, ${blockType} AS block_type FROM ${table}
+           WHERE ${table}.id = ANY($1::text[]::${idType}[]) ORDER BY ${table}.id`,
+          [ids]
+        )
+        return { ids, rows }
+      })
+    } catch (error) {
+      if (!stopOnTimeout || !isPostgresBatchTimeout(error)) throw error
+      result.stoppedBy = getPostgresCancellationReason(error)
+      break
+    }
+    if (!batch) {
       result.done = true
       break
     }
-    const ids = takeWithinBytes(
-      sizes.map((row) => ({ id: row.id, size: Number(row.size) })),
-      maxBatchBytes
-    )
-    const rows = await sql.unsafe<StoredRow[]>(
-      `SELECT id::text AS id, ${column}::text AS stored, ${blockType} AS block_type FROM ${table}
-       WHERE ${table}.id = ANY($1::text[]::${idType}[]) ORDER BY ${table}.id`,
-      [ids]
-    )
+    const { ids, rows } = batch
 
     const changes: { id: string; stored: string; next: string }[] = []
     for (const row of rows) {

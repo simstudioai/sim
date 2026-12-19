@@ -55,6 +55,7 @@ export const CURRENT_BROWSER_TOOL_NAMES = [
   'browser_hover',
   'browser_drag',
   'browser_zoom',
+  'browser_fill_saved_login',
 ] as const
 
 export type CurrentBrowserToolName = (typeof CURRENT_BROWSER_TOOL_NAMES)[number]
@@ -120,6 +121,8 @@ export function browserToolRendererTimeoutMs(
     case 'browser_upload_file':
     case 'browser_save_download':
     case 'browser_batch':
+    // May wait on the user to allow signing in to the site.
+    case 'browser_fill_saved_login':
       return BROWSER_NAVIGATION_RENDERER_TIMEOUT_MS
     case 'browser_wait_for':
       return (
@@ -190,6 +193,7 @@ export const BROWSER_TOOL_OBSERVES_ONLY = {
   browser_hover: false,
   browser_drag: false,
   browser_zoom: false,
+  browser_fill_saved_login: false,
   browser_request_takeover: false,
 } as const satisfies Readonly<Record<BrowserToolName, boolean>>
 

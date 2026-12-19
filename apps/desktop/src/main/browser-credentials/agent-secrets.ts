@@ -1,0 +1,252 @@
+import { escapeRegExp } from '@sim/utils/string'
+import { type WebContents, webContents, type WebFrameMain } from 'electron'
+import { LRUCache } from 'lru-cache'
+import { normalizeOrigin } from '@/main/browser-credentials/origin'
+
+const MAX_SECRETS = 100
+/** How long a password the agent filled is struck from its reads. */
+const SECRET_TTL_MS = 30 * 60_000
+/** Shortest head of a password worth matching where a page read cut a value short. */
+const MIN_CUT_HEAD = 6
+/** Shortest form worth matching: a shorter one would strike ordinary text everywhere. */
+const MIN_FORM_LENGTH = 4
+/**
+ * Passwords shorter than this are often ordinary words ("password", "test"),
+ * so they are matched only as a whole value: quoted, or between URL delimiters.
+ */
+const MIN_FREE_MATCH_LENGTH = 9
+/** URLs decode at most this many times, which unwraps a double-encoded value. */
+const MAX_DECODES = 2
+/** How many popups deep a chain opened from a filled page is still watched. */
+const MAX_OPENER_DEPTH = 8
+/** A world of its own, so a page cannot replace the history methods it calls. */
+const ADDRESS_CLEANUP_WORLD_ID = 1_002
+
+interface Matcher {
+  form: string
+  /** For a short password, the form only as a whole value; otherwise matched anywhere. */
+  whole: RegExp | null
+}
+
+interface Entry {
+  /** The forms the password takes as typed, collapsed, escaped and encoded, longest first. */
+  matchers: Matcher[]
+  /** The password raw and JSON-escaped, whose heads are struck where a page read cut a value short. */
+  cuts: string[]
+  origin: string
+  contents: WebContents
+}
+
+/**
+ * The ways a URL-shaped string decodes: percent escapes alone and with `+` as
+ * a space, once and twice. Malformed escapes are left as they are.
+ */
+function decodings(text: string): string[] {
+  const decode = (value: string, plusAsSpace: boolean) =>
+    (plusAsSpace ? value.replace(/\+/g, ' ') : value).replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+      try {
+        return decodeURIComponent(run)
+      } catch {
+        return run
+      }
+    })
+  const found = new Set<string>()
+  let layer = [text]
+  for (let decodes = 0; decodes < MAX_DECODES; decodes++) {
+    layer = layer.flatMap((value) => [decode(value, false), decode(value, true)])
+    for (const value of layer) found.add(value)
+  }
+  found.delete(text)
+  return [...found]
+}
+
+/**
+ * Passwords sent into pages the agent drives, so they can be struck from
+ * everything the agent reads and kept out of every request its pages make.
+ * Each one lives as long as the page it was filled into stays on that site,
+ * and never longer than its time to live.
+ */
+export class AgentSecrets {
+  private readonly entries = new LRUCache<string, Entry>({ max: MAX_SECRETS, ttl: SECRET_TTL_MS })
+  private readonly watched = new WeakSet<WebContents>()
+
+  remember(secret: string, contents: WebContents, origin: string): void {
+    const values = [...new Set([secret, secret.replace(/\s+/g, ' ').trim()])].filter(Boolean)
+    const forms = new Set<string>()
+    const cuts = new Set<string>()
+    for (const value of values) {
+      const escaped = JSON.stringify(value).slice(1, -1)
+      for (const form of [
+        value,
+        escaped,
+        encodeURIComponent(value),
+        encodeURI(value),
+        new URLSearchParams([['', value]]).toString().slice(1),
+        Buffer.from(value).toString('base64'),
+        Buffer.from(value).toString('base64url'),
+      ]) {
+        forms.add(form)
+        forms.add(form.replace(/%[0-9A-F]{2}/g, (hex) => hex.toLowerCase()))
+      }
+      if (secret.length >= MIN_FREE_MATCH_LENGTH) {
+        cuts.add(value)
+        cuts.add(escaped)
+      }
+    }
+    this.entries.set(`${contents.id}:${secret}`, {
+      // The password itself is always matched; derived forms only when long enough to be its own.
+      matchers: [...forms]
+        .filter((form) => form.length >= MIN_FORM_LENGTH || values.includes(form))
+        .sort((left, right) => right.length - left.length)
+        .map((form) => ({
+          form,
+          whole:
+            secret.length < MIN_FREE_MATCH_LENGTH
+              ? new RegExp(`(^|["'=?&#])${escapeRegExp(form)}(?=$|["'&#;])`, 'g')
+              : null,
+        })),
+      cuts: [...cuts],
+      origin,
+      contents,
+    })
+    this.watch(contents)
+  }
+
+  /** A page that leaves for another site, or closes, takes its passwords out of the list. */
+  private watch(contents: WebContents): void {
+    if (this.watched.has(contents)) return
+    this.watched.add(contents)
+    const forgetUnless = (keep: (entry: Entry) => boolean) => {
+      for (const [key, entry] of this.entries.entries()) {
+        if (entry.contents === contents && !keep(entry)) this.entries.delete(key)
+      }
+    }
+    contents.once('destroyed', () => forgetUnless(() => false))
+    contents.on('did-navigate', (_event, url) => {
+      const origin = normalizeOrigin(url)
+      forgetUnless((entry) => entry.origin === origin)
+    })
+    // A navigation carrying a password is stopped before it commits, so not even an error page
+    // holds its address; every other request carrying one is refused where all requests are.
+    const refuse = (event: { url: string; preventDefault(): void }) => {
+      if (this.contains(event.url)) event.preventDefault()
+    }
+    contents.on('will-frame-navigate', refuse)
+    contents.on('will-redirect', refuse)
+    // A script that puts a password in the address without loading a page
+    // (`history.pushState`, a hash) has it taken back out before the address
+    // reaches history or a restored tab.
+    contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (!isMainFrame || !this.contains(url)) return
+      const clean = new URL(url)
+      clean.search = ''
+      clean.hash = ''
+      const safe = this.contains(clean.href) ? clean.origin : clean.href
+      if (this.contains(safe)) return
+      const code = `if (location.href === ${JSON.stringify(url)}) history.replaceState(history.state, '', ${JSON.stringify(safe)})`
+      void contents
+        .executeJavaScriptInIsolatedWorld(ADDRESS_CLEANUP_WORLD_ID, [{ code }])
+        .catch(() => {})
+    })
+  }
+
+  clear(): void {
+    this.entries.clear()
+  }
+
+  private matches(text: string): boolean {
+    for (const entry of this.entries.values()) {
+      for (const { form, whole } of entry.matchers) {
+        if (text.includes(form) && (!whole || text.search(whole) !== -1)) return true
+      }
+    }
+    return false
+  }
+
+  /** Whether `text`, or a URL it decodes to, holds a password the agent filled. */
+  contains(text: string): boolean {
+    if (!this.entries.size) return false
+    if (this.matches(text)) return true
+    return /[%+]/.test(text) && decodings(text).some((decoded) => this.matches(decoded))
+  }
+
+  /**
+   * Whether a request from `contents` is checked at all: only while a password
+   * the agent filled is live, and only from the page it was filled into (its
+   * frames and workers included), a popup that page opened, or a service
+   * worker, which has no page.
+   * Every other request costs one size check.
+   */
+  watches(contents: WebContents | null | undefined): boolean {
+    if (!this.entries.size) return false
+    if (!contents) return true
+    // A popup the page opened, or one opened from that popup, is watched with it: it can read
+    // the page through `window.opener` and be sent to the password's address.
+    const pages = new Set([...this.entries.values()].map((entry) => entry.contents))
+    let current: WebContents | undefined = contents
+    for (let depth = 0; current && depth <= MAX_OPENER_DEPTH; depth++) {
+      if (pages.has(current)) return true
+      const opener: WebFrameMain | null | undefined = current.opener?.top
+      current = opener ? webContents.fromFrame(opener) : undefined
+    }
+    return false
+  }
+
+  /**
+   * `text` with every password the agent filled struck out: in any form it
+   * takes, in a URL a script built by any encoding, and wholly where a page
+   * read cut a value off partway through a password.
+   */
+  redact(text: string): string {
+    if (!this.entries.size) return text
+    let redacted = this.strike(text)
+    // A URL a script assembled can encode the password in ways no fixed form covers; such a
+    // match comes back decoded, with the password struck, until no decoding holds another copy.
+    for (let round = 0; round <= MAX_DECODES && /[%+]/.test(redacted); round++) {
+      const decoded = decodings(redacted).find((candidate) => this.matches(candidate))
+      if (decoded === undefined) break
+      redacted = this.strike(decoded)
+    }
+    return redacted
+  }
+
+  private strike(text: string): string {
+    // Longest first across every password, so striking one never leaves part of another.
+    const matchers = [...this.entries.values()]
+      .flatMap((entry) => entry.matchers)
+      .sort((left, right) => right.form.length - left.form.length)
+    let redacted = text
+    for (const { form, whole } of matchers) {
+      if (!redacted.includes(form)) continue
+      redacted = whole
+        ? redacted.replace(whole, '$1[redacted]')
+        : redacted.split(form).join('[redacted]')
+    }
+    for (const entry of this.entries.values()) {
+      for (const cut of entry.cuts) redacted = strikeCutHeads(redacted, cut)
+    }
+    return redacted
+  }
+}
+
+/**
+ * `text` with every head of `cut` struck where it ends a value a page read cut
+ * short: at the end of the text, or right before a closing quote. Found by
+ * walking the text, so a long password costs no more than a short one.
+ */
+function strikeCutHeads(text: string, cut: string): string {
+  const stem = cut.slice(0, MIN_CUT_HEAD)
+  let redacted = text
+  for (let at = redacted.indexOf(stem); at !== -1; at = redacted.indexOf(stem, at + 1)) {
+    let length = MIN_CUT_HEAD
+    while (length < cut.length && redacted[at + length] === cut[length]) length++
+    const end = at + length
+    const closed = end === redacted.length || redacted[end] === '"' || redacted[end] === "'"
+    if (length === cut.length || !closed) continue
+    redacted = `${redacted.slice(0, at)}[redacted]${redacted.slice(end)}`
+  }
+  return redacted
+}
+
+/** The one list the fill coordinator adds to and every request and agent read is checked against. */
+export const agentSecrets = new AgentSecrets()

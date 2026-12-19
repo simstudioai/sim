@@ -2305,7 +2305,7 @@ describe('useChat remount send recovery', () => {
             kind: 'browser_tab',
             tabId: 'tab-a',
             label: 'Browser',
-            selection: { text: 'Selected passage', title: 'x'.repeat(513) },
+            selection: { text: 'x'.repeat(100_001) },
           },
         ],
         stopRequired: true,
