@@ -845,8 +845,24 @@ export const removeWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCas
     const removed = await deleteWorkspaceSecrets({
       workspaceId: context.workspaceId,
       names: input.keys,
+      userId,
     })
-    return { keys: input.keys, remainingKeysCount: removed?.remainingKeysCount ?? null }
+    if (removed && 'unwritable' in removed) {
+      logger.warn('Workspace env batch denied', {
+        workspaceId: context.workspaceId,
+        userId,
+        reason: 'not-secret-admin',
+        keys: removed.unwritable,
+      })
+      throw new ForbiddenOperationError(
+        'SECRET_ADMIN_ACCESS_REQUIRED',
+        'You must be an admin of these secrets to delete them'
+      )
+    }
+    return {
+      keys: removed?.removed ?? [],
+      remainingKeysCount: removed?.remainingKeysCount ?? null,
+    }
   },
   projectAudit: ({ context, result }) =>
     result.remainingKeysCount === null

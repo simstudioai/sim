@@ -352,16 +352,28 @@ export async function setWorkspaceSecrets(params: {
 
 /**
  * Removes several workspace secrets at once, with their credential rows, under the map lock.
- * Returns how many keys remain, or `null` when none of `names` was stored and nothing changed.
+ * Returns the names it removed and how many keys remain, or `null` when none of `names` was
+ * stored and nothing changed.
+ *
+ * Like {@link setWorkspaceSecrets}, it rechecks the keys under the lock and returns the ones
+ * `userId` may not remove, writing nothing, when a concurrent change (a revoked credential admin)
+ * made any of them off-limits since the caller checked.
  */
 export async function deleteWorkspaceSecrets(params: {
   workspaceId: string
   names: string[]
-}): Promise<{ remainingKeysCount: number } | null> {
-  const { workspaceId, names } = params
+  userId: string
+}): Promise<{ unwritable: string[] } | { removed: string[]; remainingKeysCount: number } | null> {
+  const { workspaceId, names, userId } = params
 
   const result = await db.transaction(async (tx) => {
     await lockWorkspaceEnvMap(tx, workspaceId)
+    const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+      workspaceId,
+      envKeys: names,
+      userId,
+    })
+    if (unwritable.length > 0) return { unwritable }
     const [row] = await tx
       .select({ variables: workspaceEnvironment.variables })
       .from(workspaceEnvironment)
@@ -380,10 +392,10 @@ export async function deleteWorkspaceSecrets(params: {
       .where(eq(workspaceEnvironment.workspaceId, workspaceId))
     await deleteWorkspaceEnvCredentials({ workspaceId, removedKeys: removed, executor: tx })
 
-    return { remainingKeysCount: Object.keys(variables).length }
+    return { removed, remainingKeysCount: Object.keys(variables).length }
   })
 
-  if (result) invalidateEffectiveDecryptedEnvCache({ workspaceId })
+  if (result && 'removed' in result) invalidateEffectiveDecryptedEnvCache({ workspaceId })
   return result
 }
 

@@ -17,7 +17,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { tableEventsMock } from '@sim/testing/mocks/table-events.mock'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 vi.mock('@/lib/table/events', () => tableEventsMock)
 
@@ -89,6 +89,11 @@ describe('grid saved views in PostgreSQL', () => {
     )
 
     expect(response.status).toBe(200)
+    const [stored] = await db
+      .select({ config: tableViews.config })
+      .from(tableViews)
+      .where(and(eq(tableViews.tableId, tableId), eq(tableViews.name, 'Copied')))
+    expect(stored.config).toEqual({ filter: STALE_FILTER })
   })
 
   it('autosaves a layout change that still names a column deleted meanwhile', async () => {
@@ -102,5 +107,13 @@ describe('grid saved views in PostgreSQL', () => {
     )
 
     expect(response.status).toBe(200)
+    const [stored] = await db
+      .select({ config: tableViews.config })
+      .from(tableViews)
+      .where(eq(tableViews.id, viewId))
+    expect(stored.config).toEqual({
+      filter: STALE_FILTER,
+      hiddenColumns: ['col_name', 'col_dropped'],
+    })
   })
 })
