@@ -309,12 +309,26 @@ async function backfillStep(deadline: number, stopAt: number): Promise<BackfillS
   })
 }
 
-/** How many change-log rows wait for the fold, counted up to {@link CHANGE_LOG_COUNT_CAP}. */
-async function countPendingChanges(): Promise<number> {
-  const [row] = await db.execute<{ pending: number }>(sql`
-    SELECT count(*)::integer AS pending
-    FROM (SELECT 1 FROM usage_log_cost_changes LIMIT ${CHANGE_LOG_COUNT_CAP}) pending`)
-  return Number(row?.pending ?? 0)
+/**
+ * How many change-log rows wait for the fold, counted up to {@link CHANGE_LOG_COUNT_CAP} within
+ * the pass's time left, or `null` when the count did not finish in it. Only the pass log uses it.
+ */
+async function countPendingChanges(stopAt: number): Promise<number | null> {
+  try {
+    return await db.transaction(
+      async (tx) => {
+        await setMaintenanceTimeout(tx, stopAt)
+        const [row] = await tx.execute<{ pending: number }>(sql`
+          SELECT count(*)::integer AS pending
+          FROM (SELECT 1 FROM usage_log_cost_changes LIMIT ${CHANGE_LOG_COUNT_CAP}) pending`)
+        return Number(row?.pending ?? 0)
+      },
+      { accessMode: 'read only' }
+    )
+  } catch (error) {
+    logger.warn('Usage cost rollup change log count failed', { error: getErrorMessage(error) })
+    return null
+  }
 }
 
 /**
@@ -385,7 +399,7 @@ export async function runUsageRollupMaintenance(
   logger.info('Usage cost rollup pass', {
     ...result,
     cursor,
-    pendingChanges: await countPendingChanges(),
+    pendingChanges: await countPendingChanges(stopAt),
   })
   return result
 }

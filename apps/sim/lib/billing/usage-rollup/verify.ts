@@ -19,6 +19,7 @@ import {
   USAGE_ROLLUP_STATE_ID,
 } from '@/lib/billing/usage-rollup/read'
 import { toDecimal } from '@/lib/billing/utils/decimal'
+import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('UsageRollupVerify')
 
@@ -83,8 +84,8 @@ interface RollupState {
   readsEnabled: boolean
 }
 
-async function readRollupState(): Promise<RollupState> {
-  const [state] = await db
+async function readRollupState(executor: DbOrTx = db): Promise<RollupState> {
+  const [state] = await executor
     .select({
       completedAt: usageLogCostRollupState.backfillCompletedAt,
       readsEnabled: usageLogCostRollupState.readsEnabled,
@@ -189,22 +190,27 @@ export async function verifyUsageRollup(limit: number): Promise<UsageRollupVerif
 /**
  * Compares today's rollup with today's ledger rows for `count` payers with usage today, picked at
  * random so successive passes cover different ones; a payer's day is at most one day of its rows.
- * Each comparison is bounded by {@link DRIFT_STATEMENT_TIMEOUT_MS}. Logs a mismatch at error
+ * Each statement, the pick included, is bounded by {@link DRIFT_STATEMENT_TIMEOUT_MS}. Logs a mismatch at error
  * level and returns how many there were. Does nothing until the backfill is complete, since the
  * rollup is not expected to match before then.
  */
 export async function checkUsageRollupDrift(count: number): Promise<number> {
-  const { backfillComplete } = await readRollupState()
-  if (!backfillComplete) return 0
   const today = new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS)
   const tomorrow = new Date(today.getTime() + DAY_MS)
-  const payers = await db.execute<{ entityType: BillingEntityType; entityId: string }>(sql`
-    SELECT billing_entity_type AS "entityType", billing_entity_id AS "entityId"
-    FROM usage_log_daily_cost
-    WHERE day = ${today.toISOString()}::timestamp
-    GROUP BY 1, 2
-    ORDER BY random()
-    LIMIT ${count}`)
+  const payers = await db.transaction(
+    async (tx): Promise<Array<{ entityType: BillingEntityType; entityId: string }>> => {
+      await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${DRIFT_STATEMENT_TIMEOUT_MS}ms'`))
+      if (!(await readRollupState(tx)).backfillComplete) return []
+      return tx.execute<{ entityType: BillingEntityType; entityId: string }>(sql`
+        SELECT billing_entity_type AS "entityType", billing_entity_id AS "entityId"
+        FROM usage_log_daily_cost
+        WHERE day = ${today.toISOString()}::timestamp
+        GROUP BY 1, 2
+        ORDER BY random()
+        LIMIT ${count}`)
+    },
+    { accessMode: 'read only' }
+  )
   let mismatches = 0
   for (const payer of payers) {
     const comparison = await compareWindow(
