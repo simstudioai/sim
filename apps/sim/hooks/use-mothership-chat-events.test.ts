@@ -1,7 +1,7 @@
 import type { DesktopNotificationPayload } from '@sim/desktop-bridge'
 import { sleep } from '@sim/utils/helpers'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { suspendBrowserScope, suspendTerminalScope } = vi.hoisted(() => ({
   suspendBrowserScope: vi.fn(async () => true),
@@ -20,15 +20,20 @@ import {
 } from '@/hooks/use-mothership-chat-events'
 import { useMothershipQueueStore } from '@/stores/mothership-queue/store'
 
-describe('handleMothershipChatStatusEvent', () => {
-  const queryClient = {
+function createStatusEventClient() {
+  return {
     getQueryData: vi.fn(),
     invalidateQueries: vi.fn().mockResolvedValue(undefined),
     removeQueries: vi.fn(),
   } satisfies Pick<QueryClient, 'getQueryData' | 'invalidateQueries' | 'removeQueries'>
+}
+
+describe('handleMothershipChatStatusEvent', () => {
+  /** A fresh client per test: list refreshes coalesce per client, as they do per tab. */
+  let queryClient: ReturnType<typeof createStatusEventClient>
 
   beforeEach(() => {
-    queryClient.getQueryData.mockReturnValue(undefined)
+    queryClient = createStatusEventClient()
   })
 
   it('keeps completed task detail when an unkeyed completion races an active stream', () => {
@@ -163,6 +168,50 @@ describe('handleMothershipChatStatusEvent', () => {
       queryKey: mothershipChatKeys.workspaceLists('ws-1'),
     })
     expect(queryClient.removeQueries).not.toHaveBeenCalled()
+  })
+})
+
+describe('chat list refreshes during one turn', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('reads the list once for a burst and once after it, cancelling no read in flight', async () => {
+    vi.useFakeTimers()
+    const queryClient = new QueryClient()
+    const reads: AbortSignal[] = []
+    const unsubscribe = new QueryObserver(queryClient, {
+      queryKey: mothershipChatKeys.list('ws-1'),
+      queryFn: async ({ signal }) => {
+        reads.push(signal)
+        await sleep(200)
+        return []
+      },
+      staleTime: Number.POSITIVE_INFINITY,
+    }).subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(200)
+    reads.length = 0
+
+    handleMothershipChatStatusEvent(
+      queryClient,
+      'ws-1',
+      JSON.stringify({ chatId: 'chat-1', type: 'completed' })
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    handleMothershipChatStatusEvent(
+      queryClient,
+      'ws-1',
+      JSON.stringify({ chatId: 'chat-1', type: 'renamed' })
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    resyncMothershipChatCaches(queryClient, 'ws-1')
+
+    expect(reads).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(reads).toHaveLength(2)
+    expect(reads.filter((signal) => signal.aborted)).toHaveLength(0)
+    unsubscribe()
   })
 })
 

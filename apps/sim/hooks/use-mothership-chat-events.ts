@@ -13,6 +13,7 @@ import {
   type MothershipChatMetadata,
   type MothershipChatOwner,
   mothershipChatKeys,
+  refreshMothershipChatLists,
 } from '@/hooks/queries/mothership-chats'
 import { desktopActivityKeys } from '@/hooks/queries/utils/desktop-activity-keys'
 import { useMothershipQueueStore } from '@/stores/mothership-queue/store'
@@ -120,7 +121,7 @@ export function handleMothershipChatStatusEvent(
   }
 
   /** Delete and restore move chats between active and archived owner lists. */
-  queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerLists(owner) })
+  refreshMothershipChatLists(queryClient, owner)
   if (!payload.chatId) return
   if (payload.type === 'deleted') {
     // A task may be deleted from another window, browser, or device. Stop its
@@ -187,7 +188,7 @@ export function resyncMothershipChatCaches(
   queryClient: Pick<QueryClient, 'invalidateQueries'>,
   owner: MothershipChatOwner
 ): void {
-  queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerLists(owner) })
+  refreshMothershipChatLists(queryClient, owner)
 }
 
 /** The chat route a page shows, so a notification never repeats what is on screen. */
