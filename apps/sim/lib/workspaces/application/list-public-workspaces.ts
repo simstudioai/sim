@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import type { ListSortOrder } from '@/lib/api/list-query'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import {
@@ -14,7 +15,8 @@ import {
   oauthClientDeniedBy,
 } from '@/lib/permission-groups/oauth-client-access'
 import {
-  getUserPermissionConfigForOrganization,
+  getEntitledOrganizationPermissionConfig,
+  isOrganizationPermissionRegimeActive,
   mergeEnvAllowlist,
   resolveUserPermissionConfigsForWorkspaces,
 } from '@/lib/permission-groups/resolve.server'
@@ -109,9 +111,14 @@ async function resolveOwningOrganizationConfigs(
   ]
   const configs = await Promise.all(
     organizationIds.map(async (organizationId) =>
+      /** An ungoverned organization allows every app, so it needs no membership or config read. */
+      (await isOrganizationPermissionRegimeActive(organizationId)) &&
       (await readOrganizationRole(userId, organizationId))
         ? ([
-            [organizationId, await getUserPermissionConfigForOrganization(organizationId, userId)],
+            [
+              organizationId,
+              await getEntitledOrganizationPermissionConfig(organizationId, userId, db),
+            ],
           ] as const)
         : []
     )

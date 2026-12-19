@@ -997,7 +997,7 @@ sim organizations access-requests preview <requestId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--outcome <value>` | No | Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy` for now; the default becomes `grant` in a later release. Accepted values: `grant`, `policy`. |
+| `--outcome <value>` | No | Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy`. Accepted values: `grant`, `policy`. |
 | `--grant-id <value>` | No | For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester. |
 
 </CommandTable>
@@ -1034,7 +1034,7 @@ sim organizations access-requests resolve <requestId> [options]
 | `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests. Available when action is apply. |
 | `--permission <value>` | No | Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply. Accepted values: `admin`, `write`, `read`. |
 | `--new-workspace-limit-credits <value>` | Conditional | Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply. |
-| `--outcome <value>` | No | Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly. Available when action is apply. Accepted values: `grant`, `policy`. |
+| `--outcome <value>` | No | Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply. Accepted values: `grant`, `policy`. |
 | `--grant-id <value>` | No | For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester. Available when action is apply. |
 | `--ends-at <value>` | No | For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end. Available when action is apply. |
 | `--reason <value>` | Conditional | Required explanation for declining this request. Available when action is decline. Required when action is decline. |

@@ -194,7 +194,7 @@ Members can request items marked **Can request** from a locked feature or **Sett
 - **Policy** updates the governing permission group, so it affects everyone governed by that group.
 - **Grant** gives only the requester the item through a [grant](#grants) and changes no group. It goes on the requester's personal grant for the workspace they asked from, which later approvals for them there reuse and which names no one else, or onto an existing grant that gives exactly that item, in exactly that workspace. A request made outside any workspace is granted everywhere: in every workspace whose group lets the item be requested, and outside workspaces. It can end on a date you choose. When the requester can already use the item there, through their group or another grant, the preview says so (`alreadyAvailable`) and approving only marks the request fulfilled. The grants list shows shared grants; pass a member to it to see their personal grants.
 
-In the API, pass `outcome` to the preview and resolve calls. It defaults to `policy` for now and will default to `grant` in a later release.
+In the API, pass `outcome` to the preview and resolve calls. It defaults to `policy`.
 
 An organization **Admin** can pause requests in **Settings → Requests → Review requests**. Requestable features remain discoverable, but new requests and approvals are disabled. The group's saved choices, request history, and cancellation remain available. Changing an item to **Unavailable** also prevents approval of an older pending request for that item or a dependent child. Administrators can still decline those requests.
 

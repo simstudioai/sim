@@ -31284,7 +31284,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['grant', 'policy'] as const,
         describe:
-          'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy` for now; the default becomes `grant` in a later release.',
+          'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `grantId`. Defaults to `policy`.',
       },
       grantId: {
         kind: 'string',
@@ -32111,7 +32111,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['grant', 'policy'] as const,
         describe:
-          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly. Available when action is apply.',
+          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
       },
       grantId: {
         kind: 'string',
@@ -32167,7 +32167,7 @@ export const V2_OPERATIONS = {
             kind: 'enum',
             values: ['grant', 'policy'] as const,
             describe:
-              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy` for now; the default becomes `grant` in a later release, so pass it explicitly.',
+              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
           },
           grantId: {
             kind: 'string',
