@@ -155,6 +155,13 @@ describe('normalizeDateCellValue', () => {
     expect(normalizeDateCellValue('13/06/2026')).toBeNull()
   })
 
+  it('validates the written day before applying a spaced numeric offset or zone name', () => {
+    expect(normalizeDateCellValue('02/29/2025 7:30 PM EST')).toBeNull()
+    expect(normalizeDateCellValue('04/31/2026 10:30 +0530')).toBeNull()
+    expect(normalizeDateCellValue('2025-02-29 00:30 +05:30')).toBeNull()
+    expect(normalizeDateCellValue('02/29/2024 7:30 PM EST')).toBe('2024-02-29T19:30:00-05:00')
+  })
+
   it('rejects impossible ISO calendar and time fields', () => {
     expect(normalizeDateCellValue('2026-02-30')).toBeNull()
     expect(normalizeDateCellValue('2025-02-29T12:00:00Z')).toBeNull()
