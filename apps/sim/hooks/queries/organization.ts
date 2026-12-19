@@ -38,6 +38,7 @@ import {
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
 import { client } from '@/lib/auth/client'
+import { accessGrantKeys } from '@/hooks/queries/utils/access-grant-keys'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
@@ -322,6 +323,8 @@ export function useRemoveMember() {
       queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
       queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.all })
       queryClient.invalidateQueries({ queryKey: invitationListsKey })
+      /** Leaving the organization takes a person off its grants. */
+      queryClient.invalidateQueries({ queryKey: accessGrantKeys.all })
     },
   })
 }

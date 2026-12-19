@@ -4,12 +4,14 @@ import {
   MAX_ACCESS_GRANT_ITEMS,
   MAX_ACCESS_GRANT_MEMBERS_PER_CALL,
   MAX_ACCESS_GRANT_WORKSPACES,
+  MAX_LISTED_ACCESS_GRANT_MEMBERS,
 } from '@/lib/access-grants/constants'
 import {
   MAX_ID_LENGTH,
   noInputSchema,
   nonEmptyIdSchema,
   organizationIdSchema,
+  queryListSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { PERMISSION_GROUP_FIELDS } from '@/lib/permission-groups/fields'
@@ -260,6 +262,9 @@ const settingValueSchema = z
 
 export const effectiveAccessSchema = z.object({
   userId: userIdSchema,
+  member: z
+    .object({ name: personNameSchema, email: personEmailSchema })
+    .describe('The member the access is read for.'),
   workspaceId: z
     .string()
     .nullable()
@@ -408,6 +413,37 @@ export const accessItemHoldersQuerySchema = z
     workspaceId: idSchema
       .optional()
       .describe('Read who has it in this workspace; omit for outside one.'),
+    memberLimit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_LISTED_ACCESS_GRANT_MEMBERS)
+      .optional()
+      .describe(
+        `Most people to list per grant, up to ${MAX_LISTED_ACCESS_GRANT_MEMBERS}, which is the default. \`memberCount\` always counts everyone.`
+      ),
+  })
+  .strict()
+
+const listAccessGrantMembersQuerySchema = z
+  .object({
+    search: z
+      .string()
+      .trim()
+      .max(200, 'search cannot exceed 200 characters')
+      .optional()
+      .describe('Narrow to people whose name or email contains this.'),
+    userIds: queryListSchema(idSchema, { canonical: true, max: 100 })
+      .optional()
+      .describe('Narrow to these people, to check who is already on the grant.'),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('People per page; 100 when omitted.'),
+    cursor: z.string().min(1).optional().describe('The `nextCursor` of the previous page.'),
   })
   .strict()
 
@@ -456,6 +492,21 @@ export const addAccessGrantMembersContract = defineRouteContract({
   params: grantParamsSchema,
   body: addAccessGrantMembersBodySchema,
   response: { mode: 'json', schema: grantWithImpactResponseSchema },
+})
+
+/** The people a grant names by hand, by email, a page at a time. */
+export const listAccessGrantMembersContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/access-grants/[grantId]/members',
+  params: grantParamsSchema,
+  query: listAccessGrantMembersQuerySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      members: z.array(accessGrantMemberSchema),
+      nextCursor: z.string().nullable().describe('Resumes the list; null on the last page.'),
+    }),
+  },
 })
 
 export const removeAccessGrantMemberContract = defineRouteContract({

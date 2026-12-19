@@ -57,6 +57,12 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
       cli: ['audit-logs list', 'audit-logs get'],
     },
     { id: 'access-control', label: 'Permission groups', uiSection: 'access-control' },
+    {
+      id: 'grants',
+      label: 'Access grants and who has what',
+      uiSection: 'grants',
+      cli: ['grants list', 'grants get', 'grants create', 'grants update', 'grants delete'],
+    },
     { id: 'requests', label: 'Access requests', uiSection: 'requests' },
     {
       id: 'sim-links',

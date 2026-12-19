@@ -16,8 +16,12 @@ import {
   type PermissionType,
   permissionSatisfies,
 } from '@sim/platform-authz/predicates'
+import { useOrganizationWorkspacesByIds } from '@/ee/access-control/hooks/permission-groups'
+import { EndDateField } from '@/ee/access-grants/components/end-date-field'
+import { hasEnded } from '@/ee/access-grants/lib/end-date'
 import { PolicyChanges } from '@/ee/access-requests/components/policy-changes'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/ee/access-requests/components/status'
+import type { AccessRequestApplyOutcome } from '@/ee/access-requests/lib/schemas'
 import { PERMISSION_OPTIONS } from '@/ee/scim/components/options'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
 
@@ -36,7 +40,9 @@ export function AccessRequestReview({
   requestId,
   onClose,
 }: AccessRequestReviewProps) {
-  const preview = useAccessRequestPreview(organizationId, requestId)
+  const [outcome, setOutcome] = useState<AccessRequestApplyOutcome>('grant')
+  const [grantEndsAt, setGrantEndsAt] = useState<string | null>(null)
+  const preview = useAccessRequestPreview(organizationId, requestId, outcome)
   const resolveRequest = useResolveAccessRequest()
   const [declining, setDeclining] = useState(false)
   const [decisionReason, setDecisionReason] = useState('')
@@ -55,8 +61,20 @@ export function AccessRequestReview({
     parsedLimit >
       ((workspaceBudget ? workspaceBudget.currentLimitCredits : data?.currentLimitCredits) ?? 0)
   const pending = preview.isSuccess && data?.request.status === 'pending'
+  const permission = data?.resolutionKind === 'permission' ? data : null
+  const grants = permission?.outcome === 'grant'
+  /**
+   * Nothing to give: a grant preview says so itself, a group preview by changing nothing. Approving
+   * then fulfills the request without writing a grant or changing the group.
+   */
   const alreadyAvailable =
-    data?.resolutionKind === 'permission' && data.canApply && data.changes.length === 0
+    permission?.canApply === true &&
+    (permission.outcome === 'grant' ? permission.alreadyAvailable : permission.changes.length === 0)
+  const grantPlaces = useOrganizationWorkspacesByIds(
+    organizationId,
+    permission?.grantPlaces?.workspaceIds ?? []
+  )
+  const grantEndsAtPast = grants && grantEndsAt !== null && hasEnded(grantEndsAt)
 
   const apply = () => {
     if (!data || !preview.isSuccess || preview.isFetching) return
@@ -75,6 +93,12 @@ export function AccessRequestReview({
                 : {}),
               ...(data.resolutionKind === 'workspace_membership'
                 ? { permission: grantedPermission }
+                : {}),
+              ...(data.resolutionKind === 'permission'
+                ? {
+                    outcome: data.outcome,
+                    ...(data.outcome === 'grant' && grantEndsAt ? { endsAt: grantEndsAt } : {}),
+                  }
                 : {}),
             },
       },
@@ -146,7 +170,53 @@ export function AccessRequestReview({
             {(data.request.status === 'pending' || data.request.status === 'fulfilled') &&
               data.resolutionKind === 'permission' && (
                 <>
-                  {data.changes.length > 0 && (
+                  {pending && !declining && data.group && (
+                    <ChipModalField
+                      type='dropdown'
+                      title='Approve as'
+                      value={outcome}
+                      onChange={(value) => setOutcome(value === 'policy' ? 'policy' : 'grant')}
+                      options={[
+                        { value: 'grant', label: 'Grant to this person' },
+                        { value: 'policy', label: `Allow for everyone under ${data.group.name}` },
+                      ]}
+                      align='start'
+                    />
+                  )}
+                  {data.request.status === 'fulfilled' && data.grant && (
+                    <ChipModalField type='custom' title='Granted through'>
+                      <p className='break-words text-[var(--text-body)] text-sm'>
+                        {data.grant.name}
+                      </p>
+                    </ChipModalField>
+                  )}
+                  {pending && grants && !alreadyAvailable && data.grantPlaces && (
+                    <>
+                      <ChipModalField type='custom' title='Applies in'>
+                        <p className='break-words text-[var(--text-body)] text-sm'>
+                          {data.grantPlaces.everywhere
+                            ? 'Every workspace whose permission group lets people request this, and outside workspaces.'
+                            : grantPlaces.isError
+                              ? 'Could not load the workspace.'
+                              : !grantPlaces.data
+                                ? 'Loading workspaces...'
+                                : grantPlaces.data.length === 0
+                                  ? 'Workspace no longer available'
+                                  : grantPlaces.data.map((workspace) => workspace.name).join(', ')}
+                        </p>
+                      </ChipModalField>
+                      {!declining && (
+                        <ChipModalField
+                          type='custom'
+                          title='Access ends'
+                          error={grantEndsAtPast ? 'Pick today or a later date.' : undefined}
+                        >
+                          <EndDateField value={grantEndsAt} onChange={setGrantEndsAt} />
+                        </ChipModalField>
+                      )}
+                    </>
+                  )}
+                  {!grants && data.changes.length > 0 && (
                     <ChipModalField type='custom' title='Permission group'>
                       <p className='break-words text-[var(--text-body)] text-sm'>
                         {data.group?.name ?? 'No longer available'}
@@ -160,7 +230,7 @@ export function AccessRequestReview({
                       </p>
                     </ChipModalField>
                   )}
-                  {data.changes.length > 0 && (
+                  {!grants && data.changes.length > 0 && (
                     <PolicyChanges
                       changes={data.changes}
                       impact={data.impact}
@@ -353,14 +423,16 @@ export function AccessRequestReview({
                           ? 'Add to workspace'
                           : alreadyAvailable
                             ? 'Mark fulfilled'
-                            : 'Apply group change',
+                            : grants
+                              ? 'Grant access'
+                              : 'Apply group change',
                 onClick: apply,
                 disabled:
                   resolveRequest.isPending ||
                   preview.isFetching ||
                   (declining
                     ? !decisionReason.trim()
-                    : !data?.canApply || (raisesCreditLimit && !validLimit)),
+                    : !data?.canApply || grantEndsAtPast || (raisesCreditLimit && !validLimit)),
               }
             : undefined
         }

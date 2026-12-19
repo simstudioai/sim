@@ -3,7 +3,7 @@ import type {
   AccessGrantPersonInput,
   AccessGrantWithImpact,
 } from '@/lib/access-grants/application/use-cases'
-import type { AccessItemHolders, EffectiveAccess } from '@/lib/access-grants/effective-access'
+import type { AccessItemHolders, MemberEffectiveAccess } from '@/lib/access-grants/effective-access'
 import type { AccessGrantSummary } from '@/lib/access-grants/repository'
 
 function iso(date: Date | null): string | null {
@@ -55,7 +55,7 @@ export function presentAccessGrantWithImpact({ grant, impact }: AccessGrantWithI
   }
 }
 
-export function presentEffectiveAccess(access: EffectiveAccess) {
+export function presentEffectiveAccess(access: MemberEffectiveAccess) {
   return {
     ...access,
     settings: access.settings.map((setting) => ({

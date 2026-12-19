@@ -30,6 +30,7 @@ import {
   updatePermissionGroupContract,
 } from '@/lib/api/contracts/permission-groups'
 import type { ContractJsonResponse } from '@/lib/api/contracts/types'
+import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import {
   PERMISSION_GROUP_MEMBERS_STALE_TIME,
@@ -133,6 +134,30 @@ export function useOrganizationWorkspace(organizationId: string, workspaceId: st
       return data.workspaces.find((entry) => entry.id === workspaceId) ?? null
     },
     enabled: Boolean(organizationId) && Boolean(workspaceId),
+    staleTime: PERMISSION_GROUPS_STALE_TIME,
+  })
+}
+
+/**
+ * The organization's workspaces with these ids, archived ones included, in the order given; an id
+ * the organization no longer holds is left out. At most 100 ids, as a grant or place names.
+ */
+export function useOrganizationWorkspacesByIds(
+  organizationId: string,
+  workspaceIds: readonly string[]
+) {
+  return useQuery<PermissionGroupWorkspaceRef[]>({
+    queryKey: permissionGroupKeys.orgWorkspacesByIds(organizationId, workspaceIds),
+    queryFn: async ({ signal }) => {
+      const data = await requestJson(listOrganizationWorkspacesContract, {
+        params: { id: organizationId },
+        query: { ids: [...workspaceIds] },
+        signal,
+      })
+      const byId = new Map(data.workspaces.map((workspace) => [workspace.id, workspace]))
+      return workspaceIds.flatMap((id) => byId.get(id) ?? [])
+    },
+    enabled: Boolean(organizationId) && workspaceIds.length > 0,
     staleTime: PERMISSION_GROUPS_STALE_TIME,
   })
 }
@@ -244,6 +269,7 @@ export function useCreatePermissionGroup() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -272,6 +298,7 @@ export function useUpdatePermissionGroup() {
       // so a single invalidation covers them — including the workspace-keyed userConfig
       // entries a mutation that only knows organizationId cannot target directly.
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -296,6 +323,7 @@ export function useDeletePermissionGroup() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -321,6 +349,7 @@ export function useRemovePermissionGroupMember() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -350,6 +379,7 @@ export function useBulkAddPermissionGroupMembers() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),

@@ -5,6 +5,7 @@ import {
   type Principal,
   resolvePrincipalSubject,
 } from '@sim/auth/principal'
+import { db } from '@sim/db'
 import {
   type PermissionType,
   permissionSatisfies,
@@ -33,7 +34,10 @@ import {
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import {
+  getEntitledOrganizationPermissionConfig,
+  isOrganizationPermissionRegimeActive,
+} from '@/lib/permission-groups/resolve.server'
 import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 /**
@@ -333,18 +337,19 @@ export async function requireUserCredentialCapabilities(
 
 /**
  * The account-level config of the organization that owns the workspace, for a caller who is its
- * member; `undefined` for anyone else, who keeps only the workspace group's check.
+ * member; `undefined` for anyone else, who keeps only the workspace group's check, and when
+ * permission groups don't govern the organization, whose ungoverned config allows every app.
+ * The regime is checked first, so an ungoverned organization costs one read per request.
  */
 async function loadOwningOrganizationConfig(
   principal: OAuthAccessTokenPrincipal,
   organizationId: string,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null | undefined> {
+  if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) return undefined
   if (!(await readOrganizationRole(principal.userId, organizationId, { executor })))
     return undefined
-  return executor
-    ? getUserPermissionConfigForOrganization(organizationId, principal.userId, executor)
-    : getUserPermissionConfigForOrganization(organizationId, principal.userId)
+  return getEntitledOrganizationPermissionConfig(organizationId, principal.userId, executor ?? db)
 }
 
 /**

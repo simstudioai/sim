@@ -54,8 +54,8 @@ export async function authorizeOrganizationSettingsSection({
     section !== 'workspaces' &&
     section !== 'billing' &&
     section !== 'requests'
-  /** Access Control follows the permission regime rather than the plan gate. */
-  const readsRegime = needsEnterprisePlan && section === 'access-control'
+  /** Access Control and its grants follow the permission regime rather than the plan gate. */
+  const readsRegime = needsEnterprisePlan && (section === 'access-control' || section === 'grants')
   const [hasEnterprisePlan, governanceActive] = await Promise.all([
     needsEnterprisePlan && !readsRegime
       ? isOrganizationOnEnterprisePlan(organizationId)

@@ -30,21 +30,12 @@ export function pageAccessConfig<
 }
 
 /**
- * The note a group editor shows beside an organization-scoped row.
- *
- * One sentence, in one place, so the editor and any other surface that has to
- * explain the row say the same thing.
- */
-export const ORGANIZATION_SCOPED_FEATURE_NOTE = "Set in the organization's default group."
-
-/**
  * Whether a group editor can decide this key at all.
  *
  * An `organization`-scoped key is read from the organization's default group, so
- * on any other group the checkbox writes a value nothing will ever read. The
- * editor renders those rows inert and every bulk action skips them, both from
- * this one predicate — a second copy is how the row and the "Select All" it sits
- * under would come to disagree.
+ * on any other group a value set there would never be read. The editor leaves
+ * those rows out of every other group, and so out of every bulk action, from
+ * this one predicate.
  */
 export function isFeatureInertForGroup(
   feature: PermissionGroupPlatformFeature,
