@@ -1170,7 +1170,7 @@ final class Snapshot {
         let candidates = onScreen.isEmpty && menuItem ? matches : onScreen
         let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
         if candidates.isEmpty, menuItem {
-            let items = menuItems(labelled: label)
+            let items = try menuItems(labelled: label)
             if items.count == 1 { return register(items[0]) }
             if items.count > 1 { throw ComputerError("element_unavailable", "\(items.count) menu items are \(described); observe the app and use an elementId.") }
             if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
@@ -1186,12 +1186,13 @@ final class Snapshot {
     /// The app's menu items with this label, searched through every menu, open or closed. A closed menu's
     /// items report the enabled state of the last time it was shown (often disabled for an app in the
     /// background), so it is not a filter here: the app checks the item again when it is pressed.
-    func menuItems(labelled label: String) -> [AXUIElement] {
+    func menuItems(labelled label: String) throws -> [AXUIElement] {
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.25)
         guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return [] }
         var queue = [unsafeBitCast(raw, to: AXUIElement.self)], next = 0, found: [AXUIElement] = []
         while next < queue.count && next < 3000 {
+            if next % 100 == 0 { try checkCancellation() }
             let element = queue[next]; next += 1
             AXUIElementSetMessagingTimeout(element, 0.25)
             let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute])
@@ -1735,6 +1736,8 @@ final class Driver {
             // after a label step has found its element in what is now on screen.
             var screenChanged = false
             var labelFound = false
+            // The latest observation a label step took: steps let through after a screen change act on it.
+            var current = snapshot
             for (index, step) in steps.enumerated() {
                 // Stop can arrive during the previous step's render wait; no later step may start after it.
                 do { try checkCancellation() } catch {
@@ -1742,20 +1745,31 @@ final class Driver {
                     if completed == 0 { throw error }
                     return stopped("Stopped before step \(index + 1).")
                 }
-                if screenChanged && step.label == nil && !(labelFound && step.action == "press_key" && step.elementId == nil) {
+                let followsLabel = labelFound && step.elementId == nil && step.windowId == nil && (step.action == "press_key" || (step.action == "type_text" && step.x == nil))
+                if screenChanged && step.label == nil && !followsLabel {
                     return stopped("A step before step \(index + 1) opened or closed a window, sheet, menu or popover, so steps that use this snapshot's references no longer apply.")
                 }
                 let before = uiStructure(pid: pid)
                 do {
                     var params = step
-                    var target = snapshot
+                    var target = screenChanged ? current : snapshot
                     if let label = step.label {
                         // The batch's own snapshot stays current, so a first step that finds nothing leaves it usable.
                         defer { snapshots[bundle] = snapshot }
+                        // An earlier step may have quit the app; observing would launch it again.
+                        guard !app.isTerminated else { throw ComputerError("app_unavailable", "The app quit during the batch.") }
                         // A fresh observation, as get_app_state takes it, so the element's id and window are current.
-                        _ = try await execute(Request(id: request.id, method: "get_app_state", params: Parameters(bundleId: bundle)))
-                        target = try required(snapshots[bundle], "observation")
-                        params.elementId = try target.element(labelled: label, role: step.role)
+                        // UI an earlier step opened can take a moment longer to appear than the settle wait.
+                        var attempt = 0
+                        while true {
+                            _ = try await execute(Request(id: request.id, method: "get_app_state", params: Parameters(bundleId: bundle)))
+                            target = try required(snapshots[bundle], "observation")
+                            do { params.elementId = try target.element(labelled: label, role: step.role); break }
+                            catch let error as ComputerError where error.code == "element_unavailable" && index > 0 && attempt < 2 {
+                                attempt += 1; try await Task.sleep(for: .milliseconds(250))
+                            }
+                        }
+                        current = target
                         // A menu item found past the observation took a new id; later observations must not reuse it.
                         nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, target.nextOrdinal)
                         params.label = nil; params.role = nil
@@ -1810,7 +1824,9 @@ final class Driver {
                     // The element refused its advertised press before the app saw it. A pointer click stands in
                     // only where it would land on this element, inside a window the snapshot observed.
                     guard let frame = elementRect(element), frame.width > 0, frame.height > 0, snapshot.windowId(holding: element) != nil,
-                          let hit = elementAtPoint(CGPoint(x: frame.midX, y: frame.midY)), isSelfOrDescendant(hit, of: element) else { throw error }
+                          let hit = elementAtPoint(CGPoint(x: frame.midX, y: frame.midY)), isSelfOrDescendant(hit, of: element) else {
+                        throw ComputerError("unsupported_action", "The element refused a press, and a pointer click could not be confirmed to land on it. Use another of its actions, clickCount 2, or a coordinate click.")
+                    }
                 }
             }
             if !pressed {
