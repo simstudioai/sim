@@ -52,6 +52,7 @@ import {
   collectLargeValueReferenceKeys,
   replaceLargeValueReferenceKeysWithClient,
 } from '@/lib/execution/payloads/large-value-metadata'
+import type { PiiMaskMemo } from '@/lib/guardrails/mask-client'
 import { getJsonByteSize } from '@/lib/logs/execution/json-byte-size'
 import { redactLargeValueRefs } from '@/lib/logs/execution/pii-large-values'
 import { type RedactablePayload, redactPIIFromExecution } from '@/lib/logs/execution/pii-redaction'
@@ -755,6 +756,7 @@ export class ExecutionLogger {
     workspaceId: string | null,
     payload: RedactablePayload,
     storeContext: { workflowId?: string | null; executionId: string; userId?: string | null },
+    maskMemo: PiiMaskMemo | undefined,
     onRedactionStart?: () => Promise<void>
   ): Promise<RedactablePayload> {
     if (!workspaceId) return payload
@@ -809,6 +811,7 @@ export class ExecutionLogger {
       entityTypes: config.entityTypes,
       language: config.language,
       customPatterns: config.customPatterns,
+      maskMemo,
     })
   }
 
@@ -903,6 +906,8 @@ export class ExecutionLogger {
     workspaceId: string | null
     userId?: string | null
     traceSpans: TraceSpan[]
+    /** Shared with the same run's completion call (see {@link PiiMaskMemo}). */
+    piiMaskMemo?: PiiMaskMemo
   }): Promise<TraceSpan[]> {
     const filtered = filterForDisplay(params.traceSpans)
     const redacted = redactApiKeys(filtered)
@@ -913,7 +918,8 @@ export class ExecutionLogger {
         workflowId: params.workflowId,
         executionId: params.executionId,
         userId: params.userId ?? undefined,
-      }
+      },
+      params.piiMaskMemo
     )
     return pii.traceSpans as TraceSpan[]
   }
@@ -976,6 +982,8 @@ export class ExecutionLogger {
     status?: 'completed' | 'failed' | 'cancelled' | 'pending'
     actorUserId?: string | null
     billingAttribution?: BillingAttributionSnapshot
+    /** Shared with the same run's trace-span call (see {@link PiiMaskMemo}). */
+    piiMaskMemo?: PiiMaskMemo
   }): Promise<CompletedWorkflowExecutionLog> {
     const {
       executionId,
@@ -1105,6 +1113,7 @@ export class ExecutionLogger {
         executionId,
         userId: actorUserId,
       },
+      params.piiMaskMemo,
       async () => {
         // Execution is done but the log payload is still being masked — surface
         // that as 'redacting' so the Logs UI doesn't show a stale 'running'.
