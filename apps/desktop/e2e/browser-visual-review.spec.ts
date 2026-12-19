@@ -229,6 +229,18 @@ function visualBrowser(app: ElectronApplication, shell: Page, site: string): Vis
       )
     },
     async capture(name, { crop, page = true } = {}) {
+      // The strip scrolls the selected tab into view with an animation; capture it settled.
+      await expect
+        .poll(() =>
+          shell.evaluate(() => {
+            const list = document.querySelector('[role="tablist"]')?.getBoundingClientRect()
+            const tab = document.querySelector('[role="tab"][aria-selected="true"]')
+            const box = tab?.getBoundingClientRect()
+            return !list || !box || (box.left >= list.left && box.right <= list.right)
+          })
+        )
+        .toBe(true)
+      await shell.waitForTimeout(250)
       await shell.evaluate(
         async ({ scope, page }) => {
           await document.fonts.ready
@@ -299,6 +311,20 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
   await browser.openTab(`${site}/git`)
   await browser.openTab(`${site}/archive`)
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
+  // A tab playing sound is never unloaded, so it has to be audible before the idle sweep.
+  const audible = await expect
+    .poll(async () => (await browser.tabs()).tabs.some((tab) => tab.audible), { timeout: 10_000 })
+    .toBe(true)
+    .then(
+      () => true,
+      () => false
+    )
+  if (!audible) {
+    test.info().annotations.push({
+      type: 'visual-review',
+      description: 'No tab became audible on this runner; the strip shows no speaker.',
+    })
+  }
 
   // Leaving the chat and coming back sweeps for tabs idle past the limit; the clock says 31
   // minutes passed, so every tab but the one in front gives its page back.
@@ -345,19 +371,6 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
     await browser.act({ action: 'navigate', url: `${site}/files/dataset.zip` })
     await expect(shell.getByRole('button', { name: /^Downloads/ })).toBeVisible()
   })
-  const audible = await expect
-    .poll(async () => (await browser.tabs()).tabs.some((tab) => tab.audible), { timeout: 10_000 })
-    .toBe(true)
-    .then(
-      () => true,
-      () => false
-    )
-  if (!audible) {
-    test.info().annotations.push({
-      type: 'visual-review',
-      description: 'No tab became audible on this runner; the strip shows no speaker.',
-    })
-  }
 }
 
 /**

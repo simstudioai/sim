@@ -170,7 +170,11 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
             <DropdownMenuItem
               key={download.id}
               disabled={!completed}
-              className='h-auto min-h-[42px] py-2'
+              // Only a finished file opens, but one still arriving is not unavailable: keep it legible.
+              className={cn(
+                'h-auto min-h-[42px] py-2',
+                download.state === 'progressing' && 'data-[disabled]:opacity-100'
+              )}
               onSelect={() => {
                 if (completed) void showBrowserDownloadInFolder(download.id, scopeId)
               }}
