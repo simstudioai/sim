@@ -1,8 +1,0 @@
-/**
- * `source(none)` is kept in its own file, which `bun fmt` leaves as written
- * (`ignorePatterns` in `bunfig.toml`), so `globals.css` stays formatted.
- *
- * It disables automatic source detection; `globals.css` then lists every
- * scanned path explicitly via `@source`.
- */
-@import 'tailwindcss' source(none);

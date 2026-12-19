@@ -57,9 +57,6 @@ ignorePatterns = [
   "apps/docs/scripts/fixtures/content-baseline.json",
   "packages/deployment-config/src/integrations.json",
   "packages/workflow-sdk/test/fixtures/catalog.json",
-  # `source(none)` and `@utility` files are left as written.
-  "apps/sim/app/_styles/tailwind.css",
-  "packages/auth-ui/src/utilities.css",
   # Only code, JSON and CSS are formatted.
   "**/*.md", "**/*.mdx", "**/*.yml", "**/*.yaml", "**/*.html", "**/*.toml",
   # Route folders named like files hold code that is formatted.

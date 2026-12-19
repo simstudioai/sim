@@ -1,4 +1,4 @@
-@import "./tailwind.css";
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
 
 @plugin "@tailwindcss/typography";
