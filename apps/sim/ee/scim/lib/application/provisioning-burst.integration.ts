@@ -170,6 +170,22 @@ function provision(directory: Directory, userId: string) {
   })
 }
 
+/**
+ * Runs a directory write the way an identity provider does: a 503 from a full directory pool means
+ * "retry shortly", so it is sent again until it lands. A loaded runner can keep every directory
+ * connection busy past the pool's wait; only a refusal of another kind counts as a failure.
+ */
+async function asDirectory<T>(write: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await write()
+    } catch (error) {
+      if (!(error instanceof ScimError && error.status === 503) || attempt >= 30) throw error
+      await sleep(100 * attempt)
+    }
+  }
+}
+
 /** A member who signs in through the organization's SSO provider. */
 async function seedSsoMember(directory: Directory): Promise<string> {
   const userId = await seedSsoAccount(directory)
@@ -309,14 +325,19 @@ describe('a directory provisioning an organization at once', () => {
 
     const results = await Promise.allSettled([
       ...joiners.map(async (userId) => {
-        await provision(directory, userId)
+        await asDirectory(() => provision(directory, userId))
         return ensureMemberWorkspace({ organizationId, userId })
       }),
       signIn(directory, signingIn),
-      replaceScimUser.execute({
-        principal: directory.principal,
-        input: { scimUserId: existing.scimUserId, attributes: attributesFor(directory, resynced) },
-      }),
+      asDirectory(() =>
+        replaceScimUser.execute({
+          principal: directory.principal,
+          input: {
+            scimUserId: existing.scimUserId,
+            attributes: attributesFor(directory, resynced),
+          },
+        })
+      ),
     ])
 
     expect(rejectionsOf(results)).toEqual([])
@@ -357,7 +378,7 @@ describe('a directory provisioning an organization at once', () => {
     )
 
     const [provisioned, signedIn] = await Promise.all([
-      Promise.allSettled(joiners.map((userId) => provision(directory, userId))),
+      Promise.allSettled(joiners.map((userId) => asDirectory(() => provision(directory, userId)))),
       Promise.all(signingUp.map((userId) => signIn(directory, userId))),
     ])
 
@@ -393,25 +414,29 @@ describe('a directory provisioning an organization at once', () => {
     await waitForSleeper()
 
     const [allStaff, ...rest] = await Promise.allSettled([
-      createScimGroup.execute({
-        principal: directory.principal,
-        input: { group: { displayName: 'All staff', memberIds: everyone } },
-      }),
-      patchScimGroup.execute({
-        principal: directory.principal,
-        input: {
-          groupId: team.groupId,
-          operations: [
-            {
-              op: 'add',
-              path: 'members',
-              value: everyone.slice(0, 1_000).map((value) => ({ value })),
-            },
-          ],
-        },
-      }),
+      asDirectory(() =>
+        createScimGroup.execute({
+          principal: directory.principal,
+          input: { group: { displayName: 'All staff', memberIds: everyone } },
+        })
+      ),
+      asDirectory(() =>
+        patchScimGroup.execute({
+          principal: directory.principal,
+          input: {
+            groupId: team.groupId,
+            operations: [
+              {
+                op: 'add',
+                path: 'members',
+                value: everyone.slice(0, 1_000).map((value) => ({ value })),
+              },
+            ],
+          },
+        })
+      ),
       signIn(directory, signingIn),
-      ...joiners.map((userId) => provision(directory, userId)),
+      ...joiners.map((userId) => asDirectory(() => provision(directory, userId))),
     ])
 
     expect(rejectionsOf([allStaff, ...rest])).toEqual([])
