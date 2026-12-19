@@ -1,6 +1,6 @@
 #!/bin/sh
-# Checks only what this push changes against its merge base with origin/staging (the PR base):
-# lint + format check of the whole tree, type-check for the affected workspaces, then
+# Before a push: lint + format check of the whole tree (under a second), type-check for the
+# workspaces the push changes against its merge base with origin/staging (the PR base), then
 # `bun run generate` so no committed generated artifact is left stale.
 # CI runs type-check and the audit gate on every PR and the whole-tree lint on every push, so it
 # stays the backstop.

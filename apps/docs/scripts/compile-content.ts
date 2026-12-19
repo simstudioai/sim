@@ -459,9 +459,11 @@ async function generate() {
     const reportPath =
       process.env.DOCS_COMPATIBILITY_REPORT_PATH ??
       path.join(DOCS_ROOT, 'test-results/compatibility.json')
+    // `bun fmt` returns stdin unchanged for an ignored path such as test-results/, so format
+    // under a neutral path.
     const formattedReport = execFileSync(
       process.execPath,
-      ['fmt', '--stdin-filepath', reportPath],
+      ['fmt', `--stdin-filepath=${path.join(DOCS_ROOT, 'scripts', '.report-format-buffer.json')}`],
       {
         cwd: DOCS_ROOT,
         encoding: 'utf8',
@@ -469,8 +471,6 @@ async function generate() {
         maxBuffer: MAX_CONTENT_BYTES,
       }
     )
-    if (!formattedReport.trim())
-      throw new Error('Compatibility report formatter returned empty output')
     await mkdir(path.dirname(reportPath), { recursive: true })
     await writeFile(reportPath, formattedReport)
     if (lostRoutes.length || lostAnchors.length || changedCodeFences.length)
