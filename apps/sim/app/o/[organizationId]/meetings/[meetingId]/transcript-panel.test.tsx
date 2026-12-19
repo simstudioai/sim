@@ -44,7 +44,6 @@ const MEETING: Meeting = {
   calendarEvent: null,
   attendees: [],
   transcriptUnavailable: null,
-  outOfUsage: false,
   transcriptFullAtMs: null,
   recorder: null,
 }

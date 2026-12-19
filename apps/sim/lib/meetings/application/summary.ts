@@ -1,5 +1,5 @@
 import { meeting as meetings } from '@sim/db/schema'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -10,24 +10,34 @@ import { type MeetingInput, requireEnabled } from '@/lib/meetings/application/in
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { getMeeting } from '@/lib/meetings/repository'
-import { summarizeAgain } from '@/lib/meetings/summary/request'
+import { summarizeAgainForOwner } from '@/lib/meetings/summary/request'
 import { startSummary } from '@/lib/meetings/summary/start'
 
-type RetryContext = OrganizationUseCaseContext<MeetingInput>
+type RetryContext = OrganizationUseCaseContext<MeetingInput & { replaceEdits: boolean }>
 
-/** Tries a failed summary again, for the person who recorded the meeting. */
+/**
+ * Writes a meeting's summary again, for the person who recorded it: one that failed, or one that is
+ * ready. Not while the meeting is being recorded or summarized, and never one that was imported.
+ */
 export const retryMeetingSummary = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.retrySummary,
   authorizeResource: requireEnabled,
-  async execute({ input: { meetingId }, context }: RetryContext) {
+  async execute({ input: { meetingId, replaceEdits }, context }: RetryContext) {
     const reader = await loadMeetingReader(context)
-    const retried = await summarizeAgain(
-      and(eq(meetings.id, meetingId), eq(meetings.status, 'failed'), ownedMeetings(context))
+    const retried = await summarizeAgainForOwner(
+      meetingId,
+      and(
+        eq(meetings.id, meetingId),
+        inArray(meetings.status, ['ready', 'failed']),
+        isNull(meetings.importSource),
+        ownedMeetings(context)
+      ),
+      replaceEdits
     )
     const meeting = await getMeeting(reader, meetingId)
     if (!retried) {
       if (!meeting.isOwner) throw new MeetingNotFoundError()
-      throw new OrchestrationError('conflict', "This meeting's summary has not failed")
+      throw new OrchestrationError('conflict', "This meeting can't be summarized again")
     }
     startSummary(meetingId)
     return meeting

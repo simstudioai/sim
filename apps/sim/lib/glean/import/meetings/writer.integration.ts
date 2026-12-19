@@ -837,7 +837,10 @@ describe('an imported meeting among recorded ones', () => {
       expect(settled).toMatchObject({ reason: { code: 'not_found' } })
     }
     await expect(
-      retryMeetingSummary.execute({ ...base, input: { organizationId, meetingId } })
+      retryMeetingSummary.execute({
+        ...base,
+        input: { organizationId, meetingId, replaceEdits: true },
+      })
     ).rejects.toMatchObject({ code: 'conflict' })
     await endAbandonedRecordings()
     await failAbandonedSummaries()

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import {
+  ChipConfirmModal,
   ChipLink,
   ChipSwitch,
   cn,
@@ -11,7 +12,16 @@ import {
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { Calendar, FileText, MessageSquareText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
+import {
+  Calendar,
+  FileText,
+  MessageSquareText,
+  Mic,
+  Pencil,
+  RefreshCw,
+  Send,
+  Trash,
+} from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -47,6 +57,7 @@ import {
   useMeeting,
   useMeetingTranscript,
   useRenameMeeting,
+  useRetryMeetingSummary,
 } from '@/hooks/queries/meetings'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 
@@ -87,7 +98,9 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
   const [sharing, setSharing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [linkingEvent, setLinkingEvent] = useState(false)
+  const [replacingEdits, setReplacingEdits] = useState(false)
   const rename = useRenameMeeting(organizationId, meeting.id)
+  const regenerate = useRetryMeetingSummary(organizationId, meeting.id)
   const { editingId, editValue, isSaving, setEditValue, startRename, submitRename, cancelRename } =
     useInlineRename({
       onSave: (_id, title) =>
@@ -129,6 +142,16 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
   const status =
     !stopped && (localPhase === 'saving' || localPhase === 'stopped') ? 'saving' : meeting.status
   const description = describeMeeting(meeting)
+  const canRegenerate =
+    meeting.status === 'ready' &&
+    meeting.summary !== null &&
+    meeting.transcriptUnavailable === null &&
+    !isBeingRecorded
+  const regenerateSummary = (replaceEdits: boolean) =>
+    regenerate.mutate(replaceEdits, {
+      onSuccess: () => setReplacingEdits(false),
+      onError: (error) => toast.error(error.message),
+    })
 
   return (
     <Resource>
@@ -165,6 +188,18 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                         },
                       ]
                     : []),
+                  ...(canRegenerate
+                    ? [
+                        {
+                          label: 'Regenerate summary',
+                          icon: RefreshCw,
+                          onClick: () =>
+                            meeting.summary?.edited
+                              ? setReplacingEdits(true)
+                              : regenerateSummary(false),
+                        },
+                      ]
+                    : []),
                   ...(stopped
                     ? [{ label: 'Delete', icon: Trash, onClick: () => setDeleting(true) }]
                     : []),
@@ -185,7 +220,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
             ? [
                 {
                   id: 'open-recording',
-                  text: 'Open recording',
+                  text: 'Open meeting',
                   icon: Mic,
                   onSelect: () => void recorder.openWindow(),
                 },
@@ -277,6 +312,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                   meeting={meeting}
                   isBeingRecorded={isBeingRecorded}
                   onLineSelect={showLine}
+                  onTranscriptOpen={() => void setPanel({ panel: 'transcript', line: null })}
                 />
               )}
             </div>
@@ -317,6 +353,18 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
           onClose={() => setLinkingEvent(false)}
         />
       )}
+      <ChipConfirmModal
+        open={replacingEdits}
+        onOpenChange={(open) => !open && !regenerate.isPending && setReplacingEdits(false)}
+        title='Replace your edited summary?'
+        text='Regenerating replaces the edits you made to this summary.'
+        confirm={{
+          label: 'Regenerate',
+          pendingLabel: 'Regenerating...',
+          pending: regenerate.isPending,
+          onClick: () => regenerateSummary(true),
+        }}
+      />
       {deleting && (
         <DeleteMeetingModal
           organizationId={organizationId}

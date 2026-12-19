@@ -116,7 +116,6 @@ function summaryFailureOf({
 }
 
 export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
-  const summaryFailure = summaryFailureOf(row)
   return {
     meeting: {
       id: row.id,
@@ -127,9 +126,11 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       timeZone: row.timeZone,
       owner: { id: row.ownerUserId, name: row.ownerName },
       isOwner: row.isOwner,
-      summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
-      summaryFailure,
-      outOfUsage: summaryFailure === 'out_of_usage',
+      summary:
+        row.gist !== null && row.body !== null
+          ? { gist: row.gist, body: row.body, edited: row.editedByOwnerAt !== null }
+          : null,
+      summaryFailure: summaryFailureOf(row),
       importSource: row.importSource,
       notes: row.notes,
       calendarEvent: row.calendarEvent,

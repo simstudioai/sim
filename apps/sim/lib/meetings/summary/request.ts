@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { meeting, outboxEvent } from '@sim/db/schema'
+import { meeting, meetingSummary, outboxEvent } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
@@ -84,6 +84,26 @@ async function summarizeAgainTx(
 /** {@link summarizeAgainTx} on its own. */
 export function summarizeAgain(where: SQL | undefined, options?: RequestOptions): Promise<boolean> {
   return db.transaction((tx) => summarizeAgainTx(tx, where, options))
+}
+
+/**
+ * Summarizes the matching meeting again at its owner's asking. With `replaceEdits` the new summary
+ * writes over the one they edited, which otherwise stays as they left it.
+ */
+export function summarizeAgainForOwner(
+  meetingId: string,
+  where: SQL | undefined,
+  replaceEdits: boolean
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    if (!(await summarizeAgainTx(tx, where))) return false
+    if (replaceEdits)
+      await tx
+        .update(meetingSummary)
+        .set({ editedByOwnerAt: null })
+        .where(eq(meetingSummary.meetingId, meetingId))
+    return true
+  })
 }
 
 /**

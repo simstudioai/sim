@@ -4,6 +4,7 @@ import { useState } from 'react'
 import {
   type DesktopMeetingActionResult,
   type DesktopMeetingRecording,
+  isLivePhase,
   MEETING_REFUSALS,
 } from '@sim/desktop-bridge'
 import { ChipConfirmModal, toast } from '@sim/emcn'
@@ -43,7 +44,7 @@ export function useRecordMeeting(organizationId: string) {
   const [elsewhere, setElsewhere] = useState(false)
   const [onThisDevice, setOnThisDevice] = useState(false)
   const recorder = getMeetingRecorder()
-  const active = recording?.phase === 'recording' || recording?.phase === 'paused'
+  const active = recording ? isLivePhase(recording.phase) : false
 
   const start = async (takeover = false) => {
     if (!recorder) return tellNoRecorder()
@@ -63,7 +64,7 @@ export function useRecordMeeting(organizationId: string) {
     recorder && active
       ? {
           id: 'record',
-          text: 'Open recording',
+          text: 'Open meeting',
           icon: Mic,
           onSelect: () => void recorder.openWindow(),
         }
@@ -88,7 +89,7 @@ export function useRecordMeeting(organizationId: string) {
         onThisDevice ? 'Starting a new recording ends that one.' : 'Recording here ends that one.'
       }
       confirm={{
-        label: onThisDevice ? 'End it and record' : 'Record here',
+        label: 'Record here',
         variant: 'primary',
         onClick: () => void start(true),
       }}

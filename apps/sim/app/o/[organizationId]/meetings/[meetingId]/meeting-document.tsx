@@ -71,7 +71,7 @@ export function MeetingDocument({
         onLeave={(doc, toMarkdown) => {
           if (part === 'notes') return keepEdit({ notes: toMarkdown(doc) })
           const { gist, rest } = splitSummaryDoc(doc)
-          keepEdit({ summary: { gist, body: toMarkdown(rest) } })
+          keepEdit({ summary: { gist, body: toMarkdown(rest), edited: true } })
         }}
         readOnlyView={savedView}
       />

@@ -30,24 +30,41 @@ function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
     <Chip
       variant='border'
       disabled={isPending}
-      onClick={() => retry(undefined, { onError: (error) => toast.error(error.message) })}
+      onClick={() => retry(false, { onError: (error) => toast.error(error.message) })}
     >
       {isPending ? 'Retrying...' : 'Retry'}
     </Chip>
   )
 }
 
+interface MissingSummaryProps extends SummaryOfMeetingProps {
+  onTranscriptOpen: () => void
+}
+
 /**
  * Why a finished meeting has no summary: nobody spoke, or they said too little to summarize. The
  * microphone is blamed only in a meeting long enough to have had something to summarize.
  */
-function NoSummary({ organizationId, meeting }: SummaryOfMeetingProps) {
+function NoSummary({ organizationId, meeting, onTranscriptOpen }: MissingSummaryProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
   const tooShort =
     meeting.endedAt !== null &&
     Date.parse(meeting.endedAt) - Date.parse(meeting.startedAt) < MEETING_MIN_SPEECH_MS
   if (transcript.isLoading) return <LoadingStatus>Loading transcript…</LoadingStatus>
-  if (hasSpeech(transcript) || tooShort) return <EmptyState title='Too short to summarize' />
+  const spoken = hasSpeech(transcript)
+  if (spoken || tooShort)
+    return (
+      <EmptyState
+        title='Too short to summarize'
+        action={
+          spoken && (
+            <Chip variant='border' onClick={onTranscriptOpen}>
+              Open transcript
+            </Chip>
+          )
+        }
+      />
+    )
   return transcript.isSuccess && !transcript.hasNextPage ? (
     <EmptyState
       title='Nothing was transcribed'
@@ -59,7 +76,7 @@ function NoSummary({ organizationId, meeting }: SummaryOfMeetingProps) {
 }
 
 /** What to show in place of a summary that isn't there yet. */
-function MissingSummary(props: SummaryOfMeetingProps) {
+function MissingSummary(props: MissingSummaryProps) {
   const { meeting } = props
   switch (meeting.status) {
     case 'recording':
@@ -113,7 +130,7 @@ function SummaryNotice({ children, action }: SummaryNoticeProps) {
   )
 }
 
-interface MeetingSummaryProps extends SummaryOfMeetingProps {
+interface MeetingSummaryProps extends MissingSummaryProps {
   /** This Mac is recording the meeting again, which its status may not say yet. */
   isBeingRecorded: boolean
   onLineSelect: (line: number) => void
