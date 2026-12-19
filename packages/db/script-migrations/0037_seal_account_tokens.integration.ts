@@ -92,6 +92,7 @@ describe('sealing stored account tokens in PostgreSQL', () => {
       pending: 6,
       updated: 6,
       foreignKey: 0,
+      done: true,
     })
 
     const after = await storedRows()
@@ -146,8 +147,24 @@ describe('sealing stored account tokens in PostgreSQL', () => {
       pending: 1,
       updated: 0,
       foreignKey: 0,
+      done: true,
     })
     expect(await storedRows()).toEqual(before)
+  })
+
+  it('stops after the batch that passes its deadline, and a rerun finishes', async () => {
+    for (const name of ['a', 'b', 'c']) await insertAccount(name, `${name}-refresh`)
+
+    const first = await sealAccountTokens(sql, {
+      expectedKeyId: KEY_ID,
+      batchSize: 2,
+      pauseMs: 0,
+      deadline: Date.now() - 1,
+    })
+    expect(first).toMatchObject({ scanned: 2, updated: 2, done: false })
+
+    const second = await sealAccountTokens(sql, { expectedKeyId: KEY_ID, pauseMs: 0 })
+    expect(second).toMatchObject({ scanned: 3, updated: 1, done: true })
   })
 
   it('refuses to start under a key the fleet does not use, before touching any row', async () => {

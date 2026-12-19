@@ -27,6 +27,8 @@ interface AccountTokenSealingOptions {
   batchSize?: number
   /** Pause after each batch that rewrote rows, which keeps the backfill off the write path's latency. */
   pauseMs?: number
+  /** Stop, returning `done: false`, once a batch ends past this time (epoch ms). */
+  deadline?: number
 }
 
 interface AccountTokenSealingResult {
@@ -36,6 +38,8 @@ interface AccountTokenSealingResult {
   updated: number
   /** Rows left untouched because a token is sealed under another key. */
   foreignKey: number
+  /** Whether the pass reached the end of the table (false: it stopped at its deadline; rerun it). */
+  done: boolean
 }
 
 interface StoredTokens {
@@ -57,7 +61,13 @@ const REFRESH_TOKEN_CONTEXT = sealedTextContext(account.refreshToken)
  */
 export async function sealAccountTokens(
   sql: Sql,
-  { expectedKeyId, dryRun = false, batchSize = 200, pauseMs = 100 }: AccountTokenSealingOptions
+  {
+    expectedKeyId,
+    dryRun = false,
+    batchSize = 200,
+    pauseMs = 100,
+    deadline,
+  }: AccountTokenSealingOptions
 ): Promise<AccountTokenSealingResult> {
   const keyId = sealingKeyId(readEncryptionKey())
   if ((!dryRun || expectedKeyId !== undefined) && expectedKeyId !== keyId) {
@@ -77,6 +87,7 @@ export async function sealAccountTokens(
     pending: 0,
     updated: 0,
     foreignKey: 0,
+    done: false,
   }
   let afterId = ''
 
@@ -86,7 +97,10 @@ export async function sealAccountTokens(
       WHERE id > ${afterId} AND (access_token IS NOT NULL OR refresh_token IS NOT NULL)
       ORDER BY id LIMIT ${batchSize}
     `
-    if (rows.length === 0) break
+    if (rows.length === 0) {
+      result.done = true
+      break
+    }
     afterId = rows[rows.length - 1].id
     result.scanned += rows.length
 
@@ -131,6 +145,7 @@ export async function sealAccountTokens(
 
     logger.info('Account token batch processed', { dryRun, afterId, ...result })
     if (pauseMs > 0 && changes.length > 0 && !dryRun) await sleep(pauseMs)
+    if (deadline !== undefined && Date.now() >= deadline) break
   }
 
   return result

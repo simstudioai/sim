@@ -111,13 +111,14 @@ export async function runSealingTarget(
     result = { target, keyId, done: true, pending, counts }
   } else if (target === 'account_tokens') {
     try {
-      const { pending, ...counts } = await sealAccountTokens(sql, {
+      const { pending, done, ...counts } = await sealAccountTokens(sql, {
         expectedKeyId: keyId,
         dryRun,
         batchSize: options.batchSize,
         pauseMs: options.pauseMs,
+        deadline: options.deadline,
       })
-      result = { target, keyId, done: true, pending, counts }
+      result = { target, keyId, done, pending, counts, ...(done ? {} : { stoppedBy: 'deadline' }) }
     } catch (error) {
       if (!options.stopOnTimeout || !isPostgresBatchTimeout(error)) throw error
       result = {
