@@ -72,7 +72,7 @@
     "gray-matter": "4.0.3",
     "postcss": "^8.5.30",
     "tailwindcss": "^4.3.4",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@types/mdast": "4.0.4",
