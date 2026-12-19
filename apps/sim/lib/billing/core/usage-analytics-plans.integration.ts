@@ -71,18 +71,21 @@ async function seedLedger() {
 
 /**
  * An index-only scan skips the heap only on pages VACUUM marked all-visible, and VACUUM marks none
- * while any other session in this database holds a snapshot taken before the seed committed.
- * Autovacuum's ANALYZE of another table holds one while it runs, so wait those out; a snapshot
- * taken later already sees the seed. One that outlives the wait is a leak, and fails by name.
+ * while a session in this database holds a snapshot whose xmin is at or before the seed.
+ * Autovacuum's ANALYZE of another table holds one while it runs. A new snapshot's xmin is the
+ * oldest transaction running in any database, so wait until no snapshot here and no transaction
+ * anywhere is that old; after that none can be. One that outlives the wait is a leak, named.
  */
 async function awaitSnapshotsAfter(xid: string) {
   const deadline = Date.now() + 10_000
   for (;;) {
     const holders = await db.execute<Record<string, unknown>>(sql`
-      SELECT pid, backend_type, state, backend_xmin, xact_start, left(query, 200) AS query
+      SELECT pid, datname, backend_type, state, backend_xmin, backend_xid, xact_start,
+        left(query, 200) AS query
       FROM pg_stat_activity
-      WHERE datname = current_database() AND pid <> pg_backend_pid()
-        AND age(coalesce(backend_xmin, backend_xid)) >= age(xid(${xid}::xid8))`)
+      WHERE pid <> pg_backend_pid() AND (
+        (datname = current_database() AND age(backend_xmin) >= age(xid(${xid}::xid8)))
+        OR age(backend_xid) >= age(xid(${xid}::xid8)))`)
     if (holders.length === 0) return
     if (Date.now() > deadline) {
       throw new Error(`Snapshots older than the seed outlived 10 s: ${JSON.stringify(holders)}`)
