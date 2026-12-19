@@ -185,25 +185,32 @@ export function AddMembersModal({
                     {filteredMembers.map((member) => {
                       const name = member.user.name || 'Unknown'
                       return (
-                        <button
+                        <div
                           key={member.userId}
-                          type='button'
-                          onClick={() => handleToggleMember(member)}
-                          className='flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover-hover:bg-[var(--surface-active)]'
+                          className='flex items-center gap-2.5 rounded-lg p-2 transition-colors hover-hover:bg-[var(--surface-active)]'
                         >
-                          <Checkbox checked={selected.has(member.userId)} />
-                          <Avatar size='xs' name={name} src={member.user.image} aria-hidden />
-                          <div className='min-w-0 flex-1'>
-                            <OverflowText
-                              label={name}
-                              className='block text-[var(--text-body)] text-sm'
-                            />
-                            <OverflowText
-                              label={member.user.email}
-                              className='block text-[var(--text-muted)] text-caption'
-                            />
-                          </div>
-                        </button>
+                          <Checkbox
+                            id={`add-member-${member.userId}`}
+                            checked={selected.has(member.userId)}
+                            onCheckedChange={() => handleToggleMember(member)}
+                          />
+                          <label
+                            htmlFor={`add-member-${member.userId}`}
+                            className='flex min-w-0 flex-1 cursor-pointer items-center gap-2.5'
+                          >
+                            <Avatar size='xs' name={name} src={member.user.image} aria-hidden />
+                            <div className='min-w-0 flex-1'>
+                              <OverflowText
+                                label={name}
+                                className='block text-[var(--text-body)] text-sm'
+                              />
+                              <OverflowText
+                                label={member.user.email}
+                                className='block text-[var(--text-muted)] text-caption'
+                              />
+                            </div>
+                          </label>
+                        </div>
                       )
                     })}
                   </div>
