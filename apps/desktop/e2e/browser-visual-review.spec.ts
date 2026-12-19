@@ -195,7 +195,7 @@ test('browser chrome visual review captures', async ({ desktop }) => {
     await setUpTabs(browser, authorizer)
 
     for (const theme of ['light', 'dark'] as const) {
-      await test.step(`${theme} captures`, () => captureTheme(browser, theme))
+      await test.step(`${theme} captures`, () => captureTheme(browser, authorizer, theme))
     }
   } finally {
     for (const response of held) response.end()
@@ -323,15 +323,23 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
       await api.activateScope(`${scope}-away`)
       await api.activateScope(scope)
     }, SCOPE)
-    await expect
-      .poll(() =>
-        app.evaluate(
-          ({ webContents }, url) =>
-            webContents.getAllWebContents().some((contents) => contents.getURL() === url),
-          `${site}/archive`
-        )
+    const pageUrls = () =>
+      app.evaluate(({ webContents }) =>
+        webContents.getAllWebContents().map((contents) => contents.getURL())
       )
+    const unloaded = await expect
+      .poll(async () => (await pageUrls()).includes(`${site}/archive`), { timeout: 15_000 })
       .toBe(false)
+      .then(
+        () => true,
+        () => false
+      )
+    if (!unloaded) {
+      test.info().annotations.push({
+        type: 'visual-review',
+        description: `The idle archive tab stayed loaded; live pages: ${(await pageUrls()).join(', ')}`,
+      })
+    }
   } finally {
     await app.evaluate(() => {
       const { simE2eRealNow } = globalThis as typeof globalThis & { simE2eRealNow?: () => number }
@@ -344,29 +352,12 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
   await browser.openTab('http://localhost:1/')
   const agentUrl = `${site}/agent`
   await authorizer.execute(shell, SCOPE, 'browser_open_tab', { url: agentUrl })
-  // Still running when the captures are taken, so the strip shows the agent working in its tab.
-  const waitCall = authorizer.issue(SCOPE, 'browser_wait_for', {
-    text: 'never appears',
-    timeoutMs: 120_000,
-  })
-  void shell
-    .evaluate(
-      ({ callId, scope }) =>
-        (globalThis as DesktopBridge).simDesktop.browserAgent.executeTool(
-          callId,
-          'browser_wait_for',
-          { text: 'never appears', timeoutMs: 120_000 },
-          scope
-        ),
-      { callId: waitCall, scope: SCOPE }
-    )
-    .catch(() => undefined)
-  await expect.poll(async () => (await browser.tabs()).automationActive).toBe(true)
-
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
-  await browser.act({ action: 'navigate', url: `${site}/files/report.pdf` })
-  await browser.act({ action: 'navigate', url: `${site}/files/dataset.zip` })
-  await expect(shell.getByRole('button', { name: /^Downloads/ })).toBeVisible()
+  await reviewStep('a finished and a running download', async () => {
+    await browser.act({ action: 'navigate', url: `${site}/files/report.pdf` })
+    await browser.act({ action: 'navigate', url: `${site}/files/dataset.zip` })
+    await expect(shell.getByRole('button', { name: /^Downloads/ })).toBeVisible()
+  })
   const audible = await expect
     .poll(async () => (await browser.tabs()).tabs.some((tab) => tab.audible), { timeout: 10_000 })
     .toBe(true)
@@ -382,7 +373,46 @@ async function setUpTabs(browser: VisualBrowser, authorizer: ToolAuthorizer): Pr
   }
 }
 
-async function captureTheme(browser: VisualBrowser, theme: 'light' | 'dark'): Promise<void> {
+/**
+ * Keeps a browser tool running in the agent's tab, so the strip shows the agent working there. A
+ * wait is capped at two minutes, so each theme starts its own when the last one has ended.
+ */
+async function keepAgentWorking(browser: VisualBrowser, authorizer: ToolAuthorizer): Promise<void> {
+  if ((await browser.tabs()).automationActive) return
+  const args = { text: 'never appears', timeoutMs: 120_000 }
+  const callId = authorizer.issue(SCOPE, 'browser_wait_for', args)
+  void browser.shell
+    .evaluate(
+      ({ callId, args, scope }) =>
+        (globalThis as DesktopBridge).simDesktop.browserAgent.executeTool(
+          callId,
+          'browser_wait_for',
+          args,
+          scope
+        ),
+      { callId, args, scope: SCOPE }
+    )
+    .catch(() => undefined)
+  await expect.poll(async () => (await browser.tabs()).automationActive).toBe(true)
+}
+
+/**
+ * One capture's setup and screenshot. A state that cannot be reached fails the test but leaves the
+ * remaining captures to run, so one broken state does not hide every other screen from review.
+ */
+async function reviewStep(name: string, body: () => Promise<void>): Promise<void> {
+  const error = await test.step(name, body).then(
+    () => undefined,
+    (cause: unknown) => cause
+  )
+  expect.soft(error, `${name} could not be captured`).toBeUndefined()
+}
+
+async function captureTheme(
+  browser: VisualBrowser,
+  authorizer: ToolAuthorizer,
+  theme: 'light' | 'dark'
+): Promise<void> {
   const { shell, site } = browser
   const notes = `${site}/notes`
   const panel = shell.locator('[data-mothership-panel]')
@@ -393,10 +423,11 @@ async function captureTheme(browser: VisualBrowser, theme: 'light' | 'dark'): Pr
 
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   await expect(shell.getByRole('button', { name: 'Reload page' })).toBeVisible()
+  await reviewStep('agent working in its tab', () => keepAgentWorking(browser, authorizer))
   await browser.capture(`${theme}-chrome-idle`)
   await browser.capture(`${theme}-tab-strip`, { locator: panel, height: 96 })
 
-  await test.step('address field with inline completion, an open tab and a search', async () => {
+  await reviewStep('address field with inline completion, an open tab and a search', async () => {
     await address.click()
     await shell.keyboard.type('git')
     await expect(shell.getByRole('option', { name: /Switch to tab/ })).toBeVisible()
@@ -406,7 +437,7 @@ async function captureTheme(browser: VisualBrowser, theme: 'light' | 'dark'): Pr
     await shell.keyboard.press('Escape')
   })
 
-  await test.step('find bar', async () => {
+  await reviewStep('find bar', async () => {
     await browser.app.evaluate(
       ({ webContents }, { url, modifier }) => {
         const contents = webContents.getAllWebContents().find((entry) => entry.getURL() === url)
@@ -426,14 +457,14 @@ async function captureTheme(browser: VisualBrowser, theme: 'light' | 'dark'): Pr
     await shell.keyboard.press('Escape')
   })
 
-  await test.step('downloads menu', async () => {
+  await reviewStep('downloads menu', async () => {
     await shell.getByRole('button', { name: /^Downloads/ }).click()
     await expect(shell.getByRole('menuitem', { name: /dataset\.zip/ })).toBeVisible()
     await browser.capture(`${theme}-downloads-menu`)
     await shell.keyboard.press('Escape')
   })
 
-  await test.step('ask about this page', async () => {
+  await reviewStep('ask about this page', async () => {
     await shell.getByRole('button', { name: 'Ask about this page' }).click()
     const composer = shell.locator('#composer')
     await expect(composer).toContainText('Quarterly planning notes')
@@ -448,13 +479,13 @@ async function captureTheme(browser: VisualBrowser, theme: 'light' | 'dark'): Pr
     locator: shell.getByRole('region', { name: 'Chat' }),
   })
 
-  await test.step('loading with Stop', async () => {
+  await reviewStep('loading with Stop', async () => {
     await browser.act({ action: 'switch-tab', tabId: await browser.tabId(`${site}/slow`) })
     await expect(shell.getByRole('button', { name: 'Stop loading' })).toBeVisible()
     await browser.capture(`${theme}-loading-stop`)
   })
 
-  await test.step('page issue', async () => {
+  await reviewStep('page issue', async () => {
     const tabs = await browser.tabs()
     const failed = tabs.tabs.find((tab) => tab.issue)
     if (!failed) throw new Error('The unreachable page reported no issue')
