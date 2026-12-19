@@ -42,6 +42,16 @@ export async function claimServiceUsage(limit = 10) {
   })
 }
 
+/** Whether a receipt has been delivered for billing: what waits on its charge reaching the ledger. */
+export async function isServiceUsageDelivered(id: string): Promise<boolean> {
+  const [row] = await db
+    .select({ deliveredAt: copilotServiceUsage.deliveredAt })
+    .from(copilotServiceUsage)
+    .where(eq(copilotServiceUsage.id, id))
+    .limit(1)
+  return Boolean(row?.deliveredAt)
+}
+
 /** A closed row is final, so a tool that outlived its watchdog cannot rewrite its close. */
 export async function finishServiceUsage(id: string, error?: string): Promise<void> {
   await db

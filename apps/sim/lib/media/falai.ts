@@ -17,7 +17,11 @@ import {
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
-import { type FalAICostMetadata, getFalAICostMetadata } from '@/lib/tools/falai-pricing'
+import {
+  type FalAICostMetadata,
+  getFalAICostMetadata,
+  getFalAIListPricedCost,
+} from '@/lib/tools/falai-pricing'
 
 const logger = createLogger('FalMediaClient')
 
@@ -353,15 +357,21 @@ export type FalCostRecorder = (
 /**
  * Bills a request fal has completed. fal charges for it whatever happens next, so the lookup
  * ignores the caller's Stop (it has its own bound) and runs before anything that can still fail
- * the generation on our side: reading the media URL and the download a Stop can end.
+ * the generation on our side: reading the media URL and the download a Stop can end. A request
+ * with a known lowest list price is billed below it until fal records the charge.
  */
 export async function recordFalCost(
   hostedKey: { apiKey: string; envVarName: string },
   endpointId: string,
   requestId: string,
-  onCost: FalCostRecorder
+  onCost: FalCostRecorder,
+  lowestListPriceDollars?: number
 ): Promise<FalAICostMetadata> {
-  const cost = await getFalAICostMetadata({ apiKey: hostedKey.apiKey, endpointId, requestId })
+  const lookup = { apiKey: hostedKey.apiKey, endpointId, requestId }
+  const cost =
+    lowestListPriceDollars === undefined
+      ? await getFalAICostMetadata(lookup)
+      : await getFalAIListPricedCost(lookup, lowestListPriceDollars)
   await onCost(cost, { envVarName: hostedKey.envVarName })
   return cost
 }
