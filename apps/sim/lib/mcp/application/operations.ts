@@ -173,6 +173,21 @@ export const mcpServerOperations = {
     contentDelivery: 'none',
     ...HUMAN_PRINCIPAL_POLICY,
   }),
+  /**
+   * Renames a published tool or rewrites its description and parameter
+   * descriptions. `admin`, as deploying and undeploying it are: the name and
+   * descriptions are what outside agents read to decide when to run the
+   * workflow, so rewriting them is part of publishing it.
+   */
+  updateWorkflowDeploymentTool: defineWorkspaceOperation({
+    id: 'mcp_servers.workflow_deployments.update_tool',
+    oauthScope: 'api:write',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    capability: 'deploy.mcp',
+    contentDelivery: 'none',
+    ...HUMAN_PRINCIPAL_POLICY,
+  }),
   undeployWorkflowTool: defineWorkspaceOperation({
     id: 'mcp_servers.workflow_deployments.undeploy_tool',
     oauthScope: 'api:write',

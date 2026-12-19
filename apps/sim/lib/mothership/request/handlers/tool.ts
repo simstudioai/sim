@@ -787,7 +787,7 @@ async function handleCallPhase(
   const readPath = typeof args?.path === 'string' ? args.path : undefined
   if (toolName === 'read' && readPath?.startsWith('internal/')) return
 
-  const { clientExecutable, simExecutable, internal, inbandOwned } = ui
+  const { clientExecutable, simExecutable, internal } = ui
   const catalogEntry = getToolEntry(toolName)
   const isInternal = internal || catalogEntry?.internal === true
   // The frame's executor is authoritative over the static catalog: a backend-executed
@@ -795,12 +795,7 @@ async function handleCallPhase(
   // sim-routed — the worker runs some legacy-named tools in-process, and a stale-catalog
   // dispatch raced them with a second, handlerless execution ("No handler for tool").
   const staticSimExecuted = isSimExecuted(toolName) && data.executor !== 'go'
-  // The worker executes inband-owned calls itself via /api/copilot/tools/execute
-  // (background lanes, and the main lane while background agents run); the
-  // event exists only to draw the row. Dispatching it here would run the
-  // tool a second time, racing the in-band execution on mutations.
-  const willDispatch =
-    !isInternal && !inbandOwned && (staticSimExecuted || simExecutable || clientExecutable)
+  const willDispatch = !isInternal && (staticSimExecuted || simExecutable || clientExecutable)
   logger.info('Tool call routing decision', {
     toolCallId,
     toolName,
@@ -812,7 +807,6 @@ async function handleCallPhase(
     simExecutable,
     staticSimExecuted,
     internal: isInternal,
-    inbandOwned,
     hasPendingPromise: context.pendingToolPromises.has(toolCallId),
     existingStatus: existing?.status,
     willDispatch,

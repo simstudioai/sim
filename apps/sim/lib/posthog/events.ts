@@ -492,13 +492,13 @@ export interface PostHogEventMap {
     tool_id: string
     workspace_id: string
     tool_name: string
-    source?: 'settings' | 'tool_input'
+    source?: 'api' | 'settings' | 'tool_input'
   }
 
   custom_tool_deleted: {
     tool_id: string
     workspace_id: string
-    source?: 'settings' | 'tool_input'
+    source?: 'api' | 'settings' | 'tool_input'
   }
 
   byok_key_added: {

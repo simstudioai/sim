@@ -219,7 +219,7 @@ describe('settings navigation boundaries', () => {
     expect(canMutateWorkspaceSettingsSection('custom-tools', writer)).toBe(true)
     expect(canMutateWorkspaceSettingsSection('mcp', writer)).toBe(true)
     expect(canMutateWorkspaceSettingsSection('recently-deleted', writer)).toBe(true)
-    expect(canMutateWorkspaceSettingsSection('workflow-mcp-servers', writer)).toBe(true)
+    expect(canMutateWorkspaceSettingsSection('workflow-mcp-servers', writer)).toBe(false)
     expect(canMutateWorkspaceSettingsSection('api-keys', writer)).toBe(false)
     expect(canMutateWorkspaceSettingsSection('inbox', writer)).toBe(false)
   })

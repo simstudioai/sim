@@ -577,6 +577,59 @@ describe('assertPermissionsAllowed', () => {
   })
 })
 
+describe('assertPermissionsAllowed (a tool run with no block of its own)', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+    mockGetAllowedIntegrationsFromEnv.mockReturnValue(null)
+    setEnterpriseOrgWorkspace()
+  })
+
+  const runTool = (toolOwnerBlockTypes: readonly string[]) =>
+    assertPermissionsAllowed({
+      userId: 'user-123',
+      workspaceId: 'workspace-1',
+      toolId: 'github_create_issue',
+      toolOwnerBlockTypes,
+    })
+
+  it('refuses a tool when the allowlist admits none of the blocks that expose it', async () => {
+    queueGroupResolution([{ config: { allowedIntegrations: ['slack'] } }])
+
+    await expect(runTool(['github', 'github_v2'])).rejects.toBeInstanceOf(
+      IntegrationNotAllowedError
+    )
+  })
+
+  it('admits a tool when any one block that exposes it is allowed', async () => {
+    queueGroupResolution([{ config: { allowedIntegrations: ['github_v2'] } }])
+
+    await expect(runTool(['github', 'github_v2'])).resolves.toBeUndefined()
+  })
+
+  it('does not let an exempt retired owner admit a tool a governed block also exposes', async () => {
+    queueGroupResolution([{ config: { allowedIntegrations: ['slack'] } }])
+    mockGetBlock.mockImplementation((type) =>
+      type === 'thinking' ? { hideFromToolbar: true } : undefined
+    )
+
+    await expect(runTool(['thinking', 'github'])).rejects.toBeInstanceOf(IntegrationNotAllowedError)
+  })
+
+  it('judges a call with no workspace by its organization default group', async () => {
+    queueTableRows(permissionGroup, [{ config: { allowedIntegrations: ['slack'] } }])
+
+    await expect(
+      assertPermissionsAllowed({
+        userId: 'user-123',
+        workspaceId: undefined,
+        organizationId: 'org-1',
+        toolId: 'function_execute',
+        toolOwnerBlockTypes: ['function'],
+      })
+    ).rejects.toBeInstanceOf(IntegrationNotAllowedError)
+  })
+})
+
 describe('transactional invitation permission checks', () => {
   beforeEach(() => {
     resetDbChainMock()

@@ -344,8 +344,28 @@ function assertBlockTypeAllowed(
   blockType: string,
   subject: PermissionSubject
 ): void {
-  if (config.allowedIntegrations === null) {
+  if (isBlockTypeAllowedBy(config, blockType)) {
     return
+  }
+
+  const allowlistType = resolveAccessControlBlockType(blockType.toLowerCase())
+  const envAllowlist = toAccessControlAllowlist(getAllowedIntegrationsFromEnv())
+  const blockedByEnv = envAllowlist !== null && !envAllowlist.has(allowlistType)
+  logger.warn(
+    blockedByEnv
+      ? 'Integration blocked by env allowlist'
+      : 'Integration blocked by permission group',
+    { ...subject, blockType }
+  )
+  throw new IntegrationNotAllowedError(
+    blockType,
+    blockedByEnv ? 'blocked by server ALLOWED_INTEGRATIONS policy' : undefined
+  )
+}
+
+function isBlockTypeAllowedBy(config: PermissionGroupConfig, blockType: string): boolean {
+  if (config.allowedIntegrations === null) {
+    return true
   }
 
   /**
@@ -363,21 +383,25 @@ function assertBlockTypeAllowed(
    * the policy side the same way.
    */
   const allowlistType = resolveAccessControlBlockType(blockType.toLowerCase())
+  return toAccessControlAllowlist(config.allowedIntegrations)?.has(allowlistType) === true
+}
 
-  if (!toAccessControlAllowlist(config.allowedIntegrations)?.has(allowlistType)) {
-    const envAllowlist = toAccessControlAllowlist(getAllowedIntegrationsFromEnv())
-    const blockedByEnv = envAllowlist !== null && !envAllowlist.has(allowlistType)
-    logger.warn(
-      blockedByEnv
-        ? 'Integration blocked by env allowlist'
-        : 'Integration blocked by permission group',
-      { ...subject, blockType }
-    )
-    throw new IntegrationNotAllowedError(
-      blockType,
-      blockedByEnv ? 'blocked by server ALLOWED_INTEGRATIONS policy' : undefined
-    )
+/**
+ * Refuses a tool run with no block of its own when the allowlist admits none of the blocks that
+ * expose it. Any one admitted owner is enough, since permitting it already grants the access;
+ * exempt owners grant nothing, since an exempt retired block would otherwise admit a tool a live
+ * integration shares with it. A tool only exempt blocks expose is governed by none.
+ */
+function assertToolOwnersAllowed(
+  config: PermissionGroupConfig,
+  ownerBlockTypes: readonly string[],
+  subject: PermissionSubject
+): void {
+  const governed = ownerBlockTypes.filter((type) => !isBlockTypeAccessControlExempt(type))
+  if (governed.length === 0 || governed.some((type) => isBlockTypeAllowedBy(config, type))) {
+    return
   }
+  assertBlockTypeAllowed(config, governed[0], subject)
 }
 
 /**
@@ -554,8 +578,18 @@ const TOOL_KIND_GATES = {
 interface PermissionAssertion {
   userId: string | undefined
   workspaceId: string | undefined
+  /**
+   * Governs a call with no workspace: the organization's default group decides, as it does for
+   * the organization's catalogs. Ignored when `workspaceId` is set.
+   */
+  organizationId?: string
   model?: string
   blockType?: string
+  /**
+   * The block types that expose `toolId`, for a caller with no block of its own (Chat, a direct
+   * API call). The integration allowlist must admit one of them, as it must admit `blockType`.
+   */
+  toolOwnerBlockTypes?: readonly string[]
   /**
    * Concrete tool ID being executed (e.g. `slack_canvas`). Checked against the
    * group's `deniedTools` denylist so an admin can allow an integration but deny
@@ -568,6 +602,19 @@ interface PermissionAssertion {
   ctx?: ExecutionContext
   /** Caller cancellation, observed while loading a config that is not shared through a run cache. */
   signal?: AbortSignal
+}
+
+/**
+ * The organization's permission config for a call with no workspace. The loader takes no signal,
+ * so a cancelled caller is honored once it returns; this load is never shared with another caller.
+ */
+async function loadOrganizationPermissionConfig(
+  organizationId: string,
+  signal: AbortSignal | undefined
+) {
+  const config = await getUserPermissionConfigForOrganization(organizationId)
+  signal?.throwIfAborted()
+  return config
 }
 
 /**
@@ -585,19 +632,32 @@ interface PermissionAssertion {
 /** permission-group-enforced: custom_tools.use — gates tool invocation during a run, not an operation */
 /** permission-group-enforced: skills.use — gates skill loading during a run, not an operation */
 export async function assertPermissionsAllowed(req: PermissionAssertion): Promise<void> {
-  const { workspaceId, model, blockType, toolId, toolKind, modelVendor, ctx, signal } = req
+  const {
+    workspaceId,
+    organizationId,
+    model,
+    blockType,
+    toolOwnerBlockTypes,
+    toolId,
+    toolKind,
+    modelVendor,
+    ctx,
+    signal,
+  } = req
   const userId = governedSubjectUserId(req.userId, ctx)
 
   const blockTypeExempt = blockType ? isBlockTypeAccessControlExempt(blockType) : false
 
-  if (blockTypeExempt && !model && !toolKind && !toolId && !modelVendor) {
+  if (blockTypeExempt && !model && !toolKind && !toolId && !modelVendor && !toolOwnerBlockTypes) {
     return
   }
 
   const config =
     userId && workspaceId
       ? await getPermissionConfig(userId, workspaceId, ctx, signal)
-      : mergeEnvAllowlist(null)
+      : !workspaceId && organizationId
+        ? await loadOrganizationPermissionConfig(organizationId, signal)
+        : mergeEnvAllowlist(null)
 
   const subject = { userId, workspaceId }
 
@@ -612,6 +672,10 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
 
   if (blockType && !blockTypeExempt && config) {
     assertBlockTypeAllowed(config, blockType, subject)
+  }
+
+  if (toolOwnerBlockTypes && config) {
+    assertToolOwnersAllowed(config, toolOwnerBlockTypes, subject)
   }
 
   if (toolId && !createToolAccessGate(config?.deniedTools)(toolId)) {
