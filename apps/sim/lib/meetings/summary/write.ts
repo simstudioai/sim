@@ -154,7 +154,7 @@ async function ask<T>(
   // Strict structured output (OpenAI, Azure OpenAI) refuses a `default` keyword; the parse below still applies the defaults.
   const { $schema: _draft, ...jsonSchema } = z.toJSONSchema(schema, {
     override: ({ jsonSchema: node }) => {
-      delete node.default
+      node.default = undefined
     },
   })
   const response = await executeProviderRequest(target.provider, {
