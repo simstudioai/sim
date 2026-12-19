@@ -19,7 +19,7 @@ import { buildSsoErrorCallbackPath, readSsoErrorCode } from '@/lib/auth/sso/erro
 /**
  * OIDC single sign-on against a running local app (`next start`) whose `sso_provider.oidc_config`
  * is sealed at rest. The script serves its own identity provider on loopback (discovery, JWKS,
- * authorize, token, userinfo) with a client secret generated for this run; its token endpoint
+ * authorize, token) with a client secret generated for this run; its token endpoint
  * accepts a code only when the app presents that secret, so a completed sign-in proves the app
  * unsealed the stored secret. Provider settings go through the app's HTTP API; SQL seeds the
  * organization and its admin's session, and inspects what was stored. The report names each check;
@@ -133,10 +133,8 @@ const idp = {
   /** The secret the token endpoint accepts; replaced to simulate an IdP that rejects the app's. */
   acceptedSecret: clientSecret,
   codes: new Map<string, IssuedCode>(),
-  accessTokens: new Set<string>(),
-  issuedTokens: [] as string[],
   tokenRequests: [] as { method: 'basic' | 'post' | 'none'; accepted: boolean }[],
-  userInfoRequests: 0,
+  lastScope: '',
 }
 
 const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true })
@@ -203,8 +201,6 @@ async function handleToken(request: IncomingMessage, response: ServerResponse) {
     .setIssuedAt(now)
     .setExpirationTime(now + 300)
     .sign(privateKey)
-  idp.accessTokens.add(accessToken)
-  idp.issuedTokens.push(accessToken, idToken)
   secrets.add(accessToken)
   secrets.add(idToken)
   sendJson(response, 200, {
@@ -233,6 +229,7 @@ function handleAuthorize(url: URL, response: ServerResponse) {
     sendJson(response, 400, { error: 'invalid_request' })
     return
   }
+  idp.lastScope = params.get('scope') ?? ''
   const code = generateRandomHex(32)
   idp.codes.set(code, { redirectUri, codeChallenge })
   const target = new URL(redirectUri)
@@ -252,7 +249,6 @@ const idpServer = createServer((request, response) => {
           issuer,
           authorization_endpoint: `${issuer}/authorize`,
           token_endpoint: `${issuer}/token`,
-          userinfo_endpoint: `${issuer}/userinfo`,
           jwks_uri: `${issuer}/jwks`,
           response_types_supported: ['code'],
           subject_types_supported: ['public'],
@@ -266,16 +262,6 @@ const idpServer = createServer((request, response) => {
         return handleAuthorize(url, response)
       case 'POST /token':
         return handleToken(request, response)
-      case 'GET /userinfo': {
-        const token = (request.headers.authorization ?? '').replace(/^Bearer /, '')
-        if (!idp.accessTokens.has(token)) return sendJson(response, 401, { error: 'invalid_token' })
-        idp.userInfoRequests++
-        return sendJson(response, 200, {
-          sub: person.sub,
-          email: person.email,
-          name: person.name,
-        })
-      }
       default:
         return sendJson(response, 404, { error: 'not_found' })
     }
@@ -575,31 +561,39 @@ async function run() {
     return 'same user id, one user row, one account row'
   })
 
-  await check('updating the provider keeps the secret sealed and unchanged', async () => {
+  await check('changing an identity field while accounts are linked is refused', async () => {
     const response = await registration({
       clientSecret: REDACTED,
-      skipUserInfoEndpoint: false,
-      userInfoEndpoint: `${issuer}/userinfo`,
+      skipUserInfoEndpoint: true,
+      tokenEndpoint: `${issuer}/token?moved=1`,
+    })
+    assert.equal(response.status, 409, `identity change: ${response.status} ${response.text}`)
+    assert(!response.text.includes(clientSecret), 'The refusal does not echo the secret')
+    assert.equal(await storedOidcConfig(), sealedBeforeUpdate, 'The stored value is untouched')
+    return '409 for a new token endpoint; sealed column unchanged'
+  })
+
+  await check('updating a non-identity setting keeps the secret sealed and working', async () => {
+    const response = await registration({
+      clientSecret: REDACTED,
+      skipUserInfoEndpoint: true,
+      scopes: ['openid', 'email'],
     })
     assert.equal(response.status, 200, `update: ${response.status} ${response.text}`)
     const stored = await storedOidcConfig()
     assertSealed(stored, 'oidc_config after update')
     assert.notEqual(stored, sealedBeforeUpdate, 'The update rewrote the sealed value')
-    return 'kept-secret update ([REDACTED]) switched claims to the userinfo endpoint; column re-sealed'
+    return 'kept-secret ([REDACTED]) scope update -> 200; column re-sealed with a new value'
   })
 
-  await check(
-    'sign-in after the update uses the kept secret and the userinfo endpoint',
-    async () => {
-      const userInfoBefore = idp.userInfoRequests
-      const result = await signIn()
-      assert(lastTokenRequest().accepted, 'The IdP accepted the kept secret')
-      assert.equal(idp.userInfoRequests, userInfoBefore + 1, 'The app read the userinfo endpoint')
-      const userId = await assertSignedInAsPerson(result)
-      assert.equal(userId, firstUserId, 'Same user as before the update')
-      return 'token exchange accepted; claims came from userinfo; same user'
-    }
-  )
+  await check('sign-in after the update uses the new scopes and the kept secret', async () => {
+    const result = await signIn()
+    assert.equal(idp.lastScope, 'openid email', `authorize scope: ${idp.lastScope}`)
+    assert(lastTokenRequest().accepted, 'The IdP accepted the kept secret')
+    const userId = await assertSignedInAsPerson(result)
+    assert.equal(userId, firstUserId, 'Same user as before the update')
+    return 'authorize carried the updated scopes; token exchange accepted; same user'
+  })
 
   await check('an IdP that rejects the secret fails the sign-in cleanly', async () => {
     idp.acceptedSecret = generateRandomHex(64)
@@ -651,7 +645,6 @@ try {
           transport: 'HTTP against a local Next.js app and PostgreSQL, with an in-process OIDC IdP',
           checks,
           tokenRequests: idp.tokenRequests,
-          userInfoRequests: idp.userInfoRequests,
         },
         null,
         2
