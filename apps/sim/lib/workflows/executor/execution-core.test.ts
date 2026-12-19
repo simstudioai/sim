@@ -136,7 +136,7 @@ vi.mock('@/executor', () => ({
   Executor: class {
     constructor(args: unknown) {
       executorConstructorMock(args)
-      // biome-ignore lint/correctness/noConstructorReturn: returning the instance overrides `new Executor(...)` so consumers get the mocked methods
+      // eslint-disable-next-line no-constructor-return -- returning the instance overrides `new Executor(...)` so consumers get the mocked methods
       return {
         execute: executorExecuteMock,
         executeFromBlock: executorExecuteMock,

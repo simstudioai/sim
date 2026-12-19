@@ -25,7 +25,7 @@ const { mockAgent, mockUndiciRequest, capturedAgentOptions } = vi.hoisted(() => 
 vi.mock('undici', () => ({ Agent: mockAgent, request: mockUndiciRequest }))
 
 declare module '@/lib/core/security/input-validation.server?pinned-fetch-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient re-declaration for the query-suffixed specifier
+  // eslint-disable-next-line jest/no-export -- ambient re-declaration for the query-suffixed specifier
   export * from '@/lib/core/security/input-validation.server'
 }
 

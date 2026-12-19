@@ -1193,8 +1193,8 @@ function main(): void {
     }
     writeFileSync(BASELINE, `${JSON.stringify(result.baseline, null, 2)}\n`)
     console.log(
-      `Wrote ${path.relative(ROOT, BASELINE)}: ` +
-        RULES.map((rule) => `${rule} ${total(result.baseline[rule])}`).join(', ')
+      `Wrote ${path.relative(ROOT, BASELINE)}: ${ 
+        RULES.map((rule) => `${rule} ${total(result.baseline[rule])}`).join(', ')}`
     )
     process.exit(0)
   }

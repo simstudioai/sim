@@ -94,10 +94,10 @@ export const getPipelineTool: ToolConfig<GetPipelineParams, GetPipelineResponse>
       `Pipeline: ${pipeline.name} (ID: ${pipeline.id})\n` +
       `Folder: ${pipeline.folder}\n` +
       `Revision: ${pipeline.revision}\n` +
-      `Config type: ${pipeline.configuration.type}` +
-      pathLine +
-      repoLine +
-      `\nWeb URL: ${pipeline.links.web}`
+      `Config type: ${pipeline.configuration.type}${ 
+      pathLine 
+      }${repoLine 
+      }\nWeb URL: ${pipeline.links.web}`
 
     return {
       success: true,

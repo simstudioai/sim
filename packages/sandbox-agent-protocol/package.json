@@ -21,9 +21,7 @@
   },
   "scripts": {
     "type-check": "bun check",
-    "test": "vitest run",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check ."
+    "test": "vitest run"
   },
   "dependencies": {
     "zod": "4.3.6"

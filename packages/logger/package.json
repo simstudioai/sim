@@ -17,8 +17,6 @@
   },
   "scripts": {
     "type-check": "bun check",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
     "test": "vitest run",
     "test:watch": "vitest"
   },

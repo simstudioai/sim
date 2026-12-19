@@ -12,8 +12,6 @@
     "build:assets": "bun run src/build-assets.ts",
     "clean": "bun -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\"",
     "type-check": "bun check",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
     "test": "vitest run",
     "prepublishOnly": "bun run build"
   },

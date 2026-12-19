@@ -177,12 +177,11 @@ async function main(): Promise<void> {
       FILLER.repeat(Math.ceil(length / FILLER.length)).slice(0, length)
     const lead = 'Please send questions to '
     const text =
-      prose(FIRST_NER_WINDOW_END - lead.length - 6) +
-      `${lead}Grace Hopper before Friday.\n` +
-      prose(400_000) +
-      'badge EMP 123456 issued\n' +
-      prose(SPACY_MAX_LENGTH) +
-      NAME_SENTENCE
+      `${prose(FIRST_NER_WINDOW_END - lead.length - 6) 
+      }${lead}Grace Hopper before Friday.\n${prose(400_000) 
+      }badge EMP 123456 issued\n${ 
+      prose(SPACY_MAX_LENGTH) 
+      }${NAME_SENTENCE}`
     const masked = await redactWithPresidio({
       text,
       entities: ['PERSON'],

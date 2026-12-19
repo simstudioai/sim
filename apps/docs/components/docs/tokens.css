@@ -171,7 +171,7 @@
   color-scheme: dark;
 }
 
-/* biome-ignore lint/correctness/noUnknownMediaFeatureName: Media Queries Level 5 feature not yet recognized by the installed CSS linter. */
+/* Media Queries Level 5 feature not yet recognized by the installed CSS linter. */
 @media (prefers-reduced-transparency: reduce) {
   .docs-root,
   .docs-portal,

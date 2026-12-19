@@ -7,8 +7,6 @@
   "scripts": {
     "build": "bun scripts/build.ts",
     "type-check": "bun check",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
     "test:e2e": "bun scripts/test-e2e.ts"
   },
   "dependencies": {

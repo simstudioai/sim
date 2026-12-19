@@ -4209,9 +4209,9 @@ const v2AddWorkflowBlockParamsSchema = z
   })
   .catchall(z.unknown().describe('One block-specific input or connection descriptor.'))
   .describe(
-    'Block `type`, `name`, and optional `inputs`, `connections`, `retry`, `triggerMode`, or ' +
-      '`advancedMode`. ' +
-      WORKFLOW_OPERATION_PARAM_ENVELOPE
+    `Block \`type\`, \`name\`, and optional \`inputs\`, \`connections\`, \`retry\`, \`triggerMode\`, or ` +
+      `\`advancedMode\`. ${ 
+      WORKFLOW_OPERATION_PARAM_ENVELOPE}`
   )
 
 const v2SubflowMembershipParamsSchema = z
@@ -4242,8 +4242,8 @@ const v2InsertIntoSubflowParamsSchema = z
   })
   .catchall(z.unknown().describe('One block-specific input or connection descriptor.'))
   .describe(
-    'Container, block `type`, `name`, and the same optional fields as `add`. ' +
-      WORKFLOW_OPERATION_PARAM_ENVELOPE
+    `Container, block \`type\`, \`name\`, and the same optional fields as \`add\`. ${ 
+      WORKFLOW_OPERATION_PARAM_ENVELOPE}`
   )
 
 const v2WorkflowOperationBlockIdSchema = z

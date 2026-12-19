@@ -305,9 +305,9 @@ function buildEnvelope(
     `</wsse:Security>` +
     `</env:Header>` +
     `<env:Body>` +
-    `<wd:${operation}_Request>` +
-    body +
-    `</wd:${operation}_Request>` +
+    `<wd:${operation}_Request>${ 
+    body 
+    }</wd:${operation}_Request>` +
     `</env:Body>` +
     `</env:Envelope>`
   )

@@ -20,9 +20,8 @@
     "test:search-performance": "KNOWLEDGE_SEARCH_PERFORMANCE_TEST=true bun --no-env-file scripts/test-integration.ts search-latency",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
-    "lint": "biome check --write --unsafe scripts && turbo run lint",
-    "lint:check": "biome check scripts && turbo run lint:check",
-    "lint:changed": "bun run scripts/lint-changed.ts",
+    "lint": "bun lint --no-script --fix && bun run format",
+    "lint:check": "bun lint --no-script --report-unused-disable-directives-severity=error && bun run format:check",
     "lint:helm": "helm lint helm/sim --strict --values helm/sim/ci/default-values.yaml",
     "lint:all": "bun run lint && bun run lint:helm",
     "check": "bun run format:check",
@@ -203,7 +202,6 @@
   },
   "devDependencies": {
     "@babel/parser": "7.29.9",
-    "@biomejs/biome": "2.0.6",
     "@octokit/rest": "^22.0.1",
     "@sim/utils": "workspace:*",
     "@typescript/native": "npm:typescript@^7.0.2",
@@ -226,7 +224,11 @@
     "zod": "4.3.6"
   },
   "lint-staged": {
-    "*.{js,jsx,mjs,cjs,mts,ts,tsx,json,jsonc,css}": [
+    "*.{js,jsx,mjs,cjs,mts,ts,tsx}": [
+      "bun lint --no-script --fix --no-error-on-unmatched-pattern",
+      "bun fmt --no-error-on-unmatched-pattern"
+    ],
+    "*.{json,jsonc,css}": [
       "bun fmt --no-error-on-unmatched-pattern"
     ]
   },

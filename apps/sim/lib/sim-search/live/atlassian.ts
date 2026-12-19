@@ -419,16 +419,16 @@ export async function searchAtlassian(
     hasMore: pages.some((result) => Boolean(result.next) || result.ranking === 'relevance'),
     nextCursor: single ? pages[0]?.next : undefined,
     message:
-      'Searches up to four accessible Atlassian sites. For a specific site and pagination, set project to its cloud ID.' +
-      (excluded
+      `Searches up to four accessible Atlassian sites. For a specific site and pagination, set project to its cloud ID.${ 
+      excluded
         ? ' Matches other than pages, blog posts, and spaces (attachments, comments, whiteboards, folders, databases) were excluded because they cannot be read.'
-        : '') +
-      (pages.some((result) => result.ranking === 'relevance')
+        : '' 
+      }${pages.some((result) => result.ranking === 'relevance')
         ? ' More pages contained every word than fit on one page, so this page is ordered by Confluence relevance search; refine the query, or page with a native CQL query.'
-        : '') +
-      (pages.some((result) => result.ranking === 'unavailable')
+        : '' 
+      }${pages.some((result) => result.ranking === 'unavailable')
         ? ' Relevance ranking was unavailable, so this page keeps the order of the all-terms search.'
-        : ''),
+        : ''}`,
   }
 }
 

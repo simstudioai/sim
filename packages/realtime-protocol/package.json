@@ -42,9 +42,7 @@
   "scripts": {
     "type-check": "bun check",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check ."
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@sim/workflow-types": "workspace:*",

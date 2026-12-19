@@ -61,9 +61,9 @@ describe('pages of a document Word has laid out', () => {
     expect(
       await pageTexts({
         body: paragraph(
-          run('one') +
-            run('two', RENDERED) +
-            `<w:hyperlink r:id="link">${run('three')}${run('four', RENDERED)}</w:hyperlink>` +
+          `${run('one') +
+            run('two', RENDERED) 
+            }<w:hyperlink r:id="link">${run('three')}${run('four', RENDERED)}</w:hyperlink>` +
             `<w:ins>${run('five', RENDERED)}</w:ins>`
         ),
       })

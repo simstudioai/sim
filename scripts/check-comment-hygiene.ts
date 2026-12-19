@@ -8,9 +8,10 @@
  * - `commented-out-code`: a run of `//` lines whose text parses as TypeScript. Git is the
  *   history; dead code left in a comment rots, misleads readers and agents into thinking it
  *   is a live option, and survives every refactor of the code around it.
- * - `eslint-directive`: an `eslint-disable` / `eslint-enable` comment. The repo lints with Biome
- *   and nothing runs ESLint, so the directive suppresses nothing; it only misleads a reader into
- *   thinking a rule is enforced and deliberately waived here. Biome's form is `// biome-ignore`.
+ * - `biome-directive`: a `biome-ignore` comment. The repo lints with `bun lint` and nothing runs
+ *   Biome's linter, so the directive suppresses nothing; it only misleads a reader into thinking a
+ *   rule is enforced and deliberately waived here. `bun lint`'s form is
+ *   `// eslint-disable-next-line <rule> -- <reason>`.
  *
  * Banners and commented-out code are detected conservatively so a hit is almost always real.
  * Comments are read from the Babel token stream, so `//` inside strings and template literals is
@@ -23,8 +24,8 @@
  * A legitimate exception (a code sample that must stay a line comment) takes
  * `// comment-hygiene-allow: <reason>` anywhere in the same comment group.
  *
- * The tree was swept clean when each rule landed (236 banners, 9 commented-out blocks, 89
- * ESLint directives), so there is no baseline: every hit fails.
+ * The tree was swept clean when each rule landed (236 banners, 9 commented-out blocks, and every
+ * `biome-ignore` converted when Biome's linter was removed), so there is no baseline: every hit fails.
  *
  * Run: `bun run check:comment-hygiene`
  */
@@ -41,7 +42,7 @@ const ALLOW = 'comment-hygiene-allow:'
 /** Vendored or generated sources whose comments are not ours to edit. */
 const EXCLUDED = [/\.d\.ts$/, /(^|\/)bundles\//, /(^|\/)node_modules\//]
 
-export type Rule = 'banner' | 'commented-out-code' | 'eslint-directive'
+export type Rule = 'banner' | 'commented-out-code' | 'biome-directive'
 
 export interface Violation {
   rule: Rule
@@ -52,8 +53,8 @@ export interface Violation {
 /** Comment text that opens with a run of separator characters. */
 const BANNER = /^(?:={3,}|-{3,}|─{3,}|━{3,}|\*{3,}|~{3,})/
 
-/** Comment text that is an ESLint suppression directive. */
-const ESLINT_DIRECTIVE = /^eslint-(?:disable|enable)\b/
+/** Comment text that is a Biome suppression directive. */
+const BIOME_DIRECTIVE = /^biome-ignore(?:-all|-start|-end)?\b/
 
 /** At least one token that ordinary prose does not contain. */
 const CODE_PUNCTUATION = /[;{}]|=>|\b(?:const|let|return|await|import|export)\s|\w\.\w+\(/
@@ -160,12 +161,12 @@ function firstCodeSpan(run: LineComment[], jsx: boolean): LineComment | undefine
 }
 
 /**
- * A superset of every hit: a separator or ESLint directive right after a comment opener, or a
+ * A superset of every hit: a separator or Biome directive right after a comment opener, or a
  * `//` line holding a {@link CODE_PUNCTUATION} token. Files without one skip the parse, which
  * dominates the run.
  */
 const MAY_VIOLATE =
-  /\/[/*][*\s]*(?:={3}|-{3}|─{3}|━{3}|\*{3}|~{3}|eslint-(?:disable|enable))|\/\/[^\n]*(?:[;{}]|=>|\b(?:const|let|return|await|import|export)\b|\w\.\w+\()/
+  /\/[/*][*\s]*(?:={3}|-{3}|─{3}|━{3}|\*{3}|~{3}|biome-ignore)|\/\/[^\n]*(?:[;{}]|=>|\b(?:const|let|return|await|import|export)\b|\w\.\w+\()/
 
 /** Every comment-hygiene hit in one source file. */
 export function findViolations(file: string, source: string): Violation[] {
@@ -191,8 +192,8 @@ export function findViolations(file: string, source: string): Violation[] {
   for (const comment of comments) {
     const line = comment.loc?.start.line ?? 0
     const directive = comment.value.replace(/^\*+/, '').trim()
-    if (ESLINT_DIRECTIVE.test(directive)) {
-      violations.push({ rule: 'eslint-directive', line, text: directive })
+    if (BIOME_DIRECTIVE.test(directive)) {
+      violations.push({ rule: 'biome-directive', line, text: directive })
       previous = undefined
       continue
     }
@@ -266,9 +267,9 @@ const FIX: Record<Rule, string> = {
   'commented-out-code':
     'delete the commented-out code — git keeps the history. If it is a deliberate code sample, ' +
     'put it in a TSDoc `@example` or add `// comment-hygiene-allow: <reason>` to the group',
-  'eslint-directive':
-    'delete it — nothing runs ESLint. Keep any reason it carried as a plain `// ...` why; ' +
-    'to waive a Biome rule, use `// biome-ignore <rule>: <reason>`',
+  'biome-directive':
+    'delete it — nothing runs Biome. Keep any reason it carried as a plain `// ...` why; ' +
+    'to waive a `bun lint` rule, use `// eslint-disable-next-line <rule> -- <reason>`',
 }
 
 function main(): void {
@@ -286,7 +287,7 @@ function main(): void {
   }
 
   if (hits.length === 0) {
-    console.log('✓ comment hygiene (no banners, commented-out code, or ESLint directives)')
+    console.log('✓ comment hygiene (no banners, commented-out code, or Biome directives)')
     return
   }
   console.error(hits.join('\n'))

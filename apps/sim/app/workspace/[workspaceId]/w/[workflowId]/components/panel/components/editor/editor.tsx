@@ -821,8 +821,8 @@ export function Editor() {
             {hasIncomingConnections && (
               <div
                 className={
-                  'connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t' +
-                  (!isResizing ? ' transition-[height] duration-100 ease-out' : '')
+                  `connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t${ 
+                  !isResizing ? ' transition-[height] duration-100 ease-out' : ''}`
                 }
                 style={{ height: `${connectionsHeight}px` }}
               >
@@ -854,8 +854,8 @@ export function Editor() {
                 >
                   <ChevronUp
                     className={
-                      'size-[14px] transition-transform' +
-                      (!isConnectionsAtMinHeight ? ' rotate-180' : '')
+                      `size-[14px] transition-transform${ 
+                      !isConnectionsAtMinHeight ? ' rotate-180' : ''}`
                     }
                   />
                   <div className='text-[var(--text-primary)] text-small'>Connections</div>

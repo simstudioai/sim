@@ -235,7 +235,7 @@ function browserTools(
 
 const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
   toolsSite: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this destructuring, and this one has none.
+    // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this destructuring, and this one has none.
     async ({}, use) => {
       const fixture: ToolsSite = {
         origin: '',

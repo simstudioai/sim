@@ -12,8 +12,6 @@
     "dev": "SIM_DB_ROLE=realtime DB_APP_NAME=sim-realtime bun --watch src/index.ts",
     "start": "SIM_DB_ROLE=realtime DB_APP_NAME=sim-realtime bun src/index.ts",
     "type-check": "bun check",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
     "test": "vitest run",
     "test:watch": "vitest"
   },

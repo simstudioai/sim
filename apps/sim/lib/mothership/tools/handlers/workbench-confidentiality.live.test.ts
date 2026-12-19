@@ -842,7 +842,7 @@ describe('persistent workbench output confidentiality', () => {
     const current = context()
     const raw = await executeRunCode(
       {
-        code: 'printf \"%s\" \"$TOKEN\"',
+        code: 'printf "%s" "$TOKEN"',
         language: 'shell',
         secrets: ['TOKEN'],
         unredactedSecretNames: ['TOKEN'],

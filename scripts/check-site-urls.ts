@@ -54,10 +54,10 @@ for (const file of files) {
 
 if (offenders.length > 0) {
   console.error(
-    `Site-URL audit failed: ${offenders.length} link(s) target the apex https://sim.ai, which 301s to https://www.sim.ai.\n\n` +
-      offenders.map((offender) => `  ${offender}`).join('\n') +
-      '\n\n  In code, build the URL from SITE_URL (apps/sim) or SIM_SITE_URL (apps/docs).' +
-      '\n  In MDX, link with a relative /path or https://www.sim.ai.'
+    `Site-URL audit failed: ${offenders.length} link(s) target the apex https://sim.ai, which 301s to https://www.sim.ai.\n\n${ 
+      offenders.map((offender) => `  ${offender}`).join('\n') 
+      }\n\n  In code, build the URL from SITE_URL (apps/sim) or SIM_SITE_URL (apps/docs).` +
+      `\n  In MDX, link with a relative /path or https://www.sim.ai.`
   )
   process.exit(1)
 }

@@ -190,10 +190,10 @@ export async function searchLinear(
     hasMore,
     partial: documents.length < rows.length || (hasMore && !cursor),
     message:
-      'Linear searches issue titles, descriptions, and comments, including archived issues. Read an issue to inspect its discussion. Project scope uses a project UUID; date filters use issue modification time.' +
-      (hasMore && !cursor
+      `Linear searches issue titles, descriptions, and comments, including archived issues. Read an issue to inspect its discussion. Project scope uses a project UUID; date filters use issue modification time.${ 
+      hasMore && !cursor
         ? ' Linear omitted its continuation; narrow the query for more results.'
-        : ''),
+        : ''}`,
   }
 }
 

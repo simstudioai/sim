@@ -311,7 +311,7 @@ function closeDesktop(desktop: DesktopApp, testInfo: TestInfo): Promise<void> {
 
 export const test = base.extend<{ desktop: DesktopFixture }>({
   desktop: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this destructuring, and this one has none.
+    // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this destructuring, and this one has none.
     async ({}, use, testInfo) => {
       const launched: DesktopApp[] = []
       const tempDirs: string[] = []

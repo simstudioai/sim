@@ -452,7 +452,7 @@ try {
     )
     await app.evaluate((sessionId) => {
       const child = document.createElement('iframe')
-      child.srcdoc = `<script>top.postMessage({channel:'sim-extension',version:1,type:'ready',sessionId:'${sessionId}'},'*')<\/script>`
+      child.srcdoc = `<script>top.postMessage({channel:'sim-extension',version:1,type:'ready',sessionId:'${sessionId}'},'*')</script>`
       document.body.append(child)
     }, receiverSessionId)
     await wrongFrameDelivered

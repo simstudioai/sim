@@ -13,8 +13,6 @@
     "build:linux-x64": "NODE_ENV=production bun build --compile --minify --target=bun-linux-x64 src/main.ts --outfile dist/linux-x64/sim-sandbox-agent",
     "build:linux-arm64": "NODE_ENV=production bun build --compile --minify --target=bun-linux-arm64 src/main.ts --outfile dist/linux-arm64/sim-sandbox-agent",
     "type-check": "bun check",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
     "test": "vitest run"
   },
   "dependencies": {

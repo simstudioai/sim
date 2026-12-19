@@ -24,8 +24,6 @@
     "install:local": "bun run scripts/install-local.ts",
     "capture-test": "bun run scripts/capture-test/run.ts",
     "type-check": "bun check",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
     "test": "bun run scripts/build-native.ts && vitest run",
     "test:watch": "bun run scripts/build-native.ts && vitest",
     "test:e2e": "playwright test"

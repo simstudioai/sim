@@ -806,8 +806,8 @@ function resolveWorkflowVariables(
     if (!variable) {
       const availableVars = [...variablesByName.values()].map((value) => value.name).filter(Boolean)
       throw new Error(
-        `Variable "${variableName}" doesn't exist.` +
-          (availableVars.length > 0 ? ` Available: ${availableVars.join(', ')}` : '')
+        `Variable "${variableName}" doesn't exist.${ 
+          availableVars.length > 0 ? ` Available: ${availableVars.join(', ')}` : ''}`
       )
     }
 
@@ -1555,10 +1555,10 @@ function formatExportReceipt(bytes: number, previousSize: number | undefined, sh
 
 function exportUnchangedNote(sandboxPath?: string): string {
   return (
-    'WARNING: content is byte-identical to the previous version — nothing changed.' +
-    (sandboxPath
+    `WARNING: content is byte-identical to the previous version — nothing changed.${ 
+    sandboxPath
       ? ` If you expected new content, your code did not modify the sandbox file at "${sandboxPath}" (it still holds the mounted input); write the new content to exactly that path and export again.`
-      : ' If you expected new content, the code returned the same bytes as before.')
+      : ' If you expected new content, the code returned the same bytes as before.'}`
   )
 }
 

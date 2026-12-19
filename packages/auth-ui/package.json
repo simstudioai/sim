@@ -11,9 +11,7 @@
     "./styles.module.css": "./src/styles.module.css"
   },
   "scripts": {
-    "type-check": "bun check",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check ."
+    "type-check": "bun check"
   },
   "dependencies": {
     "@radix-ui/react-popover": "1.3.1",

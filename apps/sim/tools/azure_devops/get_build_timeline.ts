@@ -99,7 +99,7 @@ export const getBuildTimelineTool: ToolConfig<GetBuildTimelineParams, GetBuildTi
     const content =
       failedRecords.length === 0
         ? `Build timeline: ${records.length} record(s), no failures detected.`
-        : `Build timeline: ${records.length} record(s), ${failedRecords.length} failed:\n\n` +
+        : `Build timeline: ${records.length} record(s), ${failedRecords.length} failed:\n\n${ 
           failedRecords
             .map(
               (r) =>
@@ -109,7 +109,7 @@ export const getBuildTimelineTool: ToolConfig<GetBuildTimelineParams, GetBuildTi
                   .map((issue) => `\n    error: ${issue.message}`)
                   .join('')
             )
-            .join('\n')
+            .join('\n')}`
 
     return {
       success: true,

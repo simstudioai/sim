@@ -133,14 +133,14 @@ async function setNestedImages(depth: number): Promise<void> {
   const wrap = (content: string) =>
     `${'<blockquote>'.repeat(depth)}${content}${'</blockquote>'.repeat(depth)}`
   peer.commands.setContent(
-    '<h2>Earlier heading</h2>' +
+    `<h2>Earlier heading</h2>${ 
       wrap(
         '<p>Original group</p><img src="https://sim.ai/image.png" alt="Original" width="200" height="100">'
-      ) +
-      wrap(
+      ) 
+      }${wrap(
         '<p>Peer group</p><img src="https://sim.ai/image.png" alt="Peer image" width="400" height="300">'
-      ) +
-      '<p>After image</p>'
+      ) 
+      }<p>After image</p>`
   )
   await receivePeerUpdate()
   await act(async () => local.commands.setNodeSelection(imagePosition(local, 'Original')))

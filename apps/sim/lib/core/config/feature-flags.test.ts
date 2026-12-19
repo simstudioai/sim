@@ -26,7 +26,7 @@ vi.mock('@/lib/permissions/super-user', () => ({
  * fresh with the mocks above.
  */
 declare module '@/lib/core/config/feature-flags?feature-flags-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient type re-declaration for the query-suffixed specifier, not a runtime export
+  // eslint-disable-next-line jest/no-export -- ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/config/feature-flags'
 }
 

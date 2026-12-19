@@ -20,9 +20,7 @@
     }
   },
   "scripts": {
-    "type-check": "bun check",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check ."
+    "type-check": "bun check"
   },
   "dependencies": {
     "@sim/db": "workspace:*",

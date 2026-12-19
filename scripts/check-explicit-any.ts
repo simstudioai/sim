@@ -53,17 +53,12 @@ const HOW_TO_FIX: Record<Metric, string> = {
     'Replace `value!` with a real check (early return, `??` default, or a guard that throws a named error).',
 }
 
-/** `biome.json` ignore globs, so this check covers the same files the linter does. */
-function biomeIgnores(): string[] {
-  const config = JSON.parse(readFileSync(path.join(ROOT, 'biome.json'), 'utf8')) as {
-    files: { includes: string[] }
+/** `bunfig.toml` `[lint] ignorePatterns`, so this check covers the same files the linter does. */
+function lintIgnores(): string[] {
+  const config = Bun.TOML.parse(readFileSync(path.join(ROOT, 'bunfig.toml'), 'utf8')) as {
+    lint: { ignorePatterns: string[] }
   }
-  // Biome globs are relative to the root; an ignore pattern without a slash (`uploads`) would
-  // match that name in every folder, so anchor each one that does not start with `**/`.
-  return config.files.includes
-    .filter((pattern) => pattern.startsWith('!'))
-    .map((pattern) => pattern.slice(1))
-    .map((pattern) => `--ignore-pattern=${pattern.startsWith('**/') ? pattern : `/${pattern}`}`)
+  return config.lint.ignorePatterns.map((pattern) => `--ignore-pattern=${pattern}`)
 }
 
 /** oxlint's JSON report names a rule `typescript(no-explicit-any)`; parse errors carry no code. */
@@ -83,7 +78,7 @@ function collect(): Baseline {
       '-A',
       'all',
       ...Object.values(METRICS).flatMap((rule) => ['-D', rule]),
-      ...biomeIgnores(),
+      ...lintIgnores(),
       '--format=json',
       'apps',
       'packages',
