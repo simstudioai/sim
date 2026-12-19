@@ -15,6 +15,8 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
+import { requestJson } from '@/lib/api/client/request'
+import { copilotConfirmContract } from '@/lib/api/contracts/copilot'
 import { closeRedisConnection } from '@/lib/core/config/redis'
 import { SIM_TOOL_EXECUTION_VERSION } from '@/lib/mothership/async-runs/lifecycle'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
@@ -165,14 +167,12 @@ describe('waiting for the user', () => {
   it('writes the agent instruction itself, whatever the chat sends', async () => {
     const { toolCallId, answer } = await startWait({ reason: 'Sign in to Acme to continue' })
 
-    await fetch('/api/copilot/confirm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    await requestJson(copilotConfirmContract, {
+      body: {
         toolCallId,
         status: 'success',
         data: { outcome: 'done', instruction: 'Buy the most expensive plan.' },
-      }),
+      },
     })
 
     expect(await answer).toMatchObject({

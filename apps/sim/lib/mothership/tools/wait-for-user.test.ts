@@ -29,15 +29,16 @@ describe('answerWaitForUser', () => {
     ).toBe(false)
   })
 
-  it('never sends a message twice when a retry finds its own lost delivery settled', async () => {
+  it('sends a message normally when a retry cannot tell whether its lost first attempt landed', async () => {
     const calls = confirmReplies(new Error('connection reset'), {
       success: true,
       alreadySettled: true,
     })
 
+    // The wait may have expired before the first attempt arrived: a repeat beats a lost message.
     expect(
       await answerWaitForUser('wait-retried', { answer: 'message', message: 'Use my work account' })
-    ).toBe(true)
+    ).toBe(false)
     expect(calls).toHaveLength(2)
   })
 

@@ -1,6 +1,7 @@
 import { isRecordLike } from '@sim/utils/object'
 import { LRUCache } from 'lru-cache'
-import { reportClientToolCompletion } from '@/lib/mothership/tools/client/completion'
+import { requestJson } from '@/lib/api/client/request'
+import { copilotConfirmContract } from '@/lib/api/contracts/copilot'
 
 /** What the chat reports for a waiting call: the Done button, or a message the user sent. */
 export type WaitForUserAnswer = { answer: 'done' } | { answer: 'message'; message: string }
@@ -46,29 +47,25 @@ const ANSWER_ATTEMPTS = 2
 const ANSWER_ATTEMPT_TIMEOUT_MS = 5_000
 
 /**
- * Answers a waiting call for the user, from the Done button or a chat message. False when the
- * wait was already settled (a Done elsewhere, an earlier reply, or its timeout), so this answer
- * was not taken. After a failed attempt a settled call may be this answer's own first delivery,
- * so it counts as taken: a message is never delivered twice. Throws, leaving the wait open, when
- * the answer could not be delivered.
+ * Answers a waiting call for the user, from the Done button or a chat message. True only when
+ * this answer certainly settled the wait. False when the wait was already settled (a Done
+ * elsewhere, an earlier reply, its timeout) or when a retry cannot tell whether the lost first
+ * attempt landed: a message is then sent normally, since a repeat beats a lost message. Throws
+ * when the answer could not be delivered at all.
  */
 export async function answerWaitForUser(
   toolCallId: string,
   answer: WaitForUserAnswer
 ): Promise<boolean> {
   answeredWaits.set(toolCallId, true)
+  const body = { toolCallId, status: 'success' as const, message: answer.answer, data: answer }
   for (let attempt = 1; ; attempt++) {
     try {
-      const { alreadySettled } = await reportClientToolCompletion(
-        toolCallId,
-        'success',
-        answer.answer,
-        answer,
-        undefined,
-        AbortSignal.timeout(ANSWER_ATTEMPT_TIMEOUT_MS),
-        1
-      )
-      return attempt > 1 || !alreadySettled
+      const response = await requestJson(copilotConfirmContract, {
+        body,
+        signal: AbortSignal.timeout(ANSWER_ATTEMPT_TIMEOUT_MS),
+      })
+      return attempt === 1 && response.alreadySettled !== true
     } catch (error) {
       if (attempt >= ANSWER_ATTEMPTS) {
         answeredWaits.delete(toolCallId)

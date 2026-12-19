@@ -33,6 +33,8 @@ function parseSettlement(data: unknown): WaitSettlement {
   if (data.answer === 'message' && typeof data.message === 'string') {
     return { answer: 'message', message: data.message }
   }
+  // A timeout a pre-release Sim stored as its finished outcome, read back after a takeover.
+  if (data.outcome === 'timeout') return { answer: 'timeout', seconds: WAIT_FOR_USER_SECONDS }
   if (data.answer === 'timeout' && typeof data.seconds === 'number') {
     const seconds = Math.round(data.seconds)
     return { answer: 'timeout', seconds: Math.min(WAIT_FOR_USER_SECONDS, Math.max(1, seconds)) }
