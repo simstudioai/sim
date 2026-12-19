@@ -8,13 +8,12 @@ import { LRUCache } from 'lru-cache'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
 import { isPaid } from '@/lib/billing/plan-helpers'
-import { isSavedLoginSignInAvailableFor } from '@/lib/browser-agent/application/saved-login-availability'
-import { isComputerUseAvailableFor } from '@/lib/computer-use/application/availability'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { yieldWhenSliceExpires } from '@/lib/core/utils/event-loop'
 import { OrganizationAccountsSetupRequiredError } from '@/lib/credential-groups/organization-setup'
 import { findCredentialGroupProviderFromProviderId } from '@/lib/credential-groups/providers'
 import { getOrganizationAccountsGroup } from '@/lib/credential-groups/service'
+import { desktopAvailabilityFor } from '@/lib/desktop/application/availability'
 import { isOAuthServiceDeploymentAvailable } from '@/lib/integrations/availability.server'
 import { getExposedIntegrationTools } from '@/lib/integrations/tool-catalog'
 import {
@@ -390,24 +389,15 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     params
   const effectiveMode = mode === 'agent' ? 'build' : mode
   const isAssistant = effectiveMode === 'assistant'
-  const computerUseOwner = params.organizationId
-    ? { organizationId: params.organizationId }
-    : params.workspaceId
-      ? { workspaceId: params.workspaceId }
-      : null
-  const computerUse =
-    !isAssistant &&
-    params.computerUse === true &&
-    params.principal !== undefined &&
-    computerUseOwner !== null &&
-    (await isComputerUseAvailableFor(params.principal, computerUseOwner))
+  const wantsComputerUse = !isAssistant && params.computerUse === true
   // The agent's saved-login tool is offered only where the chat's permission group allows it.
-  const browserSavedLogins =
-    params.browser === true &&
-    params.browserSavedLogins === true &&
-    params.principal !== undefined &&
-    computerUseOwner !== null &&
-    (await isSavedLoginSignInAvailableFor(params.principal, computerUseOwner))
+  const wantsSavedLogins = params.browser === true && params.browserSavedLogins === true
+  const desktopAvailability =
+    (wantsComputerUse || wantsSavedLogins) && params.principal !== undefined
+      ? await desktopAvailabilityFor(params.principal, params)
+      : null
+  const computerUse = wantsComputerUse && desktopAvailability?.computerUse === true
+  const browserSavedLogins = wantsSavedLogins && desktopAvailability?.savedLoginSignIn === true
 
   // Track uploaded files in the DB and build context tags instead of base64 inlining.
   // Tracking writes `workspace_files` rows, so it needs the same write grant the

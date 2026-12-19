@@ -52,7 +52,11 @@ import {
   systemPreferences,
   WebContentsView,
 } from 'electron'
-import { hasBeforeUnloadListener, isDispatchingAgentInput } from '@/main/browser-agent/cdp'
+import {
+  hasBeforeUnloadListener,
+  hasSessionStorage,
+  isDispatchingAgentInput,
+} from '@/main/browser-agent/cdp'
 import {
   attachAgentContextMenu,
   BASE_ZOOM_FACTOR,
@@ -303,8 +307,8 @@ const TAB_RESTORE_TIMEOUT_MS = 20_000
  */
 const IDLE_TAB_UNLOAD_MS = 30 * 60_000
 const IDLE_TAB_SWEEP_INTERVAL_MS = 60_000
-/** How long a page has to answer whether it listens for beforeunload before it is kept loaded. */
-const BEFORE_UNLOAD_PROBE_TIMEOUT_MS = 2_000
+/** How long a page has to answer {@link holdsUnrestorableState} before it is kept loaded. */
+const PAGE_STATE_PROBE_TIMEOUT_MS = 2_000
 const MEDIA_PERMISSION_GESTURE_WINDOW_MS = 10_000
 /** How long the page has to say whether it kept a key; its own handlers run well inside it. */
 const PAGE_KEY_TIMEOUT_MS = 500
@@ -3860,13 +3864,16 @@ function canUnloadTab(tab: AgentTab, now: number): boolean {
   return url !== null && url !== 'about:blank'
 }
 
-/** A page that listens for beforeunload may hold unsaved work; an unanswered probe counts as yes. */
-function mayHoldUnsavedWork(contents: WebContents): Promise<boolean> {
-  return withTimeout(
-    hasBeforeUnloadListener(contents),
-    BEFORE_UNLOAD_PROBE_TIMEOUT_MS,
-    'The page did not answer the beforeunload probe'
-  ).catch(() => true)
+/**
+ * Whether the page holds state a fresh view cannot restore: a beforeunload listener
+ * (unsaved work) or `sessionStorage`, which belongs to the old view and often holds a
+ * sign-in. A failed or unanswered probe counts as yes.
+ */
+function holdsUnrestorableState(contents: WebContents): Promise<boolean> {
+  const probes = Promise.all([hasBeforeUnloadListener(contents), hasSessionStorage(contents)])
+  return withTimeout(probes, PAGE_STATE_PROBE_TIMEOUT_MS, 'The page did not answer the state probe')
+    .then((answers) => answers.includes(true))
+    .catch(() => true)
 }
 
 /**
@@ -3914,7 +3921,7 @@ async function unloadIdleTabs(): Promise<void> {
     )
     for (const tab of candidates) {
       const contents = tab.view.webContents
-      if (await mayHoldUnsavedWork(contents)) {
+      if (await holdsUnrestorableState(contents)) {
         // Asked once per page: probing again would wake the renderer every sweep.
         tab.keptLoadedDocumentAt = tab.documentCommittedAt ?? 0
         continue

@@ -19,7 +19,7 @@ vi.mock('@/lib/mothership/async-runs/repository', () => mothershipAsyncRunsMock)
 const { mockSavedLoginAvailable } = vi.hoisted(() => ({
   mockSavedLoginAvailable: vi.fn(async () => true),
 }))
-vi.mock('@/lib/browser-agent/application/saved-login-availability', () => ({
+vi.mock('@/lib/desktop/application/availability', () => ({
   isSavedLoginSignInAllowedForChat: mockSavedLoginAvailable,
 }))
 

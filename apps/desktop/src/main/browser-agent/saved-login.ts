@@ -24,7 +24,7 @@ const NOT_ALLOWED_NOTES: Record<
   string
 > = {
   declined:
-    'The user did not allow signing in to this site. Do not call this again for it; ask the user how to proceed.',
+    'The user did not allow signing in to this site (as that username, if you gave one), or has no saved login by that name. Do not call this again for it; ask the user how to proceed.',
   'cannot-ask':
     'The user has not allowed signing in to this site yet, and the browser panel is not open to ask them. Ask the user to open the browser panel and try again, or to sign in themselves.',
   'no-answer':
@@ -47,7 +47,7 @@ export function describeSavedLoginResult(result: AgentSignInResult): {
     case 'no_saved_login':
       return {
         status: 'no_saved_login',
-        note: 'The user has no saved login for this site (with that username, if you gave one). Ask the user to sign in in the visible browser, then take a fresh browser_snapshot.',
+        note: 'The user has no saved login for this site. Ask the user to sign in in the visible browser, then take a fresh browser_snapshot.',
       }
     case 'not_allowed':
       return {

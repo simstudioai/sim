@@ -3,7 +3,6 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord, omit } from '@sim/utils/object'
-import { isSavedLoginSignInAllowedForChat } from '@/lib/browser-agent/application/saved-login-availability'
 import { defineOperation } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createDetachedTouch } from '@/lib/core/utils/background'
@@ -11,6 +10,7 @@ import {
   type CredentialUserAuditEntry,
   defineAuthorizedCredentialUserUseCase,
 } from '@/lib/credentials/application/authorized-user-use-case'
+import { isSavedLoginSignInAllowedForChat } from '@/lib/desktop/application/availability'
 import {
   DESKTOP_EXECUTOR_PROTOCOL_VERSION,
   DESKTOP_INBOX_CONNECTED_RECONCILE_MS,

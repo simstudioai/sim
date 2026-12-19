@@ -911,6 +911,8 @@ export class FillCoordinator {
       vault.listForOrigin(state.origin),
       vault.agentGrantsFor(state.origin),
     ])
+    // Stopped or signed out during the reads: nothing below may be decided or remembered for it.
+    if (signal?.aborted || session !== this.session) return { status: 'stale' }
     const candidates = saved.filter(
       (credential) => !hint || credential.username.toLowerCase() === hint
     )
@@ -925,7 +927,13 @@ export class FillCoordinator {
       if (this.agentDeclines.has(declineKey)) return { status: 'not_allowed', reason: 'declined' }
       const host = this.deps.promptHost?.(scopeId)
       if (!host) return { status: 'not_allowed', reason: 'cannot-ask' }
-      if (!candidates.length) return { status: 'no_saved_login' }
+      if (!candidates.length) {
+        if (!hint) return { status: 'no_saved_login' }
+        // A username with no saved login is refused exactly as the user's refusal is, and held as
+        // one, so hints cannot probe which usernames are saved here.
+        this.agentDeclines.set(declineKey, true)
+        return { status: 'not_allowed', reason: 'declined' }
+      }
       // One account per request, the one this tab last used: the agent names another with a hint.
       const answer = await this.askAgentConsent(
         contents,
@@ -939,7 +947,8 @@ export class FillCoordinator {
         ),
         signal
       )
-      if (answer === 'deny') {
+      // Unanswered, a named login also counts as refused, or a slow answer would show it is saved.
+      if (answer === 'deny' || (!answer && hint && !signal?.aborted && session === this.session)) {
         this.agentDeclines.set(declineKey, true)
         return { status: 'not_allowed', reason: 'declined' }
       }
