@@ -290,7 +290,7 @@
     "apps/sim/stores/undo-redo/utils.test.ts": 1,
     "apps/sim/stores/workflow-diff/store.ts": 5,
     "apps/sim/stores/workflow-diff/types.ts": 1,
-    "apps/sim/stores/workflow-diff/utils.ts": 6,
+    "apps/sim/stores/workflow-diff/utils.ts": 5,
     "apps/sim/stores/workflows/utils.test.ts": 2,
     "apps/sim/telemetry.config.ts": 1,
     "apps/sim/tools/attio/assert_record.ts": 2,

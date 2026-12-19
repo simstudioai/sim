@@ -17,7 +17,6 @@
     "apps/sim/app/api/files/utils.ts": 1,
     "apps/sim/app/api/folders/reorder/route.test.ts": 1,
     "apps/sim/app/api/folders/route.test.ts": 1,
-    "apps/sim/app/api/logs/stats/route.ts": 1,
     "apps/sim/app/api/schedules/route.test.ts": 1,
     "apps/sim/app/api/v1/logs/[id]/route.ts": 2,
     "apps/sim/app/api/v1/logs/route.ts": 3,
