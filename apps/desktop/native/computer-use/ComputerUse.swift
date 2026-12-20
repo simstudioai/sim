@@ -1765,13 +1765,14 @@ final class Driver {
                         // An earlier step may have quit the app; observing would launch it again.
                         guard !app.isTerminated else { throw ComputerError("app_unavailable", "The app quit during the batch.") }
                         // A fresh observation, as get_app_state takes it, so the element's id and window are current.
-                        // UI an earlier step opened can take a moment longer to appear than the settle wait.
+                        // UI an earlier step opened can take a moment longer to appear than the settle wait, and an
+                        // app that just came forward can take as long to answer for its menus.
                         var attempt = 0
                         while true {
                             _ = try await execute(Request(id: request.id, method: "get_app_state", params: Parameters(bundleId: bundle)))
                             target = try required(snapshots[bundle], "observation")
                             do { params.elementId = try target.element(labelled: label, role: step.role); break }
-                            catch let error as ComputerError where error.code == "element_unavailable" && index > 0 && attempt < 2 {
+                            catch let error as ComputerError where error.code == "element_unavailable" && (index > 0 || step.role == kAXMenuItemRole) && attempt < 3 {
                                 attempt += 1; try await Task.sleep(for: .milliseconds(250))
                             }
                         }
