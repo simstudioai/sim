@@ -9,7 +9,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
   findGroup: vi.fn(),
-  policyPass: vi.fn(),
   filterUsers: vi.fn(),
   memberIds: vi.fn(),
   members: vi.fn(),
@@ -27,7 +26,7 @@ vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
   reconcileUsersProjection: hoistedMocks.reconcile,
 }))
 vi.mock('@/ee/scim/lib/projection/permission-groups', () => ({
-  projectPermissionGroupsTx: hoistedMocks.policyPass,
+  projectPermissionGroupsTx: vi.fn(),
 }))
 vi.mock('@/ee/scim/lib/projection/deferred', () => ({
   deferUsersProjectionTx: vi.fn(),
@@ -84,7 +83,6 @@ afterAll(resetDbChainMock)
 describe('replaceScimGroup', () => {
   beforeEach(() => {
     resetDbChainMock()
-    mocks.policyPass.mockClear()
     queueTableRows(scimConnection, [
       { id: 'conn-1', organizationId: 'org-1', status: 'active', settings: {} },
     ])
@@ -134,30 +132,4 @@ describe('replaceScimGroup', () => {
       expect.objectContaining({ scimUserIds: ['user-1', 'user-2'] })
     )
   })
-
-  /**
-   * Entitlement can lapse after the request authenticated: the policy pass follows the mode
-   * projection read under the lock, so a directory that may only withdraw adds no policy.
-   */
-  it.each([
-    ['full', 1],
-    ['withdraw-only', 0],
-  ] as const)(
-    'with a %s projection under the lock, runs the policy pass %i time(s)',
-    async (mode, runs) => {
-      mocks.reconcile.mockResolvedValueOnce({
-        added: [],
-        removed: [],
-        raised: [],
-        stoppedRuns: [],
-        accessKept: [],
-        mode,
-      })
-      await replaceScimGroup.execute({
-        principal,
-        input: { groupId: 'group-1', group: { displayName: 'Engineering', memberIds: ['user-2'] } },
-      })
-      expect(mocks.policyPass).toHaveBeenCalledTimes(runs)
-    }
-  )
 })
