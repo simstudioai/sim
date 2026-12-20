@@ -5,6 +5,7 @@ import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { MEETING_MIN_SPEECH_MS } from '@/lib/meetings/constants'
+import { summaryMarkdown } from '@/lib/meetings/summary/page'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
@@ -72,7 +73,8 @@ function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
 }
 
 interface MissingSummaryProps extends SummaryOfMeetingProps {
-  onTranscriptOpen: () => void
+  /** Absent while the transcript is already open. */
+  onTranscriptOpen?: () => void
 }
 
 /**
@@ -91,7 +93,8 @@ function NoSummary({ organizationId, meeting, onTranscriptOpen }: MissingSummary
       <EmptyState
         title='Too short to summarize'
         action={
-          spoken && (
+          spoken &&
+          onTranscriptOpen && (
             <Chip variant='border' onClick={onTranscriptOpen}>
               Open transcript
             </Chip>
@@ -195,20 +198,15 @@ export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: Meet
         <MeetingDocument {...props} part='summary' onLineSelect={onLineSelect} />
       </>
     )
-  const { gist, body } = meeting.summary
-  if (meeting.status === 'ready' && !gist && !body) return <EmptyState title='No summary' />
+  const page = summaryMarkdown(meeting.summary)
+  if (meeting.status === 'ready' && !page) return <EmptyState title='No summary' />
   return (
     <>
       {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}
       {failureNotice}
-      {gist && (
-        <p className='text-base leading-relaxed break-words text-[var(--text-primary)]'>{gist}</p>
-      )}
-      {body && (
-        <SummaryMarkdown meetingPath={organizationRoutes(organizationId).meeting(meeting.id)}>
-          {body}
-        </SummaryMarkdown>
-      )}
+      <SummaryMarkdown meetingPath={organizationRoutes(organizationId).meeting(meeting.id)}>
+        {page}
+      </SummaryMarkdown>
     </>
   )
 }
