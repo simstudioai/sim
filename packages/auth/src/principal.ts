@@ -588,18 +588,21 @@ export function serializePrincipal(principal: WorkflowExecutionPrincipal): Seria
       }
       return { version: 1, principal: { ...principal } }
     case 'delegated': {
-      /**
-       * Only an acting Copilot principal carries `userIsActing`: every other one keeps the shape
-       * every deployed parser accepts, and parses back as a stand-in.
-       */
-      const { userIsActing, ...rest } = { userIsActing: false, ...principal }
+      /** Written field by field so `userIsActing` never enters the strictly parsed principal. */
+      const { kind, serviceId, subjectUserId, workspaceId, delegationId, audience, resourceScope } =
+        principal
       return {
         version: 1,
         principal: {
-          ...rest,
-          ...(userIsActing ? { userIsActing } : {}),
+          kind,
+          serviceId,
+          subjectUserId,
+          workspaceId,
+          delegationId,
+          audience,
           issuedAt: principal.issuedAt.toISOString(),
           expiresAt: principal.expiresAt.toISOString(),
+          ...(resourceScope ? { resourceScope } : {}),
         },
       }
     }
@@ -730,14 +733,11 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
           'issuedAt',
           'expiresAt',
         ],
-        ['resourceScope', 'userIsActing']
+        ['resourceScope']
       )
       const serviceId = requireString(principal.serviceId, 'serviceId')
       if (serviceId !== 'copilot' && serviceId !== 'realtime') {
         throw new Error(`Unsupported delegated principal service ${serviceId}`)
-      }
-      if (principal.userIsActing !== undefined && typeof principal.userIsActing !== 'boolean') {
-        throw new Error('Serialized principal userIsActing must be a boolean')
       }
       const delegated = {
         kind,
@@ -751,13 +751,10 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
           ? {}
           : { resourceScope: parseResourceScope(principal.resourceScope) }),
       }
-      if (serviceId === 'realtime') {
-        if (principal.userIsActing !== undefined)
-          throw new Error('Serialized principal contains unsupported field userIsActing')
-        return { ...delegated, serviceId }
-      }
-      /** A principal serialized without the field was never recorded as its subject's own turn. */
-      return { ...delegated, serviceId, userIsActing: principal.userIsActing === true }
+      /** Whether it was its subject's own turn travels beside it: {@link parsePrincipalFields}. */
+      return serviceId === 'realtime'
+        ? { ...delegated, serviceId }
+        : { ...delegated, serviceId, userIsActing: false }
     }
     case 'resource_delegated':
       throw new Error('Resource delegation cannot be persisted for workflow execution')
@@ -766,6 +763,47 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
     default:
       throw new Error(`Unsupported serialized principal kind ${kind}`)
   }
+}
+
+/**
+ * A serialized principal and whether its Copilot turn was its subject's own, as sibling fields of
+ * whatever carries them (a token's claims, a job payload, a snapshot's metadata).
+ *
+ * The bit stays outside the principal because every deployed {@link parsePrincipal} refuses a field
+ * it does not know, while every carrier ignores an unknown sibling: a reader on the previous
+ * version still parses the principal, as a stand-in, rather than failing the run.
+ */
+export interface SerializedPrincipalFields {
+  principal: SerializedPrincipalV1
+  principalUserIsActing?: true
+}
+
+export function serializePrincipalFields(
+  principal: WorkflowExecutionPrincipal
+): SerializedPrincipalFields {
+  const acting =
+    principal.kind === 'delegated' && principal.serviceId === 'copilot' && principal.userIsActing
+  return {
+    principal: serializePrincipal(principal),
+    ...(acting ? { principalUserIsActing: true } : {}),
+  }
+}
+
+/** Reads {@link SerializedPrincipalFields}; a carrier without the bit holds a stand-in. */
+export function parsePrincipalFields(fields: {
+  principal?: unknown
+  principalUserIsActing?: unknown
+}): WorkflowExecutionPrincipal {
+  const principal = parsePrincipal(fields.principal)
+  if (fields.principalUserIsActing === undefined) return principal
+  if (
+    fields.principalUserIsActing !== true ||
+    principal.kind !== 'delegated' ||
+    principal.serviceId !== 'copilot'
+  ) {
+    throw new Error('Only a serialized Copilot principal can be recorded as acting')
+  }
+  return { ...principal, userIsActing: true }
 }
 
 export type PrincipalActor =

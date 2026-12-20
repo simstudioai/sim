@@ -1,7 +1,7 @@
 import {
-  parsePrincipal,
+  parsePrincipalFields,
   resolvePrincipalSubject,
-  serializePrincipal,
+  serializePrincipalFields,
   type WorkflowExecutionAuthority,
   type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
@@ -196,7 +196,7 @@ export async function generateInternalDelegationToken(
       : {}),
     serviceId: 'executor',
     workflowId,
-    ...(input.principal ? { principal: serializePrincipal(input.principal) } : {}),
+    ...(input.principal ? serializePrincipalFields(input.principal) : {}),
     ...(currentWorkflow ? { currentWorkflow } : {}),
     ...(executionId ? { executionId } : {}),
     ...(resumedBy ? { resumedBy } : {}),
@@ -245,7 +245,10 @@ export async function verifyInternalDelegationToken(
   let currentWorkflow: WorkflowExecutionAuthority | undefined
   if (payload.principal !== undefined) {
     try {
-      principal = parsePrincipal(payload.principal)
+      principal = parsePrincipalFields({
+        principal: payload.principal,
+        principalUserIsActing: payload.principalUserIsActing,
+      })
     } catch {
       throw new InvalidInternalDelegationTokenError()
     }

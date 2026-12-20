@@ -1,7 +1,7 @@
 import { trace } from '@opentelemetry/api'
 import {
-  parsePrincipal,
-  type SerializedPrincipalV1,
+  parsePrincipalFields,
+  type SerializedPrincipalFields,
   type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 import { createLogger, runWithRequestContext } from '@sim/logger'
@@ -82,9 +82,8 @@ export function buildWorkflowCorrelation(
   }
 }
 
-export type WorkflowExecutionPayload = {
+export type WorkflowExecutionPayload = SerializedPrincipalFields & {
   workflowId: string
-  principal: SerializedPrincipalV1
   userId: string
   billingAttribution: BillingAttributionSnapshot
   workspaceId: string
@@ -120,7 +119,10 @@ export type WorkflowExecutionPayload = {
   pinnedDeploymentVersionId?: string
 }
 
-type LegacyWorkflowExecutionPayload = Omit<WorkflowExecutionPayload, 'principal'> & {
+type LegacyWorkflowExecutionPayload = Omit<
+  WorkflowExecutionPayload,
+  'principal' | 'principalUserIsActing'
+> & {
   /** Jobs queued before execution principals were introduced omit this field. */
   principal?: undefined
 }
@@ -165,7 +167,7 @@ function requireLegacyWorkflowJobString(value: unknown, field: string): string {
 function parseWorkflowJobPrincipal(
   payload: WorkflowExecutionJobPayload
 ): WorkflowExecutionPrincipal {
-  if (payload.principal !== undefined) return parsePrincipal(payload.principal)
+  if (payload.principal !== undefined) return parsePrincipalFields(payload)
   const workflowId = requireLegacyWorkflowJobString(payload.workflowId, 'workflowId')
   const workspaceId = requireLegacyWorkflowJobString(payload.workspaceId, 'workspaceId')
   if (payload.enforceCredentialAccess === true) {

@@ -1,5 +1,6 @@
 import {
   parsePrincipal,
+  parsePrincipalFields,
   PrincipalSubjectUserRequiredError,
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
@@ -8,6 +9,7 @@ import {
   resolvePrincipalSubject,
   resolvePrincipalSubjectUserId,
   serializePrincipal,
+  serializePrincipalFields,
   toPrincipalActor,
 } from '@sim/auth/principal'
 import { describe, expect, it } from 'vitest'
@@ -229,7 +231,7 @@ describe('principal persistence', () => {
       resourceScope: { executionId: 'execution-1' },
     }
 
-    const restored = parsePrincipal(structuredClone(serializePrincipal(principal)))
+    const restored = parsePrincipalFields(structuredClone(serializePrincipalFields(principal)))
 
     expect(restored).toEqual(principal)
     expect(restored.kind === 'delegated' && restored.issuedAt).toBeInstanceOf(Date)
@@ -317,7 +319,6 @@ describe('principal persistence', () => {
         principal: {
           kind: 'delegated',
           serviceId: 'copilot',
-          userIsActing: true,
           subjectUserId: 'user-1',
           workspaceId: 'workspace-1',
           delegationId: 'delegation-1',

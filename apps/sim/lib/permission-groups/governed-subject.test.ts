@@ -1,4 +1,9 @@
-import { parsePrincipal, serializePrincipal } from '@sim/auth/principal'
+import {
+  parsePrincipal,
+  parsePrincipalFields,
+  serializePrincipalFields,
+  type WorkflowExecutionPrincipal,
+} from '@sim/auth/principal'
 import {
   createDelegatedPrincipal,
   createExecutorPrincipal,
@@ -11,7 +16,7 @@ import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 const acting = createDelegatedPrincipal({ userIsActing: true })
 const standIn = createDelegatedPrincipal({ userIsActing: false })
 
-function runStartedBy(principal: Parameters<typeof serializePrincipal>[0]) {
+function runStartedBy(principal: WorkflowExecutionPrincipal) {
   return createExecutorPrincipal({
     delegationContext: { kind: 'workflow_execution', workflowId: 'workflow-1', principal },
   })
@@ -29,17 +34,14 @@ describe('principalHoldsGrants', () => {
     expect(principalHoldsGrants(acting, 'user-2')).toBe(false)
   })
 
-  it('keeps the acting bit through serialization and reads a principal without it as a stand-in', () => {
-    expect(principalHoldsGrants(parsePrincipal(serializePrincipal(acting)), 'user-1')).toBe(true)
-    expect(principalHoldsGrants(parsePrincipal(serializePrincipal(standIn)), 'user-1')).toBe(false)
-
-    const { userIsActing: _dropped, ...legacy } = serializePrincipal(acting).principal as Record<
-      string,
-      unknown
-    >
-    expect(principalHoldsGrants(parsePrincipal({ version: 1, principal: legacy }), 'user-1')).toBe(
-      false
-    )
+  it('carries the acting bit beside the serialized principal, never inside it', () => {
+    const written = serializePrincipalFields(acting)
+    expect(written.principal.principal).not.toHaveProperty('userIsActing')
+    expect(principalHoldsGrants(parsePrincipalFields(written), 'user-1')).toBe(true)
+    expect(
+      principalHoldsGrants(parsePrincipalFields(serializePrincipalFields(standIn)), 'user-1')
+    ).toBe(false)
+    expect(principalHoldsGrants(parsePrincipal(written.principal), 'user-1')).toBe(false)
   })
 
   it('decides an executor principal by the principal that started its run', () => {

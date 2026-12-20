@@ -9,9 +9,11 @@ import {
 import { checkInternalApiKey } from '@/lib/mothership/request/http'
 
 /**
- * The worker calls back for a turn Sim already admitted and carries no turn authority, so this
- * counts the user's grants as that admission did; refusing them would refuse Chat to a person
- * whose Chat access comes from a grant.
+ * The worker calls back for a turn Sim already admitted and reports no turn identity, so its
+ * principals count the user's grants: refusing them would refuse Chat to a person whose Chat access
+ * comes from a grant. What they decide stays within what admission allowed (Chat access) or is a
+ * read: catalog listing, which execution rechecks under the turn's own authority, and a watched
+ * run's log projection. A write a worker callback authorizes counts no grants (memory access).
  */
 export const WORKER_TURN_IS_ACTING = true
 
