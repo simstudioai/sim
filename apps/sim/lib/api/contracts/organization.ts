@@ -324,7 +324,7 @@ const successResponseSchema = z
 /**
  * The organization roster. With `limit` it is one email-ordered page of people, resumed with
  * `cursor`; invitations, workspaces and `memberTotal` come on the first page. Without `limit`, the
- * whole roster, as callers that predate paging read it.
+ * whole roster.
  */
 export const getOrganizationRosterContract = defineRouteContract({
   method: 'GET',

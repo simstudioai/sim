@@ -283,7 +283,6 @@ export function useSendWorkspaceInvitations() {
       for (const workspaceId of variables.workspaceIds) {
         queryClient.invalidateQueries({ queryKey: invitationKeys.list(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.permissions(workspaceId) })
-        queryClient.invalidateQueries({ queryKey: workspaceHostKeys.detail(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.members(workspaceId) })
       }
       if (variables.organizationId) {
@@ -422,9 +421,6 @@ export function useRemoveWorkspaceMember() {
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: workspaceKeys.permissions(variables.workspaceId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: workspaceHostKeys.detail(variables.workspaceId),
       })
       queryClient.invalidateQueries({
         queryKey: workspaceKeys.members(variables.workspaceId),

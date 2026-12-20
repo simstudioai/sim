@@ -115,8 +115,12 @@ const usableOrgSubscription = {
   id: 'sub-db-team-1',
   plan: 'team',
   seats: 2,
+  metadata: null,
+  billingInterval: null,
   periodStart: new Date('2026-05-01T00:00:00.000Z'),
   periodEnd: new Date('2026-06-01T00:00:00.000Z'),
+  allowancePeriodStart: null,
+  allowanceSeatMonths: null,
   stripeSubscriptionId: 'sub_team_1',
   stripeCustomerId: 'cus_team_1',
 }
@@ -521,7 +525,7 @@ describe('checkAndBillOverageThreshold', () => {
     await checkAndBillOverageThreshold('user-1')
 
     expect(mockComputeOrgOverageAmount).toHaveBeenCalledWith({
-      subscription: expect.objectContaining({ plan: 'team', seats: 2, metadata: undefined }),
+      subscription: expect.objectContaining({ plan: 'team', seats: 2, metadata: null }),
       periodStart: new Date('2026-05-01T00:00:00.000Z'),
       periodEnd: new Date('2026-06-01T00:00:00.000Z'),
       organizationId: userSubscription.referenceId,

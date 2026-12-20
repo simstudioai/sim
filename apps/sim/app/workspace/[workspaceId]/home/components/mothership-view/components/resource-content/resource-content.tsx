@@ -497,9 +497,7 @@ function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowAc
     void setActiveWorkflow(workflowId)
   }, [workflowId, setActiveWorkflow])
 
-  const isRunButtonDisabled =
-    !isExecuting &&
-    (isUsageGateLoading || (!effectivePermissions.canRead && !effectivePermissions.isLoading))
+  const isRunButtonDisabled = !isExecuting && (isUsageGateLoading || !effectivePermissions.canRead)
 
   const handleRun = async () => {
     setActiveWorkflow(workflowId)

@@ -282,7 +282,9 @@ export async function removeGroupMembers(
 
 /**
  * Whether the group is mapped to any Sim access. Moving people in or out of an unmapped group
- * changes nobody's desired access, so it needs no projection.
+ * needs no projection: projection acts only on mappings. An access grant that names the directory
+ * group can still change what they may reach, but it reads the group's membership when it is
+ * used, so there is nothing to project.
  */
 export async function groupHasMappings(tx: DbOrTx, groupId: string): Promise<boolean> {
   const [row] = await tx

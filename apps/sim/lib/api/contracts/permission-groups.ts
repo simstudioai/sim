@@ -316,9 +316,8 @@ export const deletePermissionGroupContract = defineRouteContract({
 })
 
 /**
- * A group's members in the order they were added. Without `limit` the whole group is returned,
- * as before paging existed; with it, one page and the cursor that resumes it. `search` matches the
- * member's name or email.
+ * A group's members in the order they were added. Without `limit` the whole group is returned;
+ * with it, one page and the cursor that resumes it. `search` matches the member's name or email.
  */
 export const listPermissionGroupMembersContract = defineRouteContract({
   method: 'GET',

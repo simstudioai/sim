@@ -5,25 +5,23 @@
  */
 
 import { db } from '@sim/db'
-import { usageLogCostRollupState } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type {
   BillingEntity,
   BillingEntityType,
   UsageQueryPeriod,
 } from '@/lib/billing/core/usage-log'
 import {
+  DAY_MS,
   ledgerCostSql,
+  readUsageRollupState,
   rolledUpCostSql,
-  USAGE_ROLLUP_STATE_ID,
+  type UsageRollupState,
 } from '@/lib/billing/usage-rollup/read'
 import { toDecimal } from '@/lib/billing/utils/decimal'
-import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('UsageRollupVerify')
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Bounds each verifier comparison, which sums the payer's ledger rows for the window. */
 const COMPARISON_STATEMENT_TIMEOUT_MS = 60_000
@@ -79,26 +77,7 @@ async function compareWindow(
   )
 }
 
-interface RollupState {
-  backfillComplete: boolean
-  readsEnabled: boolean
-}
-
-async function readRollupState(executor: DbOrTx = db): Promise<RollupState> {
-  const [state] = await executor
-    .select({
-      completedAt: usageLogCostRollupState.backfillCompletedAt,
-      readsEnabled: usageLogCostRollupState.readsEnabled,
-    })
-    .from(usageLogCostRollupState)
-    .where(eq(usageLogCostRollupState.id, USAGE_ROLLUP_STATE_ID))
-  return {
-    backfillComplete: Boolean(state?.completedAt),
-    readsEnabled: state?.readsEnabled === true,
-  }
-}
-
-interface UsageRollupVerification extends RollupState {
+interface UsageRollupVerification extends UsageRollupState {
   comparisons: RollupComparison[]
   mismatches: RollupComparison[]
   /** Why reads must not be enabled yet, or `null` when the run found nothing against it. */
@@ -106,7 +85,7 @@ interface UsageRollupVerification extends RollupState {
 }
 
 function verificationFailure(
-  state: RollupState,
+  state: UsageRollupState,
   comparisons: RollupComparison[],
   mismatches: RollupComparison[]
 ): string | null {
@@ -126,7 +105,7 @@ function verificationFailure(
  * `null`, and re-reconcile first on a mismatch (see `usageLogCostRollupState`).
  */
 export async function verifyUsageRollup(limit: number): Promise<UsageRollupVerification> {
-  const state = await readRollupState()
+  const state = await readUsageRollupState(db)
   const now = new Date()
   const since = new Date(now.getTime() - 30 * DAY_MS)
   const payers = await db.execute<{
@@ -190,9 +169,9 @@ export async function verifyUsageRollup(limit: number): Promise<UsageRollupVerif
 /**
  * Compares today's rollup with today's ledger rows for `count` payers with usage today, picked at
  * random so successive passes cover different ones; a payer's day is at most one day of its rows.
- * Each statement, the pick included, is bounded by {@link DRIFT_STATEMENT_TIMEOUT_MS}. Logs a mismatch at error
- * level and returns how many there were. Does nothing until the backfill is complete, since the
- * rollup is not expected to match before then.
+ * Each statement, the pick included, is bounded by {@link DRIFT_STATEMENT_TIMEOUT_MS}. Logs a
+ * mismatch at error level and returns how many there were. Does nothing until the backfill is
+ * complete, since the rollup is not expected to match before then.
  */
 export async function checkUsageRollupDrift(count: number): Promise<number> {
   const today = new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS)
@@ -200,7 +179,7 @@ export async function checkUsageRollupDrift(count: number): Promise<number> {
   const payers = await db.transaction(
     async (tx): Promise<Array<{ entityType: BillingEntityType; entityId: string }>> => {
       await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${DRIFT_STATEMENT_TIMEOUT_MS}ms'`))
-      if (!(await readRollupState(tx)).backfillComplete) return []
+      if (!(await readUsageRollupState(tx)).backfillComplete) return []
       return tx.execute<{ entityType: BillingEntityType; entityId: string }>(sql`
         SELECT billing_entity_type AS "entityType", billing_entity_id AS "entityId"
         FROM usage_log_daily_cost

@@ -88,8 +88,6 @@ const WorkspacePermissionsContext = createContext<WorkspacePermissionsContextTyp
     canEdit: false,
     canAdmin: false,
     userPermissions: 'read',
-    isLoading: false,
-    error: null,
   },
 })
 

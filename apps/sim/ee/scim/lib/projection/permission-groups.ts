@@ -29,7 +29,7 @@ const logger = createLogger('ScimPermissionGroupProjection')
 /** Ids bound per statement, well within PostgreSQL's limit on parameters. */
 const CHUNK = 5_000
 
-export interface PermissionGroupChanges {
+interface PermissionGroupChanges {
   added: ProjectionGrant[]
   removed: ProjectionGrant[]
 }
@@ -71,14 +71,14 @@ interface GroupState {
  *
  * All withdrawals come before any grant, so a move between groups frees its workspace slot. A
  * person's grants are made in their desired order, one round at a time, so a person granted two
- * groups that overlap gets the first and is refused the second, as before.
+ * groups that overlap gets the first and is refused the second.
  *
- * Two modes narrow it. `withdrawScimUserIds` limits withdrawals to those people, for a caller
- * that ends the rest of a group's access later: a person keeps their old policy for as long as
- * they keep the access it governs. `withdrawOnly` changes nothing at all: lifting a policy is a
- * loosening, not a withdrawal, so a directory that can no longer grant leaves policies in place.
- * Someone it moved from a looser policy to a stricter one therefore keeps the looser one while
- * their access lasts; a switched-off directory no longer decides policy, so that is accepted.
+ * Withdrawals are limited to `withdrawScimUserIds`, for a caller that ends the rest of a group's
+ * access later: a person keeps their old policy for as long as they keep the access it governs.
+ * A projection in withdraw-only mode never runs this pass: lifting a policy is a loosening, not a
+ * withdrawal, so a directory that can no longer grant leaves policies in place. Someone it moved
+ * from a looser policy to a stricter one therefore keeps the looser one while their access lasts;
+ * a switched-off directory no longer decides policy, so that is accepted.
  *
  * The caller holds the organization lock. The permission-group lock is the leaf, taken before
  * anything is read once there is any mapped or recorded group to look at, and no advisory lock may
@@ -90,13 +90,12 @@ export async function projectPermissionGroupsTx(
     connectionId: string
     organizationId: string
     scimUserIds: string[]
-    withdrawOnly?: boolean
-    withdrawScimUserIds?: string[]
+    withdrawScimUserIds: string[]
   }
 ): Promise<PermissionGroupChanges> {
   const changes: PermissionGroupChanges = { added: [], removed: [] }
   const ids = [...new Set(params.scimUserIds)].sort()
-  if (ids.length === 0 || params.withdrawOnly) return changes
+  if (ids.length === 0) return changes
 
   const [connection] = await tx
     .select({ settings: scimConnection.settings })
@@ -184,9 +183,7 @@ export async function projectPermissionGroupsTx(
     lockTimeoutAlreadyBounded: true,
   })
   const groups = await loadGroups(tx, params.organizationId, [...groupIds], subjects)
-  const mayWithdraw = params.withdrawScimUserIds
-    ? new Set(params.withdrawScimUserIds)
-    : new Set(ids)
+  const mayWithdraw = new Set(params.withdrawScimUserIds)
 
   const plans = subjects.map((subject) => {
     const desired = desiredBy.get(subject.scimUserId) ?? []

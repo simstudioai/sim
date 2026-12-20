@@ -66,11 +66,10 @@ export function TransferOwnershipDialog({
   const { hosted } = useDeploymentShape()
   /** Whether anyone could take over at all, read without the search so it does not flicker. */
   const everyone = useOrganizationRoster(organizationId, '', { enabled: open })
-  const searched = useOrganizationRoster(
-    organizationId,
-    useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim(),
-    { enabled: open }
-  )
+  const searchTerm = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
+  const searched = useOrganizationRoster(organizationId, searchTerm, { enabled: open })
+  const isSearching =
+    search.trim() !== searchTerm || searched.isPlaceholderData || searched.isPending
   const members = searched.data?.members ?? []
   const isLoadingMembers = everyone.isPending
 
@@ -216,7 +215,7 @@ export function TransferOwnershipDialog({
                 />
               ) : candidates.length === 0 && !searched.hasNextPage ? (
                 <div className='px-3 py-4 text-center text-small text-[var(--text-muted)]'>
-                  {searched.isFetching ? 'Searching…' : `No members matching “${search}”`}
+                  {isSearching ? 'Searching…' : `No members matching “${search}”`}
                 </div>
               ) : (
                 <ul className='divide-y divide-[var(--border-1)]'>

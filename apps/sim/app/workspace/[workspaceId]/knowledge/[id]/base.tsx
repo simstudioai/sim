@@ -1017,18 +1017,16 @@ export function KnowledgeBase({
                 }
               : undefined,
             dropdownItems: [
-              ...(userPermissions.canEdit || userPermissions.isLoading
+              ...(userPermissions.canEdit
                 ? [
                     {
                       label: 'Rename',
                       icon: Pencil,
-                      disabled: !userPermissions.canEdit,
                       onClick: () => kbRename.startRename(id, knowledgeBaseName),
                     },
                     {
                       label: 'Tags',
                       icon: TagIcon,
-                      disabled: !userPermissions.canEdit,
                       onClick: () => setShowTagsModal(true),
                     },
                   ]
@@ -1054,7 +1052,6 @@ export function KnowledgeBase({
       kbRename.cancelRename,
       kbRename.startRename,
       userPermissions.canEdit,
-      userPermissions.isLoading,
       canDeleteBase,
     ]
   )
@@ -1064,12 +1061,11 @@ export function KnowledgeBase({
       ...(canExport
         ? [{ text: 'Export', icon: Download, onSelect: () => downloadKnowledgeBaseExport(id) }]
         : []),
-      ...(canAddConnector && (userPermissions.canEdit || userPermissions.isLoading)
+      ...(canAddConnector && userPermissions.canEdit
         ? [
             {
               text: 'New connector',
               icon: Plus,
-              disabled: !userPermissions.canEdit,
               onSelect: () => setShowAddConnectorModal(true),
             },
           ]
@@ -1092,7 +1088,6 @@ export function KnowledgeBase({
       canUploadDocuments,
       canAddConnector,
       userPermissions.canEdit,
-      userPermissions.isLoading,
       setShowAddConnectorModal,
       handleAddDocuments,
     ]

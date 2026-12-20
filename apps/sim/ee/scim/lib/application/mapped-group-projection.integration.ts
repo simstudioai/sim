@@ -103,6 +103,7 @@ import { planGrantChanges, resolveDesiredGrants } from '@/ee/scim/lib/projection
 import { projectPermissionGroupsTx } from '@/ee/scim/lib/projection/permission-groups'
 import {
   PROJECTION_BATCH_SIZE,
+  reconcileUsersProjection,
   reconcileUsersProjectionWithin,
 } from '@/ee/scim/lib/projection/reconcile-user'
 import { ScimError } from '@/ee/scim/lib/protocol/errors'
@@ -1668,11 +1669,13 @@ describe('the set-based permission-group pass', () => {
           lockManualMembership: scenario.lockManualMembership,
         })
       }
+      const scimUserIds = setBased.people.map((person) => person.scimUserId)
       await db.transaction((tx) =>
         projectPermissionGroupsTx(tx, {
           connectionId: setBased.directory.connectionId,
           organizationId: setBased.directory.organizationId,
-          scimUserIds: setBased.people.map((person) => person.scimUserId),
+          scimUserIds,
+          withdrawScimUserIds: scimUserIds,
         })
       )
 
@@ -1835,13 +1838,14 @@ describe('policies and the backstops', () => {
         )
       }
     }
-    const project = (withdrawOnly = false) =>
+    const scimUserIds = people.map((person) => person.scimUserId)
+    const project = () =>
       db.transaction((tx) =>
         projectPermissionGroupsTx(tx, {
           connectionId: directory.connectionId,
           organizationId: directory.organizationId,
-          scimUserIds: people.map((person) => person.scimUserId),
-          withdrawOnly,
+          scimUserIds,
+          withdrawScimUserIds: scimUserIds,
         })
       )
 
@@ -1851,7 +1855,15 @@ describe('policies and the backstops', () => {
 
     await setMembers([])
     /** Withdraw-only lifts no policy: that would loosen, not withdraw. */
-    expect(await project(true)).toEqual({ added: [], removed: [] })
+    const withdrawOnly = await db.transaction((tx) =>
+      reconcileUsersProjection(tx, {
+        connectionId: directory.connectionId,
+        organizationId: directory.organizationId,
+        scimUserIds: scimUserIds.slice(0, PROJECTION_BATCH_SIZE),
+        mode: 'withdraw-only',
+      })
+    )
+    expect(withdrawOnly.mode).toBe('withdraw-only')
     expect(await governedBy(policy)).toEqual(userIdsOf(people))
     expect((await project()).removed).toHaveLength(people.length)
     expect(await governedBy(policy)).toEqual([])

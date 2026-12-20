@@ -52,19 +52,19 @@ interface OrganizationOverageTerms {
 }
 
 function sameInstant(a: Date | null, b: Date | null): boolean {
-  return (a?.getTime() ?? null) === (b?.getTime() ?? null)
+  return a?.getTime() === b?.getTime()
 }
 
 function sameOverageTerms(a: OrganizationOverageTerms, b: OrganizationOverageTerms): boolean {
   return (
     a.plan === b.plan &&
-    (a.seats ?? null) === (b.seats ?? null) &&
-    JSON.stringify(a.metadata ?? null) === JSON.stringify(b.metadata ?? null) &&
-    (a.billingInterval ?? null) === (b.billingInterval ?? null) &&
+    a.seats === b.seats &&
+    JSON.stringify(a.metadata) === JSON.stringify(b.metadata) &&
+    a.billingInterval === b.billingInterval &&
     sameInstant(a.periodStart, b.periodStart) &&
     sameInstant(a.periodEnd, b.periodEnd) &&
     sameInstant(a.allowancePeriodStart, b.allowancePeriodStart) &&
-    (a.allowanceSeatMonths ?? null) === (b.allowanceSeatMonths ?? null)
+    a.allowanceSeatMonths === b.allowanceSeatMonths
   )
 }
 

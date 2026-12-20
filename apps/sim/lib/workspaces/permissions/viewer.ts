@@ -1,8 +1,8 @@
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import {
+  findWorkspaceMembers,
   getEffectiveWorkspacePermission,
-  getUsersWithPermissions,
   getWorkspaceWithOwner,
   isOrganizationAdminOrOwner,
   type WorkspaceMemberWithRole,
@@ -58,7 +58,7 @@ export async function getWorkspacePermissionsForViewer(
   if (permission === null) return null
 
   const [members, includeInheritedAdmins] = await Promise.all([
-    getUsersWithPermissions(workspaceId, ws),
+    findWorkspaceMembers(workspaceId, {}, ws),
     canViewInheritedAdmins(ws.organizationId, userId),
   ])
   const users = includeInheritedAdmins ? members : members.filter((row) => row.hasWorkspaceGrant)

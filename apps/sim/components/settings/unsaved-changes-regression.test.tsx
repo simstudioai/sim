@@ -188,8 +188,6 @@ beforeEach(() => {
     canEdit: true,
     canRead: true,
     userPermissions: 'admin',
-    isLoading: false,
-    error: null,
   })
   useSettingsDirtyStore.getState().reset()
   client = new QueryClient({

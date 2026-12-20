@@ -23,6 +23,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm'
+import type { SelectedFields } from 'drizzle-orm/pg-core'
 import { type CursorKey, searchFilter } from '@/lib/api/list-query'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
@@ -55,7 +56,7 @@ interface ReadOrganizationRosterInput {
   organizationId: string
   /**
    * Reads one page of people (members and, for admins, outside collaborators) in email order.
-   * Absent reads the whole roster, for callers that predate paging.
+   * Absent reads the whole roster, as the Assistant settings tools do.
    */
   limit?: number
   /** The `[email]` keyset of the last person on the previous page. */
@@ -122,22 +123,37 @@ function readMemberRows(organizationId: string, window: PageWindow) {
   return window.limit === undefined ? query : query.limit(window.limit + 1)
 }
 
-/** People holding a grant on a live workspace of the organization without being its members. */
+/**
+ * Selects `fields` over the grants of outside collaborators, people holding a grant on a live
+ * workspace of the organization without being its members, one row per grant.
+ */
+function selectOutsideCollaboratorGrants<TSelection extends SelectedFields>(
+  organizationId: string,
+  fields: TSelection,
+  filter: SQL | undefined
+) {
+  return db
+    .select(fields)
+    .from(permissions)
+    .innerJoin(workspace, liveOrganizationWorkspace(organizationId))
+    .innerJoin(user, eq(permissions.userId, user.id))
+    .leftJoin(member, and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
+    .where(and(eq(permissions.entityType, 'workspace'), isNull(member.id), filter))
+}
+
 function readExternalRows(organizationId: string, window: PageWindow) {
-  const query = db
-    .select({
+  const query = selectOutsideCollaboratorGrants(
+    organizationId,
+    {
       userId: user.id,
       name: user.name,
       email: user.email,
       image: user.image,
       suspendedAt: user.suspendedAt,
       createdAt: sql<Date>`min(${permissions.createdAt})`.mapWith(permissions.createdAt),
-    })
-    .from(permissions)
-    .innerJoin(workspace, liveOrganizationWorkspace(organizationId))
-    .innerJoin(user, eq(permissions.userId, user.id))
-    .leftJoin(member, and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
-    .where(and(eq(permissions.entityType, 'workspace'), isNull(member.id), windowFilter(window)))
+    },
+    windowFilter(window)
+  )
     .groupBy(user.id)
     .orderBy(asc(emailOrder))
   return window.limit === undefined ? query : query.limit(window.limit + 1)
@@ -156,18 +172,11 @@ async function countRosterPeople(
       .innerJoin(user, eq(member.userId, user.id))
       .where(and(eq(member.organizationId, organizationId), memberSearch(search))),
     includeExternal
-      ? db
-          .select({ value: countDistinct(permissions.userId) })
-          .from(permissions)
-          .innerJoin(workspace, liveOrganizationWorkspace(organizationId))
-          .innerJoin(user, eq(permissions.userId, user.id))
-          .leftJoin(
-            member,
-            and(eq(member.userId, permissions.userId), eq(member.organizationId, organizationId))
-          )
-          .where(
-            and(eq(permissions.entityType, 'workspace'), isNull(member.id), memberSearch(search))
-          )
+      ? selectOutsideCollaboratorGrants(
+          organizationId,
+          { value: countDistinct(permissions.userId) },
+          memberSearch(search)
+        )
       : Promise.resolve([{ value: 0 }]),
   ])
   return (members[0]?.value ?? 0) + (externals[0]?.value ?? 0)

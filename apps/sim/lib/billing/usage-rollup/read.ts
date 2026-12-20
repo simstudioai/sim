@@ -23,28 +23,46 @@ import {
 } from '@sim/db/schema'
 import { and, eq, gte, lt, type SQL, sql } from 'drizzle-orm'
 import type { BillingEntity, UsageQueryPeriod } from '@/lib/billing/core/usage-log'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
 /** The rollup's one state row. */
 export const USAGE_ROLLUP_STATE_ID = 'usage_log'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+/** One UTC day, the rollup's bucket. */
+export const DAY_MS = 24 * 60 * 60 * 1000
+
+/** The rollup's state as reads and the verifier see it. */
+export interface UsageRollupState {
+  backfillComplete: boolean
+  readsEnabled: boolean
+}
 
 /**
- * Whether reads use the rollup: its backfill is complete and an operator has enabled it. Read on
- * `tx`, so it comes from the same database (primary or replica) as the sum after it. Completion
- * stays set once reached, so an operator turns reads off by clearing `reads_enabled`, which no
- * code sets.
+ * Reads the rollup's state row on `executor`. Completion is cleared again by a `TRUNCATE` of
+ * `usage_log` or an operator's re-reconcile (see `usageLogCostRollupState`); an operator turns
+ * reads off by clearing `reads_enabled`, which no code sets.
  */
-async function isRollupServing(tx: DbTransaction): Promise<boolean> {
-  const [state] = await tx
+export async function readUsageRollupState(executor: DbOrTx): Promise<UsageRollupState> {
+  const [state] = await executor
     .select({
       completedAt: usageLogCostRollupState.backfillCompletedAt,
       readsEnabled: usageLogCostRollupState.readsEnabled,
     })
     .from(usageLogCostRollupState)
     .where(eq(usageLogCostRollupState.id, USAGE_ROLLUP_STATE_ID))
-  return Boolean(state?.completedAt) && state?.readsEnabled === true
+  return {
+    backfillComplete: Boolean(state?.completedAt),
+    readsEnabled: state?.readsEnabled === true,
+  }
+}
+
+/**
+ * Whether reads use the rollup: its backfill is complete and an operator has enabled it. Read on
+ * `tx`, so it comes from the same database (primary or replica) as the sum after it.
+ */
+async function isRollupServing(tx: DbTransaction): Promise<boolean> {
+  const state = await readUsageRollupState(tx)
+  return state.backfillComplete && state.readsEnabled
 }
 
 /** The SUM of one cost table's rows matching `where`, as a scalar subquery. */

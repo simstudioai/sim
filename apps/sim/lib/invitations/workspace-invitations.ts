@@ -27,7 +27,6 @@ import {
   grantWorkspaceAccessDirectly,
   type GrantWorkspaceAccessDirectlyInput,
 } from '@/lib/invitations/direct-grant'
-import { isLiveInvitation } from '@/lib/invitations/expiry'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import {
   cancelPendingInvitation,
@@ -465,7 +464,7 @@ async function validateLockedWorkspaceInvitationContext({
     organizationId &&
     membershipIntent === 'internal' &&
     requiresSeat &&
-    !isLiveInvitation(await findPendingOrganizationInvitation(tx, organizationId, inviteeEmail))
+    !(await findPendingOrganizationInvitation(tx, organizationId, inviteeEmail))
   ) {
     const seatValidation = await validateSeatAvailability(organizationId, 1, { executor: tx })
     if (!seatValidation.canInvite) {

@@ -36,12 +36,14 @@ import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directo
 import {
   planGrantChanges,
   type ProjectionGrant,
+  type ProjectionTargetKind,
   resolveDesiredGrants,
 } from '@/ee/scim/lib/projection/grants'
 import {
   projectPermissionGroupsTx,
   refusedPolicyGrants,
 } from '@/ee/scim/lib/projection/permission-groups'
+import { PG_LOCK_NOT_AVAILABLE } from '@/ee/scim/lib/protocol/errors'
 
 const logger = createLogger('ScimProjection')
 
@@ -90,7 +92,7 @@ function addChanges(total: ProjectionChanges, changes: ProjectionChanges): void 
  * connection an administrator switched off, or an organization whose entitlement lapsed. Its
  * withdrawals still land, so nobody it removed keeps access; nothing new is granted.
  */
-export type ProjectionMode = 'full' | 'withdraw-only'
+type ProjectionMode = 'full' | 'withdraw-only'
 
 /**
  * What projection may do for a connection now: everything while it is active and its organization
@@ -116,8 +118,12 @@ export async function projectionModeFor(
 /** Users per transaction when projecting outside a request's own transaction; the organization lock is held for the batch. */
 export const PROJECTION_BATCH_SIZE = 25
 
+type AccessGrant = ProjectionGrant & {
+  targetKind: Exclude<ProjectionTargetKind, 'permission_group'>
+}
+
 /** Workspace and role grants; permission groups go through {@link projectPermissionGroupsTx}. */
-function isAccessGrant(grant: ProjectionGrant): boolean {
+function isAccessGrant(grant: ProjectionGrant): grant is AccessGrant {
   return grant.targetKind !== 'permission_group'
 }
 
@@ -212,7 +218,7 @@ async function applyGrant(
   params: {
     organizationId: string
     userId: string
-    grant: ProjectionGrant
+    grant: AccessGrant
     previousGrant?: ProjectionGrant
     baselinePermission: PermissionType | null
     lockManualMembership: boolean
@@ -252,8 +258,6 @@ async function applyGrant(
       if (grant.targetId !== 'admin') return 'skipped'
       return setOrganizationRole(tx, params.organizationId, params.userId, 'admin')
     }
-    case 'permission_group':
-      throw new Error('Permission groups are projected by projectPermissionGroupsTx')
   }
 }
 
@@ -310,7 +314,7 @@ async function withdrawGrant(
   params: {
     organizationId: string
     userId: string
-    grant: ProjectionGrant
+    grant: AccessGrant
     lockManualMembership: boolean
     foreignWorkspaceIds: Set<string>
   }
@@ -376,8 +380,6 @@ async function withdrawGrant(
         .where(eq(workspace.organizationId, params.organizationId))
       return workspaces.map(({ id }) => id)
     }
-    case 'permission_group':
-      throw new Error('Permission groups are projected by projectPermissionGroupsTx')
   }
 }
 
@@ -388,7 +390,7 @@ async function withdrawGrant(
  */
 async function planUserProjection(
   executor: DbOrTx,
-  params: { connectionId: string; organizationId: string; scimUserId: string; userId: string }
+  params: { organizationId: string; scimUserId: string; userId: string }
 ) {
   const current = await currentGrants(executor, params.scimUserId)
   const mapped = resolveDesiredGrants(await loadMappingRows(executor, params.scimUserId))
@@ -411,28 +413,24 @@ async function planUserProjection(
 }
 
 /**
- * Brings a user's Sim access in line with their directory groups.
+ * Brings a user's workspace and role grants in line with their directory groups; permission
+ * groups are left to the caller's set-based {@link projectPermissionGroupsTx} pass. The caller
+ * holds the organization lock.
  *
  * Idempotent by construction: it reads the desired set, reads what SCIM granted
  * before, and acts only on the difference. Running it twice changes nothing the
  * second time, which is what lets the reconcile job re-run it over every user
  * without a dry-run mode.
  */
-export async function reconcileUserProjection(
+async function reconcileUserProjection(
   tx: DbTransaction,
   params: {
     connectionId: string
     organizationId: string
     scimUserId: string
-    mode?: ProjectionMode
-    /**
-     * `skip` when the caller projects permission groups for everyone it touches itself, set-based,
-     * with {@link projectPermissionGroupsTx}.
-     */
-    permissionGroups?: 'skip'
+    mode: ProjectionMode
   }
 ): Promise<ProjectionDelta> {
-  await acquireOrganizationMutationLock(tx, params.organizationId)
   const [record] = await tx
     .select({ userId: scimUser.userId, settings: scimConnection.settings })
     .from(scimUser)
@@ -460,7 +458,6 @@ export async function reconcileUserProjection(
   })
 
   const { actual, foreignWorkspaceIds, plan } = await planUserProjection(tx, {
-    connectionId: params.connectionId,
     organizationId: params.organizationId,
     scimUserId: params.scimUserId,
     userId: record.userId,
@@ -503,7 +500,8 @@ export async function reconcileUserProjection(
   }
 
   const applications = params.mode === 'withdraw-only' ? [] : plan.apply
-  for (const { grant, previousGrant } of applications.filter(({ grant }) => isAccessGrant(grant))) {
+  for (const { grant, previousGrant } of applications) {
+    if (!isAccessGrant(grant)) continue
     const currentPermission =
       grant.targetKind === 'workspace'
         ? (actual.find(
@@ -576,47 +574,31 @@ export async function reconcileUserProjection(
    * a workspace this pass takes away and gives back, by grant or by role, keeps
    * going.
    */
-  if (params.permissionGroups !== 'skip') {
-    const policies = await projectPermissionGroupsTx(tx, {
-      connectionId: params.connectionId,
-      organizationId: params.organizationId,
-      scimUserIds: [params.scimUserId],
-      withdrawOnly: params.mode === 'withdraw-only',
-      withdrawScimUserIds: delta.accessKept.length > 0 ? [] : [params.scimUserId],
-    })
-    delta.added.push(...policies.added)
-    delta.removed.push(...policies.removed)
-  }
-
   delta.stoppedRuns = await stopRunsWithoutWorkspaceAccessTx(tx, record.userId, [...accessEndedIn])
   return delta
 }
 
 /** How long a bounded batch waits for one person's own locks before leaving them for later. */
 const PERSON_LOCK_TIMEOUT_MS = 250
-/** PostgreSQL's lock-not-available code, raised when a capped lock wait times out. */
-const PG_LOCK_NOT_AVAILABLE = '55P03'
 /** How long a bounded batch waits for the permission-group lock its closing policy pass takes. */
 const POLICY_LOCK_TIMEOUT_MS = 2_000
 
 /**
  * Projects several users in the caller's transaction: each one's workspace and role grants, then
- * one set-based permission-group pass for all of them, last. A person whose access a withdrawal
- * had to leave in place keeps their policies with it.
+ * one set-based permission-group pass for all of them, skipped in withdraw-only mode. A person
+ * whose access a withdrawal had to leave in place keeps their policies with it.
  *
- * Lock order: the organization lock heads it, every user's own locks follow, and the
- * permission-group leaf comes once, at the very end. Nothing here takes an advisory lock after the
- * leaf, so a transaction that holds a user lock and then waits for the leaf (workspace creation
- * does) can never be waited on by this one.
+ * Lock order: the organization lock, then each user's own locks, then the permission-group leaf
+ * once, at the very end. Nothing here takes an advisory lock after the leaf, so a transaction that
+ * holds a user lock and then waits for the leaf (workspace creation does) can never be waited on
+ * by this one.
  *
  * With `maxHoldMs` the batch is bounded: its clock starts once the organization lock is granted,
- * it takes on no one new once that long has passed, and every lock wait after that, advisory or
- * row, whoever's helper asks for it, is capped at {@link PERSON_LOCK_TIMEOUT_MS}
- * (`capLockTimeout`). Each person runs in a savepoint; the person who times out or fails is rolled
- * back alone and ends the batch, everyone before them committing with it. The policy pass then
- * covers exactly the people the batch keeps, waiting at most {@link POLICY_LOCK_TIMEOUT_MS} for
- * the permission-group lock. The bound limits the work a batch takes on, not a
- * stall of the app process itself, which keeps the lock for as long as it lasts.
+ * it takes on no one new once that long has passed, and every later lock wait, advisory or row, is
+ * capped at {@link PERSON_LOCK_TIMEOUT_MS}. Each person runs in a savepoint; the person who times
+ * out or fails is rolled back alone and ends the batch, everyone before them committing with it.
+ * The policy pass then covers exactly the people the batch kept, waiting at most
+ * {@link POLICY_LOCK_TIMEOUT_MS} for the permission-group lock.
  */
 async function projectUsersTx(
   tx: DbTransaction,
@@ -633,6 +615,7 @@ async function projectUsersTx(
   projected: string[]
   failed: string | null
   failedOnLockWait: boolean
+  mode: ProjectionMode
 }> {
   const total = emptyDelta()
   const projected: string[] = []
@@ -659,7 +642,6 @@ async function projectUsersTx(
       organizationId: params.organizationId,
       scimUserId,
       mode,
-      permissionGroups: 'skip' as const,
     }
     let delta: ProjectionDelta
     if (!bounded) {
@@ -682,7 +664,7 @@ async function projectUsersTx(
     total.stoppedRuns.push(...delta.stoppedRuns)
     projected.push(scimUserId)
   }
-  if (params.permissionGroups !== 'skip' && projected.length > 0) {
+  if (params.permissionGroups !== 'skip' && mode !== 'withdraw-only' && projected.length > 0) {
     /**
      * The permission-group lock is held briefly but often (token refresh, workspace policy), and
      * failing here would roll back everyone above, so its wait gets a longer, still bounded, cap.
@@ -693,16 +675,18 @@ async function projectUsersTx(
       connectionId: params.connectionId,
       organizationId: params.organizationId,
       scimUserIds: projected,
-      withdrawOnly: mode === 'withdraw-only',
       withdrawScimUserIds: projected.filter((scimUserId) => !kept.has(scimUserId)),
     })
     total.added.push(...policies.added)
     total.removed.push(...policies.removed)
   }
-  return { delta: total, projected, failed, failedOnLockWait }
+  return { delta: total, projected, failed, failedOnLockWait, mode }
 }
 
-/** Reconciles several users, in a stable order so concurrent syncs cannot deadlock. */
+/**
+ * Reconciles several users, in a stable order so concurrent syncs cannot deadlock. Returns the
+ * changes with the projection mode in force under the organization lock.
+ */
 export async function reconcileUsersProjection(
   tx: DbTransaction,
   params: {
@@ -712,12 +696,12 @@ export async function reconcileUsersProjection(
     mode?: ProjectionMode
     permissionGroups?: 'skip'
   }
-): Promise<ProjectionDelta> {
-  const { delta } = await projectUsersTx(tx, {
+): Promise<ProjectionDelta & { mode: ProjectionMode }> {
+  const { delta, mode } = await projectUsersTx(tx, {
     ...params,
     scimUserIds: [...new Set(params.scimUserIds)].sort(),
   })
-  return delta
+  return { ...delta, mode }
 }
 
 /**
@@ -731,7 +715,6 @@ export async function reconcileUsersProjectionWithin(params: {
   connectionId: string
   organizationId: string
   scimUserIds: string[]
-  mode?: ProjectionMode
   maxHoldMs: number
 }): Promise<{ projected: number; failed: string | null; failedOnLockWait: boolean }> {
   const { delta, projected, failed, failedOnLockWait } = await db.transaction((tx) =>
@@ -832,7 +815,6 @@ export async function findUsersNeedingProjection(params: {
       const needed: string[] = []
       for (const record of records) {
         const { plan } = await planUserProjection(tx, {
-          connectionId: params.connectionId,
           organizationId: params.organizationId,
           scimUserId: record.id,
           userId: record.userId,

@@ -134,7 +134,7 @@ export function Forks() {
   const router = useRouter()
   const workspaceId = params.workspaceId as string
 
-  const { canAdmin, isLoading: permissionsLoading } = useUserPermissionsContext()
+  const { canAdmin } = useUserPermissionsContext()
   const { billingEnabled } = useDeploymentShape()
   const { available: forkingAvailable, isLoading: availabilityLoading } =
     useForkingAvailability(workspaceId)
@@ -167,7 +167,6 @@ export function Forks() {
   const parent = lineage.data?.parent ?? null
   const forks = lineage.data?.children ?? []
   const undoableRun = lineage.data?.undoableRun ?? null
-  const gateLoading = availabilityLoading || permissionsLoading
 
   // Rollback undoes the last sync INTO this workspace, restoring each affected
   // workflow to its prior deployed version.
@@ -214,7 +213,7 @@ export function Forks() {
     }
   }
 
-  if (gateLoading) {
+  if (availabilityLoading) {
     return <SettingsPanel />
   }
 
