@@ -70,15 +70,17 @@ export async function allowedIntegrationTypes(
 
 /**
  * Organization catalogs apply the caller's account-level policy without resolving any workspace.
- * A principal with no user reads the organization's default group alone.
+ * A principal with no user, or one standing in for its user, reads the organization's default
+ * group alone.
  */
 export async function allowedOrganizationIntegrationTypes(
   principal: Principal,
   organizationId: string
 ): Promise<ReadonlySet<string> | null> {
+  const userId = resolvePrincipalSubjectUserId(principal)
   const config = await getUserPermissionConfigForOrganization(
     organizationId,
-    resolvePrincipalSubjectUserId(principal) ?? null
+    userId && principalHoldsGrants(principal, userId) ? userId : null
   )
   return intersectAccessControlAllowlists(
     config?.allowedIntegrations ?? null,

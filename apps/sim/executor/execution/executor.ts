@@ -498,6 +498,7 @@ export class DAGExecutor {
       },
       metadata: {
         ...this.contextExtensions.metadata,
+        ...this.contextExtensions.inheritedGovernedSubject,
         ...(this.contextExtensions.billingAttribution
           ? { billingAttribution: this.contextExtensions.billingAttribution }
           : {}),

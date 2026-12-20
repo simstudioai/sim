@@ -73,6 +73,7 @@ describe('Assistant discovery for legacy account setup', () => {
         schemaSurface: 'copilot',
         organizationId,
         personalAccountsOnly: true,
+        grants: true,
       })
     ).toEqual([])
   })

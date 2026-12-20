@@ -1,4 +1,5 @@
 import {
+  type ExecutorGovernedSubject,
   parsePrincipalFields,
   resolvePrincipalSubject,
   serializePrincipalFields,
@@ -34,6 +35,8 @@ export interface GenerateInternalDelegationTokenInput {
   resumedBy?: ExecutionResumer
   /** The person whose access grants the run counts, when it counts anyone's. */
   actingUserId?: string
+  /** The person the run's group gates decide about, and whether their grants count. */
+  governedSubject?: ExecutorGovernedSubject
 }
 
 export interface VerifiedInternalDelegation {
@@ -46,6 +49,8 @@ export interface VerifiedInternalDelegation {
   mcpBlockId?: string
   resumedBy?: ExecutionResumer
   actingUserId?: string
+  /** Absent on a token minted before the claim existed. */
+  governedSubject?: ExecutorGovernedSubject
   delegationId: string
   issuedAt: Date
   expiresAt: Date
@@ -153,6 +158,24 @@ function parseExecutionResumer(value: unknown): ExecutionResumer {
   return { subjectUserId }
 }
 
+function parseGovernedSubject(value: unknown): ExecutorGovernedSubject {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new InvalidInternalDelegationTokenError()
+  }
+  const subject = value as Record<string, unknown>
+  if (Object.keys(subject).some((key) => key !== 'userId' && key !== 'holdsGrants')) {
+    throw new InvalidInternalDelegationTokenError()
+  }
+  if (typeof subject.holdsGrants !== 'boolean') throw new InvalidInternalDelegationTokenError()
+  if (subject.userId === null) {
+    if (subject.holdsGrants) throw new InvalidInternalDelegationTokenError()
+    return { userId: null, holdsGrants: false }
+  }
+  const userId = readVerifiedDelegationClaim(subject.userId)
+  if (!userId) throw new InvalidInternalDelegationTokenError()
+  return { userId, holdsGrants: subject.holdsGrants }
+}
+
 /** Generates an executor token bound to its workflow origin and authenticated caller. */
 export async function generateInternalDelegationToken(
   input: GenerateInternalDelegationTokenInput
@@ -205,6 +228,9 @@ export async function generateInternalDelegationToken(
     ...(resumedBy ? { resumedBy } : {}),
     ...(input.actingUserId
       ? { actingUserId: requireNonEmptyDelegationClaim(input.actingUserId, 'actingUserId') }
+      : {}),
+    ...(input.governedSubject
+      ? { governedSubject: parseGovernedSubject(input.governedSubject) }
       : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
@@ -268,6 +294,10 @@ export async function verifyInternalDelegationToken(
   }
   const resumedBy =
     payload.resumedBy === undefined ? undefined : parseExecutionResumer(payload.resumedBy)
+  const governedSubject =
+    payload.governedSubject === undefined
+      ? undefined
+      : parseGovernedSubject(payload.governedSubject)
 
   if (
     payload.type !== 'internal_delegation' ||
@@ -307,6 +337,7 @@ export async function verifyInternalDelegationToken(
     ...(executionId ? { executionId } : {}),
     ...(resumedBy ? { resumedBy } : {}),
     ...(actingUserId ? { actingUserId } : {}),
+    ...(governedSubject ? { governedSubject } : {}),
     delegationId,
     issuedAt: new Date(payload.iat * 1000),
     expiresAt: new Date(payload.exp * 1000),

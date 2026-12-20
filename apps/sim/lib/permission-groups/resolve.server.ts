@@ -227,7 +227,8 @@ function pickGoverningGroup<
 export async function resolveUserPermissionConfigsForWorkspaces(
   userId: string,
   organizationId: string,
-  workspaceIds: readonly string[]
+  workspaceIds: readonly string[],
+  options: PermissionResolutionOptions
 ): Promise<Map<string, PermissionGroupConfig | null>> {
   const ungoverned = () =>
     new Map(workspaceIds.map((workspaceId) => [workspaceId, mergeEnvAllowlist(null)]))
@@ -236,10 +237,12 @@ export async function resolveUserPermissionConfigsForWorkspaces(
 
   const [targets, grantItems] = await Promise.all([
     loadWorkspaceTargets(userId, organizationId, workspaceIds),
-    loadHeldAccessGrantItems(userId, organizationId, {
-      kind: 'workspaces',
-      workspaceIds: [...workspaceIds],
-    }),
+    options.grants
+      ? loadHeldAccessGrantItems(userId, organizationId, {
+          kind: 'workspaces',
+          workspaceIds: [...workspaceIds],
+        })
+      : [],
   ])
   const targetsByWorkspace = new Map<string, typeof targets>()
   for (const target of targets) {

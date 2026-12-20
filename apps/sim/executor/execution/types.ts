@@ -524,6 +524,15 @@ export interface ContextExtensions {
   workflowInputResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1
   metadata?: ExecutionMetadata
   /**
+   * The gate subject a same-workspace child workflow inherits from the run that invoked it, so its
+   * blocks decide about the same person, with the same grants, as the parent's. Absent when the
+   * parent declared none, and for a custom block's child, which runs as the publisher.
+   */
+  inheritedGovernedSubject?: Pick<
+    ExecutionMetadata,
+    'capabilityGovernedUserId' | 'capabilityGovernedHoldsGrants'
+  >
+  /**
    * Trusted run metadata injected into the Start block output when its
    * "Add run metadata" toggle is enabled. Built server-side at the two
    * Executor construction sites — never from caller-supplied input.

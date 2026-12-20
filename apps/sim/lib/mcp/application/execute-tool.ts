@@ -1,7 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { ErrorObject } from 'ajv'
-import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import {
+  capabilityGovernedPrincipalSubject,
+  defineAuthorizedWorkspaceUseCase,
+} from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import {
@@ -17,7 +20,6 @@ import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 import type { McpTool, McpToolCall, McpToolResult, McpToolSchema } from '@/lib/mcp/types'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
@@ -173,12 +175,16 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       )
     }
     const userId = requireMcpCredentialUserId(principal)
-    await assertPermissionsAllowed({
-      userId,
-      workspaceId: context.workspaceId,
-      toolKind: 'mcp',
-      grants: principalHoldsGrants(principal, userId),
-    })
+    /** Gated on whom the run's own gate decided about; the credentials stay the actor's. */
+    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
+      capabilityGovernedPrincipalSubject(principal)
+    if (capabilityGovernedUserId)
+      await assertPermissionsAllowed({
+        userId: capabilityGovernedUserId,
+        workspaceId: context.workspaceId,
+        toolKind: 'mcp',
+        grants: capabilityGovernedHoldsGrants,
+      })
     input.signal?.throwIfAborted()
 
     const allowed = await loadMcpOperationAccess(

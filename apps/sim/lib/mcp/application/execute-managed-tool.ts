@@ -1,6 +1,9 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { resolvePrincipalSubject } from '@sim/auth/principal'
-import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import {
+  capabilityGovernedPrincipalSubject,
+  defineAuthorizedWorkspaceUseCase,
+} from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { requireCredentialGroupCredentialAccess } from '@/lib/credential-groups/application/authorization'
 import { managedMcpCredentialDelegationPolicy } from '@/lib/credentials/application/authorization'
@@ -27,7 +30,6 @@ import { mcpService } from '@/lib/mcp/service'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 import type { McpTool, McpToolCall, McpToolSchema } from '@/lib/mcp/types'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 export interface ExecuteManagedMcpToolInput {
   workspaceId: string
@@ -67,12 +69,21 @@ export const executeManagedMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
   },
   authorizationOptions: { delegation: managedMcpCredentialDelegationPolicy },
   async authorizeResource({ principal, context, resourcePolicy }) {
-    const subject = resolvePrincipalSubject(principal)
-    if (subject?.kind === 'sim_user')
-      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'integrations.manage', {
-        grants: principalHoldsGrants(principal, subject.userId),
-        organizationId: context.workspaceOrganizationId,
-      })
+    /** Only a run a person stands behind is held to it; unattended runs never were. */
+    if (resolvePrincipalSubject(principal)?.kind === 'sim_user') {
+      const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
+        capabilityGovernedPrincipalSubject(principal)
+      if (capabilityGovernedUserId)
+        await assertWorkspaceCapability(
+          capabilityGovernedUserId,
+          context.workspaceId,
+          'integrations.manage',
+          {
+            grants: capabilityGovernedHoldsGrants,
+            organizationId: context.workspaceOrganizationId,
+          }
+        )
+    }
     await requireCredentialGroupCredentialAccess(principal, context, resourcePolicy)
   },
   async execute({ principal, input, context }): Promise<ExecuteMcpToolResult> {

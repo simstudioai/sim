@@ -1,6 +1,7 @@
 import {
   type DelegatedPrincipal,
   EXECUTOR_DELEGATION_TTL_MS,
+  type ExecutorGovernedSubject,
   type ExecutorOrganizationDelegatedPrincipal,
   requirePrincipalSubjectUserId,
   resolvePrincipalSubject,
@@ -11,7 +12,10 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
 import { requireSlackAskerUserId } from '@/lib/internal/principals/slack-asker'
 import { ExecutorDelegationOriginRequiredError } from '@/lib/internal/tool-operations/identity-faults'
-import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
+import {
+  internalToolHoldsGrants,
+  type InternalToolOperationContext,
+} from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
@@ -47,14 +51,18 @@ export function resolveExecutorOriginSubject(origin: ExecutorDelegationOrigin): 
 export async function createExecutorPrincipalFromDelegationOrigin(
   origin: ExecutorDelegationOrigin,
   audience: string,
-  resourceScope?: DelegatedPrincipal['resourceScope'],
-  expiresAt?: Date,
-  compatibilityActorUserId?: string
+  options: {
+    resourceScope?: DelegatedPrincipal['resourceScope']
+    expiresAt?: Date
+    compatibilityActorUserId?: string
+    governedSubject?: ExecutorGovernedSubject
+  } = {}
 ) {
   // A workspace chat outside any workflow reaches here with no workflowId despite the type.
   if (typeof origin.workflowId !== 'string' || !origin.workflowId.trim()) {
     throw new ExecutorDelegationOriginRequiredError()
   }
+  const { resourceScope, expiresAt, compatibilityActorUserId, governedSubject } = options
   const subjectUserId = resolveExecutorOriginSubject(origin)
   const issuedAt = new Date()
   return bindInternalExecutorDelegation(
@@ -73,6 +81,7 @@ export async function createExecutorPrincipalFromDelegationOrigin(
       audience,
       ...(resourceScope ? { resourceScope } : {}),
       ...(!subjectUserId && compatibilityActorUserId ? { compatibilityActorUserId } : {}),
+      ...(governedSubject ? { governedSubject } : {}),
     }
   )
 }
@@ -94,15 +103,25 @@ export async function createExecutorPrincipalFromExecutionContext({
   if (!origin) throw new ExecutorDelegationOriginRequiredError()
   const isMcpAudience =
     audience === MCP_SERVER_DELEGATION_AUDIENCE || audience === MANAGED_MCP_DELEGATION_AUDIENCE
-  return createExecutorPrincipalFromDelegationOrigin(
-    origin,
-    audience,
-    isMcpAudience && context.mcpBlockId
-      ? { ...resourceScope, mcpBlockId: context.mcpBlockId }
-      : resourceScope,
+  return createExecutorPrincipalFromDelegationOrigin(origin, audience, {
+    resourceScope:
+      isMcpAudience && context.mcpBlockId
+        ? { ...resourceScope, mcpBlockId: context.mcpBlockId }
+        : resourceScope,
     expiresAt,
-    context.userId
-  )
+    compatibilityActorUserId: context.userId,
+    /** Present only inside a run's tool loop, which resolved it from the run's own metadata. */
+    ...(context.governedUserId !== undefined
+      ? {
+          governedSubject: {
+            userId: context.governedUserId,
+            holdsGrants:
+              context.governedUserId !== null &&
+              internalToolHoldsGrants(context, context.governedUserId),
+          },
+        }
+      : {}),
+  })
 }
 
 /**

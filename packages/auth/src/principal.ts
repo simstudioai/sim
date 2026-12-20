@@ -222,6 +222,21 @@ interface WorkflowExecutionDelegationContext {
     kind: 'legacy_execution_user'
     userId: string
   }
+  /**
+   * The person the run's own group gates decide about, `null` for an actorless run, and whether
+   * their access grants count, as the run resolved them. Bound from the run's trusted in-process
+   * context, or from the signed delegation token the executor minted for one hop; never from a
+   * stored payload. Without it (a token minted before the claim, or a binding outside a run's tool
+   * loop) the run is decided about its actor, counting grants only when the principal that
+   * started the run is that person, and refused when it has no actor: never left ungated.
+   */
+  governedSubject?: ExecutorGovernedSubject
+}
+
+/** {@link WorkflowExecutionDelegationContext.governedSubject}. */
+export interface ExecutorGovernedSubject {
+  userId: string | null
+  holdsGrants: boolean
 }
 
 export type WorkflowExecutionAuthority =

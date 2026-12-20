@@ -167,8 +167,9 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     } = validation.data.body
     const mcpDelegationToken = validation.data.headers['x-sim-mcp-delegation']
     if (!mcpDelegationToken) throw new Error('Mothership requires signed workflow provenance')
-    /** The acting claim decides this turn only; what the turn's tools delegate further never carries it. */
-    const { actingUserId, ...delegation } = await verifyInternalDelegationToken(mcpDelegationToken)
+    /** The acting and gate claims decide this turn only; what its tools delegate never carries them. */
+    const { actingUserId, governedSubject, ...delegation } =
+      await verifyInternalDelegationToken(mcpDelegationToken)
     if (!delegation.mcpBlockId) throw new Error('Mothership requires signed block provenance')
     if (
       workflowId !== (delegation.currentWorkflow?.workflowId ?? delegation.workflowId) ||
@@ -182,6 +183,13 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       executionId,
       executorDelegationOrigin: delegation,
       mcpBlockId: delegation.mcpBlockId,
+      /** A token from before the claim binds without it, deciding about the run's actor. */
+      ...(governedSubject
+        ? {
+            governedUserId: governedSubject.userId,
+            governedSubjectHoldsGrants: governedSubject.holdsGrants,
+          }
+        : {}),
     }
     const mcpPrincipal = await createExecutorPrincipalFromExecutionContext({
       context: mcpContext,

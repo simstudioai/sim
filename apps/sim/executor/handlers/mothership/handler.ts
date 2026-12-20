@@ -959,15 +959,15 @@ export class MothershipBlockHandler implements BlockHandler {
     if (!ctx.executorDelegationOrigin)
       throw new Error('Mothership requires workflow delegation provenance')
     /** A table cell run's stamped subject decides as it does for the run's other blocks. */
-    const governedUserId = governedSubjectUserId(ctx.userId, ctx)
+    const governedUserId = governedSubjectUserId(ctx.userId, ctx) ?? null
+    const holdsGrants =
+      governedUserId !== null && governedSubjectHoldsGrants(governedUserId, ctx, false)
     headers['X-Sim-Mcp-Delegation'] = await generateInternalDelegationToken({
       ...ctx.executorDelegationOrigin,
       mcpBlockId: block.id,
       /** Always this run's own decision, never a claim the delegation it came from carried. */
-      actingUserId:
-        governedUserId && governedSubjectHoldsGrants(governedUserId, ctx, false)
-          ? governedUserId
-          : undefined,
+      actingUserId: holdsGrants && governedUserId ? governedUserId : undefined,
+      governedSubject: { userId: governedUserId, holdsGrants },
     })
     headers.Accept = 'application/x-ndjson'
     headers[MOTHERSHIP_EXECUTE_STREAM_HEADER] = MOTHERSHIP_EXECUTE_STREAM_VALUE

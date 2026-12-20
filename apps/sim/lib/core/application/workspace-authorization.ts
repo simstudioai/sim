@@ -3,6 +3,7 @@ import {
   type OAuthAccessTokenPrincipal,
   type PersonalApiKeyPrincipal,
   type Principal,
+  resolvePrincipalExecutionActorUserId,
   resolvePrincipalSubject,
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -84,20 +85,47 @@ export function capabilityGovernedPrincipalUserId(principal: Principal): string 
 }
 
 /**
- * {@link capabilityGovernedPrincipalUserId} together with whether that person's access grants
- * count ({@link principalHoldsGrants}), as the pair a table write stamps on the cell runs it can
- * start: a stand-in's write stamps its subject without their grants.
+ * The person whose group gates what `principal` sets in motion, and whether their access grants
+ * count: the pair a table write stamps on the cell runs it can start, and the subject a use case
+ * rechecks a run's call against. {@link capabilityGovernedPrincipalUserId} with
+ * {@link principalHoldsGrants}, except that a workflow run answers with its own gate subject
+ * (`ExecutorGovernedSubject` in `@sim/auth/principal`), since what it starts has no gate of its own.
+ * A run bound without one is decided about its actor, and refused when it has none.
  */
 export function capabilityGovernedPrincipalSubject(principal: Principal): {
   capabilityGovernedUserId: string | null
   capabilityGovernedHoldsGrants: boolean
 } {
+  if (principal.kind === 'delegated' && principal.serviceId === 'executor') {
+    const governed = principal.delegationContext?.governedSubject
+    if (governed)
+      return {
+        capabilityGovernedUserId: governed.userId,
+        capabilityGovernedHoldsGrants: governed.holdsGrants,
+      }
+    const actorUserId = resolvePrincipalExecutionActorUserId(principal)
+    if (!actorUserId) throw new ExecutorGateSubjectUnknownError()
+    return {
+      capabilityGovernedUserId: actorUserId,
+      capabilityGovernedHoldsGrants: principalHoldsGrants(principal, actorUserId),
+    }
+  }
   const capabilityGovernedUserId = capabilityGovernedPrincipalUserId(principal)
   return {
     capabilityGovernedUserId,
     capabilityGovernedHoldsGrants:
       capabilityGovernedUserId !== null &&
       principalHoldsGrants(principal, capabilityGovernedUserId),
+  }
+}
+
+/**
+ * A workflow run's principal that carries neither its run's gate subject nor an actor. Refused
+ * rather than treated as actorless, which would leave what it starts ungated.
+ */
+class ExecutorGateSubjectUnknownError extends OrchestrationError {
+  constructor() {
+    super('forbidden', 'This run does not say whose permission group governs it')
   }
 }
 

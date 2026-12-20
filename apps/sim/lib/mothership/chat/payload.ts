@@ -146,10 +146,12 @@ interface BuildIntegrationToolSchemasOptions {
   schemaSurface?: 'default' | 'copilot'
   personalAccountsOnly?: boolean
   organizationId?: string
+  /** Whether the viewer's access grants count: only when they are the one acting. */
+  grants: boolean
 }
 
 type IntegrationToolSchemaVariantOptions = Required<
-  Omit<BuildIntegrationToolSchemasOptions, 'organizationId'>
+  Omit<BuildIntegrationToolSchemasOptions, 'organizationId' | 'grants'>
 >
 
 /**
@@ -214,7 +216,7 @@ function deepFreeze<T>(value: T): T {
  */
 export async function buildIntegrationToolSchemas(
   userId: string,
-  options: BuildIntegrationToolSchemasOptions = { schemaSurface: 'copilot' },
+  options: BuildIntegrationToolSchemasOptions,
   workspaceId?: string
 ): Promise<ToolSchema[]> {
   const schemaSurface = options.schemaSurface ?? 'copilot'
@@ -224,14 +226,13 @@ export async function buildIntegrationToolSchemas(
   if (workspaceId) {
     const { resolvePermissionGroupConfig } =
       await import('@/lib/permission-groups/config-scope.server')
-    /** Listing is not authorization: it lists what the user could hold, and execution decides. */
     permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined, {
-      grants: true,
+      grants: options.grants,
     })
   } else if (options.organizationId) {
     const organizationConfig = await getUserPermissionConfigForOrganization(
       options.organizationId,
-      userId
+      options.grants ? userId : null
     )
     if (personalAccountsOnly && capabilityDeniedBy('integrations.manage', organizationConfig))
       return []
