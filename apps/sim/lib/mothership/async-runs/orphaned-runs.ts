@@ -150,7 +150,7 @@ const unownedRunColumns = {
   workspaceId: copilotRuns.workspaceId,
   organizationId: copilotRuns.organizationId,
   controllerToken,
-  userIsActing: sql<boolean>`(${copilotRuns.requestContext}->'recovery'->>'kind' IS DISTINCT FROM 'unattended_stream' OR coalesce((${copilotRuns.requestContext}->'secretAuthority'->>'userIsActing')::boolean, false))`,
+  userIsActing: sql<boolean>`(${copilotRuns.requestContext}->'recovery'->>'kind' IS DISTINCT FROM 'unattended_stream' OR (${copilotRuns.requestContext}->'secretAuthority'->>'userIsActing') = 'true')`,
 }
 
 const SETTLED_RUN_ERRORS = {
