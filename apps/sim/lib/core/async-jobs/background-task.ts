@@ -1,10 +1,11 @@
 import type { AnyTask, TaskIdentifier, TaskPayload, TriggerOptions } from '@trigger.dev/sdk'
-import { isTriggerDevEnabled } from '@/lib/core/config/env-flags'
+import { isTriggerAvailable } from '@/lib/core/config/trigger-availability'
 import { runDetached } from '@/lib/core/utils/background'
 
 /**
  * Starts one run of a background task: on Trigger.dev, in the region the
- * deployment routes to, when Trigger.dev is enabled; otherwise detached in this
+ * deployment routes to, when Trigger.dev is available (always inside a run,
+ * whose worker has no `TRIGGER_DEV_ENABLED`); otherwise detached in this
  * process through the runner the task wraps. A caller names its task by type
  * alone (`import type`), and the SDK loads only on the Trigger.dev path, so
  * neither enters the caller's static import graph. An idempotency key counts
@@ -18,7 +19,7 @@ export async function dispatchBackgroundTask<TTask extends AnyTask>(
     trigger?: Omit<TriggerOptions, 'region' | 'idempotencyKey'> & { idempotencyKey?: string }
   }
 ): Promise<void> {
-  if (!isTriggerDevEnabled) {
+  if (!isTriggerAvailable()) {
     runDetached(id, () => options.runInProcess(payload))
     return
   }
