@@ -142,7 +142,7 @@ To run a published build of Sim, follow [Self-hosting](https://docs.sim.ai/platf
 
 ### Manual Setup
 
-To run without Docker: **all commands run from the repository root unless explicitly noted.**
+To run the app from source against your own PostgreSQL and Redis: **all commands run from the repository root unless explicitly noted.**
 
 1. **Clone and Install:**
 

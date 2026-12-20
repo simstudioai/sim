@@ -55,8 +55,11 @@ Follow [Upgrades and backups](https://docs.sim.ai/platform/self-hosting/upgrades
 
 ```bash
 helm uninstall sim --namespace simstudio
-# WARNING: deletes all PostgreSQL data (Sim and Mothership), which helm uninstall keeps.
-# The second term spares shared-storage PVCs you kept with helm.sh/resource-policy=keep.
+```
+
+The PostgreSQL volumes (Sim's and the Mothership's) stay after uninstalling. To delete that data too, run this separately. **It permanently deletes it.** The second selector term spares shared-storage PVCs you kept with `helm.sh/resource-policy=keep`.
+
+```bash
 kubectl delete pvc --namespace simstudio -l 'app.kubernetes.io/instance=sim,sim.ai/volume-type!=shared-storage'
 ```
 
