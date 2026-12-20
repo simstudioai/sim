@@ -87,6 +87,26 @@ async function expectLegacySecretUntouched() {
   expect(await credentialAdmins(LEGACY)).toEqual([])
 }
 
+/**
+ * The `removedKeys` of each settings batch delete audited in the workspace (a single-secret delete
+ * is audited against the secret instead). Audits are written after the response, so a test that
+ * deletes through settings waits for its own row here: one landing after the next test's
+ * `beforeEach` would be counted against that test.
+ */
+async function removedKeyAudits(): Promise<(string[] | undefined)[]> {
+  const rows = await db
+    .select({ metadata: auditLog.metadata })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.workspaceId, workspaceId),
+        eq(auditLog.action, 'environment.deleted'),
+        eq(auditLog.resourceId, workspaceId)
+      )
+    )
+  return rows.map((row) => (row.metadata as { removedKeys?: string[] }).removedKeys)
+}
+
 describe('workspace secrets that predate the credential ACL', () => {
   beforeAll(async () => {
     const now = new Date()
@@ -258,6 +278,7 @@ describe('workspace secrets that predate the credential ACL', () => {
     expect(response.status).toBe(200)
     expect(await storedValue(LEGACY)).toBeUndefined()
     expect(await credentialAdmins('UNSET_KEY')).toEqual([adminId])
+    await expect.poll(removedKeyAudits).toEqual([[LEGACY]])
   })
 
   it('audits only the keys a settings batch actually removed', async () => {
@@ -266,17 +287,7 @@ describe('workspace secrets that predate the credential ACL', () => {
     })
 
     expect(response.status).toBe(200)
-    await expect
-      .poll(async () => {
-        const rows = await db
-          .select({ metadata: auditLog.metadata })
-          .from(auditLog)
-          .where(
-            and(eq(auditLog.workspaceId, workspaceId), eq(auditLog.action, 'environment.deleted'))
-          )
-        return rows.map((row) => (row.metadata as { removedKeys?: string[] }).removedKeys)
-      })
-      .toEqual([[LEGACY]])
+    await expect.poll(removedKeyAudits).toEqual([[LEGACY]])
   })
 
   /**
