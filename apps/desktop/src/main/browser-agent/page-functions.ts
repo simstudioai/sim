@@ -541,7 +541,7 @@ export function collectSnapshot(
   }
 
   const nameFor = (el: Element): string => {
-    // A dropdown's own text joins every option label, which its line lists separately.
+    // A dropdown's own text joins every option label; its line names only the selected one.
     const ownText = String(el.tagName || '').toUpperCase() !== 'SELECT'
     let name = el.getAttribute('aria-label') || ''
     if (!name) {
@@ -972,7 +972,7 @@ export function collectSnapshot(
         }
       }
 
-      // The dropdown's line already lists its options.
+      // A dropdown's options are not listed; its line carries the selected one.
       if (tag === 'SELECT') continue
       const coveredText = emittedInteractive
         ? interactiveName
