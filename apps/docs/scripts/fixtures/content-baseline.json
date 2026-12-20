@@ -12,7 +12,7 @@
     "specifications": 7,
     "paths": 201,
     "metaFiles": 24,
-    "assets": 187,
+    "assets": 186,
     "components": {
       "WorkflowPreview": 39,
       "Callout": 163,
@@ -231335,11 +231335,6 @@
       "path": "static/files/editor/overview.png",
       "bytes": 33521,
       "sha256": "38707cf8137ef658d070821489e1f49c930510e97420e8f3cf8f3b72677cc490"
-    },
-    {
-      "path": "static/fonts/Soehne-Kraftig.ttf",
-      "bytes": 96964,
-      "sha256": "3c6fd989e66f7b325f08f9dc194523c49e76f2cedfa98268b86bf6938c35910b"
     },
     {
       "path": "static/getting-started/first-run.webp",

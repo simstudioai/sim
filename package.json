@@ -88,6 +88,7 @@
     "check:source-text": "bun run scripts/check-source-text.ts",
     "check:comment-hygiene": "bun run scripts/check-comment-hygiene.ts",
     "check:site-urls": "bun run scripts/check-site-urls.ts",
+    "check:public-repo": "bun run scripts/check-public-repo.ts",
     "check:spec-example-ids": "bun run scripts/check-spec-example-ids.ts",
     "check:script-tests": "bun run scripts/check-script-test-coverage.ts",
     "check:test-patterns": "bun run scripts/check-test-patterns.ts",
