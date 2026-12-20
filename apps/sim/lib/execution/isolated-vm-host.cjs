@@ -319,7 +319,8 @@ function authenticate(ws, socket, peer) {
 /**
  * The frame to send the app for a worker message. The app's WebSocket client closes the connection
  * on a frame over `MAX_MESSAGE_BYTES`, failing every execution on it, so a result that large becomes
- * that execution's error instead. Other worker messages are capped well below it in the worker.
+ * that execution's error instead, without its stdout, which can be large too. Other worker messages
+ * are capped well below the limit in the worker.
  */
 function frameForApp(message) {
   const frame = JSON.stringify(message)
@@ -332,7 +333,7 @@ function frameForApp(message) {
     executionId: message.executionId,
     result: {
       result: null,
-      stdout: message.result?.stdout ?? '',
+      stdout: '',
       error: {
         message: `The result is too large for the code sandbox (${toMiB(bytes)} MB; the limit is ${toMiB(MAX_MESSAGE_BYTES)} MB).`,
         name: 'Error',
