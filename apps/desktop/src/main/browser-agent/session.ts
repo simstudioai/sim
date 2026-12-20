@@ -185,6 +185,8 @@ export interface AgentTab {
   returnToOpenerOnClose?: boolean
   /** A user action asked for this page to take focus once it is on screen. */
   pendingUserFocus?: boolean
+  /** The panel hid this page while it held focus; it takes focus back if nothing else did. */
+  refocusAfterHide?: boolean
   /** Electron owns the native alert or confirm until CDP reports it closed. */
   nativePageDialogOpen?: boolean
   /** A leave-site decision that waits on the user, and how to answer it. */
@@ -1374,6 +1376,10 @@ export function initSession(
       const scopeId = browserScopeIdForView(view)
       if (scopeId) withBrowserScope(scopeId, () => noteViewShown(view))
     },
+    onFocusedViewHiding: (view) => {
+      const scopeId = browserScopeIdForView(view)
+      if (scopeId) withBrowserScope(scopeId, () => noteFocusedViewHiding(view))
+    },
     restoreTabThrottling: (view) => {
       const scopeId = browserScopeIdForView(view)
       if (scopeId) withBrowserScope(scopeId, applyAutomationTabPolicy)
@@ -2261,6 +2267,33 @@ function noteViewShown(view: WebContentsView): void {
   const tab = tabs.find((entry) => entry.view === view)
   if (tab) tab.lastShownAt = Date.now()
   applyPendingUserFocus(view)
+  applyRefocusAfterHide(view)
+}
+
+/**
+ * The panel is about to hide the page that holds keyboard focus, and a hidden
+ * view loses it. Only while the user is in this window, so a background window
+ * is never brought forward.
+ */
+function noteFocusedViewHiding(view: WebContentsView): void {
+  const tab = tabs.find((entry) => entry.view === view)
+  if (tab && panelWindow()?.isFocused()) tab.refocusAfterHide = true
+}
+
+/**
+ * Gives focus back to a page the panel hid while it held focus, unless the
+ * user moved focus elsewhere meanwhile (the window's renderer, another tab,
+ * another app).
+ */
+function applyRefocusAfterHide(view: WebContentsView): void {
+  const tab = tabs.find((entry) => entry.view === view)
+  if (!tab?.refocusAfterHide) return
+  tab.refocusAfterHide = false
+  const win = panelWindow()
+  if (!win || tab !== activeTab() || isViewClosed(view) || !win.isFocused()) return
+  if (getBrowserScopeId() !== getActiveBrowserScopeId()) return
+  if (win.webContents.isFocused()) return
+  view.webContents.focus()
 }
 
 function applyPendingUserFocus(view: WebContentsView): void {
@@ -4221,6 +4254,7 @@ export function switchTab(tabId: string, { claim = true }: { claim?: boolean } =
   if (previousActiveTab && previousActiveTab.id !== tab.id) {
     endTabMediaPrompt(previousActiveTab, false)
     previousActiveTab.pendingUserFocus = false
+    previousActiveTab.refocusAfterHide = false
     for (const entry of tabs) entry.returnToOpenerOnClose = false
   }
   // The claim describes the page on screen, so a mirrored switch to another
