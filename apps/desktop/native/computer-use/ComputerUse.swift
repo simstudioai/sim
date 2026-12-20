@@ -832,6 +832,16 @@ func actionName(_ raw: String) -> String {
     guard raw.hasPrefix("Name:") else { return raw }
     return String(raw.dropFirst(5).prefix { $0 != "\n" })
 }
+/// The nearest ancestor of `element` with this role.
+func ancestor(of element: AXUIElement, role: String) -> AXUIElement? {
+    var current = element
+    for _ in 0..<16 {
+        guard let raw = attribute(current, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+        current = unsafeBitCast(raw, to: AXUIElement.self)
+        if attribute(current, kAXRoleAttribute) as? String == role { return current }
+    }
+    return nil
+}
 /// Whether `element` is `ancestor` or sits inside it.
 func isSelfOrDescendant(_ element: AXUIElement, of ancestor: AXUIElement) -> Bool {
     var current: AXUIElement? = element
@@ -1766,6 +1776,13 @@ final class Driver {
                             }
                         }
                         current = target
+                        // An item of a closed menu can ignore a press for a moment after the app comes forward;
+                        // opening its menu first, as a user would, makes the press run the command.
+                        if step.role == kAXMenuItemRole, let item = try? target.element(params.elementId), (elementRect(item)?.height ?? 0) == 0,
+                           let bar = ancestor(of: item, role: kAXMenuBarItemRole) {
+                            try performAXAction(bar, kAXPressAction, press: true)
+                            await settle(pid: pid)
+                        }
                         // A menu item found past the observation took a new id; later observations must not reuse it.
                         nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, target.nextOrdinal)
                     }
