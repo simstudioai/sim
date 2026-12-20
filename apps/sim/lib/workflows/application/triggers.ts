@@ -20,6 +20,7 @@ import { validateCronExpression } from '@/lib/workflows/schedules/utils'
 import {
   findLiveBlockTriggers,
   findTriggerRowOwner,
+  isGenericWebhookRow,
   isInRequestedState,
   listLiveWorkflowTriggers,
   listWorkspaceLiveSchedulesPage,
@@ -27,12 +28,10 @@ import {
   setLiveTriggersEnabled,
   toWorkflowTriggerHealth,
   type TriggerLiveness,
-  webhookRowTriggerId,
   type WorkflowTriggerHealth,
   type WorkflowTriggerStatus,
 } from '@/lib/workflows/triggers/health'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
-import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 const TRIGGER_NOT_FOUND = 'Trigger not found'
 
@@ -153,7 +152,7 @@ function nextScheduledRun(
  * workspace. Keyed to the governed subject, so a workspace key, which no group
  * governs, is not judged against its creator's group. The one statement of the
  * rule for every path that makes a Generic Webhook trigger live
- * ({@link isGenericWebhookTrigger}): resuming one here, publishing one through a
+ * ({@link isGenericWebhookRow}): resuming one here, publishing one through a
  * deploy or a version activation.
  */
 export async function isWebhookTriggerWithheld(
@@ -222,12 +221,7 @@ export const setWorkflowTriggerEnabled = defineAuthorizedWorkflowUseCase({
       }
     }
     const enablesGenericWebhook = pending.some(
-      (record) =>
-        record.table === 'webhook' &&
-        isGenericWebhookTrigger({
-          provider: record.row.provider,
-          triggerId: webhookRowTriggerId(record.row),
-        })
+      (record) => record.table === 'webhook' && isGenericWebhookRow(record.row)
     )
     if (input.enabled && enablesGenericWebhook) await assertWebhookEnableAllowed(principal, context)
 
