@@ -9,12 +9,6 @@ import { cursorRoute } from '@/lib/api/cursor-binding'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
 import {
-  approveSearchIntegration,
-  listSearchIntegrations,
-} from '@/lib/knowledge/application/search-integrations'
-import { listSearchSources } from '@/lib/knowledge/application/search-sources'
-import { prepareSearchSource } from '@/lib/knowledge/application/sim-search'
-import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,
   createTrustedOrganizationCopilotPrincipal,
   requireTrustedOrganizationCopilotContext,
@@ -22,8 +16,14 @@ import {
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
 import type { BaseServerTool } from '@/lib/mothership/tools/server/base-tool'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { canConnectPersonally, SEARCH_SOURCE_TYPES } from '@/lib/sim-search/connectors'
-import { searchSetupAccessParam, searchSetupParam } from '@/lib/sim-search/params'
+import {
+  approveSearchIntegration,
+  listSearchIntegrations,
+} from '@/ee/sim-search/application/search-integrations'
+import { listSearchSources } from '@/ee/sim-search/application/search-sources'
+import { prepareSearchSource } from '@/ee/sim-search/application/sim-search'
+import { canConnectPersonally, SEARCH_SOURCE_TYPES } from '@/ee/sim-search/lib/connectors'
+import { searchSetupAccessParam, searchSetupParam } from '@/ee/sim-search/lib/params'
 
 /** Organization Search controls reuse the product operations and its credential collection UI. */
 export const organizationSearchSourcesServerTool: BaseServerTool<

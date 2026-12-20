@@ -2,15 +2,15 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import type { ConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
+import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
 import {
   createSourceLabelMetadata,
   normalizeSourceSelectionLabels,
   SOURCE_LABELS_KEY,
   type SourceSelectionLabel,
   type SourceSelectionLabels,
-} from '@/lib/sim-search/source-identity'
-import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
-import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
+} from '@/ee/sim-search/lib/source-identity'
 
 export type ConfigFieldValue = string | string[]
 export type ConfigFieldMap = Record<string, ConfigFieldValue>

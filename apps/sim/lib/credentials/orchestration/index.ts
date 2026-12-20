@@ -60,7 +60,6 @@ import {
   KeylessCredentialRefusedError,
 } from '@/lib/credentials/workload-identity/subject'
 import { invalidateEffectiveDecryptedEnvCache } from '@/lib/environment/utils'
-import { findSlackSearchInstallation } from '@/lib/knowledge/application/slack-search/repository'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
   AWS_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -70,6 +69,7 @@ import {
   SLACK_CUSTOM_BOT_PROVIDER_ID,
   SLACK_CUSTOM_BOT_SECRET_TYPE,
 } from '@/lib/oauth/types'
+import { findSlackSearchInstallation } from '@/ee/slack-search/application/repository'
 
 const logger = createLogger('CredentialOrchestration')
 type CredentialRow = typeof credential.$inferSelect

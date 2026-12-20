@@ -8,11 +8,11 @@ import {
 } from '@/lib/knowledge/search/connection-target'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
-import { SEARCH_CONNECTORS } from '@/lib/sim-search/connectors'
-import { slackSearchIntegrationsPath } from '@/lib/slack-search/onboarding'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { OrganizationIntegrations } from '@/app/o/[organizationId]/integrations/integrations'
 import { loadIntegrationConnectionParams } from '@/app/o/[organizationId]/integrations/search-params'
+import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
+import { slackSearchIntegrationsPath } from '@/ee/slack-search/lib/onboarding'
 
 export const metadata: Metadata = {
   title: 'Integrations',

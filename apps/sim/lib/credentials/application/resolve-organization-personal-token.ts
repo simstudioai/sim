@@ -16,14 +16,14 @@ import {
 } from '@/lib/credential-groups/providers'
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
-import { listPersonalSearchIntegrations } from '@/lib/knowledge/application/personal-search-integrations'
 import { providerIdsForService } from '@/lib/oauth/utils'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
-import { SEARCH_CONNECTORS } from '@/lib/sim-search/connectors'
+import { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
+import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchSavedMemberProvider,
-} from '@/lib/sim-search/live/source-catalog'
+} from '@/ee/sim-search/live/source-catalog'
 
 /** Search's organization delegation can use only the member's currently available personal grant. */
 const organizationPersonalCredentialOperation = defineOrganizationOperation({

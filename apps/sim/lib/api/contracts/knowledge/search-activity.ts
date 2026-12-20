@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/ee/sim-search/live/provider-catalog'
 
 /** Where in the organization a person opened a Search result: its results or one of its chats. */
 const searchOpenSurfaceSchema = z.enum(['search', 'assistant', 'agent'])

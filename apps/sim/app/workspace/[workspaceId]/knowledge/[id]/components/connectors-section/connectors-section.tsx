@@ -6,7 +6,6 @@ import { Loader, Users } from '@sim/emcn/icons'
 import { format, formatDistanceToNow, isPast } from 'date-fns'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
-import { describeSearchSource } from '@/lib/sim-search/source-identity'
 import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import {
   ConnectorActionFeedback,
@@ -22,6 +21,7 @@ import { EditConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { describeSearchSource } from '@/ee/sim-search/lib/source-identity'
 
 interface ConnectorsSectionProps {
   scope?: ResourceScope

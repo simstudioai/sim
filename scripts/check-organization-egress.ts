@@ -34,6 +34,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** Code under these directories makes requests for a workspace or organization. */
 const SCAN_DIRS = [
   'apps/sim/connectors',
+  'apps/sim/ee/sim-search',
+  'apps/sim/ee/slack-search',
   'apps/sim/providers',
   'apps/sim/tools',
   'apps/sim/ee/data-drains/application',

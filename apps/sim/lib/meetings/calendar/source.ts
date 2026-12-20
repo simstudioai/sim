@@ -12,7 +12,7 @@ import {
   MEETING_INVITE_MAX_LENGTH,
   MEETING_TITLE_MAX_LENGTH,
 } from '@/lib/meetings/constants'
-import { providerText } from '@/lib/sim-search/live/text'
+import { providerText } from '@/ee/sim-search/live/text'
 
 export type CalendarProvider = MeetingCalendarEvent['provider']
 

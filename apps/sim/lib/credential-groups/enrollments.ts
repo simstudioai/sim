@@ -62,7 +62,7 @@ import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
+import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
 
 const DELIVERY_CONCURRENCY = 5
 const MAX_ENROLLMENT_PAGE_SIZE = 100

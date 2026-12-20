@@ -26,11 +26,6 @@ import {
   sendOrganizationInvitationBatch,
   sendWorkspaceInvitationBatch,
 } from '@/lib/invitations/application/send-invitation-batch'
-import {
-  configureSlackSearchInstallation,
-  removeSlackSearchInstallation,
-} from '@/lib/knowledge/application/slack-search/installations'
-import { slackSearchSettingsPatchSchema } from '@/lib/knowledge/application/slack-search/settings-projection'
 import { accessGrantSettingsActions } from '@/lib/mothership/tools/server/settings-access-grants'
 import { accessRequestSettingsActions } from '@/lib/mothership/tools/server/settings-access-requests'
 import {
@@ -98,6 +93,11 @@ import {
 import { getOrganizationUsageBreakdown } from '@/ee/organization-usage/application/get-organization-usage-breakdown'
 import { getOrganizationUsageSummary } from '@/ee/organization-usage/application/get-organization-usage-summary'
 import { listOrganizationUsageEvents } from '@/ee/organization-usage/application/list-organization-usage-events'
+import {
+  configureSlackSearchInstallation,
+  removeSlackSearchInstallation,
+} from '@/ee/slack-search/application/installations'
+import { slackSearchSettingsPatchSchema } from '@/ee/slack-search/application/settings-projection'
 
 function dates<T extends { startDate?: string; endDate?: string }>(input: T) {
   return {

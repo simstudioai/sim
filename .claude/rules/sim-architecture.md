@@ -49,3 +49,9 @@ feature/
 ├── feature.tsx          # Main component
 └── page.tsx             # Next.js page entry
 ```
+
+## Enterprise features (`ee/`)
+
+Code under `apps/sim/ee/` is under the Sim Enterprise License (`apps/sim/ee/LICENSE`), not Apache 2.0. A feature folder groups its code by role (`api/`, `application/`, `components/`, `hooks/`, `lib/`), as `ee/workspace-forking` does. Next.js `page.tsx`, `layout.tsx`, and `route.ts` files stay under `app/` where routing needs them and import from `@/ee/...`.
+
+Sim Search lives in `apps/sim/ee/sim-search` (live providers in `live/`) and Slack search in `apps/sim/ee/slack-search`. Put new Search code there, not in `lib/`. Connectors, ordinary knowledge-base search (`lib/knowledge/search`), and route contracts (`lib/api/contracts`, Search's included) stay Apache.

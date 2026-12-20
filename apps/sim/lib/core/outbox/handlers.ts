@@ -32,7 +32,6 @@ import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-n
 import { EXECUTION_REMOVAL_STOP_EVENT } from '@/lib/execution/removal-stop-event'
 import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
-import { SLACK_SEARCH_TURN_EVENT } from '@/lib/knowledge/application/slack-search/turn-event'
 import {
   KNOWLEDGE_CONNECTOR_CLEANUP_EVENT,
   KNOWLEDGE_CONNECTOR_DETACH_EVENT,
@@ -101,6 +100,7 @@ import {
   PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
+import { SLACK_SEARCH_TURN_EVENT } from '@/ee/slack-search/application/turn-event'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
 /**
@@ -125,8 +125,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
   {
     events: [SLACK_SEARCH_TURN_EVENT],
     load: async () => {
-      const { slackSearchOutboxHandlers } =
-        await import('@/lib/knowledge/application/slack-search/outbox')
+      const { slackSearchOutboxHandlers } = await import('@/ee/slack-search/application/outbox')
       return slackSearchOutboxHandlers
     },
   },

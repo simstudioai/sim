@@ -24,7 +24,7 @@ import {
 } from '@/lib/knowledge/search/connection-attempt'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
-import { SEARCH_CONNECTORS } from '@/lib/sim-search/connectors'
+import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
 import { refreshConnectedAccounts } from '@/hooks/queries/organization-accounts'
 import {
   useConnectPersonalSearchIntegration,

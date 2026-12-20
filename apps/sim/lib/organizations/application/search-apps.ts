@@ -20,10 +20,10 @@ import {
 import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
-import { countedSearchMcpCall } from '@/lib/knowledge/mcp/activity'
 import { defineOrganizationConfigurationUseCase } from '@/lib/organizations/application/authorized-configuration-use-case'
 import { organizationSearchAppOperations } from '@/lib/organizations/application/operations'
 import { oauthAppOf } from '@/lib/permission-groups/oauth-apps'
+import { countedSearchMcpCall } from '@/ee/sim-search/lib/mcp/activity'
 
 const DAY_MS = 86_400_000
 /** Registered names shown per app; an app with many installs can carry many. */

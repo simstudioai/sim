@@ -40,7 +40,7 @@ import {
 } from '@/lib/mcp/domain-check'
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
 import { generateMcpServerId } from '@/lib/mcp/utils'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
+import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
 import { DEFAULT_HEX_HOST } from '@/tools/hex/utils'
 
 export class ManagedMcpConnectorError extends Error {

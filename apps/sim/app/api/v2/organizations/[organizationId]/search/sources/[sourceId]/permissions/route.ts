@@ -8,7 +8,7 @@ import { searchSourcePermissionOperations } from '@/lib/knowledge/application/op
 import {
   readSearchSourcePermissions,
   replaceSearchSourcePermissions,
-} from '@/lib/knowledge/application/source-permissions'
+} from '@/ee/sim-search/application/source-permissions'
 
 export const GET = defineV2JsonRoute({
   contract: v2GetSearchSourcePermissionsContract,

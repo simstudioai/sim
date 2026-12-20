@@ -44,17 +44,17 @@ import {
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { updateKnowledgeConnectorAccess } from '@/lib/knowledge/application/connector-access'
 import { createKnowledgeConnector } from '@/lib/knowledge/application/connectors'
-import { updateManagedSearchSource } from '@/lib/knowledge/application/manage-search-sources'
-import {
-  readSearchSourcePermissions,
-  replaceSearchSourcePermissions,
-} from '@/lib/knowledge/application/source-permissions'
 import {
   loadConnectorPermissionSnapshot,
   readConnectorPermissionGrants,
 } from '@/lib/knowledge/connectors/permission-store'
-import { searchLiveKnowledge } from '@/lib/sim-search/live/application'
-import { decodeLiveReference } from '@/lib/sim-search/live/reference'
+import { updateManagedSearchSource } from '@/ee/sim-search/application/manage-search-sources'
+import {
+  readSearchSourcePermissions,
+  replaceSearchSourcePermissions,
+} from '@/ee/sim-search/application/source-permissions'
+import { searchLiveKnowledge } from '@/ee/sim-search/live/application'
+import { decodeLiveReference } from '@/ee/sim-search/live/reference'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 describe('GitLab group Search permission boundary', () => {

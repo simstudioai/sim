@@ -76,7 +76,6 @@ import {
 import { lockOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import { createTagDefinition } from '@/lib/knowledge/tags/service'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { searchSourceIdentity } from '@/lib/sim-search/source-identity'
 import {
   connectorAuthModeLabel,
   connectorUsesCredential,
@@ -85,6 +84,7 @@ import {
 import { getConnectorMeta } from '@/connectors/registry'
 import { findSourceSelectionError } from '@/connectors/selection'
 import { PER_MEMBER_LISTING_CONTEXT } from '@/connectors/utils'
+import { searchSourceIdentity } from '@/ee/sim-search/lib/source-identity'
 
 const logger = createLogger('KnowledgeConnectorOrchestration')
 

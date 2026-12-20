@@ -11,7 +11,7 @@ const hoisted = vi.hoisted(() => ({
   read: vi.fn(),
 }))
 vi.mock('@/lib/mothership/chat/organization-chats', () => mothershipOrganizationChatsMock)
-vi.mock('@/lib/sim-search/live/application', () => ({
+vi.mock('@/ee/sim-search/live/application', () => ({
   searchLiveKnowledge: {
     get operation() {
       return knowledgeOperations.search

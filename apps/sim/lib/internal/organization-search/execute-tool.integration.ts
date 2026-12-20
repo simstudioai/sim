@@ -40,7 +40,7 @@ import {
   type LiveContributionItem,
   readLiveDocument,
   searchLiveKnowledge,
-} from '@/lib/sim-search/live/application'
+} from '@/ee/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { extractErrorMessage } from '@/tools/error-extractors'
 
@@ -56,8 +56,8 @@ const { searchAvailable, liveItems } = vi.hoisted(() => ({
    */
   liveItems: { value: null as LiveContributionItem[] | null },
 }))
-vi.mock('@/lib/sim-search/live/application', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/sim-search/live/application')>()
+vi.mock('@/ee/sim-search/live/application', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/ee/sim-search/live/application')>()
   return {
     ...actual,
     searchLiveKnowledge: {

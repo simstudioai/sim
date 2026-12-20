@@ -22,8 +22,6 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import type { ResourceScope } from '@/lib/core/resource-scope'
-import { recordSearchOpen } from '@/lib/knowledge/application/search-activity'
-import { recordOrganizationSearchMcpActivity } from '@/lib/knowledge/mcp/activity'
 import {
   flushMemberActivity,
   type MemberActivitySurface,
@@ -36,7 +34,9 @@ import {
   ADOPTION_HISTORY_RETENTION_DAYS,
   sweepActivityHistory,
 } from '@/lib/organizations/member-activity/retention'
-import type { LiveSearchProviderId } from '@/lib/sim-search/live/provider-catalog'
+import { recordSearchOpen } from '@/ee/sim-search/application/search-activity'
+import { recordOrganizationSearchMcpActivity } from '@/ee/sim-search/lib/mcp/activity'
+import type { LiveSearchProviderId } from '@/ee/sim-search/live/provider-catalog'
 
 vi.mock('@/lib/knowledge/access/availability', () => ({
   requireOrganizationSearchAvailable: vi.fn(),
