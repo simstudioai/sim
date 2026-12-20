@@ -1107,9 +1107,8 @@ final class Snapshot {
             }
         }
         // The menu bar's titles and any open menu come before window content, which can exhaust the budget.
-        if let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
-            queue.append(AXTraversalEntry(element: unsafeBitCast(raw, to: AXUIElement.self), parent: root, depth: 1, menu: false, priority: true))
-        }
+        let mainMenuBar = attribute(root, kAXMenuBarAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? unsafeBitCast($0, to: AXUIElement.self) : nil }
+        if let mainMenuBar { queue.append(AXTraversalEntry(element: mainMenuBar, parent: root, depth: 1, menu: false, priority: true)) }
         var menuCount = 0
         var seen = ElementIndex()
         while nodes.count < 2000 && Date().timeIntervalSince(created) < 8, let entry = queue.next() {
@@ -1179,8 +1178,10 @@ final class Snapshot {
                 // An open menu's items and their submenus come first; a closed menu (no height) keeps its items last.
                 let openMenu = role == kAXMenuRole ? (elementRect(element)?.height ?? 0) > 0 : isMenu && entry.priority
                 let deferChildren = !openMenu && (entry.menu || role == kAXMenuRole)
-                // The menu bar's first item is the Apple menu, which computer use never operates.
-                for child in role == kAXMenuBarRole ? Array(children.dropFirst()) : children {
+                // The main menu bar's first item is the Apple menu, which computer use never operates; the
+                // menu-bar extras (status items) keep all of theirs.
+                let skipsAppleMenu = role == kAXMenuBarRole && mainMenuBar.map { CFEqual($0, element) } == true
+                for child in skipsAppleMenu ? Array(children.dropFirst()) : children {
                     queue.append(AXTraversalEntry(element: child, parent: element, depth: entry.depth + 1, menu: deferChildren, priority: openMenu))
                 }
             } else if entry.depth >= 64 { truncated = true; if !entry.menu { contentTruncated = true } }
@@ -1526,7 +1527,30 @@ func postChord(pid: pid_t, chord: KeyChord) throws {
     if ["backspace", "delete"].contains(chord.name), chord.flags.contains(.maskCommand), !chord.flags.isDisjoint(with: [.maskShift, .maskAlternate]), ownsTrash(pid) {
         throw permanentDeleteRefused()
     }
+    if ["return", "enter", "space"].contains(chord.name), ownsTrash(pid) { try requireKeyRunsNoPermanentDelete(pid: pid) }
     try postKey(pid: pid, code: chord.code, flags: chord.flags)
+}
+/// In Finder and the Dock, Return, Enter and Space press what the keyboard has chosen: an open menu's highlighted
+/// item, or the focused window's default or focused button. Refused while any menu is open, since keys there can
+/// reach Empty Trash, and when the button is a permanent delete, such as the alert for an item that cannot go to the
+/// Trash. Menu commands stay available by label or elementId.
+func requireKeyRunsNoPermanentDelete(pid: pid_t) throws {
+    let root = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(root, 0.25)
+    let children = attribute(root, kAXChildrenAttribute) as? [AXUIElement] ?? []
+    let barItems = children.filter { attribute($0, kAXRoleAttribute) as? String == kAXMenuBarRole }.flatMap { attribute($0, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+    if children.contains(where: { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }) || barItems.contains(where: { attribute($0, kAXSelectedAttribute) as? Bool == true }) {
+        throw ComputerError("protected_control", "A menu is open in this app; close it with Escape, and run menu commands by label or elementId instead of the keyboard.")
+    }
+    for name in [kAXFocusedWindowAttribute, kAXFocusedUIElementAttribute] {
+        guard let raw = attribute(root, name), CFGetTypeID(raw) == AXUIElementGetTypeID() else { continue }
+        var target = unsafeBitCast(raw, to: AXUIElement.self)
+        if name == kAXFocusedWindowAttribute {
+            guard let rawButton = attribute(target, kAXDefaultButtonAttribute), CFGetTypeID(rawButton) == AXUIElementGetTypeID() else { continue }
+            target = unsafeBitCast(rawButton, to: AXUIElement.self)
+        }
+        try requirePermittedControl(target, pid: pid)
+    }
 }
 /// Refuses keyboard input while the app's Apple menu is open, since keys then drive the menu.
 func requireAppleMenuClosed(pid: pid_t) throws {
@@ -2068,7 +2092,7 @@ final class Driver {
                 }
             }
             try validateFocus()
-            try requireAppleMenuClosed(pid: pid)
+            if steps.contains(where: { $0.action == "type_text" }) { try requireAppleMenuClosed(pid: pid) }
             var completed = 0
             var dispatched = false
             do {
@@ -2081,9 +2105,8 @@ final class Driver {
                             try postKey(pid: pid, code: 0, text: String(character))
                         }
                     } else {
-                        let chord = try parseKey(step.key!)
+                        try sendEditorKey(element: element, pid: pid, chord: try parseKey(step.key!))
                         dispatched = true
-                        try sendEditorKey(element: element, pid: pid, chord: chord)
                     }
                     completed += 1
                     if completed < steps.count, step.action == "press_key", try keyMayChangeFocus(step.key!) {
