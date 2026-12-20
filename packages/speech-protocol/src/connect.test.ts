@@ -57,7 +57,7 @@ interface Heard {
   ready: number
   partials: string[]
   segments: SpeechSegment[]
-  speakers: [number, string][]
+  speakers: [number, string | null][]
   closed: number
 }
 
@@ -425,5 +425,153 @@ describe('ElevenLabs realtime', () => {
       },
       { message_type: 'input_audio_chunk', audio_base_64: '', sample_rate: 16_000, commit: true },
     ])
+  })
+
+  /** A session as Sim opens one for the other people's track, and all it reports, in order. */
+  function openMeeting(choices = 'include_timestamps=true&diarize=true') {
+    const told: unknown[][] = []
+    const names: ReadonlyMap<string, string>[] = []
+    const rejected: string[] = []
+    const connection = connectSpeech(
+      {
+        protocol: 'elevenlabs-realtime',
+        url: `wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=t&${choices}`,
+        sampleRate: 16_000,
+        maxDurationMs: 900_000,
+      },
+      {
+        onReady: () => {},
+        onPartial: () => {},
+        onSegment: ({ text, index }) => void told.push(['segment', text, index]),
+        onSpeaker: (index, speaker) => void told.push(['speaker', index, speaker]),
+        onSpeakersMerged: (from, to) => void told.push(['merged', from, to]),
+        onSpeakerNames: (named) => void names.push(named),
+        onKeytermsRejected: (reason) => void rejected.push(reason),
+        onClosed: () => void told.push(['closed']),
+      }
+    )
+    const socket = FakeSocket.instances.at(-1)
+    if (!socket) throw new Error('No socket was opened')
+    socket.open()
+    const committed = (index: number, text: string) =>
+      socket.json({ message_type: 'committed_transcript', text, segment_index: index })
+    const timed = (index: number, text: string) =>
+      socket.json({
+        message_type: 'committed_transcript_with_timestamps',
+        text,
+        segment_index: index,
+        words: [{ text, start: 0, end: 0.5, type: 'word' }],
+      })
+    const diarized = (index: number, speaker: string | null) =>
+      socket.json({
+        message_type: 'diarized_transcript',
+        segment_index: index,
+        words: [{ text: 'hi', type: 'word', ...(speaker ? { speaker_id: speaker } : {}) }],
+      })
+    return { told, names, rejected, connection, socket, committed, timed, diarized }
+  }
+
+  it('names the speaker of a segment after it, though who spoke it comes before its times', () => {
+    const { told, connection, committed, timed, diarized } = openMeeting()
+    committed(0, 'Hello.')
+    diarized(0, 'speaker_1')
+    timed(0, 'Hello.')
+    committed(1, 'Bye.')
+    timed(1, 'Bye.')
+    diarized(1, 'speaker_0')
+    expect(told).toEqual([
+      ['segment', 'Hello.', 0],
+      ['speaker', 0, 'speaker_1'],
+      ['segment', 'Bye.', 1],
+      ['speaker', 1, 'speaker_0'],
+    ])
+    expect(connection.speakerStats).toEqual({ segments: 2, told: 2, unrecognized: 0, early: 1 })
+  })
+
+  it('says a segment had nobody it recognized', () => {
+    const { told, connection, committed, timed, diarized } = openMeeting()
+    committed(0, 'Hello.')
+    timed(0, 'Hello.')
+    diarized(0, null)
+    expect(told).toEqual([
+      ['segment', 'Hello.', 0],
+      ['speaker', 0, null],
+    ])
+    expect(connection.speakerStats).toMatchObject({ told: 1, unrecognized: 1 })
+  })
+
+  it.each([
+    [
+      'closed by its owner',
+      (meeting: ReturnType<typeof openMeeting>) => meeting.connection.close(),
+    ],
+    ['dropped', (meeting: ReturnType<typeof openMeeting>) => meeting.socket.drop()],
+  ])('names the speaker of a segment still waiting for its times when %s', (_how, end) => {
+    const meeting = openMeeting()
+    meeting.committed(0, 'Last words.')
+    meeting.diarized(0, 'speaker_2')
+    end(meeting)
+    expect(meeting.told.filter(([kind]) => kind !== 'closed')).toEqual([
+      ['segment', 'Last words.', 0],
+      ['speaker', 0, 'speaker_2'],
+    ])
+  })
+
+  it('names a speaker held for its segment by whom they turned out to be', () => {
+    const { told, committed, timed, diarized, socket } = openMeeting()
+    committed(0, 'Hello.')
+    diarized(0, 'speaker_1')
+    socket.json({
+      message_type: 'speakers_merged',
+      from_speaker_id: 'speaker_1',
+      to_speaker_id: 'speaker_0',
+    })
+    timed(0, 'Hello.')
+    expect(told).toEqual([
+      ['merged', 'speaker_1', 'speaker_0'],
+      ['segment', 'Hello.', 0],
+      ['speaker', 0, 'speaker_0'],
+    ])
+  })
+
+  it('numbers no segment of a session that tells no speakers apart', () => {
+    const { told, connection, committed, timed } = openMeeting('include_timestamps=true')
+    committed(0, 'Hello.')
+    timed(0, 'Hello.')
+    expect(told).toEqual([['segment', 'Hello.', null]])
+    expect(connection.speakerStats).toBeUndefined()
+  })
+
+  it('tells what speakers are called, and nothing for a message that names nobody', () => {
+    const { names, socket } = openMeeting()
+    for (const speakerNames of ['Dana', ['Dana'], null, {}, { speaker_0: 7, speaker_1: ' ' }]) {
+      socket.json({ message_type: 'speaker_names', speaker_names: speakerNames })
+    }
+    socket.json({
+      message_type: 'speaker_names',
+      speaker_names: { speaker_0: ' Dana Kim ', speaker_1: 3, speaker_2: 'Lee' },
+    })
+    expect(names).toEqual([
+      new Map([
+        ['speaker_0', 'Dana Kim'],
+        ['speaker_2', 'Lee'],
+      ]),
+    ])
+  })
+
+  it('sends key terms only when they differ from those it has, and survives a refusal', () => {
+    const { connection, socket, rejected, told } = openMeeting(
+      'diarize=true&keyterms=Dana+Kim&keyterms=Sim'
+    )
+    connection.updateKeyterms?.(['Dana Kim', 'Sim'])
+    connection.updateKeyterms?.(['Dana Kim', 'Lee'])
+    connection.updateKeyterms?.(['Dana Kim', 'Lee'])
+    expect(socket.sent.map((data) => JSON.parse(String(data)))).toEqual([
+      { message_type: 'update_keyterms', keyterms: ['Dana Kim', 'Lee'] },
+    ])
+    socket.json({ message_type: 'keyterms_updated' })
+    socket.json({ message_type: 'keyterms_update_rejected', reason: 'too_many', detail: 'x' })
+    expect(rejected).toEqual(['too_many'])
+    expect(told).toEqual([])
   })
 })

@@ -29,6 +29,8 @@ interface Recording {
   title: string
   capture: number
   startedAt: string
+  /** The words speech-to-text should listen for, where Sim says. */
+  keyterms?: string[]
 }
 
 export interface TranscriptLine {
@@ -45,6 +47,12 @@ export interface TranscriptLine {
 export interface SpeakerLabel {
   seq: number
   label: string
+}
+
+/** What speech-to-text made out a speaker is called. */
+export interface SpeakerName {
+  label: string
+  name: string
 }
 
 interface ActiveMeeting {
@@ -152,8 +160,10 @@ function parseRecording(body: unknown): Recording | null {
   ) {
     return null
   }
-  const { id, title, capture, startedAt } = meeting
-  return { id, title, capture, startedAt }
+  const { id, title, capture, startedAt, keyterms } = meeting
+  const isTerm = (term: unknown): term is string => typeof term === 'string'
+  const terms = Array.isArray(keyterms) && keyterms.every(isTerm) ? { keyterms } : {}
+  return { id, title, capture, startedAt, ...terms }
 }
 
 function parseSeqs(value: unknown): number[] | null {
@@ -203,7 +213,11 @@ export interface MeetingClient {
     meeting: MeetingTarget,
     lines: TranscriptLine[]
   ): Promise<{ accepted: number[]; reused: number[] }>
-  label(meeting: MeetingTarget, speakers: SpeakerLabel[]): Promise<void>
+  /** Says who spoke lines Sim has, and what speakers are called. */
+  label(
+    meeting: MeetingTarget,
+    labels: { speakers: SpeakerLabel[]; speakerNames: SpeakerName[] }
+  ): Promise<void>
   heartbeat(
     meeting: MeetingTarget,
     body: { capture: number; status: 'recording' | 'paused' }
@@ -284,8 +298,13 @@ export function createMeetingClient(options: {
         reused: understood(parseSeqs(body.reused)),
       }
     },
-    async label(meeting, speakers) {
-      await post(meeting.organizationId, path(meeting, 'segments'), { lines: [], speakers })
+    async label(meeting, { speakers, speakerNames }) {
+      await post(meeting.organizationId, path(meeting, 'segments'), {
+        lines: [],
+        speakers,
+        // Left out when there are none, as a Sim from before names expects.
+        ...(speakerNames.length > 0 ? { speakerNames } : {}),
+      })
     },
     async heartbeat(meeting, body) {
       return understood(

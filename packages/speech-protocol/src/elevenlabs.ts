@@ -3,6 +3,7 @@ import { createAnswerClock, mainSpeaker } from './answers'
 import { pcmToBase64 } from './pcm'
 import { openProviderSocket } from './socket'
 import type {
+  SpeakerStats,
   SpeechConnection,
   SpeechSegment,
   SpeechSession,
@@ -40,6 +41,19 @@ function speakerOf(words: unknown): string | null {
   )
 }
 
+/** The names a `speaker_names` message gives, by speaker id; null when it gives none. */
+function parseSpeakerNames(value: unknown): Map<string, string> | null {
+  if (!isRecordLike(value)) return null
+  const names = new Map<string, string>()
+  for (const [speaker, name] of Object.entries(value)) {
+    if (typeof name === 'string' && name.trim()) names.set(speaker, name.trim())
+  }
+  return names.size > 0 ? names : null
+}
+
+const sameTerms = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((term, i) => term === b[i])
+
 /**
  * One connection to ElevenLabs' realtime speech-to-text. What it should send back was settled by
  * Sim in the URL; this reads those choices from there.
@@ -50,17 +64,38 @@ export function connectElevenLabs(
 ): SpeechConnection {
   const choices = new URL(session.url).searchParams
   const timed = choices.get('include_timestamps') === 'true'
+  const diarized = choices.get('diarize') === 'true'
+  /** The key terms it listens for now: those it opened with, until others are sent. */
+  let keyterms = choices.getAll('keyterms')
   /** Settled, but with its times still to come. */
   let untimed: SpeechSegment | null = null
+  /** The highest index of a segment reported. */
+  let lastReported = -1
+  /**
+   * Speakers told before their segment, by its index. A `diarized_transcript` never waits for the
+   * segment's times, so it may come first; reported out of order, it would name nothing.
+   */
+  const early = new Map<number, string | null>()
+  const speakerStats: SpeakerStats = { segments: 0, told: 0, unrecognized: 0, early: 0 }
 
   function settle(segment: SpeechSegment | null): void {
     untimed = null
-    if (segment) events.onSegment(segment)
+    if (!segment) return
+    events.onSegment(segment)
+    if (segment.index === null) return
+    speakerStats.segments += 1
+    lastReported = Math.max(lastReported, segment.index)
+    for (const [index, speaker] of early) {
+      if (index > lastReported) continue
+      early.delete(index)
+      events.onSpeaker?.(index, speaker)
+    }
   }
 
   function receive(message: Record<string, unknown>): void {
     const text = typeof message.text === 'string' ? message.text.trim() : ''
-    const index = Number.isInteger(message.segment_index) ? Number(message.segment_index) : null
+    const index =
+      diarized && Number.isInteger(message.segment_index) ? Number(message.segment_index) : null
     switch (message.message_type) {
       case 'session_started':
         events.onReady()
@@ -80,15 +115,36 @@ export function connectElevenLabs(
         }
         break
       case 'diarized_transcript': {
+        if (index === null) break
         const speaker = speakerOf(message.words)
-        if (index !== null && speaker) events.onSpeaker?.(index, speaker)
+        speakerStats.told += 1
+        if (speaker === null) speakerStats.unrecognized += 1
+        if (index > lastReported) {
+          speakerStats.early += 1
+          early.set(index, speaker)
+        } else {
+          events.onSpeaker?.(index, speaker)
+        }
         break
       }
       case 'speakers_merged': {
         const { from_speaker_id: from, to_speaker_id: to } = message
-        if (typeof from === 'string' && typeof to === 'string') events.onSpeakersMerged?.(from, to)
+        if (typeof from !== 'string' || typeof to !== 'string') break
+        // Told after the merge, a speaker held back would be taken for someone new.
+        for (const [heldFor, speaker] of early) {
+          if (speaker === from) early.set(heldFor, to)
+        }
+        events.onSpeakersMerged?.(from, to)
         break
       }
+      case 'speaker_names': {
+        const names = parseSpeakerNames(message.speaker_names)
+        if (names) events.onSpeakerNames?.(names)
+        break
+      }
+      case 'keyterms_update_rejected':
+        if (typeof message.reason === 'string') events.onKeytermsRejected?.(message.reason)
+        break
     }
   }
 
@@ -127,12 +183,18 @@ export function connectElevenLabs(
     get unansweredMs() {
       return clock.unansweredMs
     },
+    ...(diarized ? { speakerStats } : {}),
     sendAudio(samples) {
       clock.sent(samples)
       send(samples, false)
     },
     flush: commit,
     end: commit,
+    updateKeyterms(terms) {
+      if (!connection.open || sameTerms(terms, keyterms)) return
+      keyterms = [...terms]
+      socket.send(JSON.stringify({ message_type: 'update_keyterms', keyterms }))
+    },
     close() {
       if (connection.closed) return
       // A line waiting for its times is no less settled for them not coming.

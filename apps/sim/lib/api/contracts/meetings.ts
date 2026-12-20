@@ -50,6 +50,7 @@ const recordingSchema = z.object({
   capture: z.number().int(),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
+  keyterms: z.array(z.string()).optional(),
 })
 const recordingResponse = {
   mode: 'json' as const,

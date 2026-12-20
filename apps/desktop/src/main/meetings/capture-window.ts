@@ -227,6 +227,9 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
     retry(track) {
       command({ type: 'retry', track })
     },
+    updateKeyterms(keyterms) {
+      command({ type: 'keyterms', keyterms: [...keyterms] })
+    },
     async flush() {
       const target = win
       if (!target || !hearing) return

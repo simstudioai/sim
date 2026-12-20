@@ -38,6 +38,8 @@ export class CaptureTrack {
   /** Until a source let go of has handed on the last of its sound. */
   private closing: Promise<void> | null = null
   private over = false
+  /** The meeting's key terms as Sim last gave them; null until it has. */
+  private keyterms: readonly string[] | null = null
   private placer = new ChunkPlacer()
   /** The meeting time since which nothing has been heard. */
   private silentFromMs: number | null = null
@@ -73,6 +75,12 @@ export class CaptureTrack {
     }
     this.inputs = inputs
     void this.settle()
+  }
+
+  /** Has what transcribes it, now and once it starts, listen for these words. */
+  updateKeyterms(terms: readonly string[]): void {
+    this.keyterms = terms
+    this.speech?.updateKeyterms(terms)
   }
 
   /** Settles what is being said right now. */
@@ -195,6 +203,7 @@ export class CaptureTrack {
       connect: connectSpeech,
       emit: (event) => this.api.send(event),
     })
+    if (this.keyterms) this.speech.updateKeyterms(this.keyterms)
     this.speech.report()
   }
 

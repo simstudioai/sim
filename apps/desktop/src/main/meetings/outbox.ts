@@ -13,7 +13,12 @@ import {
   removeFileIfPresent,
   writeJsonFileAtomically,
 } from '@/main/atomic-json-file'
-import type { MeetingTarget, SpeakerLabel, TranscriptLine } from '@/main/meetings/client'
+import type {
+  MeetingTarget,
+  SpeakerLabel,
+  SpeakerName,
+  TranscriptLine,
+} from '@/main/meetings/client'
 
 const logger = createLogger('MeetingOutbox')
 
@@ -49,6 +54,8 @@ export interface OutboxMeeting extends MeetingTarget {
   lines: UnsentLine[]
   /** Speakers learned since their lines were heard. */
   speakers: SpeakerLabel[]
+  /** What speakers turned out to be called, the latest for each label. */
+  speakerNames: SpeakerName[]
 }
 
 interface EncryptionProvider {
@@ -64,7 +71,10 @@ export interface MeetingOutbox {
   get(id: string): OutboxMeeting | undefined
   /** Keeps a meeting being recorded, going on from its last numbers if it was before. */
   add(
-    meeting: Omit<OutboxMeeting, 'nextSeq' | 'nextSpeaker' | 'stage' | 'lines' | 'speakers'> &
+    meeting: Omit<
+      OutboxMeeting,
+      'nextSeq' | 'nextSpeaker' | 'stage' | 'lines' | 'speakers' | 'speakerNames'
+    > &
       Partial<Pick<OutboxMeeting, 'nextSeq' | 'nextSpeaker'>>
   ): void
   /** Numbers a line and keeps it; null when its meeting is no longer here. */
@@ -75,12 +85,16 @@ export interface MeetingOutbox {
   /** A number for someone new, or null when there are no more. */
   numberSpeaker(id: string): number | null
   addSpeaker(id: string, speaker: SpeakerLabel): void
+  /** Keeps what a speaker is called, in place of what it was called before. */
+  addSpeakerName(id: string, name: SpeakerName): void
   /** Forgets lines Sim has. */
   dropLines(id: string, seqs: readonly number[]): void
   /** Forgets lines Sim will never take, and who spoke them. */
   discardLines(id: string, seqs: readonly number[]): void
   /** Forgets labels as they were sent; one learned for the same line meanwhile stays. */
   dropSpeakers(id: string, speakers: readonly SpeakerLabel[]): void
+  /** Forgets names as they were sent; one learned for the same label meanwhile stays. */
+  dropSpeakerNames(id: string, names: readonly SpeakerName[]): void
   /** Gives lines new numbers, because Sim already holds others under theirs: old to new. */
   renumber(id: string, seqs: readonly number[]): Map<number, number>
   setStage(id: string, stage: Exclude<Stage, 'recording'>): void
@@ -132,6 +146,13 @@ function parseSpeaker(value: unknown): SpeakerLabel {
   return { seq: Number(value.seq), label: value.label }
 }
 
+function parseSpeakerName(value: unknown): SpeakerName {
+  if (!isRecordLike(value) || typeof value.label !== 'string' || typeof value.name !== 'string') {
+    throw new Error('Not a speaker name')
+  }
+  return { label: value.label, name: value.name }
+}
+
 const STAGES: readonly Stage[] = ['recording', 'stopping', 'ended']
 
 function parseMeeting(value: unknown): OutboxMeeting {
@@ -166,6 +187,8 @@ function parseMeeting(value: unknown): OutboxMeeting {
     stage: stage === 'recording' ? 'stopping' : stage,
     lines: value.lines.map(parseLine),
     speakers: value.speakers.map(parseSpeaker),
+    // Absent from what was saved before speakers had names.
+    speakerNames: Array.isArray(value.speakerNames) ? value.speakerNames.map(parseSpeakerName) : [],
   }
 }
 
@@ -310,6 +333,7 @@ export function createMeetingOutbox(
         stage: 'recording',
         lines: [],
         speakers: [],
+        speakerNames: [],
       })
       save()
     },
@@ -343,6 +367,14 @@ export function createMeetingOutbox(
         meeting.speakers = [...without(meeting.speakers, [speaker.seq]), speaker]
       })
     },
+    addSpeakerName(id, name) {
+      update(id, (meeting) => {
+        meeting.speakerNames = [
+          ...meeting.speakerNames.filter(({ label }) => label !== name.label),
+          name,
+        ]
+      })
+    },
     dropLines(id, seqs) {
       update(id, (meeting) => {
         meeting.lines = without(meeting.lines, seqs)
@@ -358,6 +390,14 @@ export function createMeetingOutbox(
       const sent = new Map(speakers.map(({ seq, label }) => [seq, label]))
       update(id, (meeting) => {
         meeting.speakers = meeting.speakers.filter(({ seq, label }) => sent.get(seq) !== label)
+      })
+    },
+    dropSpeakerNames(id, names) {
+      const sent = new Map(names.map(({ label, name }) => [label, name]))
+      update(id, (meeting) => {
+        meeting.speakerNames = meeting.speakerNames.filter(
+          ({ label, name }) => sent.get(label) !== name
+        )
       })
     },
     renumber(id, seqs) {

@@ -5,6 +5,7 @@ interface FakeSpeech {
   of: string
   flush(): Promise<void>
   finish(): Promise<void>
+  updateKeyterms(terms: readonly string[]): void
 }
 
 /** Each track's sound, which takes as long as a test says to hand on its last. */
@@ -33,6 +34,7 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
         of: `${name} ${tracks.opened.length}`,
         flush: async () => {},
         finish: async () => void tracks.finished.push(this.speech.of),
+        updateKeyterms: (terms) => void tracks.told.push(`${terms} for the speech of ${name}`),
       }
     }
     open() {
@@ -43,6 +45,9 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
     }
     devicesChanged() {
       tracks.told.push(`devices changed on ${this.name}`)
+    }
+    updateKeyterms(terms: readonly string[]) {
+      tracks.told.push(`${terms} on ${this.name}`)
     }
     async flush() {
       tracks.told.push(`flush ${this.name}`)
@@ -126,6 +131,29 @@ it('hears nothing more once stopped, though it was being resumed', async () => {
   expect(tracks.opened).toHaveLength(2)
   expect(tracks.finished.sort()).toEqual(['me 1', 'others 2'])
   expect(halted()).toEqual([1, 2])
+})
+
+it('has every track listen for the key terms, paused ones and those started later too', async () => {
+  tracks.told = []
+  capture({ type: 'keyterms', keyterms: ['Dana Kim'] })
+  expect(tracks.told).toEqual(['Dana Kim on me', 'Dana Kim on others'])
+  capture({ type: 'halt', id: 1, pausing: true })
+  await handOn()
+  tracks.told = []
+  capture({ type: 'keyterms', keyterms: ['Dana Kim', 'Sim'] })
+  expect(tracks.told.sort()).toEqual([
+    'Dana Kim,Sim for the speech of me',
+    'Dana Kim,Sim for the speech of others',
+  ])
+  tracks.told = []
+  capture({ type: 'start', elapsedMs: 1_000, microphone: null })
+  await handOn()
+  expect(tracks.told).toEqual([
+    'Dana Kim,Sim on me',
+    'open me',
+    'Dana Kim,Sim on others',
+    'open others',
+  ])
 })
 
 it('opens again only the track it is asked to', () => {

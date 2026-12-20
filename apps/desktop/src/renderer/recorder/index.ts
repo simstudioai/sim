@@ -27,6 +27,8 @@ let settling: number | undefined
 let tracks = new Map<DesktopMeetingTrack, CaptureTrack>()
 /** What was transcribing the tracks of a meeting just paused, in case it goes straight on. */
 const paused = new Map<DesktopMeetingTrack, { speech: SpeechTrack; timer: number }>()
+/** The meeting's key terms as Sim last gave them; null until it has. */
+let keyterms: readonly string[] | null = null
 
 function takePaused(name: DesktopMeetingTrack): SpeechTrack | null {
   const entry = paused.get(name)
@@ -58,7 +60,10 @@ async function start(elapsedMs: number, chosen: string | null): Promise<void> {
       new CaptureTrack(name, clock, api, takePaused(name), name === 'me' ? microphone : null),
     ])
   )
-  for (const track of tracks.values()) void track.open()
+  for (const track of tracks.values()) {
+    if (keyterms) track.updateKeyterms(keyterms)
+    void track.open()
+  }
 }
 
 /** Stops hearing at once. What was heard last still goes out, and it is over once it has. */
@@ -118,6 +123,11 @@ window.meetingCapture = (command): Promise<void> | undefined => {
       break
     case 'retry':
       void tracks.get(command.track)?.open()
+      break
+    case 'keyterms':
+      keyterms = command.keyterms
+      for (const track of tracks.values()) track.updateKeyterms(keyterms)
+      for (const { speech } of paused.values()) speech.updateKeyterms(keyterms)
       break
     case 'flush':
       return Promise.all([...tracks.values()].map((track) => track.flush())).then(() => undefined)
