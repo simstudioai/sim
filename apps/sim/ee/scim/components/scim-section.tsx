@@ -314,7 +314,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         }
       >
         <p className='text-caption text-[var(--text-muted)]'>
-          Control managed membership, first sign-in, and automatic group matching.
+          Control managed membership and first sign-in.
         </p>
         <Expandable expanded={showRules}>
           <ExpandableContent id='scim-rules'>

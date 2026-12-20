@@ -129,6 +129,12 @@ export function AccessControl({
   const selectedGroup = selectedGroupId
     ? permissionGroups.find((group) => group.id === selectedGroupId)
     : undefined
+  /** Workspace id → the non-default group listing it, other than the one being edited. */
+  const claimedBy = new Map(
+    permissionGroups
+      .filter((group) => !group.isDefault && group.id !== selectedGroupId)
+      .flatMap((group) => group.workspaces.map((ws) => [ws.id, group.name] as const))
+  )
 
   const handleCreatePermissionGroup = async () => {
     if (!newGroupName.trim() || !organizationId) return
@@ -218,6 +224,8 @@ export function AccessControl({
           key={selectedGroup.id}
           group={selectedGroup}
           unavailableFeatures={permissionGroupsData?.unavailableFeatures ?? []}
+          hasDefaultGroup={permissionGroups.some((group) => group.isDefault)}
+          claimedBy={claimedBy}
           organizationId={organizationId}
           workspaceId={workspaceId}
           onBack={closeGroupDetail}
@@ -249,7 +257,7 @@ export function AccessControl({
                   title={group.name}
                   description={
                     group.isDefault
-                      ? 'Everyone in the organization'
+                      ? 'Workspaces no other group lists, and account settings'
                       : `${group.workspaces.length} workspace${
                           group.workspaces.length === 1 ? '' : 's'
                         }`
@@ -326,6 +334,7 @@ export function AccessControl({
                 onChange={setNewGroupWorkspaces}
                 disabled={newGroupIsDefault}
                 allowAllWorkspaces={newGroupIsDefault}
+                claimedBy={claimedBy}
                 fullWidth
               />
             )}

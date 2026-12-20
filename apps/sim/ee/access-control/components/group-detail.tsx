@@ -15,7 +15,9 @@ import { ArrowLeft, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
+import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
@@ -126,6 +128,10 @@ interface GroupDetailProps {
   group: PermissionGroup
   /** Config keys of features this organization is not offered. */
   unavailableFeatures: readonly string[]
+  /** Whether the organization has a default group for unlisted workspaces to fall back to. */
+  hasDefaultGroup: boolean
+  /** Workspace id → the name of another group already listing it. */
+  claimedBy: ReadonlyMap<string, string>
   organizationId: string
   workspaceId?: string
   onBack: () => void
@@ -139,6 +145,8 @@ interface GroupDetailProps {
 export function GroupDetail({
   group,
   unavailableFeatures,
+  hasDefaultGroup,
+  claimedBy,
   organizationId,
   workspaceId,
   onBack,
@@ -656,6 +664,7 @@ export function GroupDetail({
                       selected={viewingGroup.workspaces}
                       onChange={handleScopeChange}
                       allowAllWorkspaces={false}
+                      claimedBy={claimedBy}
                       className='shrink-0'
                     />
                   </div>
@@ -673,7 +682,14 @@ export function GroupDetail({
                     </div>
                   )}
                   <span className='text-small text-[var(--text-muted)]'>
-                    To give specific people more access, use Grants.
+                    To give specific people more access, use{' '}
+                    <SettingsGuardedLink
+                      href={getOrganizationSettingsHref(organizationId, 'grants')}
+                      className='text-[var(--text-body)] hover:underline'
+                    >
+                      Grants
+                    </SettingsGuardedLink>
+                    .
                   </span>
                 </div>
               </SettingsSection>
@@ -901,7 +917,9 @@ export function GroupDetail({
           {
             text: viewingGroup.isDefault
               ? 'Every workspace no other group lists will have no restrictions.'
-              : 'Its workspaces will fall back to the organization default group.',
+              : hasDefaultGroup
+                ? 'Its workspaces will fall back to the organization default group.'
+                : 'Its workspaces will have no restrictions.',
             error: true,
           },
           ' This cannot be undone.',

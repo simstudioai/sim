@@ -679,9 +679,11 @@ async function main() {
   )
   let applied = 0
   let blocked = 0
+  const seenGroupIds = new Set<string>()
   for (const organizationId of organizationIds) {
     try {
       const plan = await migrateOrganization(organizationId, options)
+      for (const group of plan.state.groups) seenGroupIds.add(group.id)
       printPlan(plan)
       if (plan.blockers.length) blocked++
       if (plan.applied) {
@@ -693,6 +695,9 @@ async function main() {
       logger.error('Organization not migrated', { organizationId, error: getErrorMessage(error) })
     }
   }
+  for (const groupId of [...options.decisions.keys(), ...options.acceptedGrants])
+    if (!seenGroupIds.has(groupId))
+      console.log(`WARNING: ${groupId} names no group in the organizations migrated.`)
   console.log(
     `\n${options.apply ? `Applied ${applied}` : 'Nothing written'}; ${blocked} organizations blocked.`
   )

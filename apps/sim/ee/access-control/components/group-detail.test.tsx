@@ -98,6 +98,8 @@ function render(currentGroup = group, unavailableFeatures: string[] = [], tab = 
             <GroupDetail
               group={currentGroup}
               unavailableFeatures={unavailableFeatures}
+              hasDefaultGroup
+              claimedBy={new Map()}
               organizationId='org-1'
               onBack={() => {}}
               onDeleted={() => {}}
