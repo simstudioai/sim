@@ -24,7 +24,7 @@ export function realtimeSpeechCostPerHour(model: string | null | undefined): num
     : COST_PER_HOUR[ELEVENLABS_MEETING_MODEL]
 }
 
-/** What dictation is billed over its provider's price. */
+/** Keeps dictation at its original per-minute price relative to the provider's rate. */
 const DICTATION_MARKUP = (0.008 * 60) / 0.22
 
 /** What a dictation session of `minutes` on `model` is billed, before the cost multiplier. */

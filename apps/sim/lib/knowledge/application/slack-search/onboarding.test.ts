@@ -95,7 +95,7 @@ const job = {
 const state = {
   turnId: 'turn1',
   email: 'alice@example.com',
-  slackUrl: 'https://sim.slack.com/archives/D1/p1800000000000001',
+  slackUrl: 'https://acme.slack.com/archives/D1/p1800000000000001',
   createdAt: Date.now(),
 }
 const context = {
