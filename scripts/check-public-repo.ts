@@ -118,6 +118,8 @@ if (process.argv.includes('--update')) {
     ),
   }
   await Bun.write(BASELINE_PATH, `${JSON.stringify(shrunk, null, 2)}\n`)
+  // Keep the committed file a `bun fmt` fixed point, so `format:check` accepts what this writes.
+  spawnSync(process.execPath, ['fmt', BASELINE_PATH], { cwd: ROOT, stdio: 'ignore' })
   console.log(`Public-repo baseline rewritten without fixed findings (${BASELINE_PATH}).`)
   baseline = shrunk
 }
