@@ -138,7 +138,7 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
         run: |
-          (brew install tmux; echo $? > "$RUNNER_TEMP/tmux.status") < /dev/null > "$RUNNER_TEMP/tmux.log" 2>&1 &
+          (status=0; brew install tmux || status=$?; echo "$status" > "$RUNNER_TEMP/tmux.status") < /dev/null > "$RUNNER_TEMP/tmux.log" 2>&1 &
           (xcrun clang++ --version; xcrun swiftc --version; xcrun --show-sdk-path; xcrun --show-sdk-version; xcrun --show-sdk-build-version) < /dev/null > /dev/null 2>&1 &
 
       - name: Setup Bun
