@@ -26,6 +26,7 @@ vi.mock('@/main/meetings/capture-window', () => ({
       abort() {},
       retry() {},
       switchMicrophone() {},
+      updateKeyterms() {},
     }
   },
 }))

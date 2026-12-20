@@ -28,6 +28,8 @@ interface SimMeeting {
   startedAt: number
   lines: Map<number, TranscriptLine>
   speakers: Map<number, string>
+  /** What each speaker label is called. */
+  speakerNames: Map<string, string>
 }
 
 interface RequestBody {
@@ -36,6 +38,7 @@ interface RequestBody {
   takeover: boolean
   lines: TranscriptLine[]
   speakers?: { seq: number; label: string }[]
+  speakerNames?: { label: string; name: string }[]
   capture: number
   status: 'recording' | 'paused'
 }
@@ -59,6 +62,8 @@ class FakeSim {
   reused = 0
   /** Every line Sim was sent, however many times. */
   received = 0
+  /** The key terms heartbeats answer with; left out while undefined. */
+  keyterms: string[] | undefined
 
   readonly fetch = async (url: string, init: RequestInit): Promise<Response> => {
     const [, id = '', action = 'start'] =
@@ -111,6 +116,7 @@ class FakeSim {
           capture: meeting.capture,
           startedAt: new Date(meeting.startedAt + this.clockOffMs).toISOString(),
           endedAt: null,
+          ...(action === 'heartbeat' && this.keyterms ? { keyterms: this.keyterms } : {}),
         },
       },
     ]
@@ -141,6 +147,7 @@ class FakeSim {
         startedAt: Date.now(),
         lines: new Map(),
         speakers: new Map(),
+        speakerNames: new Map(),
       }
       this.meetings.set(meeting.id, meeting)
       return ok(meeting)
@@ -155,6 +162,12 @@ class FakeSim {
         if (body.lines.length > 200 || (body.speakers?.length ?? 0) > 1_000) {
           return [400, { error: 'lines: too big' }]
         }
+        const names = body.speakerNames ?? []
+        const badName = names.some(
+          ({ label, name }) =>
+            !/^Speaker [1-9]\d{0,2}$/.test(label) || !name.trim() || name.trim().length > 100
+        )
+        if (names.length > 999 || badName) return [400, { error: 'speakerNames: invalid' }]
         this.received += body.lines.length
         const taken = body.lines.filter(
           (line) =>
@@ -169,6 +182,7 @@ class FakeSim {
           // Sim can only label a line it has, so a label sent too soon would be lost.
           if (meeting.lines.has(seq)) meeting.speakers.set(seq, label)
         }
+        for (const { label, name } of names) meeting.speakerNames.set(label, name.trim())
         const accepted: number[] = []
         const reused: number[] = []
         for (const line of taken) {
@@ -250,6 +264,7 @@ function fakeCapture() {
     abort: vi.fn(),
     retry: vi.fn(),
     switchMicrophone: vi.fn(),
+    updateKeyterms: vi.fn(),
   }
 }
 
@@ -806,6 +821,7 @@ describe('starting', () => {
       startedAt: Date.now(),
       lines: new Map(),
       speakers: new Map(),
+      speakerNames: new Map(),
     })
     expect(await recorder.start({ organizationId: ORG })).toMatchObject({
       ok: false,
@@ -1156,6 +1172,69 @@ describe('speakers', () => {
     expect(labelled()).toEqual({ x0: z, y1: z, z2: z, x3: z, w4: w, v5: w, y6: z })
   })
 
+  const names = () => Object.fromEntries(sim.only().speakerNames)
+  const nameSpeakers = (session: string, speakerNames: Record<string, string>) =>
+    recorder.heard({ type: 'speaker-names', session, names: speakerNames })
+
+  it('sends what speakers are called under their labels, alone once their lines are sent', async () => {
+    await startRecording()
+    say('hello', { track: 'others', ref: 'others:a:0' })
+    speaker('others:a:0', 'speaker_3')
+    nameSpeakers('others:a', { speaker_3: 'Dana Kim', speaker_9: 'Lee Park' })
+    await advance(5 * SECOND)
+    // Nobody has a label for a speaker who has said nothing yet.
+    expect(names()).toEqual({ 'Speaker 1': 'Dana Kim' })
+    say('later', { track: 'others', ref: 'others:a:1' })
+    speaker('others:a:1', 'speaker_9')
+    await advance(5 * SECOND)
+    expect(names()).toEqual({ 'Speaker 1': 'Dana Kim', 'Speaker 2': 'Lee Park' })
+    const segments = sim.count('segments')
+    nameSpeakers('others:a', { speaker_3: 'Dana Kimball', speaker_9: 'Lee Park' })
+    await advance(5 * SECOND)
+    expect(names()).toEqual({ 'Speaker 1': 'Dana Kimball', 'Speaker 2': 'Lee Park' })
+    expect(sim.count('segments')).toBe(segments + 1)
+    expect(outbox.meetings()[0].speakerNames).toEqual([])
+  })
+
+  it('names a speaker by the one they turned out to be', async () => {
+    await startRecording()
+    say('first', { track: 'others', ref: 'others:a:0' })
+    speaker('others:a:0', 'speaker_0')
+    nameSpeakers('others:a', { speaker_1: 'Dana Kim' })
+    recorder.heard({
+      type: 'speakers-merged',
+      session: 'others:a',
+      from: 'speaker_0',
+      to: 'speaker_1',
+    })
+    await advance(5 * SECOND)
+    expect(names()).toEqual({ 'Speaker 1': 'Dana Kim' })
+  })
+
+  it('cuts a name to what Sim keeps rather than lose it', async () => {
+    await startRecording()
+    say('hello', { track: 'others', ref: 'others:a:0' })
+    speaker('others:a:0', 'speaker_0')
+    nameSpeakers('others:a', { speaker_0: `  ${'n'.repeat(150)}` })
+    await advance(5 * SECOND)
+    expect(names()).toEqual({ 'Speaker 1': 'n'.repeat(100) })
+  })
+
+  it('keeps the latest name through a crash', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    say('who said it', { track: 'others', ref: 'others:a:0' })
+    speaker('others:a:0', 'speaker_0')
+    nameSpeakers('others:a', { speaker_0: 'Dana' })
+    nameSpeakers('others:a', { speaker_0: 'Dana Kim' })
+    await settle()
+    await crash()
+    sim.fault = () => null
+    await launch()
+    expect(names()).toEqual({ 'Speaker 1': 'Dana Kim' })
+    expect(sim.only().endedBy).toBe('owner')
+  })
+
   it('never lets a refused label hold up the Stop', async () => {
     await startRecording()
     say('said', { ref: 'others:1:0' })
@@ -1167,6 +1246,31 @@ describe('speakers', () => {
     await settle()
     expect(sim.only().endedBy).toBe('owner')
     expect(state?.phase).toBe('stopped')
+  })
+})
+
+describe('key terms', () => {
+  const told = () => capture.updateKeyterms.mock.calls.map(([terms]) => terms)
+
+  it('has the capture listen for those Sim gives, once each time they change', async () => {
+    await startRecording()
+    await advance(30 * SECOND)
+    expect(told()).toEqual([])
+    sim.keyterms = ['Dana Kim']
+    await advance(60 * SECOND)
+    expect(told()).toEqual([['Dana Kim']])
+    sim.keyterms = ['Dana Kim', 'Sim']
+    await advance(30 * SECOND)
+    expect(told()).toEqual([['Dana Kim'], ['Dana Kim', 'Sim']])
+  })
+
+  it('tells them again to a capture started afresh', async () => {
+    sim.keyterms = ['Dana Kim']
+    await startRecording()
+    await advance(30 * SECOND)
+    recorder.captureCrashed()
+    await advance(30 * SECOND)
+    expect(told()).toEqual([['Dana Kim'], ['Dana Kim']])
   })
 })
 
