@@ -57,13 +57,17 @@ async function start(elapsedMs: number, chosen: string | null): Promise<void> {
   tracks = new Map(
     MEETING_TRACKS.map((name) => [
       name,
-      new CaptureTrack(name, clock, api, takePaused(name), name === 'me' ? microphone : null),
+      new CaptureTrack(
+        name,
+        clock,
+        api,
+        takePaused(name),
+        name === 'me' ? microphone : null,
+        () => keyterms
+      ),
     ])
   )
-  for (const track of tracks.values()) {
-    if (keyterms) track.updateKeyterms(keyterms)
-    void track.open()
-  }
+  for (const track of tracks.values()) void track.open()
 }
 
 /** Stops hearing at once. What was heard last still goes out, and it is over once it has. */
@@ -126,8 +130,8 @@ window.meetingCapture = (command): Promise<void> | undefined => {
       break
     case 'keyterms':
       keyterms = command.keyterms
-      for (const track of tracks.values()) track.updateKeyterms(keyterms)
-      for (const { speech } of paused.values()) speech.updateKeyterms(keyterms)
+      for (const track of tracks.values()) track.applyKeyterms()
+      for (const { speech } of paused.values()) speech.applyKeyterms()
       break
     case 'flush':
       return Promise.all([...tracks.values()].map((track) => track.flush())).then(() => undefined)

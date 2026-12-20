@@ -13,8 +13,7 @@ import type { SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { isRecordLike } from '@sim/utils/object'
-import { toWellFormed } from '@sim/utils/string'
+import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
 import {
   type MeetingClient,
   MeetingRequestError,
@@ -123,14 +122,9 @@ interface Meeting {
   names: Map<string, string>
   /** The name last kept for each number. */
   nameByNumber: Map<number, string>
-  /** The key terms the capture was last told to listen for; null since it last started. */
-  keyterms: string[] | null
 }
 
 const OPENING: DesktopMeetingRecording['tracks'] = { me: 'starting', others: 'starting' }
-
-const sameTerms = (a: readonly string[], b: readonly string[] | null) =>
-  b !== null && a.length === b.length && a.every((term, i) => term === b[i])
 
 function connectionAfter({ failure }: MeetingRequestError): 'failing' | 'offline' {
   return failure === 'unreachable' ? 'offline' : 'failing'
@@ -363,10 +357,7 @@ export class MeetingRecorder {
         break
       case 'speaker': {
         const seq = meeting.seqByRef.get(event.ref)
-        if (seq === undefined) {
-          logger.warn('A speaker came for a line that was never heard', { session: event.session })
-          return
-        }
+        if (seq === undefined) return
         const number = this.speakerNumber(meeting, `${event.session}:${event.speaker}`)
         if (number === null) return
         this.label(meeting, seq, number)
@@ -380,7 +371,7 @@ export class MeetingRecorder {
         )
         break
       case 'speaker-names':
-        if (isRecordLike(event.names)) this.nameSpeakers(meeting, event.session, event.names)
+        this.nameSpeakers(meeting, event.session, event.names)
         break
       case 'speaker-stats': {
         const { type: _type, ...stats } = event
@@ -573,7 +564,6 @@ export class MeetingRecorder {
       speakerBySeq: new Map(),
       names: new Map(),
       nameByNumber: new Map(),
-      keyterms: null,
     }
   }
 
@@ -581,8 +571,6 @@ export class MeetingRecorder {
     const elapsedMs = meeting.clock.now()
     meeting.tracks = { ...OPENING }
     meeting.heardUntilMs = { me: Math.round(elapsedMs), others: Math.round(elapsedMs) }
-    // A recorder page opened again knows none, and the next heartbeat tells it.
-    meeting.keyterms = null
     this.deps.capture.start(elapsedMs)
     this.changed()
   }
@@ -614,10 +602,8 @@ export class MeetingRecorder {
       const before = this.connection
       this.connection = 'online'
       meeting.title = title
-      if (keyterms && !sameTerms(keyterms, meeting.keyterms)) {
-        meeting.keyterms = keyterms
-        this.deps.capture.updateKeyterms(keyterms)
-      }
+      // Every time: a recorder page opened again learns them, and a session skips a repeat.
+      if (keyterms) this.deps.capture.updateKeyterms(keyterms)
       this.changed()
       if (before !== 'online') void this.uploader.sendNow()
     } catch (error) {
@@ -677,9 +663,8 @@ export class MeetingRecorder {
    * Names the people a session told apart, as it made out from what was said. One with no number
    * yet takes the name once it has one: until it has spoken a line, there is nothing to name.
    */
-  private nameSpeakers(meeting: Meeting, session: string, names: Record<string, unknown>): void {
+  private nameSpeakers(meeting: Meeting, session: string, names: Record<string, string>): void {
     for (const [speaker, name] of Object.entries(names)) {
-      if (typeof name !== 'string') continue
       const key = `${session}:${speaker}`
       meeting.names.set(key, name)
       const number = meeting.speakers.get(key)
@@ -689,9 +674,8 @@ export class MeetingRecorder {
 
   private nameNumber(meeting: Meeting, number: number, said: string): void {
     // Sim drops NULs and refuses what is left empty, which would cost the labels sent alongside.
-    const name = toWellFormed(
-      said.replaceAll('\u0000', '').trim().slice(0, SPEAKER_NAME_MAX_LENGTH)
-    ).trim()
+    const trimmed = said.replaceAll('\u0000', '').trim()
+    const name = toWellFormed(truncateAtCodePoint(trimmed, SPEAKER_NAME_MAX_LENGTH, '')).trim()
     if (!name || meeting.nameByNumber.get(number) === name) return
     meeting.nameByNumber.set(number, name)
     this.deps.outbox.addSpeakerName(meeting.id, { label: `Speaker ${number}`, name })

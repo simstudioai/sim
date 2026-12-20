@@ -105,7 +105,8 @@ async function hearMe(chosen: string | null, device?: Device): Promise<void> {
     new MeetingClock(),
     { openSpeechSession: async () => ({ retryAfterMs: null }), send: (e) => events.push(e) },
     null,
-    chosen
+    chosen,
+    () => null
   )
   void track.open()
   await answer('grant', device)
@@ -142,7 +143,8 @@ beforeEach(() => {
       send: (event) => events.push(event),
     },
     null,
-    null
+    null,
+    () => null
   )
 })
 
@@ -218,8 +220,9 @@ it.each(['a pause', 'a headset being swapped'])(
         throw new Error('There is no session to connect to')
       },
       emit: api.send,
+      keyterms: () => null,
     })
-    track = new CaptureTrack('me', new MeetingClock(), api, speech, null)
+    track = new CaptureTrack('me', new MeetingClock(), api, speech, null, () => null)
     void track.open()
     await answer('grant')
     speech.push(new Int16Array(4_000).fill(5_000), 0)
@@ -227,7 +230,7 @@ it.each(['a pause', 'a headset being swapped'])(
     expect(statuses().at(-1)).toBe('reconnecting')
 
     if (after === 'a pause') {
-      track = new CaptureTrack('me', new MeetingClock(), api, await release(), null)
+      track = new CaptureTrack('me', new MeetingClock(), api, await release(), null, () => null)
       void track.open()
       await answer('grant')
     } else {
@@ -246,12 +249,13 @@ it('hands on the last of the sound as it stops hearing', async () => {
       throw new Error('There is no session to connect to')
     },
     emit: (event) => void events.push(event),
+    keyterms: () => null,
   })
   const api = {
     openSpeechSession: async () => ({ retryAfterMs: null }),
     send: (event: CaptureEvent) => void events.push(event),
   }
-  track = new CaptureTrack('me', new MeetingClock(), api, speech, null)
+  track = new CaptureTrack('me', new MeetingClock(), api, speech, null, () => null)
   void track.open()
   await answer('grant')
   const [source] = devices.sources
@@ -296,7 +300,8 @@ it("hears the Mac's default while the chosen microphone is unplugged, and it aga
     new MeetingClock(),
     { openSpeechSession: async () => ({ retryAfterMs: null }), send: (e) => events.push(e) },
     null,
-    HEADSET.deviceId
+    HEADSET.deviceId,
+    () => null
   )
   void track.open()
   expect(asked()).toEqual([HEADSET.deviceId])
@@ -371,7 +376,8 @@ it('hands on the last of the sound when it stops in the middle of a switch', asy
     new MeetingClock(),
     { openSpeechSession: async () => ({ retryAfterMs: null }), send: (e) => events.push(e) },
     speech,
-    null
+    null,
+    () => null
   )
   void track.open()
   await answer('grant')
@@ -391,7 +397,8 @@ it('stays on a chosen microphone that is the default when System Default is chos
     new MeetingClock(),
     { openSpeechSession: async () => ({ retryAfterMs: null }), send: (e) => events.push(e) },
     null,
-    HEADSET.deviceId
+    HEADSET.deviceId,
+    () => null
   )
   track.devicesChanged(inputs(HEADSET, BUILT_IN, HEADSET))
   void track.open()
@@ -415,7 +422,8 @@ it('keeps out the sound of a microphone that opened only after the track let go'
     new MeetingClock(),
     { openSpeechSession: async () => ({ retryAfterMs: null }), send: (e) => events.push(e) },
     speech,
-    null
+    null,
+    () => null
   )
   void track.open()
   await track.release()
@@ -432,7 +440,8 @@ it('tries a listed microphone that would not open again only once it is back, or
     new MeetingClock(),
     { openSpeechSession: async () => ({ retryAfterMs: null }), send: (e) => events.push(e) },
     null,
-    HEADSET.deviceId
+    HEADSET.deviceId,
+    () => null
   )
   void track.open()
   await answer('refuse')

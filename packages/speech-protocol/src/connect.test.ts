@@ -1,5 +1,5 @@
 import { EventStreamCodec } from '@smithy/core/event-streams'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectSpeech } from './connect'
 import type { SpeechSegment, SpeechSession, SpeechSessionEvents } from './types'
 
@@ -91,6 +91,10 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket)
   nowMs = 0
   vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 const LOUD = new Int16Array(1_600).fill(5_000)
@@ -468,7 +472,23 @@ describe('ElevenLabs realtime', () => {
         segment_index: index,
         words: [{ text: 'hi', type: 'word', ...(speaker ? { speaker_id: speaker } : {}) }],
       })
-    return { told, names, rejected, connection, socket, committed, timed, diarized }
+    /** A segment of several words, each given as [text, start s, end s, speaker], settled at once. */
+    const conversation = (index: number, ...said: [string, number, number, string | null][]) => {
+      const words = said.flatMap(([text, start, end, speaker], i) => [
+        ...(i > 0 ? [{ text: ' ', start, end: start, type: 'spacing', speaker_id: speaker }] : []),
+        { text, start, end, type: 'word', speaker_id: speaker },
+      ])
+      const text = said.map(([word]) => word).join(' ')
+      committed(index, text)
+      socket.json({
+        message_type: 'committed_transcript_with_timestamps',
+        text,
+        segment_index: index,
+        words: words.map(({ speaker_id: _speaker, ...word }) => word),
+      })
+      socket.json({ message_type: 'diarized_transcript', segment_index: index, text, words })
+    }
+    return { told, names, rejected, connection, socket, committed, timed, diarized, conversation }
   }
 
   it('names the speaker of a segment after it, though who spoke it comes before its times', () => {
@@ -485,7 +505,14 @@ describe('ElevenLabs realtime', () => {
       ['segment', 'Bye.', 1],
       ['speaker', 1, 'speaker_0'],
     ])
-    expect(connection.speakerStats).toEqual({ segments: 2, told: 2, unrecognized: 0, early: 1 })
+    expect(connection.speakerStats).toEqual({
+      segments: 2,
+      told: 2,
+      unrecognized: 0,
+      early: 1,
+      split: 0,
+      late: 0,
+    })
   })
 
   it('says a segment had nobody it recognized', () => {
@@ -531,6 +558,85 @@ describe('ElevenLabs realtime', () => {
       ['merged', 'speaker_1', 'speaker_0'],
       ['segment', 'Hello.', 0],
       ['speaker', 0, 'speaker_0'],
+    ])
+  })
+
+  it('splits a segment into a line for each speaker, each told right after it', () => {
+    const { told, connection, conversation } = openMeeting()
+    conversation(
+      0,
+      ['So', 0, 0.2, 'speaker_0'],
+      ['we', 0.2, 0.4, 'speaker_0'],
+      ['agree.', 0.4, 0.8, 'speaker_0'],
+      ['Yes,', 1.5, 1.8, 'speaker_1'],
+      ['we', 1.8, 2, 'speaker_1'],
+      ['do.', 2, 2.4, 'speaker_1']
+    )
+    conversation(1, ['Good.', 3, 3.4, 'speaker_0'])
+    expect(told).toEqual([
+      ['segment', 'So we agree.', 0],
+      ['speaker', 0, 'speaker_0'],
+      ['segment', 'Yes, we do.', 1],
+      ['speaker', 1, 'speaker_1'],
+      ['segment', 'Good.', 2],
+      ['speaker', 2, 'speaker_0'],
+    ])
+    expect(connection.speakerStats).toMatchObject({ segments: 3, told: 2, split: 1 })
+  })
+
+  it('keeps a word the diarizer gave someone else for a moment with those around it', () => {
+    const { told, conversation } = openMeeting()
+    conversation(
+      0,
+      ['I', 0, 0.2, 'speaker_0'],
+      ['think', 0.2, 0.5, 'speaker_0'],
+      ['so', 0.5, 0.7, 'speaker_1'],
+      ['too,', 0.7, 0.9, 'speaker_0'],
+      ['honestly.', 0.9, 1.4, null]
+    )
+    expect(told).toEqual([
+      ['segment', 'I think so too, honestly.', 0],
+      ['speaker', 0, 'speaker_0'],
+    ])
+  })
+
+  it('reports a segment whole once it has waited too long for who spoke it', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { told, connection, committed, timed, diarized } = openMeeting()
+    committed(0, 'Hello.')
+    timed(0, 'Hello.')
+    committed(1, 'Bye.')
+    timed(1, 'Bye.')
+    diarized(1, 'speaker_1')
+    vi.advanceTimersByTime(1_000)
+    expect(told).toEqual([])
+    vi.advanceTimersByTime(500)
+    expect(told).toEqual([
+      ['segment', 'Hello.', 0],
+      ['segment', 'Bye.', 1],
+      ['speaker', 1, 'speaker_1'],
+    ])
+    diarized(0, 'speaker_0')
+    expect(told.at(-1)).toEqual(['speaker', 0, 'speaker_0'])
+    expect(connection.speakerStats).toMatchObject({ segments: 2, late: 1 })
+  })
+
+  it('waits for nobody once it is told to end, whose owner waits only so long', () => {
+    const { told, connection, committed, timed, diarized } = openMeeting()
+    committed(0, 'Hello.')
+    timed(0, 'Hello.')
+    connection.end()
+    committed(1, 'Bye.')
+    timed(1, 'Bye.')
+    expect(told).toEqual([
+      ['segment', 'Hello.', 0],
+      ['segment', 'Bye.', 1],
+    ])
+    diarized(0, 'speaker_0')
+    diarized(1, 'speaker_1')
+    expect(told.slice(2)).toEqual([
+      ['speaker', 0, 'speaker_0'],
+      ['speaker', 1, 'speaker_1'],
     ])
   })
 

@@ -27,7 +27,7 @@ python3 apps/sim/scripts/meetings-eval/fetch_ami.py --out /data/ami   # stdlib o
 cd apps/sim
 MEETINGS_EVAL_DATA=/data/ami \
 MEETINGS_EVAL_REPORT_PATH=/data/eval/$(git rev-parse --short HEAD)/report.json \
-MEETINGS_EVAL_CONFIG=baseline,keyterms,turn,names \
+MEETINGS_EVAL_CONFIG=baseline,keyterms,turn,no-names \
   bun --no-env-file scripts/test-meetings-transcription-e2e.ts
 ```
 
@@ -40,10 +40,10 @@ is the summary.
 
 | Name | What changes from production |
 | --- | --- |
-| `baseline` | Nothing: exactly the server's meeting session |
+| `baseline` | Nothing: the server's meeting session, diarized with `infer_speaker_names`. Production also sends the meeting's key terms (owner, organization, invitees); AMI has no such metadata, so none are sent |
 | `keyterms` | The remote-control scenario's domain terms as key terms (none for EN meetings). AMI has no real names, so this mostly checks key terms do no harm |
 | `turn` | `commit_strategy=turn_prediction`; the 0.5 s silence threshold still commits on its own |
-| `names` | `infer_speaker_names=true` |
+| `no-names` | `infer_speaker_names=false`, to see what naming speakers costs |
 
 Add one in `CONFIGS` in the harness; every difference from production lives there.
 
@@ -55,8 +55,12 @@ Add one in `CONFIGS` in the harness; every difference from production lives ther
 - **Lines with a speaker**: non-empty segments that end with a speaker label, after merges.
 - **Speaker accuracy**: each found speaker is mapped to the real speaker it overlaps most; the share of
   timed words whose mapped speaker is speaking at the word's midpoint.
-- **Speaker before line**: segments whose speaker label arrived before the segment itself.
-- **Commit p50 / p90**: from the end of a segment's last word in the audio to the segment arriving.
+- **Split / late**: segments the protocol split into a line per speaker where the speaker changed, and
+  segments reported whole because who spoke them came too late. Splitting happens in the protocol, so
+  compare a run before and after a protocol change to see what it does to speaker accuracy.
+- **Speaker before line**: lines whose speaker label arrived before the line itself.
+- **Commit p50 / p90**: from the end of a line's last word in the audio to the line arriving, including
+  the wait for who spoke it.
 - **Names**: the final `speaker_names` map, where the protocol reports one.
 
 ## Cost
