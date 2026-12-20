@@ -5,6 +5,7 @@ import { WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import { getJobStatusContract } from '@/lib/api/contracts/common'
 import { parseRequest } from '@/lib/api/server'
 import { checkHybridAuth } from '@/lib/auth/hybrid'
+import { userCredentialRefusal } from '@/lib/auth/user-credential-policy'
 import { getJobQueue } from '@/lib/core/async-jobs'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { readableJobError } from '@/lib/workflows/executor/resume-policy'
@@ -55,6 +56,17 @@ export const GET = withRouteHandler(
           if (!workflow?.workspaceId || workflow.workspaceId !== authResult.workspaceId) {
             return createCodedErrorResponse(WORKSPACE_KEY_SCOPE_DENIED, 403)
           }
+        }
+
+        const workflowWorkspaceId = accessCheck.workflow?.workspaceId
+        const credentialRefusal =
+          workflowWorkspaceId && (await userCredentialRefusal(authResult, workflowWorkspaceId))
+        if (credentialRefusal) {
+          return createCodedErrorResponse(
+            credentialRefusal.message,
+            credentialRefusal.status,
+            credentialRefusal.details?.code
+          )
         }
       } else if (metadataToCheck?.userId && metadataToCheck.userId !== authenticatedUserId) {
         logger.warn(`Access denied to user ${metadataToCheck.userId}`)

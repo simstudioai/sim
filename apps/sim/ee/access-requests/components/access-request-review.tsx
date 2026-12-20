@@ -205,6 +205,30 @@ export function AccessRequestReview({
                                   : grantPlaces.data.map((workspace) => workspace.name).join(', ')}
                         </p>
                       </ChipModalField>
+                      {data.grantItems && data.grantItems.length > 0 && (
+                        <ChipModalField type='custom' title='Turns on'>
+                          <ul className='flex flex-col gap-1'>
+                            {data.grantItems.map((item, _, items) => {
+                              const includedFor =
+                                item.includedForKey &&
+                                items.find((entry) => entry.key === item.includedForKey)?.label
+                              return (
+                                <li
+                                  key={item.key}
+                                  className='text-sm break-words text-[var(--text-body)]'
+                                >
+                                  {item.label}
+                                  {includedFor && (
+                                    <span className='text-[var(--text-muted)]'>
+                                      {` · Included for ${includedFor}`}
+                                    </span>
+                                  )}
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        </ChipModalField>
+                      )}
                       {!declining && (
                         <ChipModalField
                           type='custom'

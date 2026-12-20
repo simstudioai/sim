@@ -45,6 +45,7 @@ export {
   requireAllowedWorkspacePrincipal,
   requireCurrentHumanRole,
   requireUserCredentialCapabilities,
+  userCredentialRefusalError,
   WorkspaceApiKeyAuthorizationError,
   WorkspaceApiKeyScopeAuthorizationError,
 } from '@/lib/core/application/workspace-authorization'

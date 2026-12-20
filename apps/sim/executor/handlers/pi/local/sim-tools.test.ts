@@ -1,9 +1,10 @@
 import { encryptionMockFns } from '@sim/testing'
 import { toolsUtilsMock } from '@sim/testing/mocks/blocks.mock'
 import { encryptionMock } from '@sim/testing/mocks/encryption.mock'
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/providers/utils', () => providersUtilsMock)
 vi.mock('@/tools', () => toolsMock)
@@ -42,6 +43,8 @@ describe('buildSimToolSpecs', () => {
   beforeEach(() => {
     encryptionMockFns.mockDecryptSecret.mockReset()
   })
+
+  afterEach(resetEnvFlagsMock)
 
   it("drops a model's value for a param the tool keeps from the model", async () => {
     mockTransformBlockTool.mockResolvedValue({
@@ -86,6 +89,19 @@ describe('buildSimToolSpecs', () => {
       ToolCallParamsError
     )
     expect(mockExecuteTool).not.toHaveBeenCalled()
+  })
+
+  it('drops a tool whose block the permission policy refuses', async () => {
+    envFlagsMockFns.getAllowedIntegrationsFromEnv.mockReturnValue(['exa'])
+    mockToolAdapter()
+
+    const specs = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'exa', operation: 'exa_search', usageControl: 'auto' },
+      { type: 'slack', operation: 'slack_message', usageControl: 'auto' },
+    ])
+
+    expect(specs.map(({ name }) => name)).toEqual(['exa_search'])
+    expect(mockTransformBlockTool).toHaveBeenCalledTimes(1)
   })
 
   it('aliases duplicate instances while executing each with its canonical id and bound params', async () => {

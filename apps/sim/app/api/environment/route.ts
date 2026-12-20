@@ -14,9 +14,22 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
 import { syncPersonalEnvCredentialsForUser } from '@/lib/credentials/environment'
 import type { EnvironmentVariable } from '@/lib/environment/api'
+import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
+import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent } from '@/lib/posthog/server'
 
 const logger = createLogger('EnvironmentAPI')
+
+/**
+ * Whether the signed-in person's group withholds secrets management. Personal
+ * secrets name no workspace, so the organization's default group decides, as
+ * for the workspace secrets operations. Session-only, so the person is acting.
+ *
+ * permission-group-enforced: secrets.manage — the personal secrets route never enters the workspace funnel.
+ */
+function secretsManagementWithheld(userId: string): Promise<boolean> {
+  return isCapabilityWithheldForUser(userId, 'secrets.manage', { grants: true })
+}
 
 export const POST = withRouteHandler(async (req: NextRequest) => {
   try {
@@ -24,6 +37,9 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     if (!session?.user?.id) {
       logger.warn('Unauthorized environment variables update attempt')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (await secretsManagementWithheld(session.user.id)) {
+      return capabilityRefusalResponse('secrets.manage')
     }
 
     const parsed = await parseRequest(
@@ -118,6 +134,9 @@ export const GET = withRouteHandler(async () => {
     if (!session?.user?.id) {
       logger.warn('Unauthorized environment variables access attempt')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (await secretsManagementWithheld(session.user.id)) {
+      return capabilityRefusalResponse('secrets.manage')
     }
 
     const userId = session.user.id

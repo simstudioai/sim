@@ -1,4 +1,14 @@
 import { createMockRequest } from '@sim/testing'
+import { createRouteContext } from '@sim/testing/helpers/http'
+import {
+  organizationMembershipMock,
+  organizationMembershipMockFns,
+} from '@sim/testing/mocks/organization-membership.mock'
+import {
+  permissionGroupsResolveMock,
+  permissionGroupsResolveMockFns,
+} from '@sim/testing/mocks/permission-groups-resolve.mock'
+import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -35,10 +45,20 @@ vi.mock('@/lib/api-key/orchestration', () => ({
 }))
 
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
+vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
+vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
 import { POST } from '@/app/api/cli/auth/poll/route'
 
+const poll = (request: Parameters<typeof POST>[0]) => POST(request, createRouteContext({}))
+
 const mockEnforceIpRateLimit = rateLimiterMockFns.mockEnforceIpRateLimit
+const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
+const mockGetOrgPermissionConfig =
+  permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
+const mockGetPermissions = permissionsMockFns.mockGetUserEntityPermissions
+const mockGetUserOrganization = organizationMembershipMockFns.mockGetUserOrganization
 
 const REQUEST = 'a'.repeat(43)
 const VERIFIER = 'b'.repeat(43)
@@ -78,11 +98,15 @@ describe('POST /api/cli/auth/poll', () => {
     })
     mockCompleteApproval.mockResolvedValue(undefined)
     mockReleaseMint.mockResolvedValue(undefined)
+    mockGetPermissions.mockResolvedValue('admin')
+    mockGetUserPermissionConfig.mockResolvedValue(null)
+    mockGetOrgPermissionConfig.mockResolvedValue(null)
+    mockGetUserOrganization.mockResolvedValue({ organizationId: 'org-1' })
   })
 
   it('mints, then consumes the approval, once approved', async () => {
     mockPollApproval.mockResolvedValue(approved())
-    const response = await POST(pollRequest({ request: REQUEST, verifier: VERIFIER }))
+    const response = await poll(pollRequest({ request: REQUEST, verifier: VERIFIER }))
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({
       status: 'complete',
@@ -100,7 +124,7 @@ describe('POST /api/cli/auth/poll', () => {
 
   it('scope comes from the approval, never from the poll body', async () => {
     mockPollApproval.mockResolvedValue(approved({ scope: 'copilot' }))
-    const response = await POST(
+    const response = await poll(
       pollRequest({ request: REQUEST, verifier: VERIFIER, scope: 'platform' })
     )
     await expect(response.json()).resolves.toMatchObject({ scope: 'copilot' })
@@ -112,9 +136,7 @@ describe('POST /api/cli/auth/poll', () => {
       approved({ scope: 'platform', access: 'read', expiresInDays: 30 })
     )
     const before = Date.now()
-    const response = await POST(pollRequest({ request: REQUEST, verifier: VERIFIER }), {
-      params: Promise.resolve({}),
-    })
+    const response = await poll(pollRequest({ request: REQUEST, verifier: VERIFIER }))
     expect(response.status).toBe(200)
     const [params] = mockCreatePersonalApiKey.mock.calls[0]
     expect(params.access).toBe('read')
@@ -132,7 +154,7 @@ describe('POST /api/cli/auth/poll', () => {
     it('ignores a workspace binding asserted by the poll body', async () => {
       mockPollApproval.mockResolvedValue(approved({ scope: 'platform' }))
 
-      const response = await POST(
+      const response = await poll(
         pollRequest({
           request: REQUEST,
           verifier: VERIFIER,
@@ -156,7 +178,7 @@ describe('POST /api/cli/auth/poll', () => {
       mockPollApproval.mockResolvedValue({ status: 'pending' })
 
       for (let attempt = 0; attempt < 3; attempt++) {
-        const response = await POST(pollRequest({ request: REQUEST, verifier: VERIFIER }))
+        const response = await poll(pollRequest({ request: REQUEST, verifier: VERIFIER }))
         expect(response.status).toBe(200)
         await expect(response.json()).resolves.toEqual({ status: 'pending' })
       }
@@ -167,10 +189,65 @@ describe('POST /api/cli/auth/poll', () => {
     })
   })
 
+  /** The approval is consent recorded before the poll; what changed since must stop the key. */
+  describe('asks again before it mints', () => {
+    function expectRefusedWithoutMint(response: Response, status: number) {
+      expect(response.status).toBe(status)
+      expect(mockGenerateCopilotApiKey).not.toHaveBeenCalled()
+      expect(mockCreatePersonalApiKey).not.toHaveBeenCalled()
+      expect(mockCreateWorkspaceApiKey).not.toHaveBeenCalled()
+      expect(mockCompleteApproval).toHaveBeenCalledWith(REQUEST)
+    }
+
+    it('refuses when the group withdrew CLI access after approval', async () => {
+      mockPollApproval.mockResolvedValue(approved())
+      mockGetOrgPermissionConfig.mockResolvedValue({ disableCliAccess: true })
+
+      expectRefusedWithoutMint(
+        await poll(pollRequest({ request: REQUEST, verifier: VERIFIER })),
+        403
+      )
+    })
+
+    it('refuses a workspace key once the approver is no longer a workspace admin', async () => {
+      mockPollApproval.mockResolvedValue(
+        approved({ scope: 'platform', workspaceId: 'ws-1', workspaceBound: true })
+      )
+      mockGetPermissions.mockResolvedValue('write')
+
+      expectRefusedWithoutMint(
+        await poll(pollRequest({ request: REQUEST, verifier: VERIFIER })),
+        403
+      )
+    })
+
+    it('refuses once the approver has left the workspace', async () => {
+      mockPollApproval.mockResolvedValue(approved({ scope: 'platform', workspaceId: 'ws-1' }))
+      mockGetPermissions.mockResolvedValue(null)
+
+      expectRefusedWithoutMint(
+        await poll(pollRequest({ request: REQUEST, verifier: VERIFIER })),
+        404
+      )
+    })
+
+    it('refuses a workspace key once the group withholds API key management there', async () => {
+      mockPollApproval.mockResolvedValue(
+        approved({ scope: 'platform', workspaceId: 'ws-1', workspaceBound: true })
+      )
+      mockGetUserPermissionConfig.mockResolvedValue({ hideApiKeysTab: true })
+
+      expectRefusedWithoutMint(
+        await poll(pollRequest({ request: REQUEST, verifier: VERIFIER })),
+        403
+      )
+    })
+  })
+
   it('releases the reservation (keeps the approval) when minting fails', async () => {
     mockPollApproval.mockResolvedValue(approved())
     mockGenerateCopilotApiKey.mockRejectedValue(new Error('mothership down'))
-    const response = await POST(pollRequest({ request: REQUEST, verifier: VERIFIER }))
+    const response = await poll(pollRequest({ request: REQUEST, verifier: VERIFIER }))
     expect(response.status).toBe(500)
     expect(mockReleaseMint).toHaveBeenCalledWith(REQUEST)
     expect(mockCompleteApproval).not.toHaveBeenCalled()
@@ -179,7 +256,7 @@ describe('POST /api/cli/auth/poll', () => {
   it('still returns the key when post-mint cleanup fails — never releases the lock', async () => {
     mockPollApproval.mockResolvedValue(approved())
     mockCompleteApproval.mockRejectedValue(new Error('redis blip'))
-    const response = await POST(pollRequest({ request: REQUEST, verifier: VERIFIER }))
+    const response = await poll(pollRequest({ request: REQUEST, verifier: VERIFIER }))
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({
       status: 'complete',

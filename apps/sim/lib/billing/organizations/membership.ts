@@ -1423,6 +1423,11 @@ export async function transferUserBetweenOrganizations(
           requesterId: params.userId,
           reason: 'They left the organization.',
         })
+        /** The source directory's row for them ends with the membership, as on removal. */
+        await endDirectoryMembershipTx(tx, {
+          userId: params.userId,
+          organizationId: params.sourceOrganizationId,
+        })
 
         /** The source organization's runs this transfer ends. */
         const stoppedRuns = [
