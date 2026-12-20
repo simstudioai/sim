@@ -472,9 +472,10 @@ async function planOrganization(
     for (const key of keys)
       if (defaultConfig?.deniedAccessRequests.includes(key))
         block(group, `the default group withholds ${key} from requests, so no grant can give it.`)
-    const name = [group.name, `${group.name} (people)`].find((candidate) => !names.has(candidate))
-    if (!name) {
-      block(group, `grants named "${group.name}" and "${group.name} (people)" already exist.`)
+    /** Named apart from the group, so Check access and the audit log never show two "X"s. */
+    const name = `${group.name} (people)`
+    if (names.has(name)) {
+      block(group, `a grant named "${name}" already exists: rename it first.`)
       continue
     }
     const people = [...group.members].filter((userId) => state.orgMemberIds.has(userId))
@@ -599,10 +600,18 @@ function printPlan(plan: OrganizationPlan) {
 
 async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
   const { organizationId } = plan.state
-  const audit = (id: string, entry: Omit<Parameters<typeof recordAuditOnce>[1], 'actorId'>) =>
+  const audit = (
+    id: string,
+    entry: Omit<Parameters<typeof recordAuditOnce>[1], 'actorId' | 'actorName'>
+  ) =>
     recordAuditOnce(
       `migrate-permission-group-members:${id}`,
-      { actorId: null, ...entry, metadata: { organizationId, ...entry.metadata } },
+      {
+        actorId: null,
+        actorName: 'Permission group migration',
+        ...entry,
+        metadata: { organizationId, ...entry.metadata },
+      },
       tx
     )
   for (const grant of plan.grants) {
@@ -627,7 +636,7 @@ async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
       resourceType: AuditResourceType.ACCESS_GRANT,
       resourceId: grantId,
       resourceName: grant.name,
-      description: `Created access grant "${grant.name}" from the people named on its permission group`,
+      description: `Created access grant "${grant.name}" for the people named on permission group "${grant.group.name}"`,
       metadata: {
         permissionGroupId: grant.group.id,
         items: grant.items.map((item) => item.key),
@@ -657,6 +666,48 @@ async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
           ? `Permission group "${group.name}" now governs everyone in its workspaces`
           : `Permission group "${group.name}" let go of its workspaces; its people get what everyone else there gets`,
       metadata: { workspaceIds: group.workspaceIds, memberUserIds: [...group.members] },
+    })
+  }
+  /** Every other group the migration changes gets its own entry, so its history shows why. */
+  const decided = new Set(plan.decisions.map(({ group }) => group.id))
+  const claimed = plan.decisions.flatMap(({ group, decision }) =>
+    decision === 'workspaces'
+      ? group.workspaceIds.map((workspaceId) => ({ workspaceId, group }))
+      : []
+  )
+  for (const group of plan.state.groups) {
+    if (decided.has(group.id)) continue
+    const lost = group.isDefault
+      ? []
+      : claimed.filter(
+          ({ workspaceId, group: claimer }) =>
+            claimer.id !== group.id && group.workspaceIds.includes(workspaceId)
+        )
+    const mappings = plan.state.directoryMappings.filter(
+      (mapping) => mapping.permissionGroupId === group.id
+    )
+    if (lost.length === 0 && group.members.size === 0 && mappings.length === 0) continue
+    const changes = [
+      ...(group.members.size > 0 || mappings.length > 0
+        ? ['no longer names people or maps a directory group; it governs workspaces only']
+        : []),
+      ...(lost.length > 0
+        ? [
+            `stopped listing ${lost.length} workspace${lost.length === 1 ? '' : 's'} now listed by ${[...new Set(lost.map(({ group: claimer }) => `"${claimer.name}"`))].join(' and ')}`,
+          ]
+        : []),
+    ]
+    await audit(`cleanup:${group.id}`, {
+      action: AuditAction.PERMISSION_GROUP_UPDATED,
+      resourceType: AuditResourceType.PERMISSION_GROUP,
+      resourceId: group.id,
+      resourceName: group.name,
+      description: `Permission group "${group.name}" ${changes.join('; ')}`,
+      metadata: {
+        droppedWorkspaceIds: lost.map(({ workspaceId }) => workspaceId),
+        droppedMemberCount: group.members.size,
+        droppedDirectoryMappingIds: mappings.map((mapping) => mapping.id),
+      },
     })
   }
   await tx

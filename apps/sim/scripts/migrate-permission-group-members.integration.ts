@@ -8,6 +8,7 @@ import {
   accessGrant,
   accessGrantItem,
   accessGrantMember,
+  auditLog,
   member,
   organization,
   permissionGroup,
@@ -185,6 +186,7 @@ describe('moving the people named on permission groups onto grants', () => {
   beforeEach(seed)
 
   afterEach(async () => {
+    await db.delete(auditLog).where(inArray(auditLog.resourceId, Object.values(groupIds)))
     await db.delete(accessGrant).where(eq(accessGrant.organizationId, organizationId))
     await deleteWorkspaceFixture(db, inArray(workspace.id, [sandboxWorkspaceId, sharedWorkspaceId]))
     await db.delete(organization).where(eq(organization.id, organizationId))
@@ -238,7 +240,7 @@ describe('moving the people named on permission groups onto grants', () => {
       })
       .from(accessGrant)
       .where(eq(accessGrant.organizationId, organizationId))
-    expect(grant).toMatchObject({ name: 'Creators', everywhere: true })
+    expect(grant).toMatchObject({ name: 'Creators (people)', everywhere: true })
     const items = await db
       .select({ key: accessGrantItem.targetKey })
       .from(accessGrantItem)
@@ -266,6 +268,24 @@ describe('moving the people named on permission groups onto grants', () => {
       .where(eq(permissionGroup.organizationId, organizationId))
     expect(groups.every(({ mode }) => mode === 'inherit')).toBe(true)
     expect(await organizationsToMigrate(organizationId)).toEqual([])
+
+    /** Each group the migration changes says why in its own history, under a named actor. */
+    const history = await db
+      .select({
+        resourceId: auditLog.resourceId,
+        actorName: auditLog.actorName,
+        description: auditLog.description,
+      })
+      .from(auditLog)
+      .where(inArray(auditLog.resourceId, [groupIds.existing, groupIds.basic, groupIds.sandbox]))
+    expect(history).toHaveLength(3)
+    expect(history.every(({ actorName }) => actorName === 'Permission group migration')).toBe(true)
+    expect(history.find(({ resourceId }) => resourceId === groupIds.existing)?.description).toBe(
+      'Permission group "Existing" stopped listing 1 workspace now listed by "Sandbox"'
+    )
+    expect(history.find(({ resourceId }) => resourceId === groupIds.basic)?.description).toBe(
+      'Permission group "Basic" no longer names people or maps a directory group; it governs workspaces only'
+    )
   })
 
   it('releases a group so its people get what everyone else in the workspace gets', async () => {
