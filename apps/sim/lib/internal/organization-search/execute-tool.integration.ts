@@ -134,6 +134,7 @@ function executorPrincipal(
     issuedAt,
     expiresAt: new Date(issuedAt.getTime() + 60_000),
     resourceScope: { workflowId: organizationWorkflowId, workspaceId: organizationWorkspaceId },
+    delegationContext: { kind: 'workflow_execution', workflowId: organizationWorkflowId },
     ...overrides,
   }
 }

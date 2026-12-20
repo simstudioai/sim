@@ -58,6 +58,26 @@ describe('principalHoldsGrants', () => {
     expect(principalHoldsGrants(createExecutorPrincipal(), 'user-1')).toBe(false)
   })
 
+  it("decides an organization executor principal by its run's starting principal too", () => {
+    const organizationRun = (principal: WorkflowExecutionPrincipal) =>
+      ({
+        kind: 'organization_delegated',
+        serviceId: 'executor',
+        organizationId: 'org-1',
+        subjectUserId: 'user-1',
+        delegationId: 'delegation-1',
+        audience: 'sim:knowledge',
+        issuedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+        resourceScope: { workflowId: 'workflow-1', workspaceId: 'workspace-1' },
+        delegationContext: { kind: 'workflow_execution', workflowId: 'workflow-1', principal },
+      }) as const
+    expect(principalHoldsGrants(organizationRun(createSessionPrincipal()), 'user-1')).toBe(true)
+    expect(principalHoldsGrants(organizationRun(createWorkspaceApiKeyPrincipal()), 'user-1')).toBe(
+      false
+    )
+  })
+
   it('holds none for a principal that is nobody acting', () => {
     expect(principalHoldsGrants(createWorkspaceApiKeyPrincipal(), 'user-1')).toBe(false)
     expect(principalHoldsGrants(undefined, 'user-1')).toBe(false)

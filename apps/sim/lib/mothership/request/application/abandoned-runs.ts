@@ -40,9 +40,7 @@ const shutdown = new AbortController()
 async function takeOver(run: UnownedRun): Promise<void> {
   const delegationId = `takeover:${run.id}`
   const delegation = { audience: RUN_TAKEOVER_AUDIENCE, ttlMs: DELEGATION_TTL_MS }
-  const { userId, chatId, workspaceId, organizationId } = run
-  /** Only a person's own chat turn or scheduled job is durable, so recovery acts as that person. */
-  const userIsActing = true
+  const { userId, chatId, workspaceId, organizationId, userIsActing } = run
   const principal = organizationId
     ? createTrustedOrganizationCopilotPrincipal(
         { userId, userIsActing, organizationId, chatId, delegationId },

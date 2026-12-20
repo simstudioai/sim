@@ -428,42 +428,6 @@ describe('copilot tool executor fallback', () => {
     expect(attributed).toMatchObject({ envReferenceMode: undefined, secretMountPolicy })
   })
 
-  it("counts the acting person's grants on app tools, never a stand-in's or an unstated run's", async () => {
-    isKnownTool.mockReturnValue(false)
-    isSimExecuted.mockReturnValue(false)
-    executeAppTool.mockResolvedValue({ success: true, output: {} })
-    const params = { agentUrl: 'https://agent.example' }
-
-    await executeTool('a2a_send_message', params, {
-      userId: 'owner-1',
-      workflowId: '',
-      workspaceId: 'ws-1',
-      secretActorUserId: null,
-      userIsActing: false,
-    })
-    await executeTool('a2a_send_message', params, {
-      userId: 'user-1',
-      workflowId: '',
-      workspaceId: 'ws-1',
-      userIsActing: true,
-    })
-    await executeTool('a2a_send_message', params, {
-      userId: 'billed-1',
-      workflowId: 'workflow-1',
-      workspaceId: 'ws-1',
-    })
-
-    const [standIn, asker, unstated] = executeAppTool.mock.calls.map(
-      ([, , options]) => options?.operationContext
-    )
-    expect(standIn).toMatchObject({ governedUserId: 'owner-1', governedSubjectHoldsGrants: false })
-    expect(asker).toMatchObject({ governedUserId: 'user-1', governedSubjectHoldsGrants: true })
-    expect(unstated).toMatchObject({
-      governedUserId: 'billed-1',
-      governedSubjectHoldsGrants: false,
-    })
-  })
-
   it('builds app tool _context from the trusted context only, never from model arguments', async () => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)

@@ -128,7 +128,7 @@ sim grants members update <userId> [options]
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--grant <value>` | Yes | Access grant identifier. |
-| `--ends-at <value>` | Yes | When this person’s access through the grant ends; null for no end. (required) (--ends-at null sends the word, not JSON null). |
+| `--ends-at <value\|null>` | Yes | When this person’s access through the grant ends; null for no end. |
 
 </CommandTable>
 
@@ -156,8 +156,8 @@ sim grants update [options]
 | `--applies-everywhere` | No | Whether the grant applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it. Otherwise send `workspaceIds`, which a new grant needs. |
 | `--no-applies-everywhere` | No | Send --applies-everywhere as false. |
 | `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one; not allowed with `appliesEverywhere: true`. (JSON, or @path / @- to read a file or stdin). |
-| `--ends-at <value>` | No | When the whole grant ends; null removes the end date. (--ends-at null sends the word, not JSON null). |
-| `--directory-group-id <value>` | No | The directory group the grant also applies to; null removes it. (--directory-group-id null sends the word, not JSON null). |
+| `--ends-at <value\|null>` | No | When the whole grant ends; null removes the end date. |
+| `--directory-group-id <value\|null>` | No | The directory group the grant also applies to; null removes it. |
 
 </CommandTable>
 

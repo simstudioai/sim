@@ -98,6 +98,11 @@ export interface FlagSpec {
   trailing?: true
   /** Take a JSON string. Implied for object/array/unknown fields. */
   json?: boolean
+  /**
+   * Send the word `null` as JSON null, for a string field the contract clears with null and whose
+   * every other value is an identifier or a date, so the word can mean nothing else.
+   */
+  nullable?: true
   /** Read a scalar string verbatim from `@path` / `@-`; `@@` escapes a literal leading `@`. */
   textSource?: true
   /**

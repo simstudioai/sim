@@ -32,7 +32,8 @@ export function governedSubjectUserId(
  * - A Copilot principal counts only when it was minted for its subject's own turn
  *   (`userIsActing`), never for a turn a schedule, webhook, workspace API key or public chat
  *   started under their identity.
- * - A workflow executor principal counts only when the principal that started its run does.
+ * - A workflow executor principal, workspace or organization, counts only when the principal that
+ *   started its run does.
  * - Anything else (a workspace API key, a system principal, realtime, an organization API key)
  *   stands in for nobody's choice and holds none.
  */
@@ -47,15 +48,10 @@ export function principalHoldsGrants(
     case 'oauth_access_token':
       return principal.userId === subjectUserId
     case 'delegated':
-      if (principal.serviceId === 'executor')
-        return principalHoldsGrants(principal.delegationContext?.principal, subjectUserId)
-      return (
-        principal.serviceId === 'copilot' &&
-        principal.userIsActing &&
-        principal.subjectUserId === subjectUserId
-      )
     case 'resource_delegated':
     case 'organization_delegated':
+      if (principal.serviceId === 'executor')
+        return principalHoldsGrants(principal.delegationContext?.principal, subjectUserId)
       return (
         principal.serviceId === 'copilot' &&
         principal.userIsActing &&

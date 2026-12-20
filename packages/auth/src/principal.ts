@@ -323,6 +323,8 @@ export type OrganizationDelegatedPrincipal = OrganizationDelegatedPrincipalBase 
         /** A workflow run acting for its person, minted in-process from a bound executor delegation. */
         serviceId: 'executor'
         resourceScope: { workflowId: string; workspaceId: string; executionId?: string }
+        /** The bound delegation's run, whose starting principal decides whether grants count. */
+        delegationContext: WorkflowExecutionDelegationContext
       }
     | {
         /** The realtime relay acting for one socket's person, on one document of one meeting. */

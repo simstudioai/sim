@@ -1781,6 +1781,7 @@ blocks you add from it.`,
   updateAccessGrant: {
     command: 'grants update',
     pathFlags: ACCESS_GRANT_FLAGS,
+    flags: { endsAt: { nullable: true }, directoryGroupId: { nullable: true } },
   },
   deleteAccessGrant: {
     command: 'grants delete',
@@ -1795,6 +1796,7 @@ blocks you add from it.`,
   updateAccessGrantMember: {
     command: 'grants members update',
     pathFlags: ACCESS_GRANT_FLAGS,
+    flags: { endsAt: { nullable: true } },
   },
   removeAccessGrantMember: {
     command: 'grants members remove',
