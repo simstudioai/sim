@@ -140,8 +140,7 @@ export const createOrganizationChat = {
 }
 
 /** What binds a chat to something else for good; a marked chat is never among a person's own. */
-type OrganizationChatMark =
-  { benchmark: { id: string; operatorUserId: string } } | { meeting: MeetingChatMark }
+type OrganizationChatMark = { meeting: MeetingChatMark }
 
 /** Called after canonical membership and mode authorization by the operation that needs the chat. */
 export async function createOrganizationChatRecord(
@@ -161,7 +160,7 @@ export async function createOrganizationChatRecord(
         undefined,
         tx
       ),
-      type: mark && 'meeting' in mark ? 'meeting' : 'mothership',
+      type: mark ? 'meeting' : 'mothership',
       config: { conversationMode: mode, ...mark },
       model: MOTHERSHIP_CHAT_DEFAULT_MODEL,
       lastSeenAt: new Date(),

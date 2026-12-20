@@ -13,8 +13,8 @@ import { MODEL_COMPARISONS } from '@/lib/model-catalog/comparisons'
  * its own service (`simstudioai/site`): plain GETs, no JavaScript, reading status codes and
  * redirect targets. On Sim Cloud the load balancer sends the website's paths to that service, so
  * the platform keeps only what it must answer: `/` (sign-in here, as CI runs self-hosted),
- * robots.txt for self-hosted deployments, the icons, newsletter artwork, the IndexNow key, the
- * short links, the demo request endpoint, and the old model and integration pages, which redirect to the docs.
+ * robots.txt for self-hosted deployments, the icons, the short links, the demo request endpoint,
+ * and the old model and integration pages, which redirect to the docs.
  * Website pages are not served here. CI points it at the production build (`next start`).
  *
  * Requires PUBLIC_ROUTES_E2E_BASE_URL and PUBLIC_ROUTES_E2E_REPORT_PATH.
@@ -101,22 +101,6 @@ async function run() {
     assert.match(body, /^Allow: \/$/m)
     assert.match(body, /^Disallow: \/api\/$/m)
     assert.doesNotMatch(body, /^Sitemap:/im)
-  })
-
-  await check(
-    'artwork that delivered newsletters load is still served, cached immutably',
-    async () => {
-      const { status, headers } = await get('/landing/hero-artwork/painting-1200-04e474a8546d.webp')
-      assert.equal(status, 200)
-      assert.match(headers.get('cache-control') ?? '', /immutable/)
-    }
-  )
-
-  await check('the IndexNow key the website pings with is served at the root', async () => {
-    const key = 'e300fec30f4d245dc5ad832693bbc144'
-    const { status, body } = await get(`/${key}.txt`)
-    assert.equal(status, 200)
-    assert.equal(body.trim(), key)
   })
 
   await check('model pages redirect permanently to the docs in one hop', async () => {

@@ -304,42 +304,6 @@ check(
   }
 )
 
-check('benchmark reference generation cannot create Project files', async () => {
-  const f = await fixture()
-  const name = `read-only-${generateId()}.txt`
-  const result = await runCli(
-    {
-      fileOwner: { entityType: 'project', entityId: f.projectId },
-      invocation: {
-        kind: 'cli',
-        argv: ['projects', 'files', 'create', f.projectId, '--name', name, '--content', 'x'],
-      },
-    },
-    { ...f.context, readOnly: true }
-  )
-  expect(result.exitCode).not.toBe(0)
-  expect(result.stdout + result.stderr).toContain('can only read')
-  const stored = () =>
-    db
-      .select({ id: workspaceFiles.id })
-      .from(workspaceFiles)
-      .where(eq(workspaceFiles.originalName, name))
-  expect(await stored()).toEqual([])
-  // The same command creates the file outside reference generation.
-  const created = await runCli(
-    {
-      fileOwner: { entityType: 'project', entityId: f.projectId },
-      invocation: {
-        kind: 'cli',
-        argv: ['projects', 'files', 'create', f.projectId, '--name', name, '--content', 'x'],
-      },
-    },
-    f.context
-  )
-  expect(created.exitCode, created.stderr).toBe(0)
-  expect(await stored()).toHaveLength(1)
-})
-
 function simCli(
   argv: string[],
   context: ToolExecutionContext,

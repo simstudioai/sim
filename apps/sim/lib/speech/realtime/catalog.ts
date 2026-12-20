@@ -28,10 +28,7 @@ export function realtimeSpeechCostPerHour(model: string | null | undefined): num
     : COST_PER_HOUR[ELEVENLABS_MEETING_MODEL]
 }
 
-/**
- * What dictation is billed over its provider's price. Dictation cost $0.008 a minute when
- * ElevenLabs, at $0.22 an hour, was its only provider; this keeps that price exactly.
- */
+/** Keeps dictation at its original per-minute price relative to the provider's rate. */
 const DICTATION_MARKUP = (0.008 * 60) / 0.22
 
 /** What a dictation session of `minutes` on `model` is billed, before the cost multiplier. */

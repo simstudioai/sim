@@ -1300,6 +1300,7 @@ export async function executeFileManageOperation(
         const {
           fileName,
           content,
+          encoding,
           fileInput,
           contentType,
           overwrite,
@@ -1320,10 +1321,7 @@ export async function executeFileManageOperation(
           )
         }
 
-        // Storing an existing file object rather than text: read its bytes under
-        // the caller's own authorization, then write them unchanged. Base64 so a
-        // binary payload survives — decoding it as UTF-8 would corrupt it.
-        let sourceEncoding: 'utf-8' | 'base64' = 'utf-8'
+        let sourceEncoding: 'utf-8' | 'base64' = encoding ?? 'utf-8'
         let sourceContent = content ?? ''
         let sourceName = fileName
         let sourceContentType = contentType
@@ -1337,6 +1335,8 @@ export async function executeFileManageOperation(
          * An unidentified source cannot establish exact provenance.
          */
         let inputProvenance: WorkspaceFileSecretProvenance | undefined
+        // Storing an existing file object rather than content: read its bytes under
+        // the caller's own authorization, then write them unchanged.
         if (fileInput !== undefined && fileInput !== null) {
           /**
            * Two shapes reach here and only one already identifies a file. A block
@@ -1388,6 +1388,7 @@ export async function executeFileManageOperation(
               ...(await bindRenderedContentSources(context, downloaded.contributingFiles)),
             ],
           })
+          // Base64 so a binary payload survives; decoding it as UTF-8 would corrupt it.
           sourceEncoding = 'base64'
           sourceContent = downloaded.buffer.toString('base64')
           sourceName = fileName?.trim() || sourceFile.name
@@ -1494,12 +1495,10 @@ export async function executeFileManageOperation(
             ...(writeProvenance ? { secretProvenance: writeProvenance } : {}),
           },
         })
-        const fileBuffer = Buffer.from(sourceContent, sourceEncoding)
-
         logger.info('File created', {
           fileId: result.file.id,
           name: sourceName,
-          size: fileBuffer.length,
+          size: result.file.size,
         })
 
         return Response.json({
@@ -1507,7 +1506,7 @@ export async function executeFileManageOperation(
           data: {
             id: result.file.id,
             name: result.file.name,
-            size: fileBuffer.length,
+            size: result.file.size,
             url: ensureAbsoluteUrl(result.file.url ?? result.file.path),
             /** A file created with its content has no history yet, so those bytes are version 1. */
             version: INITIAL_WORKSPACE_FILE_VERSION,

@@ -15,7 +15,7 @@ function fileClient(file: Record<string, unknown>, download?: () => Promise<stri
       ok: true,
       file: {
         title: 'Rollout plan',
-        permalink: 'https://sim.slack.com/files/U1/F123/plan',
+        permalink: 'https://acme.slack.com/files/U1/F123/plan',
         preview_plain_text: 'Short preview',
         url_private: FILE_URL,
         size: 2048,
@@ -333,7 +333,7 @@ function slackThreads(
       if (path === '/api/chat.getPermalink')
         return {
           ok: true,
-          permalink: `https://sim.slack.com/archives/${query.channel}/p${query.message_ts?.replace('.', '')}`,
+          permalink: `https://acme.slack.com/archives/${query.channel}/p${query.message_ts?.replace('.', '')}`,
         }
       if (path === '/api/users.info')
         return {
