@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import { meeting, meetingSegment, meetingSpeaker } from '@sim/db/schema'
 import { and, asc, eq, exists, isNull, sql } from 'drizzle-orm'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { type MeetingActor, ownedMeetings } from '@/lib/meetings/access'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 
 export interface SpeakerName {
@@ -75,10 +75,7 @@ export async function nameSpeaker(
     const speaker = and(eq(meetingSpeaker.meetingId, meetingId), eq(meetingSpeaker.label, label))
     if (name === null) {
       await tx.delete(meetingSpeaker).where(and(speaker, isNull(meetingSpeaker.inferredName)))
-      await tx
-        .update(meetingSpeaker)
-        .set({ ownerName: null, updatedAt: new Date() })
-        .where(speaker)
+      await tx.update(meetingSpeaker).set({ ownerName: null, updatedAt: new Date() }).where(speaker)
       return
     }
     await tx

@@ -17,11 +17,11 @@ import {
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
-import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
-import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
+import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
+import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { startSummary } from '@/lib/meetings/summary/start'
 import { hasSTTService } from '@/lib/speech/realtime'
 

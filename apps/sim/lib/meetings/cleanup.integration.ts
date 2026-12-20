@@ -249,7 +249,9 @@ describe('transcript retention', () => {
     const gone = await addMeeting(owner, { transcriptDeletedAt: new Date() })
     const kept = await addMeeting(owner, {})
     for (const meetingId of [gone, kept])
-      await db.insert(meetingSpeaker).values({ meetingId, label: 'Speaker 1', inferredName: 'Dana' })
+      await db
+        .insert(meetingSpeaker)
+        .values({ meetingId, label: 'Speaker 1', inferredName: 'Dana' })
     expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 0, failed: 0 })
     expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, gone))).toBe(0)
     expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, kept))).toBe(1)

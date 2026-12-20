@@ -25,7 +25,14 @@ describe('meetingKeyterms', () => {
     expect(
       meetingKeyterms(
         sources({
-          attendeeNames: ['', 'Q', 'x'.repeat(51), 'Zed\u0000\u200bBrown', "Seán O'Brien 🎉", '🎉🎉'],
+          attendeeNames: [
+            '',
+            'Q',
+            'x'.repeat(51),
+            'Zed\u0000\u200bBrown',
+            "Seán O'Brien 🎉",
+            '🎉🎉',
+          ],
           title: 'A',
         })
       )

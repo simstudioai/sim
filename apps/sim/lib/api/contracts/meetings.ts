@@ -288,9 +288,7 @@ const meetingDetailSchema = z.object({
    * owner, or else inferred by speech-to-text. Defaults for servers that predate it.
    */
   speakers: z
-    .array(
-      z.object({ label: z.string(), name: z.string(), source: z.enum(['inferred', 'owner']) })
-    )
+    .array(z.object({ label: z.string(), name: z.string(), source: z.enum(['inferred', 'owner']) }))
     .default([]),
   /** Why this reader cannot open the transcript; null when they can. */
   transcriptUnavailable: z.enum(['imported', 'sharing_off', 'retention']).nullable(),
