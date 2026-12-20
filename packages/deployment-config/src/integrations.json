@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-17",
+  "updatedAt": "2026-12-20",
   "integrations": [
     {
       "type": "onepassword",
@@ -5768,11 +5768,11 @@
       "operationCount": 26,
       "triggers": [],
       "triggerCount": 0,
-      "authType": "none",
+      "authType": "credentials",
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-20"
     },
     {
       "type": "clickup",
@@ -21364,11 +21364,11 @@
       "operationCount": 6,
       "triggers": [],
       "triggerCount": 0,
-      "authType": "none",
+      "authType": "credentials",
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "cloud"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-20"
     },
     {
       "type": "mysql_v2",
@@ -21457,11 +21457,11 @@
       "operationCount": 7,
       "triggers": [],
       "triggerCount": 0,
-      "authType": "none",
+      "authType": "credentials",
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-20"
     },
     {
       "type": "neverbounce",
@@ -34465,11 +34465,11 @@
       "operationCount": 10,
       "triggers": [],
       "triggerCount": 0,
-      "authType": "none",
+      "authType": "credentials",
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2026-12-20"
     },
     {
       "type": "x",

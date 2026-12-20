@@ -499,7 +499,7 @@ interface IntegrationEntry {
   operationCount: number
   triggers: TriggerInfo[]
   triggerCount: number
-  authType: 'oauth' | 'api-key' | 'none'
+  authType: 'oauth' | 'api-key' | 'credentials' | 'none'
   oauthServiceId?: string
   category: BlockCategory
   integrationType: IntegrationType
@@ -1432,15 +1432,16 @@ function extractSwitchCaseToolMapping(fileContent: string): Map<string, string> 
 
 /**
  * Detect the authentication type from block content.
- * Returns 'oauth' if the block uses oauth-input credentials,
- * 'api-key' if it uses a plain API key field, or 'none' otherwise.
+ * Returns 'oauth' if the block uses oauth-input credentials, 'api-key' if it uses a plain API key
+ * field, 'credentials' if it asks for another secret (such as a password), or 'none' otherwise.
  */
-function extractAuthType(blockContent: string): 'oauth' | 'api-key' | 'none' {
+function extractAuthType(blockContent: string): IntegrationEntry['authType'] {
   if (/authMode\s*:\s*AuthMode\.OAuth\b/.test(blockContent)) return 'oauth'
   if (/authMode\s*:\s*AuthMode\.(?:ApiKey|BotToken)\b/.test(blockContent)) return 'api-key'
   // Fall back to credential subBlock heuristics for blocks without authMode.
   if (/type\s*:\s*['"]oauth-input['"]/.test(blockContent)) return 'oauth'
   if (/\bid\s*:\s*['"](?:apiKey|api_key|accessToken)['"]/.test(blockContent)) return 'api-key'
+  if (/\bpassword\s*:\s*true\b/.test(blockContent)) return 'credentials'
   return 'none'
 }
 
@@ -2165,7 +2166,7 @@ export interface IntegrationMetadata {
   type: string
   slug: string
   name: string
-  authType: 'oauth' | 'api-key' | 'none'
+  authType: 'oauth' | 'api-key' | 'credentials' | 'none'
   /**
    * \`OAUTH_PROVIDERS\` service behind the block's credential picker. Present for
    * every block with one, including API-key blocks that save a service-account credential.
