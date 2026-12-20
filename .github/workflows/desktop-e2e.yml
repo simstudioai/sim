@@ -131,6 +131,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # Off the critical path, overlapping setup: tmux for terminal-cancel.spec.ts, and the first
+      # xcrun calls, which take ~15 s on a fresh runner and which the native cache key repeats.
+      - name: Start tmux install and toolchain warm-up
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          (status=0; brew install tmux || status=$?; echo "$status" > "$RUNNER_TEMP/tmux.status") < /dev/null > "$RUNNER_TEMP/tmux.log" 2>&1 &
+          (xcrun clang++ --version; xcrun swiftc --version; xcrun --show-sdk-path; xcrun --show-sdk-version; xcrun --show-sdk-build-version) < /dev/null > /dev/null 2>&1 &
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -168,11 +178,13 @@ jobs:
         run: bunx playwright install chromium
 
       # The terminal-cancel suite drives a real tmux server and fails when tmux is missing.
-      - name: Install tmux
-        run: brew install tmux
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      - name: Wait for tmux install
+        run: |
+          for _ in $(seq 1 300); do [ -s "$RUNNER_TEMP/tmux.status" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/tmux.log"
+          [ -s "$RUNNER_TEMP/tmux.status" ] || { echo "::error::tmux install did not finish"; exit 1; }
+          [ "$(cat "$RUNNER_TEMP/tmux.status")" = 0 ]
+          command -v tmux
 
       - name: Run Playwright _electron smoke suite
         working-directory: apps/desktop
@@ -293,6 +305,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # The first xcrun calls take ~15 s on a fresh runner; warm them while setup runs.
+      - name: Start toolchain warm-up
+        run: |
+          (xcrun clang++ --version; xcrun swiftc --version; xcrun --show-sdk-path; xcrun --show-sdk-version; xcrun --show-sdk-build-version) < /dev/null > /dev/null 2>&1 &
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -315,8 +332,10 @@ jobs:
           key: desktop-downloads-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: desktop-downloads-${{ runner.os }}-
 
+      # Only apps/desktop and the workspace packages it depends on: this job builds, tests and
+      # packages nothing else, and the full monorepo install is most of its setup time.
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --filter ./apps/desktop
 
       - name: Restore native compilation
         uses: ./.github/actions/desktop-native-cache
@@ -390,10 +409,12 @@ jobs:
           key: desktop-downloads-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: desktop-downloads-${{ runner.os }}-
 
+      # Only apps/desktop and the workspace packages it depends on, plus packages/testing for the
+      # helpers its unit tests import: the full monorepo install is most of this job's setup time.
       - name: Install dependencies
         env:
           HUSKY: '0'
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --filter ./apps/desktop --filter ./packages/testing
 
       # The runner's default temp folder is on its slow system disk, where a test writing 1,000 files
       # took 2-10 s; on the work disk it took 2-4 s.
