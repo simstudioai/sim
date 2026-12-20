@@ -82,32 +82,37 @@ export function OrganizationMemberDirectory({
 
   const renderMemberRow = (member: RosterMember) => {
     const displayName = member.name || member.email
-    const href = memberHref?.(member.userId)
+    const row = {
+      iconVariant: 'custom' as const,
+      icon: <Avatar size='xs' name={displayName} src={member.image} aria-hidden />,
+      title: displayName,
+      description: member.email,
+      badge: (
+        <span className='flex items-center gap-2'>
+          {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
+          <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
+            {describeWorkspaces(member, hasTeamWorkspaces)}
+          </span>
+        </span>
+      ),
+      trailing: (
+        <OrganizationRoleControl
+          organizationId={organizationId}
+          member={member}
+          canManage={canManage}
+          isSelf={member.userId === currentUserId}
+        />
+      ),
+    }
+    if (!memberHref) return <SettingsResourceRow key={member.memberId} {...row} />
     return (
       <SettingsResourceRow
         key={member.memberId}
-        iconVariant='custom'
-        icon={<Avatar size='xs' name={displayName} src={member.image} aria-hidden />}
-        title={displayName}
-        description={member.email}
-        {...(href ? { href, prefetch: false, clickLabel: `Open ${displayName}` } : {})}
-        navigable={href !== undefined}
-        badge={
-          <span className='flex items-center gap-2'>
-            {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
-            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-              {describeWorkspaces(member, hasTeamWorkspaces)}
-            </span>
-          </span>
-        }
-        trailing={
-          <OrganizationRoleControl
-            organizationId={organizationId}
-            member={member}
-            canManage={canManage}
-            isSelf={member.userId === currentUserId}
-          />
-        }
+        {...row}
+        href={memberHref(member.userId)}
+        prefetch={false}
+        clickLabel={`Open ${displayName}`}
+        navigable
       />
     )
   }
