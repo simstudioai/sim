@@ -125,7 +125,7 @@ export function countWords(text: string): number {
  * something went wrong with its audio rather than that the live one made words up.
  */
 export function isClearlyWorse(heardWords: number, liveWords: number): boolean {
-  return (liveWords >= 20 && heardWords === 0) || (liveWords >= 50 && heardWords < 0.6 * liveWords)
+  return (liveWords > 0 && heardWords === 0) || (liveWords >= 50 && heardWords < 0.6 * liveWords)
 }
 
 /**
@@ -186,9 +186,11 @@ export function labelVoices(
   for (const line of live) {
     const { speakerLabel } = line
     if (speakerLabel === null) continue
+    // One object in every window it crosses, so a line met twice is counted once.
+    const labeled = { startMs: line.startMs, endMs: line.endMs, speakerLabel }
     for (const window of windowsOf(line)) {
       const lines = byWindow.get(window) ?? []
-      lines.push({ ...line, speakerLabel })
+      lines.push(labeled)
       byWindow.set(window, lines)
     }
   }

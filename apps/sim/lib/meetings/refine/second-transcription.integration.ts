@@ -398,6 +398,21 @@ describe('receiving the audio', () => {
     expect(due.availableAt.getTime()).toBeLessThanOrEqual(Date.now())
   })
 
+  it('keeps audio two overlapping reports of the same upload both told of', async () => {
+    const id = await start()
+    await stop(id)
+    const key = await putAudio(id, 'me')
+    expect(await Promise.all([report(id, 'me'), report(id, 'me')])).toEqual([
+      { accepted: true },
+      { accepted: true },
+    ])
+    expect(await stored(key)).toBe(true)
+    expect((await audioRows(id)).map(({ status }) => status)).toEqual([
+      'uploaded',
+      'awaiting_upload',
+    ])
+  })
+
   it('refuses audio that is not the upload it waits for, and deletes it', async () => {
     const id = await start()
     await stop(id)
@@ -450,6 +465,21 @@ describe('replacing a capture’s lines', () => {
     expect(request?.form.get('num_speakers')).toBeNull()
     const mine = elevenLabs.requests.find(({ form }) => form.get('diarize') !== 'true')
     expect(mine?.form.get('diarize')).toBeNull()
+  })
+
+  it('keeps a track’s few live lines when its second transcription heard nothing at all', async () => {
+    answerWith({ me: REFINED.me, others: [] })
+    const id = await start()
+    await stop(id)
+    await upload(id)
+    await refine(id)
+    const after = await lines(id)
+    expect(after.filter(({ track }) => track === 'others').map(({ text }) => text)).toEqual([
+      'hello from the live alice',
+      'live bob replies now',
+    ])
+    expect(after.find(({ track }) => track === 'me')?.text).toBe('refined owner answers here')
+    expect((await audioRows(id)).map(({ status }) => status)).toEqual(['transcribed', 'failed'])
   })
 
   it('keeps a track’s live lines when its second transcription heard far less', async () => {

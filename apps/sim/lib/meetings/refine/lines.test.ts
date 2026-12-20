@@ -72,7 +72,8 @@ describe('buildLines', () => {
 describe('isClearlyWorse', () => {
   it.each([
     [0, 20, true],
-    [0, 19, false],
+    [0, 1, true],
+    [0, 0, false],
     [29, 50, true],
     [30, 50, false],
     [5, 49, false],
@@ -134,6 +135,15 @@ describe('labelVoices', () => {
         ['b', 'Speaker 7'],
       ])
     )
+  })
+
+  it('counts a live line that crosses a window once, so the label it shares most with wins', () => {
+    const labels = labelVoices(
+      [heard('a', 3_000, 12_000)],
+      [live('Speaker 2', 3_000, 9_900), live('Speaker 1', 8_000, 12_000)],
+      2
+    )
+    expect(labels.get('a')).toBe('Speaker 2')
   })
 
   it('keeps one live voice’s label for both halves the provider split it into', () => {

@@ -298,6 +298,8 @@ let vault: AudioVault
 let stored: Map<string, Buffer>
 /** How storage answers a PUT. */
 let storageStatus: number
+/** Answers storage gives a URL first, in turn, before {@link storageStatus}. */
+let storageAnswers: Map<string, number[]>
 
 function fakeCapture() {
   return {
@@ -324,7 +326,7 @@ async function launch(): Promise<void> {
     const sent = Buffer.concat(chunks)
     expect(sent.length).toBe(bytes)
     stored.set(url, sent)
-    return storageStatus
+    return storageAnswers.get(url)?.shift() ?? storageStatus
   }
   recorder = new MeetingRecorder({
     client: createMeetingClient({ origin: () => 'https://sim.test', fetch: sim.fetch }),
@@ -405,6 +407,7 @@ beforeEach(async () => {
   audioDir = join(dirname(filePath), 'meeting-audio')
   stored = new Map()
   storageStatus = 200
+  storageAnswers = new Map()
   await launch()
 })
 
@@ -1597,6 +1600,27 @@ describe('audio kept for Sim to transcribe again', () => {
         { track: 'others', outcome: 'unavailable' },
       ])
     )
+    expect(audioFiles()).toEqual([])
+  })
+
+  it('takes storage refusing a retried PUT as already there for the upload it is', async () => {
+    sim.wantsAudio = { expiresAt: later() }
+    storageAnswers.set('https://storage.test/me', [503, 412])
+    storageAnswers.set('https://storage.test/others', [503, 409])
+    await recordWithAudio()
+    await recorder.stop()
+    await advance(MINUTE)
+    expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['uploaded', 'uploaded'])
+    expect(audioFiles()).toEqual([])
+  })
+
+  it('takes an upload URL whose expiry is not a time as expired, without trying it', async () => {
+    sim.wantsAudio = { expiresAt: 'not a time' }
+    await recordWithAudio()
+    await recorder.stop()
+    await advance(MINUTE)
+    expect(stored.size).toBe(0)
+    expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['unavailable', 'unavailable'])
     expect(audioFiles()).toEqual([])
   })
 

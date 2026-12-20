@@ -23,36 +23,16 @@ import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
 import * as recording from '@/lib/meetings/recording'
 import { type AudioReport, reportAudio } from '@/lib/meetings/refine/audio'
-import { isBatchRefinementAvailable } from '@/lib/meetings/refine/availability'
+import { mayRefine } from '@/lib/meetings/refine/gate'
 import type { DeclaredAudio } from '@/lib/meetings/refine/schedule'
 import { startRefinement } from '@/lib/meetings/refine/start'
 import { signAudioUploads } from '@/lib/meetings/refine/storage'
 import * as repository from '@/lib/meetings/repository'
-import { loadMeetingSettings } from '@/lib/meetings/settings'
 import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { startSummary } from '@/lib/meetings/summary/start'
 import { currentRealtimeSpeechModel, hasSTTService } from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingUseCases')
-
-/**
- * Whether a capture the recorder kept audio of may be transcribed again: the deployment can, the
- * organization wants it, and it has usage left to pay for it. Any doubt is no, so that a Stop,
- * which is open even with meetings turned off, never fails for it.
- */
-async function mayRefine(actor: { userId: string; organizationId: string }): Promise<boolean> {
-  try {
-    if (!isBatchRefinementAvailable()) return false
-    const settings = await loadMeetingSettings(actor.organizationId)
-    if (!settings.transcriptRefinement) return false
-    return (await checkMeetingUsage(actor)).status === 'ok'
-  } catch (error) {
-    logger.warn('Could not tell whether a meeting may be transcribed again', {
-      error: getErrorMessage(error),
-    })
-    return false
-  }
-}
 
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,

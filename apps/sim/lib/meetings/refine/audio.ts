@@ -82,8 +82,11 @@ export async function reportAudio(
       .from(meetingAudio)
       .where(ofCapture)
       .for('update')
-    if (tracks.find(({ track }) => track === report.track)?.status !== 'awaiting_upload') {
-      return { accepted: false, ready: null }
+    // Read again under the lock: an earlier report of this upload may have been taken meanwhile.
+    const status = tracks.find(({ track }) => track === report.track)?.status
+    if (status !== 'awaiting_upload') {
+      const taken = status === 'uploaded' || status === 'transcribed'
+      return { accepted: taken && report.outcome === 'uploaded', ready: null, keep: taken }
     }
     await tx
       .update(meetingAudio)
@@ -104,7 +107,7 @@ export async function reportAudio(
     const awaited = tracks.some(
       ({ track, status }) => track !== report.track && status === 'awaiting_upload'
     )
-    if (awaited) return { accepted: whole, ready: null }
+    if (awaited) return { accepted: whole, ready: null, keep: whole }
     const [due] = await tx
       .update(outboxEvent)
       .set({ availableAt: new Date() })
@@ -116,10 +119,11 @@ export async function reportAudio(
         )
       )
       .returning({ id: outboxEvent.id })
-    return { accepted: whole, ready: due?.id ?? null }
+    return { accepted: whole, ready: due?.id ?? null, keep: whole }
   })
 
-  if (!result.accepted && report.outcome === 'uploaded') {
+  // Audio the meeting has taken, by this report or an earlier one, is never deleted here.
+  if (!result.keep && report.outcome === 'uploaded') {
     logger.warn('Meeting audio refused', {
       meetingId: report.meetingId,
       track: report.track,
@@ -132,5 +136,5 @@ export async function reportAudio(
       })
     )
   }
-  return result
+  return { accepted: result.accepted, ready: result.ready }
 }

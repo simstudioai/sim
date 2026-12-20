@@ -200,6 +200,11 @@ interface SessionRecord {
   maxBacklogBytes: number
   /** What the protocol counted of telling speakers apart, once the session is over. */
   speakerStats: SpeakerStats | null
+  /**
+   * Whether lines arrived as they were said. A batch transcript arrives whole after the audio, so
+   * it has no commit or label latency to speak of.
+   */
+  live: boolean
 }
 
 function isReferenceWord(value: unknown): value is ReferenceWord {
@@ -307,6 +312,7 @@ async function transcribe(meeting: Meeting, session: SpeechSession): Promise<Ses
     maxUnansweredMs: 0,
     maxBacklogBytes: 0,
     speakerStats: null,
+    live: true,
   }
   let streamStart = performance.now()
   let lastEventAt = streamStart
@@ -539,14 +545,19 @@ function score(meeting: Meeting, record: SessionRecord) {
     const first = segment.index === null ? undefined : firstSpeaker.get(segment.index)
     return first !== undefined && first.receivedMs < segment.receivedMs
   }).length
-  const labelDelays = record.segments.flatMap((segment) => {
-    const first = segment.index === null ? undefined : firstSpeaker.get(segment.index)
-    return first ? [first.receivedMs - segment.receivedMs] : []
-  })
-  const commitDelays = record.segments.flatMap(({ words, receivedMs }) => {
-    const lastWord = words?.filter((word) => word.spoken).at(-1)
-    return lastWord ? [receivedMs - lastWord.endMs] : []
-  })
+  // A batch transcript has no latency of its own: its percentiles come out n/a.
+  const labelDelays = record.live
+    ? record.segments.flatMap((segment) => {
+        const first = segment.index === null ? undefined : firstSpeaker.get(segment.index)
+        return first ? [first.receivedMs - segment.receivedMs] : []
+      })
+    : []
+  const commitDelays = record.live
+    ? record.segments.flatMap(({ words, receivedMs }) => {
+        const lastWord = words?.filter((word) => word.spoken).at(-1)
+        return lastWord ? [receivedMs - lastWord.endMs] : []
+      })
+    : []
 
   const alignment = alignWords(
     meeting.reference.flatMap(({ text }) => normalizeWords(text)),
@@ -767,6 +778,7 @@ async function transcribeInBatch(
     maxUnansweredMs: 0,
     maxBacklogBytes: 0,
     speakerStats: null,
+    live: false,
   }
   const { body } = buildBatchRequest({ ...request, source: { url: 'https://example.invalid' } })
   const choices: Record<string, string | string[]> = {

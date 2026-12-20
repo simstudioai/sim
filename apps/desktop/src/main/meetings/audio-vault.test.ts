@@ -56,7 +56,8 @@ it('keeps nothing readable on disk', async () => {
   const onDisk = readFileSync(join(dir, name))
   expect(onDisk.includes(Buffer.from('OggS'))).toBe(false)
   expect(onDisk.includes(Buffer.from('OpusHead'))).toBe(false)
-  expect(statSync(join(dir, name)).mode & 0o077).toBe(0)
+  // Windows keeps no POSIX modes; recording is for macOS, where they hold.
+  if (process.platform !== 'win32') expect(statSync(join(dir, name)).mode & 0o077).toBe(0)
 })
 
 it('refuses a file that was changed on disk', async () => {

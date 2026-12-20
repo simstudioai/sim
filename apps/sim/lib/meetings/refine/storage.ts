@@ -37,6 +37,9 @@ export async function signAudioUploads(uploads: PendingUpload[]): Promise<AudioU
         uploadToken: '',
         expiresAt: new Date(Date.now() + REFINE_URL_TTL_MS),
         metadata: {},
+        // S3 and GCS refuse any other size; Azure cannot be told to, so its size is checked by
+        // the report's HEAD, and a mismatch deleted at once.
+        bindsSize: true,
       })
       return { track, url: transfer.url, headers: transfer.headers, expiresAt: transfer.expiresAt }
     })

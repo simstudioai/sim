@@ -52,7 +52,9 @@ export class AudioUploader {
   }
 
   private async send(meeting: MeetingTarget, target: AudioTarget, upload: AudioUpload) {
-    const deadline = Date.parse(upload.expiresAt)
+    // A deadline that is not a time is taken as passed, never as one that leaves no wait at all.
+    const expiresAt = Date.parse(upload.expiresAt)
+    const deadline = Number.isFinite(expiresAt) ? expiresAt : 0
     const outcome = await this.put(target, upload, deadline)
     const audio = outcome === 'uploaded' ? this.deps.vault.sealed(target, upload.track) : null
     const body: AudioReport = audio
@@ -65,7 +67,7 @@ export class AudioUploader {
           timeline: audio.timeline,
         }
       : { capture: target.capture, track: upload.track, outcome: 'unavailable' }
-    await this.tell(meeting, body, deadline + REPORT_GRACE_MS)
+    await this.tell(meeting, body, Math.max(deadline, Date.now()) + REPORT_GRACE_MS)
   }
 
   private async put(
@@ -97,6 +99,9 @@ export class AudioUploader {
           signal: AbortSignal.timeout(remainingMs),
         })
         if (status >= 200 && status < 300) return 'uploaded'
+        // The URL only creates: already there means an earlier try stored it, its answer lost.
+        // Sim checks what storage holds before it takes it.
+        if (status === 409 || status === 412) return 'uploaded'
         if (!isTransientStatus(status)) {
           logger.warn('Meeting audio was refused', { track: upload.track, status })
           return 'unavailable'

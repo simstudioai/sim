@@ -237,9 +237,11 @@ export async function refineMeeting(
     'failed',
     'transcription_failed'
   )
-  await deleteUploaded(uploaded)
+  // What was heard is saved before its audio goes; a worker that dies between leaves the audio
+  // to the sweep, never the meeting without what was heard.
   await finishRefinement(
     request,
     results.flatMap((result) => ('refined' in result ? [result.refined] : []))
   )
+  await deleteUploaded(uploaded)
 }

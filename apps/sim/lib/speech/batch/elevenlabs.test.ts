@@ -58,6 +58,14 @@ describe('parseBatchTranscript', () => {
     expect(transcript.fields).toEqual(['speaker_names', 'speakers', 'text', 'words'])
   })
 
+  it('refuses an answer whose words have no times, which no line can be made of', () => {
+    expect(() =>
+      parseBatchTranscript(
+        JSON.stringify({ words: [{ text: 'Hi', start: null, end: null, type: 'word' }] })
+      )
+    ).toThrow(BatchSpeechError)
+  })
+
   it('refuses an answer without words, which nothing can be made of', () => {
     expect(() => parseBatchTranscript('{"detail":"oops"}')).toThrow(BatchSpeechError)
     expect(() => parseBatchTranscript('not json')).toThrow(BatchSpeechError)

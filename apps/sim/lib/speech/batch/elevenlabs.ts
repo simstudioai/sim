@@ -2,6 +2,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { env } from '@/lib/core/config/env'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { readResponseTextWithLimit, tryParseJson } from '@/lib/core/utils/stream-limits'
 import { ELEVENLABS_BATCH_MODEL } from '@/lib/speech/batch/catalog'
 
@@ -122,17 +123,26 @@ export function parseBatchTranscript(text: string): BatchTranscript {
     throw new BatchSpeechError('invalid', false, 'Speech-to-text answered without words')
   }
   const words: BatchWord[] = []
+  let untimed = 0
   for (const entry of parsed.data.words) {
     const word = wordSchema.safeParse(entry)
     if (!word.success || word.data.type !== 'word') continue
     const { text: spoken, start, end, speaker_id: speakerId } = word.data
-    if (start == null || end == null || !spoken.trim()) continue
+    if (!spoken.trim()) continue
+    if (start == null || end == null) {
+      untimed += 1
+      continue
+    }
     words.push({
       text: spoken.trim(),
       start,
       end: Math.max(start, end),
       speakerId: speakerId ?? null,
     })
+  }
+  // Words it heard but could not place cannot become lines; that is no transcript, not silence.
+  if (words.length === 0 && untimed > 0) {
+    throw new BatchSpeechError('invalid', false, 'Speech-to-text answered without word times')
   }
   return { words, speakerNames: speakerNamesOf(answer), fields: Object.keys(answer).sort() }
 }
@@ -172,6 +182,8 @@ async function sendBatchRequest(
       signal,
     })
   } catch (error) {
+    // The organization's own egress refused it: not the provider's failure, and not worth retrying.
+    if (error instanceof OutboundRoutingError) throw error
     if (signal.aborted)
       throw new BatchSpeechError('timed_out', false, 'Transcription took too long')
     throw new BatchSpeechError('unreachable', true, 'Speech-to-text could not be reached', {

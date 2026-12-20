@@ -6,7 +6,7 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { type OrganizationInput, requireEnabled } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
-import { isBatchRefinementAvailable } from '@/lib/meetings/refine/availability'
+import { mayRefine } from '@/lib/meetings/refine/gate'
 import { loadMeetingSettings, updateMeetingSettings } from '@/lib/meetings/settings'
 
 export const getMeetingSettings = defineAuthorizedOrganizationUseCase({
@@ -39,10 +39,11 @@ export const saveMeetingSettings = defineAuthorizedOrganizationUseCase({
 export const getMeetingRecordingPolicy = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.readRecordingPolicy,
   authorizeResource: requireEnabled,
-  async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
-    const { consentReminder, transcriptRefinement } = await loadMeetingSettings(
-      input.organizationId
-    )
-    return { consentReminder, keepsAudio: transcriptRefinement && isBatchRefinementAvailable() }
+  async execute({ input, context }: OrganizationUseCaseContext<OrganizationInput>) {
+    const [{ consentReminder }, keepsAudio] = await Promise.all([
+      loadMeetingSettings(input.organizationId),
+      mayRefine(context),
+    ])
+    return { consentReminder, keepsAudio }
   },
 })

@@ -1,3 +1,5 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { isTriggerDevEnabled } from '@/lib/core/config/env-flags'
 import {
   deferOutboxHandler,
@@ -10,6 +12,8 @@ import {
   refineRequestSchema,
 } from '@/lib/meetings/refine/event'
 import type { meetingRefineTask } from '@/background/meeting-refine'
+
+const logger = createLogger('MeetingRefineOutbox')
 
 /** Longer than a run and its retries take, so a run still going is never started again. */
 const CHECK_BACK_AFTER_MS = 20 * 60_000
@@ -43,6 +47,11 @@ export const meetingRefineOutboxHandlers = {
         await refineMeeting(request, { lastAttempt })
       } catch (error) {
         if (!lastAttempt) throw error
+        logger.error('Gave up on transcribing a meeting again', {
+          meetingId: request.meetingId,
+          capture: request.capture,
+          error: getErrorMessage(error),
+        })
         await abandonRefinement(request, 'never_finished')
       }
       return
