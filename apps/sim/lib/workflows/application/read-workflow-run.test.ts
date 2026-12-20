@@ -79,7 +79,7 @@ describe('readWorkflowRun projection subject', () => {
       expect.objectContaining({
         workspaceId: 'workspace-1',
         workspaceOrganizationId: null,
-        viewerUserId: 'user-1',
+        viewer: { userId: 'user-1', grants: true },
       })
     )
   })
@@ -89,7 +89,7 @@ describe('readWorkflowRun projection subject', () => {
 
     await readWorkflowRun.execute({ principal: workspaceKey, input: input([]) })
 
-    expect(mocks.getStatus).toHaveBeenCalledWith(expect.objectContaining({ viewerUserId: null }))
+    expect(mocks.getStatus).toHaveBeenCalledWith(expect.objectContaining({ viewer: null }))
   })
 })
 

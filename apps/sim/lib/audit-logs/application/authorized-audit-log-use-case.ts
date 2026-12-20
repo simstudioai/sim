@@ -138,7 +138,7 @@ export function defineAuthorizedAuditLogUseCase<const O extends AuditLogOperatio
       }
       if (
         principal.kind === 'personal_api_key' &&
-        (await isCapabilityWithheldForUser(actorUserId, 'personal_api_key.use'))
+        (await isCapabilityWithheldForUser(actorUserId, 'personal_api_key.use', { grants: true }))
       ) {
         throw new PersonalApiKeysDisabledError()
       }
@@ -150,14 +150,14 @@ export function defineAuthorizedAuditLogUseCase<const O extends AuditLogOperatio
        */
       if (
         principal.kind === 'oauth_access_token' &&
-        (await isCapabilityWithheldForUser(actorUserId, 'oauth_apps.use'))
+        (await isCapabilityWithheldForUser(actorUserId, 'oauth_apps.use', { grants: true }))
       ) {
         refuseCapability('oauth_apps.use')
       }
       if (
         principal.kind === 'oauth_access_token' &&
         principal.clientId === SIM_CLI_CLIENT_ID &&
-        (await isCapabilityWithheldForUser(actorUserId, 'cli.use'))
+        (await isCapabilityWithheldForUser(actorUserId, 'cli.use', { grants: true }))
       ) {
         refuseCapability('cli.use')
       }

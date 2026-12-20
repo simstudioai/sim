@@ -21,6 +21,7 @@ import {
   projectCostTotal,
   resolveLogFieldProjection,
 } from '@/lib/logs/projection'
+import type { LogProjectionViewer } from '@/lib/logs/projection'
 import {
   RESUME_EXECUTION_JOB_ID_PREFIX,
   WORKFLOW_EXECUTION_JOB_ID_PREFIX,
@@ -221,7 +222,7 @@ export interface GetWorkflowExecutionStatusInput {
    * name its subject to compile, instead of silently inheriting an unprojected
    * response.
    */
-  viewerUserId: string | null | undefined
+  viewer: LogProjectionViewer | null | undefined
   /** The workspace's organization, when the caller already loaded it. */
   workspaceOrganizationId?: string | null
 }
@@ -322,11 +323,10 @@ export async function getProjectedWorkflowExecutionStatus(
 ): Promise<ProjectedWorkflowExecutionStatus | null> {
   const resolved = await readWorkflowExecutionStatus(input)
   if (!resolved) return null
-  const projection = await resolveLogFieldProjection(
-    input.viewerUserId,
-    input.workspaceId,
-    input.workspaceOrganizationId
-  )
+  const projection = await resolveLogFieldProjection(input.viewer?.userId, input.workspaceId, {
+    grants: input.viewer?.grants === true,
+    organizationId: input.workspaceOrganizationId,
+  })
   return {
     status: projectExecutionStatus(resolved.status, projection),
     projection,

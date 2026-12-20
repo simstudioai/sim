@@ -144,6 +144,7 @@ describe('Assistant account and tool discovery', () => {
       toRecord(
         JSON.parse(
           await loadCopilotSearchIntegrations({
+            userIsActing: true,
             organizationId,
             userId: ownerId,
             chatId,

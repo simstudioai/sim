@@ -517,7 +517,12 @@ describe('chat-delegated file version history', () => {
     it('refuses a Chat download before streaming any bytes', async () => {
       const fixture = await seedVersionedFile()
       const principal = createCopilotChatPrincipal(
-        { userId: fixture.bobId, workspaceId: fixture.workspaceId, chatId: generateId() },
+        {
+          userIsActing: true,
+          userId: fixture.bobId,
+          workspaceId: fixture.workspaceId,
+          chatId: generateId(),
+        },
         WORKSPACE_FILES_DELEGATION_AUDIENCE
       )
 

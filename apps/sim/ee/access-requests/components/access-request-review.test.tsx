@@ -53,7 +53,7 @@ function permissionPreview(outcome: 'grant' | 'policy', alreadyAvailable = false
     currentLimitCredits: null,
     outcome,
     grant: null,
-    grantPlaces: outcome === 'grant' ? { everywhere: true, workspaceIds: [] } : null,
+    grantPlaces: outcome === 'grant' ? { appliesEverywhere: true, workspaceIds: [] } : null,
     alreadyAvailable,
   }
 }

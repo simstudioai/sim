@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { V2_MAX_PAUSED_RUN_POINTS_PER_PAGE } from '@/lib/api/contracts/v2/workflows'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
-import { logProjectionSubjectUserId, resolveLogFieldProjection } from '@/lib/logs/projection'
+import { resolvePrincipalLogFieldProjection } from '@/lib/logs/projection'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { isWaitingHumanPausePoint } from '@/lib/workflows/executor/execution-state'
@@ -57,11 +57,7 @@ export const listPausedRuns = defineAuthorizedWorkflowUseCase({
         cursorKeys: input.cursorKeys,
         limit: input.limit,
       }),
-      resolveLogFieldProjection(
-        logProjectionSubjectUserId(principal),
-        context.workspaceId,
-        context.workspaceOrganizationId
-      ),
+      resolvePrincipalLogFieldProjection(principal, context),
     ])
 
     /**

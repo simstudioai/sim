@@ -379,6 +379,7 @@ describe('organization settings BYOK delegation', () => {
   const principal = {
     kind: 'organization_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'admin-1',
     organizationId: ORGANIZATION_ID,
     delegationId: 'byok-list',

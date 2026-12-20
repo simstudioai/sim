@@ -33,7 +33,7 @@ const mocks = {
  */
 function runDeclaring(capabilityGovernedUserId?: string | null): ExecutionContext {
   return {
-    metadata: { capabilityGovernedUserId },
+    metadata: { capabilityGovernedUserId, capabilityGovernedHoldsGrants: true },
     permissionConfigCache: new Map(),
   } as unknown as ExecutionContext
 }
@@ -58,16 +58,12 @@ describe('the subject a run’s permission gate is decided about', () => {
       })
     ).rejects.toBeInstanceOf(ToolNotAllowedError)
 
-    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith(
-      'requesting-member',
-      'workspace-1',
-      undefined,
-      { grants: true }
-    )
+    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith('requesting-member', 'workspace-1', {
+      grants: true,
+    })
     expect(mocks.getUserPermissionConfig).not.toHaveBeenCalledWith(
       'workspace-billing-owner',
       'workspace-1',
-      undefined,
       expect.anything()
     )
   })
@@ -95,14 +91,9 @@ describe('the subject a run’s permission gate is decided about', () => {
       })
     ).rejects.toBeInstanceOf(ToolNotAllowedError)
 
-    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith(
-      'user-123',
-      'workspace-1',
-      undefined,
-      {
-        grants: false,
-      }
-    )
+    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith('user-123', 'workspace-1', {
+      grants: false,
+    })
   })
 })
 
@@ -131,7 +122,6 @@ describe('the group a run’s later gates read from its cache', () => {
     expect(mocks.getUserPermissionConfig).toHaveBeenCalledExactlyOnceWith(
       'requesting-member',
       'workspace-1',
-      undefined,
       { grants: true }
     )
 
@@ -147,7 +137,6 @@ describe('the group a run’s later gates read from its cache', () => {
     expect(mocks.getUserPermissionConfig).toHaveBeenCalledExactlyOnceWith(
       'requesting-member',
       'workspace-1',
-      undefined,
       { grants: true }
     )
   })
@@ -190,12 +179,9 @@ describe('the run-scoped permission config cache', () => {
     await gate({ ...run })
     await gate({ ...run })
 
-    expect(mocks.getUserPermissionConfig).toHaveBeenCalledExactlyOnceWith(
-      'user-1',
-      'workspace-1',
-      undefined,
-      { grants: false }
-    )
+    expect(mocks.getUserPermissionConfig).toHaveBeenCalledExactlyOnceWith('user-1', 'workspace-1', {
+      grants: false,
+    })
   })
 
   it('shares one in-flight load between concurrent parallel branches', async () => {

@@ -457,6 +457,7 @@ describe('/api/v2/workflows/[workflowId]/deployments/chat', () => {
           chatId: 'c-1',
           secretAuthority: {
             secretActorUserId: 'user-1',
+            userIsActing: true,
             secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
           },
         })

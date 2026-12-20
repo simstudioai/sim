@@ -109,7 +109,7 @@ describe('table export application use cases', () => {
 
   it('exports through admitted Copilot scope and rejects a different table binding', async () => {
     const delegated = createCopilotChatPrincipal(
-      { userId: 'actor', workspaceId: 'workspace-1', chatId: 'chat' },
+      { userIsActing: true, userId: 'actor', workspaceId: 'workspace-1', chatId: 'chat' },
       'sim:tables'
     )
     markCopilotWorkspaceInvocation(delegated, NO_SECRET_AUTHORITY)

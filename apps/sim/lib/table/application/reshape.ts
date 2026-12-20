@@ -3,7 +3,7 @@ import { resolvePrincipalAttribution } from '@sim/auth/principal'
 import { userTableDefinitions } from '@sim/db/schema'
 import { omit } from '@sim/utils/object'
 import { and, eq } from 'drizzle-orm'
-import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
+import { capabilityGovernedPrincipalSubject } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { defineAuthorizedTableUseCase } from '@/lib/table/application/authorized-table-use-case'
@@ -285,7 +285,7 @@ export const reshapeTableUseCase = defineAuthorizedTableUseCase({
         : await getMaxRowsPerTable(workspaceId)
     const actor = {
       userId: attributedUserId,
-      capabilityGovernedUserId: capabilityGovernedPrincipalUserId(principal),
+      ...capabilityGovernedPrincipalSubject(principal),
     }
 
     /** Writes `rows` in the reshape's transaction; their triggers fire once it commits. */
@@ -305,6 +305,7 @@ export const reshapeTableUseCase = defineAuthorizedTableUseCase({
             rows: stored,
             userId: actor.userId,
             capabilityGovernedUserId: actor.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: actor.capabilityGovernedHoldsGrants,
             secretProvenance: stored.map(createExactEmptyTableRowSecretProvenance),
           },
           table,
@@ -317,7 +318,8 @@ export const reshapeTableUseCase = defineAuthorizedTableUseCase({
             inserted.rows,
             requestId,
             actor.userId,
-            actor.capabilityGovernedUserId
+            actor.capabilityGovernedUserId,
+            actor.capabilityGovernedHoldsGrants
           )
         )
         return { inserted: inserted.rows.length, updated: 0, deleted: 0 }

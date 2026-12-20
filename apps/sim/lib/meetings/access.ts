@@ -32,10 +32,18 @@ export async function holdMembership(
   tx: DbTransaction,
   { userId, organizationId }: MeetingActor
 ): Promise<void> {
-  await requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', undefined, {
-    executor: tx,
-    forShare: true,
-  })
+  await requireOrganizationSubjectMembership(
+    userId,
+    organizationId,
+    'member',
+    'none',
+    true,
+    undefined,
+    {
+      executor: tx,
+      forShare: true,
+    }
+  )
 }
 
 /** Which of these people are members, each held until commit as {@link holdMembership} does. */

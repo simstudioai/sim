@@ -5,6 +5,7 @@ import type { PermissionGroupScopeKey } from '@/lib/permission-groups/request-sc
 import { getPermissionGroupConfigStore } from '@/lib/permission-groups/request-scope.server'
 import {
   getUserPermissionConfig,
+  type PermissionResolutionOptions,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
 
@@ -17,11 +18,16 @@ const resolveCached = cache(
   async (
     userId: string,
     workspaceId: string,
-    organizationId: string | null | undefined
+    organizationId: string | null | undefined,
+    grants: boolean
   ): Promise<PermissionGroupConfig | null> =>
     organizationId === undefined
-      ? await getUserPermissionConfig(userId, workspaceId)
-      : (await resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId)).config
+      ? await getUserPermissionConfig(userId, workspaceId, { grants })
+      : (
+          await resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId, {
+            grants,
+          })
+        ).config
 )
 
 /**
@@ -56,23 +62,29 @@ export function resolvePermissionGroupConfig(
   userId: string,
   workspaceId: string,
   organizationId: string | null | undefined,
+  options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
   if (executor) {
     return organizationId === undefined
-      ? getUserPermissionConfig(userId, workspaceId, executor)
-      : resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId, executor).then(
-          (context) => context.config
-        )
+      ? getUserPermissionConfig(userId, workspaceId, options, executor)
+      : resolveVerifiedUserAccessControlContext(
+          userId,
+          workspaceId,
+          organizationId,
+          options,
+          executor
+        ).then((context) => context.config)
   }
+  const { grants } = options
   const store = getPermissionGroupConfigStore()
-  if (!store) return resolveCached(userId, workspaceId, organizationId)
+  if (!store) return resolveCached(userId, workspaceId, organizationId, grants)
 
-  const key: PermissionGroupScopeKey = `${userId}:${workspaceId}`
+  const key: PermissionGroupScopeKey = `${userId}:${workspaceId}:${grants ? 'grants' : 'group'}`
   const existing = store.get(key)
   if (existing) return existing
 
-  const pending = resolveCached(userId, workspaceId, organizationId)
+  const pending = resolveCached(userId, workspaceId, organizationId, grants)
   store.set(key, pending)
   return pending
 }

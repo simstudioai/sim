@@ -141,20 +141,26 @@ describe('locked credential reauthorization', () => {
           projectAudit,
         })
         await withPermissionGroupScope(async () => {
-          await resolvePermissionGroupConfig('person', 'workspace', 'org')
+          await resolvePermissionGroupConfig('person', 'workspace', 'org', { grants: true })
           await expect(useCase.execute({ principal, input: {} })).rejects.toMatchObject({
             detailCode,
           })
-          expect(await resolvePermissionGroupConfig('person', 'workspace', 'org')).toEqual(
-            DEFAULT_PERMISSION_GROUP_CONFIG
-          )
+          expect(
+            await resolvePermissionGroupConfig('person', 'workspace', 'org', { grants: true })
+          ).toEqual(DEFAULT_PERMISSION_GROUP_CONFIG)
         })
         expect(mocks.lock).toHaveBeenCalledExactlyOnceWith(db, 'org')
         expect(execute).not.toHaveBeenCalled()
         expect(projectAudit).not.toHaveBeenCalled()
         expect(mocks.audit).not.toHaveBeenCalled()
         if (scope.kind === 'workspace') {
-          expect(mocks.workspaceConfig).toHaveBeenLastCalledWith('person', 'workspace', 'org', db)
+          expect(mocks.workspaceConfig).toHaveBeenLastCalledWith(
+            'person',
+            'workspace',
+            'org',
+            { grants: true },
+            db
+          )
         }
       }
     )
@@ -181,7 +187,13 @@ describe('locked credential reauthorization', () => {
         })
       ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
     })
-    expect(mocks.workspaceConfig).toHaveBeenLastCalledWith('person', 'workspace', 'org', db)
+    expect(mocks.workspaceConfig).toHaveBeenLastCalledWith(
+      'person',
+      'workspace',
+      'org',
+      { grants: true },
+      db
+    )
   })
 
   describe('the owning organization of an OAuth token', () => {

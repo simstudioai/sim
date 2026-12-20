@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/contracts/access-grants'
 import {
   presentAccessGrant,
-  presentAccessGrantWithImpact,
+  presentAccessGrantDetail,
   readAccessGrantChanges,
   readAccessGrantPeople,
 } from '@/lib/api/server/access-grant-presenters'
@@ -40,5 +40,5 @@ export const POST = defineInternalJsonRoute({
     members: body.members ? readAccessGrantPeople(body.members) : undefined,
   }),
   useCase: createAccessGrant,
-  present: presentAccessGrantWithImpact,
+  present: (grant) => ({ grant: presentAccessGrantDetail(grant) }),
 })

@@ -118,7 +118,15 @@ describe('updateRow — partial merge', () => {
       { ...EXISTING_ROW, data: { name: 'Alice', age: 31 }, updatedAt: PERSISTED_UPDATED_AT },
     ])
     const result = await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { age: 31 }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { age: 31 },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1'
     )
@@ -138,7 +146,15 @@ describe('updateRow — partial merge', () => {
   it('blanks an uncoercible cell for a first-party caller, as it always has', async () => {
     const { coerceRowToSchema } = await import('@/lib/table/validation')
     await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { age: 31 }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { age: 31 },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1'
     )
@@ -156,7 +172,15 @@ describe('updateRow — partial merge', () => {
     // of them belongs to an earlier write and must not decide this one.
     const { coerceRowToSchema } = await import('@/lib/table/validation')
     await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { age: 31 }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { age: 31 },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1',
       { uncoercibleValues: 'reject' }
@@ -195,6 +219,9 @@ describe('upsertRow — conflict target', () => {
     await expect(
       upsertRow(
         {
+          secretProvenance: undefined,
+          capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           tableId: 'tbl-1',
           workspaceId: 'ws-1',
           data: { col_9934c202: 'a@b.test' },
@@ -239,6 +266,8 @@ describe('batchUpdateRows — per-row partial merge', () => {
 
     await batchUpdateRows(
       {
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
         tableId: 'tbl-1',
         workspaceId: 'ws-1',
         updates: [
@@ -295,7 +324,15 @@ describe('updateRow — uniqueness probe scoping', () => {
 
   it('does not probe when the patch touches no unique column', async () => {
     await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { age: 31 }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { age: 31 },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1'
     )
@@ -305,7 +342,15 @@ describe('updateRow — uniqueness probe scoping', () => {
 
   it('probes against the merged row, so the excluded row is still the one being edited', async () => {
     await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { name: 'Grace' }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { name: 'Grace' },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1'
     )
@@ -331,7 +376,15 @@ describe('updateRow — uniqueness probe scoping', () => {
 
     await expect(
       updateRow(
-        { tableId: 'tbl-1', rowId: 'row-1', data: { name: 'Grace' }, workspaceId: 'ws-1' },
+        {
+          secretProvenance: undefined,
+          capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
+          tableId: 'tbl-1',
+          rowId: 'row-1',
+          data: { name: 'Grace' },
+          workspaceId: 'ws-1',
+        },
         TABLE,
         'req-1'
       )

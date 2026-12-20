@@ -150,9 +150,10 @@ export class PublicApiNotAllowedError extends Error {
 export async function validatePublicFileSharing(
   userId: string,
   workspaceId: string,
+  grants: boolean,
   authType?: ShareAuthType
 ): Promise<void> {
-  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants })
   if (!config) {
     return
   }
@@ -182,9 +183,10 @@ export async function validatePublicFileSharing(
 export async function validateChatDeployAuth(
   userId: string,
   workspaceId: string,
+  grants: boolean,
   authType: ShareAuthType
 ): Promise<void> {
-  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants })
   if (!config) {
     return
   }
@@ -214,7 +216,7 @@ async function loadPermissionConfig(
   for (let attempt = 1; ; attempt += 1) {
     signal?.throwIfAborted()
     try {
-      return await getUserPermissionConfig(userId, workspaceId, undefined, { grants })
+      return await getUserPermissionConfig(userId, workspaceId, { grants })
     } catch (error) {
       signal?.throwIfAborted()
       if (
@@ -480,6 +482,7 @@ const INVITATIONS_RULE = CAPABILITY_RULES['invitations.send']
 /** permission-group-enforced: invitations.send — organization-scoped, so it resolves the default group rather than a workspace one */
 export async function validateInvitationsAllowed(
   userId: string | undefined,
+  grants: boolean,
   scope: string | { workspaceId?: string; organizationId?: string } = {},
   executor?: DbOrTx
 ): Promise<void> {
@@ -496,9 +499,13 @@ export async function validateInvitationsAllowed(
     typeof scope === 'string' ? { workspaceId: scope, organizationId: undefined } : scope
 
   if (workspaceId) {
-    const config = executor
-      ? await getUserPermissionConfig(userId, workspaceId, executor)
-      : await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+    const config = await resolvePermissionGroupConfig(
+      userId,
+      workspaceId,
+      undefined,
+      { grants },
+      executor
+    )
     if (config && INVITATIONS_RULE.deniedBy(config)) {
       logger.warn('Invitations blocked by permission group', { userId, workspaceId })
       throw new InvitationsNotAllowedError()
@@ -507,9 +514,11 @@ export async function validateInvitationsAllowed(
   }
 
   if (organizationId) {
-    const config = executor
-      ? await getUserPermissionConfigForOrganization(organizationId, userId, executor)
-      : await getUserPermissionConfigForOrganization(organizationId, userId)
+    const config = await getUserPermissionConfigForOrganization(
+      organizationId,
+      grants ? userId : null,
+      executor
+    )
     if (config && INVITATIONS_RULE.deniedBy(config)) {
       logger.warn('Invitations blocked by permission group (organization-wide)', {
         userId,
@@ -543,9 +552,7 @@ export async function validatePublicApiAllowed(
     return
   }
 
-  const config = options.grants
-    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined)
-    : await getUserPermissionConfig(userId, workspaceId, undefined, { grants: false })
+  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined, options)
 
   if (!config) {
     return
@@ -590,7 +597,15 @@ const TOOL_KIND_GATES = {
   { rule: StaticCapabilityRule; error: new () => Error; blocked: string }
 >
 
-interface PermissionAssertion {
+/**
+ * Whose access grants count. A run decides from its context; a caller with no run states it, true
+ * only when its own principal is the subject ({@link principalHoldsGrants}), so no caller can leave
+ * it unsaid.
+ */
+type PermissionGrantAuthority =
+  { ctx: ExecutionContext; grants?: never } | { ctx?: never; grants: boolean }
+
+type PermissionAssertion = PermissionGrantAuthority & {
   userId: string | undefined
   workspaceId: string | undefined
   /**
@@ -614,14 +629,8 @@ interface PermissionAssertion {
   toolKind?: ToolKind
   /** The non-chat model vendor the call sends data to. */
   modelVendor?: ModelVendorId
-  ctx?: ExecutionContext
   /** Caller cancellation, observed while loading a config that is not shared through a run cache. */
   signal?: AbortSignal
-  /**
-   * Without `ctx`, whether the subject's access grants count: true only when the caller's own
-   * principal is that person ({@link principalHoldsGrants}). A run decides from its context.
-   */
-  grants?: boolean
 }
 
 /**
@@ -664,7 +673,7 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
     modelVendor,
     ctx,
     signal,
-    grants = false,
+    grants,
   } = req
   const userId = governedSubjectUserId(req.userId, ctx)
 
@@ -680,7 +689,7 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
       : !workspaceId && organizationId
         ? await loadOrganizationPermissionConfig(
             organizationId,
-            userId && governedSubjectHoldsGrants(userId, ctx, grants) ? userId : null,
+            userId && governedSubjectHoldsGrants(userId, ctx, grants ?? false) ? userId : null,
             signal
           )
         : mergeEnvAllowlist(null)

@@ -244,6 +244,7 @@ export const AuditAction = {
   ACCESS_GRANT_DELETED: 'access_grant.deleted',
   ACCESS_GRANT_MEMBER_ADDED: 'access_grant_member.added',
   ACCESS_GRANT_MEMBER_REMOVED: 'access_grant_member.removed',
+  ACCESS_GRANT_MEMBER_UPDATED: 'access_grant_member.updated',
 
   PERMISSION_GROUP_CREATED: 'permission_group.created',
   PERMISSION_GROUP_UPDATED: 'permission_group.updated',

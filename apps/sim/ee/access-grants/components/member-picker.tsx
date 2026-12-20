@@ -11,16 +11,10 @@ interface MemberPickerProps {
   /** The chosen member, labelled by name or email. */
   selected: { userId: string; label: string } | null
   onChange: (userId: string) => void
-  placeholder: string
 }
 
 /** Picks one organization member, searched on the server a page at a time. */
-export function MemberPicker({
-  organizationId,
-  selected,
-  onChange,
-  placeholder,
-}: MemberPickerProps) {
+export function MemberPicker({ organizationId, selected, onChange }: MemberPickerProps) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
   const typed = search.trim()
@@ -43,7 +37,7 @@ export function MemberPicker({
       options={options}
       value={selected?.userId ?? ''}
       onChange={onChange}
-      placeholder={placeholder}
+      placeholder='Choose a member'
       searchable
       searchMode='server'
       onSearchChange={setSearch}

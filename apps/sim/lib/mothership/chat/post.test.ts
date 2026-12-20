@@ -1105,6 +1105,7 @@ describe('handleUnifiedChatPost', () => {
       'table-1',
       'ws-1',
       'user-1',
+      true,
       'chat-1',
       'qualified-view',
       currentView
@@ -1175,6 +1176,7 @@ describe('handleUnifiedChatPost', () => {
         },
       ],
       'user-1',
+      true,
       'Explain these selections',
       'ws-1',
       'chat-1',
@@ -1804,7 +1806,9 @@ describe('handleUnifiedChatPost copilot.use capability gate', () => {
 
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toEqual(REFUSAL_BODY)
-    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined)
+    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined, {
+      grants: true,
+    })
     expect(createSSEStream).not.toHaveBeenCalled()
   })
 

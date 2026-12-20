@@ -1,4 +1,4 @@
-import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
 import type { ExecutionContext } from '@/executor/types'
 
 /**
@@ -25,27 +25,54 @@ export function governedSubjectUserId(
 }
 
 /**
- * Whether `principal` is the person `subjectUserId`, so that person's access grants count. A
- * principal with no person behind it (a schedule, webhook, workspace API key, public chat or
- * organization API key) never holds grants, whoever it is billed to or runs as.
+ * Whether `principal` is the person `subjectUserId` acting for themselves, so that person's access
+ * grants count. The one decision every grant-reading check makes:
+ *
+ * - A session, personal API key or OAuth token is its person.
+ * - A Copilot principal counts only when it was minted for its subject's own turn
+ *   (`userIsActing`), never for a turn a schedule, webhook, workspace API key or public chat
+ *   started under their identity.
+ * - A workflow executor principal, workspace or organization, counts only when the principal that
+ *   started its run does.
+ * - Anything else (a workspace API key, a system principal, realtime, an organization API key)
+ *   stands in for nobody's choice and holds none.
  */
 export function principalHoldsGrants(
   principal: Principal | undefined,
   subjectUserId: string
 ): boolean {
-  return Boolean(principal && resolvePrincipalSubjectUserId(principal) === subjectUserId)
+  if (!principal) return false
+  switch (principal.kind) {
+    case 'session':
+    case 'personal_api_key':
+    case 'oauth_access_token':
+      return principal.userId === subjectUserId
+    case 'delegated':
+    case 'resource_delegated':
+    case 'organization_delegated':
+      if (principal.serviceId === 'executor')
+        return principalHoldsGrants(principal.delegationContext?.principal, subjectUserId)
+      return (
+        principal.serviceId === 'copilot' &&
+        principal.userIsActing &&
+        principal.subjectUserId === subjectUserId
+      )
+    default:
+      return false
+  }
 }
 
 /**
  * Whether a run's gate subject's access grants count: only when the subject is the person acting,
- * because a trigger declared its acting person or the run's principal is that person. Any other
+ * because the trigger that declared its subject recorded it as that person's own request
+ * (`capabilityGovernedHoldsGrants`), or the run's principal is that person. Any other
  * run's subject stands in for nobody's choice: preprocessing falls back to the workspace's billed
  * account when a schedule, webhook or workspace API key starts a run, and a public chat runs as
  * its deployer under the chat's system principal. Those resolve the group alone, as they did
  * before grants existed, so a grant to the billed account or the deployer never reaches them.
  *
- * Without a run there is no default: the caller says whether its subject holds grants, from its
- * own principal ({@link principalHoldsGrants}), and leaving it unsaid counts none.
+ * Without a run the caller says whether its subject holds grants, from its own principal
+ * ({@link principalHoldsGrants}).
  *
  * Grants are read when a run first resolves its config and kept for the run, so a grant that ends
  * mid-run keeps applying until the run ends, as a group change does.
@@ -53,9 +80,10 @@ export function principalHoldsGrants(
 export function governedSubjectHoldsGrants(
   subjectUserId: string,
   ctx: ExecutionContext | undefined,
-  grantsWithoutRun = false
+  grantsWithoutRun: boolean
 ): boolean {
   if (!ctx) return grantsWithoutRun
-  if (typeof ctx.metadata?.capabilityGovernedUserId === 'string') return true
+  if (typeof ctx.metadata?.capabilityGovernedUserId === 'string')
+    return ctx.metadata.capabilityGovernedHoldsGrants === true
   return principalHoldsGrants(ctx.principal, subjectUserId)
 }

@@ -10,7 +10,7 @@ import {
   updateAccessGrantContract,
 } from '@/lib/api/contracts/access-grants'
 import {
-  presentAccessGrantWithImpact,
+  presentAccessGrantDetail,
   readAccessGrantChanges,
 } from '@/lib/api/server/access-grant-presenters'
 import { defineInternalJsonRoute, internalSessionAuth } from '@/lib/api/server/routes'
@@ -28,7 +28,7 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalPermissionGroupErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id, grantId: params.grantId }),
   useCase: getAccessGrant,
-  present: presentAccessGrantWithImpact,
+  present: (grant) => ({ grant: presentAccessGrantDetail(grant) }),
 })
 
 export const PATCH = defineInternalJsonRoute({
@@ -43,7 +43,7 @@ export const PATCH = defineInternalJsonRoute({
     changes: readAccessGrantChanges(body),
   }),
   useCase: updateAccessGrant,
-  present: presentAccessGrantWithImpact,
+  present: (grant) => ({ grant: presentAccessGrantDetail(grant) }),
 })
 
 export const DELETE = defineInternalJsonRoute({

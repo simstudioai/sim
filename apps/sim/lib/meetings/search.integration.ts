@@ -88,7 +88,13 @@ async function chatPrincipal(values: Partial<typeof copilotChats.$inferInsert> =
 }
 const copilotIn = (chatId: string, userId = owner) =>
   createTrustedOrganizationCopilotPrincipal(
-    { userId, organizationId: org.organizationId, chatId, delegationId: generateId() },
+    {
+      userIsActing: true,
+      userId,
+      organizationId: org.organizationId,
+      chatId,
+      delegationId: generateId(),
+    },
     { audience: 'sim:knowledge', ttlMs: 60_000 }
   )
 
@@ -370,6 +376,7 @@ describe('who finds none at all', () => {
     issuedAt: new Date(Date.now() - 1_000),
     expiresAt: new Date(Date.now() + 60_000),
     resourceScope: { workflowId: generateId(), workspaceId: generateId() },
+    delegationContext: { kind: 'workflow_execution', workflowId: generateId() },
   })
 
   it.each<[string, () => Promise<Principal>]>([

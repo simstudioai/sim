@@ -127,7 +127,7 @@ describe('getUserPermissionConfig (org + entitlement gating)', () => {
   it('returns null when the workspace has no organization', async () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({ organizationId: null })
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config).toBeNull()
     expect(mockIsOrganizationOnEnterprisePlan).not.toHaveBeenCalled()
@@ -142,7 +142,7 @@ describe('getUserPermissionConfig (org + entitlement gating)', () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({ organizationId: null })
     mockGetAllowedIntegrationsFromEnv.mockReturnValue(['slack'])
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config?.allowedIntegrations).toEqual(['slack_v2'])
   })
@@ -151,7 +151,7 @@ describe('getUserPermissionConfig (org + entitlement gating)', () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({ organizationId: 'org-1' })
     mockIsOrganizationOnEnterprisePlan.mockResolvedValue(false)
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config).toBeNull()
   })
@@ -160,7 +160,7 @@ describe('getUserPermissionConfig (org + entitlement gating)', () => {
     setEnterpriseOrgWorkspace()
     queueGroupResolution([], [{ config: { disableSkills: true } }])
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config?.disableSkills).toBe(true)
   })
@@ -185,7 +185,7 @@ describe('access control context resolution', () => {
     ])
 
     await expect(
-      resolveVerifiedUserAccessControlContext('user-123', 'workspace-1', 'org-1')
+      resolveVerifiedUserAccessControlContext('user-123', 'workspace-1', 'org-1', { grants: true })
     ).resolves.toEqual({
       organizationId: 'org-1',
       entitled: true,
@@ -211,7 +211,7 @@ describe('getUserPermissionConfig (workspace-group precedence)', () => {
       { id: 'g', config: { disableSkills: true }, isMember: false, hasMembers: false },
     ])
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config?.disableSkills).toBe(true)
   })
@@ -222,7 +222,7 @@ describe('getUserPermissionConfig (workspace-group precedence)', () => {
       { id: 'explicit', config: { disableSkills: true }, isMember: true, hasMembers: true },
     ])
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config?.disableSkills).toBe(true)
     expect(config?.disableMcpTools).toBe(false)
@@ -234,7 +234,7 @@ describe('getUserPermissionConfig (workspace-group precedence)', () => {
       [{ config: { disableCustomTools: true } }]
     )
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config?.disableCustomTools).toBe(true)
     expect(config?.disableSkills).toBe(false)
@@ -418,7 +418,12 @@ describe('assertPermissionsAllowed (MCP tools)', () => {
     queueGroupResolution([{ config: { disableMcpTools: true } }])
 
     await expect(
-      assertPermissionsAllowed({ userId: 'user-123', workspaceId: 'workspace-1', toolKind: 'mcp' })
+      assertPermissionsAllowed({
+        grants: false,
+        userId: 'user-123',
+        workspaceId: 'workspace-1',
+        toolKind: 'mcp',
+      })
     ).rejects.toBeInstanceOf(McpToolsNotAllowedError)
   })
 })
@@ -426,6 +431,7 @@ describe('assertPermissionsAllowed (MCP tools)', () => {
 describe('assertPermissionsAllowed (model vendors)', () => {
   const callFal = () =>
     assertPermissionsAllowed({
+      grants: false,
       userId: 'user-123',
       workspaceId: 'workspace-1',
       modelVendor: 'falai',
@@ -460,14 +466,14 @@ describe('validatePublicFileSharing', () => {
   it('throws when public file sharing is fully disabled', async () => {
     queueGroupResolution([{ config: { disablePublicFileSharing: true } }])
     await expect(
-      validatePublicFileSharing('user-123', 'workspace-1', 'password')
+      validatePublicFileSharing('user-123', 'workspace-1', true, 'password')
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
   })
 
   it('throws when the auth type is not in the allow-list', async () => {
     queueGroupResolution([{ config: { allowedFileShareAuthTypes: ['password', 'sso'] } }])
     await expect(
-      validatePublicFileSharing('user-123', 'workspace-1', 'public')
+      validatePublicFileSharing('user-123', 'workspace-1', true, 'public')
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
   })
 })
@@ -482,7 +488,7 @@ describe('validateChatDeployAuth', () => {
   it('throws when the auth type is not in the allow-list', async () => {
     queueGroupResolution([{ config: { allowedChatDeployAuthTypes: ['password', 'sso'] } }])
     await expect(
-      validateChatDeployAuth('user-123', 'workspace-1', 'public')
+      validateChatDeployAuth('user-123', 'workspace-1', true, 'public')
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
   })
 })
@@ -500,6 +506,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         model: 'gpt-4',
@@ -512,6 +519,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'discord',
@@ -524,6 +532,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         toolId: 'slack_canvas',
@@ -538,6 +547,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'slack',
@@ -554,6 +564,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'slack',
@@ -567,6 +578,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         toolKind: 'custom',
@@ -584,6 +596,7 @@ describe('assertPermissionsAllowed (a tool run with no block of its own)', () =>
 
   const runTool = (toolOwnerBlockTypes: readonly string[]) =>
     assertPermissionsAllowed({
+      grants: false,
       userId: 'user-123',
       workspaceId: 'workspace-1',
       toolId: 'github_create_issue',
@@ -618,6 +631,7 @@ describe('assertPermissionsAllowed (a tool run with no block of its own)', () =>
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: undefined,
         organizationId: 'org-1',
@@ -639,10 +653,10 @@ describe('transactional invitation permission checks', () => {
   it('bypasses a cached allow decision when the transaction sees a newly restricted workspace', async () => {
     await withPermissionGroupScope(async () => {
       queueGroupResolution([], [{ config: { disableInvitations: false } }])
-      await validateInvitationsAllowed('actor', { workspaceId: 'workspace-1' })
+      await validateInvitationsAllowed('actor', true, { workspaceId: 'workspace-1' })
       queueGroupResolution([], [{ config: { disableInvitations: true } }])
       await expect(
-        validateInvitationsAllowed('actor', { workspaceId: 'workspace-1' }, db)
+        validateInvitationsAllowed('actor', true, { workspaceId: 'workspace-1' }, db)
       ).rejects.toBeInstanceOf(InvitationsNotAllowedError)
     })
     expect(mockGetWorkspaceWithOwner).toHaveBeenLastCalledWith('workspace-1', {
@@ -655,7 +669,7 @@ describe('transactional invitation permission checks', () => {
   it('resolves organization admission on the transaction executor', async () => {
     queueTableRows(permissionGroup, [{ config: { disableInvitations: true } }])
     await expect(
-      validateInvitationsAllowed('actor', { organizationId: 'org-1' }, db)
+      validateInvitationsAllowed('actor', true, { organizationId: 'org-1' }, db)
     ).rejects.toBeInstanceOf(InvitationsNotAllowedError)
     expect(mockIsOrganizationOnEnterprisePlan).toHaveBeenCalledWith('org-1', db)
   })

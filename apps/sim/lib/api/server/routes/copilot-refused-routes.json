@@ -65,6 +65,11 @@
     "operation": "access_grants.members.add"
   },
   {
+    "method": "PATCH",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]",
+    "operation": "access_grants.members.update"
+  },
+  {
     "method": "DELETE",
     "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]",
     "operation": "access_grants.members.remove"

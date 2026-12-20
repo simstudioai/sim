@@ -587,6 +587,7 @@ describe('Project archive download and Markdown snapshot export', () => {
     const principal: Principal = {
       kind: 'resource_delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: f.editorId,
       audience: 'sim:project-files',
       delegationId: generateId(),
@@ -631,6 +632,7 @@ describe('Project archive download and Markdown snapshot export', () => {
       const principal: Principal = {
         kind: 'resource_delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: f.editorId,
         audience: 'sim:project-files',
         delegationId: generateId(),

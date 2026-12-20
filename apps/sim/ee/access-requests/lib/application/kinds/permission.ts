@@ -6,8 +6,8 @@ import {
   type AccessGrantActor,
   addPersonalAccessGrantItems,
   findPersonalAccessGrant,
+  insertAccessGrantMembers,
   insertAccessGrantRecord,
-  upsertAccessGrantMembers,
 } from '@/lib/access-grants/repository'
 import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -37,12 +37,12 @@ function grantActor(actor: AccessRequestActor): AccessGrantActor {
  * - `grant` changes no group. It gives the requester the item and its prerequisites through their
  *   personal grant at the request's place (everywhere for a request made outside any workspace):
  *   one per requester, place and end date, created on their first approval there and reused after,
- *   so it names only them and never counts toward the organization's grant cap. Or it adds them to
- *   a chosen grant that already gives exactly this item there. `endsAt` ends their access.
+ *   so it names only them and never counts toward the organization's grant cap. `endsAt` ends their
+ *   access.
  */
 export const permissionKind: AccessRequestKindResolver = {
   label: 'permission',
-  applyFields: ['outcome', 'grantId', 'endsAt'],
+  applyFields: ['outcome', 'endsAt'],
   prepare: preparePolicyReview,
   lock: lockApproverAndRequester,
   async review(args) {
@@ -77,22 +77,6 @@ export const permissionKind: AccessRequestKindResolver = {
         if (preview.alreadyAvailable)
           return { decision: decisionFromPreview(preview, { grant: null }) }
         const actor = grantActor(source.actor)
-        const member = { userId: row.requesterId, endsAt }
-        if (preview.grant) {
-          await upsertAccessGrantMembers(
-            executor,
-            row.organizationId,
-            preview.grant.id,
-            actor,
-            [member],
-            now
-          )
-          return {
-            decision: decisionFromPreview(preview, {
-              grant: { ...preview.grant, change: 'member_added' },
-            }),
-          }
-        }
         if (!grantPlan)
           throw new OrchestrationError('internal', 'The grant outcome was not reviewed')
         const added = (itemKeys: readonly string[]) =>
@@ -140,7 +124,14 @@ export const permissionKind: AccessRequestKindResolver = {
           },
           now
         )
-        await upsertAccessGrantMembers(executor, row.organizationId, grantId, actor, [member], now)
+        await insertAccessGrantMembers(
+          executor,
+          row.organizationId,
+          grantId,
+          actor,
+          [{ userId: row.requesterId, endsAt }],
+          now
+        )
         return {
           decision: decisionFromPreview(preview, {
             grant: { id: grantId, name, change: 'created' },
@@ -167,17 +158,12 @@ export const permissionKind: AccessRequestKindResolver = {
         resourceName: decision.grant.name,
         metadata: { requestId: request.id, userId: request.requester.id },
       }
-      switch (decision.grant.change) {
-        case 'created':
-          return [
+      return decision.grant.change === 'created'
+        ? [
             { ...entry, action: AuditAction.ACCESS_GRANT_CREATED },
             { ...entry, action: AuditAction.ACCESS_GRANT_MEMBER_ADDED },
           ]
-        case 'items_added':
-          return [{ ...entry, action: AuditAction.ACCESS_GRANT_UPDATED }]
-        default:
-          return [{ ...entry, action: AuditAction.ACCESS_GRANT_MEMBER_ADDED }]
-      }
+        : [{ ...entry, action: AuditAction.ACCESS_GRANT_UPDATED }]
     }
     return decision.group && decision.changes.length
       ? [

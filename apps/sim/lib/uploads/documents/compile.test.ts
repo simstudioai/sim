@@ -377,6 +377,7 @@ describe('isolated-VM compile for Chat', () => {
 
   it('rebuilds a cached build that read an older version of a file it names', async () => {
     const chat = createCopilotChatFilePrincipal({
+      userIsActing: true,
       userId: 'user-1',
       workspaceId: 'workspace-1',
       chatId: 'chat-1',

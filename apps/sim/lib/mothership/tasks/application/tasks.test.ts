@@ -74,7 +74,7 @@ const mocks = {
 }
 
 const principal = createTrustedCopilotPrincipal(
-  { userId: 'u', workspaceId: 'w', delegationId: 'test' },
+  { userIsActing: true, userId: 'u', workspaceId: 'w', delegationId: 'test' },
   { audience: TASK_DELEGATION_AUDIENCE, ttlMs: 60_000 }
 )
 const input = {
@@ -160,7 +160,7 @@ describe('durable workflow watches', () => {
   })
   it('conceals a different chat owner', async () => {
     const other = createTrustedCopilotPrincipal(
-      { userId: 'other', workspaceId: 'w', delegationId: 'test' },
+      { userIsActing: true, userId: 'other', workspaceId: 'w', delegationId: 'test' },
       { audience: TASK_DELEGATION_AUDIENCE, ttlMs: 60_000 }
     )
     await expect(

@@ -245,6 +245,7 @@ export function buildTableUsageLimitClear(args: {
     executionsPatch: { [groupId]: null },
     /** Clearing a pre-stamp writes no cell values and fires no enrichment. */
     capabilityGovernedUserId: null,
+    capabilityGovernedHoldsGrants: false,
     cancellationGuard: { groupId, executionId },
   }
 }
@@ -365,7 +366,7 @@ export async function executeWorkflowGroupCellJob(
          * belongs to the person who asked for it, so take the subject off the
          * stamp rather than carrying our own into someone else's request.
          */
-        capabilityGovernedUserId: await readStampedCapabilitySubject(rowId, next.id),
+        ...(await readStampedCapabilitySubject(rowId, next.id)),
       }
     }
   } finally {
@@ -391,7 +392,10 @@ export async function runRowCascadeLoop(
   // Fresh executionId per iteration: SQL guard rejects writes whose id ≠
   // row.executions[gid].executionId, so we need a new claim per group.
   let currentExecutionId = payload.executionId
-  let currentCapabilityGovernedUserId = payload.capabilityGovernedUserId
+  let currentSubject = {
+    capabilityGovernedUserId: payload.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
+  }
 
   while (true) {
     if (signal?.aborted) {
@@ -401,7 +405,7 @@ export async function runRowCascadeLoop(
           groupId: currentGroupId,
           workflowId: currentWorkflowId,
           executionId: currentExecutionId,
-          capabilityGovernedUserId: currentCapabilityGovernedUserId,
+          ...currentSubject,
         },
         signal
       )
@@ -430,7 +434,7 @@ export async function runRowCascadeLoop(
         groupId: currentGroupId,
         workflowId: currentWorkflowId,
         executionId: currentExecutionId,
-        capabilityGovernedUserId: currentCapabilityGovernedUserId,
+        ...currentSubject,
       },
       signal,
       freshTable,
@@ -454,10 +458,10 @@ export async function runRowCascadeLoop(
      * request from another dispatch that this cascade is draining — so it runs
      * under the subject stamped with that request.
      */
-    currentCapabilityGovernedUserId =
+    currentSubject =
       nextExec?.status === 'pending' && nextExec.executionId == null
         ? await readStampedCapabilitySubject(rowId, next.id)
-        : currentCapabilityGovernedUserId
+        : currentSubject
     currentGroupId = next.id
     currentWorkflowId = next.workflowId
     currentExecutionId = generateId()
@@ -1162,6 +1166,7 @@ async function runWorkflowAndWriteTerminal(
              * this worker already does.
              */
             capabilityGovernedUserId: payload.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
             principal: {
               kind: 'system',
               serviceId: 'table',
@@ -1217,6 +1222,7 @@ async function runWorkflowAndWriteTerminal(
              * claimed, and the resume worker's own payload has no dispatch.
              */
             capabilityGovernedUserId: payload.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
           })
           return 'paused'
         }

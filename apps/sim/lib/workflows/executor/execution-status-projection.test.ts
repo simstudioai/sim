@@ -80,7 +80,7 @@ function readRun(viewerUserId: string | null | undefined) {
     selectedOutputs: [BLOCK_ID],
     workspaceId: 'workspace-1',
     workspaceOrganizationId: 'organization-1',
-    viewerUserId,
+    viewer: viewerUserId == null ? viewerUserId : { userId: viewerUserId, grants: true },
   })
 }
 
@@ -137,7 +137,7 @@ function readProjectedRun(viewerUserId: string | null | undefined, selectedOutpu
     selectedOutputs,
     workspaceId: 'workspace-1',
     workspaceOrganizationId: 'organization-1',
-    viewerUserId,
+    viewer: viewerUserId == null ? viewerUserId : { userId: viewerUserId, grants: true },
   })
 }
 

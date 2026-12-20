@@ -787,6 +787,7 @@ export async function copyWorkflowStateIntoTarget(
        */
       workspaceId: null,
       subjectUserId: null,
+      subjectHoldsGrants: false,
     },
     tx
   )

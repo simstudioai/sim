@@ -11,6 +11,7 @@ import { requireAdmittedContent } from '@/lib/core/application/content-delivery'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   buildWorkspaceFileFolderPathMap,
   listWorkspaceFileFolders,
@@ -101,12 +102,10 @@ async function requireDownloadCapability({
   if (context.fileId === undefined) {
     const actingUserId = capabilityGovernedPrincipalUserId(principal)
     if (actingUserId) {
-      await assertWorkspaceCapability(
-        actingUserId,
-        context.workspaceId,
-        'files.bulk_download',
-        context.workspaceOrganizationId
-      )
+      await assertWorkspaceCapability(actingUserId, context.workspaceId, 'files.bulk_download', {
+        grants: principalHoldsGrants(principal, actingUserId),
+        organizationId: context.workspaceOrganizationId,
+      })
     }
   }
 }
@@ -208,12 +207,10 @@ async function executeDownloadWorkspaceFileItems({
     const actingUserId = capabilityGovernedPrincipalUserId(principal)
     if (actingUserId) {
       // permission-group-enforced: files.bulk_download — publication must use the current archive capability.
-      await assertWorkspaceCapability(
-        actingUserId,
-        context.workspaceId,
-        'files.bulk_download',
-        context.workspaceOrganizationId
-      )
+      await assertWorkspaceCapability(actingUserId, context.workspaceId, 'files.bulk_download', {
+        grants: principalHoldsGrants(principal, actingUserId),
+        organizationId: context.workspaceOrganizationId,
+      })
     }
   }
   const [currentFiles, currentFolders] = await Promise.all([

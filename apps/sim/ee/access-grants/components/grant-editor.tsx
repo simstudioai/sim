@@ -66,9 +66,9 @@ import {
   useAddAccessGrantMembers,
   useCreateAccessGrant,
   useDeleteAccessGrant,
-  useFindAccessGrantMembers,
   useRemoveAccessGrantMember,
   useUpdateAccessGrant,
+  useUpdateAccessGrantMember,
 } from '@/hooks/queries/access-grants'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
@@ -200,11 +200,11 @@ function GrantForm({
   const updateGrant = useUpdateAccessGrant()
   const deleteGrant = useDeleteAccessGrant()
   const addMembers = useAddAccessGrantMembers()
+  const updateMember = useUpdateAccessGrantMember()
   const removeMember = useRemoveAccessGrantMember()
   const [peopleSearch, setPeopleSearch] = useSettingsSearch()
   const peopleTerm = useSearchFilterValue(peopleSearch, SEARCH_DEBOUNCE_MS).trim()
   const grantMembers = useAccessGrantMembers(organizationId, grant?.id ?? '', peopleTerm)
-  const findMembers = useFindAccessGrantMembers(organizationId, grant?.id ?? '')
 
   const [baseline, setBaseline] = useState<GrantDraft>(() =>
     grant ? draftOf(grant, initialWorkspaces) : NEW_GRANT_DRAFT
@@ -215,7 +215,6 @@ function GrantForm({
   const [addingPeople, setAddingPeople] = useState(false)
   const [addPeopleEndsAt, setAddPeopleEndsAt] = useState<string | null>(null)
   const [addPeopleError, setAddPeopleError] = useState<string | null>(null)
-  const [checkingPeople, setCheckingPeople] = useState(false)
   const [endDateFor, setEndDateFor] = useState<{ userId: string; endsAt: string | null } | null>(
     null
   )
@@ -316,7 +315,7 @@ function GrantForm({
             name,
             reason,
             items: draft.items,
-            ...(draft.everywhere ? {} : { workspaceIds }),
+            ...(draft.everywhere ? { appliesEverywhere: true } : { workspaceIds }),
             ...(draft.endsAt ? { endsAt: draft.endsAt } : {}),
             ...(staged.length
               ? { members: staged.map(({ userId, endsAt }) => ({ userId, endsAt })) }
@@ -337,7 +336,7 @@ function GrantForm({
           ...(changed.items ? { items: draft.items } : {}),
           ...(changed.where
             ? draft.everywhere
-              ? { appliesEverywhere: true as const }
+              ? { appliesEverywhere: true }
               : { workspaceIds }
             : {}),
           ...(changed.directoryGroupId ? { directoryGroupId: draft.directoryGroupId } : {}),
@@ -380,32 +379,23 @@ function GrantForm({
       setAddingPeople(false)
       return
     }
-    setCheckingPeople(true)
     try {
-      /** Adding someone already on the grant would replace their end date, so they are left out. */
-      const existing = await findMembers(members.map((member) => member.userId))
-      const added = members.filter((member) => !existing.has(member.userId))
-      if (added.length === 0) {
-        setAddPeopleError('Everyone you chose is already on this grant.')
-        return
-      }
-      await addMembers.mutateAsync({
+      const { addedUserIds } = await addMembers.mutateAsync({
         organizationId,
         grantId: grant.id,
-        members: added.map(({ userId }) => ({ userId, endsAt: addPeopleEndsAt })),
+        members: members.map(({ userId }) => ({ userId, endsAt: addPeopleEndsAt })),
       })
       setAddingPeople(false)
-      if (existing.size > 0)
-        toast.success(
-          existing.size === 1
-            ? '1 person already on this grant kept their end date.'
-            : `${existing.size} people already on this grant kept their end dates.`
+      const kept = members.length - addedUserIds.length
+      if (kept > 0)
+        toast.info(
+          kept === 1
+            ? '1 person was already on this grant and kept their end date.'
+            : `${kept} people were already on this grant and kept their end dates.`
         )
     } catch (error) {
       logger.error('Failed to add people to access grant', error)
       setAddPeopleError(getErrorMessage(error, 'Failed to add people'))
-    } finally {
-      setCheckingPeople(false)
     }
   }
 
@@ -421,7 +411,7 @@ function GrantForm({
       return
     }
     try {
-      await addMembers.mutateAsync({ organizationId, grantId: grant.id, members: [endDateFor] })
+      await updateMember.mutateAsync({ organizationId, grantId: grant.id, ...endDateFor })
       setEndDateFor(null)
     } catch (error) {
       logger.error('Failed to change access grant end date', error)
@@ -709,7 +699,7 @@ function GrantForm({
                           {
                             label: 'Change end date',
                             onSelect: () => {
-                              addMembers.reset()
+                              updateMember.reset()
                               setEndDateFor({ userId: person.userId, endsAt: person.endsAt })
                             },
                           },
@@ -751,7 +741,7 @@ function GrantForm({
         existingMemberUserIds={new Set(people.map((person) => person.userId))}
         everyoneAddedLabel='Everyone in the organization is already on this grant.'
         onAdd={(members) => void handleAddPeople(members)}
-        isAdding={checkingPeople || addMembers.isPending}
+        isAdding={addMembers.isPending}
         errorMessage={addPeopleError}
       >
         <ChipModalField type='custom' title='Access ends'>
@@ -774,15 +764,15 @@ function GrantForm({
             />
           </ChipModalField>
           <ChipModalError>
-            {endDateInvalid ? 'Pick today or a later date.' : addMembers.error?.message}
+            {endDateInvalid ? 'Pick today or a later date.' : updateMember.error?.message}
           </ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => setEndDateFor(null)}
           primaryAction={{
-            label: addMembers.isPending ? 'Saving...' : 'Save',
+            label: updateMember.isPending ? 'Saving...' : 'Save',
             onClick: () => void handleChangeEndDate(),
-            disabled: addMembers.isPending || endDateInvalid,
+            disabled: updateMember.isPending || endDateInvalid,
           }}
         />
       </ChipModal>

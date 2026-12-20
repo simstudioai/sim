@@ -67,6 +67,7 @@ interface CommitScope {
   workflowId: string
   workspaceId: string
   subjectUserId: string
+  subjectHoldsGrants: boolean
 }
 
 /**
@@ -305,7 +306,11 @@ function mergeConcurrentLayout(
 export async function commitSourceReplace(args: ExistingDraftCommit): Promise<CommittedGraph> {
   const { scope, plan } = args
   await assertNoWithheldBlockType(
-    { workspaceId: scope.workspaceId, subjectUserId: scope.subjectUserId },
+    {
+      workspaceId: scope.workspaceId,
+      subjectUserId: scope.subjectUserId,
+      subjectHoldsGrants: scope.subjectHoldsGrants,
+    },
     Object.values(plan.blocks)
   )
   return replaceWorkflowNormalizedState({
@@ -313,6 +318,7 @@ export async function commitSourceReplace(args: ExistingDraftCommit): Promise<Co
     workspaceId: scope.workspaceId,
     attributedUserId: scope.subjectUserId,
     subjectUserId: scope.subjectUserId,
+    subjectHoldsGrants: scope.subjectHoldsGrants,
     state: async (tx, raw) => {
       const current = await recheckAndWriteSourceMeta(tx, args, { layoutOnly: true, raw })
       const next = {
@@ -372,8 +378,9 @@ export async function commitSourceCreate(args: {
   withinCreate?: (tx: DbTransaction, workflowId: string) => Promise<void>
 }): Promise<CommittedGraph & { name: string }> {
   const { scope, plan } = args
-  const { workspaceId, subjectUserId } = scope
-  await assertNoWithheldBlockType({ workspaceId, subjectUserId }, Object.values(plan.blocks))
+  const { workspaceId, subjectUserId, subjectHoldsGrants } = scope
+  const governance = { workspaceId, subjectUserId, subjectHoldsGrants }
+  await assertNoWithheldBlockType(governance, Object.values(plan.blocks))
   const prepared = prepareWorkflowStateForPersistence({ blocks: plan.blocks, edges: plan.edges })
   const transition = await performCreateWorkflowTransition({
     id: scope.workflowId,
@@ -387,7 +394,7 @@ export async function commitSourceCreate(args: {
       const saved = await saveWorkflowToNormalizedTables(
         workflowId,
         { ...prepared.state, lastSaved: Date.now() } as WorkflowState,
-        { workspaceId, subjectUserId },
+        governance,
         tx
       )
       if (!saved.success) {
@@ -411,7 +418,7 @@ export async function commitSourceCreate(args: {
 
   const toolWarnings = await persistCustomToolsAfterCommit(
     prepared.state,
-    { workspaceId, subjectUserId },
+    governance,
     subjectUserId,
     { workflowId: scope.workflowId }
   )

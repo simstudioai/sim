@@ -207,6 +207,7 @@ describe('Project delivery admission', () => {
         const principal: ResourceDelegatedPrincipal = {
           kind: 'resource_delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: f.editorId,
           delegationId: generateId(),
           audience: 'sim:project-files',

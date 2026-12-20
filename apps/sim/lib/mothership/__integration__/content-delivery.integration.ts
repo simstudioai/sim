@@ -582,7 +582,7 @@ describe('content reaching Chat is admitted per item', () => {
     })
 
     it('exports private evidence only for rows delivered by the mixed Chat page', async () => {
-      const scope = { userId: fixture.ids.aliceId, workspaceId: ws() }
+      const scope = { userId: fixture.ids.aliceId, userIsActing: true, workspaceId: ws() }
       const registry = new ResolvedSecretTraceRegistry([], scope)
       const result = await observeContentDelivery(
         createRegistryContentGate({ registry, actorUserId: scope.userId, workspaceId: ws() }),
@@ -910,7 +910,7 @@ describe('content reaching Chat is admitted per item', () => {
             () =>
               getWorkspaceFileShares.execute({
                 principal: createCopilotChatPrincipal(
-                  { userId: fixture.ids.aliceId, workspaceId: ws() },
+                  { userIsActing: true, userId: fixture.ids.aliceId, workspaceId: ws() },
                   WORKSPACE_FILES_DELEGATION_AUDIENCE
                 ),
                 input: { workspaceId: ws(), fileIds: [document.id, fixture.files.clean] },
@@ -1202,7 +1202,7 @@ describe('content reaching Chat is admitted per item', () => {
         },
       })
       const principal = createCopilotChatPrincipal(
-        { userId: fixture.ids.aliceId, workspaceId: ws() },
+        { userIsActing: true, userId: fixture.ids.aliceId, workspaceId: ws() },
         WORKSPACE_FILES_DELEGATION_AUDIENCE
       )
       const registry = new ResolvedSecretTraceRegistry([], {
@@ -1542,7 +1542,7 @@ describe('content reaching Chat is admitted per item', () => {
             async () => {
               const original = await readWorkspaceFileContent.execute({
                 principal: createCopilotChatPrincipal(
-                  { userId: fixture.ids.aliceId, workspaceId: ws() },
+                  { userIsActing: true, userId: fixture.ids.aliceId, workspaceId: ws() },
                   WORKSPACE_FILES_DELEGATION_AUDIENCE
                 ),
                 input: { fileId: file.id },

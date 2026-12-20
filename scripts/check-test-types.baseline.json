@@ -636,9 +636,6 @@
   "apps/sim/ee/access-control/hooks/permission-groups.test.tsx": {
     "TS2741": 3
   },
-  "apps/sim/ee/access-requests/lib/application/authorization.test.ts": {
-    "TS2345": 1
-  },
   "apps/sim/ee/access-requests/lib/catalog.test.ts": {
     "TS2345": 1,
     "TS2740": 17
@@ -1689,7 +1686,7 @@
     "TS2345": 1
   },
   "apps/sim/lib/mothership/agent-cli/saved-run-read.live.test.ts": {
-    "TS2741": 7,
+    "TS2741": 1,
     "TS2769": 1
   },
   "apps/sim/lib/mothership/agent-cli/services.test.ts": {
@@ -1957,14 +1954,13 @@
   "apps/sim/lib/table/update-row.test.ts": {
     "TS18047": 2,
     "TS2493": 1,
-    "TS2739": 7,
-    "TS2741": 2
+    "TS2741": 1
   },
   "apps/sim/lib/table/views/service.test.ts": {
     "TS2322": 5
   },
   "apps/sim/lib/table/workflow-columns.test.ts": {
-    "TS2741": 4
+    "TS2741": 1
   },
   "apps/sim/lib/table/workflow-groups/service.test.ts": {
     "TS2352": 2,

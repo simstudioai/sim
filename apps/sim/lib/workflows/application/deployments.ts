@@ -237,15 +237,20 @@ async function webhookTriggerGate(
  */
 export function webhookTriggerAdmissionForUser(
   userId: string,
-  workspaceId: string
+  workspaceId: string,
+  grants: boolean
 ): (workflowId: string) => GraphAdmission {
   let withheld: Promise<boolean> | undefined
   return (workflowId) => async (graph, executor) => {
     const triggers = genericWebhookTriggerBlocks(graph.blocks)
     if (triggers.length === 0) return null
-    withheld ??= resolvePermissionGroupConfig(userId, workspaceId, undefined, executor).then(
-      (config) => capabilityDeniedBy('triggers.webhook', config)
-    )
+    withheld ??= resolvePermissionGroupConfig(
+      userId,
+      workspaceId,
+      undefined,
+      { grants },
+      executor
+    ).then((config) => capabilityDeniedBy('triggers.webhook', config))
     if (!(await withheld)) return null
     const refuse = refuseNewWebhookTriggers(workflowId, triggers)
     return async (tx) => {

@@ -177,7 +177,9 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
       state.userId,
       state.organizationId,
       'admin',
-      'knowledge.use'
+      'knowledge.use',
+      /** The admin who started discovery, continuing their own request. */
+      true
     )
     await requireOrganizationSearchApproval(organizationId, 'gitlab')
     const token = await resolveToken(request, state)

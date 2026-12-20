@@ -31,6 +31,7 @@ import {
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
 import { resolveCopilotFilePrincipal } from '@/lib/mothership/auth/file-delegation'
+import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { messageForCopilotTableError } from '@/lib/mothership/auth/table-delegation'
 import { recordServiceCost } from '@/lib/mothership/billing/service-observer'
 import { readChatAttachment } from '@/lib/mothership/chat/application/read-attachment'
@@ -271,6 +272,7 @@ export async function resolveInputFiles(
     const principal = createTrustedOrganizationCopilotPrincipal(
       {
         userId: context.userId,
+        userIsActing: runHoldsGrants(context),
         organizationId,
         chatId: context.chatId,
         delegationId: context.toolCallId ?? `mount:${context.chatId}`,
@@ -743,6 +745,8 @@ export async function executeFunctionExecute(
             resolvedSecretTraceRegistry: mountedRegistry,
             operationContext: {
               userId: context.userId,
+              governedUserId: context.userId,
+              governedSubjectHoldsGrants: runHoldsGrants(context),
               workflowId: context.workflowId,
               workspaceId: context.workspaceId,
               organizationId: context.organizationId,

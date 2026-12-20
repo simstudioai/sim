@@ -125,6 +125,7 @@ import { credentialProviderMatchesService, type ServiceProviderIdentity } from '
 import { ServiceAccountTokenError } from '@/lib/oauth/credential-service'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import {
   connectorAuthModeLabel,
@@ -246,15 +247,17 @@ const CONNECTOR_ALLOWLIST_RULE = CAPABILITY_RULES['knowledge.connectors']
  * and error contract are the ones this already raised.
  */
 export async function assertConnectorTypeAllowed(
-  userId: string | undefined,
+  principal: Principal,
   scope: ResourceScope,
   connectorType: string
 ): Promise<void> {
+  const userId = resolvePrincipalSubjectUserId(principal)
   if (!userId) return
+  const grants = principalHoldsGrants(principal, userId)
   const config =
     scope.kind === 'organization'
-      ? await getUserPermissionConfigForOrganization(scope.organizationId, userId)
-      : await resolvePermissionGroupConfig(userId, scope.workspaceId, undefined)
+      ? await getUserPermissionConfigForOrganization(scope.organizationId, grants ? userId : null)
+      : await resolvePermissionGroupConfig(userId, scope.workspaceId, undefined, { grants })
   if (!config || !CONNECTOR_ALLOWLIST_RULE.deniedBy(config, connectorType)) return
 
   refuseCapability('knowledge.connectors')
@@ -756,11 +759,7 @@ async function executeCreateKnowledgeConnector({
   const workspaceId = context.workspaceId
   const actingUserId = resolveKnowledgeAttributedUserId(principal, context)
   // permission-group-enforced: knowledge.connectors — needs the request's connector id, which the funnel never sees
-  await assertConnectorTypeAllowed(
-    resolvePrincipalSubjectUserId(principal),
-    scope,
-    input.connectorType
-  )
+  await assertConnectorTypeAllowed(principal, scope, input.connectorType)
   const connectorMeta = getConnectorMeta(input.connectorType)
   if (!connectorMeta) {
     throw new OrchestrationError('validation', `Unknown connector type: ${input.connectorType}`)
@@ -1187,7 +1186,7 @@ export const restoreKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
   async execute({ principal, context }) {
     // permission-group-enforced: knowledge.connectors — needs the persisted connector type, which the funnel never sees
     await assertConnectorTypeAllowed(
-      resolvePrincipalSubjectUserId(principal),
+      principal,
       resourceScopeFromOwner(context),
       context.connector.connectorType
     )
@@ -1250,11 +1249,7 @@ export const syncKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
     const workspaceId = context.workspaceId
     const scope = resourceScopeFromOwner(context)
     // permission-group-enforced: knowledge.connectors — needs the persisted connector type, which the funnel never sees
-    await assertConnectorTypeAllowed(
-      resolvePrincipalSubjectUserId(principal),
-      scope,
-      context.connector.connectorType
-    )
+    await assertConnectorTypeAllowed(principal, scope, context.connector.connectorType)
     const outcome = await performSyncKnowledgeConnector({
       knowledgeBase: connectorTarget(context),
       connectorId: context.connectorId,

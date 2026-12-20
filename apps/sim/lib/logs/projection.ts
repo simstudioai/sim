@@ -4,6 +4,7 @@ import { withheldExecutionData, withheldSpendData } from '@/lib/logs/fetch-log-d
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 /**
  * What a viewer's permission group withholds from a log response.
@@ -42,8 +43,15 @@ const NO_LOG_FIELD_PROJECTION: LogFieldProjection = {
  * Every log surface holding a `Principal` derives its subject here, so the rule
  * is stated once rather than re-decided per projection.
  */
-export function logProjectionSubjectUserId(principal: Principal): string | null {
-  return capabilityGovernedPrincipalUserId(principal)
+export function logProjectionViewer(principal: Principal): LogProjectionViewer | null {
+  const userId = capabilityGovernedPrincipalUserId(principal)
+  return userId ? { userId, grants: principalHoldsGrants(principal, userId) } : null
+}
+
+/** The person a log projection is decided about, and whether their access grants count. */
+export interface LogProjectionViewer {
+  userId: string
+  grants: boolean
 }
 
 /**
@@ -54,8 +62,8 @@ export function logProjectionSubjectUserId(principal: Principal): string | null 
  * workspace's logs, a workspace API key, which authorizes as the workspace and
  * whose reported user id is only the key's creator, and an executor delegation,
  * which carries a role and no capabilities. All read whole. Callers holding a
- * `Principal` derive this through {@link logProjectionSubjectUserId} rather
- * than passing whichever user id is nearest.
+ * `Principal` use {@link resolvePrincipalLogFieldProjection} rather than passing
+ * whichever user id is nearest.
  *
  * The one place the two capabilities are read, so the internal/v2 detail path
  * and the v1 public API cannot drift: two copies of a redaction rule is how one
@@ -67,15 +75,32 @@ export function logProjectionSubjectUserId(principal: Principal): string | null 
 export async function resolveLogFieldProjection(
   viewerUserId: string | null | undefined,
   workspaceId: string,
-  organizationId?: string | null
+  options: { grants: boolean; organizationId?: string | null }
 ): Promise<LogFieldProjection> {
   if (!viewerUserId) return NO_LOG_FIELD_PROJECTION
 
-  const config = await resolvePermissionGroupConfig(viewerUserId, workspaceId, organizationId)
+  const config = await resolvePermissionGroupConfig(
+    viewerUserId,
+    workspaceId,
+    options.organizationId,
+    { grants: options.grants }
+  )
   return {
     hideTraceSpans: capabilityDeniedBy('logs.trace_spans', config),
     hideCostInfo: capabilityDeniedBy('logs.cost', config),
   }
+}
+
+/** {@link resolveLogFieldProjection} for the {@link logProjectionViewer} of a principal. */
+export function resolvePrincipalLogFieldProjection(
+  principal: Principal,
+  context: { workspaceId: string; workspaceOrganizationId?: string | null }
+): Promise<LogFieldProjection> {
+  const viewer = logProjectionViewer(principal)
+  return resolveLogFieldProjection(viewer?.userId, context.workspaceId, {
+    grants: viewer?.grants === true,
+    organizationId: context.workspaceOrganizationId,
+  })
 }
 
 /**

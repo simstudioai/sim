@@ -148,7 +148,6 @@ export function MemberAccess({
           organizationId={organizationId}
           selected={member ? { userId, label: member.name || member.email } : null}
           onChange={onMemberChange}
-          placeholder='Choose a member'
         />
         <PlacePicker
           organizationId={organizationId}

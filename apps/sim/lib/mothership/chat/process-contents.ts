@@ -176,6 +176,8 @@ function formatChatQuote(quote: ChatQuoteContext): string {
 export async function processContextsServer(
   contexts: ChatContext[] | undefined,
   userId: string,
+  /** The turn's `TurnSecretAuthority.userIsActing`, which every context read carries. */
+  userIsActing: boolean,
   userMessage?: string,
   currentWorkspaceId?: string,
   chatId?: string,
@@ -216,9 +218,10 @@ export async function processContextsServer(
     if (!requested) return undefined
     let target = ownerTargets.get(requested)
     if (!target) {
-      target = resolveInvocationWorkspace({ userId, organizationId, chatId }, requested).then(
-        (resolved) => resolved.workspaceId
-      )
+      target = resolveInvocationWorkspace(
+        { userId, userIsActing, organizationId, chatId },
+        requested
+      ).then((resolved) => resolved.workspaceId)
       ownerTargets.set(requested, target)
     }
     return target
@@ -227,7 +230,7 @@ export async function processContextsServer(
   const folderResolverFor = (workspaceId: string) => {
     let resolver = folderResolvers.get(workspaceId)
     if (!resolver) {
-      resolver = createChatFolderResolver(userId, workspaceId, chatId)
+      resolver = createChatFolderResolver(userId, userIsActing, workspaceId, chatId)
       folderResolvers.set(workspaceId, resolver)
     }
     return resolver
@@ -244,6 +247,7 @@ export async function processContextsServer(
         workspaceId,
         ctx.label ? `@${ctx.label}` : '@',
         userId,
+        userIsActing,
         chatId
       )
     }
@@ -267,6 +271,7 @@ export async function processContextsServer(
       return await processWorkflowFromDb(
         ctx.workflowId,
         userId,
+        userIsActing,
         ctx.label ? `@${ctx.label}` : '@',
         ctx.kind,
         workspaceId,
@@ -277,6 +282,7 @@ export async function processContextsServer(
       return await processKnowledgeFromDb(
         ctx.knowledgeId,
         userId,
+        userIsActing,
         ctx.label ? `@${ctx.label}` : '@',
         workspaceId,
         chatId
@@ -297,6 +303,7 @@ export async function processContextsServer(
       return await processExecutionLogFromDb(
         ctx.executionId,
         userId,
+        userIsActing,
         ctx.label ? `@${ctx.label}` : '@',
         workspaceId
       )
@@ -349,6 +356,7 @@ export async function processContextsServer(
       return await processWorkflowBlockFromDb(
         ctx.workflowId,
         userId,
+        userIsActing,
         ctx.blockId,
         ctx.label,
         workspaceId,
@@ -360,6 +368,7 @@ export async function processContextsServer(
         ctx.tableId,
         workspaceId,
         userId,
+        userIsActing,
         chatId,
         ctx.viewId,
         ctx.currentView
@@ -373,11 +382,23 @@ export async function processContextsServer(
       }
     }
     if (ctx.kind === 'dashboard' && ctx.dashboardId && workspaceId) {
-      const result = await resolveDashboardResource(ctx.dashboardId, workspaceId, userId, chatId)
+      const result = await resolveDashboardResource(
+        ctx.dashboardId,
+        workspaceId,
+        userId,
+        userIsActing,
+        chatId
+      )
       return { ...result, type: 'dashboard', tag: ctx.label ? `@${ctx.label}` : '@' }
     }
     if (ctx.kind === 'file' && ctx.fileId && workspaceId) {
-      const result = await resolveFileResource(ctx.fileId, workspaceId, userId, chatId)
+      const result = await resolveFileResource(
+        ctx.fileId,
+        workspaceId,
+        userId,
+        userIsActing,
+        chatId
+      )
       if (!result) return null
       return {
         type: 'file',
@@ -391,11 +412,12 @@ export async function processContextsServer(
       return await resolveFileSelectionResource(
         ctx.fileId,
         workspaceId,
+        userId,
+        userIsActing,
         ctx.text ?? '',
         ctx.label,
         ctx.startLine,
         ctx.endLine,
-        userId,
         chatId
       )
     }
@@ -413,6 +435,7 @@ export async function processContextsServer(
         ctx.columnIds,
         ctx.label,
         userId,
+        userIsActing,
         chatId,
         resolvedSecretTraceRegistry
       )
@@ -480,7 +503,7 @@ export async function processContextsServer(
           if (ctx.workspaceId) return null
           return await resolveOwnedFileContext(
             { owner: parsed.data, fileId: ctx.fileId },
-            { userId, workspaceId: currentWorkspaceId, chatId, requestMode },
+            { userId, userIsActing, workspaceId: currentWorkspaceId, chatId, requestMode },
             ctx
           )
         }
@@ -526,7 +549,14 @@ export async function processContextsServer(
       }
       if (ctx.kind === 'workspace') {
         return organizationId && chatId
-          ? await describeWorkspace(ctx.workspaceId, ctx.label, userId, organizationId, chatId)
+          ? await describeWorkspace(
+              ctx.workspaceId,
+              ctx.label,
+              userId,
+              userIsActing,
+              organizationId,
+              chatId
+            )
           : null
       }
 
@@ -567,12 +597,13 @@ async function describeWorkspace(
   workspaceId: string,
   label: string,
   userId: string,
+  userIsActing: boolean,
   organizationId: string,
   chatId: string
 ): Promise<AgentContext | null> {
   const { workspaces } = await readWorkspaceContext.execute({
     principal: createTrustedOrganizationCopilotPrincipal(
-      { userId, organizationId, chatId, delegationId: `context:${chatId}` },
+      { userId, userIsActing, organizationId, chatId, delegationId: `context:${chatId}` },
       { audience: WORKSPACE_TARGET_AUDIENCE, ttlMs: COPILOT_APPLICATION_DELEGATION_TTL_MS }
     ),
     input: { workspaceId },
@@ -636,12 +667,13 @@ async function processSkillFromDb(
   workspaceId: string,
   tag: string,
   userId: string,
+  userIsActing: boolean,
   chatId?: string
 ): Promise<AgentContext | null> {
   try {
     const { skill: s } = await getSkillUseCase.execute({
       principal: createCopilotChatPrincipal(
-        { userId, workspaceId, chatId },
+        { userId, userIsActing, workspaceId, chatId },
         skillDelegationPolicy.audience
       ),
       input: { skillId, workspaceId },
@@ -697,6 +729,7 @@ async function processPastChatFromDb(
 async function processWorkflowFromDb(
   workflowId: string,
   userId: string | undefined,
+  userIsActing: boolean,
   tag: string,
   kind: 'workflow' | 'current_workflow' = 'workflow',
   currentWorkspaceId?: string,
@@ -705,7 +738,7 @@ async function processWorkflowFromDb(
   if (!userId || !currentWorkspaceId) return null
   const { workflow } = await readWorkflowMetadata.execute({
     principal: createCopilotChatPrincipal(
-      { userId, workspaceId: currentWorkspaceId, chatId },
+      { userId, userIsActing, workspaceId: currentWorkspaceId, chatId },
       workflowDelegationPolicy.audience
     ),
     input: { workflowId, assertedWorkspaceId: currentWorkspaceId },
@@ -716,6 +749,7 @@ async function processWorkflowFromDb(
 async function processKnowledgeFromDb(
   knowledgeBaseId: string,
   userId: string | undefined,
+  userIsActing: boolean,
   tag: string,
   currentWorkspaceId?: string,
   chatId?: string
@@ -724,6 +758,7 @@ async function processKnowledgeFromDb(
     if (!userId || !currentWorkspaceId) return null
     const principal = createCopilotChatKnowledgePrincipal({
       userId,
+      userIsActing,
       workspaceId: currentWorkspaceId,
       chatId,
     })
@@ -754,7 +789,10 @@ async function processBlockMetadata(
 ): Promise<AgentContext | null> {
   try {
     const [permissionConfig, visibility] = await Promise.all([
-      userId && workspaceId ? resolvePermissionGroupConfig(userId, workspaceId, undefined) : null,
+      /** Describes what the user could hold: listing is not authorization, execution decides. */
+      userId && workspaceId
+        ? resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants: true })
+        : null,
       userId ? getBlockVisibilityForCopilot(userId, workspaceId) : null,
     ])
     const allowedIntegrations = intersectIntegrationAllowlists(
@@ -790,6 +828,7 @@ async function processBlockMetadata(
 async function processWorkflowBlockFromDb(
   workflowId: string,
   userId: string | undefined,
+  userIsActing: boolean,
   blockId: string,
   label?: string,
   currentWorkspaceId?: string,
@@ -799,6 +838,7 @@ async function processWorkflowBlockFromDb(
   const context = await processWorkflowFromDb(
     workflowId,
     userId,
+    userIsActing,
     tag,
     'current_workflow',
     currentWorkspaceId,
@@ -841,6 +881,7 @@ const MAX_LOG_SUMMARY_BYTES = 64 * 1024
 async function processExecutionLogFromDb(
   executionId: string,
   userId: string | undefined,
+  userIsActing: boolean,
   tag: string,
   currentWorkspaceId?: string
 ): Promise<AgentContext | null> {
@@ -901,7 +942,9 @@ async function processExecutionLogFromDb(
      * permission-group-enforced: logs.trace_spans
      * permission-group-enforced: logs.cost
      */
-    const projection = await resolveLogFieldProjection(userId, log.workspaceId)
+    const projection = await resolveLogFieldProjection(userId, log.workspaceId, {
+      grants: userIsActing,
+    })
 
     const { materializeExecutionData } = await import('@/lib/logs/execution/trace-store')
     const materialized = (await materializeExecutionData(
@@ -950,6 +993,7 @@ export async function resolveActiveResourceContext(
   resourceId: string,
   workspaceId: string,
   userId: string,
+  userIsActing: boolean,
   chatId?: string,
   viewId?: string,
   currentView?: MothershipTableViewContext
@@ -960,6 +1004,7 @@ export async function resolveActiveResourceContext(
         const ctx = await processWorkflowFromDb(
           resourceId,
           userId,
+          userIsActing,
           '@active_resource',
           'current_workflow',
           workspaceId,
@@ -977,6 +1022,7 @@ export async function resolveActiveResourceContext(
         const ctx = await processKnowledgeFromDb(
           resourceId,
           userId,
+          userIsActing,
           '@active_resource',
           workspaceId,
           chatId
@@ -1003,23 +1049,26 @@ export async function resolveActiveResourceContext(
           resourceId,
           workspaceId,
           userId,
+          userIsActing,
           chatId,
           viewId,
           currentView
         )
       }
       case 'dashboard': {
-        return await resolveDashboardResource(resourceId, workspaceId, userId, chatId)
+        return await resolveDashboardResource(resourceId, workspaceId, userId, userIsActing, chatId)
       }
       case 'file': {
-        return await resolveFileResource(resourceId, workspaceId, userId, chatId)
+        return await resolveFileResource(resourceId, workspaceId, userId, userIsActing, chatId)
       }
       case 'folder':
       case 'filefolder': {
-        const path = await createChatFolderResolver(userId, workspaceId, chatId).folderPointer(
-          resourceId,
-          resourceType === 'filefolder'
-        )
+        const path = await createChatFolderResolver(
+          userId,
+          userIsActing,
+          workspaceId,
+          chatId
+        ).folderPointer(resourceId, resourceType === 'filefolder')
         return path
           ? {
               type: 'active_resource',
@@ -1072,11 +1121,15 @@ async function resolveTableResource(
   tableId: string,
   workspaceId: string,
   userId: string,
+  userIsActing: boolean,
   chatId?: string,
   viewId?: string,
   currentView?: MothershipTableViewContext
 ): Promise<AgentContext | null> {
-  const principal = createCopilotChatTablePrincipal({ userId, workspaceId, chatId }, tableId)
+  const principal = createCopilotChatTablePrincipal(
+    { userId, userIsActing, workspaceId, chatId },
+    tableId
+  )
   const selectedViewId = currentView ? currentView.viewId : viewId
   const viewResult = selectedViewId
     ? await readTableViewUseCase.execute({
@@ -1119,9 +1172,13 @@ async function resolveDashboardResource(
   dashboardId: string,
   workspaceId: string,
   userId: string,
+  userIsActing: boolean,
   chatId?: string
 ): Promise<AgentContext> {
-  const principal = createCopilotChatPrincipal({ userId, workspaceId, chatId }, 'sim:workspaces')
+  const principal = createCopilotChatPrincipal(
+    { userId, userIsActing, workspaceId, chatId },
+    'sim:workspaces'
+  )
   const { dashboard } = await readWorkspaceDashboard.execute({
     principal,
     input: { workspaceId },
@@ -1139,11 +1196,12 @@ async function resolveFileResource(
   fileId: string,
   workspaceId: string,
   userId: string,
+  userIsActing: boolean,
   chatId?: string
 ): Promise<AgentContext | null> {
   return resolveOwnedFileContext(
     { owner: { entityType: 'workspace', entityId: workspaceId }, fileId },
-    { userId, workspaceId, chatId }
+    { userId, userIsActing, workspaceId, chatId }
   )
 }
 
@@ -1171,17 +1229,17 @@ function codeFenceFor(content: string): string {
 async function resolveFileSelectionResource(
   fileId: string,
   workspaceId: string,
+  userId: string,
+  userIsActing: boolean,
   text: string,
   label: string,
   startLine?: number,
   endLine?: number,
-  userId?: string,
   chatId?: string
 ): Promise<AgentContext | null> {
-  if (!userId) throw new Error('File selection context requires a user ID')
   return resolveOwnedFileContext(
     { owner: { entityType: 'workspace', entityId: workspaceId }, fileId },
-    { userId, workspaceId, chatId },
+    { userId, userIsActing, workspaceId, chatId },
     { kind: 'file_selection', fileId, fileName: label, text, label, startLine, endLine }
   )
 }
@@ -1239,6 +1297,7 @@ async function resolveTableSelectionResource(
   columnIds: string[] | undefined,
   label: string,
   userId: string,
+  userIsActing: boolean,
   chatId?: string,
   turnRegistry?: ResolvedSecretTraceRegistry
 ): Promise<AgentContext | null> {
@@ -1248,7 +1307,10 @@ async function resolveTableSelectionResource(
   ) {
     throw new Error('Table selection exceeds the row or column limit')
   }
-  const principal = createCopilotChatTablePrincipal({ userId, workspaceId, chatId }, tableId)
+  const principal = createCopilotChatTablePrincipal(
+    { userId, userIsActing, workspaceId, chatId },
+    tableId
+  )
   const { table } = await readTableUseCase.execute({
     principal,
     input: { tableId, workspaceId },

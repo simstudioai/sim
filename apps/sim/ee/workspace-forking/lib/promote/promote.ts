@@ -145,6 +145,8 @@ export interface PromoteForkParams {
   targetWorkspaceId: string
   direction: 'push' | 'pull'
   userId: string
+  /** Whether the initiator is the person acting, so their access grants count. */
+  userHoldsGrants: boolean
   /** Initiator's display name, stamped on the sync's Activity row. */
   actorName?: string
   /** Display name of the edge's other side, for the sync's Activity row title. */
@@ -1300,6 +1302,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           targetWorkspaceId,
           direction,
           userId,
+          userHoldsGrants: params.userHoldsGrants,
           result,
           targetIds: applied.deployTargetIds,
           undeployEventIds,
@@ -1331,6 +1334,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           sourceVersions: sourceVersionIds,
           needsConfigurationIds: needsConfigurationTargetIds,
           userId,
+          userHoldsGrants: params.userHoldsGrants,
           requestId,
         })
       }

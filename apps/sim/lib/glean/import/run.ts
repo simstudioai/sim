@@ -293,12 +293,10 @@ class Slice {
     }
     const isWithoutFiles = async () =>
       workspaceId !== null &&
-      (await isWorkspaceCapabilityWithheld(
-        this.held.person.userId,
-        workspaceId,
-        'files.use',
-        organizationId
-      ))
+      (await isWorkspaceCapabilityWithheld(this.held.person.userId, workspaceId, 'files.use', {
+        grants: true,
+        organizationId,
+      }))
     let waitsInARow = 0
     for (let afterId = '', unfinished = 0; ;) {
       this.checkTime()

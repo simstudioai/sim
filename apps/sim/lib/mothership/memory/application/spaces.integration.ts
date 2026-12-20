@@ -78,11 +78,11 @@ async function scope(chatId: string, workspaceId?: string, userId = ids.owner) {
   const options = { audience: MEMORY_SCOPE_AUDIENCE, ttlMs: 60_000 }
   const caller = workspaceId
     ? createTrustedCopilotPrincipal(
-        { userId, workspaceId, chatId, delegationId: generateId() },
+        { userIsActing: true, userId, workspaceId, chatId, delegationId: generateId() },
         options
       )
     : createTrustedOrganizationCopilotPrincipal(
-        { userId, organizationId: ids.org, chatId, delegationId: generateId() },
+        { userIsActing: true, userId, organizationId: ids.org, chatId, delegationId: generateId() },
         options
       )
   return readMemoryScope.execute({
@@ -203,7 +203,13 @@ describe('private KG selection through authorized application boundaries', () =>
       'plan'
     )
     const caller = createTrustedOrganizationCopilotPrincipal(
-      { userId: ids.regular, organizationId: ids.org, chatId: chat.id, delegationId: generateId() },
+      {
+        userIsActing: true,
+        userId: ids.regular,
+        organizationId: ids.org,
+        chatId: chat.id,
+        delegationId: generateId(),
+      },
       { audience: 'sim:knowledge', ttlMs: 60_000 }
     )
     await expect(

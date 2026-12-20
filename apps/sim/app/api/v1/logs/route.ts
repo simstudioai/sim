@@ -61,7 +61,10 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     /** `logs.trace_spans` and `logs.cost` are projections, not gates — see {@link resolveLogFieldProjection}. */
     const projection = await resolveLogFieldProjection(
       capabilityGovernedUserId(rateLimit),
-      params.workspaceId
+      params.workspaceId,
+      {
+        grants: true,
+      }
     )
 
     /**

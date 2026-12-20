@@ -223,6 +223,7 @@ function promoteParams() {
     targetWorkspaceId: 'tgt-ws',
     direction: 'push' as const,
     userId: 'user-1',
+    userHoldsGrants: true,
     otherWorkspaceName: 'Parent',
   }
 }

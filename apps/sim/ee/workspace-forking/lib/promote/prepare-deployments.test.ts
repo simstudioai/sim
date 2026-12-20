@@ -51,6 +51,7 @@ const hook = {
 
 function sync() {
   return prepareForkSyncDeployments(db, {
+    userHoldsGrants: true,
     childWorkspaceId: 'child-ws',
     targetWorkspaceId: 'target-ws',
     promoteRunId: 'run-1',
@@ -119,6 +120,7 @@ describe('prepareForkSyncDeployments webhook-trigger gate', () => {
       'promoter-1',
       'target-ws',
       undefined,
+      { grants: true },
       db
     )
   })

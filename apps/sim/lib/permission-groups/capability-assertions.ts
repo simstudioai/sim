@@ -8,6 +8,7 @@ import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-sco
 import {
   getEntitledOrganizationPermissionConfig,
   getUserPermissionConfigForOrganization,
+  type PermissionResolutionOptions,
 } from '@/lib/permission-groups/resolve.server'
 
 /**
@@ -16,24 +17,33 @@ import {
  */
 export { capabilityDeniedBy, capabilityRefusal } from '@/lib/permission-groups/capabilities'
 
+/** Whose grants count, and the workspace's organization when the caller already loaded it. */
+interface WorkspaceCapabilityOptions extends PermissionResolutionOptions {
+  organizationId?: string | null
+}
+
 /**
- * Throws when `userId`'s group in `workspaceId` withholds `capability`.
+ * Throws when `userId`'s group in `workspaceId` withholds `capability`, counting their grants
+ * when `grants` says they are the person acting.
  *
  * A no-op when no group governs the user, so a personal workspace or a
- * non-enterprise organization is unaffected. Pass `organizationId` when the
- * caller has already loaded the workspace. An explicit executor reads current
+ * non-enterprise organization is unaffected. An explicit executor reads current
  * policy directly; otherwise both forms share the per-request memo.
  */
 export async function assertWorkspaceCapability(
   userId: string,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  organizationId?: string | null,
+  options: WorkspaceCapabilityOptions,
   executor?: DbOrTx
 ): Promise<void> {
-  const config = executor
-    ? await resolvePermissionGroupConfig(userId, workspaceId, organizationId, executor)
-    : await resolvePermissionGroupConfig(userId, workspaceId, organizationId)
+  const config = await resolvePermissionGroupConfig(
+    userId,
+    workspaceId,
+    options.organizationId,
+    { grants: options.grants },
+    executor
+  )
   if (capabilityDeniedBy(capability, config)) refuseCapability(capability)
 }
 
@@ -47,11 +57,13 @@ export async function isWorkspaceCapabilityWithheld(
   userId: string,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  organizationId?: string | null
+  options: WorkspaceCapabilityOptions
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await resolvePermissionGroupConfig(userId, workspaceId, organizationId)
+    await resolvePermissionGroupConfig(userId, workspaceId, options.organizationId, {
+      grants: options.grants,
+    })
   )
 }
 

@@ -9,6 +9,7 @@ import { isNonIntegrationTool } from '@/lib/integrations/tool-catalog'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASSISTANT_TOOLS, isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
+import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
@@ -121,7 +122,10 @@ export async function executeTool(
   }
   if (context.organizationId || context.targetWorkspaceId) {
     try {
-      const target = await resolveInvocationWorkspace(context, context.targetWorkspaceId)
+      const target = await resolveInvocationWorkspace(
+        { ...context, userIsActing: runHoldsGrants(context) },
+        context.targetWorkspaceId
+      )
       const chatOrganizationId = context.organizationId
       const environment = await prepareCopilotEnvironmentContext(
         context.userId,
@@ -266,6 +270,8 @@ async function executeGatedTool(
         ...(context.abortSignal ? { signal: context.abortSignal } : {}),
         operationContext: {
           userId: context.userId,
+          governedUserId: context.userId,
+          governedSubjectHoldsGrants: runHoldsGrants(context),
           workflowId: context.workflowId,
           workspaceId: context.workspaceId,
           organizationId: context.organizationId,

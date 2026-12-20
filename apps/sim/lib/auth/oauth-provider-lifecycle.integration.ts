@@ -258,14 +258,18 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
           .set({ skipConsent: true })
           .where(eq(schema.oauthClient.clientId, clientId))
       else await grantConsent()
-      expect(await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(false)
+      expect(
+        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+      ).toBe(false)
       const family = await issueFamily()
 
       await db
         .update(schema.permissionGroup)
         .set({ config: { disableOAuthAppAccess: true } })
         .where(eq(schema.permissionGroup.id, groupId))
-      expect(await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(true)
+      expect(
+        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+      ).toBe(true)
       await expect(issueFamily()).rejects.toMatchObject({ body: { error: 'invalid_grant' } })
       await expect(
         runtime.rotateOAuthRefreshToken({
@@ -318,7 +322,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       }
     )
     const request = await runtime
-      .requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', {
+      .requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', true, {
         kind: 'oauth_access_token',
         userId,
         clientId,
@@ -568,7 +572,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     expect(await attemptAsClient()).toEqual({ authorize: true, issue: true, request: true })
     if (!organizationId) throw new Error('The organization fixture was not created')
     await expect(
-      runtime.requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', {
+      runtime.requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', true, {
         kind: 'personal_api_key',
         userId,
         keyId: generateId(),
@@ -672,7 +676,9 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
           .set({ config: { disableOAuthAppAccess: true } })
           .where(eq(schema.permissionGroup.id, groupId))
       }
-      expect(await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(false)
+      expect(
+        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+      ).toBe(false)
       const credentials = { clientId, method: 'none' as const }
       const writerReady = createDeferred<number>()
       const releaseWriter = createDeferred<void>()
@@ -748,7 +754,9 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
         expect(refreshSettled).toBe(false)
         releaseWriter.resolve()
         await writer
-        expect(await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(true)
+        expect(
+          await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+        ).toBe(true)
         await expect(refresh).resolves.toMatchObject({ success: false, error: 'invalid_grant' })
         expect(
           await db

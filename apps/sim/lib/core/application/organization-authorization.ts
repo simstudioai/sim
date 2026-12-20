@@ -29,6 +29,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
   getUserPermissionConfigForOrganization,
@@ -107,17 +108,22 @@ export async function requireOrganizationMembership(
     organizationId,
     minimumRole,
     capability,
+    true,
     isUserCredentialPrincipal(principal) ? principal : undefined,
     options
   )
 }
 
-/** Rechecks membership for a subject whose principal and delegation were already validated. */
+/**
+ * Rechecks membership for a subject whose principal and delegation were already validated.
+ * `grants` says whether the subject is the person acting, so their access grants count.
+ */
 export async function requireOrganizationSubjectMembership(
   userId: string,
   organizationId: string,
   minimumRole: 'member' | 'admin',
   capability: OperationDeclarableCapability | 'none',
+  grants: boolean,
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
@@ -135,9 +141,11 @@ export async function requireOrganizationSubjectMembership(
     ? searchApi.config
     : capability === 'none' && !userCredential
       ? null
-      : options.executor
-        ? await getUserPermissionConfigForOrganization(organizationId, userId, options.executor)
-        : await getUserPermissionConfigForOrganization(organizationId, userId)
+      : await getUserPermissionConfigForOrganization(
+          organizationId,
+          grants ? userId : null,
+          options.executor
+        )
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
       if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
@@ -260,6 +268,7 @@ async function authorizeOrganizationMember(
       context.organizationId,
       operation.minimumRole,
       operation.capability,
+      principalHoldsGrants(principal, principal.subjectUserId),
       undefined,
       options
     )

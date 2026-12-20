@@ -41,6 +41,7 @@ searchAvailable.mockResolvedValue(false)
 const principal: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   organizationId: 'org',
   subjectUserId: 'actor',
   delegationId: 'call',

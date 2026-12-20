@@ -11,9 +11,8 @@ import { resolveLogFolderScope } from '@/lib/logs/folder-scope'
 import {
   assertLogCostQueryAllowed,
   type LogFieldProjection,
-  logProjectionSubjectUserId,
   projectExecutionData,
-  resolveLogFieldProjection,
+  resolvePrincipalLogFieldProjection,
 } from '@/lib/logs/projection'
 import type { LogFilters } from '@/lib/logs/public-filters'
 import {
@@ -90,11 +89,7 @@ export const listPublicLogs = defineAuthorizedWorkspaceUseCase({
      * case, rather than in the v2 presenter, so the withholding cannot be lost
      * by a second surface reading the same list.
      */
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
 
     /**
      * Refused after the workspace role check above and before the read below:

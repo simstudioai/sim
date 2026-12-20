@@ -93,9 +93,10 @@ import {
 } from '@/lib/internal/tool-operations/file-result.server'
 import { getInternalToolOperationHandler } from '@/lib/internal/tool-operations/registry.server'
 import { MAX_TOOL_RESPONSE_BODY_BYTES } from '@/lib/internal/tool-operations/response-limits'
-import type {
-  AuthorizedServiceAccountCredential,
-  InternalToolOperationContext,
+import {
+  type AuthorizedServiceAccountCredential,
+  internalToolHoldsGrants,
+  type InternalToolOperationContext,
 } from '@/lib/internal/tool-operations/types'
 import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
@@ -263,7 +264,9 @@ function createInternalToolOperationContext(
     executionId: context.executionId,
     userId: context.userId,
     governedUserId: governed ?? null,
-    governedSubjectHoldsGrants: governed ? governedSubjectHoldsGrants(governed, context) : false,
+    governedSubjectHoldsGrants: governed
+      ? governedSubjectHoldsGrants(governed, context, false)
+      : false,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,
@@ -1965,6 +1968,16 @@ async function executeToolImplementation(
       callerWithoutBlock && !scope.workspaceId ? operationContext?.organizationId : undefined
     const toolOwnerBlockTypes =
       callerWithoutBlock && !toolKind ? getBlockTypesByToolName(normalizedToolId) : undefined
+    /** A run decides whose grants count; a call outside one counts its acting person's own. */
+    const grantAuthority = executionContext
+      ? { ctx: executionContext }
+      : {
+          grants: Boolean(
+            operationContext &&
+            scope.userId &&
+            internalToolHoldsGrants(operationContext, scope.userId)
+          ),
+        }
 
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
     // denylist is enforced alongside the existing mcp/custom/skill gates.
@@ -1978,7 +1991,7 @@ async function executeToolImplementation(
           toolId: normalizedToolId,
           toolKind,
           toolOwnerBlockTypes,
-          ctx: executionContext,
+          ...grantAuthority,
           signal: effectiveSignal,
         })
       } catch (error) {
@@ -2087,7 +2100,7 @@ async function executeToolImplementation(
         workspaceId: scope.workspaceId,
         model: directModel,
         modelVendor,
-        ctx: executionContext,
+        ...grantAuthority,
         signal: effectiveSignal,
       })
     }

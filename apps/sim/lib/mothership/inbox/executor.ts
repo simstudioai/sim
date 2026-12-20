@@ -13,6 +13,7 @@ import {
   buildPersistedUserMessage,
   type PersistedFileAttachment,
 } from '@/lib/mothership/chat/persisted-message'
+import { markStandInChat } from '@/lib/mothership/chat/stand-in'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import * as agentmail from '@/lib/mothership/inbox/agentmail-client'
@@ -168,6 +169,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
         message: titleInput,
         model: 'claude-opus-4-8',
         userId,
+        userIsActing: actor.secretActorUserId !== null,
         workspaceId: ws.id,
       })
         .then(async (title) => {
@@ -270,6 +272,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       ...(context.length > 0 ? { context } : {}),
     }
 
+    if (chatId && actor.secretActorUserId === null) await markStandInChat(chatId)
     const result = await runHeadlessCopilotLifecycle(requestPayload, {
       userId,
       workspaceId: ws.id,
@@ -280,6 +283,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       billingAttribution,
       ...(userPermission ? { userPermission } : {}),
       secretActorUserId: actor.secretActorUserId,
+      userIsActing: actor.secretActorUserId !== null,
       secretMountPolicy,
     })
 

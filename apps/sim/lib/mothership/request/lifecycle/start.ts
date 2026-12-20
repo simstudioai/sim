@@ -411,6 +411,7 @@ export function createSSEStream(params: StreamingOrchestrationParams): ReadableS
               workspaceId,
               organizationId,
               billingAttribution: orchestrateOptions.billingAttribution,
+              userIsActing: orchestrateOptions.userIsActing === true,
               requestId,
               publisher,
               otelContext,
@@ -655,6 +656,7 @@ function fireTitleGeneration(params: {
   workspaceId?: string
   organizationId?: string
   billingAttribution?: BillingAttributionSnapshot
+  userIsActing: boolean
   requestId: string
   publisher: StreamWriter
   otelContext?: Context
@@ -686,6 +688,7 @@ function fireTitleGeneration(params: {
     workspaceId,
     organizationId,
     billingAttribution,
+    userIsActing: params.userIsActing,
     otelContext,
   })
     .then(async (title) => {
@@ -723,6 +726,8 @@ export async function requestChatTitle(params: {
   workspaceId?: string
   organizationId?: string
   billingAttribution?: BillingAttributionSnapshot
+  /** The turn's `TurnSecretAuthority.userIsActing`, for reading the title's context. */
+  userIsActing: boolean
   otelContext?: Context
   signal?: AbortSignal
 }): Promise<string | null> {

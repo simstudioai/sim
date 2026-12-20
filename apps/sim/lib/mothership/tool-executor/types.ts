@@ -68,6 +68,11 @@ export interface ToolExecutionContext {
   secretMountPolicy?: SecretMountPolicy
   /** Undefined uses the execution actor; null explicitly disables raw secret mounting. */
   secretActorUserId?: string | null
+  /**
+   * See `TurnSecretAuthority.userIsActing`; the lifecycle always sets it. Read through
+   * `runHoldsGrants`, which counts no grants when it is unset.
+   */
+  userIsActing?: boolean
   resolvedSecretTraceRegistry?: ResolvedSecretTraceRegistry
 }
 

@@ -509,6 +509,7 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
       'member',
       'primary',
       'org',
+      { grants: true },
       database
     )
     expect(effective).toMatchObject({

@@ -14,6 +14,7 @@ import {
   getLiveChatDeploymentForWorkflow,
 } from '@/lib/chat-deployments/queries'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withDeployAdmission } from '@/lib/workflows/application/deployments'
 import { workflowOperations } from '@/lib/workflows/application/operations'
@@ -142,7 +143,12 @@ export const deployWorkflowChat = defineAuthorizedWorkflowUseCase({
 
     const subjectUserId = requirePrincipalSubjectUserId(principal)
     if (authType !== existingDeployment?.authType) {
-      await validateChatDeployAuth(subjectUserId, context.workspaceId, authType)
+      await validateChatDeployAuth(
+        subjectUserId,
+        context.workspaceId,
+        principalHoldsGrants(principal, subjectUserId),
+        authType
+      )
     }
 
     const attribution = resolvePrincipalAttribution(principal, {

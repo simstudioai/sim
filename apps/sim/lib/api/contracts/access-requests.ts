@@ -148,19 +148,11 @@ const accessRequestOutcomeSchema = z
   .describe(
     'For a permission request: `grant` gives only the requester the item through an access grant and changes no group; `policy` changes their governing group for everyone it governs. Defaults to `policy`.'
   )
-const accessGrantIdSchema = z
-  .string()
-  .min(1)
-  .max(128)
-  .describe(
-    'For a `grant` outcome: an existing access grant that already gives the requested item and applies where the request was made, to add the requester to. Omit to create a grant for the requester.'
-  )
 
 /** What a reviewer chooses before previewing a permission request; the fingerprint covers it. */
 export const previewAccessRequestQuerySchema = z
   .object({
     outcome: accessRequestOutcomeSchema.optional(),
-    grantId: accessGrantIdSchema.optional(),
   })
   .strict()
 
@@ -188,7 +180,6 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         .describe(
           'For a permission request: the outcome the preview was taken with. `grant` gives only the requester the item; `policy` changes their governing group. Defaults to `policy`.'
         ),
-      grantId: accessGrantIdSchema.optional(),
       endsAt: z.iso
         .datetime({ offset: true })
         .optional()
@@ -364,7 +355,7 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
     grant: storedAccessRequestDecisionSchema.shape.grant,
     grantPlaces: z
       .object({
-        everywhere: z
+        appliesEverywhere: z
           .boolean()
           .describe(
             'Whether the grant applies everywhere: in every workspace whose permission group marks the item requestable, and outside workspaces. True for a request made outside any workspace.'

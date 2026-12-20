@@ -174,5 +174,6 @@ export async function createExecutorOrganizationPrincipal({
       workspaceId: bound.workspaceId,
       ...(executionId ? { executionId } : {}),
     },
+    delegationContext: bound.delegationContext,
   }
 }

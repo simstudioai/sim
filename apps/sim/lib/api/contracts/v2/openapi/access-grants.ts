@@ -9,6 +9,7 @@ import {
   v2ListAccessItemHoldersContract,
   v2RemoveAccessGrantMemberContract,
   v2UpdateAccessGrantContract,
+  v2UpdateAccessGrantMemberContract,
 } from '@/lib/api/contracts/v2/access-grants'
 import {
   documentedSchema,
@@ -41,21 +42,18 @@ const GRANT = {
   memberCount: 1,
   directoryGroup: null,
 }
-const GRANT_WITH_IMPACT = {
-  grant: {
-    ...GRANT,
-    members: [
-      {
-        userId: 'user-123',
-        name: 'Example Member',
-        email: 'member@example.com',
-        endsAt: null,
-        addedBy: 'admin-123',
-        createdAt: TIMESTAMP,
-      },
-    ],
-  },
-  impact: { memberCount: 1, directoryMemberCount: 0, itemCount: 2, workspaceCount: 0 },
+const GRANT_DETAIL = {
+  ...GRANT,
+  members: [
+    {
+      userId: 'user-123',
+      name: 'Example Member',
+      email: 'member@example.com',
+      endsAt: null,
+      addedBy: 'admin-123',
+      createdAt: TIMESTAMP,
+    },
+  ],
 }
 const AUTHORITY = (scope: 'read' | 'write') =>
   `Requires organization Admin or owner access and active Access Control, or an organization API key with \`access-grants:${scope}\`. ${WORKSPACE_API_KEY_DENIED}`
@@ -106,10 +104,10 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.create,
       operationId: 'createAccessGrant',
       summary: 'Create access grant',
-      description: `Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Prerequisites of each item are added as items of their own. ${RULE} The response reports the grant's reach. ${AUTHORITY('write')}`,
+      description: `Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set \`appliesEverywhere\` to true, or name its \`workspaceIds\`. Prerequisites of each item are added as items of their own. ${RULE} ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_CONFLICT_ERRORS,
-      success: { description: 'The created grant and its reach.', headers: RATE_LIMIT_HEADERS },
+      success: { description: 'The created grant.', headers: RATE_LIMIT_HEADERS },
     },
     {
       params: documentedSchema(
@@ -129,6 +127,7 @@ export const accessGrantOpenApiRoutes = [
             name: 'API key creators',
             reason: 'Build integrations against the Sim API',
             items: ['feature:hideApiKeysTab', 'api:search'],
+            appliesEverywhere: true,
             members: [{ userId: 'user-123' }],
           },
         ]
@@ -137,8 +136,8 @@ export const accessGrantOpenApiRoutes = [
         v2CreateAccessGrantContract.response.schema,
         'CreateAccessGrantResponse',
         'Create access grant response',
-        'The created grant and its reach.',
-        [{ data: GRANT_WITH_IMPACT }]
+        'The created grant.',
+        [{ data: GRANT_DETAIL }]
       ),
     }
   ),
@@ -148,10 +147,10 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.read,
       operationId: 'getAccessGrant',
       summary: 'Get access grant',
-      description: `Get an access grant with the people it names and its reach. ${AUTHORITY('read')}`,
+      description: `Get an access grant with the people it names. ${AUTHORITY('read')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_ERRORS,
-      success: { description: 'The grant and its reach.', headers: RATE_LIMIT_HEADERS },
+      success: { description: 'The grant.', headers: RATE_LIMIT_HEADERS },
     },
     {
       params: documentedSchema(
@@ -165,8 +164,8 @@ export const accessGrantOpenApiRoutes = [
         v2GetAccessGrantContract.response.schema,
         'GetAccessGrantResponse',
         'Get access grant response',
-        'The grant and its reach.',
-        [{ data: GRANT_WITH_IMPACT }]
+        'The grant.',
+        [{ data: GRANT_DETAIL }]
       ),
     }
   ),
@@ -176,10 +175,10 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.update,
       operationId: 'updateAccessGrant',
       summary: 'Update access grant',
-      description: `Update an access grant. Omitted fields remain unchanged; supplied \`items\` and \`workspaceIds\` replace their lists, and changes apply at each member's next request. ${RULE} ${AUTHORITY('write')}`,
+      description: `Update an access grant. Omitted fields remain unchanged; supplied \`items\` and \`workspaceIds\` replace their lists, \`appliesEverywhere: true\` replaces the workspaces, and changes apply at each member's next request. ${RULE} ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_CONFLICT_ERRORS,
-      success: { description: 'The updated grant and its reach.', headers: RATE_LIMIT_HEADERS },
+      success: { description: 'The updated grant.', headers: RATE_LIMIT_HEADERS },
     },
     {
       params: documentedSchema(
@@ -200,8 +199,8 @@ export const accessGrantOpenApiRoutes = [
         v2UpdateAccessGrantContract.response.schema,
         'UpdateAccessGrantResponse',
         'Update access grant response',
-        'The updated grant and its reach.',
-        [{ data: GRANT_WITH_IMPACT }]
+        'The updated grant.',
+        [{ data: GRANT_DETAIL }]
       ),
     }
   ),
@@ -242,10 +241,13 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.addMembers,
       operationId: 'addAccessGrantMembers',
       summary: 'Add access grant members',
-      description: `Name organization members on an access grant, each until an optional end date. Someone already on the grant gets the new end date. ${AUTHORITY('write')}`,
+      description: `Name organization members on an access grant, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_CONFLICT_ERRORS,
-      success: { description: 'The grant and its reach.', headers: RATE_LIMIT_HEADERS },
+      success: {
+        description: 'The grant, and the people the call named.',
+        headers: RATE_LIMIT_HEADERS,
+      },
     },
     {
       params: documentedSchema(
@@ -266,8 +268,43 @@ export const accessGrantOpenApiRoutes = [
         v2AddAccessGrantMembersContract.response.schema,
         'AddAccessGrantMembersResponse',
         'Add access grant members response',
-        'The grant and its reach.',
-        [{ data: GRANT_WITH_IMPACT }]
+        'The grant, and the people the call named.',
+        [{ data: { grant: GRANT_DETAIL, addedUserIds: ['user-123'] } }]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2UpdateAccessGrantMemberContract,
+    {
+      applicationOperation: accessGrantOperations.updateMember,
+      operationId: 'updateAccessGrantMember',
+      summary: 'Update access grant member',
+      description: `Change when a person's access through an access grant ends, or remove the end with null. ${AUTHORITY('write')}`,
+      tags: ['Access Grants'],
+      errors: RESOURCE_ERRORS,
+      success: { description: 'The grant.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2UpdateAccessGrantMemberContract.params,
+        'UpdateAccessGrantMemberParams',
+        'Access grant member parameters',
+        'Organization, grant, and user identifiers.'
+      ),
+      query: v2UpdateAccessGrantMemberContract.query,
+      body: documentedSchema(
+        v2UpdateAccessGrantMemberContract.body,
+        'UpdateAccessGrantMemberRequest',
+        'Update access grant member request',
+        'The person’s new end date, or null for none.',
+        [{ endsAt: '2027-01-31T00:00:00.000Z' }]
+      ),
+      response: documentedSchema(
+        v2UpdateAccessGrantMemberContract.response.schema,
+        'UpdateAccessGrantMemberResponse',
+        'Update access grant member response',
+        'The grant.',
+        [{ data: GRANT_DETAIL }]
       ),
     }
   ),
@@ -280,7 +317,7 @@ export const accessGrantOpenApiRoutes = [
       description: `Take a person off an access grant; they lose what it gave at their next request. Directory group members are removed in the directory. ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_ERRORS,
-      success: { description: 'The grant and its reach.', headers: RATE_LIMIT_HEADERS },
+      success: { description: 'The grant.', headers: RATE_LIMIT_HEADERS },
     },
     {
       params: documentedSchema(
@@ -294,8 +331,8 @@ export const accessGrantOpenApiRoutes = [
         v2RemoveAccessGrantMemberContract.response.schema,
         'RemoveAccessGrantMemberResponse',
         'Remove access grant member response',
-        'The grant and its reach.',
-        [{ data: GRANT_WITH_IMPACT }]
+        'The grant.',
+        [{ data: GRANT_DETAIL }]
       ),
     }
   ),
@@ -339,7 +376,7 @@ export const accessGrantOpenApiRoutes = [
                 {
                   permissionGroupId: 'group-123',
                   groupName: 'Basic Access',
-                  resolution: 'default',
+                  isDefaultGroup: true,
                   state: 'requestable',
                 },
               ],
@@ -412,7 +449,7 @@ export const accessGrantOpenApiRoutes = [
               group: {
                 permissionGroupId: 'group-123',
                 groupName: 'Basic Access',
-                resolution: 'default',
+                isDefaultGroup: true,
               },
               settings: [
                 {

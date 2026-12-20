@@ -1093,6 +1093,7 @@ export async function performRevertToVersion(
            */
           workspaceId: null,
           subjectUserId: null,
+          subjectHoldsGrants: false,
         },
         tx
       )

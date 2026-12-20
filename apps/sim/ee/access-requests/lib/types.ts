@@ -113,8 +113,6 @@ export type ResolveAccessRequestDecision =
       newWorkspaceLimitCredits?: number
       /** For a permission request: give the requester a grant, or change the group. */
       outcome?: AccessRequestApplyOutcome
-      /** For a `grant` outcome: the existing grant holding the item to add the requester to. */
-      grantId?: string
       /** For a `grant` outcome: when the requester's access through the grant ends, ISO 8601. */
       endsAt?: string
     }
@@ -125,7 +123,6 @@ export type AccessRequestImpact = AccessRequestDecision['impact']
 /** What a reviewer chose for a permission request, which its preview and fingerprint reflect. */
 export interface AccessRequestOutcomeChoice {
   outcome: AccessRequestApplyOutcome
-  grantId: string | null
 }
 
 export type AccessRequestPreview = Omit<
@@ -149,7 +146,7 @@ export type AccessRequestPreview = Omit<
         outcome: AccessRequestApplyOutcome
         grant: AccessRequestDecision['grant']
         /** Where a `grant` outcome applies; null for `policy` and for a fulfilled request. */
-        grantPlaces: { everywhere: boolean; workspaceIds: string[] } | null
+        grantPlaces: { appliesEverywhere: boolean; workspaceIds: string[] } | null
         /**
          * For a `grant` outcome: the requester can already use the item and its prerequisites at the
          * request's place, so approving fulfills the request without writing a grant.

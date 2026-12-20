@@ -97,6 +97,8 @@ async function handleBatchInsert(
         workspaceId: validated.workspaceId,
         userId: actorUserId,
         capabilityGovernedUserId: governedUserId,
+        /** Only a person's own session or key names a subject, so it holds their grants. */
+        capabilityGovernedHoldsGrants: governedUserId !== null,
         secretProvenance: rows.map(createExactEmptyTableRowSecretProvenance),
       },
       table,
@@ -291,6 +293,8 @@ export const POST = withRouteHandler(
           workspaceId: validated.workspaceId,
           userId: actorUserId,
           capabilityGovernedUserId: capabilityGovernedUserId(rateLimit),
+          /** Only a person's own session or key names a subject, so it holds their grants. */
+          capabilityGovernedHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
           secretProvenance: createExactEmptyTableRowSecretProvenance(rowData),
         },
         table,
@@ -378,6 +382,8 @@ export const PUT = withRouteHandler(async (request: NextRequest, context: TableR
         limit: validated.limit,
         actorUserId,
         capabilityGovernedUserId: capabilityGovernedUserId(rateLimit),
+        /** Only a person's own session or key names a subject, so it holds their grants. */
+        capabilityGovernedHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
         secretProvenance: createExactEmptyTableRowSecretProvenance(patchData),
       },
       requestId

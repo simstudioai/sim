@@ -47,6 +47,7 @@ const principal = createSessionPrincipal({ userId: 'actor', sessionId: 'session'
 const delegated = () => ({
   kind: 'organization_delegated' as const,
   serviceId: 'copilot' as const,
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'org',
   delegationId: 'call',

@@ -465,6 +465,7 @@ describe('Project upload sessions with real leases, storage, and accounting', ()
       const principal: ResourceDelegatedPrincipal = {
         kind: 'resource_delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: f.editorId,
         delegationId: generateId(),
         audience: 'sim:project-files',

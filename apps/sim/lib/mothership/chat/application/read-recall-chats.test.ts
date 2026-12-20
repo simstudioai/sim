@@ -53,7 +53,13 @@ const expected = {
 
 function organizationPrincipal() {
   return createTrustedOrganizationCopilotPrincipal(
-    { userId: 'actor', organizationId: 'org-1', chatId: 'chat-1', delegationId: 'recall-1' },
+    {
+      userIsActing: true,
+      userId: 'actor',
+      organizationId: 'org-1',
+      chatId: 'chat-1',
+      delegationId: 'recall-1',
+    },
     { audience: RECALL_CHATS_AUDIENCE, ttlMs: 60_000 }
   )
 }
@@ -69,6 +75,7 @@ function queueOrganizationChat(mode = 'agent', membership = true) {
 function workspacePrincipal(overrides: { chatId?: string; audience?: string } = {}) {
   return createTrustedCopilotPrincipal(
     {
+      userIsActing: true,
       userId: 'actor',
       workspaceId: 'workspace',
       chatId: overrides.chatId ?? 'chat-1',

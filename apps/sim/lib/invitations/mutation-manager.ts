@@ -18,6 +18,7 @@ const logger = createLogger('InvitationMutationManager')
 export async function resendInvitationRecord(input: {
   invitation: InvitationWithGrants
   actorUserId: string
+  actorHoldsGrants: boolean
   assertedOrganizationId?: string
 }) {
   const inv = input.invitation
@@ -35,6 +36,7 @@ export async function resendInvitationRecord(input: {
     expectedOrganizationId: input.assertedOrganizationId,
     expectedUpdatedAt: inv.updatedAt,
     actorUserId: input.actorUserId,
+    actorHoldsGrants: input.actorHoldsGrants,
   })
   const delivered = await sendInvitationEmail({
     invitationId: inv.id,

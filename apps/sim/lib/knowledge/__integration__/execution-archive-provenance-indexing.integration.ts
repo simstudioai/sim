@@ -224,7 +224,7 @@ describe('execution archive durable provenance', () => {
       const readback = await observeContentDelivery(gate, () =>
         listKnowledgeChunks.execute({
           principal: createCopilotChatPrincipal(
-            { userId: ids.aliceId, workspaceId: ids.workspaceId },
+            { userIsActing: true, userId: ids.aliceId, workspaceId: ids.workspaceId },
             KNOWLEDGE_DELEGATION_AUDIENCE
           ),
           input: { knowledgeBaseId: ids.knowledgeBaseId, documentId },

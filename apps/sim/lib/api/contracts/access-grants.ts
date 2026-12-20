@@ -11,7 +11,6 @@ import {
   noInputSchema,
   nonEmptyIdSchema,
   organizationIdSchema,
-  queryListSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { PERMISSION_GROUP_FIELDS } from '@/lib/permission-groups/fields'
@@ -60,15 +59,21 @@ const accessGrantReasonSchema = z
   .min(1)
   .max(1000)
   .describe('Why these people have these items, shown wherever the grant decides a setting.')
-/** `toApplyEverywhere` names how this route applies a grant everywhere instead. */
-const accessGrantWorkspaceIdsSchema = (toApplyEverywhere: string) =>
-  z
-    .array(idSchema)
-    .min(1, `workspaceIds cannot be empty; to apply the grant everywhere, ${toApplyEverywhere}`)
-    .max(MAX_ACCESS_GRANT_WORKSPACES)
-    .describe(
-      `Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), ${toApplyEverywhere}. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere.`
-    )
+const accessGrantWorkspaceIdsSchema = z
+  .array(idSchema)
+  .min(
+    1,
+    'workspaceIds cannot be empty; to apply the grant everywhere, set appliesEverywhere to true'
+  )
+  .max(MAX_ACCESS_GRANT_WORKSPACES)
+  .describe(
+    'Workspaces the grant applies in, at least one; not allowed with `appliesEverywhere: true`.'
+  )
+const appliesEverywhereInputSchema = z
+  .boolean()
+  .describe(
+    'Whether the grant applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it. Otherwise send `workspaceIds`, which a new grant needs.'
+  )
 const accessGrantItemsSchema = z
   .array(accessGrantItemKeySchema)
   .min(1, 'items cannot be empty')
@@ -85,7 +90,8 @@ export const createAccessGrantBodySchema = z
     name: accessGrantNameSchema,
     reason: accessGrantReasonSchema,
     items: accessGrantItemsSchema,
-    workspaceIds: accessGrantWorkspaceIdsSchema('omit workspaceIds').optional(),
+    appliesEverywhere: appliesEverywhereInputSchema.optional(),
+    workspaceIds: accessGrantWorkspaceIdsSchema.optional(),
     endsAt: endsAtInputSchema
       .nullable()
       .optional()
@@ -104,11 +110,8 @@ export const updateAccessGrantBodySchema = z
     name: accessGrantNameSchema.optional(),
     reason: accessGrantReasonSchema.optional(),
     items: accessGrantItemsSchema.optional(),
-    workspaceIds: accessGrantWorkspaceIdsSchema('send appliesEverywhere: true instead').optional(),
-    appliesEverywhere: z
-      .literal(true)
-      .optional()
-      .describe('Make the grant apply everywhere, in place of its workspaces.'),
+    appliesEverywhere: appliesEverywhereInputSchema.optional(),
+    workspaceIds: accessGrantWorkspaceIdsSchema.optional(),
     endsAt: endsAtInputSchema
       .nullable()
       .optional()
@@ -122,9 +125,6 @@ export const updateAccessGrantBodySchema = z
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'At least one grant field is required',
   })
-  .refine((body) => !(body.workspaceIds && body.appliesEverywhere), {
-    message: 'Send workspaceIds or appliesEverywhere, not both',
-  })
 
 export const addAccessGrantMembersBodySchema = z
   .object({
@@ -133,8 +133,16 @@ export const addAccessGrantMembersBodySchema = z
       .min(1, 'members cannot be empty')
       .max(MAX_ACCESS_GRANT_MEMBERS_PER_CALL)
       .describe(
-        'Organization members to name; someone already on the grant gets the new end date.'
+        'Organization members to name. Someone already on the grant is left as they are; change their end date on the member instead.'
       ),
+  })
+  .strict()
+
+export const updateAccessGrantMemberBodySchema = z
+  .object({
+    endsAt: endsAtInputSchema
+      .nullable()
+      .describe('When this person’s access through the grant ends; null for no end.'),
   })
   .strict()
 
@@ -226,27 +234,6 @@ export const accessGrantDetailSchema = accessGrantSchema.extend({
     .array(accessGrantMemberSchema)
     .describe('People named by hand, by email; at most 500 are listed, `memberCount` counts all.'),
 })
-
-export const accessGrantImpactSchema = z
-  .object({
-    memberCount: z
-      .number()
-      .int()
-      .nonnegative()
-      .describe('Named people whose access has not ended.'),
-    directoryMemberCount: z
-      .number()
-      .int()
-      .nonnegative()
-      .describe('Active members of the directory group.'),
-    itemCount: z.number().int().nonnegative().describe('Items the grant gives.'),
-    workspaceCount: z
-      .number()
-      .int()
-      .nonnegative()
-      .describe('Workspaces the grant applies in; zero when it applies everywhere.'),
-  })
-  .describe('How far the grant reaches: its people, items and places multiply.')
 
 const grantSourceSchema = z.object({
   grantId: grantIdSchema,
@@ -383,10 +370,15 @@ const organizationParamsSchema = z.object({ id: organizationIdSchema })
 const grantParamsSchema = organizationParamsSchema.extend({ grantId: idSchema })
 const grantMemberParamsSchema = grantParamsSchema.extend({ userId: idSchema })
 
-const grantWithImpactResponseSchema = z.object({
+const grantResponseSchema = z.object({
   grant: accessGrantDetailSchema.describe('The grant, with the people it names by hand.'),
-  impact: accessGrantImpactSchema,
 })
+
+export const addedAccessGrantMembersSchema = z
+  .array(z.string())
+  .describe(
+    'The people this call named. Anyone else sent was already on the grant and kept their end date.'
+  )
 
 export const listAccessGrantsQuerySchema = z
   .object({
@@ -433,9 +425,6 @@ const listAccessGrantMembersQuerySchema = z
       .max(200, 'search cannot exceed 200 characters')
       .optional()
       .describe('Narrow to people whose name or email contains this.'),
-    userIds: queryListSchema(idSchema, { canonical: true, max: 100 })
-      .optional()
-      .describe('Narrow to these people, to check who is already on the grant.'),
     limit: z.coerce
       .number()
       .int()
@@ -460,7 +449,7 @@ export const createAccessGrantContract = defineRouteContract({
   path: '/api/organizations/[id]/access-grants',
   params: organizationParamsSchema,
   body: createAccessGrantBodySchema,
-  response: { mode: 'json', schema: grantWithImpactResponseSchema },
+  response: { mode: 'json', schema: grantResponseSchema },
 })
 
 export const getAccessGrantContract = defineRouteContract({
@@ -468,7 +457,7 @@ export const getAccessGrantContract = defineRouteContract({
   path: '/api/organizations/[id]/access-grants/[grantId]',
   params: grantParamsSchema,
   query: noInputSchema,
-  response: { mode: 'json', schema: grantWithImpactResponseSchema },
+  response: { mode: 'json', schema: grantResponseSchema },
 })
 
 export const updateAccessGrantContract = defineRouteContract({
@@ -476,7 +465,7 @@ export const updateAccessGrantContract = defineRouteContract({
   path: '/api/organizations/[id]/access-grants/[grantId]',
   params: grantParamsSchema,
   body: updateAccessGrantBodySchema,
-  response: { mode: 'json', schema: grantWithImpactResponseSchema },
+  response: { mode: 'json', schema: grantResponseSchema },
 })
 
 export const deleteAccessGrantContract = defineRouteContract({
@@ -491,7 +480,10 @@ export const addAccessGrantMembersContract = defineRouteContract({
   path: '/api/organizations/[id]/access-grants/[grantId]/members',
   params: grantParamsSchema,
   body: addAccessGrantMembersBodySchema,
-  response: { mode: 'json', schema: grantWithImpactResponseSchema },
+  response: {
+    mode: 'json',
+    schema: grantResponseSchema.extend({ addedUserIds: addedAccessGrantMembersSchema }),
+  },
 })
 
 /** The people a grant names by hand, by email, a page at a time. */
@@ -509,11 +501,19 @@ export const listAccessGrantMembersContract = defineRouteContract({
   },
 })
 
+export const updateAccessGrantMemberContract = defineRouteContract({
+  method: 'PATCH',
+  path: '/api/organizations/[id]/access-grants/[grantId]/members/[userId]',
+  params: grantMemberParamsSchema,
+  body: updateAccessGrantMemberBodySchema,
+  response: { mode: 'json', schema: grantResponseSchema },
+})
+
 export const removeAccessGrantMemberContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/organizations/[id]/access-grants/[grantId]/members/[userId]',
   params: grantMemberParamsSchema,
-  response: { mode: 'json', schema: grantWithImpactResponseSchema },
+  response: { mode: 'json', schema: grantResponseSchema },
 })
 
 export const readEffectiveAccessContract = defineRouteContract({

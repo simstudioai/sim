@@ -69,7 +69,9 @@ sim grants create [options]
 | `--name <value>` | Yes | Grant name, unique in the organization. |
 | `--reason <value>` | Yes | Why these people have these items, shown wherever the grant decides a setting. |
 | `--items <json\|@file>` | Yes | Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own. (JSON, or @path / @- to read a file or stdin). |
-| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), omit workspaceIds. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
+| `--applies-everywhere` | No | Whether the grant applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it. Otherwise send `workspaceIds`, which a new grant needs. |
+| `--no-applies-everywhere` | No | Send --applies-everywhere as false. |
+| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one; not allowed with `appliesEverywhere: true`. (JSON, or @path / @- to read a file or stdin). |
 | `--ends-at <value>` | No | When the whole grant ends. Omit or null for no end. (--ends-at null sends the word, not JSON null). |
 | `--members <json\|@file>` | No | Organization members to name on the grant. (JSON, or @path / @- to read a file or stdin). |
 | `--directory-group-id <value>` | No | A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them. |
@@ -94,11 +96,43 @@ sim grants members add [options]
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--grant <value>` | Yes | Access grant identifier. |
-| `--members <json\|@file>` | Yes | Organization members to name; someone already on the grant gets the new end date. (JSON, or @path / @- to read a file or stdin). |
+| `--members <json\|@file>` | Yes | Organization members to name. Someone already on the grant is left as they are; change their end date on the member instead. (JSON, or @path / @- to read a file or stdin). |
 
 </CommandTable>
 
 API request and response schemas: [addAccessGrantMembers](/api-reference/access-grants/addAccessGrantMembers).
+
+## Update access grant member
+
+OAuth login or personal API key required.
+
+```bash
+sim grants members update <userId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `userId` | Yes | User identifier of the person on the grant. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--grant <value>` | Yes | Access grant identifier. |
+| `--ends-at <value\|null>` | Yes | When this person’s access through the grant ends; null for no end. |
+
+</CommandTable>
+
+API request and response schemas: [updateAccessGrantMember](/api-reference/access-grants/updateAccessGrantMember).
 
 ## Update access grant
 
@@ -119,10 +153,11 @@ sim grants update [options]
 | `--name <value>` | No | Grant name, unique in the organization. |
 | `--reason <value>` | No | Why these people have these items, shown wherever the grant decides a setting. |
 | `--items <json\|@file>` | No | Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own. (JSON, or @path / @- to read a file or stdin). |
-| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one. To apply it everywhere (in every workspace of the organization and outside any workspace), send appliesEverywhere: true instead. Items that only take effect outside a workspace, such as Search API, need it to apply everywhere. (JSON, or @path / @- to read a file or stdin). |
-| `--applies-everywhere` | No | Make the grant apply everywhere, in place of its workspaces. |
-| `--ends-at <value>` | No | When the whole grant ends; null removes the end date. (--ends-at null sends the word, not JSON null). |
-| `--directory-group-id <value>` | No | The directory group the grant also applies to; null removes it. (--directory-group-id null sends the word, not JSON null). |
+| `--applies-everywhere` | No | Whether the grant applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it. Otherwise send `workspaceIds`, which a new grant needs. |
+| `--no-applies-everywhere` | No | Send --applies-everywhere as false. |
+| `--workspace-ids <json\|@file>` | No | Workspaces the grant applies in, at least one; not allowed with `appliesEverywhere: true`. (JSON, or @path / @- to read a file or stdin). |
+| `--ends-at <value\|null>` | No | When the whole grant ends; null removes the end date. |
+| `--directory-group-id <value\|null>` | No | The directory group the grant also applies to; null removes it. |
 
 </CommandTable>
 
@@ -168,7 +203,7 @@ sim grants members remove <userId> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `userId` | Yes | User identifier of the person to remove. |
+| `userId` | Yes | User identifier of the person on the grant. |
 
 </CommandTable>
 

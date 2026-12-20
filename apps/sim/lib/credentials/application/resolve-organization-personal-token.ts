@@ -18,6 +18,7 @@ import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
 import { listPersonalSearchIntegrations } from '@/lib/knowledge/application/personal-search-integrations'
 import { providerIdsForService } from '@/lib/oauth/utils'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { SEARCH_CONNECTORS } from '@/lib/sim-search/connectors'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
@@ -71,7 +72,11 @@ export const resolveOrganizationPersonalToken = {
         'Select your own active connected account for this integration.'
       )
     }
-    await requireAssistantToolAccess(context, binding.providerId, input.toolId)
+    await requireAssistantToolAccess(
+      { ...context, grants: principalHoldsGrants(principal, context.userId) },
+      binding.providerId,
+      input.toolId
+    )
     const owned = (
       await getOwnOrganizationManagedOAuthCredentials({
         organizationId: context.organizationId,

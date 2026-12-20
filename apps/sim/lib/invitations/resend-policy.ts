@@ -30,6 +30,7 @@ export async function lockInvitationResendPolicy(
   tx: DbTransaction,
   invitation: InvitationWithGrants,
   actorUserId: string,
+  actorHoldsGrants: boolean,
   assertedOrganizationId?: string
 ): Promise<void> {
   const workspaces: WorkspaceWithOwner[] = []
@@ -67,9 +68,19 @@ export async function lockInvitationResendPolicy(
   /** permission-group-enforced: invitations.send — fresh transaction reads bypass request-scoped config caches. */
   const admissionOrganizationId = await resolveInvitationAdmissionOrganizationId(invitation, tx)
   if (admissionOrganizationId)
-    await validateInvitationsAllowed(actorUserId, { organizationId: admissionOrganizationId }, tx)
+    await validateInvitationsAllowed(
+      actorUserId,
+      actorHoldsGrants,
+      { organizationId: admissionOrganizationId },
+      tx
+    )
   for (const workspace of workspaces) {
-    await validateInvitationsAllowed(actorUserId, { workspaceId: workspace.id }, tx)
+    await validateInvitationsAllowed(
+      actorUserId,
+      actorHoldsGrants,
+      { workspaceId: workspace.id },
+      tx
+    )
     /**
      * Acceptance honours an invitation by its inviter's approval, whoever resends it, so resending
      * checks the same: an invitation its inviter could no longer send unapproved is not sent again.

@@ -120,6 +120,7 @@ const adminPrincipals: Array<{ principal: Principal; actorUserId: string }> = [
     principal: {
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'delegated-user',
       workspaceId: 'workspace-1',
       delegationId: 'delegation-1',
@@ -527,11 +528,17 @@ describe('workflow deployment application use cases', () => {
         expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
           actorUserId,
           'workspace-1',
-          null
+          null,
+          { grants: true }
         )
         expect(
           permissionGroupScopeMockFns.mockResolvePermissionGroupConfig
-        ).not.toHaveBeenCalledWith('billing-owner-1', expect.anything(), expect.anything())
+        ).not.toHaveBeenCalledWith(
+          'billing-owner-1',
+          expect.anything(),
+          expect.anything(),
+          expect.anything()
+        )
       }
     )
 

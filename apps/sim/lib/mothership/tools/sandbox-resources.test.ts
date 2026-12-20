@@ -96,6 +96,7 @@ const owner = {
 }
 const authority = {
   secretActorUserId: 'user',
+  userIsActing: true,
   secretMountPolicy: { secretScope: 'all' as const, mountedSecrets: [] },
 }
 const identity = { ...owner, authority }

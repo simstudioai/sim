@@ -199,7 +199,7 @@ export async function resolveSubmission(
       scope.subjectUserId,
       scope.workspaceId,
       'files.use',
-      scope.workspaceOrganizationId
+      { grants: scope.subjectHoldsGrants, organizationId: scope.workspaceOrganizationId }
     ))
   let newKeys = compiledKeys.filter(({ kind, key }) => storedResources.toId(kind, key) === null)
   if (newKeys.some(({ kind }) => kind === 'file') && (await isFilesWithheld())) {
@@ -310,7 +310,8 @@ export async function resolveSubmission(
     resolvePermissionGroupConfig(
       scope.subjectUserId,
       scope.workspaceId,
-      scope.workspaceOrganizationId
+      scope.workspaceOrganizationId,
+      { grants: scope.subjectHoldsGrants }
     ),
   ])
   const claimed = new Set(claimedIds)

@@ -32,6 +32,8 @@ const logger = createLogger('OrganizationInvitations')
 export interface OrganizationInvitationContext {
   organizationId: string
   inviterId: string
+  /** The inviter is the person acting, so their access grants count. */
+  inviterHoldsGrants: boolean
   inviterName: string
   inviterEmail: string | null
 }
@@ -46,7 +48,9 @@ export async function prepareOrganizationInvitationContext(
       status: 403,
     })
   }
-  await validateInvitationsAllowed(context.inviterId, { organizationId: context.organizationId })
+  await validateInvitationsAllowed(context.inviterId, context.inviterHoldsGrants, {
+    organizationId: context.organizationId,
+  })
   if (
     isBillingEnabled &&
     !(await resolveOrganizationPlan(context.organizationId, { onError: 'throw' }))

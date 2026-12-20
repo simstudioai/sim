@@ -117,6 +117,7 @@ describe('configured workflow tool inspection', () => {
     principal = {
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'reader',
       workspaceId: 'workspace',
       audience: 'sim:workflows',

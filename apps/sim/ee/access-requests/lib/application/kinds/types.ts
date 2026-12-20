@@ -48,8 +48,6 @@ export interface AccessRequestKindReviewArgs {
   prepared: PreparedAccessRequestReview | null
   /** What the reviewer chose for a permission request; `policy` when not given. */
   choice?: AccessRequestOutcomeChoice
-  /** The resolve's time, so the review and the apply judge end dates alike. */
-  now?: Date
   /**
    * Given in a resolve, the transaction the apply runs in: the review locks what the apply reads
    * and writes, so none of it changes between the fingerprint check and the write.

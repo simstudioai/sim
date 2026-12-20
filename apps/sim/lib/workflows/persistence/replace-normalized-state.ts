@@ -211,6 +211,8 @@ export interface ReplaceWorkflowNormalizedStateInput {
    * forgot.
    */
   subjectUserId: string | null
+  /** Whether `subjectUserId` is the person acting, so their access grants count. */
+  subjectHoldsGrants: boolean
   /**
    * The graph to write, or a reader that produces it.
    *
@@ -287,7 +289,15 @@ export interface ReplaceWorkflowNormalizedStateResult {
 export async function replaceWorkflowNormalizedState(
   input: ReplaceWorkflowNormalizedStateInput
 ): Promise<ReplaceWorkflowNormalizedStateResult> {
-  const { workflowId, workspaceId, attributedUserId, subjectUserId, state, requestId } = input
+  const {
+    workflowId,
+    workspaceId,
+    attributedUserId,
+    subjectUserId,
+    subjectHoldsGrants,
+    state,
+    requestId,
+  } = input
 
   /**
    * Hoisted ahead of the transaction even though the shared write checks it
@@ -300,7 +310,10 @@ export async function replaceWorkflowNormalizedState(
    * only by the inner pass.
    */
   if (typeof state !== 'function') {
-    await assertNoWithheldBlockType({ workspaceId, subjectUserId }, Object.values(state.blocks))
+    await assertNoWithheldBlockType(
+      { workspaceId, subjectUserId, subjectHoldsGrants },
+      Object.values(state.blocks)
+    )
   }
 
   let preparedState!: PreparedWorkflowState
@@ -358,7 +371,7 @@ export async function replaceWorkflowNormalizedState(
       result = await saveWorkflowToNormalizedTables(
         workflowId,
         workflowState,
-        { workspaceId, subjectUserId },
+        { workspaceId, subjectUserId, subjectHoldsGrants },
         tx
       )
     } catch (error) {
@@ -397,7 +410,7 @@ export async function replaceWorkflowNormalizedState(
     warnings.push(
       ...(await persistCustomToolsAfterCommit(
         workflowState,
-        { workspaceId, subjectUserId },
+        { workspaceId, subjectUserId, subjectHoldsGrants },
         attributedUserId,
         { requestId, workflowId }
       ))

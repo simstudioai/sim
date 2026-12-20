@@ -11,6 +11,7 @@ import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { acquireFolderMutationLock } from '@/lib/folders/locks'
 import { loadActiveFolderPathIndex, resolveFolderPathFromIndex } from '@/lib/folders/queries'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import {
   resolveWorkflowFolderPath,
@@ -97,9 +98,11 @@ async function prepareMappedImport(principal: Principal, input: ImportWorkflowIn
   const targets = await validateWorkflowBindingTargets(db, input.workspaceId, plan)
   const finalTargets = await validateFinalWorkflowBindingTargets(db, input.workspaceId, plan)
   await validateImportSelectorValues(principal, input.workspaceId, configuration, input)
+  const subjectUserId = capabilityGovernedPrincipalUserId(principal)
   const governance = {
     workspaceId: input.workspaceId,
-    subjectUserId: capabilityGovernedPrincipalUserId(principal),
+    subjectUserId,
+    subjectHoldsGrants: subjectUserId !== null && principalHoldsGrants(principal, subjectUserId),
   }
   await admitWorkflowState(plan.state, governance)
   const inlineTools = prepareImportedInlineTools(structuredClone(plan.state))
@@ -230,11 +233,14 @@ export async function applyMappedWorkflowImport(
         )
       )
       const normalized = prepareWorkflowStateForPersistence(regenerated).state
+      const subjectUserId = capabilityGovernedPrincipalUserId(principal)
       const admitted = await admitWorkflowState(
         { ...regenerated, ...normalized },
         {
           workspaceId: context.workspaceId,
-          subjectUserId: capabilityGovernedPrincipalUserId(principal),
+          subjectUserId,
+          subjectHoldsGrants:
+            subjectUserId !== null && principalHoldsGrants(principal, subjectUserId),
         }
       )
       const metadata = resolveImportedMetadata(
