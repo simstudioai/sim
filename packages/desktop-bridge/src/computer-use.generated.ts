@@ -283,14 +283,14 @@ export const ComputerUseSchema = z.union([
     ...ActivateFirst,
     steps: z
       .array(BatchStep)
-      .min(2)
+      .min(1)
       .max(8)
       .refine(
         (steps) => steps.reduce((total, step) => total + batchStepTextLength(step), 0) <= 32_000,
         "Combined batch text exceeds 32000 UTF-16 code units",
       )
       .describe(
-        "2–8 actions on this app, run in order. Steps with an elementId or coordinates use this snapshot's references; a step can instead name its element by label. The batch stops at the first step that fails. Once a step opens or closes a window, sheet, menu or popover, only label steps continue, and key presses after a label step has found its element; a step using this snapshot's references stops it. Read sequence.completedSteps before continuing, and never automatically retry a partial batch.",
+        "1–8 actions on this app, run in order. Steps with an elementId or coordinates use this snapshot's references; a step can instead name its element by label (a single action by label, such as a menu command, is a batch of one step). The batch stops at the first step that fails. Once a step opens or closes a window, sheet, menu or popover, only label steps continue, and key presses after a label step has found its element; a step using this snapshot's references stops it. Read sequence.completedSteps before continuing, and never automatically retry a partial batch.",
       ),
   }),
 ]);
@@ -720,15 +720,11 @@ export const ComputerUseResultSchema = z.discriminatedUnion("kind", [
           path: ["sequence"],
           message: "Input sequences and batches require dispatch progress",
         });
-      if (
-        result.action === "batch" &&
-        result.sequence &&
-        (result.sequence.totalSteps < 2 || result.sequence.totalSteps > 8)
-      )
+      if (result.action === "batch" && result.sequence && result.sequence.totalSteps > 8)
         ctx.addIssue({
           code: "custom",
           path: ["sequence", "totalSteps"],
-          message: "A batch has 2 to 8 steps",
+          message: "A batch has 1 to 8 steps",
         });
       if (result.sequence && result.sequence.completedSteps > result.sequence.totalSteps)
         ctx.addIssue({

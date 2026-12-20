@@ -1369,7 +1369,7 @@ func layoutKeyCodes(_ source: TISInputSource) -> LayoutKeyCodes? {
 /// The actions a batch may run; each is validated again by its own action path when it runs.
 let BATCH_ACTIONS: Set<String> = ["click", "type_text", "set_value", "press_key", "scroll", "perform_action"]
 @MainActor func validateBatchSteps(_ steps: [Parameters]) throws {
-    guard (2...8).contains(steps.count) else { throw ComputerError("invalid_arguments", "A batch requires 2 to 8 steps.") }
+    guard (1...8).contains(steps.count) else { throw ComputerError("invalid_arguments", "A batch requires 1 to 8 steps.") }
     var units = 0
     for step in steps {
         guard let action = step.action, BATCH_ACTIONS.contains(action), step.bundleId == nil, step.snapshotId == nil else {
