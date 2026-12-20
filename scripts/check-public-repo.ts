@@ -6,14 +6,16 @@
  * - A font file with no license of its own beside it. Commercial typefaces are licensed for use,
  *   not redistribution, and committing one here publishes it. A font ships here only with its
  *   license in the same folder, named after the font's family (`geist-LICENSE.txt` for
- *   `Geist-Medium.ttf`), so one family's license never vouches for another's file.
+ *   `Geist-Medium.ttf`, `SeasonSans-LICENSE.txt` for `SeasonSansUprightsVF.woff2`), so one
+ *   family's license never vouches for another's file.
  * - A reference to private infrastructure: an internal hostname or a hosted resource name.
  *   Describe the deployment with placeholders (`http://site.internal:8080`, `<env>`).
  *
  * Findings that predate this check, and can't be fixed without a decision outside the code, are
  * recorded in `scripts/check-public-repo.baseline.json`. It only shrinks: a new finding fails, and
  * so does a baseline entry that no longer matches anything, so it can't keep hiding a fixed one.
- * After removing a finding, run with `--update` to rewrite the baseline.
+ * After removing a finding, run with `--update` to drop it from the baseline; `--update` never
+ * adds an entry.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -53,9 +55,23 @@ function listTrackedFiles(): string[] {
   return listed.stdout.split('\0').filter((file) => file.length > 0)
 }
 
-/** `Geist-Medium.ttf` and `geist-variable.woff2` are family `geist`. */
-function fontFamily(file: string): string {
-  return path.basename(file).toLowerCase().split(/[-_.]/)[0]
+/** The file name up to its first `-`, `_` or `.`, case kept: `Geist-Medium.ttf` is `Geist`. */
+function fileStem(file: string): string {
+  return path.basename(file).split(/[-_.]/)[0]
+}
+
+/**
+ * Whether `license` names the family of `font`. The license's stem is the family: it covers a font
+ * whose stem is the same name, or starts with it at a capital (`SeasonSans` covers
+ * `SeasonSansUprightsVF`), never a longer lowercase word (`sim` doesn't cover `simple`).
+ */
+function licenseCoversFont(license: string, font: string): boolean {
+  const family = fileStem(license).toLowerCase()
+  if (!family || LICENSE_FILE.test(family)) return false
+  const stem = fileStem(font)
+  if (stem.toLowerCase() === family) return true
+  const next = stem.charAt(family.length)
+  return stem.toLowerCase().startsWith(family) && next !== next.toLowerCase()
 }
 
 function findUnlicensedFonts(files: string[]): string[] {
@@ -63,16 +79,12 @@ function findUnlicensedFonts(files: string[]): string[] {
   for (const file of files) {
     if (!LICENSE_FILE.test(path.basename(file))) continue
     const folder = path.dirname(file)
-    licensesByFolder.set(folder, [
-      ...(licensesByFolder.get(folder) ?? []),
-      path.basename(file).toLowerCase(),
-    ])
+    licensesByFolder.set(folder, [...(licensesByFolder.get(folder) ?? []), path.basename(file)])
   }
   return files.filter((file) => {
     if (!FONT_FILE.test(file)) return false
-    const family = fontFamily(file)
     const licenses = licensesByFolder.get(path.dirname(file)) ?? []
-    return !licenses.some((license) => license.startsWith(family))
+    return !licenses.some((license) => licenseCoversFont(license, file))
   })
 }
 
@@ -94,13 +106,21 @@ const current: Baseline = {
   privateInfrastructure: (await findPrivateInfrastructure(files)).sort(),
 }
 
-if (process.argv.includes('--update')) {
-  await Bun.write(BASELINE_PATH, `${JSON.stringify(current, null, 2)}\n`)
-  console.log(`Public-repo baseline rewritten (${BASELINE_PATH}).`)
-  process.exit(0)
-}
+let baseline = (await Bun.file(BASELINE_PATH).json()) as Baseline
 
-const baseline = (await Bun.file(BASELINE_PATH).json()) as Baseline
+if (process.argv.includes('--update')) {
+  const shrunk: Baseline = {
+    unlicensedFonts: baseline.unlicensedFonts.filter((file) =>
+      current.unlicensedFonts.includes(file)
+    ),
+    privateInfrastructure: baseline.privateInfrastructure.filter((file) =>
+      current.privateInfrastructure.includes(file)
+    ),
+  }
+  await Bun.write(BASELINE_PATH, `${JSON.stringify(shrunk, null, 2)}\n`)
+  console.log(`Public-repo baseline rewritten without fixed findings (${BASELINE_PATH}).`)
+  baseline = shrunk
+}
 const failures: string[] = []
 for (const key of ['unlicensedFonts', 'privateInfrastructure'] as const) {
   const known = new Set(baseline[key])
