@@ -230,7 +230,6 @@ const updateDocumentBodySchema = z.object({
   characterCount: z.number().min(0).optional(),
   processingStatus: z.enum(['pending', 'processing', 'completed', 'failed']).optional(),
   processingError: z.string().optional(),
-  markFailedDueToTimeout: z.boolean().optional(),
   retryProcessing: z.boolean().optional(),
   tag1: documentTagValueSchema.optional(),
   tag2: documentTagValueSchema.optional(),

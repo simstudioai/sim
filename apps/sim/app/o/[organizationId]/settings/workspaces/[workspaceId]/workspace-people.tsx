@@ -1,11 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, ChipDropdown, ChipTag } from '@sim/emcn'
+import { Avatar, ChipTag } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
-import type { PermissionType } from '@/components/permissions'
 import type { SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isApiClientError } from '@/lib/api/client/errors'
@@ -32,23 +30,14 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
-  WORKSPACE_ROLE_OPTIONS,
+  InvitationGrantControl,
+  useOrganizationInvitationActions,
+  useWorkspaceInvitationActions,
   WorkspaceRoleControl,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import {
-  useCancelWorkspaceInvitation,
-  useResendWorkspaceInvitation,
-} from '@/hooks/queries/invitations'
-import {
-  useCancelInvitation,
-  useResendInvitation,
-  useUpdateInvitation,
-  useWorkspaceRoster,
-} from '@/hooks/queries/organization'
+import { useWorkspaceRoster } from '@/hooks/queries/organization'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-
-const logger = createLogger('WorkspacePeople')
 
 interface WorkspacePeopleProps {
   workspaceId: string
@@ -229,11 +218,8 @@ interface InvitationRowProps {
 }
 
 function InvitationRow({ organizationId, workspaceId, invitation }: InvitationRowProps) {
-  const updateInvitation = useUpdateInvitation()
-  const resendInvitation = useResendWorkspaceInvitation()
-  const withdrawInvitation = useCancelWorkspaceInvitation()
-  const resendOrganizationInvitation = useResendInvitation()
-  const revokeInvitation = useCancelInvitation()
+  const workspaceInvitationActions = useWorkspaceInvitationActions(organizationId)
+  const organizationInvitationActions = useOrganizationInvitationActions(organizationId)
   const grant = invitation.workspaces.find((entry) => entry.workspaceId === workspaceId)
   const displayName = invitation.inviteeName ?? invitation.email
 
@@ -251,63 +237,21 @@ function InvitationRow({ organizationId, workspaceId, invitation }: InvitationRo
       trailing={
         grant ? (
           <span className='flex items-center gap-2'>
-            <ChipDropdown
-              value={grant.permission}
-              onChange={(permission) =>
-                updateInvitation
-                  .mutateAsync({
-                    orgId: organizationId,
-                    invitationId: invitation.id,
-                    grants: [{ workspaceId, permission: permission as PermissionType }],
-                  })
-                  .catch((error) => logger.error('Failed to update invitation grant', { error }))
-              }
-              options={WORKSPACE_ROLE_OPTIONS}
-              matchTriggerWidth={false}
-              aria-label='Invited role'
-              disabled={updateInvitation.isPending}
+            <InvitationGrantControl
+              organizationId={organizationId}
+              invitationId={invitation.id}
+              grant={grant}
+              canManage
             />
             <RowActionsMenu
               label={`Actions for ${displayName}`}
-              actions={[
-                {
-                  label: 'Resend invite',
-                  onSelect: () =>
-                    resendInvitation
-                      .mutateAsync({ invitationId: invitation.id, workspaceId })
-                      .catch((error) => logger.error('Failed to resend invitation', { error })),
-                },
-                {
-                  label: 'Withdraw invite',
-                  destructive: true,
-                  onSelect: () =>
-                    withdrawInvitation
-                      .mutateAsync({ invitationId: invitation.id, workspaceId, organizationId })
-                      .catch((error) => logger.error('Failed to withdraw invitation', { error })),
-                },
-              ]}
+              actions={workspaceInvitationActions(invitation.id, workspaceId)}
             />
           </span>
         ) : (
           <RowActionsMenu
             label={`Actions for ${displayName}`}
-            actions={[
-              {
-                label: 'Resend invite',
-                onSelect: () =>
-                  resendOrganizationInvitation
-                    .mutateAsync({ invitationId: invitation.id, orgId: organizationId })
-                    .catch((error) => logger.error('Failed to resend invitation', { error })),
-              },
-              {
-                label: 'Revoke invite',
-                destructive: true,
-                onSelect: () =>
-                  revokeInvitation
-                    .mutateAsync({ invitationId: invitation.id, orgId: organizationId })
-                    .catch((error) => logger.error('Failed to revoke invitation', { error })),
-              },
-            ]}
+            actions={organizationInvitationActions(invitation.id)}
           />
         )
       }

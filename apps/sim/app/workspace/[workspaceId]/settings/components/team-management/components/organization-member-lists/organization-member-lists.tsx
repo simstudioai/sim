@@ -1,19 +1,11 @@
 'use client'
 
 import { type ComponentProps, useMemo, useState } from 'react'
-import { ChipDropdown, ChipTag, toast } from '@sim/emcn'
+import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
-import { useRouter } from 'next/navigation'
-import {
-  organizationRoleLockReason,
-  type OrgRole,
-  type PermissionType,
-  RoleLockTooltip,
-  workspaceRoleLockReason,
-} from '@/components/permissions'
 import type {
   OrganizationRoster,
   RosterMember,
@@ -36,33 +28,16 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
-  useRemoveWorkspaceMember,
-  useUpdateWorkspacePermissions,
-} from '@/hooks/queries/invitations'
-import {
-  useCancelInvitation,
-  useResendInvitation,
-  useUpdateInvitation,
-  useUpdateOrganizationMemberRole,
-} from '@/hooks/queries/organization'
-import { useMemberWorkspaceLookup } from '@/hooks/queries/organization-workspaces'
+  InvitationGrantControl,
+  InvitationRoleControl,
+  OrganizationRoleControl,
+  useOrganizationInvitationActions,
+  useWorkspaceInvitationActions,
+  WorkspaceRoleControl,
+} from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-controls'
+import { useRemoveWorkspaceMember } from '@/hooks/queries/invitations'
 
 const logger = createLogger('OrganizationMemberLists')
-
-const ORG_ROLE_OPTIONS = [
-  { value: 'admin', label: 'Admin' },
-  { value: 'member', label: 'Member' },
-] as const
-
-const WORKSPACE_ROLE_OPTIONS = [
-  { value: 'read', label: 'Read' },
-  { value: 'write', label: 'Write' },
-  { value: 'admin', label: 'Admin' },
-] as const
-
-function capitalize(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1)
-}
 
 function copyToClipboard(text: string) {
   void navigator.clipboard.writeText(text)
@@ -74,10 +49,6 @@ function buildActionsMenu(actions: RowAction[]) {
 
 interface OrganizationMemberListsProps {
   canManage: boolean
-  /** Offers "Open member workspace" on member rows, resolved when chosen. */
-  canOpenMemberWorkspaces: boolean
-  /** Where a member's effective access opens; omitted when the viewer cannot see it. */
-  memberAccessHref?: (userId: string) => string
   organizationId: string
   roster: OrganizationRoster | null | undefined
   /** The roster's paging: people arrive a page at a time, and every section fills in as they do. */
@@ -103,8 +74,6 @@ interface OrganizationMemberListsProps {
  */
 export function OrganizationMemberLists({
   canManage,
-  canOpenMemberWorkspaces,
-  memberAccessHref,
   organizationId,
   roster,
   pagination,
@@ -115,27 +84,9 @@ export function OrganizationMemberLists({
 }: OrganizationMemberListsProps) {
   const [creditsTarget, setCreditsTarget] = useState<ManageCreditsTarget | null>(null)
 
-  const updateMemberRole = useUpdateOrganizationMemberRole()
-  const updateInvitation = useUpdateInvitation()
-  const updatePermissions = useUpdateWorkspacePermissions()
   const removeWorkspaceMember = useRemoveWorkspaceMember()
-  const cancelInvitation = useCancelInvitation()
-  const resendInvitation = useResendInvitation()
-  const router = useRouter()
-  const lookUpMemberWorkspace = useMemberWorkspaceLookup(organizationId)
-
-  const openMemberWorkspace = async (member: RosterMember) => {
-    try {
-      const workspaceId = await lookUpMemberWorkspace(member.userId)
-      if (workspaceId) router.push(`/workspace/${workspaceId}`)
-      else toast.error(`${member.name} has no member workspace`)
-    } catch (error) {
-      logger.error('Failed to find member workspace', { error })
-      toast.error("Couldn't open member workspace", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
-    }
-  }
+  const organizationInvitationActions = useOrganizationInvitationActions(organizationId)
+  const workspaceInvitationActions = useWorkspaceInvitationActions(organizationId)
 
   const members = useMemo(() => roster?.members ?? [], [roster])
   const pendingInvitations = useMemo(() => roster?.pendingInvitations ?? [], [roster])
@@ -146,8 +97,6 @@ export function OrganizationMemberLists({
   const renderOrgMemberRow = (member: RosterMember) => {
     const isSelf = member.userId === currentUserId
     const isOwner = member.role === 'owner'
-    const isExternal = member.role === 'external'
-    const editable = canManage && !isSelf && !isOwner && !isExternal
     const canRemove = canManage && !isSelf && !isOwner
 
     return (
@@ -162,46 +111,15 @@ export function OrganizationMemberLists({
             : `Joined ${formatDate(new Date(member.createdAt))}`
         }
         roleControl={
-          editable ? (
-            <RoleLockTooltip reason={organizationRoleLockReason(member.isRoleDirectoryManaged)}>
-              <ChipDropdown
-                value={member.role}
-                onChange={(role) =>
-                  updateMemberRole
-                    .mutateAsync({
-                      orgId: organizationId,
-                      userId: member.userId,
-                      role: role as OrgRole,
-                    })
-                    .catch((error) => logger.error('Failed to update member role', { error }))
-                }
-                options={ORG_ROLE_OPTIONS}
-                matchTriggerWidth={false}
-                disabled={updateMemberRole.isPending || member.isRoleDirectoryManaged}
-              />
-            </RoleLockTooltip>
-          ) : (
-            <ChipTag variant='mono'>{capitalize(member.role)}</ChipTag>
-          )
+          <OrganizationRoleControl
+            organizationId={organizationId}
+            member={member}
+            canManage={canManage}
+            isSelf={isSelf}
+          />
         }
         menu={buildActionsMenu([
           { label: 'Copy email', onSelect: () => copyToClipboard(member.email) },
-          ...(canOpenMemberWorkspaces && !isExternal
-            ? [
-                {
-                  label: 'Open member workspace',
-                  onSelect: () => void openMemberWorkspace(member),
-                },
-              ]
-            : []),
-          ...(memberAccessHref && !isExternal
-            ? [
-                {
-                  label: 'View access',
-                  onSelect: () => router.push(memberAccessHref(member.userId)),
-                },
-              ]
-            : []),
           ...(canManage
             ? [
                 {
@@ -245,7 +163,8 @@ export function OrganizationMemberLists({
   const renderInviteRow = (
     invitation: RosterPendingInvitation,
     keyPrefix: string,
-    roleControl: React.ReactNode
+    roleControl: React.ReactNode,
+    manageActions: RowAction[]
   ) => (
     <MemberRow
       key={`${keyPrefix}-${invitation.id}`}
@@ -256,55 +175,22 @@ export function OrganizationMemberLists({
       roleControl={roleControl}
       menu={buildActionsMenu([
         { label: 'Copy email', onSelect: () => copyToClipboard(invitation.email) },
-        ...(canManage
-          ? [
-              {
-                label: 'Resend invite',
-                onSelect: () =>
-                  resendInvitation
-                    .mutateAsync({ invitationId: invitation.id, orgId: organizationId })
-                    .catch((error) => logger.error('Failed to resend invitation', { error })),
-              },
-              {
-                label: 'Revoke invite',
-                destructive: true,
-                onSelect: () =>
-                  cancelInvitation
-                    .mutateAsync({ invitationId: invitation.id, orgId: organizationId })
-                    .catch((error) => logger.error('Failed to revoke invitation', { error })),
-              },
-            ]
-          : []),
+        ...(canManage ? manageActions : []),
       ])}
     />
   )
 
-  const renderOrgInviteRow = (invitation: RosterPendingInvitation) => {
-    const isExternal = invitation.membershipIntent === 'external'
-    const roleControl =
-      isExternal || !canManage ? (
-        <ChipTag variant='mono'>
-          {isExternal ? 'External' : invitation.role === 'admin' ? 'Admin' : 'Member'}
-        </ChipTag>
-      ) : (
-        <ChipDropdown
-          value={invitation.role === 'admin' ? 'admin' : 'member'}
-          onChange={(role) =>
-            updateInvitation
-              .mutateAsync({
-                orgId: organizationId,
-                invitationId: invitation.id,
-                role: role as OrgRole,
-              })
-              .catch((error) => logger.error('Failed to update invitation role', { error }))
-          }
-          options={ORG_ROLE_OPTIONS}
-          matchTriggerWidth={false}
-          disabled={updateInvitation.isPending}
-        />
-      )
-    return renderInviteRow(invitation, 'org-invite', roleControl)
-  }
+  const renderOrgInviteRow = (invitation: RosterPendingInvitation) =>
+    renderInviteRow(
+      invitation,
+      'org-invite',
+      <InvitationRoleControl
+        organizationId={organizationId}
+        invitation={invitation}
+        canManage={canManage}
+      />,
+      organizationInvitationActions(invitation.id)
+    )
 
   const renderWorkspaceMemberRow = (
     member: RosterMember,
@@ -312,18 +198,6 @@ export function OrganizationMemberLists({
     access: RosterWorkspaceAccess
   ) => {
     const isSelf = member.userId === currentUserId
-    const wouldDemoteSelf = isSelf && access.permission === 'admin'
-    /**
-     * Every reason here has a matching server guard, so a locked control is one
-     * the route would have refused. Derived from the roster payload rather than
-     * from the org role alone, which missed the workspace owner and the billing
-     * account.
-     */
-    const lockReason = workspaceRoleLockReason(access.roleSource, {
-      isBilledAccount: access.isBilledAccount,
-    })
-    const disabled =
-      !canManage || lockReason !== null || wouldDemoteSelf || updatePermissions.isPending
     const canRemoveFromWorkspace = canManage && !isOrgAdminRole(member.role) && !isSelf
 
     return (
@@ -338,25 +212,13 @@ export function OrganizationMemberLists({
             : `Joined ${formatDate(new Date(member.createdAt))}`
         }
         roleControl={
-          <RoleLockTooltip reason={lockReason}>
-            <ChipDropdown
-              value={access.permission}
-              onChange={(permission) =>
-                updatePermissions
-                  .mutateAsync({
-                    workspaceId,
-                    organizationId,
-                    updates: [{ userId: member.userId, permissions: permission as PermissionType }],
-                  })
-                  .catch((error) =>
-                    logger.error('Failed to update workspace permission', { error })
-                  )
-              }
-              options={WORKSPACE_ROLE_OPTIONS}
-              matchTriggerWidth={false}
-              disabled={disabled}
-            />
-          </RoleLockTooltip>
+          <WorkspaceRoleControl
+            organizationId={organizationId}
+            userId={member.userId}
+            access={access}
+            canManage={canManage}
+            isSelf={isSelf}
+          />
         }
         menu={buildActionsMenu([
           { label: 'Copy email', onSelect: () => copyToClipboard(member.email) },
@@ -388,23 +250,19 @@ export function OrganizationMemberLists({
     access: RosterWorkspaceAccess
   ) => {
     const roleControl = (
-      <ChipDropdown
-        value={access.permission}
-        onChange={(permission) =>
-          updateInvitation
-            .mutateAsync({
-              orgId: organizationId,
-              invitationId: invitation.id,
-              grants: [{ workspaceId, permission: permission as PermissionType }],
-            })
-            .catch((error) => logger.error('Failed to update invitation grant', { error }))
-        }
-        options={WORKSPACE_ROLE_OPTIONS}
-        matchTriggerWidth={false}
-        disabled={!canManage || updateInvitation.isPending}
+      <InvitationGrantControl
+        organizationId={organizationId}
+        invitationId={invitation.id}
+        grant={access}
+        canManage={canManage}
       />
     )
-    return renderInviteRow(invitation, `ws-${workspaceId}-invite`, roleControl)
+    return renderInviteRow(
+      invitation,
+      `ws-${workspaceId}-invite`,
+      roleControl,
+      workspaceInvitationActions(invitation.id, workspaceId)
+    )
   }
 
   const orgPending = pendingInvitations.filter((inv) => inv.kind === 'organization')

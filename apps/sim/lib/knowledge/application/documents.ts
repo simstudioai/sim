@@ -60,7 +60,6 @@ import {
 import type { TagFilterCondition } from '@/lib/knowledge/documents/tag-filter'
 import type { DocumentSortField, SortOrder } from '@/lib/knowledge/documents/types'
 import {
-  performMarkKnowledgeDocumentTimedOut,
   performRetryKnowledgeDocumentProcessing,
   performUploadKnowledgeDocument,
   performUploadKnowledgeDocuments,
@@ -184,7 +183,6 @@ export interface UpdateKnowledgeDocumentInput extends ReadKnowledgeDocumentInput
   enabled?: boolean
   tagValues?: KnowledgeDocumentTagValueAssignment[]
   updates?: Parameters<typeof updateDocument>[1]
-  markFailedDueToTimeout?: boolean
   retryProcessing?: boolean
   resolveBillingAttribution?(workspaceId: string): Promise<BillingAttributionSnapshot>
   source?: string
@@ -926,23 +924,14 @@ export const updateKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
     input: UpdateKnowledgeDocumentInput
   }) => resolveCanonicalActiveKnowledgeDocumentContext(input, principal),
   async execute({ principal, input, context }) {
-    if (input.markFailedDueToTimeout || input.retryProcessing) {
-      const outcome = input.markFailedDueToTimeout
-        ? await performMarkKnowledgeDocumentTimedOut({
-            knowledgeBaseId: context.knowledgeBaseId,
-            document: context.document,
-          })
-        : await performRetryKnowledgeDocumentProcessing({
-            knowledgeBaseId: context.knowledgeBaseId,
-            document: context.document,
-            billingAttribution: (
-              await resolveKnowledgeUsageAdmission(
-                principal,
-                context,
-                input.resolveBillingAttribution
-              )
-            ).billingAttribution,
-          })
+    if (input.retryProcessing) {
+      const outcome = await performRetryKnowledgeDocumentProcessing({
+        knowledgeBaseId: context.knowledgeBaseId,
+        document: context.document,
+        billingAttribution: (
+          await resolveKnowledgeUsageAdmission(principal, context, input.resolveBillingAttribution)
+        ).billingAttribution,
+      })
       if (!outcome.success) {
         if (outcome.errorCode === 'internal') {
           throw new Error('Knowledge document processing operation failed')

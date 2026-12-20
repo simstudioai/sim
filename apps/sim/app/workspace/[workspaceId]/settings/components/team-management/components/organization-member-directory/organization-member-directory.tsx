@@ -1,9 +1,7 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import { Avatar, ChipDropdown, ChipTag } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
-import type { OrgRole } from '@/components/permissions'
+import { Avatar, ChipTag } from '@sim/emcn'
 import type {
   OrganizationRoster,
   RosterMember,
@@ -22,16 +20,10 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
-  ORG_ROLE_OPTIONS,
+  InvitationRoleControl,
   OrganizationRoleControl,
+  useOrganizationInvitationActions,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-controls'
-import {
-  useCancelInvitation,
-  useResendInvitation,
-  useUpdateInvitation,
-} from '@/hooks/queries/organization'
-
-const logger = createLogger('OrganizationMemberDirectory')
 
 /** The workspaces someone was given: none, the one, or how many. */
 function describeGrants(workspaces: { workspaceName: string }[]) {
@@ -79,9 +71,7 @@ export function OrganizationMemberDirectory({
   currentUserId,
   query,
 }: OrganizationMemberDirectoryProps) {
-  const updateInvitation = useUpdateInvitation()
-  const cancelInvitation = useCancelInvitation()
-  const resendInvitation = useResendInvitation()
+  const invitationActions = useOrganizationInvitationActions(organizationId)
 
   const members = roster?.members ?? []
   const invitations = roster?.pendingInvitations ?? []
@@ -123,29 +113,10 @@ export function OrganizationMemberDirectory({
   }
 
   const renderInviteRow = (invitation: RosterPendingInvitation) => {
-    const isExternal = invitation.membershipIntent === 'external'
     const displayName = invitation.inviteeName ?? invitation.email
     const actions: RowAction[] = [
       { label: 'Copy email', onSelect: () => void navigator.clipboard.writeText(invitation.email) },
-      ...(canManage
-        ? [
-            {
-              label: 'Resend invite',
-              onSelect: () =>
-                resendInvitation
-                  .mutateAsync({ invitationId: invitation.id, orgId: organizationId })
-                  .catch((error) => logger.error('Failed to resend invitation', { error })),
-            },
-            {
-              label: 'Revoke invite',
-              destructive: true,
-              onSelect: () =>
-                cancelInvitation
-                  .mutateAsync({ invitationId: invitation.id, orgId: organizationId })
-                  .catch((error) => logger.error('Failed to revoke invitation', { error })),
-            },
-          ]
-        : []),
+      ...(canManage ? invitationActions(invitation.id) : []),
     ]
 
     return (
@@ -164,28 +135,11 @@ export function OrganizationMemberDirectory({
         }
         trailing={
           <span className='flex items-center gap-2'>
-            {isExternal || invitation.kind === 'workspace' || !canManage ? (
-              <ChipTag variant='mono'>
-                {isExternal ? 'External' : invitation.role === 'admin' ? 'Admin' : 'Member'}
-              </ChipTag>
-            ) : (
-              <ChipDropdown
-                value={invitation.role === 'admin' ? 'admin' : 'member'}
-                onChange={(role) =>
-                  updateInvitation
-                    .mutateAsync({
-                      orgId: organizationId,
-                      invitationId: invitation.id,
-                      role: role as OrgRole,
-                    })
-                    .catch((error) => logger.error('Failed to update invitation role', { error }))
-                }
-                options={ORG_ROLE_OPTIONS}
-                matchTriggerWidth={false}
-                aria-label='Invited role'
-                disabled={updateInvitation.isPending}
-              />
-            )}
+            <InvitationRoleControl
+              organizationId={organizationId}
+              invitation={invitation}
+              canManage={canManage}
+            />
             <RowActionsMenu label={`Actions for ${displayName}`} actions={actions} />
           </span>
         }
