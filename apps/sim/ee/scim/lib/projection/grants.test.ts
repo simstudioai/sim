@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   type MappingRow,
-  type ProjectionGrant,
   planGrantChanges,
+  type ProjectionGrant,
   resolveDesiredGrants,
 } from '@/ee/scim/lib/projection/grants'
 

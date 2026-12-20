@@ -34,7 +34,11 @@ export const GET = withRouteHandler(
     }
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
-    if (await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use')) {
+    if (
+      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
+        grants: true,
+      })
+    ) {
       return capabilityRefusalResponse('inbox.use')
     }
 
@@ -95,7 +99,11 @@ export const POST = withRouteHandler(
     }
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
-    if (await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use')) {
+    if (
+      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
+        grants: true,
+      })
+    ) {
       return capabilityRefusalResponse('inbox.use')
     }
 
@@ -159,7 +167,11 @@ export const DELETE = withRouteHandler(
     }
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
-    if (await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use')) {
+    if (
+      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
+        grants: true,
+      })
+    ) {
       return capabilityRefusalResponse('inbox.use')
     }
 

@@ -38,12 +38,12 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
           <TableRow>
             <TableHead scope='col'>{DIMENSION_LABELS[dimension]}</TableHead>
             {!isMember && (
-              <TableHead scope='col' className='whitespace-nowrap text-right'>
+              <TableHead scope='col' className='text-right whitespace-nowrap'>
                 Workflow runs
               </TableHead>
             )}
             {(isMember || dimension === 'workspace') && (
-              <TableHead scope='col' className='whitespace-nowrap text-right'>
+              <TableHead scope='col' className='text-right whitespace-nowrap'>
                 Chat runs
               </TableHead>
             )}
@@ -54,10 +54,10 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
                     Failed
                   </TableHead>
                 )}
-                <TableHead scope='col' className='whitespace-nowrap text-right'>
+                <TableHead scope='col' className='text-right whitespace-nowrap'>
                   Failure rate
                 </TableHead>
-                <TableHead scope='col' className='whitespace-nowrap text-right'>
+                <TableHead scope='col' className='text-right whitespace-nowrap'>
                   Avg. duration
                 </TableHead>
               </>
@@ -80,13 +80,13 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
                 ) : (
                   <div className='flex min-w-0 items-center gap-2.5'>
                     {isMember && <Avatar size='xs' name={row.label} src={row.image} aria-hidden />}
-                    <OverflowText label={row.label} className='text-[var(--text-body)] text-sm' />
+                    <OverflowText label={row.label} className='text-sm text-[var(--text-body)]' />
                   </div>
                 )}
                 {dimension === 'workflow' && row.workspaceName && (
                   <OverflowText
                     label={row.workspaceName}
-                    className='text-[var(--text-muted)] text-caption'
+                    className='text-caption text-[var(--text-muted)]'
                   />
                 )}
               </TableCell>
@@ -110,7 +110,7 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
                   <TableCell className='text-right tabular-nums'>
                     {formatPercent(row.failureRate)}
                   </TableCell>
-                  <TableCell className='whitespace-nowrap text-right tabular-nums'>
+                  <TableCell className='text-right whitespace-nowrap tabular-nums'>
                     {row.averageDurationMs === null
                       ? '—'
                       : row.averageDurationMs === 0

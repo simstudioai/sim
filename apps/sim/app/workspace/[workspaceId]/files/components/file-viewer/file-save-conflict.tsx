@@ -18,7 +18,7 @@ export function FileSaveConflict({
   return (
     <div
       role='alert'
-      className='flex shrink-0 flex-wrap items-center gap-2 border-[var(--border)] border-b px-4 py-2 text-[var(--text-body)] text-small'
+      className='flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--border)] px-4 py-2 text-small text-[var(--text-body)]'
     >
       <p className='min-w-0 flex-1'>
         Saving paused: this file changed elsewhere. Your draft is kept. Reloading replaces it with

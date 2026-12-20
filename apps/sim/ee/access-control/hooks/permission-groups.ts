@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  type InfiniteData,
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
@@ -22,12 +23,14 @@ import {
   type PermissionGroup,
   type PermissionGroupMember,
   type PermissionGroupWorkspaceRef,
-  type RemovePermissionGroupMemberQuery,
   removePermissionGroupMemberContract,
+  type RemovePermissionGroupMemberQuery,
   type UpdatePermissionGroupBody,
-  type UserPermissionConfig,
   updatePermissionGroupContract,
+  type UserPermissionConfig,
 } from '@/lib/api/contracts/permission-groups'
+import type { ContractJsonResponse } from '@/lib/api/contracts/types'
+import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import {
   PERMISSION_GROUP_MEMBERS_STALE_TIME,
@@ -70,35 +73,91 @@ export function usePermissionGroups(organizationId?: string, enabled = true) {
   })
 }
 
-export function usePermissionGroupMembers(organizationId?: string, permissionGroupId?: string) {
-  return useQuery<PermissionGroupMember[]>({
-    queryKey: permissionGroupKeys.members(organizationId, permissionGroupId),
-    queryFn: async ({ signal }) => {
-      if (!organizationId || !permissionGroupId) return []
-      const data = await requestJson(listPermissionGroupMembersContract, {
+const GROUP_MEMBERS_PAGE_SIZE = 50
+
+type PermissionGroupMemberPages = InfiniteData<
+  ContractJsonResponse<typeof listPermissionGroupMembersContract>,
+  string | undefined
+>
+
+/** Every loaded page's members as one list, beside the pages the paging state reads. */
+function selectGroupMembers(data: PermissionGroupMemberPages) {
+  return { ...data, members: data.pages.flatMap((page) => page.members ?? []) }
+}
+
+/**
+ * A permission group's members in the order they were added, a page at a time, filtered on the
+ * server by name or email. A new search keeps the current rows on screen until it answers. Pass
+ * `enabled: false` while the list is not on screen.
+ */
+export function usePermissionGroupMembers(
+  organizationId: string,
+  permissionGroupId: string,
+  search: string,
+  { enabled }: { enabled: boolean }
+) {
+  return useInfiniteQuery({
+    queryKey: permissionGroupKeys.memberList(organizationId, permissionGroupId, search),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(listPermissionGroupMembersContract, {
         params: { id: organizationId, groupId: permissionGroupId },
+        query: { search: search || undefined, limit: GROUP_MEMBERS_PAGE_SIZE, cursor: pageParam },
         signal,
-      })
-      return data.members ?? []
-    },
-    enabled: Boolean(organizationId) && Boolean(permissionGroupId),
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    select: selectGroupMembers,
+    enabled: Boolean(organizationId) && Boolean(permissionGroupId) && enabled,
     staleTime: PERMISSION_GROUP_MEMBERS_STALE_TIME,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === organizationId &&
+      previousQuery.queryKey[3] === permissionGroupId
+        ? previous
+        : undefined,
   })
 }
 
-export function useOrganizationWorkspaces(organizationId?: string, enabled = true) {
-  return useQuery<PermissionGroupWorkspaceRef[]>({
-    queryKey: permissionGroupKeys.orgWorkspaces(organizationId),
+/**
+ * One of the organization's workspaces by id, archived ones included, or `null` when the
+ * organization has no such workspace. Reads that workspace alone, never the organization's list.
+ */
+export function useOrganizationWorkspace(organizationId: string, workspaceId: string | null) {
+  return useQuery<PermissionGroupWorkspaceRef | null>({
+    queryKey: permissionGroupKeys.orgWorkspace(organizationId, workspaceId ?? ''),
     queryFn: async ({ signal }) => {
-      if (!organizationId) return []
       const data = await requestJson(listOrganizationWorkspacesContract, {
         params: { id: organizationId },
-        query: {},
+        query: { ids: workspaceId ? [workspaceId] : [] },
         signal,
       })
-      return data.workspaces
+      // A server that predates `ids` ignores it and returns every workspace.
+      return data.workspaces.find((entry) => entry.id === workspaceId) ?? null
     },
-    enabled: Boolean(organizationId) && enabled,
+    enabled: Boolean(organizationId) && Boolean(workspaceId),
+    staleTime: PERMISSION_GROUPS_STALE_TIME,
+  })
+}
+
+/**
+ * The organization's workspaces with these ids, archived ones included, in the order given; an id
+ * the organization no longer holds is left out. At most 100 ids, as a grant or place names.
+ */
+export function useOrganizationWorkspacesByIds(
+  organizationId: string,
+  workspaceIds: readonly string[]
+) {
+  return useQuery<PermissionGroupWorkspaceRef[]>({
+    queryKey: permissionGroupKeys.orgWorkspacesByIds(organizationId, workspaceIds),
+    queryFn: async ({ signal }) => {
+      const data = await requestJson(listOrganizationWorkspacesContract, {
+        params: { id: organizationId },
+        query: { ids: [...workspaceIds] },
+        signal,
+      })
+      const byId = new Map(data.workspaces.map((workspace) => [workspace.id, workspace]))
+      return workspaceIds.flatMap((id) => byId.get(id) ?? [])
+    },
+    enabled: Boolean(organizationId) && workspaceIds.length > 0,
     staleTime: PERMISSION_GROUPS_STALE_TIME,
   })
 }
@@ -210,6 +269,7 @@ export function useCreatePermissionGroup() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -238,6 +298,7 @@ export function useUpdatePermissionGroup() {
       // so a single invalidation covers them — including the workspace-keyed userConfig
       // entries a mutation that only knows organizationId cannot target directly.
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -262,6 +323,7 @@ export function useDeletePermissionGroup() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -287,6 +349,7 @@ export function useRemovePermissionGroupMember() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),
@@ -316,6 +379,7 @@ export function useBulkAddPermissionGroupMembers() {
     },
     onSettled: (_data, _error, { organizationId }) => {
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(organizationId),

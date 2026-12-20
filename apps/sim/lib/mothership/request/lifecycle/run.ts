@@ -8,8 +8,8 @@ import { isPlainRecord, omit } from '@sim/utils/object'
 import { workspaceSearchFiltersSchema } from '@/lib/api/contracts/knowledge/search'
 import { getBenchmarkMothershipUrl } from '@/lib/benchmarks/config'
 import {
-  type AttributedBillingRequestEnvelope,
   assertBillingAttributionSnapshot,
+  type AttributedBillingRequestEnvelope,
   type BillingAttributionSnapshot,
   checkAttributedUsageLimits,
   createAttributedBillingRequestEnvelope,
@@ -325,6 +325,8 @@ export interface CopilotLifecycleOptions extends OrchestratorOptions {
   userPermission?: PermissionType
   secretMountPolicy?: SecretMountPolicy
   secretActorUserId?: string | null
+  /** See `TurnSecretAuthority.userIsActing`; a turn that does not say counts no grants. */
+  userIsActing?: boolean
 }
 
 /**
@@ -367,7 +369,8 @@ async function resolveToolPermissions(
       ? await isWorkspaceCapabilityWithheld(
           options.userId,
           options.workspaceId,
-          'copilot.tool_auto_approval'
+          'copilot.tool_auto_approval',
+          { grants: options.userIsActing === true }
         ).catch((error) => {
           logger.warn('Could not resolve the tool auto-approval capability; prompting every time', {
             workspaceId: options.workspaceId,
@@ -509,6 +512,7 @@ export async function runCopilotLifecycle(
     execContext.messageId = payloadMsgId
     execContext.secretMountPolicy = secretAuthority.secretMountPolicy
     execContext.secretActorUserId = secretAuthority.secretActorUserId
+    execContext.userIsActing = secretAuthority.userIsActing
     execContext.benchmark = options.benchmark
     execContext.chatPolicy = chatPolicy
     if (lifecycleOptions.copilotResourceAdmission)
@@ -1345,24 +1349,27 @@ async function buildExecutionContext(
 
 /**
  * The one source of a turn's secret authority: its execution context runs under it, and a
- * headless run records it so a lane that rebuilds its tool context from the worker's request — the
- * in-band tool route — re-derives it instead of defaulting. Assistant mode mounts nothing.
+ * headless run records it so recovery re-derives it instead of defaulting. Assistant mode mounts
+ * nothing.
  */
 function turnSecretAuthority(
   userId: string,
   requestMode: string | undefined,
   options: CopilotLifecycleOptions
 ): TurnSecretAuthority {
-  if (requestMode === 'assistant') return NO_SECRET_AUTHORITY
-  const secretActorUserId =
+  const declared =
     options.secretActorUserId !== undefined
       ? options.secretActorUserId
       : options.executionContext?.secretActorUserId
+  const secretActorUserId = declared === undefined ? userId : declared
+  const userIsActing = options.userIsActing ?? options.executionContext?.userIsActing ?? false
+  if (requestMode === 'assistant') return { ...NO_SECRET_AUTHORITY, userIsActing }
   return {
     secretMountPolicy: normalizeSecretMountPolicy(
       options.secretMountPolicy ?? options.executionContext?.secretMountPolicy
     ),
-    secretActorUserId: secretActorUserId === undefined ? userId : secretActorUserId,
+    secretActorUserId,
+    userIsActing,
   }
 }
 
@@ -1470,9 +1477,8 @@ async function stopWorkerRunAfterUsageRefusal(
   execContext: Pick<ExecutionContext, 'userId' | 'chatId'>
 ): Promise<void> {
   try {
-    const { requestExplicitStreamAbort } = await import(
-      '@/lib/mothership/request/session/explicit-abort'
-    )
+    const { requestExplicitStreamAbort } =
+      await import('@/lib/mothership/request/session/explicit-abort')
     await requestExplicitStreamAbort({
       streamId,
       userId: execContext.userId,

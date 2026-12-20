@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -55,7 +55,7 @@ describe('Gmail operations', () => {
     await expect(
       executeGmailSend(
         { ...MAIL, attachments: [STORED_FILE] },
-        { requestId: 'request-1', userId: 'user-1' }
+        { requestId: 'request-1', userId: 'user-1', workspaceId: 'workspace-1' }
       )
     ).rejects.toEqual(
       new GmailOperationError('File not found', 404, {

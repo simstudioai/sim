@@ -7,7 +7,7 @@ import { getOAuthServiceCloudRestriction } from '@sim/deployment-config/env-capa
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import { type BetterAuthOptions, betterAuth, type User } from 'better-auth'
+import { betterAuth, type BetterAuthOptions, type User } from 'better-auth'
 import {
   APIError,
   createAuthMiddleware,
@@ -37,6 +37,7 @@ import {
   renderWelcomeEmail,
 } from '@/components/emails'
 import { readAttributionProperties } from '@/lib/analytics/attribution'
+import { resolveExternalSignUpMarker, SIGN_UP_MARKER_COOKIE } from '@/lib/analytics/sign-up-marker'
 import { getAccessControlConfig, isEmailAdmittedByAccessControl } from '@/lib/auth/access-control'
 import { enqueueAdminRemovedChatCleanup } from '@/lib/auth/admin-removal-chat-cleanup'
 import { holdAdminRemovalStops, stopAdminRemovedRuns } from '@/lib/auth/admin-removal-stops'
@@ -76,7 +77,7 @@ import {
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
 import { sendPasswordResetEmail } from '@/lib/auth/password-reset-email'
 import { getMemberOrganizationId } from '@/lib/auth/security-policy'
-import { prepareSessionForCreation, wasSessionRefreshedRecently } from '@/lib/auth/session-hooks'
+import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
@@ -353,6 +354,11 @@ export const auth = betterAuth({
     ipAddress: {
       ...(trustedProxies.length > 0 ? { trustedProxies } : {}),
     },
+    /**
+     * Better Auth keeps a started provider sign-in for 10 minutes but its cookie for 5, which
+     * refuses anyone who spends longer than that at the provider.
+     */
+    cookies: { state: { attributes: { maxAge: 10 * 60 } } },
   },
   user: {
     /**
@@ -722,6 +728,22 @@ export const auth = betterAuth({
                 },
                 { setOnce: { signup_at: new Date().toISOString(), ...attribution } }
               )
+
+              const signUpMarker =
+                context &&
+                resolveExternalSignUpMarker({
+                  marker: context.getCookie(SIGN_UP_MARKER_COOKIE),
+                  providerId,
+                  isSso: isSsoCallbackPath(context.path),
+                })
+              if (signUpMarker) {
+                context.setCookie(SIGN_UP_MARKER_COOKIE, signUpMarker.method, {
+                  path: '/',
+                  maxAge: signUpMarker.maxAgeSeconds,
+                  sameSite: 'lax',
+                  secure: getBaseUrl().startsWith('https://'),
+                })
+              }
             }
           } catch (error) {
             logger.error(
@@ -892,6 +914,8 @@ export const auth = betterAuth({
   ),
   emailVerification: {
     autoSignInAfterVerification: true,
+    /** The login form sends an unverified account to a page that says a code was emailed. */
+    sendOnSignIn: true,
     afterEmailVerification: async (user) => {
       if (isHosted && user.email) {
         try {
@@ -1041,15 +1065,6 @@ export const auth = betterAuth({
          */
         if (ctx.path === '/oauth2/authorize') await setShouldSkipSessionRefresh(true)
 
-        /** Any request that reads the session may slide it, so each one checks when it last slid. */
-        const sessionToken = await ctx.getSignedCookie(
-          ctx.context.authCookies.sessionToken.name,
-          ctx.context.secret
-        )
-        if (sessionToken && (await wasSessionRefreshedRecently(sessionToken))) {
-          await setShouldSkipSessionRefresh(true)
-        }
-
         /**
          * Restrict the unauthenticated sign-in endpoints to first-party login
          * providers. Better Auth registers every generic-OAuth integration
@@ -1081,7 +1096,7 @@ export const auth = betterAuth({
           const session = await getSessionFromCtx(ctx)
           const userId = session?.user?.id
           if (userId) {
-            if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use')) {
+            if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })) {
               throw new APIError('FORBIDDEN', {
                 message: capabilityRefusal('oauth_apps.use'),
                 error: 'access_denied',
@@ -1092,7 +1107,7 @@ export const auth = betterAuth({
               ctx.path === '/oauth2/authorize'
                 ? ctx.query?.client_id === SIM_CLI_CLIENT_ID
                 : consentRequestNamesClient(ctx.body?.oauth_query, SIM_CLI_CLIENT_ID)
-            if (isCli && (await isCapabilityWithheldForUser(userId, 'cli.use'))) {
+            if (isCli && (await isCapabilityWithheldForUser(userId, 'cli.use', { grants: true }))) {
               throw new APIError('FORBIDDEN', {
                 message: capabilityRefusal('cli.use'),
                 error: 'access_denied',

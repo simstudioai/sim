@@ -69,6 +69,7 @@ const mocks = {
 const principal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'org',
   delegationId: 'invitations',
@@ -114,6 +115,7 @@ describe('workspace invitation management authority', () => {
   const actor = {
     kind: 'delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'actor',
     workspaceId: 'workspace',
     delegationId: 'call',

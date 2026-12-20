@@ -397,6 +397,8 @@ export const transferAdminOrganizationOwnership = defineAdminUseCase(
         newOwnerUserId,
         workspacesReassigned: result.workspacesReassigned,
         billedAccountReassigned: result.billedAccountReassigned,
+        newOwnerCreditLimitCleared: result.newOwnerCreditLimitCleared,
+        formerOwnerSetToNoLimit: result.formerOwnerSetToNoLimit,
       },
       request,
     })

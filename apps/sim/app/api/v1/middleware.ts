@@ -1,15 +1,15 @@
 import type { PersonalApiKeyPrincipal, WorkspaceApiKeyPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { type NextRequest, NextResponse } from 'next/server'
 import type { ZodError } from 'zod'
-import { getValidationErrorMessage, isZodError, validationErrorResponse } from '@/lib/api/server'
-import { buildRateLimitHeaders, recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import {
   PERSONAL_KEY_DENIED,
   READ_ONLY_API_KEY_DENIED,
   WORKSPACE_KEY_SCOPE_DENIED,
 } from '@/lib/api-key/policy-messages'
+import { getValidationErrorMessage, isZodError, validationErrorResponse } from '@/lib/api/server'
+import { buildRateLimitHeaders, recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
 import type { ForbiddenDetailCode } from '@/lib/core/application/forbidden'
 import type { SubscriptionPlan } from '@/lib/core/rate-limiter'
@@ -153,7 +153,7 @@ export function capabilityGovernedUserId(rateLimit: RateLimitResult): string | n
 export function tableAccessPrincipal(rateLimit: RateLimitResult): TableAccessPrincipal {
   const userId = requireRateLimitUserId(rateLimit)
   return capabilityGovernedUserId(rateLimit)
-    ? { kind: 'user', userId }
+    ? { kind: 'user', userId, grants: true }
     : { kind: 'workspace_api_key', keyCreatorUserId: userId }
 }
 
@@ -371,7 +371,8 @@ async function resolveCapabilityRefusal(
   const userId = capabilityGovernedUserId(rateLimit)
   if (!userId) return null
 
-  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability))) return null
+  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, { grants: true })))
+    return null
 
   logger.warn('v1 request blocked by permission group', { workspaceId, userId, capability })
   return {
@@ -472,7 +473,11 @@ async function resolvePersonalKeyGroupRefusal(
   }
 
   // permission-group-enforced: personal_api_key.use — v1 authorizes in this middleware, not through the funnel
-  if (!(await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'personal_api_key.use'))) {
+  if (
+    !(await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'personal_api_key.use', {
+      grants: true,
+    }))
+  ) {
     return null
   }
 
@@ -569,7 +574,10 @@ export async function checkOrganizationPersonalKeyRefusal(
   if (!governedUserId) return null
 
   // permission-group-enforced: personal_api_key.use — organization-scoped v1 surfaces have no workspace for the funnel to key on
-  if (!(await isCapabilityWithheldForUser(governedUserId, 'personal_api_key.use'))) return null
+  if (
+    !(await isCapabilityWithheldForUser(governedUserId, 'personal_api_key.use', { grants: true }))
+  )
+    return null
 
   return workspaceAccessErrorResponse({
     status: 403,

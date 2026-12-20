@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { workspace } from '@sim/db/schema'
 import {
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { eq } from 'drizzle-orm'
@@ -20,8 +20,8 @@ import {
 import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import {
-  type AccessRequestPrincipal,
   accessRequestOperations,
+  type AccessRequestPrincipal,
 } from '@/ee/access-requests/lib/application/operations'
 import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
 import { isAccessRequestExpired } from '@/ee/access-requests/lib/filing'

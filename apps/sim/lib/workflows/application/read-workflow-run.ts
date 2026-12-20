@@ -5,7 +5,7 @@ import {
   FUNCTIONAL_OUTPUTS_UNAVAILABLE_MESSAGE,
   FunctionalOutputsUnavailableError,
 } from '@/lib/logs/execution/functional-outputs'
-import { logProjectionSubjectUserId } from '@/lib/logs/projection'
+import { logProjectionViewer } from '@/lib/logs/projection'
 import { admitRunFiles } from '@/lib/workflows/application/admit-run-files'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { resolveActiveWorkflowRunApplicationContext } from '@/lib/workflows/application/context'
@@ -85,7 +85,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
         selectedOutputs: input.selectedOutputs,
         workspaceId: context.workspaceId,
         workspaceOrganizationId: context.workspaceOrganizationId,
-        viewerUserId: logProjectionSubjectUserId(principal),
+        viewer: logProjectionViewer(principal),
       })
       if (!projected) throw new OrchestrationError('not_found', 'Run not found')
       const {
@@ -96,6 +96,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
         failedBlock,
         overrides,
         placeholderBlockIds,
+        notices,
       } = projected
 
       /**
@@ -199,6 +200,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
         rerunFromBlockId,
         overrides,
         placeholderBlockIds,
+        notices,
         /** Whether the viewer's group withheld `blockOutputs` and `finalOutput`. */
         outputsHidden: projection.hideTraceSpans,
       }

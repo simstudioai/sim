@@ -190,6 +190,7 @@ function queueLimit(credits: number) {
     source: 'member',
     memberLimit: credits / 200,
     defaultLimit: null,
+    isOrganizationOwner: false,
   }
   organizationMemberLimitsMockFns.mockGetOrgMemberUsageLimit
     .mockResolvedValueOnce(cap)
@@ -219,6 +220,7 @@ beforeEach(() => {
     source: 'none',
     memberLimit: null,
     defaultLimit: null,
+    isOrganizationOwner: false,
   })
   mocks.enterprise.mockResolvedValue(true)
   mocks.catalog.mockResolvedValue(catalog)

@@ -28,6 +28,7 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
@@ -48,6 +49,7 @@ import { setWorkspaceMember } from '@/lib/workspaces/application/set-member'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { detachOrganizationWorkspaces } from '@/lib/workspaces/organization-workspaces'
 import { updateWorkspacePermissionRecords } from '@/lib/workspaces/permissions/management-store'
+import { removeWorkspaceMemberRecord } from '@/lib/workspaces/permissions/member-removal-store'
 import { POST as resolveRoute } from '@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/resolve/route'
 import { POST as inviteRoute } from '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
 import {
@@ -61,7 +63,7 @@ import {
 } from '@/ee/access-requests/lib/application/review'
 import { expirePendingAccessRequests } from '@/ee/access-requests/lib/expiry'
 import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
-import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
+import { addGroupMembers, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 
 const { sendEmail, readInvitationApproval } = vi.hoisted(() => ({
   sendEmail: vi.fn(),
@@ -75,6 +77,8 @@ vi.mock('@/ee/access-requests/lib/invitation-approval', async (importOriginal) =
   readInvitationApproval.mockImplementation(original.readInvitationApproval)
   return { ...original, readInvitationApproval }
 })
+
+vi.mock('@sim/logger', async () => (await import('@sim/testing/mocks/logger.mock')).loggerMock)
 
 /** Counts the invitation emails each test sends, delivering them as usual. */
 vi.mock('@/lib/messaging/email/mailer', async (importOriginal) => {
@@ -445,7 +449,7 @@ async function mapTargetThroughDirectory() {
     workspaceId: f.workspaceIds.main,
     permissionType: 'read',
   })
-  await addGroupMember(db, { groupId: group.id, scimUserId: managed.id })
+  await addGroupMembers(db, { groupId: group.id, scimUserIds: [managed.id] })
 }
 
 async function fileForTarget() {
@@ -968,6 +972,40 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     await expect(roleChange).resolves.toHaveLength(1)
     expect(await roleOf('target')).toBe('admin')
     expect(await deadlocks()).toBe(deadlocksBefore)
+  })
+
+  it('approves a membership request while its approver is being removed from the workspace, without deadlocking', async () => {
+    await invite('wsAdmin', ['target'])
+    const [request] = await requestsFor('target')
+    const { fingerprint } = await preview(request.id)
+    const deadlocksBefore = await deadlocks()
+    const retries = getMockLogger('DbTransaction').warn
+    retries.mockClear()
+    const gate = await holdWorkspaceRow()
+
+    const approving = resolve(request.id, { action: 'apply', expectedFingerprint: fingerprint })
+    let removing: ReturnType<typeof removeWorkspaceMemberRecord> | undefined
+    try {
+      const approvingPid = await waitForBlockedBy(gate.pid)
+      removing = removeWorkspaceMemberRecord(f.workspaceIds.main, f.users.orgAdmin, {
+        kind: 'user',
+        userId: f.users.wsAdmin,
+      })
+      await waitForBlockedBy(approvingPid)
+    } finally {
+      await gate.release()
+    }
+
+    const [approved, removed] = await Promise.allSettled([approving, removing])
+    expect(approved).toMatchObject({ status: 'fulfilled', value: { changed: true } })
+    expect(removed).toMatchObject({ status: 'rejected', reason: { code: 'validation' } })
+    expect(await roleOf('target')).toBe('write')
+    expect(await deadlocks()).toBe(deadlocksBefore)
+    /** The retry's own log line, in case the database's deadlock counter lags. */
+    expect(retries).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: '40P01' })
+    )
   })
 
   it.each([

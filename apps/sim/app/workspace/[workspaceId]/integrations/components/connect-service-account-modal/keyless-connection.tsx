@@ -9,9 +9,9 @@ import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource
 import {
   WORKLOAD_IDENTITY_KEYLESS_CONFIGS,
   WORKLOAD_IDENTITY_PROVIDER_AUTH_TYPES,
+  workloadIdentityAudienceSchema,
   type WorkloadIdentityProvider,
   type WorkloadIdentityProviderAuthType,
-  workloadIdentityAudienceSchema,
 } from '@/lib/credentials/workload-identity/audiences'
 import {
   useCreateScopedCredential,

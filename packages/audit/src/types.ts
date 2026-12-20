@@ -174,6 +174,8 @@ export const AuditAction = {
   MCP_SERVER_UPDATED: 'mcp_server.updated',
   MCP_SERVER_REMOVED: 'mcp_server.removed',
 
+  MEETING_CALENDAR_EVENT_LINKED: 'meeting.calendar_event_linked',
+  MEETING_CALENDAR_EVENT_UNLINKED: 'meeting.calendar_event_unlinked',
   MEETING_DELETED: 'meeting.deleted',
   MEETING_RESTORED: 'meeting.restored',
   MEETING_SHARED: 'meeting.shared',
@@ -236,6 +238,13 @@ export const AuditAction = {
   ORG_SEAT_PROVISIONED: 'org_seat.provisioned',
   ORG_SEAT_DEPROVISIONED: 'org_seat.deprovisioned',
   ORG_PLAN_CONVERTED: 'org_plan.converted',
+
+  ACCESS_GRANT_CREATED: 'access_grant.created',
+  ACCESS_GRANT_UPDATED: 'access_grant.updated',
+  ACCESS_GRANT_DELETED: 'access_grant.deleted',
+  ACCESS_GRANT_MEMBER_ADDED: 'access_grant_member.added',
+  ACCESS_GRANT_MEMBER_REMOVED: 'access_grant_member.removed',
+  ACCESS_GRANT_MEMBER_UPDATED: 'access_grant_member.updated',
 
   PERMISSION_GROUP_CREATED: 'permission_group.created',
   PERMISSION_GROUP_UPDATED: 'permission_group.updated',
@@ -332,6 +341,7 @@ export type AuditActionType = (typeof AuditAction)[keyof typeof AuditAction]
  * All resource types that can appear in audit log entries.
  */
 export const AuditResourceType = {
+  ACCESS_GRANT: 'access_grant',
   ACCOUNT: 'account',
   API_KEY: 'api_key',
   AWS_MARKETPLACE_LICENSE: 'aws_marketplace_license',

@@ -9,8 +9,8 @@ import {
   resolveUsageAnalyticsWindow,
   resolveUsageBucket,
   type UsageBucket,
-  type UsageWindowPreset,
   usageWindowBounds,
+  type UsageWindowPreset,
 } from '@/lib/billing/core/usage-analytics'
 import { readUsageTimeSeries, readUsageTotals } from '@/lib/billing/core/usage-analytics-queries'
 import { apportionCredits, dollarsToCredits } from '@/lib/billing/credits/conversion'

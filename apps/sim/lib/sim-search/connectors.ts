@@ -168,21 +168,21 @@ export function getConnectorAccessAvailability(
     deployment?.state !== 'unavailable' && deployment?.state !== 'misconfigured'
   const identityAvailable = Boolean(
     context.memberAccessAvailable &&
-      service &&
-      findCredentialGroupProviderFromProviderId(service.providerId) &&
-      isSearchConnectorAvailable(
-        { type: meta.id, blockType, providerId: service.providerId },
-        integrationAvailability,
-        context
-      )
+    service &&
+    findCredentialGroupProviderFromProviderId(service.providerId) &&
+    isSearchConnectorAvailable(
+      { type: meta.id, blockType, providerId: service.providerId },
+      integrationAvailability,
+      context
+    )
   )
 
   return {
     admin: Boolean(
       context.mirroredAccessAvailable &&
-        meta.mirrorsSourceAcls &&
-        deploymentAvailable &&
-        (!meta.requiresMemberIdentity || identityAvailable)
+      meta.mirrorsSourceAcls &&
+      deploymentAvailable &&
+      (!meta.requiresMemberIdentity || identityAvailable)
     ),
     members: Boolean(meta.permissionScopedListing && identityAvailable),
   }

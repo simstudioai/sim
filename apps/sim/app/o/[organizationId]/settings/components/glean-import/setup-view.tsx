@@ -87,10 +87,10 @@ interface SetupRowProps {
 /** One thing to set about Glean, with its control at the end. */
 function SetupRow({ title, htmlFor, detail, children }: SetupRowProps) {
   return (
-    <li className='flex items-center justify-between gap-4 border-[var(--border)] border-b px-3 py-3 last:border-b-0'>
+    <li className='flex items-center justify-between gap-4 border-b border-[var(--border)] px-3 py-3 last:border-b-0'>
       <div className='flex min-w-0 flex-col gap-1'>
         <Label htmlFor={htmlFor}>{title}</Label>
-        <p className='text-pretty text-[var(--text-muted)] text-caption'>{detail}</p>
+        <p className='text-caption text-pretty text-[var(--text-muted)]'>{detail}</p>
       </div>
       <div className='shrink-0'>{children}</div>
     </li>
@@ -162,7 +162,7 @@ function LoadedSetup({
               detail={
                 registered
                   ? 'Glean is set up. Members can sign in with their own account.'
-                  : "Add the details your Glean admin created for Sim. Members can't sign in until you do."
+                  : "Add your company's Glean. Members can't sign in until you do."
               }
             >
               {registered ? (

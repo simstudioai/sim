@@ -273,11 +273,11 @@ export function refineSearchWorkspaceInput(
 ) {
   const bounded = Boolean(
     input.startDate ||
-      input.endDate ||
-      input.modifiedAfter ||
-      input.modifiedBefore ||
-      input.sortBy === 'newest' ||
-      input.sortBy === 'oldest'
+    input.endDate ||
+    input.modifiedAfter ||
+    input.modifiedBefore ||
+    input.sortBy === 'newest' ||
+    input.sortBy === 'oldest'
   )
   if (
     !input.query &&
@@ -570,6 +570,18 @@ export const searchPeopleInputSchema = z
       .describe(
         'Count the people the filters match instead of listing them, by department, division, costCenter, employeeType, location, timezone or manager: total, then each value with its count, largest first, with unset for people with no value and other for values past the first 50. Values that differ only in case or spacing count together. manager counts each manager’s direct reports and gives their personId. Field filters match text a value contains, so listing a group with its field filter can also return values that contain it (such as Platform Engineering for Engineering); list a manager’s group exactly with managerPersonId.'
       ),
+    changedSince: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe(
+        'Lists directory changes since this ISO datetime, with your timezone offset, instead of people, newest first, with values before and after and a count of each kind. underPersonId keeps changes of people under that person now, or when they joined, changed manager or left; managerPersonId, of their direct reports before or after the change. Other filters match the details before or after. Changes are kept 90 days.'
+      ),
+    changeKinds: z
+      .array(z.enum(['joined', 'changed', 'no_longer_in_directory']))
+      .max(3)
+      .optional()
+      .describe('With changedSince, only these kinds of change.'),
     cursor: z
       .string()
       .min(1)
@@ -594,6 +606,18 @@ export const searchPeopleInputSchema = z
     ({ startedAfter, startedBefore }) =>
       !startedAfter || !startedBefore || startedAfter <= startedBefore,
     { path: ['startedBefore'], message: 'startedBefore must be on or after startedAfter.' }
+  )
+  .refine(({ changedSince, changeKinds }) => changedSince || !changeKinds?.length, {
+    path: ['changeKinds'],
+    message: 'changeKinds needs changedSince.',
+  })
+  .refine(
+    ({ changedSince, groupBy, startedAfter, startedBefore }) =>
+      !changedSince || !(groupBy || startedAfter || startedBefore),
+    {
+      path: ['changedSince'],
+      message: 'changedSince lists changes: leave out groupBy, startedAfter and startedBefore.',
+    }
   )
 
 /**
@@ -681,7 +705,7 @@ export const searchExpertsInputSchema =
 
 /** What `search_people` does on every surface; each one adds where to look for anyone else. */
 export const SEARCH_PEOPLE_DESCRIPTION =
-  'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. To count the matching people, or break them down by a field or by manager (span of control), use groupBy instead of paging through them; startedAfter and startedBefore narrow to people who started between two dates, such as new hires.'
+  'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. To count the matching people, or break them down by a field or by manager (span of control), use groupBy instead of paging through them; startedAfter and startedBefore narrow to people who started between two dates, such as new hires. With changedSince, lists directory changes instead: who joined, who is no longer in the directory, and whose details changed.'
 
 export const SEARCH_EXPERTS_DESCRIPTION =
   'Find who in this organization knows a topic: people ranked by what they did on matching items you can read (Jira issues assigned or reported, Confluence pages written or edited, Google Docs, Sheets and Slides owned or edited, mail they sent, meetings they organized, Slack messages, GitLab and GitHub merge and pull requests, Linear issues); a file someone only posted or uploaded counts little. Each expert comes with a score, their directory profile (with their direct manager) when they are in it, what they did by source, and up to 5 evidence items, each with its documentId, title, citationUrl, source, role and date. Only items your own access returns count. To see what an expert did, read their evidence with read_document by documentId instead of searching again. Narrow with source, a date window, department or location.'

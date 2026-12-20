@@ -3,6 +3,7 @@
 import { Chip } from '@sim/emcn'
 import { format } from 'date-fns'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
+import { describeSearchSource } from '@/lib/sim-search/source-identity'
 import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
@@ -23,7 +24,7 @@ export function RestorableConnectors({
   if (connectors.length === 0) return null
   return (
     <div className='mt-4 first:mt-0'>
-      <p className='px-2 pb-2 text-[var(--text-muted)] text-small'>Disconnected</p>
+      <p className='px-2 pb-2 text-small text-[var(--text-muted)]'>Disconnected</p>
       <div className='divide-y divide-[var(--border)] px-2'>
         {connectors.map((connector) => (
           <RestorableConnectorRow
@@ -51,6 +52,9 @@ function RestorableConnectorRow({
 }: RestorableConnectorRowProps) {
   const restore = useRestoreConnector()
   const connectorDef = CONNECTOR_META_REGISTRY[connector.connectorType]
+  const sourceDescription = connectorDef
+    ? describeSearchSource(connectorDef, connector.sourceConfig)
+    : ''
   const Icon = connectorDef?.icon
 
   return (
@@ -59,10 +63,7 @@ function RestorableConnectorRow({
         icon={Icon && <IntegrationTile blockType={connector.connectorType} icon={Icon} />}
         iconVariant='custom'
         title={connectorDef?.name || connector.connectorType}
-        description={
-          connector.restorableUntil &&
-          `Documents hidden until ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')}, then deleted. Restore brings them back and resumes syncing.`
-        }
+        description={sourceDescription || undefined}
         trailing={
           canEdit && (
             <Chip
@@ -74,8 +75,13 @@ function RestorableConnectorRow({
           )
         }
       />
+      {connector.restorableUntil && (
+        <p className='text-caption text-[var(--text-muted)]'>
+          {`Documents hidden until ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')}, then deleted. Restore brings them back and resumes syncing.`}
+        </p>
+      )}
       {restore.error && (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           {restore.error.message}
         </p>
       )}

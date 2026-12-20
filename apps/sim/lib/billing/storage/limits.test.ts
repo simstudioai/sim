@@ -3,8 +3,8 @@ import {
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing/mocks/database.mock'
-import { envMockFns } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { envMockFns } from '@sim/testing/mocks/env.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)

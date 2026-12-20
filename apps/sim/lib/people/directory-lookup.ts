@@ -2,15 +2,22 @@ import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { listPeopleContract, type PersonSummary } from '@/lib/api/contracts/people'
-import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
+import { cursorRoute, cursorScopeKey, instantScopePart } from '@/lib/api/cursor-binding'
 import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
-import { countPeople, getPerson, listPeople } from '@/lib/people/application/use-cases'
+import {
+  countPeople,
+  getPerson,
+  listPeople,
+  listPeopleChanges,
+} from '@/lib/people/application/use-cases'
+import type { DirectorySnapshot } from '@/lib/people/changes'
 import { isPeopleEnabled } from '@/lib/people/feature-flag'
 import type {
   DirectoryIdentity,
+  PeopleChangeRecord,
   PeopleFieldFilters,
   PeopleGroupField,
   PersonRecord,
@@ -252,17 +259,136 @@ async function countDirectoryPeople({
 }
 
 /**
- * `search_people` on every surface: one person's reporting line with `personId`, counts with
- * `groupBy`, or else the people the filters match.
+ * `search_people` on every surface: one person's reporting line with `personId`, the directory's
+ * changes with `changedSince`, counts with `groupBy`, or else the people the filters match.
  */
 export async function searchDirectoryPeople({
   personId,
   groupBy,
   cursor,
+  changedSince,
+  changeKinds,
   ...filters
-}: DirectoryQuery & { personId?: string; groupBy?: PeopleGroupField; cursor?: string }) {
+}: DirectoryQuery & {
+  personId?: string
+  groupBy?: PeopleGroupField
+  cursor?: string
+  changedSince?: string
+  changeKinds?: readonly ChangeName[]
+}) {
   const { principal, organizationId, request } = filters
   if (personId) return readDirectoryPerson({ principal, organizationId, request, personId })
+  if (changedSince) {
+    const { startedAfter, startedBefore, ...changeFilters } = filters
+    return findDirectoryChanges({ ...changeFilters, cursor, changedSince, changeKinds })
+  }
   if (groupBy) return countDirectoryPeople({ ...filters, groupBy })
   return findDirectoryPeople({ ...filters, cursor })
+}
+
+/** A change's kind as tool output names it: a departure never claims why the person is gone. */
+const CHANGE_NAMES = {
+  joined: 'joined',
+  changed: 'changed',
+  left: 'no_longer_in_directory',
+} as const satisfies Record<PeopleChangeRecord['kind'], string>
+type ChangeName = (typeof CHANGE_NAMES)[PeopleChangeRecord['kind']]
+const CHANGE_KINDS: PeopleChangeRecord['kind'][] = ['joined', 'changed', 'left']
+
+/** Said with every change listing, so a caller takes neither a time nor a removal for more than it is. */
+const PEOPLE_CHANGES_NOTE =
+  'Times are when the roughly hourly directory sync published the change, not when it took effect; overlap repeated changedSince windows by a few minutes. no_longer_in_directory means the source stopped listing the person, not why, and it may be temporary. Only organization admins and the people someone reported to see it, and workflow runs never do, so none listed does not mean no one left.'
+
+function changeDetails(snapshot: DirectorySnapshot | null) {
+  const { name, email, title, department, manager } = snapshot ?? {}
+  return {
+    name: name ?? '',
+    ...(email ? { email } : {}),
+    ...(title ? { title } : {}),
+    ...(department ? { department } : {}),
+    ...(manager ? { manager } : {}),
+  }
+}
+
+/**
+ * Who joined, who is no longer in the directory and what changed since `changedSince`, newest
+ * first, with each kind's count on the first page. Each change carries the person's details at the
+ * time and their current personId while they are still listed; a change of fields lists each
+ * field's value before and after, managers by name. The cursor resumes only the query it was
+ * minted for.
+ */
+export async function findDirectoryChanges({
+  principal,
+  organizationId,
+  request,
+  query,
+  managerPersonId,
+  underPersonId,
+  cursor,
+  changedSince,
+  changeKinds,
+  ...fields
+}: DirectoryLookupInput &
+  PeopleFieldFilters & {
+    query?: string
+    managerPersonId?: string
+    underPersonId?: string
+    cursor?: string
+    changedSince: string
+    changeKinds?: readonly ChangeName[]
+  }) {
+  const since = new Date(changedSince)
+  const kinds = changeKinds?.length
+    ? CHANGE_KINDS.filter((kind) => changeKinds.includes(CHANGE_NAMES[kind]))
+    : CHANGE_KINDS
+  const scope = cursorScopeKey(cursorRoute(listPeopleContract, { id: organizationId }), {
+    changedSince: instantScopePart(changedSince),
+    changeKinds: kinds,
+    search: query,
+    managerPersonId,
+    underPersonId,
+    ...fields,
+  })
+  const page = await listPeopleChanges.execute({
+    principal,
+    input: {
+      organizationId,
+      since,
+      kinds,
+      search: query,
+      fields,
+      managerId: managerPersonId,
+      underId: underPersonId,
+      cursorKeys: readSortedCursor(cursor, 'publishedAt', 'desc', scope),
+    },
+    request,
+  })
+  const nextCursor = writeSortedCursor(page.nextCursorKeys, 'publishedAt', 'desc', scope)
+  return {
+    changes: page.data.map((change) => ({
+      change: CHANGE_NAMES[change.kind],
+      at: change.publishedAt,
+      ...(change.personId ? { personId: change.personId } : {}),
+      ...changeDetails(change.kind === 'left' ? change.before : change.after),
+      ...(change.returned ? { returned: true } : {}),
+      ...(change.fields?.length
+        ? {
+            changes: change.fields.map((field) => ({
+              field,
+              before: change.before?.[field] ?? null,
+              after: change.after?.[field] ?? null,
+            })),
+          }
+        : {}),
+    })),
+    ...(page.counts
+      ? {
+          counts: Object.fromEntries(
+            kinds.map((kind) => [CHANGE_NAMES[kind], page.counts?.[kind] ?? 0])
+          ),
+        }
+      : {}),
+    ...(nextCursor ? { nextCursor } : {}),
+    note: PEOPLE_CHANGES_NOTE,
+  }
 }

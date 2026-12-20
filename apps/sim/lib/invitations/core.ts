@@ -2,10 +2,10 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   foldedEmail,
+  invitation,
   type InvitationKind,
   type InvitationMembershipIntent,
   type InvitationStatus,
-  invitation,
   invitationWorkspaceGrant,
   member,
   organization,
@@ -17,13 +17,13 @@ import {
 import { createLogger } from '@sim/logger'
 import {
   isOrgAdminRole,
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql, type SQLWrapper } from 'drizzle-orm'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
@@ -577,34 +577,6 @@ export async function getInvitationJoinPreview(
   }
 }
 
-/**
- * Flip any still-pending invitations for the given organization whose
- * `expiresAt` has already passed to `expired`. Best-effort housekeeping
- * — callers can rely on this for display freshness, but seat math also
- * defensively filters by `expiresAt` at query time.
- */
-export async function expireStalePendingInvitationsForOrganization(
-  organizationId: string
-): Promise<void> {
-  try {
-    await db
-      .update(invitation)
-      .set({ status: 'expired', updatedAt: new Date() })
-      .where(
-        and(
-          eq(invitation.organizationId, organizationId),
-          eq(invitation.status, 'pending'),
-          lte(invitation.expiresAt, new Date())
-        )
-      )
-  } catch (error) {
-    logger.error('Failed to expire stale pending invitations for organization', {
-      organizationId,
-      error,
-    })
-  }
-}
-
 type AcceptInvitationFailure =
   | { kind: 'not-found' }
   | { kind: 'workspace-not-found' }
@@ -639,8 +611,7 @@ type AcceptInvitationSuccess = {
 }
 
 export type AcceptInvitationResult =
-  | AcceptInvitationSuccess
-  | ({ success: false } & AcceptInvitationFailure)
+  AcceptInvitationSuccess | ({ success: false } & AcceptInvitationFailure)
 
 export interface AcceptInvitationInput {
   userId: string
@@ -1697,9 +1668,8 @@ async function runInvitationAcceptancePostCommitEffects(
 
   if (effects.organizationId) {
     try {
-      const { setActiveOrganizationForCurrentSession } = await import(
-        '@/lib/auth/active-organization'
-      )
+      const { setActiveOrganizationForCurrentSession } =
+        await import('@/lib/auth/active-organization')
       await setActiveOrganizationForCurrentSession(effects.organizationId)
     } catch (activeOrgError) {
       logger.error('Failed to activate organization after accepting invitation', {
@@ -2059,11 +2029,11 @@ export async function listPendingInvitationsForEmail(
 }
 
 /**
- * Pending grants for these workspaces. Terminal invitations were filtered on the client, so
- * accepted and revoked rows — and the addresses on them — left the server for no reason.
+ * Live pending grants for these workspaces; terminal and lapsed invitations (a lapsed one stays
+ * `pending` until replaced) are left out.
  */
-export async function listInvitationsForWorkspaces(workspaceIds: string[]) {
-  if (workspaceIds.length === 0) return []
+export async function listInvitationsForWorkspaces(workspaceIds: string[] | SQLWrapper) {
+  if (Array.isArray(workspaceIds) && workspaceIds.length === 0) return []
   return db
     .select({
       id: invitation.id,
@@ -2085,7 +2055,8 @@ export async function listInvitationsForWorkspaces(workspaceIds: string[]) {
     .where(
       and(
         inArray(invitationWorkspaceGrant.workspaceId, workspaceIds),
-        eq(invitation.status, 'pending')
+        eq(invitation.status, 'pending'),
+        sql`${invitation.expiresAt} > now()`
       )
     )
 }

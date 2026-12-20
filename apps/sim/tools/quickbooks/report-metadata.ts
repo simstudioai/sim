@@ -1,13 +1,7 @@
 import type { QuickBooksReportSummarizeBy, QuickBooksReportType } from '@/tools/quickbooks/types'
 
 export type QuickBooksReportFilter =
-  | 'customerId'
-  | 'vendorId'
-  | 'accountId'
-  | 'employeeId'
-  | 'itemId'
-  | 'classId'
-  | 'departmentId'
+  'customerId' | 'vendorId' | 'accountId' | 'employeeId' | 'itemId' | 'classId' | 'departmentId'
 
 type QuickBooksReportDateMode = 'range' | 'as_of'
 

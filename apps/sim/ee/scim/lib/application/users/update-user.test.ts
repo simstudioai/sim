@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { type ScimUserAttributes, scimConnection } from '@sim/db/schema'
+import { scimConnection, type ScimUserAttributes } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
   organizationMembershipMock,
@@ -14,7 +14,6 @@ const hoistedMocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   syncIdentity: vi.fn(),
   assertDomainOwned: vi.fn(),
-  reconcile: vi.fn(),
   findScimUserById: vi.fn(),
   assertUserNameAvailable: vi.fn(),
   updateScimUser: vi.fn(),
@@ -38,9 +37,6 @@ vi.mock('@/ee/scim/lib/identity/account-identity', () => ({
 }))
 vi.mock('@/ee/scim/lib/identity/resolve-user', () => ({
   assertDomainOwned: hoistedMocks.assertDomainOwned,
-}))
-vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
-  reconcileUserProjection: hoistedMocks.reconcile,
 }))
 vi.mock('@/ee/scim/lib/repository/users', () => ({
   findScimUserById: hoistedMocks.findScimUserById,
@@ -136,10 +132,9 @@ describe('user updates', () => {
     resetDbChainMock()
     mocks.loadGroups.mockResolvedValue(new Map())
     mocks.suspend.mockResolvedValue({ suspended: true, sessionsRevoked: 0, stoppedRuns: [] })
-    mocks.reconcile.mockResolvedValue({ added: [], removed: [], raised: [], stoppedRuns: [] })
   })
 
-  it('serializes on the organization and user locks before computing the update', async () => {
+  it('holds the organization lock shared and the user locks before computing the update', async () => {
     stage()
     await run(patchScimUser, {
       scimUserId: 'su-1',
@@ -148,6 +143,7 @@ describe('user updates', () => {
     expect(mocks.acquireLocks).toHaveBeenCalledWith(db, {
       userId: 'u-1',
       organizationIds: ['org-1'],
+      organizationLock: 'shared',
     })
     expect(mocks.findScimUserById).toHaveBeenCalledTimes(3)
     expect(mocks.acquireLocks.mock.invocationCallOrder[0]).toBeLessThan(
@@ -161,7 +157,6 @@ describe('user updates', () => {
     expect(result.outcome).toBeNull()
     expect(mocks.updateScimUser).not.toHaveBeenCalled()
     expect(mocks.syncIdentity).not.toHaveBeenCalled()
-    expect(mocks.reconcile).not.toHaveBeenCalled()
     expect(mocks.recordAudit).not.toHaveBeenCalled()
     expect(result.resource.id).toBe('su-1')
   })
@@ -210,7 +205,6 @@ describe('user updates', () => {
       expect(repeated.outcome).toBeNull()
       expect(mocks.syncIdentity).not.toHaveBeenCalled()
       expect(mocks.updateScimUser).not.toHaveBeenCalled()
-      expect(mocks.reconcile).not.toHaveBeenCalled()
       expect(mocks.recordAudit).not.toHaveBeenCalled()
     }
   )
@@ -225,7 +219,7 @@ describe('user updates', () => {
     expect(mocks.updateScimUser.mock.calls[0][1].attributes.name.formatted).toBe('Augusta Lovelace')
   })
 
-  it('deactivates by suspending, never by removing, and keeps the projection', async () => {
+  it('deactivates by suspending, never by removing', async () => {
     stage()
     const result = await run(patchScimUser, {
       scimUserId: 'su-1',
@@ -235,12 +229,9 @@ describe('user updates', () => {
       userId: 'u-1',
       organizationId: 'org-1',
       source: 'scim',
+      organizationLock: 'shared',
     })
     expect(mocks.revokeSessions).not.toHaveBeenCalled()
-    expect(mocks.reconcile).toHaveBeenCalledWith(
-      db,
-      expect.objectContaining({ scimUserId: 'su-1' })
-    )
     expect(result.outcome).toEqual({ emailChanged: false, deactivated: true, reactivated: false })
     const actions = mocks.recordAudit.mock.calls[0][0].entries.map(
       (entry: { action: string }) => entry.action
@@ -263,7 +254,6 @@ describe('user updates', () => {
           : { scimUserId: 'su-1', attributes: attributes({ active: false }) }
       await expect(run(useCase, input)).rejects.toMatchObject({ code: 'conflict' })
       expect(mocks.updateScimUser).not.toHaveBeenCalled()
-      expect(mocks.reconcile).not.toHaveBeenCalled()
       expect(mocks.recordAudit).not.toHaveBeenCalled()
     }
   )

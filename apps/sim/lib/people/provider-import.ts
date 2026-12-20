@@ -114,8 +114,7 @@ function fieldReader() {
 }
 
 type DirectoryAccess =
-  | { source: 'okta'; domain: string; token: string }
-  | { source: 'entra'; token: string }
+  { source: 'okta'; domain: string; token: string } | { source: 'entra'; token: string }
 
 /**
  * Okta statuses of people who still work here: signed in, awaiting activation, or briefly locked out

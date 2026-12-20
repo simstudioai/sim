@@ -54,7 +54,9 @@ type InspectionPrincipal = PrincipalForOperation<typeof workflowOperations.inspe
 interface InspectionContext {
   principal: InspectionPrincipal
   workspaceId: string
+  /** The principal's own person, so their access grants count. */
   userId: string
+  grants: true
   signal?: AbortSignal
 }
 
@@ -224,7 +226,7 @@ async function inspectBinding(
   }
   if (typeof tool.type !== 'string')
     return [{ ...entry, status: 'unavailable', reason: 'Tool type is missing.' }]
-  await validateBlockType(context.userId, context.workspaceId, tool.type)
+  await validateBlockType(context.userId, context.workspaceId, tool.type, undefined, true)
   if (isCustomBlockType(tool.type))
     return [
       {
@@ -424,6 +426,7 @@ export const inspectWorkflowTools = defineAuthorizedWorkflowUseCase({
       principal,
       workspaceId: context.workspaceId,
       userId: requirePrincipalSubjectUserId(principal),
+      grants: true,
       signal: input.signal,
     }
     const selected = await inspectSelections(

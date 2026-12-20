@@ -82,10 +82,16 @@ async function runAdmissionTransaction(
     if (!scope) {
       return { providerId, result: { kind: 'denied', reason: 'provider-not-found' } }
     }
+    /**
+     * Shared: a sign-in decides only this person's standing, and everything organization-wide it
+     * reads is written under the exclusive lock. A rollout signs a whole organization in at
+     * once, and one person's sign-in must not wait on everyone else's.
+     */
     if (scope.organizationId) {
       await acquireOrganizationUserMutationLocks(tx, {
         userId,
         organizationIds: [scope.organizationId],
+        organizationLock: 'shared',
       })
     }
     const [provider] = await tx
@@ -278,11 +284,12 @@ async function runAdmissionTransaction(
       }
     }
 
-    const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, provider.organizationId)
+    const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, provider.organizationId, 'shared')
     const membershipResult = await ensureUserInOrganizationTx(tx, {
       userId,
       organizationId: provider.organizationId,
       role: 'member',
+      organizationLock: 'shared',
       ...seatPolicy,
     })
 

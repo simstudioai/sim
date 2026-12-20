@@ -16,7 +16,9 @@ Set these in `.env` on Compose or through your [secret strategy](/platform/self-
 | `ENCRYPTION_KEY` | Exactly 64 hex characters. Any other format fails every encryption, and the Helm chart refuses to render it |
 | `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters |
 | `NEXT_PUBLIC_APP_URL` | Your public app URL: the real origin users visit, not `localhost`. Auth and realtime use it too |
-| `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. See [Redis](/platform/self-hosting/redis) |
+| `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. See [Redis](/platform/self-hosting/storage#redis) |
+| `API_ENCRYPTION_KEY` | Exactly 64 hex characters. Encrypts stored Sim API keys; without it they are stored in plain text. Keys stored before you set it keep working |
+| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints. Without it no [background job](/platform/self-hosting/scaling#background-jobs) runs |
 
 Generate secrets with `openssl rand -hex 32` and keep the encryption keys for the life of the database; see [Secrets](/platform/self-hosting/security#secrets).
 
@@ -26,23 +28,22 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 
 | Variable | Description |
 |----------|-------------|
-| `API_ENCRYPTION_KEY` | Encrypts stored Sim API-key material; exactly 64 hex characters. When unset, legacy API keys can be stored in plain text, and the app logs a warning |
-| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints. Required for [background jobs](/platform/self-hosting/background-jobs) |
-| `REDIS_TLS_SERVERNAME` | TLS server name for a `rediss://` `REDIS_URL` with an IPv4 address. Required then, on the app and realtime. See [TLS to an IP address](/platform/self-hosting/redis#tls-to-an-ip-address) |
+| `REDIS_TLS_SERVERNAME` | TLS server name for a `rediss://` `REDIS_URL` with an IPv4 address. Required then, on the app and realtime. See [TLS to an IP address](/platform/self-hosting/storage#tls-to-an-ip-address) |
 | `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host |
 | `TRUSTED_ORIGINS` | Comma-separated additional origins (apex + `www`, alias domains) that auth and realtime trust. Pages on these origins can also use a visitor's access to a protected chat. Each must be a full `http://` or `https://` origin; other entries are ignored with a warning |
 | `AUTH_TRUSTED_PROXIES` | Comma-separated reverse-proxy IPs/CIDRs so the client IP cannot be forged through `X-Forwarded-For` |
 | `INTERNAL_API_BASE_URL` | Internal URL for server-side self-calls, such as `http://sim-app.simstudio.svc.cluster.local:3000`. Defaults to the public base URL |
 | `SOCKET_SERVER_URL` | Internal URL the app uses to reach realtime. Compose sets `http://realtime:3002` and Helm sets the realtime Service |
 | `INTERNAL_JWT_SECRET` | Separate signing key for the app's internal tokens, at least 32 characters. Falls back to `INTERNAL_API_SECRET` |
-| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` writes `INFO` |
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` sets `INFO`, and so does the Helm chart unless you use `app.secrets.existingSecret` |
 | `SIM_MCP_URL` | Public URL of the [Sim MCP server](/mcp/overview) when you serve it on its own host, such as `https://mcp.example.com/mcp`. Point that host at the app; Sim serves only the MCP endpoint and its OAuth metadata there, and stops serving `/api/mcp` on the app host so clients use one URL. Defaults to `<NEXT_PUBLIC_APP_URL>/api/mcp` |
 | `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` | `true` makes Sim identify itself to MCP OAuth servers that support it with a client ID metadata document, instead of registering a new client at each server. The server reads `<NEXT_PUBLIC_APP_URL>/api/mcp/oauth/client-metadata`, so turn it on only when that HTTPS URL is reachable from the internet. Off by default, and no effect while the app URL is not HTTPS. See [MCP client registration](/agents/mcp#oauth-client-registration) |
-| `ENCRYPT_ACCOUNT_TOKENS` | `false` stops sealing connected-account OAuth tokens on write and during `migrate`. See [Account token sealing](/platform/self-hosting/security#account-token-sealing) |
 | `DATABASE_REPLICA_URL` | Read-replica connection string for log listing, audit logs, and dashboard aggregations. Falls back to the primary |
 | `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload: `WEB` (the app's main pool), `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, or `AUTH` inside the app, and `REALTIME` for realtime. Each falls back to `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
 
 ## AI providers
+
+Agent blocks run on provider keys a workspace **Admin** saves under **Settings → BYOK**, or on a key entered in the block. Of the keys below, they use only the Together AI, Fireworks AI, and Baseten ones and the model servers. The OpenAI, Gemini, Mistral, and Cohere keys serve knowledge bases and other built-in AI features. To run Agent blocks on the deployment's own credentials, use [Amazon Bedrock](#aws-bedrock) or Azure.
 
 | Variable | Provider |
 |----------|----------|
@@ -139,7 +140,7 @@ When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropi
 
 ### Self-hosted OpenAI-compatible endpoints
 
-`VLLM_BASE_URL` and `VLLM_API_KEY` connect vLLM or LM Studio; `LITELLM_BASE_URL` and `LITELLM_API_KEY` connect a LiteLLM proxy. See [Local models](/platform/self-hosting/local-models).
+`VLLM_BASE_URL` and `VLLM_API_KEY` connect vLLM or LM Studio; `LITELLM_BASE_URL` and `LITELLM_API_KEY` connect a LiteLLM proxy. See [Local models](/platform/self-hosting/chat#local-models).
 
 ### Speech-to-text
 
@@ -200,11 +201,11 @@ Raise both settings when your provider account has a higher tier or quota than t
 
 ## Login providers
 
-Google, GitHub, and Microsoft sign-in and the `DISABLE_*_AUTH` switches: [Authentication](/platform/self-hosting/authentication#social-login).
+Google, GitHub, and Microsoft sign-in and the `DISABLE_*_AUTH` switches: [Sign-in and email](/platform/self-hosting/authentication#social-login).
 
 ## Integration credentials
 
-OAuth integrations need a provider app and its credentials; API-key integrations need no deployment configuration. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth).
+OAuth integrations need a provider app and its credentials; API-key integrations need no deployment configuration. See [Integrations and Sim Search](/platform/self-hosting/integrations-oauth).
 
 ### Microsoft tenant and cloud [#microsoft-tenant-and-cloud]
 
@@ -231,7 +232,7 @@ See [AWS credentials](/integrations/aws-credentials#self-hosted-deployments) for
 
 ## Access control
 
-The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE_PUBLIC_API`, and `DISABLE_AUTH`: [Authentication](/platform/self-hosting/authentication).
+The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE_PUBLIC_API`, and `DISABLE_AUTH`: [Sign-in and email](/platform/self-hosting/authentication).
 
 ## Code execution
 
@@ -246,14 +247,15 @@ The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE
 | `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Largest argument payload of one such call, in JSON characters (default `262144`) |
 | `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Largest result payload of one such call, in JSON characters (default `16777216`) |
 
-Plain JavaScript without imports runs in isolated-vm workers in the app container. Everything else needs a remote provider; its `E2B_*`, `DAYTONA_*`, and `SANDBOX_K8S_*` variables are in [Sandboxes](/platform/self-hosting/sandboxes).
+Plain JavaScript without imports runs in isolated-vm workers in the app container. Everything else needs a remote provider; its `E2B_*`, `DAYTONA_*`, and `SANDBOX_K8S_*` variables are in [Code sandboxes](/platform/self-hosting/sandboxes).
 
 ## Chat and PII [#chat--pii]
 
 | Variable | Description |
 |----------|-------------|
-| `COPILOT_API_KEY`, `SIM_AGENT_API_URL`, `MOTHERSHIP_SIM_TRANSPORT` | Connect to the Chat service; see [Connection settings](/platform/self-hosting/chat#connection-settings) |
-| `NEXT_PUBLIC_CHAT_DISABLED` | `true` hides the Chat module. See [Hide Chat](/platform/self-hosting/chat#hide-chat) |
+| `COPILOT_API_KEY` | Turns on Chat by connecting to the Mothership; see [Turn on Chat](/platform/self-hosting/chat#use-the-sim-hosted-service) |
+| `SIM_AGENT_API_URL`, `MOTHERSHIP_SIM_TRANSPORT` | Point Sim at a Mothership you run; see [Connection settings](/platform/enterprise/mothership#connection-settings) |
+| `NEXT_PUBLIC_CHAT_DISABLED` | `true` hides the Chat module, even with `COPILOT_API_KEY` set. See [Hide Chat](/platform/self-hosting/chat#hide-chat) |
 | `PII_URL` | Base URL of the Presidio service behind PII detection and redaction. The Helm chart wires it to its `pii` Service when `pii.enabled`; on Compose, point it at the PII service on your network. Unset, it is `http://localhost:5001`. See [PII redaction](/platform/self-hosting/security#pii-redaction) |
 | `ADMIN_API_KEY` | Admin API key for GitOps operations and organization provisioning |
 
@@ -264,10 +266,10 @@ On billing-disabled self-hosted deployments, configuration enables enterprise fe
 | Variable | Description |
 |----------|-------------|
 | `ENTERPRISE_ENABLED` | Enable the whole enterprise feature set. See [the feature flag reference](/platform/enterprise/self-hosted#feature-flag-reference) |
-| `SSO_ENABLED` | Enable SAML and OIDC single sign-on on its own. See [Authentication](/platform/self-hosting/authentication#sso-saml-and-oidc) |
+| `SSO_ENABLED` | Enable SAML and OIDC single sign-on on its own. See [Sign-in and email](/platform/self-hosting/authentication#sso-saml-and-oidc) |
 | `SSO_SKIP_DOMAIN_VERIFICATION` | Skip the DNS challenge when an administrator clicks Verify on a domain. Self-hosted only; trusts administrator claims for SSO and SCIM across the instance. See [Verified domains](/platform/enterprise/verified-domains#skip-dns-verification) |
 | `SCIM_ENABLED` | Enable directory provisioning on its own. Needs SSO. See [Directory provisioning](/platform/enterprise/scim) |
-| `KNOWLEDGE_MEMBER_ACCESS` | `true` turns on Sim Search and permission-aware [connection methods](/knowledgebase/connectors#choose-a-connection-method) for knowledge bases. Search and **Member accounts** also need `CREDENTIAL_GROUPS`; with both set, knowledge base searches default to hybrid and favor recent documents. Not covered by `ENTERPRISE_ENABLED`. See [Sim Search](/platform/self-hosting/search) |
+| `KNOWLEDGE_MEMBER_ACCESS` | `true` turns on Sim Search and permission-aware [connection methods](/knowledgebase/connectors#choose-a-connection-method) for knowledge bases. Search and **Member accounts** also need `CREDENTIAL_GROUPS`; with both set, knowledge base searches default to hybrid and favor recent documents. Not covered by `ENTERPRISE_ENABLED`. See [Sim Search](/platform/self-hosting/integrations-oauth#sim-search) |
 | `INSTANCE_ORG_NAME` | Name of the organization every user joins automatically at signup |
 | `INSTANCE_ORG_SLUG` | Slug for that organization (derived from the name when omitted) |
 | `INSTANCE_ORG_OWNER_EMAIL` | Owner of that organization (defaults to the first user to sign up) |
@@ -276,11 +278,11 @@ Most enterprise features read their settings from the organization that owns a w
 
 ## File storage
 
-Uploads go to local disk until you configure S3, Azure Blob, or Google Cloud Storage. The variables, bucket layout, and IAM policy are in [Object storage](/platform/self-hosting/object-storage).
+Uploads go to local disk until you configure S3, Azure Blob, or Google Cloud Storage. The variables, bucket layout, and IAM policy are in [Object storage](/platform/self-hosting/storage#object-storage).
 
 ## Email providers
 
-Every configured provider is tried in order, **Resend → AWS SES → SMTP → Azure Communication Services → Gmail**. Without one, nothing is sent; see [Email](/platform/self-hosting/email).
+Every configured provider is tried in order, **Resend → AWS SES → SMTP → Azure Communication Services → Gmail**. Without one, nothing is sent; see [Email](/platform/self-hosting/authentication#email).
 
 ## Networking and execution limits [#networking--limits]
 
@@ -324,10 +326,10 @@ Stock Compose and Helm set none of these caps, so a limit that persists after an
 
 ## Observability
 
-`LOG_LEVEL` is above. The OpenTelemetry variables and `NEXT_TELEMETRY_DISABLED` are in [Observability](/platform/self-hosting/observability#telemetry).
+`LOG_LEVEL` is above. The OpenTelemetry variables and `NEXT_TELEMETRY_DISABLED` are in [Telemetry](/platform/self-hosting/scaling#telemetry).
 
 ## Related docs
 
-- [Authentication](/platform/self-hosting/authentication)
-- [Verify your install](/platform/self-hosting/verify)
+- [Sign-in and email](/platform/self-hosting/authentication)
+- [Go to production](/platform/self-hosting/production)
 - [Security](/platform/self-hosting/security)

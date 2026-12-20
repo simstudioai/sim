@@ -176,7 +176,8 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   memory_unavailable: "Sim couldn't save it just now. Sim will try again.",
   no_personal_workspace: 'It needs your personal workspace, which is not ready yet.',
   missing_scope: "Your Glean sign-in doesn't allow reading it.",
-  toolset_disabled: "Reading it is turned off in your company's Glean.",
+  toolset_disabled:
+    "Your company's Glean doesn't let Sim read it. Ask your Glean admin to turn that on, then retry.",
   unexpected_shape: 'Glean sent something Sim could not read.',
   too_large: "It's larger than Sim's file limit.",
   missing_date: "Glean didn't say when it happened.",

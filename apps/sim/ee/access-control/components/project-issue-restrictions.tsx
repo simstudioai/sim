@@ -52,7 +52,7 @@ export function ProjectIssueRestrictions({
       }
     >
       {projects.error && (
-        <p className='pl-2 text-[var(--text-muted)] text-caption'>{projects.error.message}</p>
+        <p className='pl-2 text-caption text-[var(--text-muted)]'>{projects.error.message}</p>
       )}
       <div className='flex flex-col gap-0.5'>
         {choices.map((project) => (

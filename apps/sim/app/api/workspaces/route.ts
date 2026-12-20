@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { type WorkspaceMode, workflow } from '@sim/db/schema'
+import { workflow, type WorkspaceMode } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
@@ -130,17 +130,10 @@ export const GET = withRouteHandler(async (request: Request) => {
 
     await migrateExistingWorkflows(session.user.id, defaultWorkspace.id)
 
-    const refreshedCreationPolicy = await getWorkspaceCreationPolicy({
-      userId: session.user.id,
-      activeOrganizationId,
-    })
-
-    return NextResponse.json({
-      workspaces: [defaultWorkspace],
-      lastActiveWorkspaceId,
-      pinnedWorkspaceIds,
-      creationPolicy: refreshedCreationPolicy,
-    })
+    /** Re-listed so the new workspace reaches the client as the same summary every list row is. */
+    return NextResponse.json(
+      await listWorkspacesForViewer({ userId: session.user.id, activeOrganizationId, scope })
+    )
   }
 
   if (scope === 'active') {

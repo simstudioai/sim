@@ -45,8 +45,8 @@ export function NoOrganizationView({
       <div>
         <div className='flex flex-col gap-5'>
           <div>
-            <h4 className='text-[var(--text-primary)] text-base'>Create your organization</h4>
-            <p className='mt-1 text-[var(--text-muted)] text-small'>
+            <h4 className='text-base text-[var(--text-primary)]'>Create your organization</h4>
+            <p className='mt-1 text-small text-[var(--text-muted)]'>
               You're subscribed to a {hasEnterprisePlan ? 'enterprise' : 'team'} plan. Create your
               organization to start collaborating with your team.
             </p>
@@ -58,7 +58,7 @@ export function NoOrganizationView({
               type='text'
               name='fakeusernameremembered'
               autoComplete='username'
-              className='-left-[9999px] pointer-events-none absolute opacity-0'
+              className='pointer-events-none absolute -left-[9999px] opacity-0'
               tabIndex={-1}
               readOnly
               aria-hidden='true'
@@ -85,7 +85,7 @@ export function NoOrganizationView({
             <div>
               <Label htmlFor='orgSlug'>Team URL</Label>
               <div className='mt-1 flex items-center'>
-                <div className='rounded-l-[6px] border border-[var(--border-1)] border-r-0 bg-[var(--surface-4)] px-3 py-1.5 text-[var(--text-muted)] text-small'>
+                <div className='rounded-l-[6px] border border-r-0 border-[var(--border-1)] bg-[var(--surface-4)] px-3 py-1.5 text-small text-[var(--text-muted)]'>
                   sim.ai/team/
                 </div>
                 <ChipInput
@@ -101,7 +101,7 @@ export function NoOrganizationView({
 
             <div className='flex flex-col gap-2'>
               {error && (
-                <p className='text-[var(--text-error)] text-small leading-tight'>{error}</p>
+                <p className='text-small leading-tight text-[var(--text-error)]'>{error}</p>
               )}
               <div className='flex justify-end'>
                 <Button
@@ -130,7 +130,7 @@ export function NoOrganizationView({
               type='text'
               name='fakeusernameremembered'
               autoComplete='username'
-              className='-left-[9999px] pointer-events-none absolute opacity-0'
+              className='pointer-events-none absolute -left-[9999px] opacity-0'
               tabIndex={-1}
               readOnly
               aria-hidden='true'
@@ -176,8 +176,8 @@ export function NoOrganizationView({
   return (
     <div className='flex flex-col gap-5'>
       <div className='flex flex-col gap-2'>
-        <h3 className='text-[var(--text-primary)] text-base'>No Team Workspace</h3>
-        <p className='text-[var(--text-secondary)] text-small'>
+        <h3 className='text-base text-[var(--text-primary)]'>No Team Workspace</h3>
+        <p className='text-small text-[var(--text-secondary)]'>
           You don't have a team workspace yet. To collaborate with others, first upgrade to a team
           or enterprise plan.
         </p>

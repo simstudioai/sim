@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { customTools, mcpServers, workflow, workflowBlocks } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'
-import { and, asc, eq, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { SubBlockRecord } from '@/lib/workflows/persistence/remap-internal-ids'
 import { ENV_REF_PATTERN, remapSubBlocks } from '@/lib/workflows/references/remap-references'
 import { isSyntheticToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
@@ -204,14 +204,20 @@ function referencesKey(column: unknown, envKey: string) {
 /**
  * A row holding a sealed value. A sealed secret field may hide a reference (`Bearer {{KEY}}` is a
  * literal secret) that no text match can see, so such rows are read on their own budget and the
- * walk over their opened values decides.
+ * walk over their opened values decides. Only a whole envelope counts, so text that merely starts
+ * like one never spends that budget.
  */
 function holdsSealedValue(column: unknown) {
   return sql`${column} ~ ${SEALED_VALUE_PATTERN}`
 }
 
-/** A whole envelope as a JSON string, the only form the codec opens (`isSealed`). */
-const SEALED_VALUE_PATTERN = '"enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:([0-9a-f]{2})*:[0-9a-f]{32}"'
+/**
+ * A whole envelope as a JSON string, the only form the codec opens (`isSealed`). The string must
+ * start where a JSON value can (after `:`, `,` or `[`), so an envelope quoted inside another value
+ * (`"\"enc:v1:…"`) does not count.
+ */
+const SEALED_VALUE_PATTERN =
+  '[:,[]\\s*"enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:([0-9a-f]{2})*:[0-9a-f]{32}"'
 
 /**
  * Every place in a workspace that names one secret: the blocks that reference it as
@@ -270,6 +276,10 @@ export async function scanSecretReferences({
       .limit(limit + 1)
 
   const blockText = sql`${workflowBlocks.subBlocks}::text`
+  // `headers` is a `json` column, so `::text` is the only safe read here — a jsonb
+  // operator would raise 42883 and abort the statement.
+  const headersText = sql`${mcpServers.headers}::text`
+  const serverNamesKey = sql`(${referencesKey(mcpServers.url, name)} OR ${referencesKey(headersText, name)})`
   const [candidates, sealedCandidates, tools, servers] = await Promise.all([
     readCandidates(referencesKey(blockText, name), BLOCK_CANDIDATE_CEILING),
     readCandidates(holdsSealedValue(blockText), SEALED_CANDIDATE_CEILING),
@@ -291,12 +301,11 @@ export async function scanSecretReferences({
         and(
           eq(mcpServers.workspaceId, workspaceId),
           isNull(mcpServers.deletedAt),
-          // `headers` is a `json` column, so `::text` is the only safe read here — a jsonb
-          // operator would raise 42883 and abort the statement.
-          sql`(${referencesKey(mcpServers.url, name)} OR ${referencesKey(sql`${mcpServers.headers}::text`, name)})`
+          or(serverNamesKey, holdsSealedValue(headersText))
         )
       )
-      .orderBy(asc(mcpServers.name))
+      // Servers whose text names the key come first, so sealed ones never displace them from the cap.
+      .orderBy(desc(sql`${serverNamesKey} IS TRUE`), asc(mcpServers.name))
       .limit(RESOURCE_SCAN_LIMIT + 1),
   ])
 

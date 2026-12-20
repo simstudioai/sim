@@ -1,8 +1,8 @@
 import {
   type DelegatedPrincipal,
   type OrganizationDelegatedPrincipal,
-  type Principal,
   parsePrincipal,
+  type Principal,
   resolvePrincipalExecutionActorUserId,
   resolvePrincipalSubjectUserId,
 } from '@sim/auth/principal'
@@ -29,6 +29,7 @@ import { listMcpServersUseCase } from '@/lib/mcp/application/use-cases'
 import { parseMcpToolTarget } from '@/lib/mcp/utils'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { buildIntegrationToolSchemas, type ToolSchema } from '@/lib/mothership/chat/payload'
@@ -37,6 +38,7 @@ import type {
   IntegrationCatalogResponse,
 } from '@/lib/mothership/generated/integration-catalog'
 import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import {
   assertPermissionsAllowed,
@@ -324,12 +326,17 @@ const catalogUseCase = defineAuthorizedChatUseCase({
   authorizationOptions: {
     delegation: { audience: INTEGRATION_CATALOG_AUDIENCE, isWithinScope: () => true },
   },
-  async execute({ input, context }) {
+  async execute({ principal, input, context }) {
     if (input.mcpExecution && context.organizationId)
       throw new OrchestrationError('forbidden', 'Executor catalogs require workspace agent scope')
     let workspaceId = context.workspaceId
     if (context.organizationId && input.workspaceId) {
-      workspaceId = (await resolveInvocationWorkspace(context, input.workspaceId)).workspaceId
+      workspaceId = (
+        await resolveInvocationWorkspace(
+          { ...context, userIsActing: principalHoldsGrants(principal, context.userId) },
+          input.workspaceId
+        )
+      ).workspaceId
     }
     const mcpOnly = input.toolId?.startsWith('mcp-') || input.service?.startsWith('mcp:')
     const [tools, connectedProviderIds]: [ToolSchema[], string[]] = await Promise.all([
@@ -367,7 +374,20 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })
     }
     try {
-      await assertPermissionsAllowed({ userId: context.userId, workspaceId, toolKind: 'mcp' })
+      await assertPermissionsAllowed({
+        userId: context.userId,
+        workspaceId,
+        toolKind: 'mcp',
+        /**
+         * Listing is not authorization: a chat lists what its user could hold, and execution
+         * decides. A Sim Chat block lists by the principal of the run that started it, which the
+         * worker's catalog contract carries without the acting bit until that shared contract
+         * adds it, so a run a Chat turn started lists by its group alone.
+         */
+        grants: input.mcpExecution?.principal
+          ? principalHoldsGrants(parsePrincipal(input.mcpExecution.principal), context.userId)
+          : !input.mcpExecution,
+      })
     } catch (error) {
       if (selectionScoped || targeted || !(error instanceof McpToolsNotAllowedError)) throw error
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })
@@ -462,7 +482,11 @@ const catalogUseCase = defineAuthorizedChatUseCase({
  */
 async function listUsableMcpServerIds(userId: string, workspaceId: string): Promise<Set<string>> {
   const { servers } = await listMcpServersUseCase.execute({
-    principal: createCopilotChatPrincipal({ userId, workspaceId }, MCP_SERVER_DELEGATION_AUDIENCE),
+    /** Listing is not authorization: it lists what the user could hold, and execution decides. */
+    principal: createCopilotChatPrincipal(
+      { userId, userIsActing: WORKER_TURN_IS_ACTING, workspaceId },
+      MCP_SERVER_DELEGATION_AUDIENCE
+    ),
     input: { workspaceId },
   })
   return new Set(

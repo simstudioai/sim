@@ -91,6 +91,7 @@ const principal: WorkflowExecutionDelegatedPrincipal = createExecutorPrincipal({
 
 const copilotPrincipal = createCopilotApplicationPrincipal(
   {
+    userIsActing: true,
     userId: 'user-1',
     workspaceId: 'workspace-1',
     chatId: 'chat-1',

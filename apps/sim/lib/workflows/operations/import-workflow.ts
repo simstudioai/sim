@@ -19,9 +19,9 @@ import { serializeZodIssues } from '@/lib/api/server'
 import { collectStrippedWorkspaceBindings } from '@/lib/workflows/credentials/extractor'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import {
+  performCreateWorkflow,
   type PerformCreateWorkflowParams,
   type PerformCreateWorkflowResult,
-  performCreateWorkflow,
   performCreateWorkflowTransition,
 } from '@/lib/workflows/orchestration'
 import {
@@ -79,6 +79,8 @@ export interface ImportWorkflowParams {
    * changed.
    */
   capabilityUserId: string | null
+  /** Whether `capabilityUserId` is the person acting, so their access grants count. */
+  capabilityHoldsGrants: boolean
   requestId: string
 }
 
@@ -225,7 +227,8 @@ async function executeImportWorkflowIntoWorkspace(
   params: ImportWorkflowParams,
   createWorkflow: (params: PerformCreateWorkflowParams) => Promise<PerformCreateWorkflowResult>
 ): Promise<ImportWorkflowResult> {
-  const { workspaceId, folderId, userId, capabilityUserId, requestId } = params
+  const { workspaceId, folderId, userId, capabilityUserId, capabilityHoldsGrants, requestId } =
+    params
 
   const [workspaceData] = await db
     .select({ id: workspace.id })
@@ -314,6 +317,7 @@ async function executeImportWorkflowIntoWorkspace(
   const withheldBlockType = capabilityUserId
     ? await findWithheldBlockType({
         userId: capabilityUserId,
+        grants: capabilityHoldsGrants,
         workspaceId,
         blocks: Object.values(workflowState.blocks),
       })
@@ -377,7 +381,11 @@ async function executeImportWorkflowIntoWorkspace(
          * and the two agree by construction: both read `capabilityUserId`, and
          * an import with no governed user passes `null` to both.
          */
-        { workspaceId, subjectUserId: capabilityUserId ?? null },
+        {
+          workspaceId,
+          subjectUserId: capabilityUserId ?? null,
+          subjectHoldsGrants: capabilityHoldsGrants,
+        },
         tx
       )
       if (!saveResult.success) {
@@ -428,7 +436,7 @@ async function executeImportWorkflowIntoWorkspace(
   try {
     const { saved, errors: toolErrors } = await extractAndPersistCustomTools(
       workflowState,
-      workspaceId,
+      { workspaceId, subjectUserId: capabilityUserId, subjectHoldsGrants: capabilityHoldsGrants },
       userId
     )
     if (saved > 0 || toolErrors.length > 0) {

@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, organization, type WorkspaceMode, workspace } from '@sim/db/schema'
+import { member, organization, workspace, type WorkspaceMode } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
@@ -61,10 +61,10 @@ function subscriptionHoldsOrganizationWorkspaces(
 ): boolean {
   return Boolean(
     subscription &&
-      hasUsableSubscriptionStatus(subscription.status) &&
-      (memberWorkspace
-        ? isEnterprise(subscription.plan)
-        : isTeam(subscription.plan) || isEnterprise(subscription.plan))
+    hasUsableSubscriptionStatus(subscription.status) &&
+    (memberWorkspace
+      ? isEnterprise(subscription.plan)
+      : isTeam(subscription.plan) || isEnterprise(subscription.plan))
   )
 }
 
@@ -241,7 +241,8 @@ export async function resolveGoverningPermissionGroupOrganization(params: {
  * {@link resolveGoverningPermissionGroupOrganization}.
  *
  * LOCK ORDER: `organization-mutation:<org>` → `user-billing-identity:<user>` →
- * `<user>:<org>` → `permission_group:<org>` (a leaf lock — see
+ * `<user>:<org>` → `organization-seats:<org>` (taken only by an admission that
+ * validates seats) → `permission_group:<org>` (a leaf lock — see
  * `lib/permission-groups/locks.ts`). The permission-group lock is taken LAST,
  * and only AFTER live membership has been confirmed, so a caller who turns out
  * not to belong to the organization never serializes against its admins.
@@ -253,6 +254,13 @@ export async function resolveGoverningPermissionGroupOrganization(params: {
  * the caller's inserts need its protection. The refusal order shifts with it:
  * an organization that BOTH lapsed and withholds the capability now reports the
  * lapse, which is the condition the admin must fix first anyway.
+ *
+ * A member workspace holds the organization lock shared and row-locks the
+ * subscription `FOR SHARE`: it changes nothing organization-wide, and everything
+ * it rechecks (membership, owner, plan, the setting) is written under the
+ * exclusive lock or by an `UPDATE` that a `FOR SHARE` holder blocks. Joining a
+ * whole directory queues one creation per person; they must not run one at a
+ * time, or hold every admission back while each seeds its starter workflow.
  */
 export async function lockWorkspaceCreationContext(
   tx: DbTransaction,
@@ -278,6 +286,7 @@ export async function lockWorkspaceCreationContext(
   await acquireOrganizationUserMutationLocks(tx, {
     userId,
     organizationIds: organizationId ? [organizationId] : [],
+    organizationLock: grant === 'member' ? 'shared' : 'exclusive',
   })
   const currentMembership = await getUserOrganization(userId, tx)
   if (
@@ -299,7 +308,7 @@ export async function lockWorkspaceCreationContext(
       const currentSubscription = await getOrganizationSubscription(organizationId, {
         executor: tx,
         onError: 'throw',
-        forUpdate: true,
+        ...(grant === 'member' ? { forShare: true } : { forUpdate: true }),
       })
       if (
         !subscriptionHoldsOrganizationWorkspaces(currentSubscription, {
@@ -331,6 +340,7 @@ export async function lockWorkspaceCreationContext(
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
+        userId,
         'workspace.create',
         tx
       )
@@ -602,6 +612,7 @@ export async function getWorkspaceCreationPolicy({
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
+        userId,
         'workspace.create',
         db
       )

@@ -29,10 +29,11 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
   getUserPermissionConfigForOrganization,
-  resolveSearchApiAccess,
+  resolvePersonalKeyAccess,
 } from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
@@ -107,17 +108,22 @@ export async function requireOrganizationMembership(
     organizationId,
     minimumRole,
     capability,
+    true,
     isUserCredentialPrincipal(principal) ? principal : undefined,
     options
   )
 }
 
-/** Rechecks membership for a subject whose principal and delegation were already validated. */
+/**
+ * Rechecks membership for a subject whose principal and delegation were already validated.
+ * `grants` says whether the subject is the person acting, so their access grants count.
+ */
 export async function requireOrganizationSubjectMembership(
   userId: string,
   organizationId: string,
   minimumRole: 'member' | 'admin',
   capability: OperationDeclarableCapability | 'none',
+  grants: boolean,
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
@@ -129,18 +135,20 @@ export async function requireOrganizationSubjectMembership(
   if (minimumRole === 'admin' && !isOrgAdminRole(role)) throw new OrganizationAdminRequiredError()
   const searchApi =
     options.searchApi && userCredential?.kind === 'personal_api_key'
-      ? await resolveSearchApiAccess(userId, organizationId, options.executor)
+      ? await resolvePersonalKeyAccess(userId, organizationId, options.executor)
       : null
   const config = searchApi
     ? searchApi.config
     : capability === 'none' && !userCredential
       ? null
-      : options.executor
-        ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
-        : await getUserPermissionConfigForOrganization(organizationId)
+      : await getUserPermissionConfigForOrganization(
+          organizationId,
+          grants ? userId : null,
+          options.executor
+        )
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
-      if (!searchApi.granted) throw new SearchApiNotGrantedError()
+      if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
     } else if (capabilityDeniedBy('personal_api_key.use', config)) {
       refuseCapability('personal_api_key.use')
     }
@@ -175,6 +183,8 @@ export function requireAllowedOrganizationPrincipal(
 
 /** Slack Search answers one event; a workflow delegation lives no longer than its executor grant. */
 const SLACK_SEARCH_DELEGATION_MAX_TTL_MS = 60_000
+/** Answers one request of the realtime relay, which asks again for the next. */
+export const REALTIME_DELEGATION_MAX_TTL_MS = 60_000
 
 function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrincipal): boolean {
   const lifetime = principal.expiresAt.getTime() - principal.issuedAt.getTime()
@@ -190,6 +200,11 @@ function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrin
       return (
         lifetime <= EXECUTOR_DELEGATION_TTL_MS &&
         Boolean(principal.resourceScope.workflowId && principal.resourceScope.workspaceId)
+      )
+    case 'realtime':
+      return (
+        lifetime <= REALTIME_DELEGATION_MAX_TTL_MS &&
+        Boolean(principal.resourceScope.meetingId && principal.resourceScope.connectionId)
       )
   }
 }
@@ -253,6 +268,7 @@ async function authorizeOrganizationMember(
       context.organizationId,
       operation.minimumRole,
       operation.capability,
+      principalHoldsGrants(principal, principal.subjectUserId),
       undefined,
       options
     )

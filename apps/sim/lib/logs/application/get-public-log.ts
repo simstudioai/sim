@@ -9,11 +9,7 @@ import { logDelegationAuthorization } from '@/lib/logs/application/authorization
 import { logOperations } from '@/lib/logs/application/operations'
 import { buildCostLedger } from '@/lib/logs/cost-ledger'
 import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
-import {
-  logProjectionSubjectUserId,
-  projectExecutionData,
-  resolveLogFieldProjection,
-} from '@/lib/logs/projection'
+import { projectExecutionData, resolvePrincipalLogFieldProjection } from '@/lib/logs/projection'
 import { getPublicWorkflowLog, getPublicWorkflowLogScope } from '@/lib/logs/public-queries'
 import { sanitizeExecutionSnapshotState } from '@/lib/logs/snapshot-sanitizer'
 import {
@@ -111,11 +107,7 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
      * it this route published the whole trace and the itemized ledger to a
      * member whose group withholds both everywhere else.
      */
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
 
     const log = await getPublicWorkflowLog(
       { column: 'executionId', value: context.executionId },

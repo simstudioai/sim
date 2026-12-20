@@ -1,20 +1,17 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { PASTE_LIMITS, utf8ByteLength } from '@sim/utils/paste'
 import { recordContentUse } from '@/lib/content-use/record'
 import { admitContent } from '@/lib/core/application'
-import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
-import { MATERIALIZE_CONCURRENCY } from '@/lib/core/utils/concurrency'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getWorkspaceFile } from '@/lib/uploads/contexts/workspace/file-manager'
 import { extractEmbeddedFileRefs } from '@/lib/uploads/server/embedded-image-refs'
 import { createMarkdownExport, MarkdownExportSizeError } from '@/lib/uploads/server/markdown-export'
-import { storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
 import { isMarkdownFile } from '@/lib/uploads/utils/file'
 import { defineAuthorizedWorkspaceFileUseCase } from '@/lib/workspace-files/application/authorized-workspace-file-use-case'
 import { resolveActiveWorkspaceFileContext } from '@/lib/workspace-files/application/file-context'
+import { resolveMarkdownExportAssets } from '@/lib/workspace-files/application/markdown-export-assets'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
-import { downloadWorkspaceFileRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
 
 export interface ExportWorkspaceFileSnapshotInput {
   fileId: string
@@ -50,32 +47,17 @@ export const exportWorkspaceFileSnapshot = defineAuthorizedWorkspaceFileUseCase(
 
     /** The snapshot text is the caller's own; each embedded asset is admitted by its record read. */
     await admitContent(principal, [])
-    const { ids } = extractEmbeddedFileRefs(input.content)
-    const targets = await mapWithConcurrency(ids, MATERIALIZE_CONCURRENCY, async (imageId) => {
-      try {
-        const { file: asset } = await downloadWorkspaceFileRecord.execute({
-          principal,
-          input: { fileId: storedFileId(imageId), assertedWorkspaceId: context.workspaceId },
-        })
-        return {
-          imageId,
-          key: asset.key,
-          context: asset.storageContext ?? 'workspace',
-          originalName: asset.name,
-          size: asset.size,
-        }
-      } catch (error) {
-        const code = asOrchestrationError(error)?.code
-        if (code === 'not_found' || code === 'forbidden') return null
-        throw error
-      }
-    })
+    const assets = await resolveMarkdownExportAssets(
+      principal,
+      context.workspaceId,
+      extractEmbeddedFileRefs(input.content).ids
+    )
 
     try {
       const exported = await createMarkdownExport({
         content: Buffer.from(input.content),
         fileName: file.name,
-        assets: targets.filter((target) => target !== null),
+        assets,
       })
       return { file, ...exported }
     } catch (error) {

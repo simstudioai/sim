@@ -29,20 +29,20 @@ import {
   listOrganizationInvitationWorkspaceRecords,
   listOrganizationRecordsForUser,
   listOrganizationWorkspaceRecords,
+  organizationCursorKeys,
   type OrganizationInvitationSortBy,
   type OrganizationListOptions,
   type OrganizationSortBy,
   type OrganizationWorkspaceFilters,
   type OrganizationWorkspaceListSortBy,
   type OrganizationWorkspaceSortBy,
-  organizationCursorKeys,
   requireOrganizationInvitationRecord,
   requireOrganizationRecord,
 } from '@/lib/organizations/queries'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
-import { type WorkspaceActivity, withWorkspaceActivity } from '@/lib/workspaces/inactivity'
+import { withWorkspaceActivity, type WorkspaceActivity } from '@/lib/workspaces/inactivity'
 
 type OrganizationWorkspaceRecord = Awaited<
   ReturnType<typeof listOrganizationWorkspaceRecords>
@@ -119,7 +119,7 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
     let chatAccess: OrganizationChatAccess | undefined
     if (input.includeChatAccess) {
       const [config, searchAccess] = await Promise.all([
-        getUserPermissionConfigForOrganization(context.organizationId),
+        getUserPermissionConfigForOrganization(context.organizationId, context.userId),
         resolveKnowledgeAccessAvailability({ organizationId: context.organizationId }),
       ])
       chatAccess = projectOrganizationChatAccess({ role: context.role, config, searchAccess })
@@ -136,10 +136,18 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
 })
 
 /** permission-group-enforced: organization.member_directory — administrators retain their member-management surface. */
-export async function requireOrganizationMemberDirectory(organizationId: string, role: string) {
+export async function requireOrganizationMemberDirectory(
+  organizationId: string,
+  userId: string,
+  role: string
+) {
   if (
     !isOrgAdminRole(role) &&
-    (await isOrganizationCapabilityWithheld(organizationId, 'organization.member_directory'))
+    (await isOrganizationCapabilityWithheld(
+      organizationId,
+      userId,
+      'organization.member_directory'
+    ))
   )
     refuseCapability('organization.member_directory')
 }
@@ -153,7 +161,7 @@ export const listOrganizationMembers = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.listMembers,
   authorizeResource: ({ input, context }) =>
     'role' in context
-      ? requireOrganizationMemberDirectory(input.organizationId, context.role)
+      ? requireOrganizationMemberDirectory(input.organizationId, context.userId, context.role)
       : undefined,
   async execute({
     input,

@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
+import { z } from 'zod'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
-import { serializeZodIssues } from '@/lib/api/server/validation'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
 import {
   ORGANIZATION_TOOL_CATALOG,
@@ -18,6 +18,7 @@ import type { InternalToolOperationHandler } from '@/lib/internal/tool-operation
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
 import { ORGANIZATION_TOOLS } from '@/lib/knowledge/application/organization-tool-registry'
+import { withSearchDiagnosticScope } from '@/lib/knowledge/search/diagnostics'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
 
 const logger = createLogger('OrganizationSearchToolExecution')
@@ -36,6 +37,17 @@ function failureResponse(toolId: string, error: unknown): Response {
   if (classified) return classified
   logger.error('Organization Search tool failed', { toolId, error })
   return Response.json({ error: FAILURE_MESSAGE }, { status: 500 })
+}
+
+/**
+ * Names every invalid field of a refused call by its path, such as `nativeQueries[0].provider`, so
+ * the model that wrote the call can correct all of them at once.
+ */
+function validationMessage(error: z.ZodError): string {
+  const problems = error.issues.map(({ path, message }) =>
+    path.length ? `${z.core.toDotPath(path)}: ${message}` : message
+  )
+  return `Validation error: ${problems.join('; ')}`
 }
 
 /**
@@ -62,30 +74,35 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     const raw = isPlainRecord(request.input) ? request.input : {}
     const { [RESOLVED_SECRET_PROVENANCE_FIELD]: _provenance, ...fields } = raw
     const call = ORGANIZATION_TOOLS[name].prepare(fields)
-    if (call.error)
-      return Response.json(
-        { error: 'Validation error', details: serializeZodIssues(call.error) },
-        { status: 400 }
-      )
+    if (call.error) return Response.json({ error: validationMessage(call.error) }, { status: 400 })
     const { input } = call
     // Every argument a run's secret could fill is projected out of what the tool returns.
     const modelInput = isPlainRecord(input)
       ? ORGANIZATION_TOOL_CATALOG[name].modelInputPaths.map((path) => input[path]).filter(Boolean)
       : []
-    return await respondWithResultProvenance(
-      { principal, operation: request },
-      modelInput.length ? modelInput : undefined,
-      (registry) =>
-        call.run(
-          {
-            principal,
-            organizationId: principal.organizationId,
-            registry,
-            signal: signal ?? new AbortController().signal,
-            request: { headers: request.headers },
-            surface: 'workflow',
-          },
-          (result) => result
+    return await withSearchDiagnosticScope(
+      {
+        organizationId: principal.organizationId,
+        workspaceId: principal.resourceScope.workspaceId,
+        workflowId: principal.resourceScope.workflowId,
+        executionId: principal.resourceScope.executionId,
+      },
+      () =>
+        respondWithResultProvenance(
+          { principal, operation: request },
+          modelInput.length ? modelInput : undefined,
+          (registry) =>
+            call.run(
+              {
+                principal,
+                organizationId: principal.organizationId,
+                registry,
+                signal: signal ?? new AbortController().signal,
+                request: { headers: request.headers },
+                surface: 'workflow',
+              },
+              (result) => result
+            )
         )
     )
   } catch (error) {

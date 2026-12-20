@@ -31,8 +31,7 @@ export interface AttachOwnedWorkspacesToOrganizationResult {
   skippedMembers: Array<{ userId: string; reason: string }>
 }
 
-export interface AttachOwnedWorkspacesToOrganizationTxResult
-  extends AttachOwnedWorkspacesToOrganizationResult {
+export interface AttachOwnedWorkspacesToOrganizationTxResult extends AttachOwnedWorkspacesToOrganizationResult {
   /** These best-effort derived-limit refreshes must run only after commit. */
   usageLimitUserIds: string[]
 }

@@ -86,6 +86,35 @@ Read the inventory record of one Mac: its details, hardware, operating system, a
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `computer` | object | Computer inventory record with the requested sections |
+|   ↳ `id` | string | Jamf Pro computer ID |
+|   ↳ `udid` | string | Hardware UDID |
+|   ↳ `general` | object | General section |
+|     ↳ `name` | string | Computer name |
+|     ↳ `managementId` | string | Management ID used for MDM commands |
+|     ↳ `assetTag` | string | Asset tag |
+|     ↳ `lastIpAddress` | string | Last IP address |
+|     ↳ `jamfBinaryVersion` | string | Jamf binary version |
+|     ↳ `supervised` | boolean | Whether the computer is supervised |
+|     ↳ `reportDate` | string | Last inventory report |
+|     ↳ `lastContact` | string | Last contact |
+|     ↳ `lastEnrolledDate` | string | Last enrollment |
+|   ↳ `hardware` | object | Hardware section |
+|     ↳ `serialNumber` | string | Serial number |
+|     ↳ `model` | string | Model |
+|     ↳ `modelIdentifier` | string | Model identifier |
+|     ↳ `macAddress` | string | MAC address |
+|     ↳ `appleSilicon` | boolean | Whether it has Apple silicon |
+|   ↳ `operatingSystem` | object | Operating system section |
+|     ↳ `name` | string | OS name |
+|     ↳ `version` | string | OS version |
+|     ↳ `build` | string | OS build |
+|     ↳ `fileVault2Status` | string | FileVault status |
+|   ↳ `userAndLocation` | object | User and location section |
+|     ↳ `username` | string | Assigned username |
+|     ↳ `realname` | string | Full name |
+|     ↳ `email` | string | Email |
+|     ↳ `departmentId` | string | Department ID |
+|     ↳ `buildingId` | string | Building ID |
 
 </ReferenceDetails>
 
@@ -169,6 +198,11 @@ Read the inventory record of one iPhone, iPad, Apple TV, or Vision Pro: its deta
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `mobileDevice` | object | Mobile device record with the requested sections |
+|   ↳ `mobileDeviceId` | string | Jamf Pro mobile device ID |
+|   ↳ `deviceType` | string | Device type, such as iOS |
+|   ↳ `general` | object | General section, including managementId and displayName |
+|   ↳ `hardware` | object | Hardware section, including serialNumber and model |
+|   ↳ `userAndLocation` | object | Assigned person and location |
 
 </ReferenceDetails>
 
@@ -941,12 +975,27 @@ Find the Macs with an app installed, grouped by version. Enter a below version t
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `versions` | array | Installed versions, each with its Macs |
+|   ↳ `number` | string | Version |
+|   ↳ `computerCount` | number | How many Macs have this version |
+|   ↳ `computers` | array | Macs on this version; left out when a below version is entered |
+|     ↳ `id` | number | Jamf Pro computer ID |
+|     ↳ `name` | string | Computer name |
+|     ↳ `udid` | string | UDID |
+|     ↳ `serialNumber` | string | Serial number |
 | `uniqueComputers` | array | Every Mac with the app, once each |
+|   ↳ `id` | number | Jamf Pro computer ID |
+|   ↳ `name` | string | Computer name |
+|   ↳ `udid` | string | UDID |
+|   ↳ `serialNumber` | string | Serial number |
 | `matchingComputers` | array | With a below version: the Macs on an older version, once each |
+|   ↳ `id` | number | Jamf Pro computer ID |
+|   ↳ `name` | string | Computer name |
+|   ↳ `udid` | string | UDID |
+|   ↳ `serialNumber` | string | Serial number |
 | `unparsedVersions` | array | With a below version: installed versions that could not be compared |
 |   ↳ `version` | string | Version as Jamf Pro reports it, or null when it sent no version number |
 |   ↳ `computerCount` | number | How many Macs have this version |
-| `truncated` | boolean | Whether a list of Macs was cut at $\{MAX_COMPUTERS\} |
+| `truncated` | boolean | Whether a list of Macs was cut at 500 |
 
 </ReferenceDetails>
 
@@ -1220,16 +1269,78 @@ Read what a policy does and which Macs it targets: triggers, scope, Self Service
 |       ↳ `name` | string | Name |
 |   ↳ `scope` | object | Who gets it |
 |     ↳ `allComputers` | boolean | Whether it targets every Mac |
+|     ↳ `computers` | array | Computers |
+|       ↳ `id` | number | ID |
+|       ↳ `name` | string | Name |
+|     ↳ `computerGroups` | array | Computer groups |
+|       ↳ `id` | number | ID |
+|       ↳ `name` | string | Name |
+|     ↳ `buildings` | array | Buildings |
+|       ↳ `id` | number | ID |
+|       ↳ `name` | string | Name |
+|     ↳ `departments` | array | Departments |
+|       ↳ `id` | number | ID |
+|       ↳ `name` | string | Name |
+|     ↳ `limitToUserGroups` | array | Names of the user groups the policy is limited to |
 |     ↳ `limitations` | object | Only Macs that also match these |
+|       ↳ `users` | array | Users |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `userGroups` | array | User groups |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `networkSegments` | array | Network segments |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `ibeacons` | array | iBeacons |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
 |     ↳ `exclusions` | object | Excluded from the scope |
+|       ↳ `computers` | array | Computers |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `computerGroups` | array | Computer groups |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `buildings` | array | Buildings |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `departments` | array | Departments |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `users` | array | Names of excluded users |
+|       ↳ `userGroups` | array | User groups |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `networkSegments` | array | Network segments |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
+|       ↳ `ibeacons` | array | iBeacons |
+|         ↳ `id` | number | ID |
+|         ↳ `name` | string | Name |
 |   ↳ `selfService` | object | Self Service settings |
 |     ↳ `enabled` | boolean | Whether it is offered in Self Service |
 |     ↳ `displayName` | string | Name shown in Self Service |
 |     ↳ `description` | string | Description shown in Self Service |
+|     ↳ `categories` | array | Self Service categories |
+|       ↳ `id` | number | ID |
+|       ↳ `name` | string | Name |
 |   ↳ `scripts` | array | Scripts it runs |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
 |     ↳ `priority` | string | When it runs: Before or After |
 |     ↳ `parameters` | object | Values passed to the script, only when Include Script Parameters is on |
+|       ↳ `parameter4` | string | Script parameter4 |
+|       ↳ `parameter5` | string | Script parameter5 |
+|       ↳ `parameter6` | string | Script parameter6 |
+|       ↳ `parameter7` | string | Script parameter7 |
+|       ↳ `parameter8` | string | Script parameter8 |
+|       ↳ `parameter9` | string | Script parameter9 |
+|       ↳ `parameter10` | string | Script parameter10 |
+|       ↳ `parameter11` | string | Script parameter11 |
 |   ↳ `packages` | array | Packages it installs |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
 |     ↳ `action` | string | What it does with the package |
 |   ↳ `userInteraction` | object | Messages to the user |
 |     ↳ `messageStart` | string | Message before it runs |

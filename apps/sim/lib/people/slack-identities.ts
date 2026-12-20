@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import {
   peopleSlackIdentity as identity,
-  slackSearchInstallation as installation,
   peopleSlackSync as refresh,
+  slackSearchInstallation as installation,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'

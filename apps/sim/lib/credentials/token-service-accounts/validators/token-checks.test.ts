@@ -461,8 +461,8 @@ describe('ElevenLabs saved API key verification', () => {
 })
 
 describe('BambooHR saved API key verification', () => {
-  it('signs in at the company domain with the key as the Basic username', async () => {
-    const fetch = vi.fn().mockResolvedValue(jsonResponse({ id: '0' }))
+  it('reads the company, which every key may, with the key as the Basic username', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse({ domain: 'acme' }))
     vi.stubGlobal('fetch', fetch)
 
     const result = await validateBambooHRServiceAccount({
@@ -472,7 +472,7 @@ describe('BambooHR saved API key verification', () => {
 
     expect(result.normalizedDomain).toBe('acme')
     const [url, init] = fetch.mock.calls[0]
-    expect(String(url)).toBe('https://acme.bamboohr.com/api/v1/employees/0')
+    expect(String(url)).toBe('https://acme.bamboohr.com/api/v1/company_information')
     expect(new Headers(init.headers).get('authorization')).toBe(
       `Basic ${Buffer.from('key:x').toString('base64')}`
     )

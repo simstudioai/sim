@@ -15,7 +15,7 @@
  */
 import { db } from '@sim/db'
 import { permissionGroup, permissionGroupMember, permissionGroupWorkspace } from '@sim/db/schema'
-import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import { isOrganizationGovernanceActive } from '@/lib/billing/core/subscription'
 import {
   getAllowedIntegrationsFromEnv,
@@ -24,9 +24,18 @@ import {
 } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import {
+  type ApplicableAccessGrantItem,
+  applyAccessGrants,
+} from '@/lib/permission-groups/access-grants'
+import {
+  accessGrantItemsForWorkspace,
+  loadHeldAccessGrantItems,
+} from '@/lib/permission-groups/access-grants.server'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
+import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
-  type PermissionGroupConfig,
   parsePermissionGroupConfig,
+  type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { intersectIntegrationAllowlists } from '@/lib/permission-groups/integration-allowlist'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
@@ -57,6 +66,29 @@ export function mergeEnvAllowlist(
     ...base,
     allowedIntegrations: intersectIntegrationAllowlists(base.allowedIntegrations, envAllowlist),
   }
+}
+
+/**
+ * A person's config at a place: the config of the group governing them there, with each of their
+ * access grants for that place applied ({@link applyAccessGrants}), then the env allowlist, which no
+ * grant can widen. Every resolution of a person's config ends here, so the workspace, account-level
+ * and batch reads cannot disagree about what a grant gives.
+ */
+function effectiveConfig(
+  groupConfig: PermissionGroupConfig | null,
+  grantItems: readonly ApplicableAccessGrantItem[]
+): PermissionGroupConfig | null {
+  return mergeEnvAllowlist(applyAccessGrants(groupConfig, grantItems).config)
+}
+
+/**
+ * Whether a resolution counts the person's access grants. Only a person acting for themselves
+ * has grants: a run whose actor stands in for nobody in particular (a schedule billed to the
+ * workspace's account, a public chat running as its deployer) resolves the group alone. Every
+ * caller states it, from its principal ({@link principalHoldsGrants}) or its run.
+ */
+export interface PermissionResolutionOptions {
+  grants: boolean
 }
 
 /**
@@ -159,19 +191,108 @@ export async function resolveWorkspaceGroup(
   executor: DbOrTx = db
 ): Promise<ResolvedPermissionGroup | null> {
   const rows = await loadWorkspaceGroupCandidates(organizationId, workspaceId, userId, executor)
-  const explicitMemberGroup = rows.find((row) => row.isMember)
-  const winner = explicitMemberGroup ?? rows.find(governsAllMembers)
+  const governing = pickGoverningGroup(rows)
 
-  if (winner) {
+  if (governing) {
     return {
-      permissionGroupId: winner.id,
-      groupName: winner.name,
-      resolution: explicitMemberGroup ? 'explicit-member' : 'all-members',
-      config: parsePermissionGroupConfig(winner.config),
+      permissionGroupId: governing.group.id,
+      groupName: governing.group.name,
+      resolution: governing.resolution,
+      config: parsePermissionGroupConfig(governing.group.config),
     }
   }
 
   return resolveDefaultGroup(organizationId, executor)
+}
+
+/**
+ * The non-default group that governs a user in one workspace, from the groups targeting it oldest
+ * first: one they are an explicit member of, else one governing all members. `null` leaves the
+ * workspace to the organization's default group.
+ */
+function pickGoverningGroup<
+  G extends { isMember: boolean; hasMembers: boolean; membershipMode: string },
+>(groups: readonly G[]): { group: G; resolution: 'explicit-member' | 'all-members' } | null {
+  const explicitMemberGroup = groups.find((group) => group.isMember)
+  if (explicitMemberGroup) return { group: explicitMemberGroup, resolution: 'explicit-member' }
+  const allMembersGroup = groups.find(governsAllMembers)
+  return allMembersGroup ? { group: allMembersGroup, resolution: 'all-members' } : null
+}
+
+/**
+ * The config governing `userId` in each of `workspaceIds`, all in `organizationId`, as
+ * {@link resolveVerifiedUserAccessControlContext} resolves one workspace's, in a fixed number of
+ * reads however many workspaces there are. Callers establish access to the workspaces first.
+ */
+export async function resolveUserPermissionConfigsForWorkspaces(
+  userId: string,
+  organizationId: string,
+  workspaceIds: readonly string[]
+): Promise<Map<string, PermissionGroupConfig | null>> {
+  const ungoverned = () =>
+    new Map(workspaceIds.map((workspaceId) => [workspaceId, mergeEnvAllowlist(null)]))
+  if (workspaceIds.length === 0) return ungoverned()
+  if (!(await isOrganizationPermissionRegimeActive(organizationId))) return ungoverned()
+
+  const [targets, grantItems] = await Promise.all([
+    loadWorkspaceTargets(userId, organizationId, workspaceIds),
+    loadHeldAccessGrantItems(userId, organizationId, {
+      kind: 'workspaces',
+      workspaceIds: [...workspaceIds],
+    }),
+  ])
+  const targetsByWorkspace = new Map<string, typeof targets>()
+  for (const target of targets) {
+    const list = targetsByWorkspace.get(target.workspaceId)
+    if (list) list.push(target)
+    else targetsByWorkspace.set(target.workspaceId, [target])
+  }
+  const governingConfigs = new Map(
+    workspaceIds.map((workspaceId) => {
+      const governing = pickGoverningGroup(targetsByWorkspace.get(workspaceId) ?? [])
+      return [workspaceId, governing ? parsePermissionGroupConfig(governing.group.config) : null]
+    })
+  )
+  const defaultConfig = [...governingConfigs.values()].includes(null)
+    ? ((await resolveDefaultGroup(organizationId, db))?.config ?? null)
+    : null
+
+  return new Map(
+    workspaceIds.map((workspaceId) => [
+      workspaceId,
+      effectiveConfig(
+        governingConfigs.get(workspaceId) ?? defaultConfig,
+        accessGrantItemsForWorkspace(grantItems, workspaceId)
+      ),
+    ])
+  )
+}
+
+/** The non-default groups targeting any of `workspaceIds`, oldest first, with `userId`'s membership. */
+function loadWorkspaceTargets(
+  userId: string,
+  organizationId: string,
+  workspaceIds: readonly string[]
+) {
+  return db
+    .select({
+      workspaceId: permissionGroupWorkspace.workspaceId,
+      config: permissionGroup.config,
+      ...groupCandidateColumns(userId),
+    })
+    .from(permissionGroup)
+    .innerJoin(
+      permissionGroupWorkspace,
+      eq(permissionGroupWorkspace.permissionGroupId, permissionGroup.id)
+    )
+    .where(
+      and(
+        eq(permissionGroup.organizationId, organizationId),
+        eq(permissionGroup.isDefault, false),
+        inArray(permissionGroupWorkspace.workspaceId, [...workspaceIds])
+      )
+    )
+    .orderBy(asc(permissionGroup.createdAt), asc(permissionGroup.id))
 }
 
 /**
@@ -207,6 +328,25 @@ function governsAllMembers(row: { hasMembers: boolean; membershipMode: string })
   return !row.hasMembers && row.membershipMode === 'inherit'
 }
 
+/** What {@link pickGoverningGroup} reads of a group, with `userId`'s membership in it. */
+function groupCandidateColumns(userId: string | null) {
+  return {
+    id: permissionGroup.id,
+    isMember: userId
+      ? sql<boolean>`exists (
+          select 1 from ${permissionGroupMember}
+          where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
+            and ${permissionGroupMember.userId} = ${userId}
+        )`
+      : sql<boolean>`false`,
+    hasMembers: sql<boolean>`exists (
+      select 1 from ${permissionGroupMember}
+      where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
+    )`,
+    membershipMode: permissionGroup.membershipMode,
+  }
+}
+
 /** The non-default groups targeting `workspaceId`, oldest first, with `userId`'s membership. */
 function loadWorkspaceGroupCandidates(
   organizationId: string,
@@ -216,21 +356,9 @@ function loadWorkspaceGroupCandidates(
 ) {
   return executor
     .select({
-      id: permissionGroup.id,
       name: permissionGroup.name,
       config: permissionGroup.config,
-      isMember: userId
-        ? sql<boolean>`exists (
-            select 1 from ${permissionGroupMember}
-            where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
-              and ${permissionGroupMember.userId} = ${userId}
-          )`
-        : sql<boolean>`false`,
-      hasMembers: sql<boolean>`exists (
-        select 1 from ${permissionGroupMember}
-        where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
-      )`,
-      membershipMode: permissionGroup.membershipMode,
+      ...groupCandidateColumns(userId),
     })
     .from(permissionGroup)
     .innerJoin(
@@ -249,7 +377,8 @@ function loadWorkspaceGroupCandidates(
 /**
  * Resolve the effective permission-group config for a user in the context of a
  * specific workspace. The workspace is mapped to its organization and the
- * governing group is resolved with specific-over-all precedence.
+ * governing group is resolved with specific-over-all precedence, then the
+ * person's grants for the workspace are applied unless `options.grants` is false.
  *
  * Returns `null` (after env merge) when the workspace has no organization, the
  * organization isn't on an enterprise plan, or no group governs the user.
@@ -261,6 +390,7 @@ async function resolveUserAccessControlContextForOrganization(
   userId: string,
   workspaceId: string,
   organizationId: string | null,
+  options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<UserAccessControlContext> {
   if (!organizationId) return inactiveUserAccessControlContext(null)
@@ -279,7 +409,17 @@ async function resolveUserAccessControlContextForOrganization(
     return inactiveUserAccessControlContext(organizationId)
   }
 
-  const resolved = await resolveWorkspaceGroup(userId, organizationId, workspaceId, executor ?? db)
+  const [resolved, grantItems] = await Promise.all([
+    resolveWorkspaceGroup(userId, organizationId, workspaceId, executor ?? db),
+    !options.grants
+      ? []
+      : loadHeldAccessGrantItems(
+          userId,
+          organizationId,
+          { kind: 'workspaces', workspaceIds: [workspaceId] },
+          executor ?? db
+        ),
+  ])
   return {
     organizationId,
     entitled: true,
@@ -290,7 +430,7 @@ async function resolveUserAccessControlContextForOrganization(
           resolution: resolved.resolution,
         }
       : null,
-    config: mergeEnvAllowlist(resolved?.config ?? null),
+    config: effectiveConfig(resolved?.config ?? null, grantItems),
   }
 }
 
@@ -303,6 +443,7 @@ export async function resolveVerifiedUserAccessControlContext(
   userId: string,
   workspaceId: string,
   organizationId: string | null,
+  options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<UserAccessControlContext> {
   if (!isHosted && !isAccessControlEnabled) {
@@ -312,6 +453,7 @@ export async function resolveVerifiedUserAccessControlContext(
     userId,
     workspaceId,
     organizationId,
+    options,
     executor
   )
 }
@@ -327,6 +469,7 @@ export async function resolveVerifiedUserAccessControlContext(
 export async function getUserPermissionConfig(
   userId: string,
   workspaceId: string,
+  options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
   if (!isHosted && !isAccessControlEnabled) {
@@ -341,26 +484,31 @@ export async function getUserPermissionConfig(
     userId,
     workspaceId,
     workspace?.organizationId ?? null,
+    options,
     executor
   )
   return context.config
 }
 
 /**
- * Org-addressed variant of {@link getUserPermissionConfig}. Use when only the
- * organization is known (e.g. organization-level invitations). Non-default
- * groups target specific workspaces and never gate organization-level actions,
- * so this resolves the organization's default group — which governs everyone not
- * covered by a workspace group.
+ * Org-addressed variant of {@link getUserPermissionConfig}: a person's account-level config, for
+ * an act outside any workspace (organization-level invitations, CLI and OAuth sign-in, an
+ * organization chat). Non-default groups target specific workspaces and never gate
+ * organization-level actions, so this resolves the organization's default group, which governs
+ * everyone not covered by a workspace group, plus `userId`'s grants that apply everywhere.
+ *
+ * `userId` is the person acting. Pass `null` when the act has no person behind it, or names the
+ * organization rather than anyone in it: the default group then applies alone.
  */
 export async function getUserPermissionConfigForOrganization(
   organizationId: string,
+  userId: string | null,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
   if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
     return mergeEnvAllowlist(null)
   }
-  return getEntitledOrganizationPermissionConfig(organizationId, executor ?? db)
+  return getEntitledOrganizationPermissionConfig(organizationId, userId, executor ?? db)
 }
 
 /**
@@ -387,45 +535,76 @@ export async function isOrganizationPermissionRegimeActive(
 }
 
 /**
- * The organization's config, as {@link getUserPermissionConfigForOrganization} reads it, with whether
- * `userId` may use Search and the Assistant with an API key: the default group allows it, or another
- * group that names them as a member does. A group without members names no one, even in `inherit` mode.
+ * What a person may do with their own API keys, across every group that names them and their grants.
  *
- * Where permission groups govern nothing it is granted, as every rule allows; where they govern and
- * no group grants it, it is not, for admins too. Callers establish current membership first. Nothing
- * is cached, so removing a grant applies to the next request.
+ * `config` is the person's account-level config, as {@link getUserPermissionConfigForOrganization}
+ * reads it, and still decides everything else a personal key reaches (Knowledge Base for Search, Chat for the
+ * Assistant). The two grants read every group that applies to the person instead: the default group,
+ * which covers every member, and any other group that names them as a member. A group without members
+ * names no one, even in `inherit` mode, since a personal key belongs to no workspace.
+ *
+ * - `searchApiGranted`: some such group turns on the Search API.
+ * - `generalScopesGranted`: some such group allows API keys, so the person may create a personal
+ *   key for the General API. A group other than the default must also leave Personal API Keys
+ *   allowed, so a group that withholds using personal keys never grants creating one. This only
+ *   widens who may create a key; each request with it is still checked against the group of the
+ *   workspace it reaches.
+ *
+ * Each also holds when `config` allows it, which counts the person's grants that apply everywhere,
+ * so a grant of API keys or Search API gives it like a group naming them. Where permission groups
+ * govern nothing both are granted, as every rule allows. Where they govern and no group or grant
+ * gives Search, it is not granted, for admins too. Callers establish current membership first.
+ * Nothing is cached, so removing a group or grant applies to the next request.
  */
-export async function resolveSearchApiAccess(
+export async function resolvePersonalKeyAccess(
   userId: string,
   organizationId: string,
   executor?: DbOrTx
-): Promise<{ config: PermissionGroupConfig | null; granted: boolean }> {
+): Promise<{
+  config: PermissionGroupConfig | null
+  searchApiGranted: boolean
+  generalScopesGranted: boolean
+}> {
   if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
-    return { config: mergeEnvAllowlist(null), granted: true }
+    return { config: mergeEnvAllowlist(null), searchApiGranted: true, generalScopesGranted: true }
   }
-  const rows = await (executor ?? db)
-    .select({ isDefault: permissionGroup.isDefault, config: permissionGroup.config })
-    .from(permissionGroup)
-    .leftJoin(
-      permissionGroupMember,
-      and(
-        eq(permissionGroupMember.permissionGroupId, permissionGroup.id),
-        eq(permissionGroupMember.userId, userId)
+  const [rows, grantItems] = await Promise.all([
+    (executor ?? db)
+      .select({ isDefault: permissionGroup.isDefault, config: permissionGroup.config })
+      .from(permissionGroup)
+      .leftJoin(
+        permissionGroupMember,
+        and(
+          eq(permissionGroupMember.permissionGroupId, permissionGroup.id),
+          eq(permissionGroupMember.userId, userId)
+        )
       )
-    )
-    .where(
-      and(
-        eq(permissionGroup.organizationId, organizationId),
-        or(eq(permissionGroup.isDefault, true), isNotNull(permissionGroupMember.id))
-      )
-    )
+      .where(
+        and(
+          eq(permissionGroup.organizationId, organizationId),
+          or(eq(permissionGroup.isDefault, true), isNotNull(permissionGroupMember.id))
+        )
+      ),
+    loadHeldAccessGrantItems(userId, organizationId, { kind: 'account' }, executor ?? db),
+  ])
   const groups = rows.map(({ isDefault, config }) => ({
     isDefault,
     config: parsePermissionGroupConfig(config),
   }))
+  const defaultConfig = groups.find(({ isDefault }) => isDefault)?.config ?? null
+  const accountConfig = applyAccessGrants(defaultConfig, grantItems).config
   return {
-    config: mergeEnvAllowlist(groups.find(({ isDefault }) => isDefault)?.config ?? null),
-    granted: groups.some(({ config }) => config.allowSearchApi),
+    config: mergeEnvAllowlist(accountConfig),
+    searchApiGranted:
+      Boolean(accountConfig?.allowSearchApi) || groups.some(({ config }) => config.allowSearchApi),
+    generalScopesGranted:
+      !accountConfig ||
+      !capabilityDeniedBy('api_keys.manage', accountConfig) ||
+      groups.some(
+        ({ isDefault, config }) =>
+          !capabilityDeniedBy('api_keys.manage', config) &&
+          (isDefault || !capabilityDeniedBy('personal_api_key.use', config))
+      ),
   }
 }
 
@@ -440,8 +619,12 @@ export async function resolveSearchApiAccess(
  */
 export async function getEntitledOrganizationPermissionConfig(
   organizationId: string,
+  userId: string | null,
   executor: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
-  const resolved = await resolveDefaultGroup(organizationId, executor)
-  return mergeEnvAllowlist(resolved?.config ?? null)
+  const [resolved, grantItems] = await Promise.all([
+    resolveDefaultGroup(organizationId, executor),
+    userId ? loadHeldAccessGrantItems(userId, organizationId, { kind: 'account' }, executor) : [],
+  ])
+  return effectiveConfig(resolved?.config ?? null, grantItems)
 }

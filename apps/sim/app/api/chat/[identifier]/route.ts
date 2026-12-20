@@ -269,12 +269,10 @@ export const POST = withRouteHandler(
           }
         }
 
-        const { createStreamingResponse, agentStreamProtocolResponseHeaders } = await import(
-          '@/lib/workflows/streaming/streaming'
-        )
-        const { shouldEmitAgentStreamEvents } = await import(
-          '@/lib/workflows/streaming/agent-stream-protocol'
-        )
+        const { createStreamingResponse, agentStreamProtocolResponseHeaders } =
+          await import('@/lib/workflows/streaming/streaming')
+        const { shouldEmitAgentStreamEvents } =
+          await import('@/lib/workflows/streaming/agent-stream-protocol')
         const { executeWorkflow } = await import('@/lib/workflows/executor/execute-workflow')
         const { SSE_HEADERS } = await import('@/lib/core/utils/sse')
 

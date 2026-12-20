@@ -113,6 +113,7 @@ export async function runResumableListing(input: {
   ) => Promise<undefined | boolean>
   saveCheckpoint: (checkpoint: ListingCheckpoint) => Promise<void>
 }): Promise<ListingCheckpoint> {
+  /* eslint-disable oxc/no-accumulating-spread -- callees may keep each checkpoint; keys fixed, pages capped by maxPages */
   let checkpoint = input.checkpoint
   let restartedExpiredCursor = false
   const cursors = new Set<string>()
@@ -173,8 +174,8 @@ export async function runResumableListing(input: {
       response.listingFailures != null ||
       Boolean(
         input.syncContext.listingCapped ||
-          input.syncContext.listingTruncated ||
-          input.syncContext.reconciliationUnsafe
+        input.syncContext.listingTruncated ||
+        input.syncContext.reconciliationUnsafe
       )
     if (response.listingFailures !== undefined) {
       checkpoint.listingFailures =
@@ -207,5 +208,6 @@ export async function runResumableListing(input: {
     if (checkpoint.cursor) cursors.add(checkpoint.cursor)
     if (checkpoint.resumeAt) break
   }
+  /* eslint-enable oxc/no-accumulating-spread */
   return checkpoint
 }

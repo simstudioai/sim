@@ -62,7 +62,10 @@ export const GET = withRouteHandler(
       /** `logs.cost` is a projection, not a gate — see `resolveLogFieldProjection`. */
       const projection = await resolveLogFieldProjection(
         capabilityGovernedUserId(rateLimit),
-        workflowLog.workspaceId
+        workflowLog.workspaceId,
+        {
+          grants: true,
+        }
       )
 
       /**

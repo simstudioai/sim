@@ -9,8 +9,8 @@ import {
   ChipInput,
   ChipModalField,
   ChipTextarea,
-  type ComboboxOptionGroup,
   cn,
+  type ComboboxOptionGroup,
   Expandable,
   ExpandableContent,
   Label,
@@ -449,7 +449,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
       >
         <div className='flex flex-col gap-5 py-1'>
           {error && (
-            <div className='rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-[var(--text-error)] text-small'>
+            <div className='rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-small text-[var(--text-error)]'>
               {error}
             </div>
           )}
@@ -482,7 +482,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                   onChange={(v: string) => setSelectedWorkflowId(v)}
                 />
                 {notDeployed && (
-                  <p className='mt-1.5 text-[var(--text-error)] text-caption'>
+                  <p className='mt-1.5 text-caption text-[var(--text-error)]'>
                     This workflow isn’t deployed. Deploy it first, then publish it as a block.
                   </p>
                 )}
@@ -498,7 +498,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
               <SettingRow label='Workflow' description='The source workflow can’t be changed.'>
                 <ChipInput value={existing.workflowName} onChange={() => {}} disabled />
                 {notDeployed && (
-                  <p className='mt-1.5 text-[var(--text-error)] text-caption'>
+                  <p className='mt-1.5 text-caption text-[var(--text-error)]'>
                     This workflow isn’t deployed. Redeploy it so the block can run.
                   </p>
                 )}
@@ -546,7 +546,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                     onClick={iconUpload.handleRemove}
                     aria-label='Remove icon'
                     disabled={iconUpload.isUploading || !canManageBlock}
-                    className='text-[var(--text-muted)] text-small hover:text-[var(--text-primary)]'
+                    className='text-small text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   >
                     <X className='size-[14px]' />
                   </Button>
@@ -591,9 +591,9 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
 
           <SettingRow label='Inputs'>
             {deployed.isLoading ? (
-              <p className='text-[var(--text-muted)] text-small'>Loading workflow…</p>
+              <p className='text-small text-[var(--text-muted)]'>Loading workflow…</p>
             ) : visibleInputs.length === 0 ? (
-              <p className='text-[var(--text-muted)] text-small'>
+              <p className='text-small text-[var(--text-muted)]'>
                 This workflow’s Start block has no inputs.
               </p>
             ) : (
@@ -618,7 +618,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                         }}
                       >
                         <div className='flex min-w-0 flex-1 items-center gap-2'>
-                          <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+                          <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                             {i.name}
                           </span>
                           <Badge variant='type' size='sm'>
@@ -634,11 +634,11 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                       </div>
                       <Expandable expanded={expanded}>
                         <ExpandableContent>
-                          <div className='flex flex-col gap-2 border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                          <div className='flex flex-col gap-2 border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                             {i.description && (
                               <div className='flex flex-col gap-1.5'>
                                 <Label>Description</Label>
-                                <p className='text-[var(--text-muted)] text-caption'>
+                                <p className='text-caption text-[var(--text-muted)]'>
                                   {i.description}
                                 </p>
                               </div>
@@ -710,7 +710,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                   return (
                     <div key={key} className='flex items-center gap-2'>
                       <span
-                        className='min-w-0 flex-1 truncate text-[var(--text-muted)] text-caption'
+                        className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'
                         title={labelByKey.get(key) ?? o.path}
                       >
                         {labelByKey.get(key) ?? o.path}
@@ -768,12 +768,12 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
       >
         {usageCountsQuery.data &&
           (usageCount > 0 ? (
-            <p className='break-words px-2 text-[var(--text-error)] text-sm'>
+            <p className='px-2 text-sm break-words text-[var(--text-error)]'>
               {usageCount} {usageCount === 1 ? 'workflow is' : 'workflows are'} still using this
               block and will fail at run time.
             </p>
           ) : (
-            <p className='break-words px-2 text-[var(--text-muted)] text-sm'>
+            <p className='px-2 text-sm break-words text-[var(--text-muted)]'>
               No workflows are currently using it.
             </p>
           ))}

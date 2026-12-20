@@ -21,6 +21,8 @@ const WORKSPACE_ACTION_FALLBACK_GUIDANCE = `${ACTION_ACCOUNT_IDS_GUIDANCE} An or
 
 interface SearchIntegrationsContext {
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   organizationId: string
   chatId: string
   messageId: string

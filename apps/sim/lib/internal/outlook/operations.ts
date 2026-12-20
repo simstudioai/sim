@@ -44,6 +44,7 @@ interface OutlookMailOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 interface OutlookRecipient {
@@ -137,7 +138,12 @@ async function resolveAttachments(
 
   for (const file of attachments) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(file.key, userId, context.requestId, logger)
+    const denied = await assertToolFileAccess(
+      file.key,
+      { userId, workspaceId: context.workspaceId },
+      context.requestId,
+      logger
+    )
     context.signal?.throwIfAborted()
     if (denied) throw new OutlookOperationError('File not found', denied.status)
   }

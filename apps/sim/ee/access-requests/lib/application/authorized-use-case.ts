@@ -12,6 +12,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import { isRetryableTransactionError, withTransactionRetry } from '@/lib/db/transaction'
 import type { DbClient, DbOrTx, DbTransaction } from '@/lib/db/types'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import {
   type AccessRequestAdministration,
   type AccessRequestAuthorization,
@@ -24,7 +25,11 @@ import {
   type AccessRequestOperation,
   type AccessRequestPrincipal,
 } from '@/ee/access-requests/lib/application/operations'
-import { requireAccessRequestPrincipal } from '@/ee/access-requests/lib/application/principal'
+import {
+  actingUserId,
+  requireAccessRequestPrincipal,
+  resolveActor,
+} from '@/ee/access-requests/lib/application/principal'
 import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 
 /** What the funnel authorized: who acts, for whom, and in what scope. */
@@ -68,21 +73,31 @@ interface AccessRequestTransactionHooks<I, R, L> {
   afterCommit?(args: AccessRequestCall<I> & { result: R }): Promise<void>
 }
 
-interface PreparedAccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization, L>
-  extends AccessRequestUseCaseDefinition<I, R, A> {
+interface PreparedAccessRequestUseCase<
+  I,
+  R,
+  P,
+  E extends DbOrTx,
+  A extends Authorization,
+  L,
+> extends AccessRequestUseCaseDefinition<I, R, A> {
   prepare(args: A & AccessRequestCall<I>): Promise<P>
   execute(args: A & AccessRequestExecution<I, E, P, L>): Promise<R>
 }
 
-interface UnpreparedAccessRequestUseCase<I, R, E extends DbOrTx, A extends Authorization, L>
-  extends AccessRequestUseCaseDefinition<I, R, A> {
+interface UnpreparedAccessRequestUseCase<
+  I,
+  R,
+  E extends DbOrTx,
+  A extends Authorization,
+  L,
+> extends AccessRequestUseCaseDefinition<I, R, A> {
   prepare?: never
   execute(args: A & AccessRequestExecution<I, E, undefined, L>): Promise<R>
 }
 
 type AccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization, L> =
-  | PreparedAccessRequestUseCase<I, R, P, E, A, L>
-  | UnpreparedAccessRequestUseCase<I, R, E, A, L>
+  PreparedAccessRequestUseCase<I, R, P, E, A, L> | UnpreparedAccessRequestUseCase<I, R, E, A, L>
 
 type PreparedDefinition<I, R, P, A extends Authorization, L = undefined> =
   | (PreparedAccessRequestUseCase<I, R, P, DbTransaction, A, L> &
@@ -95,8 +110,7 @@ type UnpreparedDefinition<I, R, A extends Authorization, L = undefined> =
   | (UnpreparedAccessRequestUseCase<I, R, DbClient, A, undefined> & { mutation?: false })
 
 type AnyAccessRequestUseCase<I, R, P, A extends Authorization, L> =
-  | PreparedDefinition<I, R, P, A, L>
-  | UnpreparedDefinition<I, R, A, L>
+  PreparedDefinition<I, R, P, A, L> | UnpreparedDefinition<I, R, A, L>
 
 /** The member a member use case's input names, for one that lets a caller name another. */
 interface MemberSubjectDeclaration<I> {
@@ -222,8 +236,9 @@ export function defineAuthorizedAccessRequestUseCase<I, R, P = undefined>(
   }
   return defineAccessRequestUseCase<I, R, P, AccessRequestAuthorization, undefined>(
     definition,
-    (principal, input, executor, expected) =>
-      authorizeAccessRequestScope(
+    async (principal, input, executor, expected) => {
+      if (executor && expected) await lockCallerAndSubject(executor, principal, expected)
+      return authorizeAccessRequestScope(
         principal,
         definition.operation,
         definition.scope(input),
@@ -232,6 +247,26 @@ export function defineAuthorizedAccessRequestUseCase<I, R, P = undefined>(
         Boolean(executor),
         expected
       )
+    }
+  )
+}
+
+/**
+ * The caller's and the subject's organization `member` rows, locked in the transaction before its
+ * authorization reads the workspace row: the order every writer of workspace access keeps.
+ */
+async function lockCallerAndSubject(
+  tx: DbTransaction,
+  principal: AccessRequestPrincipal,
+  expected: AccessRequestAuthorization
+): Promise<void> {
+  const { organizationId } = expected.context
+  if (!organizationId) return
+  const callerId = actingUserId(resolveActor(principal))
+  await lockOrganizationMemberRows(
+    tx,
+    organizationId,
+    callerId ? [callerId, expected.subjectUserId] : [expected.subjectUserId]
   )
 }
 

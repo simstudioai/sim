@@ -7,8 +7,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
 
 type OrganizationNetwork =
-  | { mode: 'direct' | 'blocked' | 'unavailable' }
-  | { mode: 'gateway'; publicIps: string[] }
+  { mode: 'direct' | 'blocked' | 'unavailable' } | { mode: 'gateway'; publicIps: string[] }
 
 /**
  * permission-group-exempt: Network settings are governed by organization administrator membership.

@@ -17,13 +17,13 @@ import {
   GET as getMemberLimit,
   PATCH as setMemberLimit,
 } from '@/app/api/v2/organizations/[organizationId]/members/[userId]/usage-limit/route'
-import { GET as getBreakdown } from '@/app/api/v2/organizations/[organizationId]/usage/breakdown/route'
-import { GET as listEvents } from '@/app/api/v2/organizations/[organizationId]/usage/events/route'
-import { GET as getSummary } from '@/app/api/v2/organizations/[organizationId]/usage/summary/route'
 import {
   GET as getDefaultLimit,
   PUT as setDefaultLimit,
 } from '@/app/api/v2/organizations/[organizationId]/usage-limits/default/route'
+import { GET as getBreakdown } from '@/app/api/v2/organizations/[organizationId]/usage/breakdown/route'
+import { GET as listEvents } from '@/app/api/v2/organizations/[organizationId]/usage/events/route'
+import { GET as getSummary } from '@/app/api/v2/organizations/[organizationId]/usage/summary/route'
 
 /** A self-hosted deployment with usage monitoring on; member caps exist only on hosted ones. */
 vi.mock('@/lib/core/config/env-flags', () => ({
@@ -218,16 +218,18 @@ describe('organization usage reads with an organization API key against PostgreS
       status: 200,
       body: { data: { creditLimit: 400 } },
     })
+    /** The person read is the organization's owner, whom the default never covers. */
     expect(
       await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
     ).toMatchObject({
       status: 200,
       body: {
         data: {
-          creditLimit: 400,
-          limitSource: 'organization_default',
+          creditLimit: null,
+          limitSource: 'none',
           memberCreditLimit: null,
           defaultCreditLimit: 400,
+          isOrganizationOwner: true,
         },
       },
     })
@@ -289,7 +291,7 @@ describe('organization usage reads with an organization API key against PostgreS
     expect(
       await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
     ).toMatchObject({
-      body: { data: { creditLimit: 400, limitSource: 'organization_default' } },
+      body: { data: { creditLimit: null, limitSource: 'none', defaultCreditLimit: 400 } },
     })
   })
 })

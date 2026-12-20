@@ -27,9 +27,8 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         concurrencyKey: 'cleanup:detached-connectors',
         concurrencyLimit: 1,
         runner: async (_payload, signal) => {
-          const { runCleanupDetachedConnectors } = await import(
-            '@/background/cleanup-detached-connectors'
-          )
+          const { runCleanupDetachedConnectors } =
+            await import('@/background/cleanup-detached-connectors')
           return runCleanupDetachedConnectors(signal)
         },
       }

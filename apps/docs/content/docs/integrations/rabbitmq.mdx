@@ -88,6 +88,15 @@ Retrieve messages from a RabbitMQ queue. Defaults to requeueing the messages so 
 | `queueName` | string | Queue the messages were read from |
 | `count` | number | Number of messages retrieved |
 | `messages` | array | Retrieved messages, empty when the queue holds nothing |
+|   ↳ `payload` | string | Message body |
+|   ↳ `payloadBytes` | number | Size of the message body in bytes |
+|   ↳ `payloadEncoding` | string | Payload encoding: string or base64 |
+|   ↳ `exchange` | string | Exchange the message was published to |
+|   ↳ `routingKey` | string | Routing key the message was published with |
+|   ↳ `redelivered` | boolean | Whether the message was previously delivered |
+|   ↳ `messageCount` | number | Messages remaining in the queue after this one was retrieved |
+|   ↳ `truncated` | boolean | Whether the returned payload was cut short by the truncate limit. payloadBytes reports the full size |
+|   ↳ `properties` | json | AMQP basic properties, including headers |
 
 </ReferenceDetails>
 
@@ -115,6 +124,21 @@ List queues in a RabbitMQ virtual host with their depth, consumer count, and con
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `queues` | array | Queues in the virtual host |
+|   ↳ `name` | string | Queue name |
+|   ↳ `vhost` | string | Virtual host the queue belongs to |
+|   ↳ `type` | string | Queue type, e.g. classic, quorum, or stream |
+|   ↳ `state` | string | Queue state, e.g. running or idle |
+|   ↳ `durable` | boolean | Whether the queue survives a broker restart |
+|   ↳ `autoDelete` | boolean | Whether the queue is deleted when its last consumer disconnects |
+|   ↳ `exclusive` | boolean | Whether the queue is exclusive to one connection |
+|   ↳ `node` | string | Cluster node hosting the queue |
+|   ↳ `policy` | string | Name of the policy applied to the queue, if any |
+|   ↳ `arguments` | json | Queue arguments the queue was declared with |
+|   ↳ `messages` | number | Total messages in the queue. Null until the broker has collected statistics |
+|   ↳ `messagesReady` | number | Messages ready for delivery. Null until the broker has collected statistics |
+|   ↳ `messagesUnacknowledged` | number | Delivered but unacknowledged messages. Null until statistics are collected |
+|   ↳ `consumers` | number | Number of consumers. Null until the broker has collected statistics |
+|   ↳ `memory` | number | Memory used by the queue process in bytes. Null until statistics are collected |
 | `count` | number | Number of queues returned on this page |
 | `totalCount` | number | Total queues in the virtual host before filtering |
 | `page` | number | Page number returned |
@@ -143,6 +167,21 @@ Read a single RabbitMQ queue, including its depth, consumer count, and declarati
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `queue` | object | The requested queue |
+|   ↳ `name` | string | Queue name |
+|   ↳ `vhost` | string | Virtual host the queue belongs to |
+|   ↳ `type` | string | Queue type, e.g. classic, quorum, or stream |
+|   ↳ `state` | string | Queue state, e.g. running or idle |
+|   ↳ `durable` | boolean | Whether the queue survives a broker restart |
+|   ↳ `autoDelete` | boolean | Whether the queue is deleted when its last consumer disconnects |
+|   ↳ `exclusive` | boolean | Whether the queue is exclusive to one connection |
+|   ↳ `node` | string | Cluster node hosting the queue |
+|   ↳ `policy` | string | Name of the policy applied to the queue, if any |
+|   ↳ `arguments` | json | Queue arguments the queue was declared with |
+|   ↳ `messages` | number | Total messages in the queue. Null until the broker has collected statistics |
+|   ↳ `messagesReady` | number | Messages ready for delivery. Null until the broker has collected statistics |
+|   ↳ `messagesUnacknowledged` | number | Delivered but unacknowledged messages. Null until statistics are collected |
+|   ↳ `consumers` | number | Number of consumers. Null until the broker has collected statistics |
+|   ↳ `memory` | number | Memory used by the queue process in bytes. Null until statistics are collected |
 
 </ReferenceDetails>
 
@@ -253,6 +292,13 @@ List exchanges in a RabbitMQ virtual host with their type and declaration settin
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `exchanges` | array | Exchanges in the virtual host |
+|   ↳ `name` | string | Exchange name. Empty string for the default exchange |
+|   ↳ `vhost` | string | Virtual host the exchange belongs to |
+|   ↳ `type` | string | Exchange type: direct, fanout, topic, or headers |
+|   ↳ `durable` | boolean | Whether the exchange survives a broker restart |
+|   ↳ `autoDelete` | boolean | Whether the exchange is deleted when its last binding is removed |
+|   ↳ `internal` | boolean | Whether the exchange is internal and cannot be published to directly |
+|   ↳ `arguments` | json | Exchange arguments the exchange was declared with |
 | `count` | number | Number of exchanges returned on this page |
 | `totalCount` | number | Total exchanges in the virtual host before filtering |
 | `page` | number | Page number returned |
@@ -281,6 +327,13 @@ Read a single RabbitMQ exchange and the settings it was declared with.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `exchange` | object | The requested exchange |
+|   ↳ `name` | string | Exchange name. Empty string for the default exchange |
+|   ↳ `vhost` | string | Virtual host the exchange belongs to |
+|   ↳ `type` | string | Exchange type: direct, fanout, topic, or headers |
+|   ↳ `durable` | boolean | Whether the exchange survives a broker restart |
+|   ↳ `autoDelete` | boolean | Whether the exchange is deleted when its last binding is removed |
+|   ↳ `internal` | boolean | Whether the exchange is internal and cannot be published to directly |
+|   ↳ `arguments` | json | Exchange arguments the exchange was declared with |
 
 </ReferenceDetails>
 
@@ -364,6 +417,13 @@ List the bindings that route messages into a RabbitMQ queue, including the impli
 | --------- | ---- | ----------- |
 | `queueName` | string | Queue the bindings route into |
 | `bindings` | array | Bindings targeting the queue. The entry with an empty source is the implicit default-exchange binding |
+|   ↳ `source` | string | Source exchange name |
+|   ↳ `vhost` | string | Virtual host the binding belongs to |
+|   ↳ `destination` | string | Destination queue or exchange name |
+|   ↳ `destinationType` | string | Destination kind: queue or exchange |
+|   ↳ `routingKey` | string | Routing key the binding matches |
+|   ↳ `propertiesKey` | string | Broker identifier addressing this binding |
+|   ↳ `arguments` | json | Binding arguments |
 | `count` | number | Number of bindings returned |
 
 </ReferenceDetails>
@@ -390,6 +450,13 @@ List everything an exchange routes to, so you can see which routing keys reach w
 | --------- | ---- | ----------- |
 | `exchangeName` | string | Exchange the bindings originate from |
 | `bindings` | array | Bindings routing out of the exchange. An empty list means nothing it publishes can be delivered |
+|   ↳ `source` | string | Source exchange name |
+|   ↳ `vhost` | string | Virtual host the binding belongs to |
+|   ↳ `destination` | string | Destination queue or exchange name |
+|   ↳ `destinationType` | string | Destination kind: queue or exchange |
+|   ↳ `routingKey` | string | Routing key the binding matches |
+|   ↳ `propertiesKey` | string | Broker identifier addressing this binding |
+|   ↳ `arguments` | json | Binding arguments |
 | `count` | number | Number of bindings returned |
 
 </ReferenceDetails>
@@ -547,6 +614,22 @@ List the cluster nodes with memory, disk, file-descriptor, and alarm state. A fi
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `nodes` | array | Cluster nodes and their resource headroom |
+|   ↳ `name` | string | Node name, e.g. rabbit@host |
+|   ↳ `type` | string | Node type: disc or ram |
+|   ↳ `running` | boolean | Whether the node is running |
+|   ↳ `memUsed` | number | Memory used by the node in bytes |
+|   ↳ `memLimit` | number | Memory high watermark in bytes |
+|   ↳ `memAlarm` | boolean | Whether the memory alarm has fired, which blocks publishers |
+|   ↳ `diskFree` | number | Free disk space in bytes |
+|   ↳ `diskFreeLimit` | number | Free disk space low watermark in bytes |
+|   ↳ `diskFreeAlarm` | boolean | Whether the disk alarm has fired, which blocks publishers |
+|   ↳ `fdUsed` | number | File descriptors in use |
+|   ↳ `fdTotal` | number | File descriptor limit |
+|   ↳ `procUsed` | number | Erlang processes in use |
+|   ↳ `procTotal` | number | Erlang process limit |
+|   ↳ `uptime` | number | Node uptime in milliseconds |
+|   ↳ `partitions` | json | Nodes this node considers network-partitioned from it. Non-empty means split brain |
+|   ↳ `beingDrained` | boolean | Whether the node is being drained for maintenance |
 | `count` | number | Number of nodes in the cluster |
 
 </ReferenceDetails>
@@ -571,6 +654,15 @@ List the virtual hosts on the broker with their message totals, so you can disco
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `vhosts` | array | Virtual hosts the authenticated user can see |
+|   ↳ `name` | string | Virtual host name |
+|   ↳ `description` | string | Virtual host description |
+|   ↳ `tags` | json | Tags applied to the virtual host |
+|   ↳ `defaultQueueType` | string | Queue type used when a declaration does not specify one |
+|   ↳ `tracing` | boolean | Whether firehose tracing is enabled |
+|   ↳ `messages` | number | Total messages across the virtual host |
+|   ↳ `messagesReady` | number | Messages ready for delivery |
+|   ↳ `messagesUnacknowledged` | number | Delivered but unacknowledged messages |
+|   ↳ `clusterState` | json | Per-node state of the virtual host |
 | `count` | number | Number of virtual hosts returned |
 
 </ReferenceDetails>
@@ -599,6 +691,17 @@ List client connections to the broker with their user, state, and channel count.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `connections` | array | Open client connections |
+|   ↳ `name` | string | Connection name, formatted as peer -&gt; broker |
+|   ↳ `user` | string | Authenticated user |
+|   ↳ `vhost` | string | Virtual host the connection is bound to |
+|   ↳ `state` | string | Connection state, e.g. running, blocked, or flow |
+|   ↳ `protocol` | string | Protocol and version, e.g. AMQP 0-9-1 |
+|   ↳ `node` | string | Cluster node holding the connection |
+|   ↳ `channels` | number | Number of open channels on the connection |
+|   ↳ `peerHost` | string | Client host address |
+|   ↳ `peerPort` | number | Client port |
+|   ↳ `connectedAt` | number | Connection start time in epoch milliseconds |
+|   ↳ `ssl` | boolean | Whether the connection is TLS-encrypted |
 | `count` | number | Number of connections returned on this page |
 | `totalCount` | number | Total connections before filtering |
 | `page` | number | Page number returned |
@@ -630,6 +733,17 @@ List open channels with their prefetch limit and unacknowledged message count, w
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `channels` | array | Open channels |
+|   ↳ `name` | string | Channel name, including its connection and number |
+|   ↳ `number` | number | Channel number within its connection |
+|   ↳ `user` | string | Authenticated user |
+|   ↳ `vhost` | string | Virtual host the channel is bound to |
+|   ↳ `node` | string | Cluster node holding the channel |
+|   ↳ `state` | string | Channel state, e.g. running or flow |
+|   ↳ `consumerCount` | number | Consumers registered on the channel |
+|   ↳ `prefetchCount` | number | QoS prefetch limit, 0 when unlimited |
+|   ↳ `messagesUnacknowledged` | number | Messages delivered on this channel awaiting acknowledgement |
+|   ↳ `confirm` | boolean | Whether publisher confirms are enabled |
+|   ↳ `connectionName` | string | Name of the owning connection |
 | `count` | number | Number of channels returned on this page |
 | `totalCount` | number | Total channels before filtering |
 | `page` | number | Page number returned |
@@ -657,6 +771,16 @@ List the consumers subscribed in a virtual host. An empty result for a queue wit
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `consumers` | array | Consumers currently subscribed in the virtual host |
+|   ↳ `consumerTag` | string | Consumer tag identifying the subscription |
+|   ↳ `queue` | string | Queue the consumer reads from |
+|   ↳ `vhost` | string | Virtual host the queue belongs to |
+|   ↳ `ackRequired` | boolean | Whether the consumer must acknowledge messages explicitly |
+|   ↳ `active` | boolean | Whether the consumer is currently receiving messages |
+|   ↳ `activityStatus` | string | Why the consumer is or is not active, e.g. up or single_active |
+|   ↳ `exclusive` | boolean | Whether the consumer has exclusive queue access |
+|   ↳ `prefetchCount` | number | QoS prefetch limit for the consumer |
+|   ↳ `channelName` | string | Channel the consumer runs on |
+|   ↳ `connectionName` | string | Connection the consumer runs on |
 | `count` | number | Number of consumers returned |
 
 </ReferenceDetails>
@@ -681,6 +805,12 @@ List the policies in a virtual host. Policies are how dead-lettering, TTLs, and 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `policies` | array | Policies defined in the virtual host |
+|   ↳ `name` | string | Policy name |
+|   ↳ `vhost` | string | Virtual host the policy applies in |
+|   ↳ `pattern` | string | Regular expression matching queue or exchange names |
+|   ↳ `applyTo` | string | What the policy applies to: all, queues, classic_queues, quorum_queues, streams, or exchanges |
+|   ↳ `priority` | number | Priority. Only the highest-priority matching policy applies to a given resource |
+|   ↳ `definition` | json | Policy definition keys applied to matching resources |
 | `count` | number | Number of policies returned |
 
 </ReferenceDetails>

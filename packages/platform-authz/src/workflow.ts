@@ -1,8 +1,8 @@
 import { db, folder as folderTable, workflow, workspace } from '@sim/db'
 import { and, eq, isNull } from 'drizzle-orm'
 import {
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from './workspace'
 

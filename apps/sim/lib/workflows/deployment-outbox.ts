@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import type { PrincipalActor } from '@sim/auth/principal'
-import { db, workflowDeploymentVersion, workflow as workflowTable } from '@sim/db'
+import { db, workflow as workflowTable, workflowDeploymentVersion } from '@sim/db'
 import { outboxEvent, workspaceOperationReceipt } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
@@ -10,14 +10,14 @@ import { NextRequest } from 'next/server'
 import { env } from '@/lib/core/config/env'
 import {
   continueOutboxHandler,
-  type DeferredOutboxHandlerResult,
   deferOutboxHandler,
+  type DeferredOutboxHandlerResult,
   enqueueOutboxEvent,
   type OutboxEventContext,
   type OutboxHandler,
   type OutboxHandlerRegistry,
-  type ProcessSingleOutboxResult,
   processOutboxEventById,
+  type ProcessSingleOutboxResult,
 } from '@/lib/core/outbox/service'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getBaseUrl, getSocketServerUrl } from '@/lib/core/utils/urls'

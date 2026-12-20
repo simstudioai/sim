@@ -24,26 +24,26 @@ function RunSnapshot({
     <div className='flex min-w-0 flex-col gap-4'>
       <div className='flex items-start justify-between gap-2'>
         <div>
-          <h3 className='text-[var(--text-primary)] text-base'>{title}</h3>
-          <p className='mt-1 break-words text-[var(--text-body)] text-small'>
+          <h3 className='text-base text-[var(--text-primary)]'>{title}</h3>
+          <p className='mt-1 text-small break-words text-[var(--text-body)]'>
             {run.label || new Date(run.createdAt).toLocaleString()}
           </p>
-          <p className='mt-1 text-[var(--text-muted)] text-small tabular-nums'>
+          <p className='mt-1 text-small text-[var(--text-muted)] tabular-nums'>
             {Math.round((run.correct / run.total) * 100)}% · {run.correct} of {run.total} recovered
           </p>
-          <p className='mt-1 text-[var(--text-muted)] text-small'>
+          <p className='mt-1 text-small text-[var(--text-muted)]'>
             {run.artifacts.recoveryMode === 'references' ? 'Spec with references' : 'Spec only'}
           </p>
-          <p className='text-[var(--text-body)] text-small'>
+          <p className='text-small text-[var(--text-body)]'>
             Planner: {benchmarkModelLabel(run.modelRuns.plan?.config)}
           </p>
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             Reader: {benchmarkModelLabel(run.modelRuns.reconstruct?.config)}
             <br />
             Grader: {benchmarkModelLabel(run.modelRuns.grade?.config)}
           </p>
           {run.reviewedCount > 0 && (
-            <p className='mt-1 text-[var(--text-muted)] text-small'>
+            <p className='mt-1 text-small text-[var(--text-muted)]'>
               {run.reviewedCount} human overrides · AI score{' '}
               {Math.round((run.automaticCorrect / run.total) * 100)}%
             </p>
@@ -61,7 +61,7 @@ function RunSnapshot({
         />
       </div>
       <details>
-        <summary className='cursor-pointer text-[var(--text-body)] text-small'>
+        <summary className='cursor-pointer text-small text-[var(--text-body)]'>
           Generated specification
         </summary>
         <div className='mt-3'>
@@ -75,11 +75,11 @@ function RunSnapshot({
         </div>
       </details>
       <details>
-        <summary className='cursor-pointer text-[var(--text-body)] text-small'>
+        <summary className='cursor-pointer text-small text-[var(--text-body)]'>
           Task and reference
         </summary>
         <div className='mt-3 flex flex-col gap-3'>
-          <p className='whitespace-pre-wrap break-words text-[var(--text-body)] text-small'>
+          <p className='text-small break-words whitespace-pre-wrap text-[var(--text-body)]'>
             {run.artifacts.taskBrief}
           </p>
           <ChipTextarea
@@ -117,14 +117,14 @@ export function BenchmarkRunComparison({
   return (
     <div className='flex flex-col gap-5'>
       {baseline && (
-        <p role='status' className='text-[var(--text-body)] text-small'>
+        <p role='status' className='text-small text-[var(--text-body)]'>
           {comparable
             ? `${delta > 0 ? '+' : ''}${Number(delta.toFixed(1))} percentage points vs baseline · ${improved} details improved · ${regressed} regressed`
             : 'These runs used different inputs, evaluators, or recovery methods. Their scores are not directly comparable.'}
         </p>
       )}
       {(run.reviewedCount > 0 || (baseline?.reviewedCount ?? 0) > 0) && (
-        <p className='text-[var(--text-muted)] text-small'>Scores include human reviews.</p>
+        <p className='text-small text-[var(--text-muted)]'>Scores include human reviews.</p>
       )}
       <div className={cn('grid gap-6', baseline && 'lg:grid-cols-2')}>
         <RunSnapshot run={run} title='Selected run' organizationId={organizationId} />

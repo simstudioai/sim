@@ -3219,6 +3219,25 @@ Turn a requester into an occasional agent with the SD Agent role and no group me
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `agent` | object | The person, now an occasional agent |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email address |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `occasional` | boolean | Whether they are an occasional agent |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `memberOf` | array | IDs of groups they belong to |
+|   ↳ `observerOf` | array | IDs of groups they observe |
+|   ↳ `roles` | json | Roles \(role_id, assignment_scope, groups\) |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `lastLoginAt` | string | When they last signed in |
+|   ↳ `lastActiveAt` | string | When they were last active |
 
 </ReferenceDetails>
 

@@ -15,8 +15,8 @@ import {
   formatAttachmentSizes,
   getProviderAttachmentMaxBytes,
   getProviderFileStrategy,
-  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   inferAttachmentMimeType,
+  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   LARGE_FILE_PATH_THRESHOLD_BYTES,
   shouldUseLargeFilePath,
 } from '@/providers/attachments'
@@ -64,11 +64,12 @@ export function canUseProviderLargeFilePath(providerId: ProviderId | string): bo
 }
 
 /**
- * Resolves every attachment that exceeds the inline threshold on a large-file-capable
+ * Resolves every message attachment that exceeds the inline threshold on a large-file-capable
  * provider to a short-lived signed URL on `file.remoteUrl`. `remote-url` providers send it
  * to the model directly; for `files-api` providers it marks the file for upload (the bytes
  * are read from storage at upload time). Every large-file path needs cloud storage to read the
- * bytes back, so without it the file is left for the inline base64 path instead.
+ * bytes back, so without it the file is left for the inline base64 path instead. Evaluation
+ * files always travel as bytes, so they only have their handles cleared.
  *
  * Runs for every request in {@link executeProviderRequest} (after the API key resolves), so
  * the server-only handle fields are first cleared on every file for every provider — a forged
@@ -79,7 +80,10 @@ export async function attachLargeFileRemoteUrls(
   providerId: ProviderId | string,
   executionContext?: ExecutionContext
 ): Promise<void> {
-  for (const file of iterateRequestFiles(request.messages)) {
+  for (const file of [
+    ...iterateRequestFiles(request.messages),
+    ...(request.evaluation?.files ?? []),
+  ]) {
     file.providerFileId = undefined
     file.providerFileUri = undefined
     file.remoteUrl = undefined

@@ -45,9 +45,7 @@ export const SECTION_MODULES = {
   organization: () =>
     import('@/app/workspace/[workspaceId]/settings/components/team-management/team-management'),
   'workflow-mcp-servers': () =>
-    import(
-      '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/workflow-mcp-servers'
-    ),
+    import('@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/workflow-mcp-servers'),
   'access-control': () => import('@/ee/access-control/components/access-control'),
   requests: () => import('@/ee/access-requests/components/access-requests-settings'),
   'custom-blocks': () => import('@/ee/custom-blocks/components/custom-blocks'),

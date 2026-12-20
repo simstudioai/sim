@@ -48,7 +48,6 @@ vi.mock('@/lib/core/utils/after-response', () => ({
   afterResponse: (task: () => Promise<void>) => void afterResponses.push(task()),
 }))
 
-import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import {
   asciiJson,
   call,
@@ -57,6 +56,7 @@ import {
   type RouteCall,
 } from '@/lib/api-key/__integration__/route-call'
 import { hashApiKey } from '@/lib/api-key/crypto'
+import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
 import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'

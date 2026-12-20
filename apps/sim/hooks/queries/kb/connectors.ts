@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import {
@@ -24,8 +23,8 @@ import {
   listSearchSourcesContract,
   patchKnowledgeConnectorDocumentsContract,
   restoreKnowledgeConnectorContract,
-  type StartKnowledgeConnectorMemberEnrollmentData,
   startKnowledgeConnectorMemberEnrollmentContract,
+  type StartKnowledgeConnectorMemberEnrollmentData,
   triggerKnowledgeConnectorSyncContract,
   type UpdateConnectorAccessBody,
   updateKnowledgeConnectorAccessContract,
@@ -66,6 +65,7 @@ import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 import { searchIntegrationKeys } from '@/hooks/queries/utils/search-integration-keys'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
+import { useConnectionAttempts } from '@/hooks/use-connection-attempts'
 
 export type { ConnectorData, ConnectorDetailData }
 
@@ -144,6 +144,7 @@ export function useConnectorList(knowledgeBaseId?: string) {
     queryFn: ({ signal }) => fetchConnectors(knowledgeBaseId as string, 'live', signal),
     enabled: Boolean(knowledgeBaseId),
     staleTime: CONNECTOR_LIST_STALE_TIME,
+    // rq-lint-allow: the scheduler reclaims a sync whose lease went stale (CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
     refetchInterval: (query) => {
       const connectors = query.state.data
       if (!connectors?.length) return false
@@ -175,6 +176,7 @@ export function useConnectorDetail(knowledgeBaseId?: string, connectorId?: strin
      * sync, so it tracks the list's cadence instead of going stale behind an
      * animating spinner.
      */
+    // rq-lint-allow: the scheduler reclaims a sync whose lease went stale (CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
     refetchInterval: (query) => {
       const connector = query.state.data
       if (!connector) return false
@@ -387,7 +389,8 @@ async function discoverGroup(
   }
 }
 
-type CreateConnectorParams = CreateConnectorBody & DiscoveryOptions & { knowledgeBaseId: string }
+export type CreateConnectorParams = CreateConnectorBody &
+  DiscoveryOptions & { knowledgeBaseId: string }
 
 async function createConnector(
   client: QueryClient,
@@ -623,8 +626,7 @@ interface ConnectMemberAccountParams {
  */
 export function useStartConnectorMemberEnrollment() {
   const queryClient = useQueryClient()
-  const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [])
+  const { isWindowClosed, begin } = useConnectionAttempts()
   const refresh = (knowledgeBaseId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) }),
@@ -632,15 +634,13 @@ export function useStartConnectorMemberEnrollment() {
       queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() }),
       queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() }),
     ])
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: async ({
       knowledgeBaseId,
       connectorId,
       directOAuth,
     }: ConnectMemberAccountParams) => {
-      pending.current?.abort()
-      const controller = new AbortController()
-      pending.current = controller
+      const { controller, onWindowClosedChange } = begin()
       const params = { id: knowledgeBaseId, connectorId }
       const completionId = directOAuth ? generateId() : undefined
       if (isDesktopApp()) {
@@ -663,7 +663,8 @@ export function useStartConnectorMemberEnrollment() {
               })
             ).url,
           }),
-          controller.signal
+          controller.signal,
+          onWindowClosedChange
         )
         return true
       }
@@ -695,6 +696,7 @@ export function useStartConnectorMemberEnrollment() {
     onSettled: (completed, _error, { knowledgeBaseId }) =>
       completed === false ? undefined : refresh(knowledgeBaseId),
   })
+  return { ...mutation, isPending: mutation.isPending && !isWindowClosed }
 }
 
 /**
@@ -809,15 +811,15 @@ async function restoreConnector({
   })
 }
 
-/** Brings a disconnected connector and its hidden documents back. */
+/**
+ * Brings a disconnected connector and its hidden documents back. A refused restore refetches
+ * nothing: the refetch would drop the source's row, and with it the reason shown there.
+ */
 export function useRestoreConnector() {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: restoreConnector,
-    onError: (_error, { knowledgeBaseId }) => {
-      queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })
-    },
     onSuccess: (_data, { knowledgeBaseId }) => {
       queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) })
       queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })

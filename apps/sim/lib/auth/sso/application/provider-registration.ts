@@ -8,11 +8,11 @@ import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { normalizeSSODomain } from '@sim/utils/sso-domain'
 import { and, eq, sql } from 'drizzle-orm'
+import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
 import { type SsoProviderConfig, ssoProviderWriter } from '@/lib/auth/sso/provider-adapter'
 import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
 import type { SsoRegistrationInput } from '@/lib/auth/sso/registration-input'
-import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -81,8 +81,7 @@ function suggestProviderId(providerId: string, domain: string): string {
 }
 
 type DiscoveryResult =
-  | { ok: true; discovery: Record<string, unknown> }
-  | { ok: false; error: string }
+  { ok: true; discovery: Record<string, unknown> } | { ok: false; error: string }
 
 const OIDC_DISCOVERY_TIMEOUT_MS = 10000
 

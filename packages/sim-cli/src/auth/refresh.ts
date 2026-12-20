@@ -1,7 +1,7 @@
 import {
-  type ResolvedProfile,
   readCredentialsProfile,
   readStoredOAuth,
+  type ResolvedProfile,
   type StoredOAuthCredential,
   withCredentialsLock,
   writeCredentialsProfile,

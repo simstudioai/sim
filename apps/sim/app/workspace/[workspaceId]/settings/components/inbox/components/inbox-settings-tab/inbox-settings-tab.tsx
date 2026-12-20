@@ -117,7 +117,7 @@ export function InboxSettingsTab() {
           <SettingsSection label="Sim's email">
             <div className='flex flex-col gap-1.5'>
               <div className='flex items-center justify-between'>
-                <p className='text-[var(--text-muted)] text-caption'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   Send emails here to create tasks.
                 </p>
                 <div className='flex items-center gap-1.5'>
@@ -172,7 +172,7 @@ export function InboxSettingsTab() {
 
         <SettingsSection label='Allowed senders'>
           <div className='flex flex-col gap-1.5'>
-            <p className='text-[var(--text-muted)] text-caption'>
+            <p className='text-caption text-[var(--text-muted)]'>
               Only emails from these addresses can create tasks.
             </p>
 
@@ -182,10 +182,10 @@ export function InboxSettingsTab() {
                   {sendersData?.workspaceMembers.map((member) => (
                     <div
                       key={member.email}
-                      className='flex items-center justify-between border-[var(--border)] border-b px-3 py-2.5 last:border-b-0'
+                      className='flex items-center justify-between border-b border-[var(--border)] px-3 py-2.5 last:border-b-0'
                     >
                       <div className='flex items-center gap-2'>
-                        <span className='text-[var(--text-body)] text-sm'>{member.email}</span>
+                        <span className='text-sm text-[var(--text-body)]'>{member.email}</span>
                         <Badge variant='gray' size='sm'>
                           member
                         </Badge>
@@ -196,12 +196,12 @@ export function InboxSettingsTab() {
                   {sendersData?.senders.map((sender) => (
                     <div
                       key={sender.id}
-                      className='flex items-center justify-between border-[var(--border)] border-b px-3 py-2.5 last:border-b-0'
+                      className='flex items-center justify-between border-b border-[var(--border)] px-3 py-2.5 last:border-b-0'
                     >
                       <div className='flex items-center gap-2'>
-                        <span className='text-[var(--text-body)] text-sm'>{sender.email}</span>
+                        <span className='text-sm text-[var(--text-body)]'>{sender.email}</span>
                         {sender.label && (
-                          <span className='text-[var(--text-muted)] text-caption'>
+                          <span className='text-caption text-[var(--text-muted)]'>
                             ({sender.label})
                           </span>
                         )}
@@ -216,7 +216,7 @@ export function InboxSettingsTab() {
 
                   {sendersData?.workspaceMembers.length === 0 &&
                     sendersData?.senders.length === 0 && (
-                      <div className='px-3 py-2.5 text-[var(--text-muted)] text-caption'>
+                      <div className='px-3 py-2.5 text-caption text-[var(--text-muted)]'>
                         No allowed senders configured.
                       </div>
                     )}
@@ -225,7 +225,7 @@ export function InboxSettingsTab() {
             </div>
 
             {removeSenderError && (
-              <p className='px-3 text-[var(--text-error)] text-caption leading-tight'>
+              <p className='px-3 text-caption leading-tight text-[var(--text-error)]'>
                 {removeSenderError}
               </p>
             )}
@@ -297,7 +297,7 @@ export function InboxSettingsTab() {
               </div>
             )}
             {updateSecretPolicy.error && (
-              <p role='alert' className='text-[var(--text-error)] text-caption'>
+              <p role='alert' className='text-caption text-[var(--text-error)]'>
                 {getErrorMessage(updateSecretPolicy.error, 'Failed to update secret access')}
               </p>
             )}
@@ -353,7 +353,7 @@ export function InboxSettingsTab() {
           Change email address
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-[var(--text-secondary)] text-sm'>
+          <p className='px-2 text-sm text-[var(--text-secondary)]'>
             Changing your email address will create a new inbox.{' '}
             <span className='text-[var(--text-primary)]'>
               The old address will stop receiving emails immediately.

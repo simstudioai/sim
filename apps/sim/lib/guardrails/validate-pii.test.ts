@@ -256,9 +256,8 @@ describe('maskPIIBatch with PII_SERVICE_CHUNK_CONCURRENCY set', () => {
     )
     setEnv({ PII_SERVICE_CHUNK_CONCURRENCY: '4' })
     vi.resetModules()
-    const { maskPIIBatch: maskWithConfiguredConcurrency } = await import(
-      '@/lib/guardrails/validate-pii'
-    )
+    const { maskPIIBatch: maskWithConfiguredConcurrency } =
+      await import('@/lib/guardrails/validate-pii')
 
     const masked = await maskWithConfiguredConcurrency(['mail a@b.com'], ['EMAIL_ADDRESS'])
 

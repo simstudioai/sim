@@ -5,12 +5,19 @@ import type { MessageBoxOptions, MessageBoxReturnValue } from 'electron'
 import { app, BrowserWindow, dialog, nativeTheme, session } from 'electron'
 import { attachLocalPageProtocol, localPageUrl } from '@/main/local-pages'
 import { attachShellTheme, backgroundColorFor, getShellTheme } from '@/main/shell-theme'
-import { attachShellWindowSizing, isShellWindowSender } from '@/main/shell-window'
+import {
+  attachShellWindowSizing,
+  CARD_WINDOW_DRAWS_SHADOW,
+  cardWindowOptions,
+  isShellWindowSender,
+  passClicksAroundCard,
+} from '@/main/shell-window'
 import { createSecureWebPreferences } from '@/main/window-preferences'
-import type { ShellDialogConfiguration } from '@/shared/shell'
+import { CARD_SHADOW_ROOM, type ShellDialogConfiguration } from '@/shared/shell'
 
 const logger = createLogger('DesktopDialogs')
 const DIALOG_WIDTH = 440
+const WINDOW_WIDTH = DIALOG_WIDTH + (CARD_WINDOW_DRAWS_SHADOW ? 2 * CARD_SHADOW_ROOM.side : 0)
 const DIALOG_PARTITION = 'shell-dialogs'
 
 interface ShellDialogOptions extends MessageBoxOptions {
@@ -68,7 +75,7 @@ export function showShellDialog(
     ses.setPermissionCheckHandler(() => false)
     attachLocalPageProtocol(ses)
     const win = new BrowserWindow({
-      width: DIALOG_WIDTH,
+      width: WINDOW_WIDTH,
       height: 240,
       useContentSize: true,
       frame: false,
@@ -79,6 +86,7 @@ export function showShellDialog(
       show: false,
       title: configuration.title,
       backgroundColor: backgroundColorFor(getShellTheme(), nativeTheme.shouldUseDarkColors),
+      ...cardWindowOptions(),
       ...(parent && !parent.isDestroyed() ? { parent, modal: true } : {}),
       ...(options.floating && process.platform === 'darwin' ? { type: 'panel' } : {}),
       alwaysOnTop: options.floating ?? false,
@@ -93,6 +101,7 @@ export function showShellDialog(
     if (process.platform === 'win32') win.removeMenu()
     const pageUrl = localPageUrl('dialog.html')
     attachShellTheme(win)
+    passClicksAroundCard(win, pageUrl)
     let settled = false
     const finish = (response: number) => {
       if (settled) return
@@ -150,7 +159,7 @@ export function showShellDialog(
       if (typeof response !== 'number' || !Number.isInteger(response) || !buttons[response]) return
       if (!press(response)) finish(response)
     })
-    attachShellWindowSizing(win, pageUrl, DIALOG_WIDTH, () => {
+    attachShellWindowSizing(win, pageUrl, WINDOW_WIDTH, () => {
       if (settled) return
       clearTimeout(loadTimeout)
       win.show()

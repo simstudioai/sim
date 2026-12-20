@@ -52,8 +52,6 @@ vi.mock('@/lib/mothership/application/authorize-chat-callback', () => ({
   checkCopilotContinuationBilling: vi.fn().mockResolvedValue({ blocked: false }),
 }))
 
-afterAll(resetEnvironmentUtilsMock)
-
 const {
   mockForceFailHungToolCall,
   mockLoadCopilotSearchIntegrations,
@@ -259,7 +257,10 @@ mockFilterModelSafeWorkspaceFileAttachments.mockImplementation(
   async (attachments: unknown[]) => attachments
 )
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetEnvironmentUtilsMock()
+})
 
 const SCHEMA_CONTROL_KEYS = [
   '$schema',

@@ -21,8 +21,8 @@ export function BenchmarkScoreChart({
   return (
     <div className='flex flex-col gap-4 rounded-lg border border-[var(--border)] p-4'>
       <div>
-        <h3 className='text-[var(--text-primary)] text-base'>Model comparison</h3>
-        <p className='mt-1 text-[var(--text-muted)] text-small'>
+        <h3 className='text-base text-[var(--text-primary)]'>Model comparison</h3>
+        <p className='mt-1 text-small text-[var(--text-muted)]'>
           Runs on this page with the same inputs and evaluator as the selected run. Scores include
           human reviews.
         </p>
@@ -43,7 +43,7 @@ export function BenchmarkScoreChart({
                 >
                   {benchmarkModelLabel(run.modelRuns.plan?.config)}
                 </Chip>
-                <p className='mt-1 truncate text-[var(--text-muted)] text-small'>
+                <p className='mt-1 truncate text-small text-[var(--text-muted)]'>
                   {run.label || new Date(run.createdAt).toLocaleString()}
                 </p>
               </div>
@@ -60,7 +60,7 @@ export function BenchmarkScoreChart({
                   style={{ width: `${percent}%` }}
                 />
               </div>
-              <span className='text-[var(--text-body)] text-small tabular-nums'>
+              <span className='text-small text-[var(--text-body)] tabular-nums'>
                 {percent}% · {run.correct}/{run.total}
               </span>
             </div>

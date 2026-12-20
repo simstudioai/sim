@@ -20,8 +20,8 @@ import {
   changedFiles,
   isServerChangeFinding,
   localResourceChanges,
-  type SourceStatus,
   serverResourceChanges,
+  type SourceStatus,
   sourceStatus,
 } from '@sim/workspace-code/status'
 import type { Command } from 'commander'
@@ -46,14 +46,14 @@ import {
   readWritten,
   SOURCE_DIR_BUSY_HELP,
   SOURCE_WRITTEN_FILE,
-  type Written,
   withSourceDirLock,
+  type Written,
 } from './source-dir'
 import {
   baseUnavailable,
+  destructiveChanges,
   DIFF_HELP,
   type DiffReport,
-  destructiveChanges,
   type FileDiff,
   givenFilterPath,
   loginCommand,
@@ -63,9 +63,9 @@ import {
   printDiffReport,
   printStatusReport,
   type ServerCheck,
-  type StatusReport,
   statusExitCode,
   statusHelp,
+  type StatusReport,
   textDiff,
   unreachableReason,
 } from './source-status'
@@ -78,8 +78,8 @@ import {
   parseKinds,
   readWorkspaceDir,
   requestFits,
-  type WorkspaceSubmission,
   withUnchangedWorkflowsPruned,
+  type WorkspaceSubmission,
 } from './workspace-source-dir'
 
 type PlanData = PlanWorkspaceSourceResponse['data']

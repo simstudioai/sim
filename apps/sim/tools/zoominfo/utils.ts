@@ -38,8 +38,7 @@ export function extractPagination(payload: unknown): {
 } {
   if (payload && typeof payload === 'object') {
     const meta = (payload as Record<string, unknown>).meta as
-      | { totalResults?: unknown; page?: { number?: unknown; total?: unknown } }
-      | undefined
+      { totalResults?: unknown; page?: { number?: unknown; total?: unknown } } | undefined
     if (meta) {
       const totalResults = typeof meta.totalResults === 'number' ? meta.totalResults : null
       const currentPage =

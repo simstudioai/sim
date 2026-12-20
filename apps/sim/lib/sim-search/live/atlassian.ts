@@ -403,7 +403,11 @@ export async function searchAtlassian(
         return { ...exact, ranking: 'unavailable' }
       }
     })
-  )
+  ).catch((error: unknown) => {
+    throw input.native?.query && error instanceof NativeSearchError
+      ? error.refusing(scopeAtlassianQuery(input.native.query, scope, order))
+      : error
+  })
   const documents = interleaveByRank(pages.map((result) => result.documents))
   const excluded = pages.some((result) => result.excluded)
   return {
@@ -414,17 +418,19 @@ export async function searchAtlassian(
       (!input.native?.project && allSites.length > selected.length),
     hasMore: pages.some((result) => Boolean(result.next) || result.ranking === 'relevance'),
     nextCursor: single ? pages[0]?.next : undefined,
-    message:
-      'Searches up to four accessible Atlassian sites. For a specific site and pagination, set project to its cloud ID.' +
-      (excluded
+    message: `Searches up to four accessible Atlassian sites. For a specific site and pagination, set project to its cloud ID.${
+      excluded
         ? ' Matches other than pages, blog posts, and spaces (attachments, comments, whiteboards, folders, databases) were excluded because they cannot be read.'
-        : '') +
-      (pages.some((result) => result.ranking === 'relevance')
+        : ''
+    }${
+      pages.some((result) => result.ranking === 'relevance')
         ? ' More pages contained every word than fit on one page, so this page is ordered by Confluence relevance search; refine the query, or page with a native CQL query.'
-        : '') +
-      (pages.some((result) => result.ranking === 'unavailable')
+        : ''
+    }${
+      pages.some((result) => result.ranking === 'unavailable')
         ? ' Relevance ranking was unavailable, so this page keeps the order of the all-terms search.'
-        : ''),
+        : ''
+    }`,
   }
 }
 

@@ -1,8 +1,8 @@
 import { dbChainMockFns, hasMockCondition, resetDbChainMock, schemaMock } from '@sim/testing'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   providersModelsMock,
   providersModelsMockFns,
@@ -210,6 +210,32 @@ describe('getBYOKKey', () => {
       .mockResolvedValueOnce([storedOrganizationKey(uniqueOrganizationId(), 'org-key')])
     mockIsOrganizationBYOKEntitled.mockRejectedValueOnce(new Error('entitlement unavailable'))
     await expect(getBYOKKey(uniqueWorkspaceId(), 'openai')).rejects.toThrow()
+    expect(mockDecryptSecret).not.toHaveBeenCalled()
+  })
+
+  it("uses an organization's own entitled pool for work that belongs to no workspace", async () => {
+    const organizationId = uniqueOrganizationId()
+    dbChainMockFns.orderBy.mockResolvedValue([storedOrganizationKey(organizationId, 'org-key')])
+
+    await expect(getBYOKKey({ organizationId }, 'openai')).resolves.toEqual({
+      apiKey: 'decrypted-org-key',
+      isBYOK: true,
+      scope: 'organization',
+    })
+    expect(mockIsOrganizationBYOKEntitled).toHaveBeenCalledWith(organizationId)
+    expect(
+      hasMockCondition(
+        dbChainMockFns.where.mock.calls.at(-1)?.[0],
+        (node) =>
+          node.type === 'eq' &&
+          node.left === schemaMock.organizationBYOKKeys.organizationId &&
+          node.right === organizationId
+      )
+    ).toBe(true)
+
+    mockIsOrganizationBYOKEntitled.mockResolvedValueOnce(false)
+    mockDecryptSecret.mockClear()
+    await expect(getBYOKKey({ organizationId }, 'openai')).resolves.toBeNull()
     expect(mockDecryptSecret).not.toHaveBeenCalled()
   })
 
@@ -595,6 +621,47 @@ describe.each([
       apiKey: 'platform-env-key',
       isBYOK: false,
     })
+  })
+})
+
+describe.each([
+  { provider: 'openai', model: 'gpt-4.1-mini' },
+  { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+  { provider: 'google', model: 'gemini-3.8-flash' },
+  { provider: 'mistral', model: 'mistral-large-latest' },
+  { provider: 'zai', model: 'glm-5.3' },
+  { provider: 'xai', model: 'grok-4.6' },
+  { provider: 'kimi', model: 'kimi-k3' },
+  { provider: 'typesafe', model: 'jev-latest' },
+])('getApiKeyWithBYOK for $provider on self-hosted Sim', ({ provider, model }) => {
+  beforeEach(() => {
+    resetDbChainMock()
+    setEnvFlags({ isHosted: false })
+    mockGetHostedModels.mockReturnValue([model])
+    mockGetRotatingApiKey.mockReturnValue('operator-pool-key')
+    mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
+      decrypted: encrypted.replace('encrypted-', 'decrypted-'),
+    }))
+  })
+
+  afterEach(() => setEnvFlags({ isHosted: true }))
+
+  it("runs on the workspace's key, as on hosted Sim", async () => {
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey(`${provider}-workspace`)])
+    await expect(
+      getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), 'caller-key')
+    ).resolves.toMatchObject({ apiKey: `decrypted-${provider}-workspace`, isBYOK: true })
+  })
+
+  it("uses the block's key without a workspace key, and never the operator's own key", async () => {
+    dbChainMockFns.orderBy.mockResolvedValue([])
+    await expect(
+      getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), 'caller-key')
+    ).resolves.toEqual({ apiKey: 'caller-key', isBYOK: false })
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
+      'Add one under Settings → BYOK'
+    )
+    expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
   })
 })
 

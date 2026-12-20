@@ -44,6 +44,7 @@ const boundary = {
 
 const organization: AgentCliExecutionContext = {
   userId: 'actor',
+  userIsActing: false,
   organizationId: 'org',
   chatId: 'chat',
   toolCallId: 'call',
@@ -79,6 +80,7 @@ describe('scoped CLI service adapter', () => {
         workspaceId: 'chosen',
         organizationId: undefined,
         userId: 'actor',
+        userIsActing: false,
       })
     )
     await expect(

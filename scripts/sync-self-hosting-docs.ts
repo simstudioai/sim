@@ -5,8 +5,8 @@
  * - `integrations-oauth.mdx`: the "Other providers" table, from `OAUTH_CLIENT_CAPABILITIES` and the
  *   OAuth service registry, so every client a deployment can configure is listed with its env
  *   fields and redirect URIs.
- * - `background-jobs.mdx`: the shipped job table, from `cronjobs.jobs` in `helm/sim/values.yaml`
- *   (which `docker/crontab` mirrors; `check:cron-parity` enforces that).
+ * - `scaling.mdx`: the shipped job table, from `docker/crontab`, the schedule the
+ *   `simstudioai/cron` image runs under Docker Compose and the Helm chart.
  *
  * In `--check` mode it also fails when a backticked UPPER_SNAKE name in a self-hosting page is not
  * declared by the app, realtime, chart, or Compose configuration, and when a page pins a Sim
@@ -21,14 +21,14 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareStrings } from '@sim/utils/string'
-import { type CronJob, parseCronJobs } from './check-cron-parity'
+import { type CronJob, parseCronJobs } from './check-crontab'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SELF_HOSTING_DIR = path.join(ROOT, 'apps/docs/content/docs/platform/self-hosting')
 const INTEGRATIONS_DOCS_DIR = path.join(ROOT, 'apps/docs/content/docs/integrations')
 
 const OAUTH_DOC = path.join(SELF_HOSTING_DIR, 'integrations-oauth.mdx')
-const JOBS_DOC = path.join(SELF_HOSTING_DIR, 'background-jobs.mdx')
+const JOBS_DOC = path.join(SELF_HOSTING_DIR, 'scaling.mdx')
 
 const OAUTH_MARKER = 'self-hosting-oauth-clients'
 const JOBS_MARKER = 'self-hosting-cron-jobs'
@@ -78,6 +78,8 @@ const ENV_TOKEN_ALLOWLIST = new Set([
   'AWS_USE_FIPS_ENDPOINT',
   'CSC_LINK',
   'CSC_KEY_PASSWORD',
+  'CSC_INSTALLER_LINK',
+  'CSC_INSTALLER_KEY_PASSWORD',
   'APPLE_API_KEY',
   'APPLE_API_KEY_ID',
   'APPLE_API_ISSUER',
@@ -103,6 +105,9 @@ const RETIRED_ENV_NAMES = new Set([
   'NEXT_PUBLIC_SLACK_EXTENDED_SCOPES',
   'NEXT_PUBLIC_DISABLE_INVITATIONS',
   'NEXT_PUBLIC_DISABLE_PUBLIC_API',
+  'ENCRYPT_ACCOUNT_TOKENS',
+  'ENCRYPT_WORKFLOW_SECRETS',
+  'WORKFLOW_SECRET_SEALING_ACK',
 ])
 
 /**
@@ -111,9 +116,19 @@ const RETIRED_ENV_NAMES = new Set([
  * chart's `appVersion` instead.
  */
 const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
-  'sandboxes.mdx': ['v0.9.73'],
-  'security.mdx': ['v0.9.33', 'v0.9.80', 'v0.9.81'],
-  'upgrades.mdx': ['v0.9.33', 'v0.9.65', 'v0.9.74', 'v0.9.80', 'v0.9.81'],
+  'kubernetes-sandboxes.mdx': ['v0.9.73'],
+  'security.mdx': ['v0.9.33', 'v0.9.80', 'v0.9.81', 'v0.9.82', 'v0.9.84', 'v0.9.85', 'v0.9.86'],
+  'upgrades.mdx': [
+    'v0.9.33',
+    'v0.9.65',
+    'v0.9.74',
+    'v0.9.80',
+    'v0.9.81',
+    'v0.9.82',
+    'v0.9.84',
+    'v0.9.85',
+    'v0.9.86',
+  ],
 }
 
 export interface OAuthServiceInfo {
@@ -464,7 +479,7 @@ async function generate(): Promise<{ files: Map<string, string>; errors: string[
     docsHrefForProvider: (providerId) => docsIndex.get(providerId) ?? null,
     callbackPath,
   })
-  const jobs = parseCronJobs(read('helm/sim/values.yaml'))
+  const jobs = parseCronJobs(read('docker/crontab'))
 
   const errors: string[] = []
   const services: OAuthServiceInfo[] = utils.getAllOAuthServices()

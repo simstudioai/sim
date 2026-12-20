@@ -1,10 +1,9 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
-import { requireAssistantProviderAccess } from '@/lib/assistant-actions/catalog'
+import { requireAssistantToolAccess } from '@/lib/assistant-actions/catalog'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
-import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   isManagedCredentialGroupBindingLive,
@@ -17,10 +16,9 @@ import {
 } from '@/lib/credential-groups/providers'
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
-import { projectIntegrationToolsForViewer } from '@/lib/integrations/tool-projection'
 import { listPersonalSearchIntegrations } from '@/lib/knowledge/application/personal-search-integrations'
 import { providerIdsForService } from '@/lib/oauth/utils'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { SEARCH_CONNECTORS } from '@/lib/sim-search/connectors'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
@@ -74,18 +72,11 @@ export const resolveOrganizationPersonalToken = {
         'Select your own active connected account for this integration.'
       )
     }
-    await requireAssistantProviderAccess(context.organizationId, binding.providerId)
-    const [visibility, config] = await Promise.all([
-      getBlockVisibility({ userId: context.userId, orgId: context.organizationId }),
-      getUserPermissionConfigForOrganization(context.organizationId),
-    ])
-    if (
-      !projectIntegrationToolsForViewer(visibility, config).tools.some(
-        (tool) => tool.toolId === input.toolId
-      )
-    ) {
-      throw new OrchestrationError('forbidden', 'This integration operation is unavailable.')
-    }
+    await requireAssistantToolAccess(
+      { ...context, grants: principalHoldsGrants(principal, context.userId) },
+      binding.providerId,
+      input.toolId
+    )
     const owned = (
       await getOwnOrganizationManagedOAuthCredentials({
         organizationId: context.organizationId,

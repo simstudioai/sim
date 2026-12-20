@@ -24,6 +24,8 @@ vi.mock('@/ee/access-requests/lib/application/authorization', () => ({
   authorizeAccessRequestAdministration: vi.fn(),
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+/** The member-row lock runs on the fake transaction; the integration suites own its order. */
+vi.mock('@/lib/organizations/members/locks', () => ({ lockOrganizationMemberRows: vi.fn() }))
 vi.mock(
   '@/lib/core/application/authorized-workspace-use-case',
   () => authorizedWorkspaceUseCaseMock

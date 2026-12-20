@@ -1,7 +1,8 @@
 'use client'
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { toError } from '@sim/utils/errors'
+import { cn } from '@sim/emcn'
+import { createLogger } from '@sim/logger'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
 import {
@@ -26,8 +27,10 @@ import { resolvePreviewType } from '@/app/workspace/[workspaceId]/files/componen
 import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram'
 import {
   PreviewError,
+  previewFailureReason,
   PreviewLoadingFrame,
   PreviewNotice,
+  TRANSPARENCY_GRID,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { ReadOnlySource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/read-only-source'
 import { useHtmlFrameMessages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-html-frame-messages'
@@ -104,6 +107,8 @@ export const PreviewPanel = memo(function PreviewPanel({
 
   return null
 })
+
+const logger = createLogger('PreviewPanel')
 
 const HTML_PREVIEW_BASE_URL = 'about:srcdoc'
 
@@ -416,6 +421,7 @@ const HtmlPreview = memo(function HtmlPreview({
 
 function SvgPreview({ content }: { content: string }) {
   const [blobUrl, setBlobUrl] = useState('')
+  const [failedUrl, setFailedUrl] = useState('')
 
   useEffect(() => {
     const url = URL.createObjectURL(new Blob([content], { type: 'image/svg+xml' }))
@@ -423,14 +429,19 @@ function SvgPreview({ content }: { content: string }) {
     return () => URL.revokeObjectURL(url)
   }, [content])
 
+  if (blobUrl && blobUrl === failedUrl) {
+    return <PreviewError label='SVG' error='This file is empty or is not a valid SVG image.' />
+  }
+
   return (
     <ZoomablePreview className='min-h-0 flex-1' contentClassName='size-full'>
       {blobUrl && (
         <img
           src={blobUrl}
           alt='SVG preview'
-          className='max-h-full max-w-full select-none bg-[image:repeating-conic-gradient(var(--surface-7)_0_25%,var(--surface-2)_0_50%)] bg-[length:16px_16px] object-contain'
+          className={cn('max-h-full max-w-full object-contain select-none', TRANSPARENCY_GRID)}
           draggable={false}
+          onError={() => setFailedUrl(blobUrl)}
         />
       )}
     </ZoomablePreview>
@@ -467,7 +478,11 @@ const CsvPreview = memo(function CsvPreview({
     try {
       return { records: readCsvPreviewRecords(parse, content), error: null }
     } catch (err) {
-      return { records: [], error: toError(err).message }
+      // The parser's code, not its message: the message quotes the file's contents.
+      logger.warn('CSV preview parse failed', {
+        code: err instanceof Error && 'code' in err ? err.code : undefined,
+      })
+      return { records: [], error: previewFailureReason(err) }
     }
   }, [parse, content])
 

@@ -14,7 +14,7 @@ import type { NextRequest } from 'next/server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeColumns, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson } from '@/lib/core/security/encryption'
 import { listSlackCredentialGroupConfigurationsForBot } from '@/lib/credential-groups/provider-configuration'
 import {
   SlackManagedUsersError,
@@ -145,8 +145,7 @@ async function readStoredSecretBlob(credentialId: string): Promise<Record<string
     .limit(1)
   const key = rows[0]?.key
   if (!key) return null
-  const { decrypted } = await decryptSecret(key)
-  const blob: unknown = JSON.parse(decrypted)
+  const blob = await decryptSecretJson(key)
   if (blob === null || typeof blob !== 'object' || Array.isArray(blob)) {
     throw new Error('Stored credential secret must be a JSON object')
   }
@@ -191,11 +190,7 @@ function deriveStoredDisplayName(blob: Record<string, unknown> | null): string |
 }
 
 export type CredentialOrchestrationErrorCode =
-  | 'not_found'
-  | 'forbidden'
-  | 'validation'
-  | 'conflict'
-  | 'internal'
+  'not_found' | 'forbidden' | 'validation' | 'conflict' | 'internal'
 
 interface CredentialActorParams {
   credentialId: string

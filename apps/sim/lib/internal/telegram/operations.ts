@@ -8,8 +8,8 @@ import {
   type InternalToolFileResult,
 } from '@/lib/internal/tool-operations/file-result'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { TelegramSendDocumentResponse } from '@/tools/telegram/types'
 import { convertMarkdownToHTML } from '@/tools/telegram/utils'
@@ -27,6 +27,7 @@ export interface TelegramSendDocumentInput {
 
 export interface TelegramOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -62,7 +63,7 @@ export async function sendTelegramDocument(
   }
 
   const userFile = userFiles[0]
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   if (denied) throw new TelegramOperationError('File not found', denied.status)
 
   let buffer: Buffer

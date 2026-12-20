@@ -13,8 +13,8 @@ import {
   renderRedisBudgetLua,
 } from '@/lib/core/redis/byte-budget.server'
 import {
-  type PersistedStreamEventEnvelope,
   parsePersistedStreamEventEnvelopeJson,
+  type PersistedStreamEventEnvelope,
 } from './contract'
 import { type ChatStreamLease, StreamControllerSupersededError } from './controller-lease'
 
@@ -335,8 +335,7 @@ export interface StreamBudgetScope {
 }
 
 export type AppendEventsResult =
-  | { persisted: true }
-  | { persisted: false; refusal: RedisBudgetRefusal }
+  { persisted: true } | { persisted: false; refusal: RedisBudgetRefusal }
 
 /**
  * Persists replay events and reports budget refusal without mutating storage.

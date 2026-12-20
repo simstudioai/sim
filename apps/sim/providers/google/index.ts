@@ -2,7 +2,9 @@ import { GoogleGenAI } from '@google/genai'
 import { createLogger } from '@sim/logger'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
+import { executeEvaluation } from '@/providers/evaluation/execute'
 import { executeGeminiRequest } from '@/providers/gemini/core'
+import { geminiDecisionsAdapter } from '@/providers/google/decisions'
 import { getProviderDefaultModel, getProviderModels } from '@/providers/models'
 import type { ProviderConfig, ProviderRequest, ProviderResponse } from '@/providers/types'
 
@@ -25,6 +27,8 @@ export const googleProvider: ProviderConfig = {
   executeRequest: async (
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
+    if (request.evaluation) return executeEvaluation(request, geminiDecisionsAdapter)
+
     if (!request.apiKey) {
       throw new Error('API key is required for Google Gemini')
     }

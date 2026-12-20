@@ -25,6 +25,7 @@
         "!scripts/test-desktop-inbox-e2e.ts",
         "!scripts/test-assistant-actions-e2e.ts",
         "!scripts/test-organization-search-e2e.ts",
+        "!scripts/test-organization-composer-requests-e2e.ts",
         "!scripts/test-gitlab-csv-permissions-e2e.ts",
         "!scripts/test-docs-search-provider-e2e.ts",
         "!scripts/test-file-*-e2e.ts",
@@ -34,6 +35,8 @@
         "!scripts/test-mobile-e2e.ts",
         "!scripts/test-markdown-viewer-e2e.ts",
         "!scripts/test-workflow-code-ui-e2e.ts",
+        "!scripts/test-sign-in-lockout-e2e.ts",
+        "!scripts/test-sso-oidc-e2e.ts",
         "!scripts/test-project-file*-e2e.ts",
         "!scripts/test-scim-e2e.ts",
         "!scripts/test-search-*-e2e.ts",
@@ -122,7 +125,7 @@
       ],
       "cache": false
     },
-    "ci:e2e-stop-after": {
+    "ci:e2e-workflow-stop-after": {
       "dependsOn": ["ci:server"],
       "inputs": ["scripts/test-workflow-stop-after-e2e.ts"],
       "cache": false
@@ -139,7 +142,10 @@
     },
     "ci:e2e-organization-search": {
       "dependsOn": ["ci:server", "ci:ui", "@sim/realtime#ci:runtime"],
-      "inputs": ["scripts/test-organization-search-e2e.ts"],
+      "inputs": [
+        "scripts/test-organization-search-e2e.ts",
+        "scripts/test-organization-composer-requests-e2e.ts"
+      ],
       "cache": false
     },
     "ci:e2e-search-permissions": {
@@ -172,6 +178,16 @@
       "inputs": ["scripts/test-workflow-code-ui-e2e.ts"],
       "cache": false
     },
+    "ci:e2e-sign-in-lockout": {
+      "dependsOn": ["ci:server", "ci:ui"],
+      "inputs": ["scripts/test-sign-in-lockout-e2e.ts"],
+      "cache": false
+    },
+    "ci:e2e-sso-oidc": {
+      "dependsOn": ["ci:server"],
+      "inputs": ["scripts/test-sso-oidc-e2e.ts"],
+      "cache": false
+    },
     "ci:e2e-public-routes": {
       "dependsOn": ["ci:server", "ci:ui"],
       "inputs": ["scripts/test-public-routes-e2e.ts"],
@@ -194,6 +210,7 @@
         "!scripts/test-desktop-inbox-e2e.ts",
         "!scripts/test-assistant-actions-e2e.ts",
         "!scripts/test-organization-search-e2e.ts",
+        "!scripts/test-organization-composer-requests-e2e.ts",
         "!scripts/test-gitlab-csv-permissions-e2e.ts",
         "!scripts/test-docs-search-provider-e2e.ts",
         "!scripts/test-file-*-e2e.ts",
@@ -202,6 +219,8 @@
         "!scripts/test-mobile-e2e.ts",
         "!scripts/test-markdown-viewer-e2e.ts",
         "!scripts/test-workflow-code-ui-e2e.ts",
+        "!scripts/test-sign-in-lockout-e2e.ts",
+        "!scripts/test-sso-oidc-e2e.ts",
         "!scripts/test-project-file*-e2e.ts",
         "!scripts/test-scim-e2e.ts",
         "!scripts/test-search-*-e2e.ts",

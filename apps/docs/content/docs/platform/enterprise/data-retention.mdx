@@ -162,7 +162,7 @@ Deletion requires all three: an enabled feature, an effective retention period, 
 | Previous file versions | `GET /api/cron/cleanup-file-versions` |
 
 <Callout type="warn">
-The shipped Helm and Docker Compose schedules omit these four endpoints. Add calls through Helm's `cronjobs.jobs` or an external scheduler; enabling the feature alone performs no deletion.
+The shipped Helm and Docker Compose schedules omit these four endpoints. Add calls through your own crontab (Helm's `cron.crontab`, or a crontab mounted into the Compose `cron` service) or an external scheduler; enabling the feature alone performs no deletion.
 </Callout>
 
 ```bash

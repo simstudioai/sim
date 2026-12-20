@@ -127,6 +127,33 @@ describe('hydrateUserFilesWithBase64', () => {
     expect(hydrated.file.size).toBe(11)
   })
 
+  it('stops the storage download at maxSourceBytes when a file understates its size', async () => {
+    mockDownloadServableFileFromStorage.mockResolvedValueOnce({
+      buffer: Buffer.from('tiny'),
+      contentType: 'image/png',
+    })
+    const file: UserFile = {
+      id: 'file-1',
+      name: 'photo.png',
+      key: 'workspace/2f1d8c3e-5b6a-4c7d-8e9f-0a1b2c3d4e5f/photo.png',
+      url: '',
+      size: 1,
+      type: 'image/png',
+    }
+
+    await hydrateUserFilesWithBase64(
+      { file },
+      { maxBytes: 10, maxSourceBytes: 10, userId: 'user-1' }
+    )
+
+    expect(mockDownloadServableFileFromStorage).toHaveBeenCalledWith(
+      file,
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ maxBytes: 10 })
+    )
+  })
+
   it('bypasses a byte-only cache when model hydration must verify document contributors', async () => {
     mockRedis.get.mockResolvedValue(Buffer.from('%PDF-cached').toString('base64'))
     const contentUpdatedAt = new Date('2026-08-06T00:00:00.000Z')
@@ -228,7 +255,7 @@ describe('hydrateUserFilesWithBase64', () => {
         'user-1',
         undefined,
         'knowledge-base',
-        { knowledgeAccess: access }
+        { knowledgeAccess: access, workspaceId: 'workspace' }
       )
     }
   )

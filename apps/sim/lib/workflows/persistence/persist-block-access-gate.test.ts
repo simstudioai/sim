@@ -46,7 +46,7 @@ function stateWith(type: string): WorkflowState {
   } as unknown as WorkflowState
 }
 
-const GOVERNED = { workspaceId: 'workspace-1', subjectUserId: 'user-1' }
+const GOVERNED = { workspaceId: 'workspace-1', subjectUserId: 'user-1', subjectHoldsGrants: true }
 
 describe('saveWorkflowToNormalizedTables permission-group gate', () => {
   beforeEach(() => {
@@ -85,7 +85,7 @@ describe('saveWorkflowToNormalizedTables permission-group gate', () => {
       saveWorkflowToNormalizedTables(
         'workflow-1',
         stateWith('gmail'),
-        { workspaceId: 'workspace-1', subjectUserId: null },
+        { subjectHoldsGrants: false, workspaceId: 'workspace-1', subjectUserId: null },
         dbChainMock.db
       )
     ).resolves.toMatchObject({ success: true })

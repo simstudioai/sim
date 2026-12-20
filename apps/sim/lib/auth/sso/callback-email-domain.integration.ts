@@ -102,7 +102,11 @@ describe('SSO callback user writes in PostgreSQL', () => {
   }
 
   /** Starts the sign-in, then returns from the IdP to the callback as the browser would. */
-  async function signIn(callbackUrl: string, idpAnswer: Record<string, string>) {
+  async function signIn(
+    callbackUrl: string,
+    idpAnswer: Record<string, string>,
+    browserCookie?: string
+  ) {
     const started = await auth.handler(
       new Request('http://localhost:3000/api/auth/sign-in/sso', {
         method: 'POST',
@@ -118,19 +122,19 @@ describe('SSO callback user writes in PostgreSQL', () => {
     const { url } = (await started.json()) as { url: string }
     const state = new URL(url).searchParams.get('state') ?? ''
     expect(state).not.toBe('')
-    const cookie = started.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ')
+    const cookie = [
+      ...started.headers.getSetCookie().map((value) => value.split(';')[0]),
+      ...(browserCookie ? [browserCookie] : []),
+    ].join('; ')
     const callback = new URL(`http://localhost:3000/api/auth/sso/callback/${providerId}`)
     callback.search = new URLSearchParams({ ...idpAnswer, state }).toString()
     return auth.handler(new Request(callback, { headers: { cookie } }))
   }
 
-  function signInAs(email: string) {
+  function signInAs(email: string, browserCookie?: string) {
     assertedEmail = email
     createdEmails.push(email)
-    return signIn('/workspace', { code: 'authorization-code' })
+    return signIn('/workspace', { code: 'authorization-code' }, browserCookie)
   }
 
   function redirectOf(response: Response) {
@@ -166,6 +170,22 @@ describe('SSO callback user writes in PostgreSQL', () => {
     expect(redirect.pathname).toBe('/workspace')
     expect(redirect.searchParams.has('error')).toBe(false)
     expect(await userByEmail(member)).toBeDefined()
+  })
+
+  it('reports the sign-up method without the tenant’s provider name', async () => {
+    await registerProvider()
+
+    const response = await signInAs(
+      `member-${generateId()}@${PROVIDER_DOMAIN}`,
+      `sim_sign_up=${Date.now() + 10 * 60_000}`
+    )
+
+    expect(redirectOf(response).pathname).toBe('/workspace')
+    const signUpCookies = response.headers
+      .getSetCookie()
+      .filter((value) => value.startsWith('sim_sign_up='))
+    expect(signUpCookies).toHaveLength(1)
+    expect(signUpCookies[0]).toMatch(/^sim_sign_up=sso;/)
   })
 
   it('keeps a linked user’s email when the IdP later asserts an address outside the domain', async () => {

@@ -24,6 +24,7 @@ export const executeAutodeskOssTool: InternalToolOperationHandler<
   if (oversized) return oversized
   const context = {
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
     requestId: request.requestId,
     signal: request.signal,
   }

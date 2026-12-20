@@ -116,7 +116,9 @@ async function resolveBillingReadScope(
     if (isUserCredentialPrincipal(principal)) {
       if (
         principal.kind === 'personal_api_key' &&
-        (await isCapabilityWithheldForUser(principal.userId, 'personal_api_key.use'))
+        (await isCapabilityWithheldForUser(principal.userId, 'personal_api_key.use', {
+          grants: true,
+        }))
       ) {
         throw new PersonalApiKeysDisabledError()
       }
@@ -127,14 +129,14 @@ async function resolveBillingReadScope(
        */
       if (
         principal.kind === 'oauth_access_token' &&
-        (await isCapabilityWithheldForUser(principal.userId, 'oauth_apps.use'))
+        (await isCapabilityWithheldForUser(principal.userId, 'oauth_apps.use', { grants: true }))
       ) {
         refuseCapability('oauth_apps.use')
       }
       if (
         principal.kind === 'oauth_access_token' &&
         principal.clientId === SIM_CLI_CLIENT_ID &&
-        (await isCapabilityWithheldForUser(principal.userId, 'cli.use'))
+        (await isCapabilityWithheldForUser(principal.userId, 'cli.use', { grants: true }))
       ) {
         refuseCapability('cli.use')
       }

@@ -17,13 +17,14 @@ import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/re
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { searchWorkspaceServerTool } from '@/lib/mothership/tools/server/knowledge/workspace-search'
 import {
-  type LiveSearchInput,
   listLiveSearchAccounts,
+  type LiveSearchInput,
   readLiveDocument,
   searchLiveKnowledge,
 } from '@/lib/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
+vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))
 const { flags } = vi.hoisted(() => ({ flags: { meetings: true, broken: false } }))
 vi.mock('@sim/auth/principal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sim/auth/principal')>()
@@ -37,11 +38,9 @@ vi.mock('@sim/auth/principal', async (importOriginal) => {
 })
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
-  return {
-    ...actual,
-    isFeatureEnabled: (...args: Parameters<typeof actual.isFeatureEnabled>) =>
-      args[0] === 'meetings' ? Promise.resolve(flags.meetings) : actual.isFeatureEnabled(...args),
-  }
+  const isFeatureEnabled = (...args: Parameters<typeof actual.isFeatureEnabled>) =>
+    args[0] === 'meetings' ? Promise.resolve(flags.meetings) : actual.isFeatureEnabled(...args)
+  return { ...actual, isFeatureEnabled, isFeatureKnownEnabled: isFeatureEnabled }
 })
 
 let org: MeetingOrganization
@@ -89,7 +88,13 @@ async function chatPrincipal(values: Partial<typeof copilotChats.$inferInsert> =
 }
 const copilotIn = (chatId: string, userId = owner) =>
   createTrustedOrganizationCopilotPrincipal(
-    { userId, organizationId: org.organizationId, chatId, delegationId: generateId() },
+    {
+      userIsActing: true,
+      userId,
+      organizationId: org.organizationId,
+      chatId,
+      delegationId: generateId(),
+    },
     { audience: 'sim:knowledge', ttlMs: 60_000 }
   )
 
@@ -371,6 +376,7 @@ describe('who finds none at all', () => {
     issuedAt: new Date(Date.now() - 1_000),
     expiresAt: new Date(Date.now() + 60_000),
     resourceScope: { workflowId: generateId(), workspaceId: generateId() },
+    delegationContext: { kind: 'workflow_execution', workflowId: generateId() },
   })
 
   it.each<[string, () => Promise<Principal>]>([

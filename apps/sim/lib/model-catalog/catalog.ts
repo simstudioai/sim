@@ -482,6 +482,10 @@ function buildBestForLine(model: {
 
   if (retired) return null
 
+  if (capabilities.evaluation) {
+    return 'Best for routing, classification, scoring, and yes/no checks.'
+  }
+
   if (capabilities.reasoningEffort || capabilities.thinking) {
     return 'Best for reasoning-heavy tasks that need more deliberate model control.'
   }
@@ -758,8 +762,9 @@ export function buildProviderFaqs(provider: CatalogProvider): CatalogFaq[] {
 
   const toolUseModels = provider.currentModels.filter(
     (m) =>
-      m.capabilities.toolUsageControl !== undefined ||
-      provider.providerCapabilityTags.includes('Tool Use')
+      !m.capabilities.evaluation &&
+      (m.capabilities.toolUsageControl !== undefined ||
+        provider.providerCapabilityTags.includes('Tool Use'))
   )
   const namedModels = provider.currentModels.slice(0, 6)
 
@@ -838,7 +843,7 @@ export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
     {
       question: `What is the context window for ${model.displayName}?`,
       answer: model.contextWindow
-        ? `${model.displayName} ${model.retired ? 'had' : 'supports'} a context window of ${formatTokenCount(model.contextWindow)} tokens in Sim. In an agent, this determines how much conversation history, tool outputs, and retrieved documents the model can hold in a single call.`
+        ? `${model.displayName} ${model.retired ? 'had' : 'supports'} a context window of ${formatTokenCount(model.contextWindow)} tokens in Sim. ${model.capabilities.evaluation ? 'The state and its questions share it.' : 'In an agent, this determines how much conversation history, tool outputs, and retrieved documents the model can hold in a single call.'}`
         : `A public context window value is not currently tracked for ${model.displayName}.`,
     },
     {
@@ -870,8 +875,10 @@ function describeModelCapabilities(model: CatalogModel): string {
   const verb = model.retired ? 'supported' : 'supports'
   const memory =
     model.capabilities.memory === false ? ' It does not support Agent block memory.' : ''
-  if (model.capabilities.evaluation)
-    return `${model.displayName} is an evaluation model: it answers questions about a supplied state rather than chat messages, and ${model.retired ? 'did' : 'does'} not use tools, files, or Agent block memory.`
+  if (model.capabilities.evaluation) {
+    const readsFiles = (model.capabilities.inputs?.length ?? 0) > 0
+    return `${model.displayName} is an evaluation model: it answers questions about a supplied state${readsFiles ? ' and attached files' : ''} rather than chat messages, and ${model.retired ? 'did' : 'does'} not use tools${readsFiles ? '' : ', files,'} or Agent block memory.`
+  }
   return phrases.length > 0
     ? `${model.displayName} ${verb} ${joinWithAnd(phrases)} in Sim.${memory}`
     : `${model.displayName} ${verb} standard text generation in Sim. Sim lists no additional capabilities, such as tool choice or structured outputs, for it.${memory}`

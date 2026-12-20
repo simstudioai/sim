@@ -23,10 +23,10 @@ import {
 } from '@sim/terminal-protocol'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import {
-  Terminal as HeadlessTerminal,
   type IBuffer,
   type IBufferCell,
   type IBufferLine,
+  Terminal as HeadlessTerminal,
 } from '@xterm/headless'
 import { readProcessCwd } from '@/main/terminal/process-cwd'
 import { spawnTerminalPty, type TerminalPty } from '@/main/terminal/pty'

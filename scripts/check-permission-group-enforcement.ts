@@ -106,6 +106,8 @@ const NO_PAGE_READS: Readonly<Record<string, string>> = {
   'oauth_apps.use': 'refused at OAuth consent; pages read the organization context instead',
   'project_issues.use': 'the server leaves out the Issues a viewer may not open',
   'computer_use.use': 'the server reports computer use availability to the desktop app',
+  'browser.saved_logins':
+    'the server leaves the agent sign-in tool out of chats whose permission group withholds it',
   'meetings.record': 'the server sends the recording policy the record button reads',
   'telemetry.browser':
     'the account settings response sends the telemetry policy the Privacy switch reads',

@@ -7,8 +7,7 @@ import { ConfluenceOperationError } from '@/lib/internal/confluence/errors'
 import type { ConfluenceOperationContext } from '@/lib/internal/confluence/operations'
 
 type ConfluenceRequestParseResult<T> =
-  | { success: true; data: { body?: T; query?: T } }
-  | { success: false; response: Response }
+  { success: true; data: { body?: T; query?: T } } | { success: false; response: Response }
 
 interface ConfluenceHttpRouteConfig<T> {
   logger: Logger
@@ -37,6 +36,7 @@ export function createConfluenceHttpRoute<T>({
           requestId: request.headers.get('x-request-id') || 'confluence-http',
           signal: request.signal,
           userId: auth.userId,
+          workspaceId: undefined,
         })
       )
     } catch (error) {

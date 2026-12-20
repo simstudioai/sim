@@ -254,6 +254,7 @@ export async function runSlackSearchAssistant(
       mode: 'assistant',
       workspaceContext: await loadCopilotSearchIntegrations({
         userId,
+        userIsActing: true,
         organizationId: installation.organizationId,
         chatId: chat.id,
         messageId,
@@ -279,6 +280,8 @@ export async function runSlackSearchAssistant(
       abortSignal: controller.signal,
       timeout: SLACK_SEARCH_MAX_DURATION_SECONDS * 1000,
       autoExecuteTools: true,
+      /** The Slack member asking is the Sim member the installation mapped them to. */
+      userIsActing: true,
       searchSurface: 'slack',
       memberActivitySurface: 'slack',
       onEvent: async (event) => {

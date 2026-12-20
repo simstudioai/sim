@@ -42,7 +42,7 @@ describe('sendTelegramDocument', () => {
           chatId: 'chat-1',
           files: [{ key: 'workspace/file.pdf', name: 'file.pdf', size: 3 }],
         },
-        { userId: 'user-1', requestId: 'request-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
       )
     ).rejects.toMatchObject({ status: 404 })
     expect(mocks.fetch).not.toHaveBeenCalled()

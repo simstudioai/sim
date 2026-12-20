@@ -185,10 +185,6 @@ interface CbInsightsRequestSpec {
 /**
  * Runs one authorized CB Insights call.
  *
- * Shared at runtime only — each tool still spells out its own `params` and
- * `outputs` literally, because the docs generator parses tool sources
- * statically and cannot follow a spread from this module.
- *
  * A 401 is retried exactly once against a freshly minted token: the token's
  * documented lifetime is unknown, so expiry has to be discovered rather than
  * predicted. This is not a general retry loop — any other status, and a second

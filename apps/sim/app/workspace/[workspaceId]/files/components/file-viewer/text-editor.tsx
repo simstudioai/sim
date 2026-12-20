@@ -1,9 +1,9 @@
 'use client'
 
 import {
-  memo,
   type ClipboardEvent as ReactClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  memo,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
@@ -36,7 +36,11 @@ import {
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
 import { PreviewPanel } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
-import { PreviewLoadingFrame } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import {
+  FILE_LOAD_FAILED,
+  PreviewError,
+  PreviewLoadingFrame,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { languageOverride } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
 import { assessTextEditorPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor-paste'
 import { useEditableFileContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content'
@@ -339,13 +343,7 @@ export const TextEditor = memo(function TextEditor({
   if (isContentLoading) return <PreviewLoadingFrame className='flex flex-1 flex-col' />
 
   if (hasContentError) {
-    return (
-      <div className='flex flex-1 items-center justify-center'>
-        <p className='text-[var(--text-muted)] text-small'>
-          {contentError ?? 'Failed to load file content'}
-        </p>
-      </div>
-    )
+    return <PreviewError label='file' error={contentError ?? FILE_LOAD_FAILED} />
   }
 
   const closeContextMenu = () => setContextMenu(null)
@@ -401,7 +399,7 @@ export const TextEditor = memo(function TextEditor({
               <div className='relative shrink-0'>
                 <div className='h-full w-px bg-[var(--border)]' />
                 <div
-                  className='-left-[3px] absolute top-0 z-10 h-full w-[6px] cursor-col-resize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
+                  className='absolute top-0 -left-[3px] z-10 h-full w-[6px] cursor-col-resize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
                   onMouseDown={() => setIsResizing(true)}
                   onKeyDown={handleSplitKeyDown}
                   tabIndex={0}
@@ -415,7 +413,7 @@ export const TextEditor = memo(function TextEditor({
                   aria-valuetext={`${Math.round(splitPct)}% source, ${Math.round(100 - splitPct)}% preview`}
                 />
                 {isResizing && (
-                  <div className='-translate-x-[0.5px] pointer-events-none absolute top-0 z-20 h-full w-[2px] bg-[var(--selection)]' />
+                  <div className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[0.5px] bg-[var(--selection)]' />
                 )}
               </div>
             )}

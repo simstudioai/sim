@@ -68,7 +68,7 @@ function UsageSection({
   return (
     <SettingsSection
       label={USAGE_SECTION_LABELS[dimension]}
-      action={<span className='text-[var(--text-muted)] text-small'>{unit}</span>}
+      action={<span className='text-small text-[var(--text-muted)]'>{unit}</span>}
     >
       {children}
     </SettingsSection>

@@ -85,7 +85,7 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
   )
   return (
     <span className='block space-y-3 text-left'>
-      <span className='block text-pretty text-center'>
+      <span className='block text-center text-pretty'>
         Accept to become the owner of {organization} on{' '}
         {SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]}.
         {details.kind === 'paid' && ' Billing starts only after you accept.'}
@@ -120,7 +120,7 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
         )}
       </span>
       {workspaces.length === 0 ? (
-        <span className='block text-pretty text-center text-sm'>
+        <span className='block text-center text-sm text-pretty'>
           A new workspace will be created for the organization.
         </span>
       ) : (
@@ -140,19 +140,19 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
                 <OverflowText label={workspace.name} className='flex-1' />
               </Label>
               {workspace.archived && (
-                <span className='text-[var(--text-muted)] text-caption'>Archived</span>
+                <span className='text-caption text-[var(--text-muted)]'>Archived</span>
               )}
             </span>
           ))}
         </span>
       )}
       {details.acceptanceReview?.reason && (
-        <span className='block text-pretty rounded-lg border border-[var(--border)] p-3 text-center text-sm'>
+        <span className='block rounded-lg border border-[var(--border)] p-3 text-center text-sm text-pretty'>
           {details.acceptanceReview.reason}
         </span>
       )}
       {error && (
-        <span className='block text-pretty text-center text-[var(--text-error)] text-caption'>
+        <span className='block text-center text-caption text-pretty text-[var(--text-error)]'>
           {error}
         </span>
       )}

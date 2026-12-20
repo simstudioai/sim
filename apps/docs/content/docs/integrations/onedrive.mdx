@@ -134,6 +134,22 @@ List files and folders in OneDrive
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether files were listed successfully |
 | `files` | array | Array of file and folder objects with metadata |
+|   ↳ `id` | string | The drive item ID |
+|   ↳ `name` | string | The file or folder name |
+|   ↳ `mimeType` | string | The file MIME type \("application/folder" for folders\) |
+|   ↳ `webViewLink` | string | Browser URL for the item |
+|   ↳ `webContentLink` | string | Short-lived pre-authenticated download URL \(files only\) |
+|   ↳ `size` | string | Size in bytes |
+|   ↳ `createdTime` | string | ISO 8601 creation time |
+|   ↳ `modifiedTime` | string | ISO 8601 last modification time |
+|   ↳ `parents` | array | Parent folder IDs |
+|   ↳ `isFolder` | boolean | Whether the item is a folder |
+|   ↳ `childCount` | number | Number of direct children \(folders only\) |
+|   ↳ `description` | string | User-visible description \(OneDrive Personal only\) |
+|   ↳ `eTag` | string | eTag for the item \(metadata and content\) |
+|   ↳ `parentReference` | object | Parent location \(id, driveId, driveType, name, path, siteId\) |
+|   ↳ `createdBy` | object | Identity that created the item \(id, displayName\) |
+|   ↳ `lastModifiedBy` | object | Identity that last modified the item \(id, displayName\) |
 | `nextPageToken` | string | Token for retrieving the next page of results \(optional\) |
 
 </ReferenceDetails>
@@ -160,6 +176,22 @@ Search for files and folders across OneDrive by name, metadata, or content (recu
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether the search completed successfully |
 | `files` | array | Array of file and folder objects matching the search query |
+|   ↳ `id` | string | The drive item ID |
+|   ↳ `name` | string | The file or folder name |
+|   ↳ `mimeType` | string | The file MIME type \("application/folder" for folders\) |
+|   ↳ `webViewLink` | string | Browser URL for the item |
+|   ↳ `webContentLink` | string | Short-lived pre-authenticated download URL \(files only\) |
+|   ↳ `size` | string | Size in bytes |
+|   ↳ `createdTime` | string | ISO 8601 creation time |
+|   ↳ `modifiedTime` | string | ISO 8601 last modification time |
+|   ↳ `parents` | array | Parent folder IDs |
+|   ↳ `isFolder` | boolean | Whether the item is a folder |
+|   ↳ `childCount` | number | Number of direct children \(folders only\) |
+|   ↳ `description` | string | User-visible description \(OneDrive Personal only\) |
+|   ↳ `eTag` | string | eTag for the item \(metadata and content\) |
+|   ↳ `parentReference` | object | Parent location \(id, driveId, driveType, name, path, siteId\) |
+|   ↳ `createdBy` | object | Identity that created the item \(id, displayName\) |
+|   ↳ `lastModifiedBy` | object | Identity that last modified the item \(id, displayName\) |
 | `nextPageToken` | string | Token for retrieving the next page of results \(optional\) |
 
 </ReferenceDetails>
@@ -183,6 +215,22 @@ Get metadata for a specific OneDrive file or folder by ID, or the drive root
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether the item metadata was retrieved |
 | `file` | object | The file or folder metadata, including id, name, webViewLink, size, and timestamps |
+|   ↳ `id` | string | The drive item ID |
+|   ↳ `name` | string | The file or folder name |
+|   ↳ `mimeType` | string | The file MIME type \("application/folder" for folders\) |
+|   ↳ `webViewLink` | string | Browser URL for the item |
+|   ↳ `webContentLink` | string | Short-lived pre-authenticated download URL \(files only\) |
+|   ↳ `size` | string | Size in bytes |
+|   ↳ `createdTime` | string | ISO 8601 creation time |
+|   ↳ `modifiedTime` | string | ISO 8601 last modification time |
+|   ↳ `parents` | array | Parent folder IDs |
+|   ↳ `isFolder` | boolean | Whether the item is a folder |
+|   ↳ `childCount` | number | Number of direct children \(folders only\) |
+|   ↳ `description` | string | User-visible description \(OneDrive Personal only\) |
+|   ↳ `eTag` | string | eTag for the item \(metadata and content\) |
+|   ↳ `parentReference` | object | Parent location \(id, driveId, driveType, name, path, siteId\) |
+|   ↳ `createdBy` | object | Identity that created the item \(id, displayName\) |
+|   ↳ `lastModifiedBy` | object | Identity that last modified the item \(id, displayName\) |
 
 </ReferenceDetails>
 
@@ -232,6 +280,22 @@ Move a file or folder to a new parent folder, rename it, or both
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether the move or rename was successful |
 | `file` | object | The updated file object with its new name and/or parent folder |
+|   ↳ `id` | string | The drive item ID |
+|   ↳ `name` | string | The file or folder name |
+|   ↳ `mimeType` | string | The file MIME type \("application/folder" for folders\) |
+|   ↳ `webViewLink` | string | Browser URL for the item |
+|   ↳ `webContentLink` | string | Short-lived pre-authenticated download URL \(files only\) |
+|   ↳ `size` | string | Size in bytes |
+|   ↳ `createdTime` | string | ISO 8601 creation time |
+|   ↳ `modifiedTime` | string | ISO 8601 last modification time |
+|   ↳ `parents` | array | Parent folder IDs |
+|   ↳ `isFolder` | boolean | Whether the item is a folder |
+|   ↳ `childCount` | number | Number of direct children \(folders only\) |
+|   ↳ `description` | string | User-visible description \(OneDrive Personal only\) |
+|   ↳ `eTag` | string | eTag for the item \(metadata and content\) |
+|   ↳ `parentReference` | object | Parent location \(id, driveId, driveType, name, path, siteId\) |
+|   ↳ `createdBy` | object | Identity that created the item \(id, displayName\) |
+|   ↳ `lastModifiedBy` | object | Identity that last modified the item \(id, displayName\) |
 
 </ReferenceDetails>
 
@@ -456,6 +520,19 @@ List who has access to a OneDrive file or folder, including sharing links
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether the permissions were listed |
 | `permissions` | array | Permissions on the item |
+|   ↳ `id` | string | Permission ID \(use it with Remove Permission\) |
+|   ↳ `roles` | array | Granted roles \(e.g., read, write, owner\) |
+|   ↳ `linkType` | string | Sharing link type, for link permissions |
+|   ↳ `linkScope` | string | Sharing link scope \(anonymous, organization, users\) |
+|   ↳ `linkWebUrl` | string | Sharing link URL |
+|   ↳ `grantedTo` | object | Principal the permission is granted to \(kind: user, siteUser, group, siteGroup, application, or device; id, displayName, email\) |
+|   ↳ `grantedToIdentities` | array | Everyone a sharing link was shared with, each \{kind, id, displayName, email\}; empty for direct grants |
+|   ↳ `grantedToEmail` | string | Email of the user the permission is granted to |
+|   ↳ `invitationEmail` | string | Email the sharing invitation was sent to |
+|   ↳ `inheritedFromId` | string | ID of the ancestor the permission is inherited from; inherited permissions cannot be removed |
+|   ↳ `expirationDateTime` | string | When the permission expires |
+|   ↳ `hasPassword` | boolean | Whether the sharing link has a password |
+|   ↳ `error` | string | Why this recipient could not be invited, when an invitation partly failed |
 | `nextPageToken` | string | Token for retrieving the next page of permissions |
 
 </ReferenceDetails>
@@ -485,6 +562,19 @@ Give specific people read or write access to a OneDrive file or folder, optional
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether the invitation request was accepted |
 | `permissions` | array | The permission created for each recipient; a failed recipient carries error |
+|   ↳ `id` | string | Permission ID \(use it with Remove Permission\) |
+|   ↳ `roles` | array | Granted roles \(e.g., read, write, owner\) |
+|   ↳ `linkType` | string | Sharing link type, for link permissions |
+|   ↳ `linkScope` | string | Sharing link scope \(anonymous, organization, users\) |
+|   ↳ `linkWebUrl` | string | Sharing link URL |
+|   ↳ `grantedTo` | object | Principal the permission is granted to \(kind: user, siteUser, group, siteGroup, application, or device; id, displayName, email\) |
+|   ↳ `grantedToIdentities` | array | Everyone a sharing link was shared with, each \{kind, id, displayName, email\}; empty for direct grants |
+|   ↳ `grantedToEmail` | string | Email of the user the permission is granted to |
+|   ↳ `invitationEmail` | string | Email the sharing invitation was sent to |
+|   ↳ `inheritedFromId` | string | ID of the ancestor the permission is inherited from; inherited permissions cannot be removed |
+|   ↳ `expirationDateTime` | string | When the permission expires |
+|   ↳ `hasPassword` | boolean | Whether the sharing link has a password |
+|   ↳ `error` | string | Why this recipient could not be invited, when an invitation partly failed |
 
 </ReferenceDetails>
 

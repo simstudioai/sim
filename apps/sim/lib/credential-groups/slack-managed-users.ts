@@ -20,7 +20,7 @@ import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { lockOrganizationSlackApp } from '@/lib/credential-groups/organization-slack-app'
 import { credentialGroupScopePolicyVersion } from '@/lib/credential-groups/provider-adapter'
@@ -1017,8 +1017,9 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
           'invalid_state'
         )
       }
-      const decrypted = await decryptSecret(botRow.encryptedServiceAccountKey)
-      const botSecret = parseSlackCustomBotSecret(JSON.parse(decrypted.decrypted) as unknown)
+      const botSecret = parseSlackCustomBotSecret(
+        await decryptSecretJson(botRow.encryptedServiceAccountKey)
+      )
       if (botSecret.teamId !== grant.teamId) {
         throw new SlackManagedUsersError(
           'The custom bot no longer belongs to the verified Slack workspace.',
@@ -1151,8 +1152,7 @@ export async function getSlackCustomBotCredential(params: {
     .limit(1)
   if (!row) return null
   if (!row.encryptedServiceAccountKey) throw new Error('Slack custom bot secret is missing')
-  const decrypted = await decryptSecret(row.encryptedServiceAccountKey)
-  const secret = parseSlackCustomBotSecret(JSON.parse(decrypted.decrypted) as unknown)
+  const secret = parseSlackCustomBotSecret(await decryptSecretJson(row.encryptedServiceAccountKey))
   return {
     id: row.id,
     name: row.name,

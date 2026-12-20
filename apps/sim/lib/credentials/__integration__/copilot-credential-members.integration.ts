@@ -27,6 +27,7 @@ import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-i
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/credentials/[credentialId]/members/route'
 import '@/app/api/v2/credentials/[credentialId]/members/[userId]/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
@@ -47,6 +48,7 @@ function chat(userId: string, chatWorkspaceId = workspaceId, targetCredentialId 
     userId,
     workspaceId: chatWorkspaceId,
     chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
   })
   return (path: string, init?: { method: string; body?: unknown }) =>
     withWorkspaceInvocationScope({ workspaceId: chatWorkspaceId, organizationId }, () =>

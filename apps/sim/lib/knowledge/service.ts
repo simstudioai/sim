@@ -1,17 +1,11 @@
 import { db } from '@sim/db'
-import {
-  document,
-  documentReview,
-  knowledgeBase,
-  knowledgeConnector,
-  workspaceFiles,
-} from '@sim/db/schema'
+import { document, documentReview, knowledgeBase, knowledgeConnector } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { filterUndefined } from '@sim/utils/object'
 import type { SQL } from 'drizzle-orm'
-import { and, count, eq, exists, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm'
 import type { V2KnowledgeBaseSortBy } from '@/lib/api/contracts/v2/knowledge'
 import type { CursorKey, KeysetKey, ListSortOrder } from '@/lib/api/list-query'
 import {
@@ -50,6 +44,11 @@ import {
 import { mirrorsSourceAcls } from '@/lib/knowledge/connectors/access-modes'
 import { ACTIVE_DOCUMENT_CONDITIONS } from '@/lib/knowledge/documents/active'
 import { type KnowledgeReadAccess, knowledgeReadAccessBatches } from '@/lib/knowledge/read-access'
+import {
+  findKnowledgeBasesWithWorkInFlightInTx,
+  readKnowledgeBaseStorageBytesInTx,
+  rebindKnowledgeBaseFilesInTx,
+} from '@/lib/knowledge/rehome'
 import { lockOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import type {
   ChunkingConfig,
@@ -97,6 +96,17 @@ class KnowledgeBaseNotFoundError extends OrchestrationError {
   constructor(knowledgeBaseId: string) {
     super('not_found', `Knowledge base ${knowledgeBaseId} not found`)
     this.name = 'KnowledgeBaseNotFoundError'
+  }
+}
+
+/** Raised when a knowledge base would change workspace while work billed to its current one runs. */
+class KnowledgeBaseBusyError extends OrchestrationError {
+  constructor() {
+    super(
+      'conflict',
+      'This knowledge base can’t move while its documents are being synced, imported or indexed. Try again once that finishes.'
+    )
+    this.name = 'KnowledgeBaseBusyError'
   }
 }
 
@@ -738,6 +748,13 @@ export async function updateKnowledgeBase(
         }
       }
 
+      if (
+        storageMove &&
+        (await findKnowledgeBasesWithWorkInFlightInTx(tx, [knowledgeBaseId])).size > 0
+      ) {
+        throw new KnowledgeBaseBusyError()
+      }
+
       if (updates.name !== undefined) {
         const effectiveWorkspaceId =
           updates.workspaceId !== undefined ? updates.workspaceId : currentKb.workspaceId
@@ -766,38 +783,10 @@ export async function updateKnowledgeBase(
        * Storage lock order for a move is KB, sorted workspaces, sorted user
        * payers, then sorted organization payers. The accounting helpers own the
        * workspace/payer portion and keep same-payer moves aggregate-neutral.
-       * Document bytes are summed in SQL while the KB lock excludes concurrent
-       * normal document insertion.
        */
       let transferUpdatedUsage: number | undefined
       if (storageMove) {
-        const [billableStorage] = await tx
-          .select({
-            bytes: sql<number>`COALESCE(SUM(${document.fileSize}), 0)`,
-          })
-          .from(document)
-          .where(
-            and(
-              eq(document.knowledgeBaseId, knowledgeBaseId),
-              isNull(document.connectorId),
-              isNull(document.deletedAt)
-            )
-          )
-          .limit(1)
-        /** A detaching connector's reservation is already on this workspace's ledger. */
-        const [reservedStorage] = await tx
-          .select({
-            bytes: sql<number>`COALESCE(SUM(${knowledgeConnector.detachReservedBytes}), 0)`,
-          })
-          .from(knowledgeConnector)
-          .where(
-            and(
-              eq(knowledgeConnector.knowledgeBaseId, knowledgeBaseId),
-              isNotNull(knowledgeConnector.detachedAt)
-            )
-          )
-        const billableBytes =
-          Number(billableStorage?.bytes ?? 0) + Number(reservedStorage?.bytes ?? 0)
+        const billableBytes = await readKnowledgeBaseStorageBytesInTx(tx, knowledgeBaseId)
         transferUpdatedUsage = await applyStorageUsageDeltasInTx(tx, {
           workspaceDeltas: [
             { context: storageMove.sourceContext, deltaBytes: -billableBytes },
@@ -826,28 +815,11 @@ export async function updateKnowledgeBase(
         const targetWorkspaceId = updates.workspaceId
 
         if (currentWorkspaceId && targetWorkspaceId !== currentWorkspaceId) {
-          await tx
-            .update(workspaceFiles)
-            .set({ workspaceId: targetWorkspaceId })
-            .where(
-              and(
-                eq(workspaceFiles.context, 'knowledge-base'),
-                eq(workspaceFiles.workspaceId, currentWorkspaceId),
-                isNull(workspaceFiles.deletedAt),
-                exists(
-                  tx
-                    .select({ one: sql`1` })
-                    .from(document)
-                    .where(
-                      and(
-                        eq(document.knowledgeBaseId, knowledgeBaseId),
-                        isNotNull(document.storageKey),
-                        eq(document.storageKey, workspaceFiles.key)
-                      )
-                    )
-                )
-              )
-            )
+          await rebindKnowledgeBaseFilesInTx(tx, {
+            knowledgeBaseId,
+            sourceWorkspaceId: currentWorkspaceId,
+            targetWorkspaceId,
+          })
         }
       }
 

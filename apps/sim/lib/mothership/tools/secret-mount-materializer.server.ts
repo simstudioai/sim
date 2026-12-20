@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { credential, credentialMember, environment, workspaceEnvironment } from '@sim/db/schema'
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import { setRecordValue } from '@/lib/core/utils/records'
 import {
@@ -52,9 +53,10 @@ export interface MaterializedCopilotCodeSecrets {
   catalogEntries: ResolvedSecretTraceCatalogEntry[]
 }
 
-export class CopilotCodeSecretAccessError extends Error {
+/** A secret mount the caller asked for and may not have; its message is written for the model. */
+export class CopilotCodeSecretAccessError extends OrchestrationError {
   constructor(message: string) {
-    super(message)
+    super('forbidden', message)
     this.name = 'CopilotCodeSecretAccessError'
   }
 }
@@ -133,7 +135,7 @@ function overLimitNames(row: { overLimitNames?: unknown } | undefined): Set<stri
  * Deliberately looser than the credential-admin predicate that reveals a value under
  * Settings → Secrets, and deliberately equal to what a workflow resolves. A Function block
  * reads the same secret at use level through {@link getPersonalAndWorkspaceEnv}, and Copilot
- * reaches that path itself via `edit_workflow` + `run_workflow`, so an admin-only bar here
+ * reaches that path itself by editing a workflow and running it, so an admin-only bar here
  * contained nothing — it redirected a member through a detour that mutates a persisted
  * workflow, while the direct path is ephemeral and files a usage row. The view gate stays
  * where it can still hold: the Settings mask and the usage trail.

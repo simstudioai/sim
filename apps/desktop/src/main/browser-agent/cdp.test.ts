@@ -126,8 +126,7 @@ describe('browser-agent CDP instrumentation', () => {
     const listener = vi
       .mocked(contents.debugger.on)
       .mock.calls.find(([event]) => event === 'message')?.[1] as
-      | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-      | undefined
+      ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
     expect(listener).toBeTypeOf('function')
     vi.mocked(contents.debugger.sendCommand).mockClear()
 
@@ -160,8 +159,7 @@ describe('browser-agent CDP instrumentation', () => {
     const listener = vi
       .mocked(contents.debugger.on)
       .mock.calls.find(([event]) => event === 'message')?.[1] as
-      | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-      | undefined
+      ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
     vi.mocked(contents.debugger.sendCommand).mockClear()
 
     listener?.({}, 'Page.javascriptDialogOpening', { type: 'alert', message: 'Saved' })
@@ -379,8 +377,7 @@ describe('browser-agent CDP instrumentation', () => {
       const listener = vi
         .mocked(contents.debugger.on)
         .mock.calls.find(([event]) => event === 'message')?.[1] as
-        | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-        | undefined
+        ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
       expect(listener).toBeTypeOf('function')
 
       listener?.(
@@ -486,8 +483,7 @@ describe('browser-agent CDP instrumentation', () => {
     const listener = vi
       .mocked(contents.debugger.on)
       .mock.calls.find(([event]) => event === 'message')?.[1] as
-      | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-      | undefined
+      ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
     expect(listener).toBeTypeOf('function')
 
     listener?.(
@@ -558,6 +554,105 @@ describe('browser-agent CDP instrumentation', () => {
   })
 })
 
+describe('browser-agent pinch zoom reset', () => {
+  /** An instrumented tab and a way to pinch it the way the user's trackpad does. */
+  async function pinchFixture() {
+    const contents = new WebContentsView().webContents
+    vi.mocked(contents.debugger.sendCommand).mockResolvedValue({})
+    await ensureInstrumented(contents, {
+      onDialog: vi.fn(),
+      dialogResponse: () => null,
+      ...shellAnswersDialogs,
+    })
+    const onInput = vi
+      .mocked(contents.on)
+      .mock.calls.find(([event]) => String(event) === 'input-event')?.[1] as
+      ((event: unknown, input: { type: string }) => void) | undefined
+    expect(onInput).toBeTypeOf('function')
+    vi.mocked(contents.debugger.sendCommand).mockClear()
+    return { contents, pinch: () => onInput?.({}, { type: 'gesturePinchUpdate' }) }
+  }
+
+  const sentMethods = (contents: WebContents) =>
+    vi.mocked(contents.debugger.sendCommand).mock.calls.map(([method]) => method)
+
+  it('leaves an unpinched page alone', async () => {
+    const { contents } = await pinchFixture()
+
+    await insertText(contents, 'a')
+
+    expect(sentMethods(contents)).toEqual(['Input.insertText'])
+  })
+
+  it('resets a pinch once, before the next input reaches the page', async () => {
+    const { contents, pinch } = await pinchFixture()
+    pinch()
+
+    await insertText(contents, 'a')
+    await insertText(contents, 'b')
+
+    expect(sentMethods(contents)).toEqual([
+      'Emulation.resetPageScaleFactor',
+      'Input.insertText',
+      'Input.insertText',
+    ])
+  })
+
+  it('resets a pinch before a screenshot measures the page', async () => {
+    const { contents, pinch } = await pinchFixture()
+    pinch()
+
+    // The mocked page reports no viewport, so the capture stops once it has measured.
+    await expect(captureScreenshot(contents)).rejects.toThrow('could not be verified')
+
+    expect(sentMethods(contents).slice(0, 2)).toEqual([
+      'Emulation.resetPageScaleFactor',
+      'Page.getLayoutMetrics',
+    ])
+  })
+
+  it('tries the reset again on the next input after it fails', async () => {
+    const { contents, pinch } = await pinchFixture()
+    vi.mocked(contents.debugger.sendCommand).mockRejectedValueOnce(new Error('detached'))
+    pinch()
+
+    await insertText(contents, 'a')
+    await insertText(contents, 'b')
+
+    expect(sentMethods(contents)).toEqual([
+      'Emulation.resetPageScaleFactor',
+      'Input.insertText',
+      'Emulation.resetPageScaleFactor',
+      'Input.insertText',
+    ])
+  })
+
+  it('never sends input whose reset outlived the input deadline', async () => {
+    vi.useFakeTimers()
+    try {
+      const { contents, pinch } = await pinchFixture()
+      let finishReset: (value: unknown) => void = () => undefined
+      vi.mocked(contents.debugger.sendCommand).mockImplementationOnce(
+        () => new Promise((resolve) => (finishReset = resolve))
+      )
+      pinch()
+
+      const insertion = insertText(contents, 'late')
+      const rejection = expect(insertion).rejects.toThrow(
+        'did not acknowledge input within 5 seconds'
+      )
+      await vi.advanceTimersByTimeAsync(5_000)
+      await rejection
+      finishReset({})
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(sentMethods(contents)).toEqual(['Emulation.resetPageScaleFactor'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('browser-agent file input handles', () => {
   async function fileInputFixture(childSession = false) {
     const contents = new WebContentsView().webContents
@@ -569,8 +664,7 @@ describe('browser-agent file input handles', () => {
     })
     if (childSession) {
       const onMessage = vi.mocked(contents.debugger.on).mock.calls[0]?.[1] as
-        | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-        | undefined
+        ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
       onMessage?.({}, 'Target.attachedToTarget', {
         sessionId: 'child-session',
         targetInfo: { targetId: 'child', type: 'iframe' },
@@ -969,8 +1063,7 @@ describe('browser-agent screenshot capture', () => {
         const destroyed = vi
           .mocked(contents.once)
           .mock.calls.find(([event]) => String(event) === 'destroyed')?.[1] as unknown as
-          | (() => void)
-          | undefined
+          (() => void) | undefined
         expect(destroyed).toBeDefined()
         if (reason === 'cancel') controller.abort()
         else destroyed?.()

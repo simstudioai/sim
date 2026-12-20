@@ -201,10 +201,9 @@ export async function addPersonalWorkspace(person: GleanImportPerson): Promise<s
 }
 
 /** An organization with its import turned on, and a member with a workspace of their own. */
-export async function addPerson({
-  withWorkspace = true,
-  settings = true,
-} = {}): Promise<GleanImportPerson & { workspaceId: string | null }> {
+export async function addPerson({ withWorkspace = true, settings = true } = {}): Promise<
+  GleanImportPerson & { workspaceId: string | null }
+> {
   const organizationId = await addOrganization()
   if (settings) {
     await db

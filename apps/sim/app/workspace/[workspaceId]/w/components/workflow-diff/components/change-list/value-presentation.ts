@@ -8,12 +8,7 @@ import { resolveSubBlockOptions } from '@/lib/workflows/subblocks/display'
 import type { SubBlockConfig } from '@/blocks/types'
 
 export type SubBlockPresentationKind =
-  | 'structured'
-  | 'text'
-  | 'scalar'
-  | 'secret'
-  | 'json'
-  | 'display'
+  'structured' | 'text' | 'scalar' | 'secret' | 'json' | 'display'
 
 interface StructuredValueRow {
   /** Unmasked comparison identity; never use this value as a React key or render it. */
@@ -242,7 +237,10 @@ const PRESENTATIONS = {
   'eval-input': structured((value) =>
     projectRows(value, [
       ['name', 'Metric'],
+      ['type', 'Type'],
       ['description', 'Description'],
+      ['levels', 'Levels'],
+      ['labels', 'Labels'],
       ['range', 'Range'],
     ])
   ),

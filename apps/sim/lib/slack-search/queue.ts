@@ -17,9 +17,8 @@ export async function enqueueSlackSearch(input: { turnId: string; installationId
       concurrencyKey: input.installationId,
       concurrencyLimit: SLACK_SEARCH_CONCURRENCY,
       async runner(payload, signal) {
-        const { handleSlackSearchMessage } = await import(
-          '@/lib/slack-search/handlers/search-message'
-        )
+        const { handleSlackSearchMessage } =
+          await import('@/lib/slack-search/handlers/search-message')
         await handleSlackSearchMessage(payload, signal)
       },
     }

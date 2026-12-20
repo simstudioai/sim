@@ -5,14 +5,7 @@
  */
 
 export type EmbeddingProviderKind =
-  | 'openai'
-  | 'azure-openai'
-  | 'openrouter'
-  | 'gemini'
-  | 'cohere'
-  | 'mistral'
-  | 'ollama'
-  | 'bedrock'
+  'openai' | 'azure-openai' | 'openrouter' | 'gemini' | 'cohere' | 'mistral' | 'ollama' | 'bedrock'
 
 /**
  * Providers a catalog model can belong to. Azure OpenAI and OpenRouter are
@@ -36,11 +29,7 @@ export type TokenizerProviderId = 'openai' | 'google' | 'cohere' | 'mistral' | '
  * embeddings map these onto their own enum; providers that do not ignore it.
  */
 export type EmbeddingTaskType =
-  | 'document'
-  | 'query'
-  | 'similarity'
-  | 'classification'
-  | 'clustering'
+  'document' | 'query' | 'similarity' | 'classification' | 'clustering'
 
 export interface EmbeddingProviderRequest {
   apiUrl: string

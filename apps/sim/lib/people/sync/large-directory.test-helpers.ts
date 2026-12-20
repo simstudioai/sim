@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { peopleDirectoryEntry as entry, member, organization, user } from '@sim/db/schema'
+import { member, organization, peopleDirectoryEntry as entry, user } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { inputValidationMockFns } from '@sim/testing/mocks/input-validation.mock'

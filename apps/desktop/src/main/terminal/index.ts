@@ -221,6 +221,15 @@ const TERMINAL_CHANGING_OPERATIONS: ReadonlySet<TerminalOperation> = new Set([
  */
 const STOP_ESCALATION_MS = 2_000
 
+/**
+ * How long a stop keeps asking Windows which processes are the command's. A lookup starts
+ * PowerShell, which on a busy machine can outlast one lookup's own limit. Sign-out asks once: the
+ * app cannot quit until it is done. Nothing waits for an undelivered run's stop, and nothing else
+ * would end that run.
+ */
+const STOP_LOOKUP_MS = 30_000
+const STOP_LOOKUP_GAP_MS = 500
+
 /** Refuses a run into a terminal whose foreground is still taken. */
 function throwIfBusy(session: TerminalSession): void {
   if (!session.isBusy) return
@@ -865,9 +874,9 @@ export class TerminalService {
   private ownsVisiblePanel(ownerWindow: BrowserWindow | null): boolean {
     return Boolean(
       ownerWindow &&
-        this.visibleOwner &&
-        !this.visibleOwner.isDestroyed() &&
-        ownerWindow.webContents === this.visibleOwner
+      this.visibleOwner &&
+      !this.visibleOwner.isDestroyed() &&
+      ownerWindow.webContents === this.visibleOwner
     )
   }
 
@@ -974,7 +983,7 @@ export class TerminalService {
     const stops: Promise<void>[] = []
     for (const session of this.sessions.values()) {
       const toolCallId = session.agentCommandToolCallId
-      if (toolCallId) stops.push(this.stopCommand(session, toolCallId))
+      if (toolCallId) stops.push(this.stopCommand(session, toolCallId, 0))
       for (const handle of this.pendingRuns.get(session.terminalId) ?? []) {
         if (!isRunComplete(handle)) stops.push(stopRun(handle, session.env, STOP_ESCALATION_MS))
       }
@@ -1009,6 +1018,31 @@ export class TerminalService {
     return true
   }
 
+  /** Reads a stopped command's processes, asking again while the OS cannot say and it still runs. */
+  private async readStoppedCommand(
+    session: TerminalSession,
+    toolCallId: string,
+    readCommand: () => Promise<number[] | null>,
+    lookupMs: number
+  ): Promise<number[]> {
+    const deadline = Date.now() + lookupMs
+    let ids = await readCommand()
+    while (
+      !ids &&
+      Date.now() < deadline &&
+      !(await this.commandEnds(session, toolCallId, STOP_LOOKUP_GAP_MS))
+    ) {
+      ids = await readCommand()
+    }
+    if (!ids?.length && session.agentCommandToolCallId === toolCallId) {
+      logger.warn('Found no process to stop for a command that is still running', {
+        toolCallId,
+        lookedUp: ids !== null,
+      })
+    }
+    return ids ?? []
+  }
+
   /**
    * Interrupts the command a run started, then escalates against that command's own processes
    * only, each signal going to those of them still running while the same call does, so a command
@@ -1017,20 +1051,23 @@ export class TerminalService {
    * shell's prompt work that takes the tty once the command ends is never mistaken for it; only
    * once Ctrl-C has failed on Windows, where the lookup starts PowerShell.
    */
-  private async stopCommand(session: TerminalSession, toolCallId: string): Promise<void> {
+  private async stopCommand(
+    session: TerminalSession,
+    toolCallId: string,
+    lookupMs = STOP_LOOKUP_MS
+  ): Promise<void> {
     const startedAt = session.agentCommandStartedAt
     if (session.agentCommandToolCallId !== toolCallId || startedAt === null) return
     const groups = this.options.processGroups ?? osProcessGroups
-    const readCommand = async () =>
-      (await groups.foreground(session.pid, startedAt, session.shellReadyAt)) ?? []
-    let command = groups.readBeforeInterrupt ? await readCommand() : undefined
+    const readCommand = () => groups.foreground(session.pid, startedAt, session.shellReadyAt)
+    let command = groups.readBeforeInterrupt ? ((await readCommand()) ?? []) : undefined
     if (session.agentCommandToolCallId !== toolCallId) return
     session.interrupt()
     for (const escalation of groups.escalations) {
       if (await this.commandEnds(session, toolCallId, STOP_ESCALATION_MS)) return
       const remaining =
         command === undefined
-          ? await readCommand()
+          ? await this.readStoppedCommand(session, toolCallId, readCommand, lookupMs)
           : await groups.stillRunning(session.pid, command)
       command ??= remaining
       if (remaining.length === 0) return

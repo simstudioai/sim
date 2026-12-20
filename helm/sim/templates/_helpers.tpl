@@ -24,19 +24,6 @@ If release name contains chart name it will be used as a full name.
 {{- end }}
 
 {{/*
-Create a CronJob name that leaves room for the Job controller's generated suffix.
-Long names retain a stable hash so independently configured jobs cannot collide.
-*/}}
-{{- define "sim.cronjobName" -}}
-{{- $name := printf "%s-%s" (include "sim.fullname" .root) .jobName -}}
-{{- if gt (len $name) 52 -}}
-{{- printf "%s-%s" ($name | trunc 43 | trimSuffix "-") ($name | sha256sum | trunc 8) -}}
-{{- else -}}
-{{- $name -}}
-{{- end -}}
-{{- end }}
-
-{{/*
 Create chart name and version as used by the chart label.
 */}}
 {{- define "sim.chart" -}}
@@ -141,6 +128,39 @@ Usage: {{ include "sim.image" (dict "imageRoot" .Values.app.image "global" .Valu
 {{- end }}
 
 {{/*
+The Secret key holding a complete DATABASE_URL for the external database, as (dict "name" "key"),
+or empty when the chart builds the URL itself: externalDatabase.existingSecret.urlKey, or under
+External Secrets a mapped externalSecrets.remoteRefs.externalDatabase.url (synced as DATABASE_URL).
+*/}}
+{{- define "sim.databaseUrlSecretRef" -}}
+{{- $ext := .Values.externalDatabase -}}
+{{- if and (not .Values.postgresql.enabled) $ext.enabled -}}
+{{- if and $ext.existingSecret.enabled $ext.existingSecret.urlKey -}}
+{{- toYaml (dict "name" (include "sim.externalDbSecretName" .) "key" $ext.existingSecret.urlKey) -}}
+{{- else if and (not $ext.existingSecret.enabled) .Values.externalSecrets.enabled .Values.externalSecrets.remoteRefs.externalDatabase.url -}}
+{{- toYaml (dict "name" (include "sim.externalDbSecretName" .) "key" "DATABASE_URL") -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The DATABASE_URL env entry for app, realtime and migrations containers: from the Secret key
+sim.databaseUrlSecretRef names, else built from the database values with the password expanded
+from the database Secret loaded through envFrom.
+*/}}
+{{- define "sim.databaseUrlEnv" -}}
+- name: DATABASE_URL
+{{- with include "sim.databaseUrlSecretRef" . | fromYaml }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ .name }}
+      key: {{ .key }}
+{{- else }}
+  value: {{ include "sim.databaseUrl" . | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
 Database URL for internal PostgreSQL
 */}}
 {{- define "sim.databaseUrl" -}}
@@ -194,12 +214,18 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- if and .Values.externalDatabase.enabled $useExistingExternalDbSecret (not .Values.externalDatabase.existingSecret.name) }}
 {{- fail "externalDatabase.existingSecret.enabled=true but externalDatabase.existingSecret.name is empty. Set it to the name of your pre-created Secret holding EXTERNAL_DB_PASSWORD." }}
 {{- end }}
+{{- if and .Values.externalDatabase.enabled .Values.externalDatabase.existingSecret.urlKey (not $useExistingExternalDbSecret) }}
+{{- fail "externalDatabase.existingSecret.urlKey is set but externalDatabase.existingSecret.enabled is false, so the URL would not be used. Set externalDatabase.existingSecret.enabled=true and .name to the Secret holding it." }}
+{{- end }}
+{{- if and .Values.externalDatabase.enabled $useExistingExternalDbSecret $useExternalSecrets .Values.externalSecrets.remoteRefs.externalDatabase.url }}
+{{- fail "externalSecrets.remoteRefs.externalDatabase.url and externalDatabase.existingSecret are both set, but the app reads the database URL from only one. Keep the URL in your existing Secret (externalDatabase.existingSecret.urlKey) or unset externalDatabase.existingSecret.enabled to have External Secrets sync it." }}
+{{- end }}
 {{- /* Under ESO the database password Secret exists only when its remoteRef is mapped. */ -}}
 {{- if and $useExternalSecrets .Values.postgresql.enabled (not $useExistingPostgresSecret) (not .Values.externalSecrets.remoteRefs.postgresql.password) }}
 {{- fail "externalSecrets.enabled=true with the bundled PostgreSQL, but externalSecrets.remoteRefs.postgresql.password is empty: nothing would create the PostgreSQL password Secret the pods read. Set externalSecrets.remoteRefs.postgresql.password to the password's path in your secret store, or use postgresql.auth.existingSecret." }}
 {{- end }}
-{{- if and $useExternalSecrets .Values.externalDatabase.enabled (not $useExistingExternalDbSecret) (not .Values.externalSecrets.remoteRefs.externalDatabase.password) }}
-{{- fail "externalSecrets.enabled=true with externalDatabase.enabled=true, but externalSecrets.remoteRefs.externalDatabase.password is empty: nothing would create the external database password Secret the pods read. Set externalSecrets.remoteRefs.externalDatabase.password to the password's path in your secret store, or use externalDatabase.existingSecret." }}
+{{- if and $useExternalSecrets .Values.externalDatabase.enabled (not $useExistingExternalDbSecret) (not .Values.externalSecrets.remoteRefs.externalDatabase.password) (not .Values.externalSecrets.remoteRefs.externalDatabase.url) }}
+{{- fail "externalSecrets.enabled=true with externalDatabase.enabled=true, but externalSecrets.remoteRefs.externalDatabase.password and .url are empty: nothing would create the external database Secret the pods read. Set externalSecrets.remoteRefs.externalDatabase.password to the password's path in your secret store (or .url to a complete connection URL), or use externalDatabase.existingSecret." }}
 {{- end }}
 {{- /* App secrets validation - skip if using existing secret or ESO */ -}}
 {{- if not (or $useExistingAppSecret $useExternalSecrets) }}
@@ -212,6 +238,9 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- if and .Values.app.enabled (not .Values.app.env.INTERNAL_API_SECRET) }}
 {{- fail "app.env.INTERNAL_API_SECRET is required for production deployment (shared auth between sim-app and sim-realtime pods). Generate one with: openssl rand -hex 32" }}
 {{- end }}
+{{- if and .Values.app.enabled (not .Values.app.env.API_ENCRYPTION_KEY) }}
+{{- fail "app.env.API_ENCRYPTION_KEY is required: without it Sim stores API keys in plain text. Generate one with: openssl rand -hex 32 (keys stored before it was set keep working)." }}
+{{- end }}
 {{- range $key := list "BETTER_AUTH_SECRET" "ENCRYPTION_KEY" "INTERNAL_API_SECRET" "CRON_SECRET" "API_ENCRYPTION_KEY" }}
 {{- include "sim.rejectPlaceholderSecret" (list (printf "app.env.%s" $key) (index $.Values.app.env $key)) }}
 {{- end }}
@@ -221,9 +250,9 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- fail "app.env.INTERNAL_API_SECRET must be at least 32 characters: the realtime server refuses to start with a shorter one. Generate one with: openssl rand -hex 32" }}
 {{- end }}
 {{- end }}
-{{- /* CRON_SECRET is required when cronjobs render (app.enabled and cronjobs.enabled) — pods reference it via secretKeyRef and would fail to start if the key is missing from the Secret. */ -}}
-{{- if and .Values.app.enabled .Values.cronjobs.enabled (not .Values.app.env.CRON_SECRET) }}
-{{- fail "app.env.CRON_SECRET is required when cronjobs.enabled=true (every cron pod authenticates with this token). Generate one with: openssl rand -hex 32, or set cronjobs.enabled=false." }}
+{{- /* The scheduler reads CRON_SECRET via secretKeyRef, so it would not start without it. */ -}}
+{{- if and .Values.app.enabled .Values.cron.enabled (not .Values.app.env.CRON_SECRET) }}
+{{- fail "app.env.CRON_SECRET is required when cron.enabled=true (the background job scheduler authenticates with this token). Generate one with: openssl rand -hex 32, or set cron.enabled=false." }}
 {{- end }}
 {{- end }}
 {{- /* PostgreSQL password validation - skip if using existing secret or ESO */ -}}
@@ -292,23 +321,19 @@ true
 {{- end }}
 
 {{/*
-The app env keys the chart wires to the in-cluster Mothership, comma-joined, or empty. They are
-chart-computed defaults, so they follow the envDefaults rules: none in existingSecret mode (the
-pre-created Secret is the source of truth), and a key is skipped when app.env sets it or, under
-ESO, externalSecrets.remoteRefs.app maps it, since an inline env entry would mask that value.
+"true" when the chart gives the app its COPILOT_API_KEY from the in-cluster Mothership's Secret.
+It is an inline env entry, which would mask every other source, so it is skipped in existingSecret
+mode (the pre-created Secret may hold the key), when app.env sets it, and, under ESO, when
+externalSecrets.remoteRefs.app maps it. The address needs no such rule: configmap-app-copilot.yaml.
 */}}
-{{- define "sim.app.copilotWiredKeys" -}}
+{{- define "sim.app.copilotKeyWired" -}}
 {{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) -}}
 {{- if and .Values.copilot.enabled (not $useExistingSecret) -}}
 {{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).app -}}
-{{- $keys := list -}}
-{{- range $key := list "SIM_AGENT_API_URL" "MOTHERSHIP_SIM_TRANSPORT" "COPILOT_API_KEY" -}}
-{{- $mapped := and $.Values.externalSecrets.enabled (index $remoteRefs $key) -}}
-{{- if not (or (include "sim.nonEmptyEnv" (list $.Values.app.env $key)) $mapped) -}}
-{{- $keys = append $keys $key -}}
+{{- $mapped := and .Values.externalSecrets.enabled (index $remoteRefs "COPILOT_API_KEY") -}}
+{{- if not (or (include "sim.nonEmptyEnv" (list .Values.app.env "COPILOT_API_KEY")) $mapped) -}}
+true
 {{- end -}}
-{{- end -}}
-{{- join "," $keys -}}
 {{- end -}}
 {{- end }}
 
@@ -389,8 +414,8 @@ than enforced.
 {{- fail (printf "Required key 'REDIS_URL' is missing for the %s pod: redis.enabled=false and externalSecrets.enabled=true but the key is neither mapped in externalSecrets.remoteRefs.app nor supplied by an extraEnvVars entry. Map it via externalSecrets.remoteRefs.app.REDIS_URL='path/in/store' so it is synced into the app Secret." $redisUncovered) }}
 {{- end -}}
 {{- if .Values.app.enabled -}}
-{{- $required := list "BETTER_AUTH_SECRET" "ENCRYPTION_KEY" "INTERNAL_API_SECRET" -}}
-{{- if .Values.cronjobs.enabled -}}
+{{- $required := list "BETTER_AUTH_SECRET" "ENCRYPTION_KEY" "INTERNAL_API_SECRET" "API_ENCRYPTION_KEY" -}}
+{{- if .Values.cron.enabled -}}
 {{- $required = append $required "CRON_SECRET" -}}
 {{- end -}}
 {{- range $key := $required -}}
@@ -426,6 +451,14 @@ than enforced.
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- end }}
+
+{{/*
+Checksum of the app Secret's sources (the chart Secret and the ExternalSecret manifest), as a pod
+annotation value, so a pod that reads the Secret only at start rolls when it changes.
+*/}}
+{{- define "sim.appSecretChecksum" -}}
+{{- printf "%s%s" (include (print .Template.BasePath "/secrets-app.yaml") .) (include (print .Template.BasePath "/external-secret-app.yaml") .) | sha256sum -}}
 {{- end }}
 
 {{/*
@@ -656,11 +689,31 @@ Copilot environment secret name
 {{- end }}
 
 {{/*
+The pre-created Secret holding the bundled Mothership PostgreSQL's POSTGRES_PASSWORD, or empty when
+the chart creates that Secret from copilot.postgresql.auth.password.
+*/}}
+{{- define "sim.copilot.postgresqlExistingSecret" -}}
+{{- $existing := .Values.copilot.postgresql.auth.existingSecret | default dict -}}
+{{- if $existing.enabled -}}
+{{- required "copilot.postgresql.auth.existingSecret.enabled=true but copilot.postgresql.auth.existingSecret.name is empty. Set it to the name of your pre-created Secret holding POSTGRES_PASSWORD." $existing.name -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The bundled Mothership PostgreSQL's connection URL, with the given password text
+(dict "root" $ "password" "<already URL-safe password>").
+*/}}
+{{- define "sim.copilot.postgresqlUrl" -}}
+{{- $pg := .root.Values.copilot.postgresql -}}
+{{- printf "postgresql://%s:%s@%s-copilot-postgresql:%v/%s" $pg.auth.username .password (include "sim.fullname" .root) $pg.service.port $pg.auth.database -}}
+{{- end }}
+
+{{/*
 Copilot database secret name
 */}}
 {{- define "sim.copilot.databaseSecretName" -}}
 {{- if .Values.copilot.postgresql.enabled -}}
-{{- printf "%s-copilot-postgresql-secret" (include "sim.fullname" .) -}}
+{{- include "sim.copilot.postgresqlExistingSecret" . | default (printf "%s-copilot-postgresql-secret" (include "sim.fullname" .)) -}}
 {{- else if and .Values.copilot.database.existingSecretName (ne .Values.copilot.database.existingSecretName "") -}}
 {{- .Values.copilot.database.existingSecretName -}}
 {{- else -}}
@@ -678,11 +731,16 @@ Copilot database secret key
 {{/*
 The Mothership reads DATABASE_URL, and its database Secret is loaded whole through envFrom, so a
 copilot.database.secretKey other than DATABASE_URL needs this explicit mapping. The bundled
-PostgreSQL's Secret always uses DATABASE_URL.
+PostgreSQL's chart-created Secret holds DATABASE_URL; with a pre-created one holding only
+POSTGRES_PASSWORD, the URL is built here from that password, expanded from envFrom.
 */}}
 {{- define "sim.copilot.databaseUrlEnv" -}}
 {{- $key := include "sim.copilot.databaseSecretKey" . -}}
-{{- if and (not .Values.copilot.postgresql.enabled) (ne $key "DATABASE_URL") }}
+{{- $pg := .Values.copilot.postgresql -}}
+{{- if and $pg.enabled (include "sim.copilot.postgresqlExistingSecret" .) }}
+- name: DATABASE_URL
+  value: {{ include "sim.copilot.postgresqlUrl" (dict "root" . "password" "$(POSTGRES_PASSWORD)") | quote }}
+{{- else if and (not $pg.enabled) (ne $key "DATABASE_URL") }}
 - name: DATABASE_URL
   valueFrom:
     secretKeyRef:
@@ -749,10 +807,12 @@ Validate Copilot configuration
     {{- end -}}
   {{- end -}}
   {{- if .Values.copilot.postgresql.enabled -}}
+    {{- if not (include "sim.copilot.postgresqlExistingSecret" .) -}}
     {{- if or (not .Values.copilot.postgresql.auth.password) (eq .Values.copilot.postgresql.auth.password "") -}}
-      {{- fail "copilot.postgresql.auth.password is required when copilot.postgresql.enabled=true" -}}
+      {{- fail "copilot.postgresql.auth.password is required when copilot.postgresql.enabled=true (or set copilot.postgresql.auth.existingSecret)" -}}
     {{- end -}}
     {{- include "sim.rejectPlaceholderSecret" (list "copilot.postgresql.auth.password" .Values.copilot.postgresql.auth.password) -}}
+    {{- end -}}
   {{- else -}}
     {{- if and (or (not .Values.copilot.database.existingSecretName) (eq .Values.copilot.database.existingSecretName "")) (or (not .Values.copilot.database.url) (eq .Values.copilot.database.url "")) -}}
       {{- fail "Provide copilot.database.existingSecretName or copilot.database.url when copilot.postgresql.enabled=false" -}}
@@ -832,7 +892,7 @@ the chart cannot read it. A pre-created app Secret is unreadable and not conside
 {{- $key := .key -}}
 {{- $value := "" -}}
 {{- if not (and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled)) -}}
-{{- $defaults := (index $values .component).envDefaults | default dict -}}
+{{- $defaults := include "sim.envDefaults" . | fromYaml -}}
 {{- if include "sim.nonEmptyEnv" (list $defaults $key) -}}
 {{- $value = toString (index $defaults $key) -}}
 {{- end -}}
@@ -855,10 +915,44 @@ the chart cannot read it. A pre-created app Secret is unreadable and not conside
 {{- end }}
 
 {{/*
+A component's envDefaults (dict "root" $ "component" "app"|"realtime") as YAML, with the public URL
+filled in. Realtime takes the app's NEXT_PUBLIC_APP_URL default unless realtime.envDefaults sets its
+own. While the public ingress is enabled, a NEXT_PUBLIC_APP_URL default that is empty or localhost
+becomes the URL derived from it (sim.ingressAppUrl).
+*/}}
+{{- define "sim.envDefaults" -}}
+{{- $values := .root.Values -}}
+{{- $defaults := deepCopy ((index $values .component).envDefaults | default dict) -}}
+{{- $appUrl := index ($values.app.envDefaults | default dict) "NEXT_PUBLIC_APP_URL" -}}
+{{- if and $appUrl (not (hasKey $defaults "NEXT_PUBLIC_APP_URL")) -}}
+{{- $_ := set $defaults "NEXT_PUBLIC_APP_URL" $appUrl -}}
+{{- end -}}
+{{- $derived := include "sim.ingressAppUrl" .root -}}
+{{- $url := toString (index $defaults "NEXT_PUBLIC_APP_URL" | default "") -}}
+{{- if and $derived (or (eq $url "") (hasPrefix "http://localhost" $url)) -}}
+{{- $_ := set $defaults "NEXT_PUBLIC_APP_URL" $derived -}}
+{{- end -}}
+{{- toYaml $defaults -}}
+{{- end }}
+
+{{/*
+The public URL the ingress serves the app at, https with ingress.tls.enabled and http otherwise,
+or empty when the ingress is off or serves localhost. With TLS terminated in front of the ingress
+the scheme is wrong, so such installs set NEXT_PUBLIC_APP_URL themselves.
+*/}}
+{{- define "sim.ingressAppUrl" -}}
+{{- $ingress := .Values.ingress -}}
+{{- if and $ingress.enabled $ingress.app.host (ne (toString $ingress.app.host) "localhost") -}}
+{{- printf "%s://%s" (ternary "https" "http" (dig "tls" "enabled" false $ingress)) $ingress.app.host -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Inline env entries for a component's envDefaults (dict "root" $ "component" "app"|"realtime").
 Kubernetes `env` beats `envFrom`, so a default is skipped where it would mask a value the operator
 supplies through the Secret: app.env or realtime.env sets the key (see sim.secretEnvs), or External
-Secrets maps it in remoteRefs.app. None are inlined in existingSecret mode: the pre-created Secret
+Secrets maps it in remoteRefs.app. One that extraEnvVars names is skipped too, so no name is listed
+twice. None are inlined in existingSecret mode: the pre-created Secret
 is the source of truth there, and app.env (inlined in that mode) carries overrides.
 */}}
 {{- define "sim.envDefaultsEntries" -}}
@@ -869,10 +963,15 @@ is the source of truth there, and app.env (inlined in that mode) carries overrid
 {{- $remoteRefs = default (dict) (default (dict) $values.externalSecrets.remoteRefs).app -}}
 {{- end -}}
 {{- $maskingEnvs := include "sim.secretEnvs" . | fromYamlArray -}}
-{{- range $key, $value := (index $values .component).envDefaults | default dict -}}
+{{- range $key, $value := include "sim.envDefaults" . | fromYaml -}}
 {{- $masked := index $remoteRefs $key -}}
 {{- range $env := $maskingEnvs -}}
 {{- if include "sim.nonEmptyEnv" (list $env $key) -}}
+{{- $masked = true -}}
+{{- end -}}
+{{- end -}}
+{{- range $values.extraEnvVars | default list -}}
+{{- if eq (toString .name) $key -}}
 {{- $masked = true -}}
 {{- end -}}
 {{- end -}}
@@ -944,6 +1043,20 @@ would route every app request to realtime. Takes (list <ingress values> "<values
 {{- end }}
 
 {{/*
+Fail when the public ingress serves a real host but the component (dict "root" $ "component"
+"app"|"realtime") is given a localhost public URL, which breaks sign-in and live editing. A default
+URL is derived from the ingress (sim.envDefaults), so only one set explicitly fails. A URL the chart
+cannot read (existingSecret mode, secret references) is trusted.
+*/}}
+{{- define "sim.validatePublicUrl" -}}
+{{- $ingress := .root.Values.ingress -}}
+{{- $url := include "sim.envValue" (dict "root" .root "key" "NEXT_PUBLIC_APP_URL" "component" .component) -}}
+{{- if and $ingress.enabled (ne (toString $ingress.app.host) "localhost") (hasPrefix "http://localhost" $url) -}}
+{{- fail (printf "ingress serves %s, but NEXT_PUBLIC_APP_URL on the %s pod is %s. Set app.env.NEXT_PUBLIC_APP_URL to the address people open, such as https://%s, or remove it to derive it from the ingress." $ingress.app.host .component $url $ingress.app.host) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 NEXT_PUBLIC_SOCKET_URL for the app when the public ingress serves realtime on its own host and the
 operator set the URL nowhere the chart can see. Browsers otherwise connect to the page's origin,
 which that ingress does not route to realtime. The scheme is https when ingress.tls.enabled or the
@@ -972,37 +1085,47 @@ pre-created Secret may hold it).
 {{- end }}
 
 {{/*
-"true" when the app stores uploads on its container filesystem: STORAGE_PROVIDER is "local", or it
-is unset and no object store has the keys the app needs to select it (packages/deployment-config
+The store the app puts uploads in, from the settings the chart can see (sim.envValue):
+STORAGE_PROVIDER, else the first one with the keys the app needs to select it (packages/deployment-config
 STORAGE_CAPABILITY: azure = AZURE_STORAGE_CONTAINER_NAME + AZURE_CONNECTION_STRING or
-AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY, s3 = AWS_REGION + S3_BUCKET_NAME, gcs = GCS_BUCKET_NAME).
-Keys resolve through sim.envValue. A pre-created app Secret cannot be read, so it is trusted, and a
-volume mounted at the uploads directory keeps the files.
+AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY, s3 = AWS_REGION + S3_BUCKET_NAME, gcs = GCS_BUCKET_NAME),
+else "local". Empty when the app is off or a pre-created app Secret, which cannot be read, may set it.
+*/}}
+{{- define "sim.storageProvider" -}}
+{{- $root := . -}}
+{{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) -}}
+{{- if and .Values.app.enabled (not $useExistingSecret) -}}
+{{- $set := dict -}}
+{{- range $key := list "STORAGE_PROVIDER" "AWS_REGION" "S3_BUCKET_NAME" "AZURE_STORAGE_CONTAINER_NAME" "AZURE_CONNECTION_STRING" "AZURE_ACCOUNT_NAME" "AZURE_ACCOUNT_KEY" "GCS_BUCKET_NAME" -}}
+{{- $_ := set $set $key (include "sim.envValue" (dict "root" $root "key" $key "component" "app")) -}}
+{{- end -}}
+{{- if $set.STORAGE_PROVIDER -}}
+{{- lower $set.STORAGE_PROVIDER -}}
+{{- else if and $set.AZURE_STORAGE_CONTAINER_NAME (or $set.AZURE_CONNECTION_STRING (and $set.AZURE_ACCOUNT_NAME $set.AZURE_ACCOUNT_KEY)) -}}
+azure
+{{- else if and $set.AWS_REGION $set.S3_BUCKET_NAME -}}
+s3
+{{- else if $set.GCS_BUCKET_NAME -}}
+gcs
+{{- else -}}
+local
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+"true" when uploads stay on the app container's filesystem (sim.storageProvider), unless a volume
+mounted at the uploads directory keeps the files.
 */}}
 {{- define "sim.localStorageInUse" -}}
-{{- $root := . -}}
-{{- $values := .Values -}}
-{{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
 {{- $uploadsMounted := false -}}
-{{- range concat ($values.extraVolumeMounts | default list) ($values.app.extraVolumeMounts | default list) -}}
+{{- range concat (.Values.extraVolumeMounts | default list) (.Values.app.extraVolumeMounts | default list) -}}
 {{- if eq (trimSuffix "/" (toString .mountPath)) "/app/apps/sim/uploads" -}}
 {{- $uploadsMounted = true -}}
 {{- end -}}
 {{- end -}}
-{{- if and $values.app.enabled (not $useExistingSecret) (not $uploadsMounted) -}}
-{{- $present := dict -}}
-{{- range $key := list "AWS_REGION" "S3_BUCKET_NAME" "AZURE_STORAGE_CONTAINER_NAME" "AZURE_CONNECTION_STRING" "AZURE_ACCOUNT_NAME" "AZURE_ACCOUNT_KEY" "GCS_BUCKET_NAME" -}}
-{{- if include "sim.envValue" (dict "root" $root "key" $key "component" "app") -}}
-{{- $_ := set $present $key true -}}
-{{- end -}}
-{{- end -}}
-{{- $provider := include "sim.envValue" (dict "root" $root "key" "STORAGE_PROVIDER" "component" "app") -}}
-{{- $azureReady := and (hasKey $present "AZURE_STORAGE_CONTAINER_NAME") (or (hasKey $present "AZURE_CONNECTION_STRING") (and (hasKey $present "AZURE_ACCOUNT_NAME") (hasKey $present "AZURE_ACCOUNT_KEY"))) -}}
-{{- $s3Ready := and (hasKey $present "AWS_REGION") (hasKey $present "S3_BUCKET_NAME") -}}
-{{- $gcsReady := hasKey $present "GCS_BUCKET_NAME" -}}
-{{- if or (eq (lower $provider) "local") (and (eq $provider "") (not (or $azureReady $s3Ready $gcsReady))) -}}
+{{- if and (eq (include "sim.storageProvider" .) "local") (not $uploadsMounted) -}}
 true
-{{- end -}}
 {{- end -}}
 {{- end }}
 
@@ -1015,6 +1138,16 @@ with, always reports an install), unless app.storage.allowLocalWithReplicas acce
 {{- $allowLocal := and .Values.app.storage .Values.app.storage.allowLocalWithReplicas -}}
 {{- if and (not $allowLocal) (or (gt (int .Values.app.replicaCount) 1) .Values.autoscaling.enabled) (include "sim.localStorageInUse" .) -}}
 {{- fail "More than one app replica (app.replicaCount > 1 or autoscaling.enabled) needs object storage: uploads on each pod's filesystem are not shared and are lost on restart. Configure S3, Azure Blob, or GCS in app.env (see STORAGE_PROVIDER in values.yaml), mount a ReadWriteMany volume at /app/apps/sim/uploads, or set app.storage.allowLocalWithReplicas=true." -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Fail when uploads go to S3 without S3_EXECUTION_FILES_BUCKET_NAME: the app then uses a bucket named
+sim-execution-files, which on AWS belongs to another account.
+*/}}
+{{- define "sim.validateS3Buckets" -}}
+{{- if and (eq (include "sim.storageProvider" .) "s3") (not (include "sim.envValue" (dict "root" . "key" "S3_EXECUTION_FILES_BUCKET_NAME" "component" "app"))) -}}
+{{- fail "S3 storage needs a second bucket for workflow execution files. Set app.env.S3_EXECUTION_FILES_BUCKET_NAME to a bucket you own (under External Secrets, app.envDefaults.S3_EXECUTION_FILES_BUCKET_NAME)." -}}
 {{- end -}}
 {{- end }}
 

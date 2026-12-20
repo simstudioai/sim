@@ -16,14 +16,12 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { StorageService } from '@/lib/uploads'
 import { isExecutionFile } from '@/lib/uploads/contexts/execution/utils'
-// This file is lazily imported back by `contexts/workspace/file-manager`, so that edge
-// stays dynamic on their side; these statics do not close a load-time cycle.
-import { parseWorkspaceFileKey } from '@/lib/uploads/contexts/workspace/file-manager'
 import {
   isModelSafeWorkspaceFileKey,
   MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
   type WorkspaceFileSecretProvenanceIdentity,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
+import { resolveStoredFileOwner } from '@/lib/uploads/server/metadata'
 import {
   extractStorageKey,
   extractWorkspaceIdFromExecutionKey,
@@ -62,6 +60,8 @@ export interface ResolveFileInputOptions {
   file?: RawFileInput
   filePath?: string
   userId: string
+  /** The run's workspace: a stored file must belong to it; with none, no workspace file passes. */
+  workspaceId: string | undefined
   requestId: string
   logger: Logger
   /**
@@ -89,6 +89,7 @@ export async function resolveFileInputToUrl(
     file,
     filePath,
     userId,
+    workspaceId,
     requestId,
     logger,
     presignExpirySeconds = 5 * 60,
@@ -114,7 +115,9 @@ export async function resolveFileInputToUrl(
     // point at a different object than the verified key.
     if (userFile.key) {
       const context = resolveTrustedFileContext(userFile.key, userFile.context)
-      const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context)
+      const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context, {
+        workspaceId: workspaceId ?? null,
+      })
 
       if (!hasAccess) {
         logger.warn('Unauthorized presigned URL generation attempt', {
@@ -151,7 +154,7 @@ export async function resolveFileInputToUrl(
     if (fileUrl && isInternalFileUrl(fileUrl)) {
       const resolution = await resolveInternalFileUrl(
         fileUrl,
-        userId,
+        { userId, workspaceId },
         requestId,
         logger,
         presignExpirySeconds
@@ -171,7 +174,7 @@ export async function resolveFileInputToUrl(
     if (isInternalFileUrl(filePath)) {
       const resolution = await resolveInternalFileUrl(
         filePath,
-        userId,
+        { userId, workspaceId },
         requestId,
         logger,
         presignExpirySeconds
@@ -315,9 +318,13 @@ export async function downloadFileFromUrl(
   })
 }
 
+/**
+ * Mints a presigned URL for an internal serve path the reader may access. `workspaceId` is the
+ * run's workspace, so an unattended run's billed account cannot reach another workspace's file.
+ */
 export async function resolveInternalFileUrl(
   filePath: string,
-  userId: string,
+  reader: { userId: string; workspaceId: string | undefined },
   requestId: string,
   logger: Logger,
   presignExpirySeconds = 5 * 60
@@ -329,7 +336,10 @@ export async function resolveInternalFileUrl(
   try {
     const storageKey = extractStorageKey(filePath)
     const context = inferContextFromKey(storageKey)
-    const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context)
+    const { userId, workspaceId } = reader
+    const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context, {
+      workspaceId: workspaceId ?? null,
+    })
 
     if (!hasAccess) {
       logger.warn('Unauthorized presigned URL generation attempt', {
@@ -481,6 +491,17 @@ export function recordServableFileUse(
   recordContentUse({ fileIds: (contributingFiles ?? []).map((source) => source.fileId) })
 }
 
+/**
+ * The workspace whose compiled artifacts and embedded files a stored file renders against: its
+ * owner for a workspace file, which may have moved since its key was written, and the run's
+ * workspace for an execution file.
+ */
+async function resolveRenderWorkspaceId(key: string): Promise<string | undefined> {
+  return key.startsWith('workspace/')
+    ? (await resolveStoredFileOwner(key)).workspaceId
+    : (extractWorkspaceIdFromExecutionKey(key) ?? undefined)
+}
+
 async function resolveServableFile(
   userFile: UserFile,
   requestId: string,
@@ -500,11 +521,7 @@ async function resolveServableFile(
   if (userFile.name.toLowerCase().endsWith('.html') || userFile.type === SIM_PAGE_CONTENT_TYPE) {
     const text = buffer.toString('utf8')
     if (isSimPageSource(text)) {
-      const workspaceId = userFile.key
-        ? (parseWorkspaceFileKey(userFile.key) ??
-          extractWorkspaceIdFromExecutionKey(userFile.key) ??
-          undefined)
-        : undefined
+      const workspaceId = await resolveRenderWorkspaceId(userFile.key)
       const page = await renderSimPageDocumentWithContributors(text, { workspaceId })
       const rendered = Buffer.from(page.html, 'utf8')
       // Rendering inlines referenced assets, so a source well under the ceiling can
@@ -527,11 +544,7 @@ async function resolveServableFile(
     return { buffer, contentType: userFile.type || getMimeTypeFromExtension(ext) }
   }
 
-  const workspaceId = userFile.key
-    ? (parseWorkspaceFileKey(userFile.key) ??
-      extractWorkspaceIdFromExecutionKey(userFile.key) ??
-      undefined)
-    : undefined
+  const workspaceId = await resolveRenderWorkspaceId(userFile.key)
 
   const { resolveServableDocBytes } = await import('@/lib/uploads/documents/compile')
   const resolved = await resolveServableDocBytes({

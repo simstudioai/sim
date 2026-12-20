@@ -35,7 +35,8 @@ const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
   close: vi.fn(),
 }))
-vi.mock('@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js', () => ({
+vi.mock('@modelcontextprotocol/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@modelcontextprotocol/server')>()),
   WebStandardStreamableHTTPServerTransport: class {
     handleRequest = mocks.handle
   },
@@ -112,9 +113,10 @@ beforeEach(() => {
   resetDbChainMock()
   v2RouteMocks.authenticate.mockResolvedValue(auth)
   permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue(null)
-  permissionGroupsResolveMockFns.mockResolveSearchApiAccess.mockResolvedValue({
+  permissionGroupsResolveMockFns.mockResolvePersonalKeyAccess.mockResolvedValue({
     config: null,
-    granted: true,
+    searchApiGranted: true,
+    generalScopesGranted: true,
   })
   knowledgeAvailabilityMockFns.mockRequireOrganizationSearchAvailable.mockResolvedValue(undefined)
   mocks.index.mockResolvedValue({ id: 'index-1' })
@@ -244,9 +246,10 @@ describe('organization MCP request admission', () => {
     expect(mocks.createServer).not.toHaveBeenCalled()
   })
   it('enforces current organization policy', async () => {
-    permissionGroupsResolveMockFns.mockResolveSearchApiAccess.mockResolvedValue({
+    permissionGroupsResolveMockFns.mockResolvePersonalKeyAccess.mockResolvedValue({
       config: { ...DEFAULT_PERMISSION_GROUP_CONFIG, hideKnowledgeBaseTab: true },
-      granted: true,
+      searchApiGranted: true,
+      generalScopesGranted: true,
     })
     expect((await post()).status).toBe(403)
     expect(mocks.index).not.toHaveBeenCalled()

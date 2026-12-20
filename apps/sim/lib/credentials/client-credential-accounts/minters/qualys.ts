@@ -16,8 +16,8 @@ import {
   fetchProvider,
   providerFailureCode,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import { findQualysPlatform, type QualysPlatform } from '@/tools/qualys/platforms'
 

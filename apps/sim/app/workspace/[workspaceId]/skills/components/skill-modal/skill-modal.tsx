@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  chipFieldSurfaceClass,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -9,7 +10,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
-  chipFieldSurfaceClass,
   cn,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -32,9 +32,9 @@ import { useCreateSkill, useUpdateSkill } from '@/hooks/queries/skills'
 
 const RichMarkdownField = dynamic(
   () =>
-    import(
-      '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-field'
-    ).then((m) => m.RichMarkdownField),
+    import('@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-field').then(
+      (m) => m.RichMarkdownField
+    ),
   {
     ssr: false,
     loading: () => <div className={cn('min-h-[200px]', chipFieldSurfaceClass)} />,

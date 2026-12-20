@@ -9,16 +9,17 @@ import type {
   ScimGroupMappingBody,
   ScimGroupMappingView,
 } from '@/lib/api/contracts/organization-scim'
-import type { PermissionGroup } from '@/lib/api/contracts/permission-groups'
+import type {
+  PermissionGroup,
+  PermissionGroupWorkspaceRef,
+} from '@/lib/api/contracts/permission-groups'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import {
-  useOrganizationWorkspaces,
-  usePermissionGroups,
-} from '@/ee/access-control/hooks/permission-groups'
+import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
+import { usePermissionGroups } from '@/ee/access-control/hooks/permission-groups'
 import {
   type MappingTargetKind,
   PERMISSION_OPTIONS,
@@ -33,13 +34,13 @@ import {
 
 function describeMapping(
   mapping: ScimGroupMappingView,
-  names: { permissionGroups: Map<string, string>; workspaces: Map<string, string> }
+  permissionGroupNames: Map<string, string>
 ): string {
   switch (mapping.targetKind) {
     case 'permission_group':
-      return names.permissionGroups.get(mapping.permissionGroupId ?? '') ?? 'Permission group'
+      return permissionGroupNames.get(mapping.permissionGroupId ?? '') ?? 'Permission group'
     case 'workspace': {
-      const name = names.workspaces.get(mapping.workspaceId ?? '') ?? 'Workspace'
+      const name = mapping.workspaceName ?? 'Workspace'
       const level = PERMISSION_OPTIONS.find((o) => o.value === mapping.permissionType)?.label
       return level ? `${name} · ${level}` : name
     }
@@ -52,17 +53,18 @@ interface AddMappingProps {
   organizationId: string
   groupId: string
   permissionGroups: PermissionGroup[]
-  workspaces: Array<{ id: string; name: string }>
 }
 
-function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: AddMappingProps) {
+function AddMapping({ organizationId, groupId, permissionGroups }: AddMappingProps) {
   const upsertMapping = useUpsertScimGroupMapping()
   const [targetKind, setTargetKind] = useState<MappingTargetKind>('permission_group')
   const [targetId, setTargetId] = useState('')
+  const [workspace, setWorkspace] = useState<PermissionGroupWorkspaceRef | null>(null)
   const [permission, setPermission] = useState<WorkspacePermission>('read')
   const discardMapping = () => {
     setTargetKind('permission_group')
     setTargetId('')
+    setWorkspace(null)
     setPermission('read')
   }
   useSettingsUnsavedGuard({
@@ -76,8 +78,8 @@ function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: A
       case 'permission_group':
         return targetId ? { groupId, targetKind, permissionGroupId: targetId } : null
       case 'workspace':
-        return targetId
-          ? { groupId, targetKind, workspaceId: targetId, permissionType: permission }
+        return workspace
+          ? { groupId, targetKind, workspaceId: workspace.id, permissionType: permission }
           : null
       case 'org_role':
         return { groupId, targetKind, role: 'admin' }
@@ -111,8 +113,6 @@ function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: A
     }
   }
 
-  const targetOptions = targetKind === 'permission_group' ? permissionGroups : workspaces
-
   return (
     <div className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-2'>
@@ -122,40 +122,49 @@ function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: A
           align='start'
           value={targetKind}
           onChange={(next) => {
+            discardMapping()
             setTargetKind(next as MappingTargetKind)
-            setTargetId('')
-            setPermission('read')
           }}
           options={[...TARGET_KIND_OPTIONS]}
         />
-        {targetKind !== 'org_role' && (
+        {targetKind === 'permission_group' && (
           <ChipSelect
             disabled={upsertMapping.isPending}
-            aria-label={targetKind === 'workspace' ? 'Workspace' : 'Permission group'}
+            aria-label='Permission group'
             align='start'
             searchable
-            placeholder={targetKind === 'workspace' ? 'Choose a workspace' : 'Choose a group'}
+            placeholder='Choose a group'
             value={targetId}
             onChange={setTargetId}
-            options={targetOptions.map((target) => ({ value: target.id, label: target.name }))}
+            options={permissionGroups.map((group) => ({ value: group.id, label: group.name }))}
           />
         )}
         {targetKind === 'workspace' && (
-          <ChipSelect
-            disabled={upsertMapping.isPending}
-            aria-label='Workspace permission'
-            align='start'
-            value={permission}
-            onChange={(next) => setPermission(next as WorkspacePermission)}
-            options={[...PERMISSION_OPTIONS]}
-          />
+          <>
+            <WorkspacePicker
+              disabled={upsertMapping.isPending}
+              aria-label='Workspace'
+              organizationId={organizationId}
+              placeholder='Choose a workspace'
+              selected={workspace}
+              onChange={setWorkspace}
+            />
+            <ChipSelect
+              disabled={upsertMapping.isPending}
+              aria-label='Workspace permission'
+              align='start'
+              value={permission}
+              onChange={(next) => setPermission(next as WorkspacePermission)}
+              options={[...PERMISSION_OPTIONS]}
+            />
+          </>
         )}
         <Chip variant='primary' onClick={handleAdd} disabled={!body || upsertMapping.isPending}>
           {upsertMapping.isPending ? 'Adding...' : 'Add mapping'}
         </Chip>
       </div>
       {changesAllMembersPolicy && (
-        <p className='text-[var(--text-muted)] text-caption'>
+        <p className='text-caption text-[var(--text-muted)]'>
           This group will apply only to mapped members. This cannot be undone.
         </p>
       )}
@@ -189,22 +198,18 @@ export function GroupMappings({
   const { data: permissionGroupList } = usePermissionGroups(organizationId, active)
   /** The default group governs by having no members, so it cannot be a membership target. */
   const permissionGroups = (permissionGroupList?.groups ?? []).filter((group) => !group.isDefault)
-  const { data: workspaces = [] } = useOrganizationWorkspaces(organizationId, active)
   const deleteMapping = useDeleteScimGroupMapping()
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
   const pendingRemove = groups
     ?.flatMap((group) => group.mappings)
     .find((mapping) => mapping.id === pendingRemoveId)
 
-  const names = {
-    permissionGroups: new Map(permissionGroups.map((group) => [group.id, group.name])),
-    workspaces: new Map(workspaces.map((workspace) => [workspace.id, workspace.name])),
-  }
+  const permissionGroupNames = new Map(permissionGroups.map((group) => [group.id, group.name]))
   const automaticMatchRemains =
     pendingRemove?.targetKind === 'permission_group' &&
     autoMapByName &&
     (pendingRemove.source === 'automatic' ||
-      names.permissionGroups.get(pendingRemove.permissionGroupId ?? '') ===
+      permissionGroupNames.get(pendingRemove.permissionGroupId ?? '') ===
         pendingRemove.groupDisplayName)
 
   async function handleRemove() {
@@ -261,11 +266,11 @@ export function GroupMappings({
                         key={mapping.id}
                         variant='gray'
                         rightIcon={X}
-                        rightIconLabel={`Remove ${describeMapping(mapping, names)} mapping`}
+                        rightIconLabel={`Remove ${describeMapping(mapping, permissionGroupNames)} mapping`}
                         rightIconDisabled={deleteMapping.isPending}
                         onRightIconClick={() => setPendingRemoveId(mapping.id)}
                       >
-                        {describeMapping(mapping, names)}
+                        {describeMapping(mapping, permissionGroupNames)}
                         {mapping.source === 'automatic' ? ' · Automatic' : ''}
                       </ChipTag>
                     ))}
@@ -274,13 +279,14 @@ export function GroupMappings({
                 {unassignedMappings.length > 0 && (
                   <div className='flex flex-col gap-2'>
                     {unassignedMappings.map((mapping) => (
-                      <p key={mapping.id} className='text-[var(--text-error)] text-caption'>
-                        {describeMapping(mapping, names)}: {mapping.unassignedMemberCount} directory
+                      <p key={mapping.id} className='text-caption text-[var(--text-error)]'>
+                        {describeMapping(mapping, permissionGroupNames)}:{' '}
+                        {mapping.unassignedMemberCount} directory
                         {mapping.unassignedMemberCount === 1 ? ' member is' : ' members are'} not
                         assigned.
                       </p>
                     ))}
-                    <p className='text-[var(--text-muted)] text-caption'>
+                    <p className='text-caption text-[var(--text-muted)]'>
                       A member can belong to only one permission group per workspace. Review
                       overlapping memberships in Permission groups, then reconcile.
                     </p>
@@ -295,7 +301,6 @@ export function GroupMappings({
                   organizationId={organizationId}
                   groupId={group.id}
                   permissionGroups={permissionGroups}
-                  workspaces={workspaces}
                 />
               </div>
             </div>
@@ -308,7 +313,10 @@ export function GroupMappings({
         title='Remove mapping'
         text={[
           'Remove the mapping to ',
-          { text: pendingRemove ? describeMapping(pendingRemove, names) : '', bold: true },
+          {
+            text: pendingRemove ? describeMapping(pendingRemove, permissionGroupNames) : '',
+            bold: true,
+          },
           '? ',
           pendingRemove?.targetKind === 'permission_group'
             ? 'Members may keep access through another permission group.'

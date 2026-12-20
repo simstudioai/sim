@@ -21,8 +21,7 @@ import { isMicrosoftCloudId, MICROSOFT_CLOUD_IDS } from './microsoft-clouds'
 export type EnvCapabilityValue = string | number | boolean | null | undefined
 
 export type EnvCapabilityValues =
-  | ReadonlyMap<string, EnvCapabilityValue>
-  | Readonly<Record<string, EnvCapabilityValue>>
+  ReadonlyMap<string, EnvCapabilityValue> | Readonly<Record<string, EnvCapabilityValue>>
 
 type EnvValueValidation =
   | {
@@ -85,8 +84,7 @@ export interface AnyOfRequirement {
 type EnvRequirement = EnvFieldRequirement | AllOfRequirement | AnyOfRequirement
 
 type EnvProviderActivation =
-  | { mode: 'any-present'; keys: readonly string[] }
-  | { mode: 'enabled'; key: string }
+  { mode: 'any-present'; keys: readonly string[] } | { mode: 'enabled'; key: string }
 
 interface EnvProviderValidationIssue {
   kind: 'missing' | 'invalid'
@@ -123,8 +121,7 @@ export interface FallbackCapabilityDefinition<
 }
 
 type EnvDefaultProviderDefinition =
-  | { id: string; kind: 'built-in'; label: string }
-  | { id: string; kind: 'provider' }
+  { id: string; kind: 'built-in'; label: string } | { id: string; kind: 'provider' }
 
 export interface SelectedCapabilityDefinition<
   TId extends string = string,

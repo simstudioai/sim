@@ -36,13 +36,13 @@ import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import {
-  type UpdateOrganizationMemberUsageLimitInput,
   updateOrganizationMemberUsageLimit,
+  type UpdateOrganizationMemberUsageLimitInput,
 } from '@/lib/billing/application/member-usage-limits/use-cases'
 import {
   getWorkspaceBudget,
-  type SetOrganizationWorkspaceBudgetInput,
   setOrganizationWorkspaceBudget,
+  type SetOrganizationWorkspaceBudgetInput,
 } from '@/lib/billing/application/workspace-budgets/use-cases'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
@@ -397,7 +397,11 @@ describe('workspace credit budget requests on PostgreSQL and Redis', () => {
     ])
     expect(first).toMatchObject({
       changed: true,
-      request: { status: 'pending', workspaceId: f.team, targetLabel: 'Workspace credit budget' },
+      request: {
+        status: 'pending',
+        workspaceId: f.team,
+        targetLabel: 'Budgeted team credit budget',
+      },
     })
     const second = await fileBudgetRequest(f.otherAdminId)
     expect(second).toMatchObject({ changed: false, request: { id: first.request.id } })

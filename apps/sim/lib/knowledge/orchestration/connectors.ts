@@ -678,12 +678,16 @@ export async function performCreateKnowledgeConnector(
   let initialSyncQueued = true
   try {
     const dispatch = membersBinding
-      ? await (await loadDispatchMemberSync())(connectorId, {
+      ? await (
+          await loadDispatchMemberSync()
+        )(connectorId, {
           billingAttribution,
           requestId,
           expectedNextMemberSyncAt: now,
         })
-      : await (await loadDispatchSync())(connectorId, { billingAttribution, requestId })
+      : await (
+          await loadDispatchSync()
+        )(connectorId, { billingAttribution, requestId })
     if (!dispatch.queued) {
       initialSyncQueued = false
       logger.warn(`Initial sync for connector ${connectorId} was not queued: ${dispatch.reason}`, {
@@ -815,11 +819,11 @@ export async function performUpdateKnowledgeConnector(
   }
   const membershipOnly = Boolean(
     params.permissionChange &&
-      !params.permissionChange.requiresContentSync &&
-      !credentialChanged &&
-      updates.sourceConfig === undefined &&
-      updates.syncIntervalMinutes === undefined &&
-      updates.status === undefined
+    !params.permissionChange.requiresContentSync &&
+    !credentialChanged &&
+    updates.sourceConfig === undefined &&
+    updates.syncIntervalMinutes === undefined &&
+    updates.status === undefined
   )
   if (existing.status === 'syncing' && !membershipOnly) {
     return fail('Sync already in progress', 'conflict')
@@ -1564,12 +1568,16 @@ export async function performSyncKnowledgeConnector(
   try {
     const dispatch =
       connector.accessMode === 'members'
-        ? await (await loadDispatchMemberSync())(connectorId, {
+        ? await (
+            await loadDispatchMemberSync()
+          )(connectorId, {
             billingAttribution,
             requestId,
             manual: true,
           })
-        : await (await loadDispatchSync())(connectorId, {
+        : await (
+            await loadDispatchSync()
+          )(connectorId, {
             billingAttribution,
             requestId,
             rehydrate,

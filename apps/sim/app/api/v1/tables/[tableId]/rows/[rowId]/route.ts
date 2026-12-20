@@ -17,6 +17,7 @@ import { namedRowMapper } from '@/lib/table/cell-format'
 import { buildIdByName, rowDataNameToId } from '@/lib/table/column-keys'
 import { signalTableRowsChanged } from '@/lib/table/events'
 import { performDeleteTableRow } from '@/lib/table/orchestration'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { createExactEmptyTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import {
   accessError,
@@ -86,7 +87,7 @@ export const GET = withRouteHandler(async (request: NextRequest, context: RowRou
         and(
           eq(userTableRows.id, rowId),
           eq(userTableRows.tableId, tableId),
-          eq(userTableRows.workspaceId, workspaceId)
+          tableInWorkspace(tableId, workspaceId)
         )
       )
       .limit(1)
@@ -159,6 +160,8 @@ export const PATCH = withRouteHandler(async (request: NextRequest, context: RowR
         workspaceId: validated.workspaceId,
         actorUserId,
         capabilityGovernedUserId: capabilityGovernedUserId(rateLimit),
+        /** Only a person's own session or key names a subject, so it holds their grants. */
+        capabilityGovernedHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
         secretProvenance: createExactEmptyTableRowSecretProvenance(patchData),
       },
       table,

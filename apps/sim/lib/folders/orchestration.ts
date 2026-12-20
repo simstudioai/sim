@@ -22,8 +22,8 @@ import { FolderCollectionLimitExceededError } from '@/lib/folders/errors'
 import { acquireFolderMutationLock, withFolderTreeLock } from '@/lib/folders/locks'
 import { deduplicateFolderName } from '@/lib/folders/naming'
 import {
-  type FolderPathIndex,
   folderNameFromPath,
+  type FolderPathIndex,
   parentFolderPath,
   parseFolderPath,
   requireNonRootFolderPath,

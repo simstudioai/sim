@@ -39,9 +39,10 @@ interface ManageCreditsModalProps {
  * Modal for viewing a member's credits used in the organization's workspaces and
  * setting their per-member credit limit. "Credits used" is a read-only chip;
  * "Credit limit" is editable, and blank follows the organization's default member
- * limit (no limit when it sets none). With a default, the footer can exempt a
- * member from it, or return one with their own setting to it. Hosted-only feature —
- * surfaced only from the Organization tab, which already requires hosted + Team plan.
+ * limit (no limit when it sets none, or for the owner, whom it never covers). When
+ * a default covers the member, the footer can exempt them from it, or return one
+ * with their own setting to it. Hosted-only feature — surfaced only from the
+ * Organization tab, which already requires hosted + Team plan.
  */
 export function ManageCreditsModal({
   open,
@@ -74,9 +75,12 @@ export function ManageCreditsModal({
   const trimmed = draft.trim()
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
   const isValid =
-    trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
+    trimmed === '' ||
+    (parsedLimit !== null && Number.isSafeInteger(parsedLimit) && parsedLimit >= 0)
   const currentSetting = data?.memberCreditLimit ?? null
-  const defaultLimit = data?.defaultCreditLimit ?? null
+  const isOwner = data?.isOrganizationOwner ?? false
+  /** The default this person follows without their own limit; it never covers the owner. */
+  const defaultLimit = isOwner ? null : (data?.defaultCreditLimit ?? null)
   /** A member row with no limit: no cap applies to them, even with a default. */
   const hasNoCapOverride = data?.limitSource === 'member' && currentSetting === null
   /** A blank field shows the no-cap override too; only the footer actions set or clear it. */
@@ -134,7 +138,7 @@ export function ManageCreditsModal({
           type buys, and it paints browser chrome inside a flat chip surface. It also
           reports `''` for anything the browser considers invalid, so a typo arrived
           here indistinguishable from a cleared field and saved as "no limit"; as text
-          it reaches the `Number.isInteger` check below and is refused.
+          it reaches the `Number.isSafeInteger` check below and is refused.
         */}
         <ChipModalField
           type='input'
@@ -154,15 +158,17 @@ export function ManageCreditsModal({
             defaultLimit === null || hasNoCapOverride ? 'No limit' : 'Organization default'
           }
           hint={
-            hasNoCapOverride
-              ? defaultLimit === null
-                ? 'No limit.'
-                : 'No limit, even with the organization default.'
-              : currentSetting === null && defaultLabel
-                ? defaultLabel
-                : defaultLimit === null
-                  ? 'Leave blank for no limit.'
-                  : 'Leave blank to use the organization default.'
+            isOwner
+              ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit.'
+              : hasNoCapOverride
+                ? defaultLimit === null
+                  ? 'No limit.'
+                  : 'No limit, even with the organization default.'
+                : currentSetting === null && defaultLabel
+                  ? defaultLabel
+                  : defaultLimit === null
+                    ? 'Leave blank for no limit.'
+                    : 'Leave blank to use the organization default.'
           }
           disabled={isLoading || isSaving}
         />

@@ -140,9 +140,8 @@ export async function initiateMultipartProviderUpload(params: {
     return { provider, providerUploadId: result.uploadId }
   }
   if (provider === 'gcs') {
-    const { initiateGcsMultipartUpload } = await import(
-      '@/lib/uploads/providers/google-cloud-storage/client'
-    )
+    const { initiateGcsMultipartUpload } =
+      await import('@/lib/uploads/providers/google-cloud-storage/client')
     const result = await initiateGcsMultipartUpload({
       fileName: params.fileName,
       contentType: params.contentType,
@@ -231,9 +230,8 @@ export async function createPutProviderTransfer(params: {
     })
     return { method: 'put', ...transfer, expiresAt: signedExpiresAt }
   }
-  const { getGcsPresignedUploadUrl } = await import(
-    '@/lib/uploads/providers/google-cloud-storage/client'
-  )
+  const { getGcsPresignedUploadUrl } =
+    await import('@/lib/uploads/providers/google-cloud-storage/client')
   const transfer = await getGcsPresignedUploadUrl(
     params.key,
     params.contentType,
@@ -311,9 +309,8 @@ export async function getMultipartProviderPartUrls(params: {
       expiresAt,
     }))
   }
-  const { getGcsMultipartPartUrls } = await import(
-    '@/lib/uploads/providers/google-cloud-storage/client'
-  )
+  const { getGcsMultipartPartUrls } =
+    await import('@/lib/uploads/providers/google-cloud-storage/client')
   const urls = await getGcsMultipartPartUrls(
     params.key,
     params.providerUploadId,
@@ -347,9 +344,8 @@ export async function listMultipartProviderParts(params: {
     const { listMultipartParts } = await import('@/lib/uploads/providers/blob/client')
     return listMultipartParts(params.key, createBlobConfig(config))
   }
-  const { listGcsMultipartParts } = await import(
-    '@/lib/uploads/providers/google-cloud-storage/client'
-  )
+  const { listGcsMultipartParts } =
+    await import('@/lib/uploads/providers/google-cloud-storage/client')
   return listGcsMultipartParts(params.key, params.providerUploadId, createGcsConfig(config))
 }
 
@@ -389,9 +385,8 @@ export async function completeMultipartProviderUpload(params: {
     return
   }
   if (params.provider === 'blob') {
-    const { completeMultipartUpload, deriveBlobBlockId } = await import(
-      '@/lib/uploads/providers/blob/client'
-    )
+    const { completeMultipartUpload, deriveBlobBlockId } =
+      await import('@/lib/uploads/providers/blob/client')
     await completeMultipartUpload(
       params.key,
       params.uploadId,
@@ -405,9 +400,8 @@ export async function completeMultipartProviderUpload(params: {
     )
     return
   }
-  const { completeGcsMultipartUpload } = await import(
-    '@/lib/uploads/providers/google-cloud-storage/client'
-  )
+  const { completeGcsMultipartUpload } =
+    await import('@/lib/uploads/providers/google-cloud-storage/client')
   await completeGcsMultipartUpload(
     params.key,
     params.providerUploadId,
@@ -479,9 +473,8 @@ export async function deleteProviderObjectVersion(params: {
     })
     return
   }
-  const { deleteGcsObjectVersion } = await import(
-    '@/lib/uploads/providers/google-cloud-storage/client'
-  )
+  const { deleteGcsObjectVersion } =
+    await import('@/lib/uploads/providers/google-cloud-storage/client')
   await deleteGcsObjectVersion({
     key: params.key,
     generation: params.version,
@@ -514,9 +507,8 @@ export async function abortProviderUpload(params: {
       const { abortMultipartUpload } = await import('@/lib/uploads/providers/blob/client')
       await abortMultipartUpload(params.key, params.uploadId, createBlobConfig(config))
     } else {
-      const { abortGcsMultipartUpload } = await import(
-        '@/lib/uploads/providers/google-cloud-storage/client'
-      )
+      const { abortGcsMultipartUpload } =
+        await import('@/lib/uploads/providers/google-cloud-storage/client')
       await abortGcsMultipartUpload(params.key, params.providerUploadId, createGcsConfig(config))
     }
   }

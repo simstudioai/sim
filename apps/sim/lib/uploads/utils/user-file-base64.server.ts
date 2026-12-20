@@ -171,6 +171,11 @@ export interface Base64HydrationOptions {
   principal?: Principal
   logger?: Logger
   maxBytes?: number
+  /**
+   * The most bytes read from storage, which for a generated document is its source. Defaults to
+   * the content reader's own ceiling, since a source can be larger than what it renders.
+   */
+  maxSourceBytes?: number
   allowUnknownSize?: boolean
   timeoutMs?: number
   cacheTtlSeconds?: number
@@ -430,6 +435,7 @@ async function resolveBase64(
       principal: options.principal,
       encoding: 'base64',
       maxBytes,
+      maxSourceBytes: options.maxSourceBytes,
     })
     return {
       base64: result.content,

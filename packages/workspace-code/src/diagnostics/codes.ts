@@ -372,11 +372,12 @@ export function isFolderEvaluationFinding(finding: { code: string; line?: number
  * One of {@link WORKSPACE_DIAGNOSTIC_CODES}. It is `never`, which fails every use, if a workspace
  * code is declared twice or is also a workflow code outside {@link SHARED_CODES}.
  */
-export type WorkspaceDiagnosticCode = HasDuplicates<typeof WORKSPACE_DIAGNOSTIC_CODES> extends false
-  ? [Extract<OwnCode, DiagnosticCode>] extends [never]
-    ? (typeof WORKSPACE_DIAGNOSTIC_CODES)[number]
+export type WorkspaceDiagnosticCode =
+  HasDuplicates<typeof WORKSPACE_DIAGNOSTIC_CODES> extends false
+    ? [Extract<OwnCode, DiagnosticCode>] extends [never]
+      ? (typeof WORKSPACE_DIAGNOSTIC_CODES)[number]
+      : never
     : never
-  : never
 
 /**
  * The class of a workspace refusal with these error codes (see `refusalClassifier`): beside the

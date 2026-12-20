@@ -3,6 +3,7 @@ import {
   foldedEmail,
   member,
   memberProfile,
+  peopleDirectoryChange,
   peopleDirectoryEntry,
   peopleDirectorySync,
   peopleSlackIdentity,
@@ -15,9 +16,11 @@ import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { PEOPLE_IMPORT_MAX_ROWS, type Person, type PersonSummary } from '@/lib/api/contracts/people'
 import {
   type CursorKey,
-  type KeysetPage,
   keysetOrderBy,
+  type KeysetPage,
   keysetPage,
+  preciseTimestampKey,
+  preciseTimestampText,
   resumeKeyset,
   searchFilter,
   textKey,
@@ -25,36 +28,50 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { acquireAdvisoryXactLock, withLockTimeout } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import {
+  changedFields,
+  DIRECTORY_CHANGE_RETENTION_DAYS,
+  type DirectoryChangeField,
+  type DirectorySnapshot,
+  personKey,
+} from '@/lib/people/changes'
+import { MAX_CHAIN_DEPTH } from '@/lib/people/hierarchy'
 import type { PeopleImportMember } from '@/lib/people/import'
 import { type MemberProfileFields, PEOPLE_SEARCH_MAX_TERMS } from '@/lib/people/validation'
 
 const PAGE_SIZE = 50
 /** A search matches people whose name, email, title, department, or location holds every word. */
-const SEARCHED_COLUMNS = [
-  sql`p.name`,
-  sql`p.email`,
-  sql`p.title`,
-  sql`p.department`,
-  sql`p.location`,
-]
-/** Fields a people search can narrow on one at a time, each matching anywhere in its column. */
-const FIELD_COLUMNS = [
-  ['name', sql`p.name`],
-  ['title', sql`p.title`],
-  ['department', sql`p.department`],
-  ['location', sql`p.location`],
-  ['costCenter', sql`p.cost_center`],
-  ['division', sql`p.division`],
+const SEARCHED_FIELDS = ['name', 'email', 'title', 'department', 'location'] as const
+/** Fields a people search can narrow on one at a time, each matching anywhere in its text. */
+const FILTERED_FIELDS = [
+  'name',
+  'title',
+  'department',
+  'location',
+  'costCenter',
+  'division',
 ] as const
+type TextField =
+  (typeof SEARCHED_FIELDS)[number] | (typeof FILTERED_FIELDS)[number] | 'employeeType'
+/** Each text field's column on `people p`. */
+const PEOPLE_COLUMNS: Record<TextField, SQL> = {
+  name: sql`p.name`,
+  email: sql`p.email`,
+  title: sql`p.title`,
+  department: sql`p.department`,
+  location: sql`p.location`,
+  costCenter: sql`p.cost_center`,
+  division: sql`p.division`,
+  employeeType: sql`p.employee_type`,
+}
 
 /**
  * One filter per searched field, plus `email`, which matches the whole address, and
  * `employeeType`, a category matched whole so "Employee" never matches "Non-Employee".
  */
 export type PeopleFieldFilters = Partial<
-  Record<(typeof FIELD_COLUMNS)[number][0] | 'email' | 'employeeType', string>
+  Record<(typeof FILTERED_FIELDS)[number] | 'email' | 'employeeType', string>
 >
-const MAX_CHAIN_DEPTH = 25
 const PROFILE_LOCK_TIMEOUT_MS = 5_000
 /** Eight bound parameters a row keeps a chunk far below Postgres's 65,535-parameter limit. */
 const UPSERT_CHUNK_SIZE = 5_000
@@ -266,22 +283,42 @@ function tidiedText(text: string) {
 }
 
 /**
- * The scope's conditions on `people p`, apart from its start dates ({@link startedFilter}). Field
- * filters ignore case and spacing, as a count groups values, so listing a group finds everyone
- * the count put in it.
+ * The search and field filters on the text `read` returns for each field, one reader for each
+ * version of a person's details: a filter matches when any version does. Field filters ignore case
+ * and spacing, as a count groups values, so listing a group finds everyone the count put in it.
  */
-function scopeFilters({ search, fields, managerId, underId }: PeopleScope) {
+function textFilters(
+  { search, fields }: Pick<PeopleScope, 'search' | 'fields'>,
+  ...read: ((field: TextField) => SQL)[]
+) {
+  const any = (match: (value: (field: TextField) => SQL) => SQL | undefined) =>
+    or(...read.map(match))
   const terms = search?.trim().split(/\s+/).filter(Boolean).slice(0, PEOPLE_SEARCH_MAX_TERMS) ?? []
+  const { email, employeeType } = fields ?? {}
   return [
-    ...terms.map((term) => or(...SEARCHED_COLUMNS.map((column) => searchFilter(column, term)))),
-    ...FIELD_COLUMNS.map(([field, column]) => {
+    ...terms.map((term) =>
+      any((value) => or(...SEARCHED_FIELDS.map((field) => searchFilter(value(field), term))))
+    ),
+    ...FILTERED_FIELDS.map((field) => {
       const text = fields?.[field]
-      return text === undefined ? undefined : searchFilter(tidied(column), tidiedText(text))
+      return text === undefined
+        ? undefined
+        : any((value) => searchFilter(tidied(value(field)), tidiedText(text)))
     }),
-    fields?.email ? eq(foldedEmail(sql`p.email`), normalizeEmail(fields.email)) : undefined,
-    fields?.employeeType
-      ? sql`lower(${tidied(sql`p.employee_type`)}) = lower(${tidiedText(fields.employeeType)})`
+    email ? any((value) => eq(foldedEmail(value('email')), normalizeEmail(email))) : undefined,
+    employeeType
+      ? any(
+          (value) =>
+            sql`lower(${tidied(value('employeeType'))}) = lower(${tidiedText(employeeType)})`
+        )
       : undefined,
+  ]
+}
+
+/** The scope's conditions on `people p`, apart from its start dates ({@link startedFilter}). */
+function scopeFilters({ managerId, underId, ...text }: PeopleScope) {
+  return [
+    ...textFilters(text, (field) => PEOPLE_COLUMNS[field]),
     managerId
       ? sql`p.manager_id = (SELECT l.id FROM links l WHERE ${isPerson(managerId)} LIMIT 1)`
       : undefined,
@@ -460,6 +497,162 @@ export async function countPeople(
   `)
   if (!row) throw new Error('A people count returned no row')
   return row
+}
+
+/**
+ * Whose departures a caller may see: everyone's, those of the people who reported to them at any
+ * level, or no one's.
+ */
+export type DepartureAccess = 'all' | 'reported' | 'none'
+
+/** A directory change as a caller may see it. */
+export type PeopleChangeRecord = {
+  id: string
+  kind: (typeof peopleDirectoryChange.$inferSelect)['kind']
+  /** A join of someone the directory listed before, which the caller may see left. */
+  returned: boolean
+  publishedAt: string
+  /** The person's ID in the directory now; null once they are no longer in it. */
+  personId: string | null
+  /** For a change, and for a returned join, the fields that differ between `before` and `after`. */
+  fields: DirectoryChangeField[] | null
+  before: DirectorySnapshot | null
+  after: DirectorySnapshot | null
+}
+
+type PeopleChangeRow = PeopleChangeRecord & {
+  cursorAt: string
+  counts: Partial<Record<PeopleChangeRecord['kind'], number>> | null
+}
+
+const PEOPLE_CHANGE_KEYS = [
+  preciseTimestampKey<PeopleChangeRow>(sql`p.published_at`, (row) => row.cursorAt),
+  textKey<PeopleChangeRow>(sql`p.id`, (row) => row.id),
+]
+
+/**
+ * Changes since `since`, newest first, as `viewer` may see them. For a caller who can't see a
+ * departure, someone who left and came back reads as the fields that differ, or not at all, and
+ * someone who is gone never appears, even while only the chart has dropped them. The rule is
+ * applied before filtering, counting and paging. Scoped by `underId`, a change counts when that
+ * person is above the changed person now, was before or after a departure, join or manager change,
+ * or was when the person left; by `managerId`, when they were the direct manager before or after
+ * it. Filters match the details before or after.
+ */
+export async function listPeopleChanges(
+  organizationId: string,
+  {
+    viewer,
+    since,
+    kinds,
+    managerId,
+    underId,
+    cursorKeys,
+    ...text
+  }: Pick<PeopleScope, 'search' | 'fields' | 'managerId' | 'underId'> & {
+    viewer: { userId: string; departures: DepartureAccess }
+    since: Date
+    kinds: readonly PeopleChangeRecord['kind'][]
+    cursorKeys?: CursorKey[]
+  }
+): Promise<KeysetPage<PeopleChangeRecord> & { counts: PeopleChangeRow['counts'] }> {
+  /** The person key of the directory person an account or directory ID names. */
+  const keyOf = (personId: string) =>
+    sql`(SELECT l.key FROM link_keys l WHERE ${isPerson(personId)} LIMIT 1)`
+  const where = and(
+    inArray(sql`p.kind`, [...kinds]),
+    underId
+      ? sql`(${keyOf(underId)} = ANY(p.managers)
+          OR p.person_key IN (SELECT key FROM link_keys WHERE id IN (SELECT id FROM descendants)))`
+      : undefined,
+    managerId
+      ? sql`${keyOf(managerId)} IN (p.before->>'managerKey', p.after->>'managerKey')`
+      : undefined,
+    ...textFilters(
+      text,
+      (field) => sql.raw(`p.before->>'${field}'`),
+      (field) => sql.raw(`p.after->>'${field}'`)
+    )
+  )
+  // A purge that lags or doesn't run never brings back changes past the retention window.
+  const retained = new Date(Date.now() - DIRECTORY_CHANGE_RETENTION_DAYS * 86_400_000)
+  const sinceTime = sql`${(since > retained ? since : retained).toISOString()}::timestamp`
+  /** Whether the caller may see a departure of someone who then reported to `managers`. */
+  const sees = (managers: string) =>
+    viewer.departures === 'reported'
+      ? sql`coalesce((SELECT key FROM caller) = ANY(${sql.raw(managers)}), false)`
+      : sql.raw(`${viewer.departures === 'all'}`)
+  const rows = await db.execute<PeopleChangeRow>(sql`
+    WITH RECURSIVE ${identityRelations(organizationId)},
+    ${underId ? sql`${descendantRelations(sql`SELECT l.id FROM links l WHERE ${isPerson(underId)} LIMIT 1`)},` : sql``}
+    link_keys AS MATERIALIZED (
+      SELECT l.id, l.member_id, l.directory_id, ${personKey('d')} AS key
+      FROM links l JOIN ${peopleDirectoryEntry} d ON d.id = l.directory_id
+    ),
+    caller AS (
+      SELECT key FROM link_keys WHERE member_id = (
+        SELECT m.id FROM ${member} m WHERE m.organization_id = ${organizationId} AND m.user_id = ${viewer.userId} LIMIT 1
+      ) LIMIT 1
+    ),
+    recent AS (
+      SELECT c.*, last_value(c.kind) OVER person = 'left' AS gone,
+        last_value(c.managers) OVER person AS latest_managers
+      FROM ${peopleDirectoryChange} c
+      WHERE c.organization_id = ${organizationId} AND c.published_at >= ${sinceTime}
+      WINDOW person AS (PARTITION BY c.person_key ORDER BY c.published_at, c.id
+        ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+    ),
+    seen AS (
+      SELECT r.*, ${sees('r.managers')} AS sees_own,
+        r.departed_managers IS NOT NULL AND ${sees('r.departed_managers')} AS returned,
+        r.departed_managers IS NOT NULL AND NOT ${sees('r.departed_managers')} AS hides_return,
+        CASE WHEN r.gone THEN ${sees('r.latest_managers')}
+          ELSE ${viewer.departures === 'all' ? sql`true` : sql`r.person_key IN (SELECT key FROM link_keys)`}
+        END AS sees_person,
+        CASE WHEN r.before IS NOT NULL AND r.after IS NOT NULL
+          THEN ${changedFields('r.before', 'r.after')} END AS fields
+      FROM recent r
+    ),
+    shown AS (
+      SELECT s.id, s.person_key, s.published_at, s.before, s.after, s.fields, s.returned,
+        -- A hidden return is scoped as the plain change it reads as, or its scope would reveal it.
+        CASE WHEN s.hides_return AND 'manager' <> ALL(s.fields) THEN '{}'
+          ELSE s.managers || coalesce(s.departed_managers, '{}') END
+          || CASE WHEN s.gone THEN s.latest_managers ELSE '{}' END AS managers,
+        CASE
+          WHEN s.kind = 'left' THEN CASE WHEN s.sees_own THEN 'left' END
+          WHEN NOT s.sees_person THEN NULL
+          WHEN s.hides_return THEN CASE WHEN cardinality(s.fields) > 0 THEN 'changed' END
+          ELSE s.kind
+        END AS kind
+      FROM seen s
+    ),
+    wanted AS MATERIALIZED (SELECT p.* FROM shown p WHERE ${where}),
+    page AS MATERIALIZED (
+      SELECT p.* FROM wanted p ${cursorKeys ? sql`WHERE ${resumeKeyset(PEOPLE_CHANGE_KEYS, cursorKeys, 'desc')}` : sql``}
+      ORDER BY ${sql.join(keysetOrderBy(PEOPLE_CHANGE_KEYS, 'desc'), sql`, `)} LIMIT ${PAGE_SIZE + 1}
+    ),
+    listed AS (
+      SELECT key, min(id) AS id FROM link_keys WHERE key IN (SELECT person_key FROM page) GROUP BY key
+    )
+    SELECT p.id, p.kind, p.returned, to_jsonb(p.fields) AS fields, p.before, p.after, listed.id AS "personId",
+      to_char(p.published_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "publishedAt",
+      ${preciseTimestampText(sql`p.published_at`)} AS "cursorAt",
+      ${
+        cursorKeys
+          ? sql`NULL::jsonb`
+          : sql`(SELECT jsonb_object_agg(kind, total) FROM (
+              SELECT kind, count(*)::int AS total FROM wanted GROUP BY kind) totals)`
+      } AS counts
+    FROM page p LEFT JOIN listed ON listed.key = p.person_key
+    ORDER BY ${sql.join(keysetOrderBy(PEOPLE_CHANGE_KEYS, 'desc'), sql`, `)}
+  `)
+  const page = keysetPage(PEOPLE_CHANGE_KEYS, rows, PAGE_SIZE)
+  return {
+    data: page.data.map(({ cursorAt, counts, ...change }) => change),
+    nextCursorKeys: page.nextCursorKeys,
+    counts: cursorKeys ? null : (rows[0]?.counts ?? {}),
+  }
 }
 
 type Department = { name: string; count: number }

@@ -133,11 +133,10 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-/** The fingerprint's two forms with sealing on: the keyed one written, the unkeyed one accepted. */
-function fingerprintsWhileSealing() {
-  vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
+/** The fingerprint's two forms under a usable key: the keyed one written, the unkeyed one accepted. */
+function fingerprintsUnderKey() {
   const { value, alternate } = fingerprintDesiredWebhookRegistration(identity)
-  if (!alternate) throw new Error('Sealing should yield an unkeyed alternate')
+  if (!alternate) throw new Error('A usable key should yield an unkeyed alternate')
   return { keyed: value, unkeyed: alternate }
 }
 
@@ -154,11 +153,9 @@ function desired(withAlternate = true) {
   }
 }
 
-describe('the stored fingerprint across turning sealing on and off', () => {
-  it('stays the unkeyed fingerprint earlier releases stored while sealing is off', () => {
-    const { unkeyed } = fingerprintsWhileSealing()
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
-    expect(fingerprintDesiredWebhookRegistration(identity).value).toBe(unkeyed)
+describe('the stored fingerprint once fingerprints are keyed', () => {
+  it('stays the unkeyed fingerprint earlier releases stored without a usable key', () => {
+    const { unkeyed } = fingerprintsUnderKey()
     vi.stubEnv('ENCRYPTION_KEY', 'not-a-hex-key')
     expect(fingerprintDesiredWebhookRegistration(identity)).toEqual({
       value: unkeyed,
@@ -166,8 +163,8 @@ describe('the stored fingerprint across turning sealing on and off', () => {
     })
   })
 
-  it('keeps an unkeyed row on a redeploy with sealing on and stores the keyed fingerprint', async () => {
-    const { keyed, unkeyed } = fingerprintsWhileSealing()
+  it('keeps an unkeyed row on a redeploy and stores the keyed fingerprint', async () => {
+    const { keyed, unkeyed } = fingerprintsUnderKey()
     const rowId = await insertActiveRow({
       fingerprint: unkeyed,
       providerConfig: { ...identity.desiredConfig },
@@ -183,25 +180,8 @@ describe('the stored fingerprint across turning sealing on and off', () => {
     expect(row.configFingerprint).toBe(keyed)
   })
 
-  it('keeps a keyed row on a redeploy after sealing is turned off', async () => {
-    const { keyed, unkeyed } = fingerprintsWhileSealing()
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
-    const rowId = await insertActiveRow({
-      fingerprint: keyed,
-      providerConfig: { ...identity.desiredConfig },
-      deploymentVersionId: liveVersion,
-    })
-    const fence = await beginOperation(nextVersion)
-
-    const work = await prepareWebhookRegistrationIntents({ fence, desired: [desired()] })
-    const [row] = await db.select().from(webhook).where(eq(webhook.id, rowId))
-
-    expect(work.candidates).toEqual([])
-    expect(row.configFingerprint).toBe(unkeyed)
-  })
-
   it('upgrades a same-generation candidate stored in the other form when reusing it', async () => {
-    const { keyed, unkeyed } = fingerprintsWhileSealing()
+    const { keyed, unkeyed } = fingerprintsUnderKey()
     const fence = await beginOperation(nextVersion)
     const candidateId = generateId()
     await db.insert(webhook).values({
@@ -226,7 +206,7 @@ describe('the stored fingerprint across turning sealing on and off', () => {
   })
 
   it('re-registers when the other form is not offered', async () => {
-    const { unkeyed } = fingerprintsWhileSealing()
+    const { unkeyed } = fingerprintsUnderKey()
     await insertActiveRow({
       fingerprint: unkeyed,
       providerConfig: { ...identity.desiredConfig },
@@ -241,10 +221,6 @@ describe('the stored fingerprint across turning sealing on and off', () => {
 })
 
 describe('activating a subscription whose config holds a sealed secret', () => {
-  beforeEach(() => {
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
-  })
-
   it('clears the pending flag when the config is unchanged since it was read', async () => {
     const fence = await beginOperation(liveVersion)
     const rowId = await insertActiveRow({

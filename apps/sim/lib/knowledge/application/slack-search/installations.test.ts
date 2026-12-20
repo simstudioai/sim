@@ -186,6 +186,7 @@ describe('Slack Search installation configuration', () => {
 const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   organizationId: 'org1',
   subjectUserId: 'admin',
   delegationId: 'call',

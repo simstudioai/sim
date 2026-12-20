@@ -18,7 +18,7 @@ import {
   GleanUnreadableError,
 } from '@/lib/glean/errors'
 import { once } from '@/lib/glean/once'
-import { type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
+import { gleanTokenFrom, type GleanTokens } from '@/lib/glean/token'
 import { decodeToon, ToonDecodeError } from '@/lib/glean/toon'
 import {
   createGleanTransport,

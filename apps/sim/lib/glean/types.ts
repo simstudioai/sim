@@ -53,8 +53,7 @@ export const GLEAN_KIND_REFUSALS = [
 
 /** `detail` names the permission or the tool, for whoever diagnoses it. It is never shown to a person. */
 export type GleanKindReadability =
-  | { ok: true }
-  | { ok: false; reason: (typeof GLEAN_KIND_REFUSALS)[number]; detail: string }
+  { ok: true } | { ok: false; reason: (typeof GLEAN_KIND_REFUSALS)[number]; detail: string }
 
 export interface GleanCapabilities {
   person: GleanPerson
@@ -111,8 +110,7 @@ interface GleanRefFields {
 
 /** A meeting is its AI summary, the person's typed notes, or both. */
 export type GleanMeetingPartsOf<Part> =
-  | { summary: Part; notes?: Part }
-  | { summary?: Part; notes: Part }
+  { summary: Part; notes?: Part } | { summary?: Part; notes: Part }
 
 /** One of a meeting's two Glean artifacts, as a listing knows it. */
 export interface GleanMeetingPartRef {
@@ -187,8 +185,7 @@ export interface GleanArtifactComment {
 
 /** An artifact's content is text or a file. */
 type GleanArtifactContent =
-  | { body: string; file?: undefined }
-  | { body?: undefined; file: GleanFile }
+  { body: string; file?: undefined } | { body?: undefined; file: GleanFile }
 
 export type GleanArtifactItem = GleanItemFields &
   GleanArtifactContent & {

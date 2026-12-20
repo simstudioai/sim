@@ -5980,7 +5980,8 @@
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
           "API_KEY_SCOPE_REQUIRED",
-          "SCIM_MANAGED_MEMBERSHIP"
+          "SCIM_MANAGED_MEMBERSHIP",
+          "TRANSCRIPT_UNAVAILABLE"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."

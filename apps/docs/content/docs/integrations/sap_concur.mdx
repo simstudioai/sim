@@ -486,6 +486,96 @@ Create a new user identity (POST /profile/identity/v4.1/Users).
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status code returned by Concur |
 | `data` | json | Created SCIM User payload |
+|   ↳ `id` | string | User UUID |
+|   ↳ `externalId` | string | External identifier set by the provisioning client |
+|   ↳ `userName` | string | Unique username \(often email\) |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `nickName` | string | Casual or alternate name |
+|   ↳ `title` | string | Job title |
+|   ↳ `preferredLanguage` | string | Preferred language tag |
+|   ↳ `timezone` | string | Timezone \(e.g., America/Los_Angeles\) |
+|   ↳ `active` | boolean | Whether the user is active |
+|   ↳ `dateOfBirth` | string | Date of birth \(YYYY-MM-DD\) |
+|   ↳ `name` | json | Structured name |
+|     ↳ `formatted` | string | Formatted full name |
+|     ↳ `academicTitle` | string | Academic title |
+|     ↳ `familyName` | string | Family \(last\) name |
+|     ↳ `familyNamePrefix` | string | Family name prefix |
+|     ↳ `givenName` | string | Given \(first\) name |
+|     ↳ `legalName` | string | Legal name \(read-only\) |
+|     ↳ `middleName` | string | Middle name |
+|     ↳ `middleInitial` | string | Middle initial |
+|     ↳ `honorificPrefix` | string | Honorific prefix |
+|     ↳ `honorificSuffix` | string | Honorific suffix |
+|   ↳ `emails` | array | Email addresses |
+|     ↳ `value` | string | Email address |
+|     ↳ `type` | string | Type \(e.g., work, home\) |
+|     ↳ `notifications` | boolean | Whether email notifications are enabled |
+|     ↳ `verified` | boolean | Whether the email is verified |
+|   ↳ `phoneNumbers` | array | Phone numbers |
+|     ↳ `value` | string | Phone number |
+|     ↳ `type` | string | Type \(work, mobile, fax, etc.\) |
+|     ↳ `primary` | boolean | Primary phone flag |
+|     ↳ `display` | string | Display label |
+|     ↳ `notifications` | boolean | Whether SMS notifications are enabled |
+|   ↳ `addresses` | array | Addresses |
+|     ↳ `type` | string | Address type \(work, home, etc.\) |
+|     ↳ `streetAddress` | string | Street address |
+|     ↳ `locality` | string | City / locality |
+|     ↳ `region` | string | State / region |
+|     ↳ `postalCode` | string | Postal code |
+|     ↳ `country` | string | ISO 3166-1 country code |
+|   ↳ `entitlements` | array | Concur products the user is entitled to. Supported values: Expense, Invoice, Request, Travel |
+|   ↳ `schemas` | array | SCIM schemas the resource conforms to |
+|   ↳ `meta` | json | Resource metadata |
+|     ↳ `created` | string | Creation timestamp |
+|     ↳ `lastModified` | string | Last modified timestamp |
+|     ↳ `resourceType` | string | Resource type \(User\) |
+|     ↳ `location` | string | Resource URL |
+|     ↳ `version` | number | Resource version number |
+|   ↳ `emergencyContacts` | array | Emergency contacts |
+|     ↳ `name` | string | Contact full name |
+|     ↳ `relationship` | string | Relationship to user |
+|     ↳ `emails` | array | Emails |
+|     ↳ `phones` | array | Phones |
+|     ↳ `streetAddress` | string | Street address |
+|     ↳ `locality` | string | City / locality |
+|     ↳ `region` | string | State / region |
+|     ↳ `postalCode` | string | Postal code |
+|     ↳ `country` | string | ISO 3166-1 country code |
+|   ↳ `localeOverrides` | json | Read-only locale and date/time/number preference overrides |
+|     ↳ `preference24Hour` | string | 24-hour clock preference |
+|     ↳ `preferenceCurrencySymbolLocation` | string | Position of the currency symbol |
+|     ↳ `preferenceDateFormat` | string | Date format |
+|     ↳ `preferenceDefaultCalView` | string | Default calendar view |
+|     ↳ `preferenceDistance` | string | Distance unit |
+|     ↳ `preferenceEndDayViewHour` | number | End hour of the day view \(0-23\) |
+|     ↳ `preferenceFirstDayOfWeek` | string | First day of the week |
+|     ↳ `preferenceHourMinuteSeparator` | string | Hour/minute separator character |
+|     ↳ `preferenceNegativeCurrencyFormat` | string | Negative currency format |
+|     ↳ `preferenceNegativeNumberFormat` | string | Negative number format |
+|     ↳ `preferenceNumberFormat` | string | Number format |
+|     ↳ `preferenceStartDayViewHour` | number | Start hour of the day view \(0-23\) |
+|   ↳ `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User` | json | SCIM Enterprise User extension |
+|     ↳ `employeeNumber` | string | Employee number |
+|     ↳ `companyId` | string | Concur company identifier |
+|     ↳ `startDate` | string | Employment start date |
+|     ↳ `terminationDate` | string | Employment termination date |
+|     ↳ `leavesOfAbsence` | array | Leaves of absence |
+|       ↳ `startDate` | string | Leave start date |
+|       ↳ `endDate` | string | Leave end date |
+|       ↳ `type` | string | Leave type |
+|     ↳ `costCenter` | string | Cost center |
+|     ↳ `organization` | string | Organization |
+|     ↳ `division` | string | Division |
+|     ↳ `department` | string | Department |
+|     ↳ `manager` | json | Manager reference |
+|       ↳ `value` | string | Manager UUID |
+|       ↳ `$ref` | string | Manager resource URL |
+|       ↳ `displayName` | string | Manager display name |
+|       ↳ `employeeNumber` | string | Manager employee number |
+|   ↳ `urn:ietf:params:scim:schemas:extension:sap:2.0:User` | json | SAP SCIM extension |
+|     ↳ `userUuid` | string | SAP global user UUID |
 
 </ReferenceDetails>
 
@@ -1528,6 +1618,96 @@ Get a single user by UUID (GET /profile/identity/v4.1/Users/\{id\}).
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status code returned by Concur |
 | `data` | json | SCIM User identity payload |
+|   ↳ `id` | string | User UUID |
+|   ↳ `externalId` | string | External identifier set by the provisioning client |
+|   ↳ `userName` | string | Unique username \(often email\) |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `nickName` | string | Casual or alternate name |
+|   ↳ `title` | string | Job title |
+|   ↳ `preferredLanguage` | string | Preferred language tag |
+|   ↳ `timezone` | string | Timezone \(e.g., America/Los_Angeles\) |
+|   ↳ `active` | boolean | Whether the user is active |
+|   ↳ `dateOfBirth` | string | Date of birth \(YYYY-MM-DD\) |
+|   ↳ `name` | json | Structured name |
+|     ↳ `formatted` | string | Formatted full name |
+|     ↳ `academicTitle` | string | Academic title |
+|     ↳ `familyName` | string | Family \(last\) name |
+|     ↳ `familyNamePrefix` | string | Family name prefix |
+|     ↳ `givenName` | string | Given \(first\) name |
+|     ↳ `legalName` | string | Legal name \(read-only\) |
+|     ↳ `middleName` | string | Middle name |
+|     ↳ `middleInitial` | string | Middle initial |
+|     ↳ `honorificPrefix` | string | Honorific prefix |
+|     ↳ `honorificSuffix` | string | Honorific suffix |
+|   ↳ `emails` | array | Email addresses |
+|     ↳ `value` | string | Email address |
+|     ↳ `type` | string | Type \(e.g., work, home\) |
+|     ↳ `notifications` | boolean | Whether email notifications are enabled |
+|     ↳ `verified` | boolean | Whether the email is verified |
+|   ↳ `phoneNumbers` | array | Phone numbers |
+|     ↳ `value` | string | Phone number |
+|     ↳ `type` | string | Type \(work, mobile, fax, etc.\) |
+|     ↳ `primary` | boolean | Primary phone flag |
+|     ↳ `display` | string | Display label |
+|     ↳ `notifications` | boolean | Whether SMS notifications are enabled |
+|   ↳ `addresses` | array | Addresses |
+|     ↳ `type` | string | Address type \(work, home, etc.\) |
+|     ↳ `streetAddress` | string | Street address |
+|     ↳ `locality` | string | City / locality |
+|     ↳ `region` | string | State / region |
+|     ↳ `postalCode` | string | Postal code |
+|     ↳ `country` | string | ISO 3166-1 country code |
+|   ↳ `entitlements` | array | Concur products the user is entitled to. Supported values: Expense, Invoice, Request, Travel |
+|   ↳ `schemas` | array | SCIM schemas the resource conforms to |
+|   ↳ `meta` | json | Resource metadata |
+|     ↳ `created` | string | Creation timestamp |
+|     ↳ `lastModified` | string | Last modified timestamp |
+|     ↳ `resourceType` | string | Resource type \(User\) |
+|     ↳ `location` | string | Resource URL |
+|     ↳ `version` | number | Resource version number |
+|   ↳ `emergencyContacts` | array | Emergency contacts |
+|     ↳ `name` | string | Contact full name |
+|     ↳ `relationship` | string | Relationship to user |
+|     ↳ `emails` | array | Emails |
+|     ↳ `phones` | array | Phones |
+|     ↳ `streetAddress` | string | Street address |
+|     ↳ `locality` | string | City / locality |
+|     ↳ `region` | string | State / region |
+|     ↳ `postalCode` | string | Postal code |
+|     ↳ `country` | string | ISO 3166-1 country code |
+|   ↳ `localeOverrides` | json | Read-only locale and date/time/number preference overrides |
+|     ↳ `preference24Hour` | string | 24-hour clock preference |
+|     ↳ `preferenceCurrencySymbolLocation` | string | Position of the currency symbol |
+|     ↳ `preferenceDateFormat` | string | Date format |
+|     ↳ `preferenceDefaultCalView` | string | Default calendar view |
+|     ↳ `preferenceDistance` | string | Distance unit |
+|     ↳ `preferenceEndDayViewHour` | number | End hour of the day view \(0-23\) |
+|     ↳ `preferenceFirstDayOfWeek` | string | First day of the week |
+|     ↳ `preferenceHourMinuteSeparator` | string | Hour/minute separator character |
+|     ↳ `preferenceNegativeCurrencyFormat` | string | Negative currency format |
+|     ↳ `preferenceNegativeNumberFormat` | string | Negative number format |
+|     ↳ `preferenceNumberFormat` | string | Number format |
+|     ↳ `preferenceStartDayViewHour` | number | Start hour of the day view \(0-23\) |
+|   ↳ `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User` | json | SCIM Enterprise User extension |
+|     ↳ `employeeNumber` | string | Employee number |
+|     ↳ `companyId` | string | Concur company identifier |
+|     ↳ `startDate` | string | Employment start date |
+|     ↳ `terminationDate` | string | Employment termination date |
+|     ↳ `leavesOfAbsence` | array | Leaves of absence |
+|       ↳ `startDate` | string | Leave start date |
+|       ↳ `endDate` | string | Leave end date |
+|       ↳ `type` | string | Leave type |
+|     ↳ `costCenter` | string | Cost center |
+|     ↳ `organization` | string | Organization |
+|     ↳ `division` | string | Division |
+|     ↳ `department` | string | Department |
+|     ↳ `manager` | json | Manager reference |
+|       ↳ `value` | string | Manager UUID |
+|       ↳ `$ref` | string | Manager resource URL |
+|       ↳ `displayName` | string | Manager display name |
+|       ↳ `employeeNumber` | string | Manager employee number |
+|   ↳ `urn:ietf:params:scim:schemas:extension:sap:2.0:User` | json | SAP SCIM extension |
+|     ↳ `userUuid` | string | SAP global user UUID |
 
 </ReferenceDetails>
 
@@ -2441,6 +2621,102 @@ List Concur user identities (GET /profile/identity/v4.1/Users).
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status code returned by Concur |
 | `data` | json | SCIM ListResponse with Resources array |
+|   ↳ `schemas` | array | SCIM schemas the response conforms to |
+|   ↳ `totalResults` | number | Total number of results matching the query |
+|   ↳ `itemsPerPage` | number | Number of results returned in this page |
+|   ↳ `startIndex` | number | 1-based index of the first result |
+|   ↳ `nextCursor` | string | SCIM v4.1 cursor to pass as the cursor query param to fetch the next page. Absent on the last page. |
+|   ↳ `Resources` | array | SCIM User resources |
+|     ↳ `id` | string | User UUID |
+|     ↳ `externalId` | string | External identifier set by the provisioning client |
+|     ↳ `userName` | string | Unique username \(often email\) |
+|     ↳ `displayName` | string | Display name |
+|     ↳ `nickName` | string | Casual or alternate name |
+|     ↳ `title` | string | Job title |
+|     ↳ `preferredLanguage` | string | Preferred language tag |
+|     ↳ `timezone` | string | Timezone \(e.g., America/Los_Angeles\) |
+|     ↳ `active` | boolean | Whether the user is active |
+|     ↳ `dateOfBirth` | string | Date of birth \(YYYY-MM-DD\) |
+|     ↳ `name` | json | Structured name |
+|       ↳ `formatted` | string | Formatted full name |
+|       ↳ `academicTitle` | string | Academic title |
+|       ↳ `familyName` | string | Family \(last\) name |
+|       ↳ `familyNamePrefix` | string | Family name prefix |
+|       ↳ `givenName` | string | Given \(first\) name |
+|       ↳ `legalName` | string | Legal name \(read-only\) |
+|       ↳ `middleName` | string | Middle name |
+|       ↳ `middleInitial` | string | Middle initial |
+|       ↳ `honorificPrefix` | string | Honorific prefix |
+|       ↳ `honorificSuffix` | string | Honorific suffix |
+|     ↳ `emails` | array | Email addresses |
+|       ↳ `value` | string | Email address |
+|       ↳ `type` | string | Type \(e.g., work, home\) |
+|       ↳ `notifications` | boolean | Whether email notifications are enabled |
+|       ↳ `verified` | boolean | Whether the email is verified |
+|     ↳ `phoneNumbers` | array | Phone numbers |
+|       ↳ `value` | string | Phone number |
+|       ↳ `type` | string | Type \(work, mobile, fax, etc.\) |
+|       ↳ `primary` | boolean | Primary phone flag |
+|       ↳ `display` | string | Display label |
+|       ↳ `notifications` | boolean | Whether SMS notifications are enabled |
+|     ↳ `addresses` | array | Addresses |
+|       ↳ `type` | string | Address type \(work, home, etc.\) |
+|       ↳ `streetAddress` | string | Street address |
+|       ↳ `locality` | string | City / locality |
+|       ↳ `region` | string | State / region |
+|       ↳ `postalCode` | string | Postal code |
+|       ↳ `country` | string | ISO 3166-1 country code |
+|     ↳ `entitlements` | array | Concur products the user is entitled to. Supported values: Expense, Invoice, Request, Travel |
+|     ↳ `schemas` | array | SCIM schemas the resource conforms to |
+|     ↳ `meta` | json | Resource metadata |
+|       ↳ `created` | string | Creation timestamp |
+|       ↳ `lastModified` | string | Last modified timestamp |
+|       ↳ `resourceType` | string | Resource type \(User\) |
+|       ↳ `location` | string | Resource URL |
+|       ↳ `version` | number | Resource version number |
+|     ↳ `emergencyContacts` | array | Emergency contacts |
+|       ↳ `name` | string | Contact full name |
+|       ↳ `relationship` | string | Relationship to user |
+|       ↳ `emails` | array | Emails |
+|       ↳ `phones` | array | Phones |
+|       ↳ `streetAddress` | string | Street address |
+|       ↳ `locality` | string | City / locality |
+|       ↳ `region` | string | State / region |
+|       ↳ `postalCode` | string | Postal code |
+|       ↳ `country` | string | ISO 3166-1 country code |
+|     ↳ `localeOverrides` | json | Read-only locale and date/time/number preference overrides |
+|       ↳ `preference24Hour` | string | 24-hour clock preference |
+|       ↳ `preferenceCurrencySymbolLocation` | string | Position of the currency symbol |
+|       ↳ `preferenceDateFormat` | string | Date format |
+|       ↳ `preferenceDefaultCalView` | string | Default calendar view |
+|       ↳ `preferenceDistance` | string | Distance unit |
+|       ↳ `preferenceEndDayViewHour` | number | End hour of the day view \(0-23\) |
+|       ↳ `preferenceFirstDayOfWeek` | string | First day of the week |
+|       ↳ `preferenceHourMinuteSeparator` | string | Hour/minute separator character |
+|       ↳ `preferenceNegativeCurrencyFormat` | string | Negative currency format |
+|       ↳ `preferenceNegativeNumberFormat` | string | Negative number format |
+|       ↳ `preferenceNumberFormat` | string | Number format |
+|       ↳ `preferenceStartDayViewHour` | number | Start hour of the day view \(0-23\) |
+|     ↳ `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User` | json | SCIM Enterprise User extension |
+|       ↳ `employeeNumber` | string | Employee number |
+|       ↳ `companyId` | string | Concur company identifier |
+|       ↳ `startDate` | string | Employment start date |
+|       ↳ `terminationDate` | string | Employment termination date |
+|       ↳ `leavesOfAbsence` | array | Leaves of absence |
+|         ↳ `startDate` | string | Leave start date |
+|         ↳ `endDate` | string | Leave end date |
+|         ↳ `type` | string | Leave type |
+|       ↳ `costCenter` | string | Cost center |
+|       ↳ `organization` | string | Organization |
+|       ↳ `division` | string | Division |
+|       ↳ `department` | string | Department |
+|       ↳ `manager` | json | Manager reference |
+|         ↳ `value` | string | Manager UUID |
+|         ↳ `$ref` | string | Manager resource URL |
+|         ↳ `displayName` | string | Manager display name |
+|         ↳ `employeeNumber` | string | Manager employee number |
+|     ↳ `urn:ietf:params:scim:schemas:extension:sap:2.0:User` | json | SAP SCIM extension |
+|       ↳ `userUuid` | string | SAP global user UUID |
 
 </ReferenceDetails>
 
@@ -2703,6 +2979,102 @@ Search users via SCIM .search endpoint (POST /profile/identity/v4.1/Users/.searc
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status code returned by Concur |
 | `data` | json | SCIM search ListResponse |
+|   ↳ `schemas` | array | SCIM schemas the response conforms to |
+|   ↳ `totalResults` | number | Total number of results matching the query |
+|   ↳ `itemsPerPage` | number | Number of results returned in this page |
+|   ↳ `startIndex` | number | 1-based index of the first result |
+|   ↳ `nextCursor` | string | SCIM v4.1 cursor to pass as the cursor query param to fetch the next page. Absent on the last page. |
+|   ↳ `Resources` | array | SCIM User resources |
+|     ↳ `id` | string | User UUID |
+|     ↳ `externalId` | string | External identifier set by the provisioning client |
+|     ↳ `userName` | string | Unique username \(often email\) |
+|     ↳ `displayName` | string | Display name |
+|     ↳ `nickName` | string | Casual or alternate name |
+|     ↳ `title` | string | Job title |
+|     ↳ `preferredLanguage` | string | Preferred language tag |
+|     ↳ `timezone` | string | Timezone \(e.g., America/Los_Angeles\) |
+|     ↳ `active` | boolean | Whether the user is active |
+|     ↳ `dateOfBirth` | string | Date of birth \(YYYY-MM-DD\) |
+|     ↳ `name` | json | Structured name |
+|       ↳ `formatted` | string | Formatted full name |
+|       ↳ `academicTitle` | string | Academic title |
+|       ↳ `familyName` | string | Family \(last\) name |
+|       ↳ `familyNamePrefix` | string | Family name prefix |
+|       ↳ `givenName` | string | Given \(first\) name |
+|       ↳ `legalName` | string | Legal name \(read-only\) |
+|       ↳ `middleName` | string | Middle name |
+|       ↳ `middleInitial` | string | Middle initial |
+|       ↳ `honorificPrefix` | string | Honorific prefix |
+|       ↳ `honorificSuffix` | string | Honorific suffix |
+|     ↳ `emails` | array | Email addresses |
+|       ↳ `value` | string | Email address |
+|       ↳ `type` | string | Type \(e.g., work, home\) |
+|       ↳ `notifications` | boolean | Whether email notifications are enabled |
+|       ↳ `verified` | boolean | Whether the email is verified |
+|     ↳ `phoneNumbers` | array | Phone numbers |
+|       ↳ `value` | string | Phone number |
+|       ↳ `type` | string | Type \(work, mobile, fax, etc.\) |
+|       ↳ `primary` | boolean | Primary phone flag |
+|       ↳ `display` | string | Display label |
+|       ↳ `notifications` | boolean | Whether SMS notifications are enabled |
+|     ↳ `addresses` | array | Addresses |
+|       ↳ `type` | string | Address type \(work, home, etc.\) |
+|       ↳ `streetAddress` | string | Street address |
+|       ↳ `locality` | string | City / locality |
+|       ↳ `region` | string | State / region |
+|       ↳ `postalCode` | string | Postal code |
+|       ↳ `country` | string | ISO 3166-1 country code |
+|     ↳ `entitlements` | array | Concur products the user is entitled to. Supported values: Expense, Invoice, Request, Travel |
+|     ↳ `schemas` | array | SCIM schemas the resource conforms to |
+|     ↳ `meta` | json | Resource metadata |
+|       ↳ `created` | string | Creation timestamp |
+|       ↳ `lastModified` | string | Last modified timestamp |
+|       ↳ `resourceType` | string | Resource type \(User\) |
+|       ↳ `location` | string | Resource URL |
+|       ↳ `version` | number | Resource version number |
+|     ↳ `emergencyContacts` | array | Emergency contacts |
+|       ↳ `name` | string | Contact full name |
+|       ↳ `relationship` | string | Relationship to user |
+|       ↳ `emails` | array | Emails |
+|       ↳ `phones` | array | Phones |
+|       ↳ `streetAddress` | string | Street address |
+|       ↳ `locality` | string | City / locality |
+|       ↳ `region` | string | State / region |
+|       ↳ `postalCode` | string | Postal code |
+|       ↳ `country` | string | ISO 3166-1 country code |
+|     ↳ `localeOverrides` | json | Read-only locale and date/time/number preference overrides |
+|       ↳ `preference24Hour` | string | 24-hour clock preference |
+|       ↳ `preferenceCurrencySymbolLocation` | string | Position of the currency symbol |
+|       ↳ `preferenceDateFormat` | string | Date format |
+|       ↳ `preferenceDefaultCalView` | string | Default calendar view |
+|       ↳ `preferenceDistance` | string | Distance unit |
+|       ↳ `preferenceEndDayViewHour` | number | End hour of the day view \(0-23\) |
+|       ↳ `preferenceFirstDayOfWeek` | string | First day of the week |
+|       ↳ `preferenceHourMinuteSeparator` | string | Hour/minute separator character |
+|       ↳ `preferenceNegativeCurrencyFormat` | string | Negative currency format |
+|       ↳ `preferenceNegativeNumberFormat` | string | Negative number format |
+|       ↳ `preferenceNumberFormat` | string | Number format |
+|       ↳ `preferenceStartDayViewHour` | number | Start hour of the day view \(0-23\) |
+|     ↳ `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User` | json | SCIM Enterprise User extension |
+|       ↳ `employeeNumber` | string | Employee number |
+|       ↳ `companyId` | string | Concur company identifier |
+|       ↳ `startDate` | string | Employment start date |
+|       ↳ `terminationDate` | string | Employment termination date |
+|       ↳ `leavesOfAbsence` | array | Leaves of absence |
+|         ↳ `startDate` | string | Leave start date |
+|         ↳ `endDate` | string | Leave end date |
+|         ↳ `type` | string | Leave type |
+|       ↳ `costCenter` | string | Cost center |
+|       ↳ `organization` | string | Organization |
+|       ↳ `division` | string | Division |
+|       ↳ `department` | string | Department |
+|       ↳ `manager` | json | Manager reference |
+|         ↳ `value` | string | Manager UUID |
+|         ↳ `$ref` | string | Manager resource URL |
+|         ↳ `displayName` | string | Manager display name |
+|         ↳ `employeeNumber` | string | Manager employee number |
+|     ↳ `urn:ietf:params:scim:schemas:extension:sap:2.0:User` | json | SAP SCIM extension |
+|       ↳ `userUuid` | string | SAP global user UUID |
 
 </ReferenceDetails>
 
@@ -3048,6 +3420,96 @@ Patch a user identity (PATCH /profile/identity/v4.1/Users/\{id\}).
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status code returned by Concur |
 | `data` | json | Updated SCIM User payload |
+|   ↳ `id` | string | User UUID |
+|   ↳ `externalId` | string | External identifier set by the provisioning client |
+|   ↳ `userName` | string | Unique username \(often email\) |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `nickName` | string | Casual or alternate name |
+|   ↳ `title` | string | Job title |
+|   ↳ `preferredLanguage` | string | Preferred language tag |
+|   ↳ `timezone` | string | Timezone \(e.g., America/Los_Angeles\) |
+|   ↳ `active` | boolean | Whether the user is active |
+|   ↳ `dateOfBirth` | string | Date of birth \(YYYY-MM-DD\) |
+|   ↳ `name` | json | Structured name |
+|     ↳ `formatted` | string | Formatted full name |
+|     ↳ `academicTitle` | string | Academic title |
+|     ↳ `familyName` | string | Family \(last\) name |
+|     ↳ `familyNamePrefix` | string | Family name prefix |
+|     ↳ `givenName` | string | Given \(first\) name |
+|     ↳ `legalName` | string | Legal name \(read-only\) |
+|     ↳ `middleName` | string | Middle name |
+|     ↳ `middleInitial` | string | Middle initial |
+|     ↳ `honorificPrefix` | string | Honorific prefix |
+|     ↳ `honorificSuffix` | string | Honorific suffix |
+|   ↳ `emails` | array | Email addresses |
+|     ↳ `value` | string | Email address |
+|     ↳ `type` | string | Type \(e.g., work, home\) |
+|     ↳ `notifications` | boolean | Whether email notifications are enabled |
+|     ↳ `verified` | boolean | Whether the email is verified |
+|   ↳ `phoneNumbers` | array | Phone numbers |
+|     ↳ `value` | string | Phone number |
+|     ↳ `type` | string | Type \(work, mobile, fax, etc.\) |
+|     ↳ `primary` | boolean | Primary phone flag |
+|     ↳ `display` | string | Display label |
+|     ↳ `notifications` | boolean | Whether SMS notifications are enabled |
+|   ↳ `addresses` | array | Addresses |
+|     ↳ `type` | string | Address type \(work, home, etc.\) |
+|     ↳ `streetAddress` | string | Street address |
+|     ↳ `locality` | string | City / locality |
+|     ↳ `region` | string | State / region |
+|     ↳ `postalCode` | string | Postal code |
+|     ↳ `country` | string | ISO 3166-1 country code |
+|   ↳ `entitlements` | array | Concur products the user is entitled to. Supported values: Expense, Invoice, Request, Travel |
+|   ↳ `schemas` | array | SCIM schemas the resource conforms to |
+|   ↳ `meta` | json | Resource metadata |
+|     ↳ `created` | string | Creation timestamp |
+|     ↳ `lastModified` | string | Last modified timestamp |
+|     ↳ `resourceType` | string | Resource type \(User\) |
+|     ↳ `location` | string | Resource URL |
+|     ↳ `version` | number | Resource version number |
+|   ↳ `emergencyContacts` | array | Emergency contacts |
+|     ↳ `name` | string | Contact full name |
+|     ↳ `relationship` | string | Relationship to user |
+|     ↳ `emails` | array | Emails |
+|     ↳ `phones` | array | Phones |
+|     ↳ `streetAddress` | string | Street address |
+|     ↳ `locality` | string | City / locality |
+|     ↳ `region` | string | State / region |
+|     ↳ `postalCode` | string | Postal code |
+|     ↳ `country` | string | ISO 3166-1 country code |
+|   ↳ `localeOverrides` | json | Read-only locale and date/time/number preference overrides |
+|     ↳ `preference24Hour` | string | 24-hour clock preference |
+|     ↳ `preferenceCurrencySymbolLocation` | string | Position of the currency symbol |
+|     ↳ `preferenceDateFormat` | string | Date format |
+|     ↳ `preferenceDefaultCalView` | string | Default calendar view |
+|     ↳ `preferenceDistance` | string | Distance unit |
+|     ↳ `preferenceEndDayViewHour` | number | End hour of the day view \(0-23\) |
+|     ↳ `preferenceFirstDayOfWeek` | string | First day of the week |
+|     ↳ `preferenceHourMinuteSeparator` | string | Hour/minute separator character |
+|     ↳ `preferenceNegativeCurrencyFormat` | string | Negative currency format |
+|     ↳ `preferenceNegativeNumberFormat` | string | Negative number format |
+|     ↳ `preferenceNumberFormat` | string | Number format |
+|     ↳ `preferenceStartDayViewHour` | number | Start hour of the day view \(0-23\) |
+|   ↳ `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User` | json | SCIM Enterprise User extension |
+|     ↳ `employeeNumber` | string | Employee number |
+|     ↳ `companyId` | string | Concur company identifier |
+|     ↳ `startDate` | string | Employment start date |
+|     ↳ `terminationDate` | string | Employment termination date |
+|     ↳ `leavesOfAbsence` | array | Leaves of absence |
+|       ↳ `startDate` | string | Leave start date |
+|       ↳ `endDate` | string | Leave end date |
+|       ↳ `type` | string | Leave type |
+|     ↳ `costCenter` | string | Cost center |
+|     ↳ `organization` | string | Organization |
+|     ↳ `division` | string | Division |
+|     ↳ `department` | string | Department |
+|     ↳ `manager` | json | Manager reference |
+|       ↳ `value` | string | Manager UUID |
+|       ↳ `$ref` | string | Manager resource URL |
+|       ↳ `displayName` | string | Manager display name |
+|       ↳ `employeeNumber` | string | Manager employee number |
+|   ↳ `urn:ietf:params:scim:schemas:extension:sap:2.0:User` | json | SAP SCIM extension |
+|     ↳ `userUuid` | string | SAP global user UUID |
 
 </ReferenceDetails>
 

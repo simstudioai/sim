@@ -815,7 +815,7 @@ List the columns of a table in a Microsoft Excel workbook, with their values.
 |   ↳ `id` | string | Column identifier within the table. |
 |   ↳ `name` | string | Column name. |
 |   ↳ `index` | number | Zero-based column position. |
-|   ↳ `values` | array | Two-dimensional cell values; cells contain strings, numbers, booleans, or null. |
+|   ↳ `values` | array | Column cell values from the header row down, one single-cell row each. |
 | `nextLink` | string | Provider continuation link, when supplied. This tool pages with top and skip; it does not follow links automatically. |
 | `count` | number | Number of items returned in this page, not a total count. |
 
@@ -847,7 +847,7 @@ Add a column to a table in a Microsoft Excel workbook.
 |   ↳ `id` | string | Column identifier within the table. |
 |   ↳ `name` | string | Column name. |
 |   ↳ `index` | number | Zero-based column position. |
-|   ↳ `values` | array | Two-dimensional cell values; cells contain strings, numbers, booleans, or null. |
+|   ↳ `values` | array | Column cell values from the header row down, one single-cell row each. |
 
 </ReferenceDetails>
 
@@ -991,7 +991,7 @@ Read the cells a workbook name refers to in a Microsoft Excel workbook. Fails wh
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `values` | array | Two-dimensional cell values; cells contain strings, numbers, booleans, or null. |
+| `values` | array | Cell values, with trailing empty rows and columns removed. |
 | `addressLocal` | string | Localized range address. |
 | `cellCount` | number | Cell count in the returned range. |
 | `columnCount` | number | Column count in the returned range. |

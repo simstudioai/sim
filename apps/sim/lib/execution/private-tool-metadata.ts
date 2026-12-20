@@ -26,14 +26,10 @@ export type PrivateToolMetadataResponseCapability =
   | { status: 'mismatched'; receivedType: string }
 
 export type PrivateToolMetadataEnvelopeInspection =
-  | { status: 'verified'; value: unknown }
-  | { status: 'unsupported' }
-  | { status: 'invalid' }
+  { status: 'verified'; value: unknown } | { status: 'unsupported' } | { status: 'invalid' }
 
 type PrivateToolMetadataResponseNegotiation =
-  | { status: 'not-requested' }
-  | { status: 'accepted' }
-  | { status: 'rejected' }
+  { status: 'not-requested' } | { status: 'accepted' } | { status: 'rejected' }
 
 interface PrivateToolMetadataResponseEnvelope {
   body: Record<string, unknown>

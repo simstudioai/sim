@@ -3,8 +3,8 @@ import path from 'node:path'
 import { db } from '@sim/db'
 import {
   outboxEvent,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
   workspaceFileVersion,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'

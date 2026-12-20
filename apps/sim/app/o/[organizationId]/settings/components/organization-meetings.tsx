@@ -60,7 +60,9 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
       </SettingsSection>
       <SettingsSection label='Recording'>
         <div className='flex items-center justify-between gap-3'>
-          <Label htmlFor='meeting-consent-reminder'>Remind people to ask for consent</Label>
+          <Label htmlFor='meeting-consent-reminder'>
+            Remind people to let others know before recording
+          </Label>
           <Switch
             id='meeting-consent-reminder'
             checked={settings.consentReminder}

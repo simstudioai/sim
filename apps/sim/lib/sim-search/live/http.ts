@@ -7,6 +7,11 @@ import {
   type SearchFailureReason,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
+import {
+  atlassianErrorMessages,
+  atlassianRejectionHints,
+  atlassianRejectionKinds,
+} from '@/lib/sim-search/live/atlassian-errors'
 import type { NativeClient, NativeRequestOptions } from '@/lib/sim-search/live/types'
 import {
   isGoogleDownloadPolicyReason,
@@ -21,9 +26,41 @@ export class NativeSearchError extends Error {
     readonly retryAfterSeconds?: number,
     /** The provider's HTTP status, when the failure is a plain non-success response. */
     readonly httpStatus?: number,
-    readonly diagnosticCode: SearchFailureReason = 'provider_validation'
+    readonly diagnosticCode: SearchFailureReason = 'provider_validation',
+    /** The provider's own words for why it refused the request, never shown unfiltered. */
+    readonly providerMessages: readonly string[] = [],
+    /** The native query the provider refused, as sent, set only by the search that sent it. */
+    readonly refusedQuery?: string
   ) {
     super(message)
+  }
+
+  /** This refusal, recorded as one of `query`, the native query as the search sent it. */
+  refusing(query: string): NativeSearchError {
+    return new NativeSearchError(
+      this.status,
+      this.message,
+      this.retryAfterSeconds,
+      this.httpStatus,
+      this.diagnosticCode,
+      this.providerMessages,
+      query
+    )
+  }
+
+  /**
+   * The message for a caller whose own native query is `query`, with why the provider refused it,
+   * so the next query can correct it. The provider's words are given only when it refused exactly
+   * that query: Sim's scope added to it, such as a project the source settings select, may be
+   * quoted back, so a refusal of a scoped query is described in Sim's own words instead.
+   */
+  messageFor(query: string | undefined): string {
+    if (!query || this.refusedQuery === undefined) return this.message
+    const [lead, reasons] =
+      this.refusedQuery === query
+        ? ['The provider said:', this.providerMessages]
+        : ['Likely cause:', atlassianRejectionHints(this.providerMessages)]
+    return reasons.length ? `${this.message} ${lead} ${reasons.join(' ')}` : this.message
   }
 }
 
@@ -143,6 +180,7 @@ export function createNativeClient(input: {
           /** Reading the small error body also returns a pooled connection for reuse. */
           let quotaExceeded = false
           let downloadRestricted = false
+          let providerMessages: string[] = []
           if (response.status === 403 && url.hostname.endsWith('.googleapis.com')) {
             const body = await response.json().catch(() => null)
             const error = object(object(body).error)
@@ -154,6 +192,12 @@ export function createNativeClient(input: {
               error.status === 'RESOURCE_EXHAUSTED' || reasons.some(isGoogleQuotaReason)
             downloadRestricted = reasons.some(isGoogleDownloadPolicyReason)
             record({ providerReasons: safeGoogleErrorReasons(reasons) })
+          } else if (
+            (response.status === 400 || response.status === 422) &&
+            url.hostname === 'api.atlassian.com'
+          ) {
+            providerMessages = atlassianErrorMessages(await response.json().catch(() => null))
+            record({ providerReasons: atlassianRejectionKinds(providerMessages) })
           } else await response.text().catch(() => '')
           if (
             response.status === 429 ||
@@ -198,7 +242,8 @@ export function createNativeClient(input: {
               : `Provider request failed (${response.status}).`,
             undefined,
             response.status,
-            'provider_http_error'
+            'provider_http_error',
+            providerMessages
           )
         }
         return read(response)

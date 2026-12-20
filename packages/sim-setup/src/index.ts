@@ -10,10 +10,10 @@ const USAGE = `Usage:
   sim-setup [--quick] [--dir <path>] [--mode compose|dev|k8s] [--url <public url>]
   sim-setup config                         show configured capabilities and integrations
   sim-setup add <feature>                  configure ${SETUP_FEATURE_USAGE}
-  sim-setup desktop [--url <url>] [--no-open]  install the macOS desktop app against this deployment
+  sim-setup desktop [--url <url>] [--no-open]  find this deployment's desktop app installer
   sim-setup doctor [--fix] [--json]        check your setup
-  sim-setup start | stop | restart         bring your install up / down / cycle
-  sim-setup update [--yes]                 pull/rebuild and apply Compose images
+  sim-setup start | stop | restart [--yes] start, stop, or apply .env changes
+  sim-setup update [--yes]                 move to the newest release, or the pinned SIM_VERSION
   sim-setup status                         show what's installed and healthy
   sim-setup logs                           follow logs
   sim-setup down [--yes]                   remove containers (data kept)
@@ -21,7 +21,8 @@ const USAGE = `Usage:
 
 --dir <path> works with every command and names the installation directory.
 --url sets the public origin a Compose install is served at (default http://localhost:3000).
---yes confirms up front; without a terminal, update, down and reset need it.
+--yes confirms up front; without a terminal, update, down and reset need it, and start
+and restart need it only when the app container still holds uploads.
 Note: dev and k8s modes require a Sim source checkout.`
 
 /** Only the wizard resumes from where it failed; other commands just run again. */

@@ -1,4 +1,5 @@
 import { normalizeEmail } from '@sim/utils/string'
+import { LRUCache } from 'lru-cache'
 import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
 import {
   dateSortDirection,
@@ -82,9 +83,17 @@ export interface GitLabCodeScope {
   ref?: string
 }
 
-/** Where a search runs: a group, and the one branch a source is limited to. */
+/** Where a search runs: a group or the whole instance, and the one branch a source is limited to. */
 export interface GitLabSearchScope {
   groupId?: number
+  /** Searches every project the token can read, as a group search does its group's. */
+  instance?: true
+  /**
+   * Names the group (or instance) and the token searching it, under which what its search backend
+   * refuses is remembered: whether it takes `exclude_forks` depends on the host, the group, and the
+   * account's own exact code search preference.
+   */
+  backend?: string
   ref?: string
   /** Limits results to the work of this GitLab user. */
   person?: GitLabPerson
@@ -245,7 +254,7 @@ async function listGitLabPersonItems(
   kind: 'issues' | 'merge_requests',
   person: GitLabPerson,
   cursor: string | undefined,
-  group: boolean
+  wide: 'group' | 'instance' | undefined
 ): Promise<NativePage> {
   const roles =
     kind === 'merge_requests'
@@ -265,7 +274,9 @@ async function listGitLabPersonItems(
       order_by: 'updated_at',
       sort: direction,
       /** Group listings leave out archived projects by default; group search includes them. */
-      ...(group ? { non_archived: 'false' } : {}),
+      ...(wide ? { non_archived: 'false' } : {}),
+      /** Instance listings default to the token's own items. */
+      ...(wide === 'instance' ? { scope: 'all' } : {}),
     },
     input.limit,
     cursor,
@@ -541,27 +552,46 @@ async function commitListingProject(
   )
 }
 
+/** Backends that last refused `exclude_forks`, a hint that lets their next code search send both at once. */
+const REFUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 60 * 60 * 1000 })
+
 /**
  * Exact code search leaves forks out of a group unless `exclude_forks` is false, and every other
- * search backend refuses the parameter with a 400, whatever its value.
+ * search backend refuses the parameter with a 400, whatever its value, so the search retries
+ * without it. For a backend that last refused it, the search without it starts at the same time
+ * instead of after the refusal. Which answer is used never changes: the one with the parameter
+ * unless it was refused. A backend is remembered as refusing only once the search without the
+ * parameter succeeds, so a 400 for the query itself is never mistaken for one, and forgotten as
+ * soon as it accepts the parameter.
  */
 async function searchGroupCode(
-  request: (options?: Record<string, string>) => Promise<unknown>
+  request: (options?: Record<string, string>) => Promise<unknown>,
+  backend: string | undefined
 ): Promise<unknown> {
+  // The request whose answer is used starts first, so it takes the search's request budget first.
+  const withForkOption = request({ exclude_forks: 'false' })
+  const withoutForkOption = backend && REFUSED_FORK_OPTION.has(backend) ? request() : undefined
+  withoutForkOption?.catch(() => {})
   try {
-    return await request({ exclude_forks: 'false' })
+    const response = await withForkOption
+    if (backend) REFUSED_FORK_OPTION.delete(backend)
+    return response
   } catch (error) {
-    if (error instanceof NativeSearchError && error.httpStatus === 400) return request()
-    throw error
+    if (!(error instanceof NativeSearchError && error.httpStatus === 400)) throw error
+    const response = await (withoutForkOption ?? request())
+    if (backend) REFUSED_FORK_OPTION.set(backend, true)
+    return response
   }
 }
 
 export async function searchGitLab(
   client: NativeClient,
   input: NativeSearchInput,
-  { groupId, ref, person }: GitLabSearchScope = {}
+  searchScope: GitLabSearchScope = {}
 ): Promise<NativePage> {
-  if (!input.native?.project && groupId === undefined) {
+  const { groupId, instance, backend, ref, person } = searchScope
+  const wide = groupId !== undefined ? 'group' : instance ? 'instance' : undefined
+  if (!input.native?.project && !wide) {
     const projects = array(
       await client.json('/api/v4/projects', {
         query: {
@@ -616,7 +646,7 @@ export async function searchGitLab(
               ...input,
               native: { provider: 'gitlab', query: input.query, ...input.native, kind },
             },
-            { groupId, ref, person }
+            searchScope
           )
       ),
       person
@@ -650,7 +680,7 @@ export async function searchGitLab(
     )
   if (person && !GITLAB_AUTHORED_KINDS.has(kind))
     throw new NativeSearchError('unavailable', GITLAB_NO_AUTHOR)
-  const project = groupId === undefined ? input.native?.project : undefined
+  const project = wide ? undefined : input.native?.project
   const listed =
     kind === 'commits' ? await commitListingProject(client, input, project, person) : undefined
   if (listed)
@@ -661,33 +691,36 @@ export async function searchGitLab(
     return listGitLabPersonItems(
       client,
       input,
-      groupId !== undefined
+      wide === 'group'
         ? `/api/v4/groups/${groupId}/${kind}`
-        : `${gitLabProjectPath(project ?? '')}/${kind}`,
+        : wide === 'instance'
+          ? `/api/v4/${kind}`
+          : `${gitLabProjectPath(project ?? '')}/${kind}`,
       kind,
       person,
       merged,
-      groupId !== undefined
+      wide
     )
   const groupPageLimit = Math.floor(10_000 / input.limit)
-  if (groupId !== undefined && Number(page) > groupPageLimit)
+  if (wide && Number(page) > groupPageLimit)
     throw new NativeSearchError(
       'unavailable',
-      'GitLab group search reached its result window. Narrow the query or target a project.'
+      `GitLab ${wide === 'instance' ? 'instance-wide' : 'group'} search reached its result window. Narrow the query or target a project.`
     )
   const dates = nativeDateBounds(input)
   const text = gitLabSearchText(input, kind)
+  /** Only listings filter and sort by date: a project's, or across the instance. */
   const listing = Boolean(
-    project &&
-      ['issues', 'merge_requests'].includes(kind) &&
-      (hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)))
+    (project || wide === 'instance') &&
+    ['issues', 'merge_requests'].includes(kind) &&
+    (hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)))
   )
   const request = (options: Record<string, string> = {}) =>
     client.json(
       groupId !== undefined
         ? `/api/v4/groups/${groupId}/search`
         : listing
-          ? `${gitLabProjectPath(project ?? '')}/${kind}`
+          ? `${project ? gitLabProjectPath(project) : '/api/v4'}/${kind}`
           : project
             ? `${gitLabProjectPath(project)}/search`
             : '/api/v4/search',
@@ -695,7 +728,7 @@ export async function searchGitLab(
         query: {
           scope: listing ? 'all' : scope,
           ...(ref && !listing && GITLAB_REF_SCOPES.has(scope) ? { ref } : {}),
-          ...(groupId !== undefined ? { include_archived: 'true' } : {}),
+          ...(wide ? (listing ? { non_archived: 'false' } : { include_archived: 'true' }) : {}),
           ...(text ? { search: text } : {}),
           ...(listing && dates.start ? { updated_after: dates.start } : {}),
           ...(listing && dates.end ? { updated_before: dates.end } : {}),
@@ -710,8 +743,7 @@ export async function searchGitLab(
     )
   let response: unknown
   try {
-    response =
-      groupId !== undefined && kind === 'code' ? await searchGroupCode(request) : await request()
+    response = wide && kind === 'code' ? await searchGroupCode(request, backend) : await request()
   } catch (error) {
     if (
       kind === 'commits' &&
@@ -750,7 +782,7 @@ export async function searchGitLab(
   )
   const projects = new Map<string, string>()
   for (const item of documents) {
-    if (groupId === undefined && !item.url && item.container) {
+    if (!wide && !item.url && item.container) {
       let url = projects.get(item.container)
       if (!url) {
         url = string(object(await client.json(gitLabProjectPath(item.container))).web_url)
@@ -759,8 +791,7 @@ export async function searchGitLab(
       item.url = gitLabDocumentUrl(url, kind, item.id, item.revision)
     }
   }
-  const capped =
-    groupId !== undefined && Number(page) === groupPageLimit && data.length === input.limit
+  const capped = wide && Number(page) === groupPageLimit && data.length === input.limit
   return {
     documents,
     ...(capped

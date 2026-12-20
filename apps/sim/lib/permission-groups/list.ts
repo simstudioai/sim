@@ -3,16 +3,18 @@ import { permissionGroup, permissionGroupMember, user, workspace } from '@sim/db
 import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
+  type KeysetPage,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   searchFilter,
   textKey,
   timestampKey,
 } from '@/lib/api/list-query'
+import { memberSearch } from '@/lib/organizations/queries'
 import { parsePermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { getWorkspacesForGroups } from '@/lib/permission-groups/repository'
 
@@ -102,7 +104,7 @@ const memberSortKeys = {
 
 export async function listPermissionGroupMemberRecords(
   groupId: string,
-  options: PermissionGroupListOptions<PermissionGroupMemberSortBy> = {}
+  options: PermissionGroupListOptions<PermissionGroupMemberSortBy> & { search?: string } = {}
 ) {
   const keys = [
     memberSortKeys[options.sortBy ?? 'assignedAt'],
@@ -123,6 +125,7 @@ export async function listPermissionGroupMemberRecords(
     .where(
       and(
         eq(permissionGroupMember.permissionGroupId, groupId),
+        memberSearch(options.search),
         resumeKeyset(keys, options.cursorKeys, order)
       )
     )
@@ -146,24 +149,40 @@ export async function listPermissionGroupWorkspaceRecords(
     search?: string
     /** Leave out archived workspaces, as the workspace picker does. */
     liveOnly?: boolean
+    /** Only these workspaces, to label ids a caller already holds without listing the rest. */
+    ids?: string[]
+    /** Pages by position instead of by cursor, and counts every match as `total`. */
+    offset?: number
   } = {}
-) {
+): Promise<KeysetPage<WorkspaceRow> & { total?: number }> {
   const sortBy = options.sortBy ?? 'name'
   const keys =
     sortBy === 'id' ? [workspaceSortKeys.id] : [workspaceSortKeys.name, workspaceSortKeys.id]
   const order = options.sortOrder ?? 'asc'
+  const matching = and(
+    eq(workspace.organizationId, organizationId),
+    options.liveOnly ? isNull(workspace.archivedAt) : undefined,
+    options.ids ? inArray(workspace.id, options.ids) : undefined,
+    searchFilter(workspace.name, options.search)
+  )
   const query = db
     .select({ id: workspace.id, name: workspace.name })
     .from(workspace)
     .where(
       and(
-        eq(workspace.organizationId, organizationId),
-        options.liveOnly ? isNull(workspace.archivedAt) : undefined,
-        searchFilter(workspace.name, options.search),
-        resumeKeyset(keys, options.cursorKeys, order)
+        matching,
+        options.offset === undefined ? resumeKeyset(keys, options.cursorKeys, order) : undefined
       )
     )
     .orderBy(...listOrderBy(keysetColumns(keys), order))
+  if (options.offset !== undefined) {
+    const page = options.limit === undefined ? query : query.limit(options.limit)
+    const [data, [{ total }]] = await Promise.all([
+      page.offset(options.offset),
+      db.select({ total: count() }).from(workspace).where(matching),
+    ])
+    return { data, nextCursorKeys: null, total }
+  }
   return keysetPage(
     keys,
     await (options.limit === undefined ? query : query.limit(options.limit + 1)),

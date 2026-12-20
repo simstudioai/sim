@@ -40,12 +40,6 @@ List databases
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | json | Pagination metadata |
-|   ↳ `currentPage` | number | current page |
-|   ↳ `perPage` | number | per page |
-|   ↳ `nextPage` | number | next page |
-|   ↳ `totalCount` | number | total count |
-|   ↳ `totalPages` | number | total pages |
 | `databases` | array | databases |
 |   ↳ `id` | string | The ID of the database |
 |   ↳ `name` | string | Name of the database |
@@ -59,6 +53,12 @@ List databases
 |   ↳ `createdAt` | string | When the database was created |
 |   ↳ `updatedAt` | string | When the database was last updated |
 |   ↳ `htmlUrl` | string | The URL to see this database's branches in the web UI |
+| `pagination` | json | Pagination metadata |
+|   ↳ `currentPage` | number | current page |
+|   ↳ `perPage` | number | per page |
+|   ↳ `nextPage` | number | next page |
+|   ↳ `totalCount` | number | total count |
+|   ↳ `totalPages` | number | total pages |
 
 </ReferenceDetails>
 
@@ -118,12 +118,6 @@ List branches
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | json | Pagination metadata |
-|   ↳ `currentPage` | number | current page |
-|   ↳ `perPage` | number | per page |
-|   ↳ `nextPage` | number | next page |
-|   ↳ `totalCount` | number | total count |
-|   ↳ `totalPages` | number | total pages |
 | `branches` | array | branches |
 |   ↳ `id` | string | The ID of the branch |
 |   ↳ `name` | string | The name of the branch |
@@ -137,6 +131,12 @@ List branches
 |   ↳ `createdAt` | string | When the branch was created |
 |   ↳ `updatedAt` | string | When the branch was last updated |
 |   ↳ `htmlUrl` | string | Planetscale app URL for the branch |
+| `pagination` | json | Pagination metadata |
+|   ↳ `currentPage` | number | current page |
+|   ↳ `perPage` | number | per page |
+|   ↳ `nextPage` | number | next page |
+|   ↳ `totalCount` | number | total count |
+|   ↳ `totalPages` | number | total pages |
 
 </ReferenceDetails>
 
@@ -267,12 +267,6 @@ List backups
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | json | Pagination metadata |
-|   ↳ `currentPage` | number | current page |
-|   ↳ `perPage` | number | per page |
-|   ↳ `nextPage` | number | next page |
-|   ↳ `totalCount` | number | total count |
-|   ↳ `totalPages` | number | total pages |
 | `backups` | array | backups |
 |   ↳ `id` | string | The ID of the backup |
 |   ↳ `name` | string | The name of the backup |
@@ -285,6 +279,12 @@ List backups
 |   ↳ `startedAt` | string | When the backup started |
 |   ↳ `completedAt` | string | When the backup completed |
 |   ↳ `expiresAt` | string | When the backup expires |
+| `pagination` | json | Pagination metadata |
+|   ↳ `currentPage` | number | current page |
+|   ↳ `perPage` | number | per page |
+|   ↳ `nextPage` | number | next page |
+|   ↳ `totalCount` | number | total count |
+|   ↳ `totalPages` | number | total pages |
 
 </ReferenceDetails>
 
@@ -383,12 +383,6 @@ List deploy requests (Vitess only)
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | json | Pagination metadata |
-|   ↳ `currentPage` | number | current page |
-|   ↳ `perPage` | number | per page |
-|   ↳ `nextPage` | number | next page |
-|   ↳ `totalCount` | number | total count |
-|   ↳ `totalPages` | number | total pages |
 | `deployRequests` | array | deploy requests |
 |   ↳ `id` | string | The ID of the deploy request |
 |   ↳ `number` | number | The number of the deploy request |
@@ -404,6 +398,12 @@ List deploy requests (Vitess only)
 |   ↳ `closedAt` | string | When the deploy request was closed |
 |   ↳ `deployedAt` | string | When the deploy request was deployed |
 |   ↳ `htmlUrl` | string | The PlanetScale app address for the deploy request |
+| `pagination` | json | Pagination metadata |
+|   ↳ `currentPage` | number | current page |
+|   ↳ `perPage` | number | per page |
+|   ↳ `nextPage` | number | next page |
+|   ↳ `totalCount` | number | total count |
+|   ↳ `totalPages` | number | total pages |
 
 </ReferenceDetails>
 

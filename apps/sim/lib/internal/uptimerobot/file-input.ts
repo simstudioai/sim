@@ -11,11 +11,12 @@ export async function appendUptimeRobotPspImage(args: {
   field: 'logo' | 'icon'
   file: unknown
   userId: string
+  workspaceId: string | undefined
   requestId: string
   logger: Logger
   signal?: AbortSignal
 }): Promise<void> {
-  const { form, field, file, userId, requestId, logger, signal } = args
+  const { form, field, file, userId, workspaceId, requestId, logger, signal } = args
   signal?.throwIfAborted()
   const userFiles = processFilesToUserFiles([file as RawFileInput], requestId, logger)
   if (userFiles.length === 0) {
@@ -26,7 +27,12 @@ export async function appendUptimeRobotPspImage(args: {
   }
 
   const userFile = userFiles[0]
-  const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId, workspaceId },
+    requestId,
+    logger
+  )
   signal?.throwIfAborted()
   if (denied) {
     let message = 'File not found'

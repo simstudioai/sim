@@ -145,7 +145,8 @@ import Carbon
         expectError("invalid_arguments") { try validateInputSteps([Parameters(action: "click")]) }
         expectError("unsupported_key") { try validateInputSteps([Parameters(action: "press_key", key: "F99")]) }
         try validateBatchSteps([Parameters(action: "set_value", elementId: "e1", value: "Name"), Parameters(action: "click", elementId: "e2")])
-        expectError("invalid_arguments") { try validateBatchSteps([Parameters(action: "click", elementId: "e1")]) }
+        try validateBatchSteps([Parameters(action: "click", elementId: "e1")])
+        expectError("invalid_arguments") { try validateBatchSteps([]) }
         expectError("invalid_arguments") { try validateBatchSteps(Array(repeating: Parameters(action: "press_key", key: "Tab"), count: 9)) }
         expectError("invalid_arguments") { try validateBatchSteps([Parameters(action: "drag"), Parameters(action: "press_key", key: "Enter")]) }
         expectError("unsupported_key") { try validateBatchSteps([Parameters(action: "click", elementId: "e1"), Parameters(action: "press_key", key: "F99")]) }

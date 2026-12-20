@@ -220,8 +220,7 @@ export function isPlainRecord(value: Value): value is { [key: string]: Value } {
  * `''` is kept and never coerced to `null` (`extractBlockParams`).
  */
 export type CanonicalParam =
-  | { kind: 'value'; value: Value }
-  | { kind: 'tools'; tools: CanonicalTool[] }
+  { kind: 'value'; value: Value } | { kind: 'tools'; tools: CanonicalTool[] }
 
 /**
  * How an agent may call a tool (`usageControl`): the one list canonicalize, compile and the
@@ -423,12 +422,7 @@ export type Port =
  * `out`, `error`, `branch:<key>`, `subflowStart`, `subflowEnd`, `raw:<handle>`.
  */
 export type PortKey =
-  | 'out'
-  | 'error'
-  | `branch:${BranchKey}`
-  | 'subflowStart'
-  | 'subflowEnd'
-  | `raw:${string}`
+  'out' | 'error' | `branch:${BranchKey}` | 'subflowStart' | 'subflowEnd' | `raw:${string}`
 
 /**
  * An edge, identified by its `(from, port, to)` tuple. Edge ids are not in the CWM or the lock;

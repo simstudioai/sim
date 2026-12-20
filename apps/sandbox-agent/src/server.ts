@@ -1,5 +1,4 @@
 import { createLogger } from '@sim/logger'
-import packageJson from '@sim/sandbox-agent/package.json'
 import {
   fileStatResponseSchema,
   type HealthzResponse,
@@ -18,6 +17,7 @@ import {
   signalProcessRequestSchema,
   startProcessRequestSchema,
 } from '@sim/sandbox-agent-protocol'
+import packageJson from '@sim/sandbox-agent/package.json'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { z } from 'zod'
 import { isAuthorized } from '@/auth'

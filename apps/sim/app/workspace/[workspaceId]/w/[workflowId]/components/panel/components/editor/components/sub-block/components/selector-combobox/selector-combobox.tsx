@@ -257,7 +257,7 @@ export function SelectorCombobox({
                 key={id}
                 className='flex items-center justify-between gap-2 rounded-sm border border-[var(--border-1)] bg-[var(--surface-4)] px-2.5 py-[5px]'
               >
-                <span className='block min-w-0 flex-1 truncate text-[var(--text-tertiary)] text-sm'>
+                <span className='block min-w-0 flex-1 truncate text-sm text-[var(--text-tertiary)]'>
                   {optionMap.get(id)?.label ?? id}
                 </span>
                 <Button
@@ -340,7 +340,7 @@ export function SelectorCombobox({
                 aria-label='Clear selection'
                 type='button'
                 variant='ghost'
-                className='-translate-y-1/2 absolute top-1/2 right-[28px] z-10 size-6 p-0'
+                className='absolute top-1/2 right-[28px] z-10 size-6 -translate-y-1/2 p-0'
                 onClick={handleClear}
               >
                 <X className='size-4 opacity-50 hover-hover:opacity-100' />

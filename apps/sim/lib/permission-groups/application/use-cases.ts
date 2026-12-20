@@ -25,8 +25,8 @@ import {
 } from '@/lib/permission-groups/list'
 import {
   addPermissionGroupMemberRecord,
-  type BulkAddPermissionGroupMembersInput,
   bulkAddPermissionGroupMemberRecords,
+  type BulkAddPermissionGroupMembersInput,
   type PermissionGroupMemberTarget,
   removePermissionGroupMemberRecord,
 } from '@/lib/permission-groups/member-manager'
@@ -117,7 +117,8 @@ export const listPermissionGroupMembers = defineAuthorizedPermissionGroupUseCase
   async execute({
     input,
   }: {
-    input: PermissionGroupInput & PermissionGroupListOptions<PermissionGroupMemberSortBy>
+    input: PermissionGroupInput &
+      PermissionGroupListOptions<PermissionGroupMemberSortBy> & { search?: string }
   }) {
     const group = await requirePermissionGroup(input.organizationId, input.groupId)
     return listPermissionGroupMemberRecords(group.id, input)
@@ -208,6 +209,8 @@ export const listPermissionGroupWorkspaces = defineAuthorizedPermissionGroupUseC
       PermissionGroupListOptions<PermissionGroupWorkspaceSortBy> & {
         search?: string
         liveOnly?: boolean
+        ids?: string[]
+        offset?: number
       }
   }) => listPermissionGroupWorkspaceRecords(input.organizationId, input),
 })

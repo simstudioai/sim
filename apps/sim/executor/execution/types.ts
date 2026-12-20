@@ -37,6 +37,8 @@ export interface ExecutionMetadata {
    * context's `ExecutionMetadata` in `@/executor/types`.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
   /** Original authenticated caller. Billing and executor user IDs never replace it. */
   principal: WorkflowExecutionPrincipal
   /** Immutable actor/payer decision captured before execution. */
@@ -189,11 +191,10 @@ export interface IterationContext {
  * (loops, parallels, child workflows). Extends the DAG node metadata with
  * runtime identifiers needed for execution tracking.
  */
-export interface WorkflowNodeMetadata
-  extends Pick<
-    NodeMetadata,
-    'subflowType' | 'subflowId' | 'branchIndex' | 'branchTotal' | 'originalBlockId' | 'isLoopNode'
-  > {
+export interface WorkflowNodeMetadata extends Pick<
+  NodeMetadata,
+  'subflowType' | 'subflowId' | 'branchIndex' | 'branchTotal' | 'originalBlockId' | 'isLoopNode'
+> {
   nodeId: string
   loopId?: string
   parallelId?: string

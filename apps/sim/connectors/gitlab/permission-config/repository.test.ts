@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { prepareGitLabPermissions } from '@/connectors/gitlab/permission-config/repository'
+import {
+  gitLabPermissionData,
+  prepareGitLabPermissions,
+  readGitLabPermissionMetadata,
+} from '@/connectors/gitlab/permission-config/repository'
 
 const files = {
   mode: 'csv' as const,
@@ -54,5 +58,44 @@ describe('GitLab permission snapshot boundaries', () => {
         true
       )
     ).toThrow('identity')
+  })
+
+  it('creates a CSV source without files that grants nobody until its first import', () => {
+    const prepared = prepareGitLabPermissions({ mode: 'csv' }, group, null, false)
+    expect(prepared.groups).toEqual([
+      { groupKey: 'project:11', subjects: [] },
+      { groupKey: 'project:12', subjects: [] },
+    ])
+    const { metadata } = gitLabPermissionData(prepared)
+    expect(readGitLabPermissionMetadata(metadata)).toMatchObject({
+      mode: 'csv',
+      userMapping: null,
+      projectPermissions: null,
+    })
+    const update = prepareGitLabPermissions(
+      { mode: 'csv', expectedRevision: 1 },
+      group,
+      prepared.snapshot,
+      true
+    )
+    expect(update.groups.flatMap((entry) => entry.subjects)).toEqual([])
+  })
+  it('refuses a new CSV source with only one of the two files', () => {
+    for (const file of [
+      { userMapping: files.userMapping },
+      { projectPermissions: files.projectPermissions },
+    ])
+      expect(() => prepareGitLabPermissions({ mode: 'csv', ...file }, group, null, false)).toThrow(
+        'Attach both CSV files, or neither'
+      )
+  })
+  it('still requires both files when an existing or legacy administrator source switches to CSV', () => {
+    const existing = prepareGitLabPermissions({ mode: 'administrator' }, group, null, false)
+    expect(() =>
+      prepareGitLabPermissions({ mode: 'csv', expectedRevision: 1 }, group, existing.snapshot, true)
+    ).toThrow('requires both CSV files')
+    expect(() =>
+      prepareGitLabPermissions({ mode: 'csv', expectedRevision: 0 }, group, null, true)
+    ).toThrow('requires both CSV files')
   })
 })

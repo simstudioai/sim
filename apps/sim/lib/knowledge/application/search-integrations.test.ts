@@ -194,6 +194,7 @@ describe('organization Search approval', () => {
 const delegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'organization',
   delegationId: 'source-tool',

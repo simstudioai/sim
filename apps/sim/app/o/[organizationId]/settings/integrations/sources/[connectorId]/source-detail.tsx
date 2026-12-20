@@ -63,9 +63,9 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
   const failedQuery = accessFailure ?? (index.isError ? index : detail.isError ? detail : null)
   const hasCanonicalDetail = Boolean(
     detail.data &&
-      !detail.isPlaceholderData &&
-      detail.data.id === connectorId &&
-      detail.data.knowledgeBaseId === knowledgeBaseId
+    !detail.isPlaceholderData &&
+    detail.data.id === connectorId &&
+    detail.data.knowledgeBaseId === knowledgeBaseId
   )
   if (failedQuery && (!hasCanonicalDetail || accessFailure))
     return (

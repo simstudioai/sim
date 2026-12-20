@@ -55,8 +55,7 @@ export interface EnrichmentProviderFailure {
 
 /** Normalized result of projecting a failed provider tool call. */
 export type EnrichmentProviderFailureProjection =
-  | { status: 'no_match' }
-  | { status: 'error'; error: string }
+  { status: 'no_match' } | { status: 'error'; error: string }
 
 /**
  * One data source an enrichment can try, described as plain data so the catalog

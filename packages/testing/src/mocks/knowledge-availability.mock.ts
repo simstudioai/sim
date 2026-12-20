@@ -37,7 +37,8 @@ function ownerNoun(context: KnowledgeMemberAccessContextLike): string {
  *
  * `mockResolveKnowledgeAccessAvailability` is the single knob: it defaults to fully available
  * (`{ sourceMirrored: true, memberScoped: true }`) and the other gates derive from it with the real
- * semantics — `isKnowledgeMemberAccessAvailable` returns `memberScoped`, and the `require*` gates
+ * semantics — `isKnowledgeMemberAccessAvailable` returns `memberScoped`,
+ * `isOrganizationSearchAvailable` asks it for the organization, and the `require*` gates
  * throw the real messages when their half is off. Override any gate directly when a test needs it
  * to disagree.
  *
@@ -66,9 +67,11 @@ export const knowledgeAvailabilityMockFns = {
       (await knowledgeAvailabilityMockFns.mockResolveKnowledgeAccessAvailability(context))
         .memberScoped
   ),
+  mockIsOrganizationSearchAvailable: vi.fn(async (organizationId: string): Promise<boolean> =>
+    knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable({ organizationId })
+  ),
   mockRequireOrganizationSearchAvailable: vi.fn(async (organizationId: string): Promise<void> => {
-    if (await knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable({ organizationId }))
-      return
+    if (await knowledgeAvailabilityMockFns.mockIsOrganizationSearchAvailable(organizationId)) return
     throw new MockKnowledgeAvailabilityError(
       'forbidden',
       'Search is not enabled for this organization'
@@ -111,6 +114,7 @@ export const knowledgeAvailabilityMock = {
     knowledgeAvailabilityMockFns.mockForgetKnowledgeAccessAvailability,
   isKnowledgeMemberAccessAvailable:
     knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable,
+  isOrganizationSearchAvailable: knowledgeAvailabilityMockFns.mockIsOrganizationSearchAvailable,
   requireOrganizationSearchAvailable:
     knowledgeAvailabilityMockFns.mockRequireOrganizationSearchAvailable,
   requireSourceMirroredAccessAvailable:

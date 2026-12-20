@@ -79,6 +79,7 @@ describe('Mistral ingestion authorization', () => {
       requestId: 'fixture-request',
       trustedCaller: 'knowledge-ingestion',
       deadlineAt: Date.now() + 120_000,
+      workspaceId: 'workspace-1',
     }
   })
   afterEach(() => vi.useRealTimers())
@@ -110,7 +111,12 @@ describe('Mistral ingestion authorization', () => {
   it('does not let trusted ingestion bypass storage authorization for an unmaterialized file', async () => {
     input.file = { key: file.key, name: file.name, type: file.type, size: file.size }
     await expect(executeMistralParse(input, context)).rejects.toMatchObject({ status: 404 })
-    expect(authorizeFile).toHaveBeenCalledWith(file.key, '', 'fixture-request', expect.any(Object))
+    expect(authorizeFile).toHaveBeenCalledWith(
+      file.key,
+      { userId: '', workspaceId: 'workspace-1' },
+      'fixture-request',
+      expect.any(Object)
+    )
     expect(downloadFile).not.toHaveBeenCalled()
     expect(submit).not.toHaveBeenCalled()
   })

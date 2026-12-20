@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   type Baseline,
-  type CurrentCounts,
   compareToBaseline,
+  type CurrentCounts,
   findViolations,
   nextBaseline,
   type Rule,
@@ -564,6 +564,46 @@ describe('route-audit', () => {
   })
 })
 
+describe('workspace-query-fanout', () => {
+  const COMPONENT = 'apps/sim/app/o/[organizationId]/home/composer.tsx'
+
+  it('flags useQueries mapped over a workspace list, however it is reached', () => {
+    const source = [
+      'useQueries({ queries: workspaces.map((ws) => getSkillsQueryOptions(ws.id)) })',
+      'useSuspenseQueries({ queries: workspaceIds.map((id) => listOptions(id)) })',
+      'useQueries({ queries: data.workspaces.map((ws) => listOptions(ws.id)) })',
+      'rq.useQueries({ queries: (orgWorkspaces as Ws[]).filter(isActive).flatMap((ws) => both(ws)) })',
+      'useQueries({ queries: (data?.workspaces ?? []).map((ws) => listOptions(ws.id)) })',
+      'useQueries({ queries: workspaces?.map((ws) => listOptions(ws.id)) || [] })',
+      'useQueries({ queries: enabled ? workspaces.map((ws) => listOptions(ws.id)) : [] })',
+      'useQueries({ queries: (off ? [] : workspaceIds).map((id) => listOptions(id)) })',
+      'useQueries({ queries: cachedQueries ?? workspaces.map((ws) => listOptions(ws.id)) })',
+      'useQueries({ queries: (override ?? workspaces).map((ws) => listOptions(ws.id)) })',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'workspace-query-fanout')).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ])
+  })
+
+  it('leaves other lists, fixed query arrays, plain renders and tests alone', () => {
+    const source = [
+      'useQueries({ queries: owners.map((owner) => getWorkflowListQueryOptions(owner)) })',
+      'useQueries({ queries: selectedIds.map((id) => detailOptions(id)) })',
+      'useQueries({ queries: [usersOptions(), workspacesOptions()] })',
+      'const rows = workspaces.map((ws) => <Row key={ws.id} />)',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'workspace-query-fanout')).toEqual([])
+    const fanout = 'useQueries({ queries: workspaces.map((ws) => listOptions(ws.id)) })'
+    expect(
+      hits(
+        'apps/sim/app/o/[organizationId]/home/composer.test.tsx',
+        fanout,
+        'workspace-query-fanout'
+      )
+    ).toEqual([])
+  })
+})
+
 describe('baseline ratchet', () => {
   const EMPTY: CurrentCounts = {
     'relative-import': {},
@@ -576,6 +616,7 @@ describe('baseline ratchet', () => {
     'v2-raw-response': {},
     'non-barrel-reexport': {},
     'route-audit': {},
+    'workspace-query-fanout': {},
   }
   const counts = (partial: Partial<CurrentCounts>): CurrentCounts => ({ ...EMPTY, ...partial })
   const BASELINE: Baseline = { ...EMPTY, 'relative-import': { 'a.ts': 2, 'b.ts': 1 } }
@@ -677,7 +718,7 @@ describe('baseline ratchet', () => {
   it('rejects an --init-rule that names no rule', () => {
     expect(nextBaseline(BASELINE, EMPTY, ['no-such-rule'])).toEqual({
       errors: [
-        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit)',
+        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout)',
       ],
     })
   })

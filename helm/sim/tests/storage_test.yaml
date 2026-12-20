@@ -5,6 +5,7 @@ release:
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
@@ -61,6 +62,7 @@ tests:
       app.replicaCount: 2
       app.env.AWS_REGION: us-east-1
       app.env.S3_BUCKET_NAME: sim-files
+      app.env.S3_EXECUTION_FILES_BUCKET_NAME: sim-runs
     asserts:
       - notFailedTemplate: {}
 
@@ -114,6 +116,7 @@ tests:
       externalSecrets.secretStoreRef.name: store
       externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: a
       externalSecrets.remoteRefs.app.ENCRYPTION_KEY: b
+      externalSecrets.remoteRefs.app.API_ENCRYPTION_KEY: sim/app/api-encryption-key
       externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: c
       externalSecrets.remoteRefs.app.CRON_SECRET: d
       externalSecrets.remoteRefs.app.GCS_BUCKET_NAME: e
@@ -127,6 +130,7 @@ tests:
       <<: *defaults
       app.replicaCount: 2
       app.env.STORAGE_PROVIDER: s3
+      app.env.S3_EXECUTION_FILES_BUCKET_NAME: sim-runs
     asserts:
       - notFailedTemplate: {}
 
@@ -203,6 +207,35 @@ tests:
       <<: *defaults
       app.env.AWS_REGION: us-east-1
       app.env.S3_BUCKET_NAME: sim-files
+      app.env.S3_EXECUTION_FILES_BUCKET_NAME: sim-runs
     asserts:
       - notMatchRegexRaw:
           pattern: "no object storage"
+
+  - it: refuses S3 without a bucket for execution files, whose default belongs to another account
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.env.AWS_REGION: us-east-1
+      app.env.S3_BUCKET_NAME: sim-files
+    asserts:
+      - failedTemplate:
+          errorPattern: "S3_EXECUTION_FILES_BUCKET_NAME"
+
+  - it: does not ask for an S3 execution bucket when Azure holds the files
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.env.STORAGE_PROVIDER: azure
+      app.env.S3_BUCKET_NAME: sim-files
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not ask for an S3 execution bucket when a leftover S3 bucket has no region and GCS is used
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.env.S3_BUCKET_NAME: sim-files
+      app.env.GCS_BUCKET_NAME: sim-files
+    asserts:
+      - notFailedTemplate: {}

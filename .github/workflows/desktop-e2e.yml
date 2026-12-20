@@ -22,6 +22,18 @@ on:
       - 'apps/sim/lib/browser-agent/transport.ts'
       - 'apps/sim/lib/core/utils/separator-keys.ts'
       - 'apps/sim/scripts/fixtures/chat-panel.tsx'
+      - 'apps/sim/scripts/fixtures/browser-visual.tsx'
+      - 'apps/sim/app/workspace/**/resource-registry/browser-tab-icon.tsx'
+      - 'apps/sim/app/workspace/**/agent-group/wait-for-user-card.tsx'
+      - 'apps/sim/app/workspace/**/user-input/components/prompt-editor/**'
+      - 'apps/sim/app/workspace/**/user-input/mothership-context-event.ts'
+      - 'apps/sim/app/workspace/**/resource-tabs/resource-tab-controls.ts'
+      - 'apps/sim/app/workspace/**/providers/feature-flags-provider.tsx'
+      - 'apps/sim/stores/browser-session/**'
+      - 'apps/sim/lib/browser-agent/tab-label.ts'
+      - 'apps/sim/lib/mothership/chat/selection-context.ts'
+      - 'apps/sim/lib/mothership/events.ts'
+      - 'apps/sim/app/_shell/providers/session-provider.tsx'
       - 'apps/sim/app/layout.tsx'
       - 'apps/sim/hooks/use-desktop-update-state.ts'
       - 'apps/sim/lib/desktop/**'
@@ -91,7 +103,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
@@ -122,7 +134,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
@@ -176,6 +188,15 @@ jobs:
           path: apps/desktop/test-results
           retention-days: 7
 
+      - name: Upload visual review captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-visual-review-${{ matrix.shard }}
+          path: apps/desktop/test-results/**/visual-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload smoke coverage and timings
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -203,7 +224,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
@@ -275,7 +296,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
@@ -353,7 +374,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
@@ -374,8 +395,13 @@ jobs:
           HUSKY: '0'
         run: bun install --frozen-lockfile
 
+      # The runner's default temp folder is on its slow system disk, where a test writing 1,000 files
+      # took 2-10 s; on the work disk it took 2-4 s.
       - name: Run desktop unit tests
         working-directory: apps/desktop
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: bun run test
 
       - name: Bundle and package unsigned

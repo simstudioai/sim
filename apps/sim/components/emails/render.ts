@@ -66,10 +66,7 @@ interface WorkspaceInvitation {
 export async function renderOTPEmail(
   otp: string,
   type:
-    | 'sign-in'
-    | 'email-verification'
-    | 'change-email'
-    | 'forget-password' = 'email-verification',
+    'sign-in' | 'email-verification' | 'change-email' | 'forget-password' = 'email-verification',
   chatTitle?: string
 ): Promise<string> {
   return await render(OTPVerificationEmail({ otp, type, chatTitle }))

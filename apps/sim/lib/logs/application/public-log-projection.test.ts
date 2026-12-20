@@ -1,5 +1,12 @@
-import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/folder-queries.mock'
-import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
+import {
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+  resetPermissionGroupScopeMock,
+} from '@sim/testing'
+import {
+  createPersonalApiKeyPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 /**
  * `logs.trace_spans` and `logs.cost` are PROJECTIONS, not gates — a group
  * withholds those fields from the response rather than refusing the read, which
@@ -14,17 +21,9 @@ import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-stor
  * routes resolve their flags through — so they fail if this surface stops
  * projecting.
  */
-
-import {
-  permissionGroupScopeMock,
-  permissionGroupScopeMockFns,
-  resetPermissionGroupScopeMock,
-} from '@sim/testing'
-import {
-  createPersonalApiKeyPrincipal,
-  createWorkspaceApiKeyPrincipal,
-} from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/folder-queries.mock'
+import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,
@@ -194,7 +193,9 @@ describe('listPublicLogs field projection', () => {
       principal: personalPrincipal,
       input: listInput(),
     })
-    const [span] = result.items[0].executionData?.traceSpans as Array<Record<string, unknown>>
+    const traceSpans = result.items[0].executionData?.traceSpans
+    if (!traceSpans) throw new Error('the log lost its trace spans')
+    const [span] = traceSpans as Array<Record<string, unknown>>
 
     expect(result.items[0].executionData).not.toHaveProperty('models')
     expect(span.name).toBe('agent')

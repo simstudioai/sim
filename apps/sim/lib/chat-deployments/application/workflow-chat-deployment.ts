@@ -29,7 +29,8 @@ import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { resolveCopilotSecretReference } from '@/lib/core/application/environment-reference'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { withExpectedDraft } from '@/lib/workflows/application/deployments'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { withDeployAdmission } from '@/lib/workflows/application/deployments'
 import { performChatDeploy, performChatUndeploy } from '@/lib/workflows/orchestration'
 import { validateChatDeployAuth } from '@/ee/access-control/utils/permission-check'
 
@@ -166,7 +167,13 @@ async function assertAuthModePermitted(
   authType: ChatAuthType
 ): Promise<void> {
   if (authType === existing?.authType) return
-  await validateChatDeployAuth(requirePrincipalSubjectUserId(principal), workspaceId, authType)
+  const userId = requirePrincipalSubjectUserId(principal)
+  await validateChatDeployAuth(
+    userId,
+    workspaceId,
+    principalHoldsGrants(principal, userId),
+    authType
+  )
 }
 
 /** Whether a live chat other than `chatId` (any live chat, when there is none) holds `identifier`. */
@@ -271,7 +278,7 @@ export const replaceWorkflowChatDeployment = defineAuthorizedWorkspaceUseCase({
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
-    const result = await withExpectedDraft(
+    const result = await withDeployAdmission(
       principal,
       context,
       input.expectedDraftFingerprint,

@@ -7,20 +7,10 @@ import { scrubUrl } from '@/main/observability'
 const logger = createLogger('DesktopNavigation')
 
 export type MainNavigationAction =
-  | 'in-app'
-  | 'idp-system-login'
-  | 'idp-system-connect'
-  | 'external'
-  | 'app-link'
-  | 'deny'
+  'in-app' | 'idp-system-login' | 'idp-system-connect' | 'external' | 'app-link' | 'deny'
 
 export type WindowOpenAction =
-  | 'popup-mcp'
-  | 'popup-blank'
-  | 'popup-internal'
-  | 'external'
-  | 'app-link'
-  | 'deny'
+  'popup-mcp' | 'popup-blank' | 'popup-internal' | 'external' | 'app-link' | 'deny'
 
 export type BlankChildAction = 'internal' | 'popup' | 'external' | 'ignore' | 'deny'
 
@@ -141,7 +131,8 @@ export function safeReturnPath(raw: string | null, appOrigin: string): string | 
  * Reads the sign-in the user started in the app window: where the login page
  * would have returned them, which provider they picked (from the identity
  * provider the page was heading to, or the SSO page it left from), and for SSO
- * the email they entered, which an OIDC provider's URL carries as `login_hint`.
+ * the email they entered, which the provider's URL carries as `login_hint`
+ * (OIDC sets it, and the SSO page adds it to a SAML URL).
  */
 export function loginHandoffIntent(
   currentUrl: string,

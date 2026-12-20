@@ -12,6 +12,7 @@ import {
   type OrganizationWorkspaceGroup,
 } from '@/lib/api/contracts/organization-workspaces'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -31,6 +32,7 @@ import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
 import {
   useArchiveOrganizationWorkspace,
   useOrganizationWorkspaceDirectory,
@@ -93,9 +95,10 @@ interface OrganizationWorkspacesProps {
 
 /**
  * The organization's workspaces for its administrators, one group at a time and searched on the
- * server, so it stays usable when every member has a member workspace. A retired member workspace
- * opens its report, where it can be handed to another member or deleted before its retention
- * window ends; inactive ones can be archived from the list.
+ * server, so it stays usable when every member has a member workspace. A team or member workspace
+ * opens the people who can use it; a retired member workspace opens its report, where it can be
+ * handed to another member or deleted before its retention window ends; inactive ones can be
+ * archived from the list.
  */
 export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspacesProps) {
   const [params, setParams] = useQueryStates(
@@ -117,7 +120,7 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
 }
 
 function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
-  const { organization } = useOrganizationContext()
+  const { organization, settingsFeatures } = useOrganizationContext()
   const [params, setParams] = useQueryStates(
     organizationWorkspacesParsers,
     organizationWorkspacesUrlKeys
@@ -154,6 +157,9 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
 
   const [archiving, setArchiving] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
   const archiveWorkspace = useArchiveOrganizationWorkspace()
+  const [budgeting, setBudgeting] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
+  /** Budgets exist only on Sim-hosted plans, and their settings only where Insights is offered. */
+  const canManageBudgets = settingsFeatures.hosted && settingsFeatures.hasEnterprisePlan
 
   return (
     <>
@@ -223,7 +229,14 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                       onClick: () => void setParams({ report: workspace.id }, { history: 'push' }),
                       clickLabel: `Open the report for ${workspace.name}`,
                     }
-                  : { href: `/workspace/${workspace.id}`, clickLabel: `Open ${workspace.name}` })}
+                  : {
+                      href:
+                        group === 'team' || group === 'member'
+                          ? organizationRoutes(organizationId).workspacePeople(workspace.id)
+                          : `/workspace/${workspace.id}`,
+                      prefetch: false,
+                      clickLabel: `Open ${workspace.name}`,
+                    })}
                 badge={
                   group === 'inactive' || workspace.kind === 'managed' ? (
                     <ChipTag variant='gray'>
@@ -242,6 +255,13 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                           destructive: true,
                           onSelect: () => setArchiving(workspace),
                         },
+                      ]}
+                    />
+                  ) : group === 'team' && canManageBudgets ? (
+                    <RowActionsMenu
+                      label={`${workspace.name} actions`}
+                      actions={[
+                        { label: 'Manage budget', onSelect: () => setBudgeting(workspace) },
                       ]}
                     />
                   ) : undefined
@@ -296,6 +316,16 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
       >
         <ChipModalError>{archiveWorkspace.error?.message}</ChipModalError>
       </ChipConfirmModal>
+      {budgeting && (
+        <WorkspaceBudgetModal
+          open
+          onOpenChange={() => setBudgeting(null)}
+          organizationId={organizationId}
+          workspaceId={budgeting.id}
+          workspaceName={budgeting.name}
+          teamWorkspace
+        />
+      )}
     </>
   )
 }

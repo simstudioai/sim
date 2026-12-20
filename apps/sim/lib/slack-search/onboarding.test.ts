@@ -1,5 +1,5 @@
-import { envMockFns, setEnv } from '@sim/testing/mocks/env.mock'
 import { setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { envMockFns, setEnv } from '@sim/testing/mocks/env.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/lib/core/utils/urls')

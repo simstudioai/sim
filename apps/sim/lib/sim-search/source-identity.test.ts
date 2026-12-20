@@ -4,8 +4,8 @@ import {
   describeSearchSource,
   normalizeSourceSelectionLabels,
   readSourceSelectionLabels,
-  SOURCE_LABELS_KEY,
   searchSourceIdentity,
+  SOURCE_LABELS_KEY,
 } from '@/lib/sim-search/source-identity'
 import { confluenceConnectorMeta } from '@/connectors/confluence/meta'
 import { gitlabConnectorMeta } from '@/connectors/gitlab/meta'

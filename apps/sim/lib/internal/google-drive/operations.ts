@@ -44,6 +44,7 @@ export interface GoogleDriveOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 interface GoogleDriveRevisionsResponse {

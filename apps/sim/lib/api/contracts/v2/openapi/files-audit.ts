@@ -52,10 +52,10 @@ import {
   V2_BINARY_DOWNLOAD_HEADERS,
   V2_COMMON_HEADERS,
   V2_ERROR_SCHEMA,
-  WORKSPACE_API_KEY_DENIED,
-  WORKSPACE_ERRORS,
   withErrorExamples,
   withRequestBodyErrors,
+  WORKSPACE_API_KEY_DENIED,
+  WORKSPACE_ERRORS,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   defineOpenApiDocument,

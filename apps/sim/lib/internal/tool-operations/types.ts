@@ -28,6 +28,8 @@ export interface InternalToolOperationContext {
   userId?: string
   /** The person the run's group gates decide about, `null` for none; absent outside a run. */
   governedUserId?: string | null
+  /** Whether that person's access grants count: only when they are the one acting. */
+  governedSubjectHoldsGrants?: boolean
   executorDelegationOrigin?: ExecutorDelegationOrigin
   /**
    * The saved service-account credential the executor authorized for this call,
@@ -81,3 +83,11 @@ export type InternalToolOperationResult = Response | InternalToolFileResult
 export type InternalToolOperationHandler<Result = Response> = (
   request: InternalToolOperationCall
 ) => Promise<Result>
+
+/** Whether `userId`'s access grants count for this call: they are the run's acting person. */
+export function internalToolHoldsGrants(
+  context: Pick<InternalToolOperationContext, 'governedUserId' | 'governedSubjectHoldsGrants'>,
+  userId: string
+): boolean {
+  return context.governedSubjectHoldsGrants === true && context.governedUserId === userId
+}

@@ -11,6 +11,7 @@ import { getSubscriptionAccessState } from '@/lib/billing/client/utils'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { generateSlug, type Member } from '@/lib/workspaces/organization'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import {
@@ -19,25 +20,26 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import {
+  MemberRemovalDialog,
+  type MemberRemovalTarget,
   NoOrganizationView,
+  OrganizationMemberDirectory,
   OrganizationMemberLists,
-  RemoveMemberDialog,
   TeamSeatsOverview,
   TransferOwnershipDialog,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useCreateOrganization,
-  useMemberRemovalImpact,
   useOrganization,
   useOrganizationRoster,
   useOrganizationSummary,
-  useRemoveMember,
   useTransferOwnership,
 } from '@/hooks/queries/organization'
 import { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 import { useOpenBillingPortal, useSubscriptionData } from '@/hooks/queries/subscription'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('TeamManagement')
 
@@ -49,15 +51,18 @@ interface TeamManagementProps {
    * legacy workspace settings.
    */
   billingHref: string
-  /** Offers "Open member workspace" on member rows; only the organization surface knows. */
-  canOpenMemberWorkspaces?: boolean
+  /**
+   * Where a person's page opens, for an organization admin on the organization surface. With it
+   * the roster lists one row per person; without it, the legacy per-workspace sections.
+   */
+  memberHref?: (userId: string) => string
 }
 
 export function TeamManagement({
   organizationId,
   billingHref,
   canInviteMembers,
-  canOpenMemberWorkspaces = false,
+  memberHref,
 }: TeamManagementProps) {
   const { data: session } = useSession()
   const { billingEnabled } = useDeploymentShape()
@@ -88,6 +93,10 @@ export function TeamManagement({
   const hasTeamPlan = subscriptionAccess.hasUsableTeamAccess
   const hasEnterprisePlan = subscriptionAccess.hasUsableEnterpriseAccess
 
+  const rosterQuery = useOrganizationRoster(
+    organizationId,
+    useSearchFilterValue(memberQuery, SEARCH_DEBOUNCE_MS).trim()
+  )
   const {
     data: roster,
     isLoading: isLoadingRoster,
@@ -95,13 +104,14 @@ export function TeamManagement({
     isFetchedAfterMount: isRosterFetchedAfterMount,
     isFetching: isRosterFetching,
     refetch: refetchRoster,
-  } = useOrganizationRoster(organizationId)
+  } = rosterQuery
 
-  // Only a row naming the caller (the roster) or the server's own role read is authoritative:
+  // Only the roster's own read of the caller or the server's role read is authoritative:
   // Better Auth's full-organization read caps its member list and can omit or lag the caller.
-  const rosterRole = roster?.members.find((member) => member.userId === session?.user?.id)?.role
+  const rosterRole = roster?.viewer?.role
   const organizationSummary = useOrganizationSummary(organizationId, {
     enabled: rosterError !== null,
+    // rq-lint-allow: the role below must come from a read made on this mount, by the current session
     refetchOnMount: 'always',
   })
   // Fetched on this mount, so the identity-scoped role belongs to the current session.
@@ -125,20 +135,16 @@ export function TeamManagement({
     refetch: refetchOrganizationBilling,
   } = useOrganizationPlanSeats(organizationId, { enabled: billingEnabled && adminOrOwner })
 
-  const removeMemberMutation = useRemoveMember()
   const transferOwnershipMutation = useTransferOwnership()
   const openBillingPortal = useOpenBillingPortal()
   const createOrgMutation = useCreateOrganization()
 
   const [inviteModalOpen, setInviteModalOpen] = useState(false)
   const [createOrgDialogOpen, setCreateOrgDialogOpen] = useState(false)
-  const [removeMemberDialog, setRemoveMemberDialog] = useState<{
+  const [removal, setRemoval] = useState<{
     open: boolean
-    memberId: string
-    memberName: string
-    isSelfRemoval?: boolean
-    isExternalRemoval?: boolean
-  }>({ open: false, memberId: '', memberName: '' })
+    target: MemberRemovalTarget | null
+  }>({ open: false, target: null })
   const [transferDialogOpen, setTransferDialogOpen] = useState(false)
   const [transferPortalError, setTransferPortalError] = useState<string | null>(null)
   const defaultOrgName =
@@ -166,23 +172,6 @@ export function TeamManagement({
     navigationBlocked: createOrgMutation.isPending,
     onDiscard: () => setOrganizationDraft(null),
   })
-
-  /**
-   * `isFetching` (not `isLoading`) gates the confirm button: a background
-   * refetch of cached data must also hold removal so the admin never
-   * confirms against a stale credential-impact list.
-   */
-  const {
-    data: removalImpactCredentials,
-    isFetching: isRemovalImpactFetching,
-    isError: isRemovalImpactError,
-  } = useMemberRemovalImpact(organizationId, removeMemberDialog.memberId, {
-    enabled: removeMemberDialog.open,
-  })
-
-  const disclosedBreakingCredentials = [
-    ...new Set(removalImpactCredentials?.map((credential) => credential.displayName) ?? []),
-  ]
 
   const totalSeats = organizationBillingData?.data?.totalSeats ?? 0
   const usedSeats = organizationBillingData?.data?.membersTotal ?? 0
@@ -237,49 +226,23 @@ export function TeamManagement({
       ? 'yourself'
       : member.user?.name || member.user?.email || 'this member'
 
-    setRemoveMemberDialog({
+    setRemoval({
       open: true,
-      memberId: member.user.id,
-      memberName: displayName,
-      isSelfRemoval: isLeavingSelf,
-      isExternalRemoval: member.role === 'external',
+      target: {
+        userId: member.user.id,
+        name: displayName,
+        isSelf: isLeavingSelf,
+        isExternal: member.role === 'external',
+      },
     })
   }
 
   const handleLeave = () => {
     if (!session?.user) return
-    setRemoveMemberDialog({
+    setRemoval({
       open: true,
-      memberId: session.user.id,
-      memberName: 'yourself',
-      isSelfRemoval: true,
-      isExternalRemoval: false,
+      target: { userId: session.user.id, name: 'yourself', isSelf: true, isExternal: false },
     })
-  }
-
-  const confirmRemoveMember = async () => {
-    const { memberId, isSelfRemoval } = removeMemberDialog
-    if (!session?.user || !memberId) return
-
-    try {
-      await removeMemberMutation.mutateAsync({
-        memberId,
-        orgId: organizationId,
-      })
-
-      setRemoveMemberDialog({
-        open: false,
-        memberId: '',
-        memberName: '',
-        isExternalRemoval: false,
-      })
-
-      if (isSelfRemoval) {
-        window.location.href = APP_ENTRY_PATH
-      }
-    } catch (error) {
-      logger.error('Failed to remove member', error)
-    }
   }
 
   const handleTransferDialogOpenChange = (next: boolean) => {
@@ -401,6 +364,15 @@ export function TeamManagement({
           placeholder: 'Search members...',
         }}
         actions={[
+          ...(memberHref && confirmedRole === 'owner'
+            ? [
+                {
+                  id: 'transfer-ownership',
+                  text: 'Transfer ownership',
+                  onSelect: handleOpenTransferDialog,
+                },
+              ]
+            : []),
           ...(canLeave
             ? [
                 {
@@ -461,13 +433,22 @@ export function TeamManagement({
             onRetry={() => void refetchRoster()}
             variant='inline'
           />
+        ) : memberHref ? (
+          <OrganizationMemberDirectory
+            canManage={adminOrOwner}
+            memberHref={memberHref}
+            organizationId={displayOrganization.id}
+            roster={roster ?? null}
+            pagination={rosterQuery}
+            currentUserId={session?.user?.id ?? ''}
+            query={memberQuery}
+          />
         ) : (
           <OrganizationMemberLists
             canManage={adminOrOwner}
-            canOpenMemberWorkspaces={canOpenMemberWorkspaces}
             organizationId={displayOrganization.id}
             roster={roster ?? null}
-            isLoadingRoster={false}
+            pagination={rosterQuery}
             currentUserId={session?.user?.id ?? ''}
             query={memberQuery}
             onRemoveMember={handleRemoveMember}
@@ -489,8 +470,8 @@ export function TeamManagement({
       <TransferOwnershipDialog
         open={transferDialogOpen}
         onOpenChange={handleTransferDialogOpenChange}
-        members={roster?.members ?? []}
-        isLoadingMembers={isLoadingRoster}
+        organizationId={displayOrganization.id}
+        staysAsAdmin={roster?.viewer?.isRoleDirectoryManaged === true}
         currentUserId={session?.user?.id ?? ''}
         isSubmitting={transferOwnershipMutation.isPending}
         error={transferOwnershipMutation.error}
@@ -501,29 +482,15 @@ export function TeamManagement({
         onOpenBillingPortal={handleOpenTransferBillingPortal}
       />
 
-      <RemoveMemberDialog
-        open={removeMemberDialog.open}
-        memberName={removeMemberDialog.memberName}
-        isSelfRemoval={removeMemberDialog.isSelfRemoval}
-        isExternalRemoval={removeMemberDialog.isExternalRemoval}
-        breakingCredentials={disclosedBreakingCredentials}
-        credentialImpactPending={isRemovalImpactFetching}
-        credentialImpactFailed={isRemovalImpactError}
-        isSubmitting={removeMemberMutation.isPending}
-        error={removeMemberMutation.error}
-        onOpenChange={(open: boolean) => {
-          if (!open) setRemoveMemberDialog({ ...removeMemberDialog, open: false })
+      <MemberRemovalDialog
+        organizationId={organizationId}
+        open={removal.open}
+        target={removal.target}
+        onClose={() => setRemoval((current) => ({ ...current, open: false }))}
+        onRemoved={(target) => {
+          setRemoval((current) => ({ ...current, open: false }))
+          if (target.isSelf) window.location.href = APP_ENTRY_PATH
         }}
-        onConfirmRemove={confirmRemoveMember}
-        onCancel={() =>
-          setRemoveMemberDialog({
-            open: false,
-            memberId: '',
-            memberName: '',
-            isSelfRemoval: false,
-            isExternalRemoval: false,
-          })
-        }
       />
     </>
   )

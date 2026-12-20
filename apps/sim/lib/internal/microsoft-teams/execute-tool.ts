@@ -55,6 +55,7 @@ export const executeMicrosoftTeamsTool: InternalToolOperationHandler<
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
     }
     switch (request.toolId) {
       case 'microsoft_teams_write_chat': {
@@ -72,9 +73,7 @@ export const executeMicrosoftTeamsTool: InternalToolOperationHandler<
       case 'microsoft_teams_delete_chat_message': {
         const parsed = deleteInputSchema.safeParse(request.input)
         if (!parsed.success) return validationErrorResponse(parsed.error)
-        return Response.json(
-          await deleteMicrosoftTeamsChatMessage(parsed.data, { signal: request.signal })
-        )
+        return Response.json(await deleteMicrosoftTeamsChatMessage(parsed.data, context))
       }
       case 'microsoft_teams_create_chat': {
         const parsed = microsoftTeamsCreateChatInputSchema.safeParse(request.input)

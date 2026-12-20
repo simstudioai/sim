@@ -13,13 +13,26 @@ import { overlayVisibility } from '@/blocks/visibility/context'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useIntegrationAvailability } from '@/hooks/queries/integration-availability'
 
+/**
+ * An organization-level surface spanning several workspaces: the permission-group allowlist they
+ * all share, already resolved by the server, `null` when none restricts. It answers only whether an
+ * integration is usable, so a restricted one reads as `requestable` or `denied` without telling
+ * which.
+ */
+interface OrganizationIntegrationScope {
+  allowedIntegrations: readonly string[] | null
+}
+
+/** One workspace by id, an organization-level scope, or nothing yet (no verdict). */
+type IntegrationAccessScope = string | OrganizationIntegrationScope | undefined
+
 interface IntegrationAccessOptions {
   /** `false` until a lazily opened surface opens; nothing is fetched meanwhile. */
   enabled?: boolean
 }
 
 interface IntegrationAccessStatus {
-  /** Whether both policies have loaded for a workspace. */
+  /** Whether both policies have loaded for the scope. */
   isReady: boolean
   /**
    * Whether a verdict is still coming. Unlike `!isReady`, a policy request that
@@ -55,10 +68,12 @@ export interface IntegrationAccessPolicyState extends IntegrationAccessStatus {
  * anywhere else. Every other surface reads {@link useIntegrationAccess}.
  */
 export function useIntegrationAccessPolicy(
-  workspaceId: string | undefined,
+  scope: IntegrationAccessScope,
   options?: IntegrationAccessOptions
 ): IntegrationAccessPolicyState {
   const enabled = options?.enabled ?? true
+  const workspaceId = typeof scope === 'string' ? scope : undefined
+  const organizationAllowlist = typeof scope === 'object' ? scope.allowedIntegrations : undefined
   const blockOverlayVersion = useCustomBlockOverlayVersion()
   const hostFeatures = useOptionalWorkspaceHostContext()?.features
   const credentialGroupsEnabled = hostFeatures?.credentialGroups
@@ -81,8 +96,11 @@ export function useIntegrationAccessPolicy(
   const policy = useMemo(
     () =>
       createIntegrationAccessPolicy({
-        groupConfig: permissionData?.config,
-        groupAllowlist: permissionData?.config?.allowedIntegrations ?? null,
+        groupConfig: organizationAllowlist === undefined ? permissionData?.config : null,
+        groupAllowlist:
+          organizationAllowlist === undefined
+            ? (permissionData?.config?.allowedIntegrations ?? null)
+            : organizationAllowlist,
         deploymentAllowlist: availabilityData?.allowedIntegrations ?? null,
         availability: availabilityData?.integrationAvailability ?? [],
         visibility: overlayVisibility(),
@@ -91,6 +109,7 @@ export function useIntegrationAccessPolicy(
       }),
     [
       permissionData?.config,
+      organizationAllowlist,
       availabilityData,
       credentialGroupsEnabled,
       organizationSearchEnabled,
@@ -109,9 +128,11 @@ export function useIntegrationAccessPolicy(
     [availabilityData?.oauthServiceAvailability]
   )
 
-  const isActive = enabled && Boolean(workspaceId)
-  const isReady = isActive && isPermissionReady && isAvailabilityReady
-  const isPending = isActive && (isPermissionPending || isAvailabilityPending)
+  const isActive = enabled && Boolean(scope)
+  const permissionSettled = organizationAllowlist !== undefined
+  const isReady = isActive && (permissionSettled || isPermissionReady) && isAvailabilityReady
+  const isPending =
+    isActive && ((!permissionSettled && isPermissionPending) || isAvailabilityPending)
 
   return useMemo(
     () => ({
@@ -143,12 +164,13 @@ export function useIntegrationAccessPolicy(
  * The single source of integration access for one workspace: its permission
  * group intersected with the deployment allowlist, then deployment OAuth
  * configuration. Takes the workspace explicitly, because a permission group can
- * target individual workspaces and an organization-level surface asks about
- * several. Without a workspace there is no verdict. `check:integration-access`
+ * target individual workspaces; an organization-level surface spanning several
+ * passes the allowlist they share ({@link OrganizationIntegrationScope}) instead.
+ * Without either there is no verdict. `check:integration-access`
  * keeps every surface that lists integrations on it.
  */
 export function useIntegrationAccess(
-  workspaceId: string | undefined,
+  scope: IntegrationAccessScope,
   options?: IntegrationAccessOptions
 ): IntegrationAccessResult {
   const {
@@ -158,7 +180,7 @@ export function useIntegrationAccess(
     isAvailabilityFetching,
     availabilityError,
     refetchAvailability,
-  } = useIntegrationAccessPolicy(workspaceId, options)
+  } = useIntegrationAccessPolicy(scope, options)
 
   const getAccess = useCallback(
     (blockType: string) => (isReady ? resolveIntegrationAccess(blockType, policy) : undefined),

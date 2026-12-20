@@ -26,7 +26,7 @@ import {
 } from '@/lib/invitations/locks'
 import { mcpPubSub } from '@/lib/mcp/pubsub'
 import { mcpService } from '@/lib/mcp/service'
-import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { stopLiveRunsTx, type StoppedRun } from '@/lib/mothership/async-runs/repository'
 import {
   archiveProjectWithLastEnvironment,
   lockWorkspaceProjectExclusive,

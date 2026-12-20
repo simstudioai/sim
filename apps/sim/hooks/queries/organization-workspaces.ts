@@ -19,12 +19,21 @@ import {
   deleteRetiredWorkspaceContract,
   getRetiredWorkspaceReportContract,
   listRetiredWorkspaceItemsContract,
+  moveRetiredWorkspaceItemsContract,
   transferRetiredWorkspaceContract,
 } from '@/lib/api/contracts/retired-workspaces'
-import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
+import type {
+  MovableRetiredItemKind,
+  RetiredWorkspaceReportKind,
+} from '@/lib/api/contracts/v2/retired-workspaces'
 import { deleteWorkspaceContract } from '@/lib/api/contracts/workspaces'
+import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'
+import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationWorkspaceKeys } from '@/hooks/queries/utils/organization-workspace-keys'
+import { tableKeys } from '@/hooks/queries/utils/table-keys'
+import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
+import { workspaceFilesKeys } from '@/hooks/queries/utils/workspace-file-keys'
 import { workspaceKeys } from '@/hooks/queries/workspace'
 
 const ORGANIZATION_WORKSPACE_DIRECTORY_STALE_TIME = 30 * 1000
@@ -162,6 +171,59 @@ export function useDeleteRetiredWorkspace() {
     mutationFn: ({ organizationId, workspaceId }: OrganizationWorkspaceVariables) =>
       requestJson(deleteRetiredWorkspaceContract, { params: { id: organizationId, workspaceId } }),
     onSuccess: (_data, variables) => refreshAfterRetiredWorkspace(queryClient, variables),
+  })
+}
+
+/** Moves items out of a retired workspace into another one, all of them or none. */
+export function useMoveRetiredWorkspaceItems() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      workspaceId,
+      targetWorkspaceId,
+      items,
+      clearCredentials,
+    }: OrganizationWorkspaceVariables & {
+      targetWorkspaceId: string
+      items: { kind: MovableRetiredItemKind; id: string }[]
+      clearCredentials: boolean
+    }) =>
+      requestJson(moveRetiredWorkspaceItemsContract, {
+        params: { id: organizationId, workspaceId },
+        body: { targetWorkspaceId, items, clearCredentials },
+      }),
+    onSuccess: (_data, { workspaceId, targetWorkspaceId, items }) => {
+      for (const id of [workspaceId, targetWorkspaceId]) {
+        void invalidateWorkspaceFileReads(queryClient, id)
+      }
+      for (const { kind, id } of items) {
+        if (kind === 'file') {
+          queryClient.invalidateQueries({
+            queryKey: workspaceFilesKeys.contentFile(workspaceId, id),
+          })
+        } else if (kind === 'knowledge_base') {
+          queryClient.invalidateQueries({ queryKey: knowledgeKeys.detail(id) })
+        }
+      }
+      queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
+      if (items.some(({ kind }) => kind === 'table')) {
+        queryClient.invalidateQueries({ queryKey: tableKeys.all })
+      }
+      if (items.some(({ kind }) => kind === 'workflow')) {
+        for (const id of [workspaceId, targetWorkspaceId]) {
+          void invalidateWorkflowLists(queryClient, id)
+        }
+      }
+    },
+    /** A refusal can mean the report is out of date too. */
+    onSettled: (_data, _error, { organizationId, workspaceId }) => {
+      queryClient.invalidateQueries({
+        queryKey: organizationWorkspaceKeys.retiredReport(organizationId, workspaceId),
+      })
+    },
   })
 }
 

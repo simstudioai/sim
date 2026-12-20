@@ -293,14 +293,12 @@ class Slice {
     }
     const isWithoutFiles = async () =>
       workspaceId !== null &&
-      (await isWorkspaceCapabilityWithheld(
-        this.held.person.userId,
-        workspaceId,
-        'files.use',
-        organizationId
-      ))
+      (await isWorkspaceCapabilityWithheld(this.held.person.userId, workspaceId, 'files.use', {
+        grants: true,
+        organizationId,
+      }))
     let waitsInARow = 0
-    for (let afterId = '', unfinished = 0; ; ) {
+    for (let afterId = '', unfinished = 0; ;) {
       this.checkTime()
       // Turned off since: what is left stays due, for when it is turned on again.
       if (!(await isAvailable(organizationId))) return
@@ -352,7 +350,7 @@ class Slice {
   private async takeOut(kindImport: GleanRemoteKind): Promise<void> {
     const { kind } = kindImport
     const missingSince = await readMissingSince(this.held, kind)
-    for (let afterId = '', unanswered = 0; unanswered < MAX_UNANSWERED_REMOVALS; ) {
+    for (let afterId = '', unanswered = 0; unanswered < MAX_UNANSWERED_REMOVALS;) {
       this.checkTime()
       const page = { afterId, limit: MAX_UNANSWERED_REMOVALS }
       const rows = await readTakeOuts(this.held, kind, missingSince, page)
@@ -368,7 +366,7 @@ class Slice {
 
   /** Leaves everything still due of a kind to a later run, saying why. */
   private async putOffRest(kind: GleanItemKind, reason: GleanWaitReason): Promise<void> {
-    for (let afterId = ''; ; ) {
+    for (let afterId = ''; ;) {
       this.checkTime()
       const rows = await readQueue(this.held, this.progress, kind, {
         afterId,

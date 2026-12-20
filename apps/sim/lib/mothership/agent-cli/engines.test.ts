@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/workflows/application/read-workflow-lint', () => ({
@@ -581,5 +582,25 @@ describe('workflows deps', () => {
     const report = JSON.parse(result.stdout)
     expect(report.mock).toEqual({ 'Fetch rows': { result: { tier: null, score: { raw: null } } } })
     expect(report.mockEmptyNote).toBeUndefined()
+  })
+})
+
+describe('runEngine', () => {
+  it('keeps a database failure out of the stderr the model reads', async () => {
+    const runtime: AgentCliRuntime = {
+      workspaceId: 'ws-1',
+      userId: 'user-1',
+      client: {
+        request: async () => {
+          throw new DrizzleQueryError('select token from api_key where id = $1', ['secret-key-1'])
+        },
+      },
+    }
+
+    const result = await runEngine('logs query', ['wf-1'], runtime, { block: 'Count rows' })
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).not.toContain('api_key')
+    expect(result.stderr).not.toContain('secret-key-1')
   })
 })

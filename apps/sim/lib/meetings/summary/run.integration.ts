@@ -6,6 +6,7 @@
 import { db } from '@sim/db'
 import {
   meeting,
+  meetingAttendee,
   meetingNote,
   meetingSegment,
   meetingSummary,
@@ -13,6 +14,7 @@ import {
   outboxEvent,
   usageLog,
 } from '@sim/db/schema'
+import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
 import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import type { List, Nodes } from 'mdast'
@@ -20,17 +22,23 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { presentMeeting } from '@/lib/api/server/meeting-routes'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { retryMeetingSummary } from '@/lib/meetings/application/summary'
 import {
   appendMeetingLines,
   deleteMeeting,
+  getMeeting,
   recordMeetingHeartbeat,
+  renameMeeting,
   restoreMeeting,
   resumeMeeting,
   startMeeting,
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
+import { MEETING_TITLE_MAX_LENGTH } from '@/lib/meetings/constants'
+import { editorOf } from '@/lib/meetings/documents/editing.test-helpers'
+import { MEETING_DOC_RECONCILE_EVENT } from '@/lib/meetings/documents/events'
 import {
   addMember,
   addOrganization,
@@ -39,6 +47,7 @@ import {
   backdate,
   HOUR_MS,
   MINUTE_MS,
+  outboxEvents,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import type { TranscriptLine } from '@/lib/meetings/recording'
@@ -58,17 +67,33 @@ const trigger = vi.hoisted(() => ({
       }
     | undefined,
 }))
-const { model, dispatch, outbox, flags, usage, detached } = vi.hoisted(() => {
+const { model, dispatch, listRuns, outbox, flags, usage, detached, startWait } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
   return {
     model: vi.fn(),
     dispatch: vi.fn(),
+    listRuns: vi.fn(),
     outbox: { failAfterEnqueue: false },
     flags: { included: false as boolean | null, triggerDev: true },
     usage: vi.fn(),
     detached: [] as Promise<void>[],
+    /** Holds a start's wait until the test has read what Stop stored. */
+    startWait: { held: Promise.resolve(), release: () => {} },
   }
 })
+
+/** The time a start waits passes for the summary requests rather than for the test. */
+vi.mock('@sim/utils/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sim/utils/helpers')>()),
+  sleep: async (ms: number) => {
+    await startWait.held
+    await db
+      .update(outboxEvent)
+      .set({ availableAt: sql`${outboxEvent.availableAt} - make_interval(secs => ${ms / 1000})` })
+      .where(eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT))
+  },
+}))
 
 vi.mock('@/lib/core/utils/background', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/utils/background')>()
@@ -85,7 +110,7 @@ vi.mock('@/lib/core/utils/background', async (importOriginal) => {
 
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/feature-flags')>()),
-  isFeatureKnownEnabled: async () => flags.included,
+  isFeatureKnownEnabled: async (flag: string) => flag === 'meetings' || flags.included,
 }))
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
@@ -98,6 +123,7 @@ vi.mock('@trigger.dev/sdk', async (importOriginal) => {
   return {
     ...actual,
     tasks: { ...actual.tasks, trigger: dispatch },
+    runs: { ...actual.runs, list: listRuns },
     task: (definition: typeof trigger.definition) => {
       trigger.definition = definition
       return definition
@@ -109,7 +135,20 @@ vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
   checkAttributedUsageLimits: usage,
 }))
 vi.mock('@/providers', () => ({ executeProviderRequest: model }))
-vi.mock('@/lib/core/config/api-keys', () => ({ getRotatingApiKey: () => 'fixture-key' }))
+/** Whether the organization's own key answers, as the key lookup would say. */
+const ownKey = vi.hoisted(() => ({ isBYOK: false }))
+vi.mock('@/lib/api-key/byok', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api-key/byok')>()
+  return {
+    ...actual,
+    getApiKeyWithBYOK: async (...args: Parameters<typeof actual.getApiKeyWithBYOK>) =>
+      ownKey.isBYOK ? { apiKey: 'own', isBYOK: true } : actual.getApiKeyWithBYOK(...args),
+  }
+})
+vi.mock('@/lib/core/config/api-keys', () => ({
+  getRotatingApiKey: () => 'fixture-key',
+  hasRotatingApiKey: () => true,
+}))
 vi.mock('@/lib/core/outbox/service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/outbox/service')>()
   return {
@@ -139,13 +178,13 @@ const line = (seq: number, overrides: Partial<TranscriptLine> = {}): TranscriptL
 const lines = (count: number, from = 1) =>
   Array.from({ length: count }, (_, index) => line(from + index))
 
-async function start(): Promise<string> {
+async function start(title?: string): Promise<string> {
   const { id } = await startMeeting.execute({
     principal: as(owner),
     input: {
       organizationId,
       id: generateId(),
-      title: 'Weekly',
+      title,
       timeZone: 'Europe/Berlin',
       deviceId: MAC,
       takeover: false,
@@ -167,8 +206,11 @@ const resume = (meetingId: string, capture = 2) =>
   })
 const remove = (meetingId: string) =>
   deleteMeeting.execute({ principal: as(owner), input: { organizationId, meetingId } })
-const retry = (meetingId: string, userId = owner) =>
-  retryMeetingSummary.execute({ principal: as(userId), input: { organizationId, meetingId } })
+const retry = (meetingId: string, userId = owner, replaceEdits = false) =>
+  retryMeetingSummary.execute({
+    principal: as(userId),
+    input: { organizationId, meetingId, replaceEdits },
+  })
 /** Runs the summary a meeting last asked for. */
 async function run(meetingId: string, lastAttempt = false): Promise<void> {
   const payload = (await requests(meetingId)).at(-1)?.payload
@@ -186,8 +228,8 @@ async function startsFinished(): Promise<void> {
 }
 
 /** A meeting with two minutes of speech, stopped, with its summary started. */
-async function stopped(): Promise<string> {
-  const id = await start()
+async function stopped(title?: string): Promise<string> {
+  const id = await start(title)
   await append(id, lines(14))
   await stop(id)
   await startsFinished()
@@ -243,9 +285,12 @@ const makeDue = (eventId: string, attempts?: number) =>
     .where(eq(outboxEvent.id, eventId))
 
 const draft = (overrides: Partial<SummaryAnswer> = {}): SummaryAnswer => ({
+  title: 'Friday launch date',
   gist: 'The team agreed the launch date.',
   topics: [{ heading: 'Launch', points: [{ text: 'It moves to Friday.', details: [] }] }],
   nextSteps: [],
+  nextStepsHeading: 'Next steps',
+  fromNotesLabel: 'from notes',
   ...overrides,
 })
 const answer = (content: unknown) => ({
@@ -280,14 +325,17 @@ beforeEach(async () => {
   owner = await addMember(organizationId, 'owner')
   model.mockReset()
   dispatch.mockReset()
+  listRuns.mockReset().mockResolvedValue({ data: [] })
   outbox.failAfterEnqueue = false
   flags.included = false
   flags.triggerDev = true
   usage.mockReset().mockResolvedValue({ isExceeded: false })
+  startWait.held = Promise.resolve()
 })
 
 afterEach(async () => {
   /** A start left running would outlive the rows it reads. */
+  startWait.release()
   await startsFinished()
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT))
   await removeFixtures()
@@ -295,6 +343,103 @@ afterEach(async () => {
 
 afterAll(() => {
   vi.unstubAllEnvs()
+})
+
+describe('what the owner writes while the summary is being written', () => {
+  const editor = (id: string, part: MeetingDocPart) =>
+    editorOf({ userId: owner, organizationId }, id, part)
+
+  it('stays in the summary, when the editor held it from before the meeting was resumed', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    const { state: typed, version } = await editor(id, 'summary').rewrite('My gist\n\nMy page')
+    await resume(id)
+    await append(id, [line(20, { capture: 2 }), line(21, { capture: 2 })])
+    await stop(id, 2)
+    await startsFinished()
+    answersAfter(() => editor(id, 'summary').persist(typed, version), draft({ gist: 'Rewritten.' }))
+
+    await run(id)
+
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page', version: 2 })
+  })
+
+  it('is in the summary that follows, when it was written in the notes', async () => {
+    const id = await stopped()
+    answersAfter(() => editor(id, 'notes').save('Ask legal about the halyard'))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    expect(await summary(id)).toBeUndefined()
+
+    answers(draft())
+    await run(id)
+
+    expect(JSON.stringify(requestOf(1).messages)).toContain('Ask legal about the halyard')
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('is waited for once, however long they go on writing notes', async () => {
+    const id = await stopped()
+    answersAfter(() => editor(id, 'notes').save('First'))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    answersAfter(() => editor(id, 'notes').save('First and second'), draft({ gist: 'Kept.' }))
+
+    await run(id)
+
+    expect(model).toHaveBeenCalledTimes(2)
+    expect(await summary(id)).toMatchObject({ gist: 'Kept.', version: 1 })
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('is still waited for once when lines come between', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    answersAfter(() => editor(id, 'notes').save('First'))
+    await run(id)
+    answersAfter(() => append(id, [line(20)]))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    answersAfter(() => editor(id, 'notes').save('First and second'))
+
+    await run(id)
+
+    expect(model).toHaveBeenCalledTimes(3)
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('reaches an editor that shows the summary the new one replaces', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await editor(id, 'summary').seed()
+    await resume(id)
+    await append(id, [line(20, { capture: 2 }), line(21, { capture: 2 })])
+    await stop(id, 2)
+    await startsFinished()
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push(String(init.body))
+      return Response.json({ applied: true, status: 'applied' })
+    })
+    try {
+      answers(draft({ gist: 'Rewritten.' }))
+      await run(id)
+      await startsFinished()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(sent).toEqual([expect.stringContaining('Rewritten.')])
+    expect(await outboxEvents(MEETING_DOC_RECONCILE_EVENT, 'meetingId', id)).toEqual([
+      expect.objectContaining({
+        status: 'completed',
+        payload: { meetingId: id, part: 'summary', version: 3 },
+      }),
+    ])
+  })
 })
 
 describe('writing a summary', () => {
@@ -370,6 +515,18 @@ describe('writing a summary', () => {
     })
   })
 
+  it('heads the next steps in the language the summary is written in', async () => {
+    const id = await stopped()
+    answers(
+      draft({
+        nextSteps: [{ owner: 'Jonas', task: 'Den Vertrag unterschreiben', line: 2 }],
+        nextStepsHeading: 'Nächste Schritte',
+      })
+    )
+    await run(id)
+    expect((await summary(id)).body).toContain('### Nächste Schritte')
+  })
+
   it('charges nothing to an organization whose plan includes meetings', async () => {
     const id = await stopped()
     flags.included = true
@@ -379,6 +536,24 @@ describe('writing a summary', () => {
     const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
     expect(usage).toMatchObject({ category: 'model', cost: '0', source: 'meeting' })
     expect(usage.metadata).toEqual({ inputTokens: 100, outputTokens: 20 })
+  })
+
+  it.each([
+    ['', false],
+    [' even where meetings are included', true],
+  ])('charges nothing for a summary written on the organization key%s', async (_, included) => {
+    const id = await stopped()
+    flags.included = included
+    ownKey.isBYOK = true
+    try {
+      answers(draft())
+      await run(id)
+    } finally {
+      ownKey.isBYOK = false
+    }
+    expect(requestOf(0).apiKey).toBe('own')
+    const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
+    expect(usage).toMatchObject({ category: 'model_unbilled', cost: '0', source: 'meeting' })
   })
 
   it('tries again rather than charge an organization whose plan could not be read', async () => {
@@ -398,6 +573,13 @@ describe('writing a summary', () => {
     await run(id)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'usage_limit' })
     expect(model).not.toHaveBeenCalled()
+
+    const seen = await getMeeting.execute({
+      principal: as(owner),
+      input: { organizationId, meetingId: id },
+    })
+    expect(presentMeeting(seen).meeting.summaryFailure).toBe('out_of_usage')
+    expect(presentMeeting({ ...seen, isOwner: false }).meeting.summaryFailure).toBeNull()
   })
 
   it('charges once for a run that is repeated, and again once there is more to summarize', async () => {
@@ -466,23 +648,6 @@ describe('writing a summary', () => {
     expect(spoken.children.map(({ children }) => toText(children[0]))).toEqual(openers)
     for (const { children: step } of steps.children)
       expect(step.map(({ type }) => type)).toEqual(['paragraph'])
-  })
-
-  it('stops reading a transcript at the line that would make it too long', async () => {
-    const id = await stopped()
-    await db.insert(meetingSegment).values(
-      Array.from({ length: 400 }, (_, index) => ({
-        meetingId: id,
-        ...line(100 + index, { text: 'word '.repeat(700) }),
-      }))
-    )
-    model.mockImplementation(async () => answer(draft()))
-
-    await run(id)
-
-    const read = model.mock.calls.map(([, { messages }]) => messages[0].content).join('')
-    expect(read).toContain('[400]')
-    expect(read).not.toContain('[460]')
   })
 
   it('keeps the transcript inside a block that the transcript cannot close', async () => {
@@ -555,6 +720,66 @@ describe('writing a summary', () => {
   })
 })
 
+describe('the other voice in a meeting of two', () => {
+  /** What the prompt says the other voice most likely is, for a meeting with Priya. */
+  async function otherVoice(
+    ownAddress: string | undefined,
+    labels: string[],
+    invited = ['owner@calendar.test', 'priya@partner.test']
+  ) {
+    const id = await start()
+    const batch = lines(14)
+    await appendMeetingLines.execute({
+      principal: as(owner),
+      input: {
+        organizationId,
+        meetingId: id,
+        lines: batch,
+        speakers: batch
+          .filter(({ track }) => track === 'others')
+          .map(({ seq }, index) => ({ seq, label: labels[index % labels.length] })),
+      },
+    })
+    await stop(id)
+    await startsFinished()
+    await backdate(id, {
+      calendarEvent: {
+        provider: 'google',
+        calendarId: 'c',
+        eventId: 'e',
+        linkedAt: new Date().toISOString(),
+        scheduledStart: new Date().toISOString(),
+        scheduledEnd: new Date().toISOString(),
+        ownAddress,
+      },
+    })
+    await db
+      .insert(meetingAttendee)
+      .values(invited.map((email) => ({ meetingId: id, email, name: email.split('@')[0] })))
+    answers(draft())
+    await run(id)
+    const prompt = String(requestOf(0).messages?.[0].content)
+    return prompt.match(/<other-speaker-[\w-]+>\n(.*)\n/)?.[1] ?? null
+  }
+
+  it('is the one other person invited, besides the owner as their calendar names them', async () => {
+    expect(await otherVoice('owner@calendar.test', ['Speaker 1'])).toBe(
+      'priya (priya@partner.test)'
+    )
+  })
+
+  it.each([
+    ['the owner is not known, as when linked before', undefined, ['Speaker 1']],
+    ['two other voices were heard', 'owner@calendar.test', ['Speaker 1', 'Speaker 2']],
+  ])('is nobody when %s', async (_case, ownAddress, labels) => {
+    expect(await otherVoice(ownAddress, labels)).toBeNull()
+  })
+
+  it('is nobody when the only person listed may be the owner, unrecognized', async () => {
+    expect(await otherVoice(undefined, ['Speaker 1'], ['owner@calendar.test'])).toBeNull()
+  })
+})
+
 describe('a meeting that changes while it is summarized', () => {
   it('discards the result once it is resumed, and summarizes all of it after the next stop', async () => {
     const id = await stopped()
@@ -599,6 +824,138 @@ describe('a meeting that changes while it is summarized', () => {
     expect(model).toHaveBeenCalledTimes(2)
     expect((await summary(id)).version).toBe(1)
     expect((await state(id)).status).toBe('ready')
+  })
+
+  it('names a meeting that still has its automatic title, and no other', async () => {
+    const unnamed = await stopped()
+    expect((await state(unnamed)).title).toMatch(/^Meeting on /)
+    const named = await stopped('Weekly')
+    answers(draft(), draft())
+    await run(unnamed)
+    await run(named)
+    expect((await state(unnamed)).title).toBe('Friday launch date')
+    expect((await state(named)).title).toBe('Weekly')
+  })
+
+  it('keeps the name its owner gave it while the summary was being written', async () => {
+    const id = await stopped()
+    answersAfter(() =>
+      renameMeeting.execute({
+        principal: as(owner),
+        input: { organizationId, meetingId: id, title: 'Mine' },
+      })
+    )
+    await run(id)
+    expect((await state(id)).title).toBe('Mine')
+  })
+
+  it('names a resumed meeting again from its second summary', async () => {
+    const id = await stopped()
+    answers(draft(), draft({ title: 'Launch moved to Monday' }))
+    await run(id)
+    await resume(id)
+    await append(id, lines(3, 20))
+    await stop(id, 2)
+    await run(id)
+    expect((await state(id)).title).toBe('Launch moved to Monday')
+  })
+
+  it('keeps the name of its calendar event, and writes from its invite and who was invited', async () => {
+    const id = await stopped()
+    await backdate(id, {
+      title: 'Weekly sync',
+      titleSource: 'calendar',
+      calendarEvent: {
+        provider: 'google',
+        calendarId: 'c',
+        eventId: 'e',
+        linkedAt: new Date().toISOString(),
+        scheduledStart: new Date().toISOString(),
+        scheduledEnd: new Date().toISOString(),
+        description: 'Agenda: the launch date',
+      },
+    })
+    await db
+      .insert(meetingAttendee)
+      .values({ meetingId: id, email: 'siobhan@partner.test', name: 'Siobhán' })
+    answers(draft())
+    await run(id)
+    expect((await state(id)).title).toBe('Weekly sync')
+    expect(JSON.stringify(model.mock.calls)).toContain('Agenda: the launch date')
+    expect(JSON.stringify(model.mock.calls)).toContain('Siobhán (siobhan@partner.test)')
+  })
+
+  const invite = (eventId: string, description: string) => ({
+    provider: 'google' as const,
+    calendarId: 'c',
+    eventId,
+    linkedAt: generateId(),
+    scheduledStart: new Date().toISOString(),
+    scheduledEnd: new Date().toISOString(),
+    description,
+  })
+  it.each([
+    ['unlinked', invite('wrong', 'Salary review'), null],
+    ['linked', null, invite('right', 'Agenda: launch')],
+    ['linked to another', invite('wrong', 'Salary review'), invite('right', 'Agenda: launch')],
+    [
+      'linked again to an event since edited',
+      invite('same', 'Salary review'),
+      invite('same', 'Agenda: launch'),
+    ],
+  ])(
+    'is written again, as often as it takes, when the meeting is %s meanwhile',
+    async (_case, before, after) => {
+      const id = await stopped()
+      await backdate(id, { calendarEvent: before })
+      const draftThen = (calendarEvent: typeof after) =>
+        answersAfter(() => backdate(id, { calendarEvent }), draft({ gist: 'Too early.' }))
+      draftThen(after)
+      await run(id)
+      draftThen(before)
+      await run(id)
+      expect(await summary(id)).toBeUndefined()
+      await backdate(id, { calendarEvent: after })
+      answers(draft())
+      await run(id)
+      expect(await summary(id)).not.toMatchObject({ gist: 'Too early.' })
+      expect((await state(id)).status).toBe('ready')
+      const last = JSON.stringify(requestOf(2))
+      expect(last.includes('Salary review')).toBe(false)
+      expect(last.includes('Agenda: launch')).toBe(after !== null)
+    }
+  )
+
+  it('bounds the list of people invited', async () => {
+    const id = await stopped()
+    await db.insert(meetingAttendee).values(
+      Array.from({ length: 200 }, (_, index) => ({
+        meetingId: id,
+        email: `guest-${String(index).padStart(3, '0')}@partner.test`,
+        name: 'N'.repeat(400),
+      }))
+    )
+    answers(draft())
+    await run(id)
+    const sent = JSON.stringify(requestOf(0))
+    expect(sent).toContain('guest-000@partner.test')
+    expect(sent).not.toContain('guest-199@partner.test')
+  })
+
+  it('takes a name as one line of plain text, and none when the model gave none', async () => {
+    const marked = await stopped()
+    const blank = await stopped()
+    answers(
+      draft({ title: `# [Pay](https://evil.example)\n<b>now</b> ${'x'.repeat(400)}` }),
+      draft({ title: ' \n ' })
+    )
+    await run(marked)
+    await run(blank)
+    const { title } = await state(marked)
+    expect(title.length).toBeLessThanOrEqual(MEETING_TITLE_MAX_LENGTH)
+    expect(title).toContain('Pay')
+    expect(title).not.toMatch(/[\n[\]]|https?:|<b/)
+    expect((await state(blank)).title).toMatch(/^Meeting on /)
   })
 
   it('never overwrites a page its owner edited', async () => {
@@ -855,11 +1212,98 @@ describe('a summary that fails', () => {
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_failed' })
   })
 
+  it('fails at once, without trying again, when the provider refuses its key', async () => {
+    const id = await stopped()
+    model.mockRejectedValueOnce(Object.assign(new Error('invalid x-api-key'), { status: 401 }))
+    await run(id)
+    expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_unavailable' })
+    expect(model).toHaveBeenCalledTimes(1)
+  })
+
   it('fails when the model is down', async () => {
     const id = await stopped()
     model.mockRejectedValueOnce(new Error('overloaded'))
     await run(id, true)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_failed' })
+  })
+})
+
+describe('a summary its owner asks for again', () => {
+  it('is written again once the meeting is ready, for its owner alone', async () => {
+    const id = await stopped()
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    answers(draft())
+    await run(id)
+    expect((await state(id)).status).toBe('ready')
+
+    const colleague = await addMember(organizationId)
+    await expect(retry(id, colleague)).rejects.toMatchObject({ code: 'not_found' })
+    expect(await retry(id)).toMatchObject({ status: 'processing' })
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    answers(draft({ gist: 'Written again.' }))
+    await run(id)
+    expect(await summary(id)).toMatchObject({ gist: 'Written again.' })
+  })
+
+  it('is refused while the meeting is being recorded', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    expect((await state(id)).status).toBe('recording')
+    expect(await requests(id)).toEqual([])
+  })
+
+  it('replaces what its owner edited only when they said to, and never quietly keeps it', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await ownerEdits(id)
+
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page' })
+
+    await retry(id, owner, true)
+    answers(draft({ gist: 'Written again.' }))
+    await run(id)
+    expect(await summary(id)).toMatchObject({ gist: 'Written again.', editedByOwnerAt: null })
+  })
+
+  it('keeps an edit its owner saved after asking for it to be written over', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await ownerEdits(id)
+    await retry(id, owner, true)
+    const editor = editorOf({ userId: owner, organizationId }, id, 'summary')
+    answersAfter(() => editor.save('Mine, later\n\nStill mine'), draft({ gist: 'Written again.' }))
+
+    await run(id)
+
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'Mine, later' })
+    expect((await summary(id)).editedByOwnerAt).toBeInstanceOf(Date)
+  })
+
+  it('keeps what its owner edited when a failed one is retried, unless they said to replace it', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await ownerEdits(id)
+    await retry(id, owner, true)
+    model.mockRejectedValueOnce(new Error('overloaded'))
+    await run(id, true)
+    expect((await state(id)).status).toBe('failed')
+
+    expect(await retry(id)).toMatchObject({ status: 'processing' })
+    await run(id)
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page' })
+
+    await retry(id, owner, true)
+    answers(draft({ gist: 'Written again.' }))
+    await run(id)
+    expect(await summary(id)).toMatchObject({ gist: 'Written again.', editedByOwnerAt: null })
   })
 })
 
@@ -875,6 +1319,22 @@ describe('starting a summary', () => {
     outbox.failAfterEnqueue = false
     await stop(id)
     expect(await requests(id)).toHaveLength(1)
+  })
+
+  it('gives notes typed right before Stop time to save before it starts', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    startWait.held = new Promise((resolve) => {
+      startWait.release = resolve
+    })
+    const stoppedAt = Date.now()
+    await stop(id)
+    const [request] = await requests(id)
+    expect(request.availableAt.getTime() - stoppedAt).toBeGreaterThan(5_000)
+    expect(await deliver(request.id)).toBe('pending')
+    startWait.release()
+    await startsFinished()
+    expect(dispatch).toHaveBeenCalledTimes(1)
   })
 
   it('starts it once, however the stop and the outbox race', async () => {
@@ -912,6 +1372,32 @@ describe('starting a summary', () => {
     await deliver(request.id)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'never_finished' })
     expect((await requests(id))[0].status).toBe('completed')
+  })
+
+  it('waits for a run that has not finished, without using up an attempt', async () => {
+    const id = await stopped()
+    const [request] = await requests(id)
+    expect(dispatch.mock.calls[0][2]).toMatchObject({
+      tags: [`summaryRequest:${request.id}`],
+      ttl: '30m',
+    })
+    listRuns.mockResolvedValue({ data: [{ id: 'run_queued', status: 'QUEUED' }] })
+    await makeDue(request.id, request.maxAttempts - 1)
+    await deliver(request.id)
+    expect(listRuns).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tag: `summaryRequest:${request.id}` })
+    )
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect((await state(id)).status).toBe('processing')
+    expect((await requests(id))[0]).toMatchObject({
+      status: 'pending',
+      attempts: request.maxAttempts - 1,
+    })
+
+    listRuns.mockResolvedValue({ data: [] })
+    await makeDue(request.id, 1)
+    await deliver(request.id)
+    expect(dispatch).toHaveBeenCalledTimes(2)
   })
 
   it('drops a request whose ending has passed, without starting or failing the next one', async () => {

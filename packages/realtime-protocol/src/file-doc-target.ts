@@ -1,13 +1,17 @@
 import {
+  isMeetingDocPart,
+  meetingDocRoom,
+  meetingDocTarget,
   projectFileDocRoom,
   projectFileDocTarget,
   ROOM_TYPES,
   type RoomRef,
+  type RoomType,
 } from '@sim/realtime-protocol/rooms'
 
 /** An asserted owner; the relay still resolves current access through the owning application. */
 export interface FileDocOwner {
-  entityType: 'workspace' | 'project'
+  entityType: 'workspace' | 'project' | 'meeting'
   entityId: string
 }
 
@@ -24,20 +28,60 @@ interface FileDocWireTarget {
 }
 
 interface OwnerCodec {
+  roomType: RoomType
   room(entityId: string, fileId: string): RoomRef
   admission(entityId: string, fileId: string): string
+  /** The target a room of this type addresses, or null when its id names none. */
+  target(room: RoomRef): FileDocWireTarget | null
+  /** Set by an owner whose documents are a fixed few, rather than files with ids of their own. */
+  hasDocument?(fileId: string): boolean
 }
 
 const OWNER_CODECS: Record<FileDocOwner['entityType'], OwnerCodec> = {
   workspace: {
+    roomType: ROOM_TYPES.WORKSPACE_FILE_DOC,
     room: (_entityId, fileId) => ({ type: ROOM_TYPES.WORKSPACE_FILE_DOC, id: fileId }),
     admission: (_entityId, fileId) => `file-doc-admission:${fileId}`,
+    target: (room) => ({ fileId: room.id }),
   },
   project: {
+    roomType: ROOM_TYPES.PROJECT_FILE_DOC,
     room: projectFileDocRoom,
     admission: (entityId, fileId) => `file-doc-admission:${entityId}/${fileId}`,
+    target(room) {
+      const project = projectFileDocTarget(room)
+      return (
+        project && {
+          fileId: project.fileId,
+          owner: { entityType: 'project', entityId: project.projectId },
+        }
+      )
+    },
+  },
+  meeting: {
+    roomType: ROOM_TYPES.MEETING_DOC,
+    room(entityId, fileId) {
+      if (!isMeetingDocPart(fileId)) throw new Error('Invalid meeting document')
+      return meetingDocRoom(entityId, fileId)
+    },
+    admission: (entityId, fileId) => `file-doc-admission:meeting/${entityId}/${fileId}`,
+    target(room) {
+      const meeting = meetingDocTarget(room)
+      return (
+        meeting && {
+          fileId: meeting.part,
+          owner: { entityType: 'meeting', entityId: meeting.meetingId },
+        }
+      )
+    },
+    hasDocument: isMeetingDocPart,
   },
 }
+
+/** The room types that carry a live document, whoever owns it. */
+export const FILE_DOC_ROOM_TYPES: readonly RoomType[] = Object.values(OWNER_CODECS).map(
+  ({ roomType }) => roomType
+)
 
 /** Normalize old wire hints once; unknown owners and conflicting assertions never fall back. */
 export function parseFileDocTarget(input: {
@@ -65,6 +109,7 @@ export function parseFileDocTarget(input: {
     owner.entityId !== owner.entityId.trim() ||
     /[/:]/.test(owner.entityId) ||
     /[/:]/.test(fileId) ||
+    OWNER_CODECS[owner.entityType].hasDocument?.(fileId) === false ||
     (input.projectId !== undefined &&
       (owner.entityType !== 'project' || owner.entityId !== input.projectId))
   )
@@ -88,11 +133,8 @@ export function fileDocAdmissionRoom(target: FileDocWireTarget): string {
 
 /** Workspace ownership is resolved after authorization because legacy room names omit it. */
 export function fileDocTargetFromRoom(room: RoomRef): FileDocWireTarget | null {
-  if (room.type === ROOM_TYPES.WORKSPACE_FILE_DOC) return { fileId: room.id }
-  const project = projectFileDocTarget(room)
-  return project
-    ? { fileId: project.fileId, owner: { entityType: 'project', entityId: project.projectId } }
-    : null
+  const codec = Object.values(OWNER_CODECS).find(({ roomType }) => roomType === room.type)
+  return codec?.target(room) ?? null
 }
 
 /** Include explicit ownership while retaining the Project hint understood by older relays. */

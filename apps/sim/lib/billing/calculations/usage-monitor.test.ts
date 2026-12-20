@@ -1,10 +1,10 @@
 import { dbChainMockFns, resetDbChainMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { billingAccessMock } from '@sim/testing/mocks/billing-access.mock'
-import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
 import {
   billingUsageLogMock,
   billingUsageLogMockFns,
 } from '@sim/testing/mocks/billing-usage-log.mock'
+import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
 import { organizationMemberLimitsMock } from '@sim/testing/mocks/organization-member-limits.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -33,10 +33,9 @@ const mockGetBillingPeriodUsageCost = billingUsageLogMockFns.mockGetBillingPerio
 const mockGetUserUsageLimit = billingUsageMockFns.mockGetUserUsageLimit
 
 afterAll(() => {
+  resetEnvFlagsMock()
   resetDbChainMock()
 })
-
-afterAll(resetEnvFlagsMock)
 
 describe('checkUsageStatus', () => {
   beforeEach(() => {

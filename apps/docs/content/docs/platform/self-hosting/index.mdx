@@ -1,24 +1,22 @@
 ---
 title: Self-hosting
-description: Deploy and operate Sim on your own infrastructure
+description: Run Sim on your own infrastructure, from a first install to production
 ---
 
-Sim runs on your infrastructure as the app, realtime, PostgreSQL with pgvector, Redis, and a scheduler. [Architecture](/platform/self-hosting/architecture) shows how they connect and where state lives.
+Sim runs on your infrastructure as the app, realtime, PostgreSQL with pgvector, Redis, and a scheduler. Docker Compose runs them on one host; the Helm chart runs them on a Kubernetes cluster.
+
+## The path
+
+1. **Get Sim running.** On one host, run `npx sim-setup` and follow [Docker Compose](/platform/self-hosting/docker). On a cluster, follow [Kubernetes](/platform/self-hosting/kubernetes); on EKS, AKS, or GKE, plan the cloud resources first with [Reference architectures](/platform/self-hosting/reference-architectures). Create your account, then close sign-up.
+2. **Turn on Chat.** Create a key on Sim Cloud and set `COPILOT_API_KEY`. Add model provider keys for Agent blocks and an embedding provider for knowledge bases. See [Models, Chat, and knowledge bases](/platform/self-hosting/chat).
+3. <span id="production-checklist" />**Go to production.** Serve HTTPS, configure storage and email, back up, and verify. See [Go to production](/platform/self-hosting/production).
 
 ## Choose a deployment
 
 | Deployment | Use it for | Bundled for you |
 | --- | --- | --- |
 | [Docker Compose](/platform/self-hosting/docker) | One host | PostgreSQL, Redis, and the scheduler |
-| [Kubernetes](/platform/self-hosting/kubernetes) | A cluster you operate, with replicas and autoscaling | PostgreSQL and Redis for evaluation, and the scheduled jobs |
-
-On a single host, one command installs and starts Sim:
-
-```bash
-npx sim-setup
-```
-
-On EKS, AKS, or GKE, plan managed databases, storage, and identity with [Reference architectures](/platform/self-hosting/reference-architectures).
+| [Kubernetes](/platform/self-hosting/kubernetes) | A cluster you operate, with replicas and autoscaling | PostgreSQL and Redis for evaluation, and the scheduler |
 
 ## Requirements
 
@@ -32,27 +30,63 @@ Size for concurrent executions, file processing, vector queries, and database gr
 
 The Helm chart requests 4 GiB for the app and limits it to 8 GiB; Compose limits it to 8 GiB. Memory-heavy executions and document parsing can need more. See [Scaling](/platform/self-hosting/scaling).
 
-## External dependencies
+## What needs a provider [#external-dependencies]
 
 The editor and execution engine run inside your deployment. These features need a provider you configure:
 
 | Feature | Dependency |
 | --- | --- |
-| Agent blocks | A model provider key, or a self-hosted endpoint such as Ollama, vLLM, LM Studio, or LiteLLM. See [Local models](/platform/self-hosting/local-models). |
-| Knowledge bases | An embedding provider: OpenAI, Azure OpenAI, OpenRouter, Gemini, Amazon Titan on Bedrock, or your own Ollama. See [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases). |
-| Chat | `COPILOT_API_KEY` for the Mothership on Sim Cloud, or your own Mothership. See [Chat service](/platform/self-hosting/chat). |
-| Sim Search | `KNOWLEDGE_MEMBER_ACCESS`, `CREDENTIAL_GROUPS`, an organization, and a provider app for most sources. See [Sim Search](/platform/self-hosting/search). |
-| OAuth integrations | A provider app and its client credentials for each service. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth). |
+| Agent blocks | A model provider key, saved per workspace under **Settings → BYOK**; Amazon Bedrock or Azure on the deployment's credentials; or a model server you run, such as Ollama, vLLM, LM Studio, or LiteLLM. See [Local models](/platform/self-hosting/chat#local-models). |
+| Knowledge bases | An embedding provider: OpenAI, Azure OpenAI, OpenRouter, Gemini, Amazon Titan on Bedrock, or your own Ollama. See [Knowledge bases](/platform/self-hosting/chat#knowledge-bases). |
+| Chat | `COPILOT_API_KEY`. See [Turn on Chat](/platform/self-hosting/chat#use-the-sim-hosted-service). |
+| Sim Search | An organization, `KNOWLEDGE_MEMBER_ACCESS`, `CREDENTIAL_GROUPS`, and a provider app for most sources. See [Sim Search](/platform/self-hosting/integrations-oauth#sim-search). |
+| OAuth integrations | A provider app and its client credentials for each service. See [Integrations and Sim Search](/platform/self-hosting/integrations-oauth). |
 | Enterprise features (SSO, SCIM, audit logs, permission groups) | `ENTERPRISE_ENABLED` and an organization. See [Self-hosted enterprise](/platform/enterprise/self-hosted). |
-| Python, Shell, imported JavaScript, and Pi | A remote sandbox: E2B, Daytona, or Kubernetes. Plain JavaScript runs locally. See [Sandboxes](/platform/self-hosting/sandboxes). |
+| Python, Shell, imported JavaScript, and Pi | A remote sandbox: E2B, Daytona, or Kubernetes. Plain JavaScript runs locally. See [Code sandboxes](/platform/self-hosting/sandboxes). |
 
-## Production checklist
+## Services
 
-1. Serve one public HTTPS origin and route `/socket.io` to realtime. See [Networking](/platform/self-hosting/networking).
-2. Store the generated secrets and back up the encryption keys separately from the database. See [Secrets](/platform/self-hosting/security#secrets).
-3. Configure [object storage](/platform/self-hosting/object-storage) for uploads.
-4. Configure [email](/platform/self-hosting/email) for invitations, verification, and password resets.
-5. Confirm the scheduler runs with `CRON_SECRET`. See [Background jobs](/platform/self-hosting/background-jobs).
-6. Restrict who can sign up. See [Authentication](/platform/self-hosting/authentication#controlling-who-can-sign-up).
-7. Pin a release and back up the database before every upgrade. See [Upgrades](/platform/self-hosting/upgrades).
-8. Work through [Verify your install](/platform/self-hosting/verify) and the [pre-launch checklist](/platform/self-hosting/security#pre-launch-checklist).
+| Service | Image | Port | Required |
+| --- | --- | --- | --- |
+| **app** | `ghcr.io/simstudioai/simstudio` | 3000 | Yes |
+| **realtime** | `ghcr.io/simstudioai/realtime` | 3002 | Yes |
+| **migrations** | `ghcr.io/simstudioai/migrations` | None | Yes, once per release |
+| **postgresql** | `pgvector/pgvector:pg17` | 5432 | Yes |
+| **redis** | `redis:7-alpine` | 6379 | Yes |
+| **scheduler** | `ghcr.io/simstudioai/cron` | None | For scheduled work |
+| **pii** | `ghcr.io/simstudioai/pii` | 5001 | Optional |
+| **ollama** | `ollama/ollama` | 11434 | Optional |
+
+**App.** The Next.js app serves the editor, the API, and workflow execution. Plain JavaScript runs in isolated-vm workers inside the app container and shares its memory; other code runs in a [remote sandbox](/platform/self-hosting/sandboxes). Background jobs run in the app on a database-backed queue.
+
+**Realtime.** A Bun Socket.IO server for collaborative editing and live execution updates, served under `/socket.io` on the app's hostname. It shares PostgreSQL, `BETTER_AUTH_SECRET`, and Redis with the app, so users sign in once.
+
+**Migrations.** Apply schema and data migrations, then exit. Compose runs them before the app starts; Helm runs them as an init container on every app pod, and already-applied migrations are skipped. They are forward-only; see [Upgrades and backups](/platform/self-hosting/upgrades).
+
+**PostgreSQL** needs the pgvector extension. **Redis** is required at any replica count. See [PostgreSQL, Redis, and object storage](/platform/self-hosting/storage). **The scheduler** calls authenticated app endpoints; see [Background jobs](/platform/self-hosting/scaling#background-jobs).
+
+Chat runs on a separate service, the Mothership. Most deployments use the one on Sim Cloud; enterprise customers can [run their own](/platform/enterprise/mothership).
+
+## Request paths
+
+| Traffic | Path |
+| --- | --- |
+| Editor and API | Browser → proxy or ingress → app:3000 → PostgreSQL, Redis, object storage |
+| Collaboration | Browser → proxy or ingress → realtime:3002 (`/socket.io`, WebSocket) → Redis → other realtime pods |
+| File upload | Browser → app opens an upload session. With object storage, the browser uploads to the bucket with signed URLs; on local storage, bytes stream through the app. Downloads always go through the app. |
+| Workflow execution | Trigger → app → local workers or remote sandbox → results in PostgreSQL, progress in Redis |
+| Scheduled work | Scheduler → internal app:3000 with `Authorization: Bearer $CRON_SECRET` |
+| Outbound | App → model providers, integrations, email, object storage, telemetry |
+
+Expose only the app and realtime. PostgreSQL, Redis, PII, and the job endpoints stay internal. Cloud buckets must accept CORS requests from the Sim origin and be reachable from browsers.
+
+## Where state lives
+
+| Store | Holds | Back up with |
+| --- | --- | --- |
+| PostgreSQL | Workflows, runs, logs, accounts, credentials, knowledge base embeddings, tables | `pg_dump`, snapshots, point-in-time recovery |
+| Object storage | Files, knowledge base documents, execution outputs, avatars | Bucket versioning, or volume backups for local storage |
+| Secrets | `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, `CRON_SECRET` | A secret manager, plus a separate recovery copy |
+| Redis | Rate limits, locks, one-time codes, live events | Nothing; losing it interrupts in-flight work only |
+
+A database backup is unreadable without its `ENCRYPTION_KEY`; see [Secrets](/platform/self-hosting/security#secrets). [Upgrades and backups](/platform/self-hosting/upgrades#back-up) has the backup and restore commands.

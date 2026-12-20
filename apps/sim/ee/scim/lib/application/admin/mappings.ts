@@ -8,6 +8,7 @@ import {
   scimGroupMapping,
   scimGroupMember,
   scimUser,
+  workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, count, eq, isNull, sql } from 'drizzle-orm'
@@ -130,9 +131,20 @@ export const listScimGroupMappings = defineAuthorizedScimAdminUseCase({
         .where(eq(scimGroup.connectionId, connection.id))
         .orderBy(scimGroup.displayName),
       db
-        .select({ ...MAPPING_COLUMNS, groupDisplayName: scimGroup.displayName })
+        .select({
+          ...MAPPING_COLUMNS,
+          groupDisplayName: scimGroup.displayName,
+          workspaceName: workspace.name,
+        })
         .from(scimGroupMapping)
         .innerJoin(scimGroup, eq(scimGroup.id, scimGroupMapping.groupId))
+        .leftJoin(
+          workspace,
+          and(
+            eq(workspace.id, scimGroupMapping.workspaceId),
+            eq(workspace.organizationId, input.organizationId)
+          )
+        )
         .where(eq(scimGroup.connectionId, connection.id)),
       db
         .select({ groupId: scimGroupMember.groupId, value: count() })
@@ -150,12 +162,13 @@ export const listScimGroupMappings = defineAuthorizedScimAdminUseCase({
     const mappingsByGroup = new Map<string, ScimGroupMappingView[]>()
     for (const row of mappings) {
       const list = mappingsByGroup.get(row.groupId) ?? []
-      list.push(
-        toMappingView(
+      list.push({
+        ...toMappingView(
           row,
           row.targetKind === 'permission_group' ? (unassignedCounts.get(row.id) ?? 0) : null
-        )
-      )
+        ),
+        workspaceName: row.workspaceName,
+      })
       mappingsByGroup.set(row.groupId, list)
     }
 

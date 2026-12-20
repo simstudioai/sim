@@ -2,14 +2,16 @@
 # supplies the app, realtime, migrations, Redis, cron and Postgres (with their
 # required .env secrets); this file only adds an Ollama server and points the
 # app at it. Add OLLAMA_URL=http://ollama:11434 to .env, then pick exactly one
-# of the cpu or gpu profiles:
+# of the cpu or gpu profiles. Set COMPOSE_FILE=docker-compose.prod.yml:docker-compose.ollama.yml
+# in .env (separate the files with ; instead of : on Windows) so every docker compose
+# command layers both files:
 #
-#   docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile cpu up -d
-#   docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile gpu up -d
+#   docker compose --profile cpu up -d
+#   docker compose --profile gpu up -d
 #
 # Pull the starter model once (Ollama must already be running):
 #
-#   docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile setup run --rm model-setup
+#   docker compose --profile setup run --rm model-setup
 #
 # Ollama is not published to the host: only the app reaches it, over the
 # Compose network as ollama:11434.

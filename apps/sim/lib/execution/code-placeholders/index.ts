@@ -18,9 +18,8 @@ async function dispatchCodePlaceholderCompilation(
 ): Promise<CompiledCodePlaceholders> {
   switch (input.language) {
     case CodeLanguage.JavaScript: {
-      const { compileJavaScriptPlaceholders } = await import(
-        '@/lib/execution/code-placeholders/javascript'
-      )
+      const { compileJavaScriptPlaceholders } =
+        await import('@/lib/execution/code-placeholders/javascript')
       return compileJavaScriptPlaceholders(input)
     }
     case CodeLanguage.Python: {

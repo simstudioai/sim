@@ -24,6 +24,7 @@ import type {
   BrowserPanelAnchor,
   BrowserPanelBounds,
   BrowserPanelSnapshot,
+  BrowserPanelSnapshotEncoding,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -104,6 +105,11 @@ export function isComputerUsePermission(value: unknown): value is ComputerUsePer
   return COMPUTER_USE_PERMISSIONS.some((permission) => permission === value)
 }
 
+/** What the calling web app can parse in a Computer Use reply. */
+export interface ComputerUseExecuteOptions {
+  nodeState?: boolean
+}
+
 /** Optional so a new web deployment remains compatible with older desktop shells. */
 interface SimDesktopComputerUseApi {
   /**
@@ -122,9 +128,15 @@ interface SimDesktopComputerUseApi {
   setAskForApps?(ask: boolean): Promise<ComputerUseStatus>
   listAppPermissions(): Promise<ComputerUseAppPermission[]>
   revokeApp(bundleId: string): Promise<void>
+  /**
+   * `options.nodeState` says this web app parses nodes' selected, expanded and checked fields; without
+   * it a newer shell leaves them out, so an older (self-hosted) web app's strict parse still accepts
+   * the reply. Older shells ignore the argument.
+   */
   executeTool(
     toolCallId: string,
-    params: ComputerUseWithAppCommandsInput
+    params: ComputerUseWithAppCommandsInput,
+    options?: ComputerUseExecuteOptions
   ): Promise<ComputerUseResult | ComputerUseToolFailure>
   cancel(toolCallId?: string): Promise<void>
   onActivity(callback: (activity: ComputerUseActivity | null) => void): () => void
@@ -263,6 +275,17 @@ export interface SimDesktopBrowserAgentApi {
   /** New shells can atomically force-hide a native page before renderer effects paint. */
   readonly supportsAtomicPanelOcclusion?: true
   /**
+   * Panel actions newer than the original set that this shell handles. Older
+   * shells ignore an unknown action, so the renderer only offers a control
+   * that needs one when the shell lists it here.
+   */
+  readonly optionalPanelActions?: readonly BrowserPanelAction['action'][]
+  /**
+   * Present on shells that run `browser_fill_saved_login`, so the server offers
+   * that tool only to them.
+   */
+  readonly savedLoginFill?: true
+  /**
    * Confirms that this renderer can present and answer legacy site-origin prompts.
    * Only installed shells with the retired per-task navigation gate expose this.
    */
@@ -320,7 +343,10 @@ export interface SimDesktopBrowserAgentApi {
     scopeId: string
   ): void
   /** Capture the current page before opening renderer-owned UI above it. */
-  capturePanelSnapshot(scopeId: string): Promise<BrowserPanelSnapshot | null>
+  capturePanelSnapshot(
+    scopeId: string,
+    encoding?: BrowserPanelSnapshotEncoding
+  ): Promise<BrowserPanelSnapshot | null>
   /** Hide/reveal the native page after its replacement frame has painted. */
   setPanelOccluded(occluded: boolean, scopeId: string, force?: boolean): Promise<boolean>
   /** Report whether renderer-owned browser chrome owns the user's interaction context. */
@@ -387,6 +413,11 @@ export interface SimDesktopBrowserAgentApi {
   onToolbarCommand(callback: (command: BrowserToolbarCommand, scopeId: string) => void): () => void
   /** Subscribe when selected page text is attached to the owning chat input. */
   onAddToChat(callback: (payload: BrowserAddToChatPayload) => void): () => void
+  /**
+   * Subscribe when the user asks about a whole page with nothing selected.
+   * Optional for installed shells that predate Ask About This Page.
+   */
+  onAddPageToChat?(callback: (page: BrowserPageReference) => void): () => void
   /** Subscribe when the device-level browser appearance preference changes. */
   onAppearanceThemeChanged(callback: (theme: DesktopAppearanceTheme) => void): () => void
   /** Subscribe to live tab-list changes. */
@@ -421,14 +452,19 @@ export interface BrowserDownloadsState {
 /** Renderer navigation requested by the native browser toolbar menu. */
 export type BrowserToolbarCommand = 'browser-settings' | 'import' | 'passwords'
 
-/** Selected text and live page identity handed from the native browser to Sim. */
-export interface BrowserAddToChatPayload {
-  text: string
+/** Live identity of one browser page, handed from the native browser to Sim. */
+export interface BrowserPageReference {
   tabId: string
   /** Current public web address. Omitted for non-http(s) pages. */
   url?: string
   title?: string
   scopeId: string
+}
+
+/** Selected text and the page it came from. */
+export interface BrowserAddToChatPayload extends BrowserPageReference {
+  /** Selected page text, never empty. */
+  text: string
 }
 
 /**
@@ -565,10 +601,7 @@ interface SimDesktopBrowserImportApi {
 
 /** Why a page could not be continued in another browser. */
 export type BrowserContinueSignInError =
-  | 'chrome-not-found'
-  | 'unsupported-page'
-  | 'launch-failed'
-  | 'unknown'
+  'chrome-not-found' | 'unsupported-page' | 'launch-failed' | 'unknown'
 
 /** A sign-in waiting in another browser to be brought back. */
 export interface BrowserPendingSignIn {
@@ -645,6 +678,13 @@ export interface BrowserCredentialMetadata {
   icon?: string
 }
 
+/** A saved login the user let the agent sign in with on its own site. No password. */
+export interface BrowserAgentSignIn {
+  origin: string
+  credentialId: string
+  username: string
+}
+
 /**
  * Whether the active browser tab is showing a login form that Sim holds a
  * credential for — just enough to decide whether to offer the fill affordance.
@@ -668,7 +708,9 @@ export interface BrowserFillAvailability {
  * that state through {@link SimDesktopBrowserCredentialsApi.isAvailable};
  * there is no plaintext fallback. The agent has no path to any of it:
  * management calls require the Sim app origin, filling additionally requires
- * a real user gesture, and no browser tool maps to these channels.
+ * a real user gesture, and no browser tool maps to these channels. The agent's
+ * own `browser_fill_saved_login` runs entirely in the shell, behind a per-site
+ * grant the user gives in a trusted prompt, and never returns a secret.
  */
 interface SimDesktopBrowserCredentialsApi {
   /** False when OS-backed encryption is unavailable and passwords are disabled. */
@@ -724,6 +766,14 @@ interface SimDesktopBrowserCredentialsApi {
     callback: (state: BrowserFillAvailability) => void,
     scopeId: string
   ): () => void
+  /** Sites the user chose never to save a password for. Absent on older shells. */
+  listNeverSaved?(): Promise<string[]>
+  /** Offer to save passwords on a site again; resolves the remaining list. */
+  allowSaving?(origin: string): Promise<string[]>
+  /** Saved logins the agent may sign in with. Absent on older shells. */
+  listAgentSignIns?(): Promise<BrowserAgentSignIn[]>
+  /** Stop the agent signing in with one saved login; resolves the remaining list. */
+  revokeAgentSignIn?(origin: string, credentialId: string): Promise<BrowserAgentSignIn[]>
 }
 
 export interface LocalFilesystemMount {
@@ -1256,6 +1306,12 @@ export interface DesktopUpdateState {
    * and the advance action opens the installer in the browser.
    */
   manual?: boolean
+  /**
+   * True when the organization manages updates (the `disableAutoUpdates`
+   * managed preference): the shell never checks for or offers an update, so
+   * `status` stays `idle`.
+   */
+  disabledByPolicy?: boolean
 }
 
 /** The shell updater surface. */
@@ -1307,8 +1363,7 @@ export interface DesktopServerConfiguration {
 
 /** Outcome of a server change. On success the shell relaunches immediately. */
 export type DesktopServerChangeResult =
-  | { ok: true; origin: string; unchanged: boolean }
-  | { ok: false; error: string }
+  { ok: true; origin: string; unchanged: boolean } | { ok: false; error: string }
 
 /**
  * Reading and changing the server origin. Exposed only to the shell's own
@@ -1366,6 +1421,7 @@ export type DesktopMeetingNotice =
   /** Paused because the Mac went to sleep, or stopped because it slept for long. */
   | 'sleep_paused'
   | 'sleep_stopped'
+  /** Sent only by apps before 0.9.84, which paused when speech-to-text was out of reach. */
   | 'transcription_unavailable'
 
 /** The meeting this Mac is recording, or the last one it recorded. */
@@ -1413,7 +1469,16 @@ export type DesktopMeetingActionResult =
       ok: false
       reason: DesktopMeetingRefusal
       /** The recording in the way, for `recording_elsewhere`; start with `takeover` to end it. */
-      activeMeeting?: { id: string; title: string; startedAt: string; onThisDevice: boolean }
+      activeMeeting?: {
+        id: string
+        title: string
+        startedAt: string
+        /**
+         * Sent by the server. Apps from 0.9.84 take over a recording on their own Mac without
+         * asking; older ones pass it to the page, which asks.
+         */
+        onThisDevice?: boolean
+      }
     }
 
 export interface DesktopMeetingStart {
@@ -1443,6 +1508,14 @@ export type DesktopMeetingTranscriptEvent = { meetingId: string } & (
   /** Who spoke a line already sent. */
   | { type: 'speaker'; seq: number; speakerLabel: string }
 )
+
+/** The microphones a meeting can hear the person through, as the app menu lists them. */
+export interface DesktopMeetingMicrophones {
+  /** What the recorder last found, and the chosen one though it is unplugged. */
+  microphones: { deviceId: string; label: string }[]
+  /** The chosen one's `deviceId`; null is this Mac's default. */
+  chosen: string | null
+}
 
 /** What an organization says about recording its meetings. */
 export interface DesktopMeetingPolicy {
@@ -1481,6 +1554,13 @@ interface SimDesktopMeetingsApi {
   openWindow(): Promise<void>
   /** Opens the macOS settings where Sim is allowed to hear the call. */
   openCallAudioSettings(): Promise<boolean>
+  /** Opens the macOS settings where Sim is allowed to use the microphone. Absent on older apps. */
+  openMicrophoneSettings?(): Promise<boolean>
+  /** Absent on apps that offer the choice only in their menu. */
+  getMicrophones?(): Promise<DesktopMeetingMicrophones>
+  /** Hears the person through this microphone from now on; null is this Mac's default. */
+  chooseMicrophone?(deviceId: string | null): Promise<void>
+  onMicrophones?(callback: (microphones: DesktopMeetingMicrophones) => void): () => void
   onRecording(callback: (recording: DesktopMeetingRecording | null) => void): () => void
   onTranscript(callback: (event: DesktopMeetingTranscriptEvent) => void): () => void
 }
@@ -1589,6 +1669,7 @@ export {
 } from './local-files'
 export {
   describeRecording,
+  isLivePhase,
   MEETING_REFUSALS,
   type MeetingMessage,
   type MeetingRemedy,

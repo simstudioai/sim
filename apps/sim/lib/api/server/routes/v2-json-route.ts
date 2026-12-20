@@ -8,17 +8,17 @@ import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
 import { isOffAppHost } from '@/lib/api/mcp/host-routing'
 import { recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import {
-  type CopilotRouteUseCase,
   copilotRequestPrincipal,
+  type CopilotRouteUseCase,
   isCopilotRequest,
 } from '@/lib/api/server/routes/copilot-request'
 import {
   entityTagMatches,
   methodMatchesContract,
   notModifiedResponse,
-  REVALIDATE_CACHE_CONTROL,
   requireHeadAuthorizableUseCase,
   requireJsonRouteDefinition,
+  REVALIDATE_CACHE_CONTROL,
 } from '@/lib/api/server/routes/definition'
 import type {
   BodyReservation,
@@ -39,8 +39,8 @@ import {
 } from '@/lib/api/server/routes/v2-credential-headers'
 import {
   type ParsedRequest,
-  type ParseRequestOptions,
   parseRequest,
+  type ParseRequestOptions,
 } from '@/lib/api/server/validation'
 import { getOAuthAccessTokenAudience } from '@/lib/auth/oauth-access-token'
 import {
@@ -594,8 +594,12 @@ interface V2CredentialFacts {
   readonly keyExpiresAt: Date | null | undefined
 }
 
-interface V2JsonRouteOptions<C extends JsonApiRouteContract, O extends ApplicationOperation, I, R>
-  extends Omit<JsonRouteDefinition<C, O, I, R>, 'mapInput'> {
+interface V2JsonRouteOptions<
+  C extends JsonApiRouteContract,
+  O extends ApplicationOperation,
+  I,
+  R,
+> extends Omit<JsonRouteDefinition<C, O, I, R>, 'mapInput'> {
   mapInput(input: ParsedRequest<C>, credential: V2CredentialFacts): I
   auth: V2AuthPolicy
   rateLimit: V2RateLimitPolicy

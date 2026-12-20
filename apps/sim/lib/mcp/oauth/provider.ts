@@ -7,7 +7,6 @@ import type {
 import { db } from '@sim/db'
 import { mcpServers } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -17,15 +16,13 @@ import {
   MANAGED_MCP_CONNECTORS,
   requireManagedMcpConnectorUrl,
 } from '@/lib/credential-groups/managed-mcp-connectors'
-import {
-  getMcpOauthClientMetadataUrl,
-  getMcpOauthRedirectUrl,
-} from '@/lib/mcp/oauth/client-metadata'
+import { getMcpOauthClientMetadataUrl } from '@/lib/mcp/oauth/client-metadata'
 import {
   assertPinnedOauthOrigin,
   type PinnableOauthProvider,
   pinnedClientAuthentication,
 } from '@/lib/mcp/oauth/origin-pin'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
 import {
   clearClient,
@@ -260,11 +257,8 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
 async function decryptClientSecret(serverId: string, encrypted: string): Promise<string> {
   try {
     return (await decryptSecret(encrypted)).decrypted
-  } catch (error) {
-    logger.error('Failed to decrypt preregistered MCP OAuth client secret', {
-      serverId,
-      error: toError(error).message,
-    })
+  } catch {
+    logger.error('Failed to decrypt preregistered MCP OAuth client secret', { serverId })
     throw new Error('Failed to decrypt preregistered MCP OAuth client secret')
   }
 }

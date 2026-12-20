@@ -632,3 +632,170 @@ describe('GitLab person filters', () => {
     expect(last.nextCursor).toBeUndefined()
   })
 })
+
+describe('GitLab group code search', () => {
+  const codeSearch = (query: string): NativeSearchInput => ({
+    query,
+    limit: 10,
+    scopes: [],
+    native: { provider: 'gitlab', query, kind: 'code' },
+  })
+  const blob = (path: string) => ({
+    basename: path,
+    path,
+    data: 'cache',
+    project_id: 42,
+    ref: 'main',
+  })
+  /**
+   * A group search backend that answers code searches a microtask after taking them, recording
+   * whether each sent `exclude_forks` and how many were in flight at once; `accepts` decides
+   * whether it takes the option, and `refuses` whether it refuses the query itself.
+   */
+  function backend(
+    group: number,
+    options: { accepts: () => boolean; refuses?: (query: string) => boolean }
+  ) {
+    const sent: boolean[] = []
+    let inFlight = 0
+    let mostInFlight = 0
+    const { client } = gitlab({
+      '/api/v4/projects/42': () => PROJECT,
+      [`/api/v4/groups/${group}/search`]: async (query) => {
+        const forks = query?.exclude_forks !== undefined
+        sent.push(forks)
+        mostInFlight = Math.max(mostInFlight, ++inFlight)
+        await Promise.resolve()
+        inFlight--
+        if ((forks && !options.accepts()) || options.refuses?.(String(query?.search)))
+          throw new NativeSearchError('unavailable', 'Rejected (400).', undefined, 400)
+        return [blob(forks ? 'with-forks.ts' : 'without-forks.ts')]
+      },
+    })
+    return {
+      client,
+      sent,
+      takeMostInFlight: () => {
+        const most = mostInFlight
+        mostInFlight = 0
+        return most
+      },
+    }
+  }
+  const paths = (page: { documents: Array<{ title?: string }> }) =>
+    page.documents.map((document) => document.title)
+
+  it('starts the search without the fork option at once for a group whose backend refused it', async () => {
+    const gitlabGroup = backend(7, { accepts: () => false })
+    const first = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 7,
+      backend: 'source-a/7',
+    })
+    expect(gitlabGroup.takeMostInFlight()).toBe(1)
+    gitlabGroup.sent.length = 0
+    const second = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 7,
+      backend: 'source-a/7',
+    })
+    expect(gitlabGroup.takeMostInFlight()).toBe(2)
+    expect(gitlabGroup.sent).toEqual([true, false])
+    expect(paths(second)).toEqual(paths(first))
+  })
+
+  it('keeps the answer with forks once the backend accepts the option, and forgets the refusal', async () => {
+    let accepts = false
+    const gitlabGroup = backend(8, { accepts: () => accepts })
+    await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 8,
+      backend: 'source-a/8',
+    })
+    accepts = true
+    const page = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 8,
+      backend: 'source-a/8',
+    })
+    expect(paths(page)).toEqual(['with-forks.ts'])
+    gitlabGroup.sent.length = 0
+    await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 8,
+      backend: 'source-a/8',
+    })
+    expect(gitlabGroup.sent).toEqual([true])
+  })
+
+  it('never remembers a refusal of the query itself as one of the fork option', async () => {
+    const gitlabGroup = backend(9, { accepts: () => false, refuses: (query) => query === 'bad[' })
+    await expect(
+      searchGitLab(gitlabGroup.client, codeSearch('bad['), { groupId: 9, backend: 'source-b/9' })
+    ).rejects.toThrow()
+    gitlabGroup.takeMostInFlight()
+    await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 9,
+      backend: 'source-b/9',
+    })
+    expect(gitlabGroup.takeMostInFlight()).toBe(1)
+  })
+})
+
+describe('GitLab instance-wide search', () => {
+  const instanceSearch = (kind: 'code' | 'issues'): NativeSearchInput => ({
+    query: 'cache',
+    limit: 10,
+    scopes: [],
+    native: { provider: 'gitlab', query: 'cache', kind },
+  })
+
+  it('searches every project at once, archived projects and forks included', async () => {
+    const { client, requests } = gitlab({
+      '/api/v4/search': (query) =>
+        query?.scope === 'blobs' &&
+        query.include_archived === 'true' &&
+        query.exclude_forks === 'false'
+          ? [{ basename: 'a.ts', path: 'a.ts', data: 'cache', project_id: 42, ref: 'main' }]
+          : [],
+    })
+    const page = await searchGitLab(client, instanceSearch('code'), {
+      instance: true,
+      backend: 'source-a/instance',
+    })
+    expect(page.documents.map((document) => [document.container, document.title])).toEqual([
+      ['42', 'a.ts'],
+    ])
+    expect(requests).toEqual(['/api/v4/search'])
+  })
+
+  it('finds a person’s issues in every project, not only the token’s own', async () => {
+    const { client } = gitlab({
+      '/api/v4/issues': (query) =>
+        query?.author_id === '7' && query.scope === 'all' && query.non_archived === 'false'
+          ? [{ iid: 1, project_id: 42, title: 'Archived', updated_at: '2026-11-01T00:00:00Z' }]
+          : [],
+    })
+    const page = await searchGitLab(client, instanceSearch('issues'), {
+      instance: true,
+      person: { id: 7, emails: ['ada@example.com'] },
+    })
+    expect(page.documents.map((document) => document.title)).toEqual(['Archived'])
+  })
+
+  it('lists dated issues across the instance, archived projects included', async () => {
+    const { client, requests } = gitlab({
+      '/api/v4/issues': (query) =>
+        query?.scope === 'all' &&
+        query.non_archived === 'false' &&
+        query.include_archived === undefined &&
+        query.search === 'cache' &&
+        query.updated_after === '2026-11-01T00:00:00.000Z' &&
+        query.order_by === 'updated_at'
+          ? [{ iid: 1, project_id: 42, title: 'Dated', updated_at: '2026-11-02T00:00:00Z' }]
+          : [],
+    })
+    const page = await searchGitLab(
+      client,
+      { ...instanceSearch('issues'), filters: { startDate: '2026-11-01T00:00:00Z' } },
+      { instance: true }
+    )
+    expect(page.documents.map((document) => document.title)).toEqual(['Dated'])
+    expect(requests).toEqual(['/api/v4/issues'])
+  })
+})

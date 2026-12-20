@@ -32,10 +32,18 @@ export async function holdMembership(
   tx: DbTransaction,
   { userId, organizationId }: MeetingActor
 ): Promise<void> {
-  await requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', undefined, {
-    executor: tx,
-    forShare: true,
-  })
+  await requireOrganizationSubjectMembership(
+    userId,
+    organizationId,
+    'member',
+    'none',
+    true,
+    undefined,
+    {
+      executor: tx,
+      forShare: true,
+    }
+  )
 }
 
 /** Which of these people are members, each held until commit as {@link holdMembership} does. */
@@ -124,4 +132,13 @@ export function transcriptUnavailable({
   )
   const unshared = policy.transcriptSharing ? sql`false` : ne(meeting.ownerUserId, userId)
   return sql`CASE WHEN ${isNotNull(meeting.importSource)} THEN 'imported' WHEN ${expired} THEN 'retention' WHEN ${unshared} THEN 'sharing_off' END`
+}
+
+/** The organization whose rules decide who reaches a meeting. Knowing it grants nothing. */
+export async function findMeetingOrganizationId(meetingId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ organizationId: meeting.organizationId })
+    .from(meeting)
+    .where(eq(meeting.id, meetingId))
+  return row?.organizationId ?? null
 }

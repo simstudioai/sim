@@ -75,8 +75,11 @@ app:
 
   # Environment variables
   env:
-    # Public origin, e.g. https://sim.example.com (defaults to http://localhost:3000 via
-    # envDefaults). Auth and realtime use it too.
+    # Public origin, e.g. https://sim.example.com. Auth and realtime use it too. When empty it is
+    # derived from ingress.app.host (https with ingress.tls.enabled, else http) while the ingress is
+    # enabled, and is http://localhost:3000 otherwise. With app.secrets.existingSecret the chart
+    # applies neither: put NEXT_PUBLIC_APP_URL in that Secret (or here). Set it when TLS terminates in front of the
+    # ingress (a cloud load balancer), since the chart then cannot tell the scheme.
     NEXT_PUBLIC_APP_URL: ""
     INTERNAL_API_BASE_URL: ""  # Optional server-side internal base URL for /api self-calls (include http:// or https://); falls back to NEXT_PUBLIC_APP_URL when empty
     # TRUSTED_ORIGINS: comma-separated extra public origins (e.g. apex+www, alias hostnames) that auth and
@@ -111,21 +114,17 @@ app:
     # Generate secure 32-character secrets using: openssl rand -hex 32
     BETTER_AUTH_SECRET: ""  # REQUIRED - set via --set flag or external secret manager
     ENCRYPTION_KEY: ""      # REQUIRED - exactly 64 hex characters (openssl rand -hex 32); set via --set flag or external secret manager
-    # A 64-hex ENCRYPTION_KEY also seals stored OAuth account tokens, and the migrations init
-    # container seals the ones stored before. To opt out, set ENCRYPT_ACCOUNT_TOKENS to "false"
-    # or "0" wherever the app reads its env: here (inline or existingSecret mode), as a key in the
-    # pre-created Secret, mapped in externalSecrets.remoteRefs.app (External Secrets mode), or in
-    # app.envDefaults / extraEnvVars. The init container resolves it the same way as the app.
+    # A 64-hex ENCRYPTION_KEY also seals stored OAuth account tokens, secrets typed into workflow
+    # fields, webhook configs, MCP server headers, and SSO OIDC configs, and the migrations init
+    # container seals those stored before. Realtime needs the same key to open them.
     INTERNAL_API_SECRET: ""  # REQUIRED - at least 32 characters when realtime is enabled; set via --set flag or external secret manager, used for internal service-to-service authentication
 
-    # Optional: Scheduled Jobs Authentication
-    # Generate using: openssl rand -hex 32
-    CRON_SECRET: ""         # OPTIONAL - required only if cronjobs.enabled=true, authenticates scheduled job requests
+    # Background job authentication. Generate using: openssl rand -hex 32
+    CRON_SECRET: ""         # REQUIRED while cron.enabled=true (the default): without it no background job runs
     KNOWLEDGE_MEMBER_ACCESS: ""  # Enable per-member knowledge connectors when AppConfig is unavailable
 
-    # Optional: API Key Encryption (RECOMMENDED for production)
-    # Generate with: openssl rand -hex 32 (produces the required 64-hex-char / 32-byte value).
-    API_ENCRYPTION_KEY: ""  # OPTIONAL - exactly 64 hex characters; encrypts API keys at rest; if unset, keys are stored in plain text
+    # API key encryption. Generate with: openssl rand -hex 32 (64 hex characters).
+    API_ENCRYPTION_KEY: ""  # REQUIRED - encrypts Sim API keys at rest; keys stored before it was set keep working
     REDIS_URL: ""           # REQUIRED when redis.enabled=false - external Redis connection string (redis:// or rediss://). Sim requires Redis; leave empty to use the bundled one (see the `redis:` section). When set, it overrides the bundled Redis and suppresses its Deployment. A REDIS_URL from a pre-created Secret or External Secrets also wins, without needing to be repeated here.
 
     # Email & Communication
@@ -251,7 +250,7 @@ app:
     DISABLE_PUBLIC_API: ""                               # Set to "true" to disable public API toggle globally
 
     # SSO Configuration (Enterprise Single Sign-On)
-    # Set to "true" AFTER running the SSO registration script
+    # Set to "true", then register providers in Settings → Single sign-on
     SSO_ENABLED: ""                                       # Enable SSO authentication ("true" to enable)
     SCIM_ENABLED: ""                                      # Enable SCIM directory provisioning; needs SSO ("true" to enable)
     # Self-hosted only: trust every organization owner/admin to verify domains without DNS proof.
@@ -302,7 +301,7 @@ app:
     AWS_ACCESS_KEY_ID: ""                                 # AWS access key ID
     AWS_SECRET_ACCESS_KEY: ""                             # AWS secret access key
     S3_BUCKET_NAME: ""                                    # S3 bucket for every file type except execution files
-    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required: unset, it is the bucket sim-execution-files, which you do not own)
+    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required with S3)
     # Optional per-type buckets: S3_{KB,CHAT,COPILOT,PROFILE_PICTURES,OG_IMAGES,WORKSPACE_LOGOS}_BUCKET_NAME
     S3_ENDPOINT: ""                                       # Custom endpoint for S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2). Leave empty for AWS S3
     S3_FORCE_PATH_STYLE: ""                               # Set to "true" for path-style addressing (MinIO/Ceph RGW). Leave empty for AWS S3 and R2
@@ -331,12 +330,16 @@ app:
   # does NOT remove it: every key under `app.env` ships as a "" placeholder, so the templates
   # must read "" as "unspecified". See "Removing an inherited env key" in README.md.
   envDefaults:
-    # Application URL (override in app.env for production).
+    # Application URL when app.env sets none and the ingress is off (see app.env.NEXT_PUBLIC_APP_URL).
+    # Realtime uses this value too unless realtime.envDefaults sets its own.
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
 
     # Node environment
     NODE_ENV: "production"
     NEXT_TELEMETRY_DISABLED: "1"
+
+    # The app logs only errors in production unless this is set
+    LOG_LEVEL: "INFO"
 
     # Email defaults
     EMAIL_VERIFICATION_ENABLED: "false"
@@ -469,20 +472,16 @@ realtime:
   # Environment variables — Secret-bound. See `envDefaults` below for chart-shipped defaults.
   # App and realtime share one Secret, so app.env secrets (BETTER_AUTH_SECRET, INTERNAL_API_SECRET)
   # already reach realtime; a non-empty app.env value wins over the same key set here.
-  env:
-    # Application URLs — must mirror the public origin used by the main app.
-    # NEXT_PUBLIC_APP_URL defaults to http://localhost:3000 via envDefaults (override here or in
-    # app.env for production).
-    NEXT_PUBLIC_APP_URL: ""
-
-    # Realtime admits NEXT_PUBLIC_APP_URL and app.env.TRUSTED_ORIGINS; nothing to set here.
+  # Realtime reads the app's NEXT_PUBLIC_APP_URL and TRUSTED_ORIGINS, so it needs nothing here.
+  env: {}
 
   # Operational defaults shipped with the chart. Rendered as inline `env:` on the realtime
   # container (NOT written into the Secret, NOT required in externalSecrets.remoteRefs).
-  # User-set values in `realtime.env` above take precedence.
+  # User-set values in `realtime.env` above take precedence. NEXT_PUBLIC_APP_URL follows the app's
+  # (app.envDefaults, or the URL derived from the ingress) unless you set it here.
   envDefaults:
-    NEXT_PUBLIC_APP_URL: "http://localhost:3000"
     NODE_ENV: "production"
+    LOG_LEVEL: "INFO"
 
   # Service configuration
   service:
@@ -674,9 +673,12 @@ postgresql:
     #   - db.example.com
 
   # PostgreSQL configuration
+  # Sized for the 2Gi memory limit above: shared_buffers at a quarter of it, and room for about
+  # four app pods (each opens up to ~40 connections), with room left for realtime, migrations
+  # and administration. Raise both with the limit.
   config:
-    maxConnections: 1000
-    sharedBuffers: "1280MB"
+    maxConnections: 200
+    sharedBuffers: "512MB"
     maxWalSize: "4GB"
     minWalSize: "80MB"
 
@@ -731,6 +733,12 @@ externalDatabase:
     name: ""           # Name of existing Kubernetes secret. Must contain the
                        # password under the key EXTERNAL_DB_PASSWORD — key
                        # remapping is not supported.
+    # Key in that Secret holding a complete connection URL
+    # (postgresql://user:password@host:5432/db?sslmode=require, password percent-encoded).
+    # When set, the app uses it as DATABASE_URL and ignores host, port, username, database,
+    # sslMode and EXTERNAL_DB_PASSWORD. Use it when the password has characters a URL reserves
+    # (@ : / ? # % and others), which the chart cannot encode in a password it does not read.
+    urlKey: ""
 
 # Ollama local AI models configuration
 ollama:
@@ -1162,8 +1170,8 @@ sandbox:
     # Enabling sets SANDBOX_PROVIDER=kubernetes on the app, so do not also set it
     # in app.env.
     # Leave TRIGGER_DEV_ENABLED unset (Trigger.dev workers cannot reach sandbox
-    # pods; the chart refuses it), and keep cronjobs.jobs.cleanupSessionSandboxes
-    # on: it deletes idle session pods.
+    # pods; the chart refuses it), and keep cron.enabled on: its
+    # cleanup-session-sandboxes job deletes idle session pods.
     enabled: false
 
     # Namespace that holds sandbox pods. It must differ from the release namespace:
@@ -1406,406 +1414,43 @@ affinity: {}
 # Tolerations for scheduling on tainted nodes
 tolerations: []
 
-# CronJob configuration for scheduled tasks
-cronjobs:
-  # Enable/disable all cron jobs
+# Background jobs: workflow schedules, polling triggers, connector syncs, the outbox, and
+# cleanup. One Deployment runs the simstudioai/cron image, whose built-in schedule is
+# docker/crontab at that release (the same scheduler Docker Compose runs), and calls the app
+# Service with CRON_SECRET. See https://docs.sim.ai/platform/self-hosting/scaling#background-jobs
+# It reads CRON_SECRET at start, like the app: after rotating it in a pre-created or External
+# Secrets-synced Secret, run kubectl rollout restart deploy/<release>-cron along with the app.
+cron:
+  # Turn off only if something else calls the job endpoints: without them scheduled workflows,
+  # polling triggers and cleanup never run.
   enabled: true
 
-  # Individual job configurations. Each job defaults to concurrencyPolicy: Forbid,
-  # successfulJobsHistoryLimit: 3 and failedJobsHistoryLimit: 1; a job can set its own
-  # (a history limit of 0 counts as unset).
-  jobs:
-    scheduleExecution:
-      enabled: true
-      name: schedule-execution
-      description: "Runs scheduled workflows"
-      schedule: "*/1 * * * *"
-      path: "/api/schedules/execute"
-
-    gmailWebhookPoll:
-      enabled: true
-      name: gmail-webhook-poll
-      description: "Polls Gmail for the Gmail trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/gmail"
-
-    outlookWebhookPoll:
-      enabled: true
-      name: outlook-webhook-poll
-      description: "Polls Outlook for the Outlook trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/outlook"
-
-    rssWebhookPoll:
-      enabled: true
-      name: rss-webhook-poll
-      description: "Polls feeds for the RSS trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/rss"
-
-    imapWebhookPoll:
-      enabled: true
-      name: imap-webhook-poll
-      description: "Polls mailboxes for the IMAP trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/imap"
-
-    googleSheetsWebhookPoll:
-      enabled: true
-      name: google-sheets-webhook-poll
-      description: "Polls Google Sheets for the Sheets trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/google-sheets"
-
-    googleDriveWebhookPoll:
-      enabled: true
-      name: google-drive-webhook-poll
-      description: "Polls Google Drive for the Drive trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/google-drive"
-
-    googleCalendarWebhookPoll:
-      enabled: true
-      name: google-calendar-webhook-poll
-      description: "Polls Google Calendar for the Calendar trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/google-calendar"
-
-    hubspotWebhookPoll:
-      enabled: true
-      name: hubspot-webhook-poll
-      description: "Polls HubSpot for the HubSpot trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/hubspot"
-
-    microsoftAdWebhookPoll:
-      enabled: true
-      name: microsoft-ad-webhook-poll
-      description: "Polls Microsoft Entra ID for the Azure AD trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/microsoft-ad"
-
-    renewSubscriptions:
-      enabled: true
-      name: renew-subscriptions
-      description: "Renews Microsoft Teams chat subscriptions (Graph expires them after about three days) and refreshes Airtable webhooks (disabled seven days after the last refresh)"
-      schedule: "0 */12 * * *"
-      path: "/api/cron/renew-subscriptions"
-      requestTimeoutSeconds: 120
-
-    billingCycleClose:
-      enabled: true
-      name: billing-cycle-close
-      description: "Billing only: collects final overage and resets per-period usage trackers"
-      schedule: "0 */6 * * *"
-      path: "/api/cron/billing-cycle-close"
-      requestTimeoutSeconds: 120
-
-    reconcileBillingSeats:
-      enabled: true
-      name: reconcile-billing-seats
-      description: "Billing only: reconciles subscription seats; safe to disable without billing"
-      schedule: "0 * * * *"
-      path: "/api/cron/reconcile-billing-seats"
-      requestTimeoutSeconds: 120
-
-    # Releases AgentMail inbox + webhook for workspaces whose Sim Mailer plan
-    # lapsed (canceled/downgraded off Max/Enterprise). Tolerates past_due, so a
-    # transient payment failure never tears down a paying customer's inbox.
-    reconcileInboxEntitlement:
-      enabled: true
-      name: reconcile-inbox-entitlement
-      description: "Turns off Sim Mailer and releases its address for workspaces whose plan no longer includes it"
-      schedule: "0 3 * * *"
-      path: "/api/cron/reconcile-inbox-entitlement"
-      requestTimeoutSeconds: 120
-
-    workspaceEventsPoll:
-      enabled: true
-      name: workspace-events-poll
-      description: "Fires workspace event triggers"
-      schedule: "*/15 * * * *"
-      path: "/api/workspace-events/poll"
-
-    timePauseResumePoll:
-      enabled: true
-      name: time-pause-resume-poll
-      description: "Resumes workflows paused on a timer"
-      schedule: "*/1 * * * *"
-      path: "/api/resume/poll"
-
-    connectorSync:
-      enabled: true
-      name: connector-sync
-      description: "Syncs knowledge base connectors"
-      schedule: "*/5 * * * *"
-      path: "/api/knowledge/connectors/sync"
-      requestTimeoutSeconds: 120
-
-    connectorMemberSync:
-      enabled: true
-      name: connector-member-sync
-      description: "Syncs per-member content and access for indexed connectors"
-      schedule: "*/5 * * * *"
-      path: "/api/knowledge/connectors/member-sync"
-      requestTimeoutSeconds: 120
-
-    connectorDirectorySync:
-      enabled: true
-      name: connector-directory-sync
-      description: "Refreshes stored groups for indexed administrator-mode connectors"
-      schedule: "*/5 * * * *"
-      path: "/api/knowledge/connectors/directory-sync"
-      requestTimeoutSeconds: 120
-
-    runDataDrains:
-      enabled: true
-      name: run-data-drains
-      description: "Runs the enterprise data drains that are due"
-      # Must tick at least every 15 minutes for the "Every 15 minutes" drain cadence;
-      # a slower schedule makes those drains run at the slower rate.
-      schedule: "*/15 * * * *"
-      path: "/api/cron/run-data-drains"
-      requestTimeoutSeconds: 300
-      activeDeadlineSeconds: 360
-
-    peopleDirectorySync:
-      enabled: true
-      name: people-directory-sync
-      description: "Refreshes connected People directories and delivers pending SCIM changes"
-      schedule: "*/5 * * * *"
-      path: "/api/cron/people-directory-sync"
-      requestTimeoutSeconds: 300
-      activeDeadlineSeconds: 360
-
-    # Re-applies directory group mappings so drift between what a mapping says a
-    # member should have and what SCIM granted them cannot persist. Idempotent,
-    # and a no-op for organizations with no connection.
-    scimReconcile:
-      enabled: true
-      name: scim-reconcile
-      description: "Re-applies SCIM directory group mappings"
-      schedule: "17 * * * *"
-      path: "/api/cron/scim-reconcile"
-      requestTimeoutSeconds: 300
-      activeDeadlineSeconds: 360
-
-    cleanupTableRowTtl:
-      enabled: true
-      name: cleanup-table-row-ttl
-      description: "Deletes table rows whose TTL column has expired"
-      schedule: "*/15 * * * *"
-      path: "/api/cron/cleanup-table-row-ttl"
-
-    # Deletes OAuth token rows after the retention tail, including historical
-    # rows after the provider is disabled.
-    cleanupOAuthTokens:
-      enabled: true
-      name: cleanup-oauth-tokens
-      description: "Deletes OAuth access and refresh tokens after their retention tail"
-      schedule: "0 * * * *"
-      path: "/api/cron/cleanup-oauth-tokens"
-      requestTimeoutSeconds: 120
-
-    # Deletes the Credential Group connect flow's short-lived rows: the workflow connection
-    # request log past the daily cap's window, and session links a day past expiry.
-    cleanupCredentialGroupLinks:
-      enabled: true
-      name: cleanup-credential-group-links
-      description: "Deletes Credential Group connection-request logs and expired connect links"
-      schedule: "20 * * * *"
-      path: "/api/cron/cleanup-credential-group-links"
-
-    # Deletes organization adoption history past its retention (daily member activity and
-    # Search MCP call metadata after 400 days).
-    cleanupActivityHistory:
-      enabled: true
-      name: cleanup-activity-history
-      description: "Deletes organization activity history past its 400-day retention"
-      schedule: "45 4 * * *"
-      path: "/api/cron/cleanup-activity-history"
-      requestTimeoutSeconds: 120
-
-    archiveRetiredWorkspaces:
-      enabled: true
-      name: archive-retired-workspaces
-      description: "Archives member workspaces retired more than 90 days ago"
-      schedule: "50 4 * * *"
-      path: "/api/cron/archive-retired-workspaces"
-      requestTimeoutSeconds: 120
-
-    inactiveWorkspaceReport:
-      enabled: true
-      name: inactive-workspace-report
-      description: "Emails organization owners and admins the workspaces nobody has used in 90 days, once a month per organization"
-      schedule: "0 15 * * *"
-      path: "/api/cron/inactive-workspace-report"
-      requestTimeoutSeconds: 120
-
-    # Runs on its own, not through the cleanup dispatcher: the archive date was promised in the digest.
-    unusedDocumentReview:
-      enabled: true
-      name: unused-document-review
-      description: "Archives unused uploaded documents left unanswered for 30 days and emails each uploader a weekly digest"
-      schedule: "25 15 * * *"
-      path: "/api/cron/unused-document-review"
-      requestTimeoutSeconds: 120
-
-    expireAccessRequests:
-      enabled: true
-      name: expire-access-requests
-      description: "Closes workspace membership requests left pending for 30 days"
-      schedule: "55 * * * *"
-      path: "/api/cron/expire-access-requests"
-      requestTimeoutSeconds: 120
-
-    cleanupSourceStaging:
-      enabled: true
-      name: cleanup-source-staging
-      description: "Deletes files staged for a workspace source apply a day after last use"
-      schedule: "30 * * * *"
-      path: "/api/cron/cleanup-source-staging"
-
-    # Deletes prebuilt sandbox images that no workspace sandbox references and that
-    # have gone unused past the retention window, from the provider and locally.
-    # A no-op on deployments whose sandbox provider installs at run time.
-    cleanupSandboxImages:
-      enabled: true
-      name: cleanup-sandbox-images
-      description: "Deletes unused prebuilt sandbox images past their retention window"
-      schedule: "30 4 * * *"
-      path: "/api/cron/cleanup-sandbox-images"
-      requestTimeoutSeconds: 300
-      activeDeadlineSeconds: 360
-
-    # Kills chat workbenches the sandbox provider paused once they went idle. The
-    # provider keeps paused sandboxes indefinitely, so this bounds how long a
-    # workbench outlives its last use. With the Kubernetes sandbox provider it also
-    # deletes sandbox pods that finished, passed their lifetime, or lost the run
-    # that owned them. A no-op without a session-capable provider.
-    cleanupSessionSandboxes:
-      enabled: true
-      name: cleanup-session-sandboxes
-      description: "Stops idle chat workbenches and removes finished Kubernetes sandbox pods"
-      schedule: "*/5 * * * *"
-      path: "/api/cron/cleanup-session-sandboxes"
-
-    # Ends recordings whose Mac has gone silent, so a crash or a closed laptop still produces
-    # meeting notes.
-    meetingsWatchdog:
-      enabled: true
-      name: meetings-watchdog
-      description: "Ends meeting recordings whose Mac has gone silent for ten minutes"
-      schedule: "*/1 * * * *"
-      path: "/api/cron/meetings-watchdog"
-
-    # Applies meeting transcript retention and purges deleted meetings. Runs on its own, apart
-    # from the product-data retention jobs, which are off by default.
-    cleanupMeetings:
-      enabled: true
-      name: cleanup-meetings
-      description: "Deletes expired meeting transcripts and purges deleted meetings"
-      schedule: "15 4 * * *"
-      path: "/api/cron/cleanup-meetings"
-      requestTimeoutSeconds: 300
-      activeDeadlineSeconds: 360
-
-    # Deletes the documents of knowledge base sources disconnected under a restore window once the
-    # window passes. Runs on its own: the window was promised when the source was disconnected.
-    cleanupDetachedConnectors:
-      enabled: true
-      name: cleanup-detached-connectors
-      description: "Deletes disconnected knowledge base sources whose restore window has passed"
-      schedule: "40 * * * *"
-      path: "/api/cron/cleanup-detached-connectors"
-      requestTimeoutSeconds: 120
-
-    # Processes the transactional outbox (deployment side-effects retry / dead-letter)
-    # and reaps stale workspace-fork background-work rows. Both are safety nets behind
-    # the immediate post-commit processing, so frequent runs keep retries timely.
-    outboxProcess:
-      enabled: true
-      name: outbox-process
-      description: "Completes and retries follow-up work from billing, membership, and deployment changes"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/outbox/process"
-      requestTimeoutSeconds: 810
-      activeDeadlineSeconds: 900
-
-    workspaceFileSearchDispatch:
-      enabled: true
-      name: workspace-file-search-dispatch
-      description: "Dispatches indexing work for workspace file search"
-      schedule: "*/1 * * * *"
-      path: "/api/cron/workspace-file-search-dispatch"
-
-    # Converges knowledge search projections for documents whose source, ACL, or
-    # chunks changed. Writers request passes as they commit; this is the backstop.
-    knowledgeProjection:
-      enabled: true
-      name: knowledge-projection
-      description: "Brings knowledge base search up to date with document, permission, and chunk changes"
-      schedule: "*/1 * * * *"
-      path: "/api/cron/knowledge-projection"
-
-    activityRollup:
-      enabled: true
-      name: activity-rollup
-      description: "Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on"
-      schedule: "*/2 * * * *"
-      path: "/api/cron/activity-rollup"
-
-    foldTableRowChanges:
-      enabled: true
-      name: fold-table-row-changes
-      description: "Updates each table's row count and version from recent row changes"
-      schedule: "*/1 * * * *"
-      path: "/api/cron/fold-table-row-changes"
-
-    # Fails runs whose worker died without writing a terminal state (workflow
-    # executions, async jobs, table jobs and dispatches) and prunes old terminal
-    # bookkeeping rows.
-    cleanupStaleExecutions:
-      enabled: true
-      name: cleanup-stale-executions
-      description: "Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records"
-      schedule: "*/30 * * * *"
-      path: "/api/cron/cleanup-stale-executions"
-
-    # Deletes idempotency records older than seven days, the longest dedupe
-    # window any caller uses. Runs inline in the request for up to five minutes.
-    idempotencyCleanup:
-      enabled: true
-      name: idempotency-cleanup
-      description: "Deletes deduplication records older than seven days"
-      schedule: "0 5 * * *"
-      path: "/api/webhooks/cleanup/idempotency"
-      requestTimeoutSeconds: 300
-      activeDeadlineSeconds: 360
-
-  # Global CronJob settings
+  # tag defaults to Chart.AppVersion, so the schedule matches the app release. When you pin
+  # app.image.tag, pin this to the same release.
   image:
-    repository: curlimages/curl
-    tag: 8.5.0
+    repository: simstudioai/cron
+    tag: ""
+    digest: ""
     pullPolicy: IfNotPresent
+
+  # Replaces the image's schedule: to add, drop or reschedule jobs, paste docker/crontab from
+  # your release here and edit it. Every line authenticates with $CRON_SECRET against $SIM_URL.
+  # A job left out does not run, so keep cleanup-session-sandboxes with Kubernetes sandboxes.
+  # Empty runs the schedule the image ships with.
+  crontab: ""
 
   resources:
     limits:
       memory: "128Mi"
-      cpu: "100m"
+      cpu: "200m"
     requests:
-      memory: "64Mi"
-      cpu: "50m"
+      memory: "32Mi"
+      cpu: "10m"
 
-  restartPolicy: OnFailure
-  activeDeadlineSeconds: 300
-  startingDeadlineSeconds: 60
-
-  # Pod security context
   podSecurityContext:
     fsGroup: 1001
 
-  # Container security context. The jobs only run curl, so the root filesystem stays read-only.
+  # The scheduler only runs curl, so the root filesystem stays read-only.
   securityContext:
     runAsUser: 1001
     readOnlyRootFilesystem: true
@@ -1887,7 +1532,8 @@ copilot:
     # Image configuration
     # REQUIRED when copilot.enabled=true: the copilot (Mothership) image is versioned
     # separately from this chart. Pin the `main-<commit>` tag from the Mothership release
-    # notes, or its digest. The Docker Hub repository is private: log in with the
+    # notes, or its digest. Each server start applies pending database migrations before
+    # serving. The Docker Hub repository is private: log in with the
     # Sim-issued registry token (username `simstudioai`) via global.imagePullSecrets.
     # `registry` overrides global.imageRegistry for this image only. To pull from your own
     # mirror, set it to that registry, or set global.useRegistryForAllImages=true (which
@@ -1907,7 +1553,7 @@ copilot:
     # 30s above that value, or Kubernetes kills the pod mid-handoff.
     terminationGracePeriodSeconds: 120
 
-    # Pull Secrets for the copilot server and migrations pods only, added to
+    # Pull Secrets for the copilot server pods only, added to
     # global.imagePullSecrets. Put the Sim-issued Docker Hub registry token here so it
     # reaches no other workload and no global list has to be repeated.
     imagePullSecrets: []
@@ -2044,8 +1690,14 @@ copilot:
     # Authentication configuration
     auth:
       username: copilot
-      password: ""  # REQUIRED - set via --set flag or external secret manager
+      password: ""  # REQUIRED unless existingSecret is enabled
       database: copilot
+      # A pre-created Secret holding the password under the key POSTGRES_PASSWORD, in place of
+      # password. Use letters, digits, - _ . or ~ only: the Mothership's DATABASE_URL carries it
+      # unencoded. For any other password, run your own database and set copilot.database.
+      existingSecret:
+        enabled: false
+        name: ""
 
     # Node selector for database pod scheduling
     # Leave empty to run on same infrastructure as main Sim platform
@@ -2122,43 +1774,6 @@ copilot:
     secretKey: DATABASE_URL
     url: ""
 
-  # Migration job configuration (Copilot migrations run as a Helm-hook Job,
-  # unlike the app migrations which run as an init container). The job runs the image's
-  # `--migrate` entrypoint; the server also applies pending migrations at startup.
-  migrations:
-    # Enable/disable the Copilot migrations Job
-    enabled: true
-
-    # Image configuration. Leave tag and digest empty to use copilot.server.image, so one
-    # pinned tag drives both.
-    image:
-      registry: docker.io
-      repository: simstudioai/copilot
-      tag: ""
-      digest: ""
-      pullPolicy: IfNotPresent
-
-    # Resource limits and requests
-    resources:
-      limits:
-        memory: "512Mi"
-        cpu: "500m"
-      requests:
-        memory: "256Mi"
-        cpu: "100m"
-
-    # Pod security context
-    podSecurityContext:
-      fsGroup: 1001
-
-    # Container security context
-    securityContext:
-      runAsUser: 1001
-
-    # Job configuration
-    backoffLimit: 3
-    restartPolicy: OnFailure
-
 # External Secrets Operator integration
 # Use this to automatically sync secrets from external secret managers (Azure Key Vault, AWS Secrets Manager, etc.)
 # Prerequisites: Install External Secrets Operator in your cluster first
@@ -2193,13 +1808,10 @@ externalSecrets:
       ENCRYPTION_KEY: ""
       # Path to INTERNAL_API_SECRET in external store
       INTERNAL_API_SECRET: ""
-      # Path to CRON_SECRET in external store (optional)
+      # Path to CRON_SECRET in external store (required while cron.enabled)
       CRON_SECRET: ""
-      # Path to API_ENCRYPTION_KEY in external store (optional)
+      # Path to API_ENCRYPTION_KEY in external store (required)
       API_ENCRYPTION_KEY: ""
-      # Path to ENCRYPT_ACCOUNT_TOKENS in external store (optional; "false" or "0" opts out of
-      # account token sealing)
-      ENCRYPT_ACCOUNT_TOKENS: ""
       # Path to MSHIP_SYSPROMPT_OVERRIDE in external store (optional)
       MSHIP_SYSPROMPT_OVERRIDE: ""
       # Path to REDIS_URL in external store (required when redis.enabled=false; overrides the bundled Redis)
@@ -2214,6 +1826,10 @@ externalSecrets:
     externalDatabase:
       # Path to external database password in external store
       password: ""
+      # Path to a complete connection URL (password percent-encoded), synced as DATABASE_URL and
+      # used in place of host, port, username, database, sslMode and the password. Use it when
+      # the password has characters a URL reserves.
+      url: ""
 
     # Copilot server secrets (used when copilot.enabled=true and copilot.server.secret.create=true).
     # Every non-empty copilot.server.env key must have a matching entry here, or template

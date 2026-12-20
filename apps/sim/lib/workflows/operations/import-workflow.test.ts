@@ -63,6 +63,7 @@ function params(workflowPayload: Record<string, unknown>) {
     workspaceId: 'workspace-1',
     userId: 'user-1',
     capabilityUserId: 'user-1',
+    capabilityHoldsGrants: true,
     requestId: 'request-1',
     workflow: workflowPayload,
   }

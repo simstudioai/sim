@@ -281,6 +281,7 @@ function buildExecutionSnapshot(
      * `null` is the actorless run and must survive as `null`, not as absence.
      */
     capabilityGovernedUserId: metadataFromContext?.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: metadataFromContext?.capabilityGovernedHoldsGrants,
     principal,
     billingAttribution: metadataFromContext?.billingAttribution,
     sessionUserId: metadataFromContext?.sessionUserId,

@@ -78,6 +78,7 @@ const { mockCoordinator } = vi.hoisted(() => ({
   mockCoordinator: {
     noteFormState: vi.fn(),
     noteFillResult: vi.fn(),
+    noteLoginSubmitted: vi.fn(),
     requestPicker: vi.fn(async () => {}),
     noteNavigation: vi.fn(),
     forget: vi.fn(),
@@ -113,6 +114,10 @@ vi.mock('@/main/browser-credentials', () => ({
   ]),
   forgetCredential: vi.fn(async () => []),
   forgetAllCredentials: vi.fn(async () => []),
+  listNeverSaved: vi.fn(async () => []),
+  allowSaving: vi.fn(async () => []),
+  listAgentSignIns: vi.fn(async () => []),
+  revokeAgentSignIn: vi.fn(async () => []),
   clearCredentials: vi.fn(async () => {}),
   initFillCoordinator: vi.fn(() => mockCoordinator),
   fillCoordinator: vi.fn(() => mockCoordinator),
@@ -161,8 +166,8 @@ import { type IpcDeps, registerIpcHandlers } from '@/main/ipc'
 import { LocalFilePermissions } from '@/main/local-file-permissions'
 import { LocalFilesystemService } from '@/main/local-filesystem'
 import { isLocalPageUrl } from '@/main/local-pages'
-import { TerminalRegistry } from '@/main/terminal/registry'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
+import { TerminalRegistry } from '@/main/terminal/registry'
 
 const APP = 'https://sim.ai'
 const ESC = '\u001b'
@@ -650,9 +655,8 @@ describe('registerIpcHandlers', () => {
       screenRecording: true,
     }
     const native = {
-      request: vi.fn(
-        async (method: string): Promise<ComputerUseResult> =>
-          method === 'list_apps' ? { kind: 'apps', apps: [] } : status
+      request: vi.fn(async (method: string): Promise<ComputerUseResult> =>
+        method === 'list_apps' ? { kind: 'apps', apps: [] } : status
       ),
       stop: vi.fn(),
       restartIfIdle: vi.fn(() => true),
@@ -705,6 +709,50 @@ describe('registerIpcHandlers', () => {
     const result = await execute(owner, 'sim_tool_safe_failure', { action: 'status' })
     expect(structuredClone(result)).toEqual({ kind: 'error', error })
     expectComputerListenersRemoved(owner.sender)
+  })
+
+  async function executeStateWithNodeState(options?: { nodeState: boolean }) {
+    const { native, execute } = computerFixture()
+    native.request.mockImplementation(async (method: string) =>
+      method === 'get_app_state'
+        ? {
+            kind: 'state',
+            bundleId: 'com.example.Fixture',
+            snapshotId: 's1',
+            windowId: '1',
+            windows: [],
+            nodes: [
+              { elementId: 'e1', role: 'AXRow', actions: [], selected: true, expanded: true },
+            ],
+            truncated: false,
+          }
+        : { kind: 'apps', apps: [] }
+    )
+    const owner = computerSender(
+      vi.fn(async () =>
+        computerAuthorization({ action: 'get_app_state', bundleId: 'com.example.Fixture' })
+      )
+    )
+    const result = await execute(owner, 'sim_tool_node_state', { action: 'status' }, options)
+    return (result as { nodes: Record<string, unknown>[] }).nodes[0]
+  }
+
+  it('leaves node selection state out for a web app that did not ask for it', async () => {
+    expect(await executeStateWithNodeState()).toEqual({
+      elementId: 'e1',
+      role: 'AXRow',
+      actions: [],
+    })
+  })
+
+  it('sends node selection state to a web app that parses it', async () => {
+    expect(await executeStateWithNodeState({ nodeState: true })).toEqual({
+      elementId: 'e1',
+      role: 'AXRow',
+      actions: [],
+      selected: true,
+      expanded: true,
+    })
   })
 
   it('does not label an unstructured native failure as safely undispatched', async () => {
@@ -1411,6 +1459,8 @@ describe('registerIpcHandlers', () => {
     )
 
     expect(credentialChannels.sort()).toEqual([
+      'browser-credentials:agent-sign-ins',
+      'browser-credentials:allow-saving',
       'browser-credentials:available',
       'browser-credentials:copy',
       'browser-credentials:fill-result',
@@ -1421,8 +1471,11 @@ describe('registerIpcHandlers', () => {
       'browser-credentials:import',
       'browser-credentials:list',
       'browser-credentials:list-fill-options',
+      'browser-credentials:login-submitted',
+      'browser-credentials:never-saved',
       'browser-credentials:picker',
       'browser-credentials:reveal',
+      'browser-credentials:revoke-agent-sign-in',
       'browser-credentials:show-chooser',
     ])
 
@@ -1476,6 +1529,28 @@ describe('registerIpcHandlers', () => {
 
     handler?.(browserPageEvent, report)
     expect(mockCoordinator.noteFormState).toHaveBeenCalledWith(browserPageEvent.sender, report)
+  })
+
+  it('takes a submitted login only from the built-in browser itself', async () => {
+    const { on } = collectHandlers()
+    const handler = on.get('browser-credentials:login-submitted')
+    const capture = { origin: 'https://example.com', username: 'ada', password: 'hunter2' }
+    const browserPageEvent = {
+      senderFrame: { url: 'https://example.com/login' },
+      sender: { isBrowserTab: true },
+    }
+
+    // A website or the Sim app claiming a typed password could plant one in the save prompt.
+    handler?.(evilEvent, capture)
+    handler?.(appEvent, capture)
+    handler?.(browserPageEvent, { ...capture, password: 42 })
+    expect(mockCoordinator.noteLoginSubmitted).not.toHaveBeenCalled()
+
+    handler?.(browserPageEvent, capture)
+    expect(mockCoordinator.noteLoginSubmitted).toHaveBeenCalledWith(
+      browserPageEvent.sender,
+      capture
+    )
   })
 
   it('lists and fills only for the renderer-active browser scope', async () => {

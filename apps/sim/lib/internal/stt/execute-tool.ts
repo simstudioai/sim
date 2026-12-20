@@ -65,6 +65,7 @@ export const executeSttTool: InternalToolOperationHandler = async (request) => {
       requestId: request.requestId,
       signal: request.signal,
       userId,
+      workspaceId: request.context.workspaceId,
     })
   } catch (error) {
     request.signal?.throwIfAborted()

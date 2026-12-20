@@ -124,7 +124,7 @@ describe('fork revision scope in PostgreSQL', () => {
       assertForkPreviewFresh(executor, scope, {
         workspaceId: 'source',
         requestId: 'request',
-        requestHash: 'hash',
+        requestHash: { value: 'hash', alternate: null },
         previewFingerprint: before.fingerprint,
         choices: {},
       })

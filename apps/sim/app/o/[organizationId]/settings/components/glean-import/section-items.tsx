@@ -58,7 +58,7 @@ export function SectionItems({
   }
 
   return (
-    <div className='flex flex-col gap-2 border-[var(--border)] border-t bg-[var(--surface-2)] px-3 py-3 sm:pl-[38px]'>
+    <div className='flex flex-col gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-3 sm:pl-[38px]'>
       {found > FIRST_SHOWN && (
         <ChipInput
           icon={Search}
@@ -107,16 +107,16 @@ export function SectionItems({
                   {item.previewNotes[0] && (
                     <OverflowText
                       label={item.previewNotes[0]}
-                      className='max-w-[180px] text-[var(--text-muted)] text-caption max-sm:hidden'
+                      className='max-w-[180px] text-caption text-[var(--text-muted)] max-sm:hidden'
                     />
                   )}
                   {hasImported && (
-                    <span className='w-[76px] shrink-0 text-right text-[var(--text-muted)] text-caption'>
+                    <span className='w-[76px] shrink-0 text-right text-caption text-[var(--text-muted)]'>
                       {describeProgress(item)}
                     </span>
                   )}
                   {date && (
-                    <span className='w-[84px] shrink-0 text-right text-[var(--text-muted)] text-caption max-sm:hidden'>
+                    <span className='w-[84px] shrink-0 text-right text-caption text-[var(--text-muted)] max-sm:hidden'>
                       {formatDay(date)}
                     </span>
                   )}
@@ -136,7 +136,7 @@ export function SectionItems({
         />
       )}
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='order-last text-[var(--text-muted)] text-caption'>
+        <p className='order-last text-caption text-[var(--text-muted)]'>
           {newComeOver ? 'New items come over too.' : 'Only the items you select come over.'}{' '}
           {hasImported
             ? 'Deselecting stops updates from Glean. A copy already in Sim stays.'

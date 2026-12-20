@@ -131,7 +131,11 @@ export function useOrganizationChatActions({
       )
       if (current) {
         const routes = organizationRoutes(organizationId)
-        router.push(current.href.startsWith(`${routes.search}/`) ? routes.search : routes.home)
+        router.push(
+          current.href.startsWith(`${routes.search}/`)
+            ? `${routes.search}?mode=assistant`
+            : routes.home
+        )
       }
     }
     const options = {

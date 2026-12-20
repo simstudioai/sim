@@ -4,8 +4,8 @@ import { generateId } from '@sim/utils/id'
 import { task, timeout } from '@trigger.dev/sdk'
 import {
   assertBillingAttributionSnapshot,
-  type BillingAttributionSnapshot,
   billingAttributionsEqual,
+  type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
 import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import {
@@ -452,7 +452,12 @@ async function runResumeAndCellTerminal(
 async function continueCascadeAfterResume(
   cellContext: Pick<
     CellResumeContext,
-    'tableId' | 'rowId' | 'workspaceId' | 'groupId' | 'capabilityGovernedUserId'
+    | 'tableId'
+    | 'rowId'
+    | 'workspaceId'
+    | 'groupId'
+    | 'capabilityGovernedUserId'
+    | 'capabilityGovernedHoldsGrants'
   >,
   billingAttribution: BillingAttributionSnapshot,
   signal?: AbortSignal
@@ -494,9 +499,12 @@ async function continueCascadeAfterResume(
        * a resume that skipped it would hand a stranger's request the paused
        * cell's gate.
        */
-      capabilityGovernedUserId: isQueuedMarker
+      ...(isQueuedMarker
         ? await readStampedCapabilitySubject(cellContext.rowId, next.id)
-        : cellContext.capabilityGovernedUserId,
+        : {
+            capabilityGovernedUserId: cellContext.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: cellContext.capabilityGovernedHoldsGrants,
+          }),
     },
     signal
   )

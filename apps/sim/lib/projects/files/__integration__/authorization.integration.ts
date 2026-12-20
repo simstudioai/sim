@@ -209,6 +209,7 @@ function delegated(
   return {
     kind: 'resource_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: userId,
     audience: 'sim:project-files',
     delegationId: generateId(),

@@ -43,7 +43,7 @@ type MemberUsageLimitReadContext = OrganizationUseCaseContext<
 >
 
 export interface UpdateOrganizationMemberUsageLimitInput extends OrganizationMemberUsageLimitInput {
-  /** Whole credits, `'unlimited'` for no cap, or null to follow the organization default. */
+  /** Whole credits, `'unlimited'` for no cap, or null to clear the member's own setting. */
   creditLimit: MemberCreditLimit
 }
 
@@ -87,6 +87,7 @@ export const getOrganizationMemberUsageLimit = defineAuthorizedOrganizationUseCa
       limitSource: cap.source,
       memberCreditLimit: toCredits(cap.memberLimit),
       defaultCreditLimit: toCredits(cap.defaultLimit),
+      isOrganizationOwner: cap.isOrganizationOwner,
       billingInterval: resolveBillingInterval(subscription),
     }
   },
@@ -141,7 +142,7 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
     resourceId: input.organizationId,
     description:
       result.creditLimit === null
-        ? `Cleared the credit limit for member ${input.userId}, who now follows the organization default`
+        ? `Cleared the credit limit for member ${input.userId}`
         : result.creditLimit === 'unlimited'
           ? `Removed the credit limit for member ${input.userId}, who is exempt from the organization default`
           : `Set credit limit for member ${input.userId} to ${result.creditLimit} credits`,

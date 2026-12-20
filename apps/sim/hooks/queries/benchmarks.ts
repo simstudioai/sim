@@ -1,9 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson, requestRaw } from '@/lib/api/client/request'
 import {
-  type BenchmarkResponse,
   benchmarkAvailabilityContract,
   benchmarkOrganizationsContract,
+  type BenchmarkResponse,
   benchmarkUsersContract,
   benchmarkWorkspacesContract,
   type CreateBenchmarkBody,
@@ -15,10 +15,10 @@ import {
   listBenchmarkRunsContract,
   listBenchmarksContract,
   type ReviewBenchmarkRunBody,
-  type RunBenchmarkComparisonBody,
-  type RunBenchmarkStageBody,
   reviewBenchmarkRunContract,
+  type RunBenchmarkComparisonBody,
   runBenchmarkComparisonContract,
+  type RunBenchmarkStageBody,
   runBenchmarkStageContract,
   type UpdateBenchmarkBody,
   updateBenchmarkContract,

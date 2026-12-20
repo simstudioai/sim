@@ -1,5 +1,5 @@
 import { scimGroupMapping, scimGroupMember, scimProjectionGrant } from '@sim/db/schema'
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import type {
   MappingRow,
@@ -22,6 +22,9 @@ import type {
  * withdrawing a workspace grant reassigns the workflows the person owns there,
  * and that cannot be undone by reactivating them. Grants change only when group
  * membership or mappings change, or when the user is deprovisioned outright.
+ *
+ * Oldest mapping first, so when two mapped permission groups collide on a workspace the same
+ * one wins every time, here and in the set-based pass.
  */
 export async function loadMappingRows(tx: DbOrTx, scimUserId: string): Promise<MappingRow[]> {
   return tx
@@ -35,6 +38,7 @@ export async function loadMappingRows(tx: DbOrTx, scimUserId: string): Promise<M
     .from(scimGroupMember)
     .innerJoin(scimGroupMapping, eq(scimGroupMapping.groupId, scimGroupMember.groupId))
     .where(eq(scimGroupMember.scimUserId, scimUserId))
+    .orderBy(asc(scimGroupMapping.createdAt), asc(scimGroupMapping.id))
 }
 
 /** The grants reconciliation applied for this user and has not yet withdrawn. */

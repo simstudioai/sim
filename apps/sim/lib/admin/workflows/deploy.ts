@@ -9,6 +9,7 @@ import { requireActiveWorkflow } from '@/lib/admin/workflows/records'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import {
+  admitAnyGraph,
   performActivateVersion,
   performFullDeploy,
   performFullUndeploy,
@@ -32,6 +33,7 @@ export const deployAdminWorkflow = defineAdminUseCase(
       userId: await requireWorkflowOwner(workflowId),
       requestId: generateRequestId(),
       actorId: ADMIN_API_ACTOR_ID,
+      admitDraft: admitAnyGraph,
     })
 
     if (!result.success) {
@@ -84,6 +86,7 @@ export const activateAdminWorkflowVersion = defineAdminUseCase(
       userId: await requireWorkflowOwner(workflowId),
       requestId: generateRequestId(),
       actorId: ADMIN_API_ACTOR_ID,
+      admitVersion: admitAnyGraph,
     })
 
     if (!result.success) {

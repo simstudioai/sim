@@ -71,12 +71,10 @@ const RERANK_MODEL_PRICING: Record<string, MockRerankPricing> = {
  * ```
  */
 export const providersModelsMockFns = {
-  mockGetProviderFileAttachment: vi.fn(
-    (_providerId: string): MockProviderFileAttachment => ({
-      maxBytes: INLINE_ATTACHMENT_MAX_BYTES,
-      strategy: 'inline',
-    })
-  ),
+  mockGetProviderFileAttachment: vi.fn((_providerId: string): MockProviderFileAttachment => ({
+    maxBytes: INLINE_ATTACHMENT_MAX_BYTES,
+    strategy: 'inline',
+  })),
   mockGetProviderModels: vi.fn((_providerId: string): string[] => []),
   mockGetStaticProviderModels: vi.fn((_providerId: string): unknown[] => []),
   mockOrderModelIdsByReleaseDate: vi.fn((modelIds: string[]): string[] => [...modelIds]),

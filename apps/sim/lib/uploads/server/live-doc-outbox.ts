@@ -20,8 +20,7 @@ import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
 type FileLiveDocPayload = { fileId: string; version: number } & (
-  | { workspaceId: string; owner?: never }
-  | { owner: EditableFileOwner; workspaceId?: never }
+  { workspaceId: string; owner?: never } | { owner: EditableFileOwner; workspaceId?: never }
 )
 
 interface ParsedLiveDocPayload {
@@ -38,9 +37,13 @@ function parsePayload(payload: unknown): ParsedLiveDocPayload {
   let owner: EditableFileOwner
   if (candidate.owner !== undefined) {
     const target = parseFileDocTarget(candidate)
-    if (candidate.workspaceId !== undefined || !target?.owner)
+    if (
+      candidate.workspaceId !== undefined ||
+      !target?.owner ||
+      target.owner.entityType === 'meeting'
+    )
       throw new Error('Invalid live-document owner')
-    owner = target.owner
+    owner = { entityType: target.owner.entityType, entityId: target.owner.entityId }
   } else {
     if (typeof candidate.workspaceId !== 'string' || !candidate.workspaceId)
       throw new Error('Workspace file live-document outbox payload is missing workspaceId')

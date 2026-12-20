@@ -1,7 +1,3 @@
-import { db } from '@sim/db'
-import { chat, workflow } from '@sim/db/schema'
-import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { and, eq, isNull } from 'drizzle-orm'
 import type { NextRequest, NextResponse } from 'next/server'
 import {
   type DeploymentAuthResource,
@@ -24,43 +20,6 @@ export async function setChatAuthCookie(
     resource: deployment,
     verifiedEmail,
   })
-}
-
-/**
- * Check if user has access to view/edit/delete a specific chat
- */
-export async function checkChatAccess(
-  chatId: string,
-  userId: string
-): Promise<{ hasAccess: boolean; chat?: any; workspaceId?: string }> {
-  const chatData = await db
-    .select({
-      chat: chat,
-      workflowWorkspaceId: workflow.workspaceId,
-    })
-    .from(chat)
-    .innerJoin(workflow, eq(chat.workflowId, workflow.id))
-    .where(and(eq(chat.id, chatId), isNull(chat.archivedAt)))
-    .limit(1)
-
-  if (chatData.length === 0) {
-    return { hasAccess: false }
-  }
-
-  const { chat: chatRecord, workflowWorkspaceId } = chatData[0]
-  if (!workflowWorkspaceId) {
-    return { hasAccess: false }
-  }
-
-  const authorization = await authorizeWorkflowByWorkspacePermission({
-    workflowId: chatRecord.workflowId,
-    userId,
-    action: 'admin',
-  })
-
-  return authorization.allowed
-    ? { hasAccess: true, chat: chatRecord, workspaceId: workflowWorkspaceId }
-    : { hasAccess: false }
 }
 
 /**

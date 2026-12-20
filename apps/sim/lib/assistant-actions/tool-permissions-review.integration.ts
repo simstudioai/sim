@@ -11,8 +11,10 @@ import {
   credential,
   credentialGroup,
   resourcePolicy,
+  subscription,
   user,
 } from '@sim/db/schema'
+import { Logger } from '@sim/logger'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { toArray, toRecord } from '@sim/utils/object'
@@ -46,6 +48,7 @@ import {
 } from '@/lib/assistant-actions/tool-permissions.test-helpers'
 import { env } from '@/lib/core/config/env'
 import * as envFlags from '@/lib/core/config/env-flags'
+import { forgetKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { claimAssistantToolExecution } from '@/lib/mothership/async-runs/repository'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
@@ -141,6 +144,7 @@ describe('Assistant account and tool discovery', () => {
       toRecord(
         JSON.parse(
           await loadCopilotSearchIntegrations({
+            userIsActing: true,
             organizationId,
             userId: ownerId,
             chatId,
@@ -400,5 +404,50 @@ describe('organization Assistant tool permissions', () => {
         .from(assistantToolPermission)
         .where(eq(assistantToolPermission.userId, ownerId))
     ).toEqual([])
+  })
+
+  it('saves permissions, then allows and claims an action on an Enterprise plan without a second pool connection', async () => {
+    const subscriptionId = generateId()
+    await db.insert(subscription).values({
+      id: subscriptionId,
+      plan: 'enterprise',
+      referenceId: organizationId,
+      status: 'active',
+      seats: 10,
+      metadata: { plan: 'enterprise', referenceId: organizationId, seats: 10, monthlyPrice: 100 },
+      periodStart: new Date(),
+      periodEnd: new Date(Date.now() + 86_400_000),
+    })
+    const tripwireMode = process.env.DB_TX_TRIPWIRE
+    /** Production logs a nested pool checkout instead of throwing it, so a swallowed read still shows. */
+    vi.stubEnv('DB_TX_TRIPWIRE', 'warn')
+    const hosted = vi.spyOn(envFlags, 'isHosted', 'get').mockReturnValue(true)
+    const billing = vi.spyOn(envFlags, 'isBillingEnabled', 'get').mockReturnValue(true)
+    const errors = vi.spyOn(Logger.prototype, 'error')
+    try {
+      /** A warm availability cache would skip the read, so each transaction starts cold. */
+      forgetKnowledgeAccessAvailability()
+      await change(0, 'ask')
+      const call = await prepare()
+      const proposal = (await review()).actions[0]
+      if (!proposal) throw new Error('Pending action not available for review')
+      forgetKnowledgeAccessAvailability()
+      expect(await decide(call.toolCallId, proposal.proposalVersion, 'allow')).toMatchObject({
+        decision: 'allow',
+        applied: true,
+      })
+      forgetKnowledgeAccessAvailability()
+      await claim(call)
+      expect(
+        errors.mock.calls.filter(([message]) => message.startsWith('Query on the global'))
+      ).toEqual([])
+    } finally {
+      errors.mockRestore()
+      billing.mockRestore()
+      hosted.mockRestore()
+      vi.stubEnv('DB_TX_TRIPWIRE', tripwireMode)
+      forgetKnowledgeAccessAvailability()
+      await db.delete(subscription).where(eq(subscription.id, subscriptionId))
+    }
   })
 })

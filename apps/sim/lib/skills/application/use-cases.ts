@@ -6,6 +6,7 @@ import {
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { skill, skillMember } from '@sim/db/schema'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import type { ListSortOrder } from '@/lib/api/list-query'
@@ -14,10 +15,16 @@ import {
   defineAuthorizedWorkspaceUseCase,
   ForbiddenOperationError,
 } from '@/lib/core/application'
+import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
+import { resolveUserPermissionConfigsForWorkspaces } from '@/lib/permission-groups/resolve.server'
 import { getSkillActorContext, listSkillEditors, type SkillEditor } from '@/lib/skills/access'
 import { skillDelegationPolicy } from '@/lib/skills/application/authorization'
-import { skillOperations } from '@/lib/skills/application/operations'
+import {
+  listOrganizationSkillsOperation,
+  skillOperations,
+} from '@/lib/skills/application/operations'
 import {
   createSkill,
   deleteSkillRecord,
@@ -29,12 +36,14 @@ import { loadActiveWorkspaceContext } from '@/lib/uploads/contexts/workspace'
 import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
 import {
   getSkillById,
-  listSkillSummariesPage,
+  listSkillNamesInWorkspaces,
   listSkillsForUser,
+  listSkillSummariesPage,
   type SkillSortBy,
 } from '@/lib/workflows/skills/operations'
-import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { findWorkspaceMembers } from '@/lib/workspaces/permissions/utils'
 import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
+import { listOrganizationWorkspaceNamesForUser } from '@/lib/workspaces/utils'
 
 type SkillRow = typeof skill.$inferSelect
 type SkillWriteSource = 'api' | 'settings' | 'tool_input'
@@ -173,13 +182,17 @@ async function resolveSkillEditorTarget(
     { id: context.skill.id, workspaceId: context.workspaceId },
     { includeInheritedAdmins: true }
   )
-  const workspaceMembers = await getUsersWithPermissions(context.workspaceId)
-  const member =
-    target.kind === 'user_id'
-      ? workspaceMembers.find(({ userId }) => userId === target.userId)
-      : workspaceMembers.find(
-          ({ email }) => email.toLowerCase() === target.email.trim().toLowerCase()
-        )
+  const matches = await findWorkspaceMembers(
+    context.workspaceId,
+    target.kind === 'user_id' ? { userIds: [target.userId] } : { email: target.email }
+  )
+  if (matches.length > 1) {
+    throw new OrchestrationError(
+      'validation',
+      'More than one workspace member uses this email. Choose the person by user ID.'
+    )
+  }
+  const [member] = matches
   if (!member) {
     throw new OrchestrationError('validation', 'User is not a member of this workspace')
   }
@@ -252,6 +265,32 @@ export const listAvailableSkillsUseCase = defineAuthorizedWorkspaceUseCase({
       userId: requirePrincipalSubjectUserId(principal),
     })
     return { skills }
+  },
+})
+
+/**
+ * Every skill in the organization's workspaces the caller can open, scoped as their own workspace
+ * list is, less workspaces whose permission group withholds skills. One read however many
+ * workspaces, so the `/` menu never loads each workspace's skills on its own.
+ */
+export const listOrganizationSkillsUseCase = defineAuthorizedOrganizationUseCase({
+  operation: listOrganizationSkillsOperation,
+  async execute({ principal, context }) {
+    const userId = requirePrincipalSubjectUserId(principal)
+    const workspaces = await listOrganizationWorkspaceNamesForUser(
+      userId,
+      context.organizationId,
+      isOrgAdminRole(context.role)
+    )
+    const workspaceIds = workspaces.map(({ id }) => id)
+    const [configs, skills] = await Promise.all([
+      resolveUserPermissionConfigsForWorkspaces(userId, context.organizationId, workspaceIds),
+      listSkillNamesInWorkspaces(workspaceIds),
+    ])
+    // permission-group-enforced: skills.use — per workspace, as the workspace skill list applies it
+    return skills.filter(
+      ({ workspaceId }) => !capabilityDeniedBy('skills.use', configs.get(workspaceId) ?? null)
+    )
   },
 })
 

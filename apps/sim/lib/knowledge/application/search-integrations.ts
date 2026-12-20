@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   credential,
@@ -219,7 +219,13 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
     const mcpProvider = input.approved ? liveSearchMcpConnector(input.connectorType) : null
     if (memberProvider || mcpProvider) {
       /** permission-group-enforced: integrations.manage — adding sign-in is part of this explicit source action. */
-      if (await isOrganizationCapabilityWithheld(context.organizationId, 'integrations.manage'))
+      if (
+        await isOrganizationCapabilityWithheld(
+          context.organizationId,
+          resolvePrincipalSubjectUserId(principal) ?? null,
+          'integrations.manage'
+        )
+      )
         refuseCapability('integrations.manage')
       if (
         !(await isScopedCredentialGroupsAvailable({

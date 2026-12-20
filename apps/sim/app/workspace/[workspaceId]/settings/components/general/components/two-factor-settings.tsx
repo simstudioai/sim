@@ -88,12 +88,12 @@ export function TwoFactorSettings() {
       <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
         <div className='flex items-center gap-2'>
           <Label>Two-factor authentication</Label>
-          {enabled && <span className='text-[var(--text-muted)] text-caption'>On</span>}
+          {enabled && <span className='text-caption text-[var(--text-muted)]'>On</span>}
         </div>
         <div className='flex flex-wrap items-center gap-2'>
           {passwordAccount.isError ? (
             <>
-              <span role='alert' className='text-[var(--text-error)] text-caption'>
+              <span role='alert' className='text-caption text-[var(--text-error)]'>
                 Couldn’t load your sign-in methods
               </span>
               <Chip onClick={() => void passwordAccount.refetch()}>
@@ -113,7 +113,7 @@ export function TwoFactorSettings() {
                   {policy.isFetching ? 'Retrying…' : 'Retry policy check'}
                 </Chip>
               ) : policyPending ? null : requiredByOrganization ? (
-                <span className='text-[var(--text-muted)] text-caption'>
+                <span className='text-caption text-[var(--text-muted)]'>
                   Required by your organization
                 </span>
               ) : (
@@ -270,7 +270,7 @@ function ConfirmNewSecret({
       <ChipModalBody>
         <EnrollmentDetails enrollment={enrollment} />
         {/* Beside the code field, which takes focus and scrolls the body, so it stays in view. */}
-        {notice && <p className='px-2 text-[var(--text-error)] text-sm'>{notice}</p>}
+        {notice && <p className='px-2 text-sm text-[var(--text-error)]'>{notice}</p>}
         <div ref={codeFieldRef} className='contents'>
           <ChipModalField
             type='input'
@@ -338,7 +338,7 @@ function BackupCodes({ codes }: { codes: string[] }) {
       }
       hint={BACKUP_CODES_HINT}
     >
-      <ul className='grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-[var(--border)] px-3 py-2 font-mono text-[var(--text-primary)] text-small'>
+      <ul className='grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-[var(--border)] px-3 py-2 font-mono text-small text-[var(--text-primary)]'>
         {codes.map((backupCode) => (
           <li key={backupCode}>{backupCode}</li>
         ))}

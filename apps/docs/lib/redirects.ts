@@ -131,6 +131,42 @@ const PATH_REDIRECTS: DocsRedirect[] = [
     destination: '/platform/self-hosting/reference-architectures',
     permanent: true,
   },
+  // self-hosting pages merged into the guide that now covers each topic
+  {
+    source: '/platform/self-hosting/architecture',
+    destination: '/platform/self-hosting',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/verify',
+    destination: '/platform/self-hosting/production',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/:slug(redis|object-storage)',
+    destination: '/platform/self-hosting/storage',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/email',
+    destination: '/platform/self-hosting/authentication',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/local-models',
+    destination: '/platform/self-hosting/chat',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/search',
+    destination: '/platform/self-hosting/integrations-oauth',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/:slug(background-jobs|observability)',
+    destination: '/platform/self-hosting/scaling',
+    permanent: true,
+  },
   // mothership/* renamed to chat/* — the surface is "Chat", the agent is "Sim"
   { source: '/mothership', destination: '/chat', permanent: true },
   { source: '/mothership/:path*', destination: '/chat/:path*', permanent: true },

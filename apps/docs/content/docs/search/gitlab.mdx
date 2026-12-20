@@ -25,7 +25,7 @@ The instance must be reachable from the Sim server and pass outbound-request pro
 2. Open **Settings → Sources → Add source → GitLab → Add connection**.
 3. Choose **Administrator token** or **Non-admin token**.
 4. Enter the token, self-managed **Host**, and exact **Project** path or numeric ID.
-5. Choose content and filters. Non-admin mode requires both CSV files below.
+5. Choose content and filters. Non-admin mode uses both CSV files below.
 6. Save, then have a permitted teammate search and read known content. Repeat with a teammate who has no grant.
 
 Use **Add connection** again for another project. There is no initial sync. Organization membership and a matching verified email are required, but membership alone does not grant project access.
@@ -62,9 +62,9 @@ Each group needs its own source and, in CSV mode, its own CI job. If a project s
 To add a group, an organization **Admin**:
 
 1. Open **Settings → Sources → GitLab → Add connection**, choose **Scope → Group**, and enter the group ID and matching **Include subgroups** setting.
-2. Supply a token with access to that group and both permission CSVs, then save. For a large group, start with a small valid subset of grants, then upload the full snapshot with CI before giving the wider team access.
+2. Supply a token with access to that group. In CSV mode, either attach both permission CSVs or leave both empty and upload them with CI, which suits a large group. Then save. A source saved without CSVs grants nobody access until its first upload.
 3. Open the saved connection and copy **Source ID**. It is also the final segment of `/o/<organizationId>/settings/integrations/sources/<sourceId>`.
-4. Create a CI job for that group using its new `SIM_SOURCE_ID` and matching `--group` value. Reuse `SIM_ORG_ID` and the admin-owned `SIM_API_KEY`; leave other groups' jobs unchanged.
+4. Create a CI job for that group using its new `SIM_SOURCE_ID` and matching `--group` value, or add the group to a [job that syncs many groups](#sync-many-groups-in-one-job). Reuse `SIM_ORG_ID` and the admin-owned `SIM_API_KEY`; leave other groups' jobs unchanged.
 
 ## Non-admin CSV permissions
 
@@ -109,8 +109,10 @@ The exporter makes only these GitLab API requests:
 | --- | --- |
 | `GET /api/v4/groups/:id` | Resolve a group identity when using `--group`. |
 | `GET /api/v4/groups/:id/projects` | Page through group projects, excluding shared projects; include subgroups only when requested. |
-| `GET /api/v4/projects/:id` | Resolve a single-project export. Group exports reuse identities from the group listing. |
-| `GET /api/v4/projects/:id/members/all` | Page through visible direct, inherited, and invited-group members, 100 at a time. |
+| `GET /api/v4/projects/:id` | Resolve a single-project export, or find the groups invited to a project. |
+| `GET /api/v4/projects/:id/members/all` | Read visible direct, inherited, and invited-group members, 100 at a time. |
+| `GET /api/v4/groups/:id/members/all` | Read a parent or invited group's members once, for the projects that share them. |
+| `GET /api/v4/projects/:id/members`, `GET /api/v4/groups/:id/members` | Read direct members of a project or subgroup. |
 | `GET /api/v4/users/:id` | Read each eligible member's account state, email confirmation, and primary email. |
 
 GitLab documents [membership visibility](https://docs.gitlab.com/api/project_members/#list-all-members-of-a-project) and [user profile fields](https://docs.gitlab.com/api/users/#retrieve-a-single-user). The `read_api` scope alone does not grant access to private emails. The export token needs that directory permission too. Profiles without a valid `confirmed_at` timestamp are excluded. If an eligible reader's primary email is unavailable, the script stops; it never substitutes a public email. Confirm the exported emails match your teammates' verified Sim emails.
@@ -130,9 +132,15 @@ This creates `gitlab-permissions/users.csv` and `gitlab-permissions/project-perm
 
 The export includes active, unlocked human members with Reporter access or higher. It excludes Guests, Planners, bots, and memberships expiring today or earlier in UTC. It does not infer access from public/internal visibility, administrator or Auditor privileges, or custom permissions below Reporter. GitLab policies such as SSO or external authorization are not represented by these CSVs. Review the grants against your organization's access requirements before uploading them.
 
-Requests run serially, paced at 60 per minute by default. Set `--requests-per-minute` to change this export-job ceiling; it does not configure live Search traffic. Group exports reuse project identities from the listing, read each project's membership pages, and fetch each distinct candidate reader's profile once. A second group listing checks for added, removed, moved or renamed projects before publishing. Every attempt, including retries, uses the same request ceiling. Transient connection failures, `429`, and retryable server errors get up to three retries, honoring `Retry-After` up to five minutes. Permanent errors, hidden emails, identity conflicts, inconsistent pagination, and oversized exports stop the job without publishing either file. Run exports after bulk membership updates finish; paginated API reads are not a point-in-time snapshot.
+Requests run serially, paced at 60 per minute by default. Set `--requests-per-minute` to change this export-job ceiling; it does not configure live Search traffic. Group exports reuse project identities from the listing and fetch each distinct candidate reader's profile once.
 
-For 50,000 projects with one membership page each, budget approximately 51,000 requests plus one profile lookup per distinct candidate reader. That is at least 14 hours at 60 requests/minute, or seven hours at 120, before extra membership pages, latency and retries. Use a separate source and CI job per top-level group, stagger jobs off-peak, and agree higher rates with your GitLab administrator. Each job has its own ceiling; simultaneous jobs add together. CSV files are written incrementally and published only when the complete export succeeds. Upload complete snapshots; changed-only CSVs would remove omitted grants.
+When a project has more than 300 members, a group export reads its parent group's members once and asks GitLab only about the people whose access could differ in that project. It uses that result only when it accounts for exactly the number of members GitLab reports for the project, and otherwise reads the project's full member list. It exports projects in batches of 100 and reads their parent groups again after each batch. If anyone joined, left or changed role in between, it repeats that batch.
+
+If members join or leave while a list is being read, the exporter reads that list again, up to five times. After the last project it lists the group again: projects that were removed are left out, and projects that were added, moved or renamed are exported before publishing. Projects still changing after five rounds are reported and have no readers until the next export.
+
+Every attempt, including retries, uses the same request ceiling. Transient connection failures, `429`, and retryable server errors get up to three retries, honoring `Retry-After` up to five minutes. Permanent errors, hidden emails, identity conflicts, inconsistent pagination, and oversized exports stop the job without publishing either file. Run exports after bulk membership updates finish; paginated API reads are not a point-in-time snapshot.
+
+For 50,000 projects with one membership page each, budget approximately 51,000 requests plus one profile lookup per distinct candidate reader. That is at least 14 hours at 60 requests/minute, or seven hours at 120, before extra membership pages, latency and retries. For projects with long, mostly inherited member lists, budget about three to five requests per project instead of one per 100 members. Use a separate source and CI job per top-level group, stagger jobs off-peak, and agree higher rates with your GitLab administrator. Each job has its own ceiling; simultaneous jobs add together. CSV files are written incrementally and published only when the complete export succeeds. Upload complete snapshots; changed-only CSVs would remove omitted grants.
 
 ## Plan Search capacity
 
@@ -154,7 +162,7 @@ Reads recheck current settings, permissions, and metadata. A reference from anot
 
 ## Update permissions or rotate the token
 
-For manually uploaded CSVs, source settings can replace either file while retaining the other. For a large snapshot uploaded through CI, use the CI uploader to replace both files together. Sim validates the resulting pair before publishing it. Invalid or stale updates preserve saved grants. Removed readers lose access on the next operation.
+For manually uploaded CSVs, source settings can replace either file while retaining the other. A source saved without CSVs needs both files for its first upload. For a large snapshot uploaded through CI, use the CI uploader to replace both files together. Sim validates the resulting pair before publishing it. Invalid or stale updates preserve saved grants. Removed readers lose access on the next operation.
 
 To rotate the PAT, supply its replacement in source settings. A blank token retains the saved token. Saving settings without replacing CSVs preserves the uploaded permissions. Changing host, scope, or permission strategy requires valid configuration for the new identity.
 
@@ -210,6 +218,52 @@ python3 ci/export-gitlab-permissions.py \
 
 Set `GITLAB_GROUP` to the configured group's full path or numeric ID. Add `--include-subgroups` if enabled in Sim. The [single-request replacement API](/api-reference/organizations/replaceSearchSourcePermissions) accepts uploads within the manual-upload limits above. Grants for projects outside the configured group are rejected; a reused path with a different project ID requires a new connection.
 
+### Sync many groups in one job
+
+Instead of one job per group, one scheduled job can read group values from a file and sync each group in turn. With `--group` and `--gitlab-url`, the uploader finds the group's source itself, so the job needs no source IDs. `--find-source` prints that source's ID and current revision. Each line of `ci/gitlab-groups.txt` must match a source's **Group** setting exactly: the same full path or numeric ID. If no source or more than one source matches, that group fails. Don't set `SIM_SOURCE_ID` for this job; the uploader rejects it together with `--group`.
+
+A failed group doesn't stop the others; the job fails at the end if any group failed. The job timeout must cover every group. Exporter flags such as `--include-subgroups` apply to every group in the file, so put groups with different settings in separate files and jobs.
+
+```yaml title=".gitlab-ci.yml"
+sync_gitlab_group_permissions:
+  image: alpine:3.22
+  timeout: 7 days
+  resource_group: sim-permissions-groups
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script:
+    - apk add --no-cache ca-certificates jq python3
+  script:
+    - |
+      set -u
+      umask 077
+      sync_group() {
+        python3 ci/upload-permissions.py --provider gitlab --find-source \
+          --gitlab-url "$CI_SERVER_URL" --group "$1" > "$2/source.json" &&
+        source_id=$(jq -er .sourceId "$2/source.json") &&
+        revision=$(jq -er .revision "$2/source.json") &&
+        python3 ci/export-gitlab-permissions.py \
+          --gitlab-url "$CI_SERVER_URL" --group "$1" \
+          --output-dir "$2/permissions" --requests-per-minute 60 &&
+        SIM_SOURCE_ID="$source_id" python3 ci/upload-permissions.py --provider gitlab \
+          --expected-revision "$revision" \
+          --user-mapping "$2/permissions/users.csv" \
+          --project-permissions "$2/permissions/project-permissions.csv"
+      }
+      failed=0
+      while IFS= read -r group <&3 || [ -n "$group" ]; do
+        group=${group%"$(printf '\r')"}
+        case "$group" in ''|'#'*) continue ;; esac
+        export_root=$(mktemp -d)
+        if ! sync_group "$group" "$export_root"; then
+          echo "Permission sync failed for group $group" >&2
+          failed=1
+        fi
+        rm -rf "$export_root"
+      done 3< ci/gitlab-groups.txt
+      exit "$failed"
+```
+
 ### Compact reader lists
 
 For a group with more than 5 million grants, use compact reader lists with [the exporter](/static/examples/gitlab/export-permissions.py) and [the uploader](/static/examples/gitlab/upload-permissions.py). Use **one** of these options per group.
@@ -217,7 +271,7 @@ For a group with more than 5 million grants, use compact reader lists with [the 
 - **New export** — add `--compact` to the group **export** command. The Python uploader and Sim CLI recognize the compact header automatically.
 - **Existing pair CSV** — if you have a complete, current export with all rows for each project together, add `--compact` to the Python **upload** command instead. Keep the revision read before that export. This converts the file on the runner without fetching GitLab memberships again.
 
-Keep `users.csv`, the source ID and the upload sequence unchanged. Compact files start with `project_path,user_ids` and have one row per project, such as `engineering/platform,12 34 56`. List only explicitly authorized user IDs, separated by single spaces, with no duplicates. Sim counts project rows in the saved summary. Each group can have up to 50,000 projects, 50,000 readers per project and 50 million grants total, subject to the upload size limits. A fresh export still reads GitLab membership pages. At 100 members per page and 60 requests per minute, 50 million memberships take at least 139 hours. Adjust the example job timeout or use a current permission snapshot from your own pipeline.
+Keep `users.csv`, the source ID and the upload sequence unchanged. Compact files start with `project_path,user_ids` and have one row per project, such as `engineering/platform,12 34 56`. List only explicitly authorized user IDs, separated by single spaces, with no duplicates. Sim counts project rows in the saved summary. Each group can have up to 50,000 projects, 50,000 readers per project and 50 million grants total, subject to the upload size limits. A fresh export reads most inherited members once per parent group, but projects whose members can't be worked out that way are read in full at 100 members per request. Set the job timeout with that in mind, or use a current permission snapshot from your own pipeline.
 
 For direct staged imports set `projectPermissions.format` to `project-readers`, count project rows in `rowCount`, and repeat the header in each project part.
 
@@ -238,7 +292,7 @@ sim organizations search sources list --organization "$SIM_ORG_ID"
 sim organizations search sources get "$SIM_SOURCE_ID" --organization "$SIM_ORG_ID"
 ```
 
-The returned `id` is `SIM_SOURCE_ID`. Each additional group needs its own source and a CI job targeting its ID.
+The returned `id` is `SIM_SOURCE_ID`. Each additional group needs its own source, synced by its own CI job or a [job that syncs many groups](#sync-many-groups-in-one-job).
 
 For a new source, approve GitLab in Settings and run `prepare` once. For large groups, complete background discovery between `prepare` and `create`:
 
@@ -255,7 +309,7 @@ sim organizations search sources create --organization "$SIM_ORG_ID" \
   --source-config @source-config.json --permission-config @permission-config.json
 ```
 
-Use the same host, project/group selection, and permission strategy as Settings. `source-config.json` contains the complete source configuration. `permission-config.json` contains `provider: "gitlab"`, `mode: "csv"`, and both CSVs as `{ "filename": "...", "content": "..." }` under `userMapping` and `projectPermissions`. For large exports, create the source using a valid subset of grants, then upload the full snapshot. The [create API reference](/api-reference/organizations/createSearchSource) describes every field. Keep PAT files and permission files out of version control.
+Use the same host, project/group selection, and permission strategy as Settings. `source-config.json` contains the complete source configuration. `permission-config.json` contains `provider: "gitlab"`, `mode: "csv"`, and both CSVs as `{ "filename": "...", "content": "..." }` under `userMapping` and `projectPermissions`. For large exports, omit both CSVs and upload the full snapshot after creating the source. The [create API reference](/api-reference/organizations/createSearchSource) describes every field. Keep PAT files and permission files out of version control.
 
 To change a group, read the source first, edit the complete configuration, and supply matching CSVs with the current permission revision. To rotate only the GitLab PAT, discover with the replacement token for large groups. Use `sim organizations search sources update "$SIM_SOURCE_ID" --organization "$SIM_ORG_ID" --api-key @replacement-pat.txt --permission-config @permission-config.json --yes`. Keep `provider`, `mode`, the current `expectedRevision` and any ready `discoveryId` in the file. Omit both CSVs to retain grants. A successful rotation advances the revision. Use `--status paused --yes` or `--status active --yes` to pause or resume. Neither action changes the source ID. Integration approval remains a separate organization setting.
 

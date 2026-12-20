@@ -17,6 +17,8 @@ describe('k8s image pins', () => {
 
     expect(args).toContain('realtime.image.tag=latest')
     expect(args).toContain('realtime.image.pullPolicy=Always')
+    expect(args).toContain('cron.image.tag=latest')
+    expect(args).toContain('cron.image.pullPolicy=Always')
   })
 
   it('keeps unpinned realtime and migrations on the release the app is pinned to', () => {

@@ -60,7 +60,9 @@ export const receiveSlackSearchHome: OperationUseCase<
       receivedAt: principal.receivedAt.getTime(),
       event: input,
     }
-    await (await getInlineJobQueue()).enqueue('slack-search', job, {
+    await (
+      await getInlineJobQueue()
+    ).enqueue('slack-search', job, {
       jobId: `slack-search-home:${job.installationId}:${input.eventId}`,
       maxAttempts: 1,
       maxDurationSeconds: 30,

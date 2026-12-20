@@ -49,6 +49,7 @@ import {
   removeSlackSearchInstallation,
 } from '@/lib/knowledge/application/slack-search/installations'
 import { slackSearchSettingsPatchSchema } from '@/lib/knowledge/application/slack-search/settings-projection'
+import { accessGrantSettingsActions } from '@/lib/mothership/tools/server/settings-access-grants'
 import { accessRequestSettingsActions } from '@/lib/mothership/tools/server/settings-access-requests'
 import {
   memberUsageLimitSettingsActions,
@@ -63,6 +64,7 @@ import {
   readSettingsRoster,
   readSettingsRosterAccess,
   settingsPage,
+  settingsPageOf,
   settingsPageSchema,
 } from '@/lib/mothership/tools/server/settings-collections'
 import { connectedAccountSettingsActions } from '@/lib/mothership/tools/server/settings-connected-accounts'
@@ -281,6 +283,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       }
     ),
   },
+  'organization/grants': accessGrantSettingsActions,
   'organization/access-control': {
     list_groups: settingsOperation('read', settingsPageSchema, readSettingsGroups),
     list_group_workspaces: settingsOperation(
@@ -351,11 +354,11 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       }
     ),
     list_workspaces: settingsOperation('read', settingsPageSchema, async (context, input) => {
-      const result = await listPermissionGroupWorkspaces.execute({
+      const { data, total = 0 } = await listPermissionGroupWorkspaces.execute({
         principal: context.principal,
-        input: { organizationId: settingsOrganizationId(context) },
+        input: { organizationId: settingsOrganizationId(context), sortBy: 'id', ...input },
       })
-      return settingsPage(result.data.map(projectSettingsWorkspace), input, (row) => row.id)
+      return settingsPageOf(data.map(projectSettingsWorkspace), total, input)
     }),
     list_members: settingsOperation(
       'read',

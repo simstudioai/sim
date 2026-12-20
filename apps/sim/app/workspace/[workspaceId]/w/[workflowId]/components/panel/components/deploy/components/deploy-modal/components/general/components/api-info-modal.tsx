@@ -226,7 +226,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                 <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
               </ChipButtonGroup>
               {accessMode === 'public' && (
-                <p className='mt-1 text-[var(--text-secondary)] text-caption'>
+                <p className='mt-1 text-caption text-[var(--text-secondary)]'>
                   Anyone can call this API without authentication. You will be billed for all usage.
                 </p>
               )}
@@ -243,7 +243,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                   >
                     <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
                       <div className='flex min-w-0 flex-1 items-center gap-2'>
-                        <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+                        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                           {field.name}
                         </span>
                         <Badge variant='type' size='sm'>
@@ -251,7 +251,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                         </Badge>
                       </div>
                     </div>
-                    <div className='rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                    <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                       <div className='flex flex-col gap-1.5'>
                         <Label className='text-small'>Description</Label>
                         <Input

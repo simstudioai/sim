@@ -1,4 +1,4 @@
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 
 /**
  * Encrypts an arbitrary JSON-serializable credentials object into a single
@@ -16,6 +16,5 @@ export async function encryptCredentials<T>(plaintext: T): Promise<string> {
  * encryption-format drift.
  */
 export async function decryptCredentials<T>(ciphertext: string): Promise<T> {
-  const { decrypted } = await decryptSecret(ciphertext)
-  return JSON.parse(decrypted) as T
+  return (await decryptSecretJson(ciphertext)) as T
 }

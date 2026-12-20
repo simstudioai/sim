@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Chip,
-  ChipTag,
   chipContentIconClass,
+  ChipTag,
   chipVariants,
   cn,
   OverflowText,
@@ -105,13 +105,8 @@ export function SettingsSidebar({
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const forkingAvailable = useForkingAvailable(workspaceId)
-  const { workspacePermissions, userPermissions } = useWorkspacePermissionsContext()
-  // The server-seeded viewer permission, read directly: the derived admin flag waits on the client
-  // session. Offline mode still withdraws admin; without the viewer field, fall back to the flag.
-  const viewerPermission = workspacePermissions?.viewer?.permissionType
-  const canAdminWorkspace = viewerPermission
-    ? viewerPermission === 'admin' && !userPermissions.isOfflineMode
-    : userPermissions.canAdmin
+  const { userPermissions } = useWorkspacePermissionsContext()
+  const canAdminWorkspace = userPermissions.canAdmin
 
   const userId = session?.user?.id
 
@@ -144,8 +139,8 @@ export function SettingsSidebar({
       if (item.id === 'connected-accounts') {
         return Boolean(
           hostContext.hostOrganizationId &&
-            isOrgAdminOrOwner &&
-            hostContext.features?.credentialGroups
+          isOrgAdminOrOwner &&
+          hostContext.features?.credentialGroups
         )
       }
       if (item.id === 'requests') {
@@ -351,7 +346,7 @@ export function SettingsSidebar({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'flex flex-1 flex-col overflow-y-auto overflow-x-hidden'
+          'flex flex-1 flex-col overflow-x-hidden overflow-y-auto'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >

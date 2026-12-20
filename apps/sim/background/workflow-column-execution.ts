@@ -245,6 +245,7 @@ export function buildTableUsageLimitClear(args: {
     executionsPatch: { [groupId]: null },
     /** Clearing a pre-stamp writes no cell values and fires no enrichment. */
     capabilityGovernedUserId: null,
+    capabilityGovernedHoldsGrants: false,
     cancellationGuard: { groupId, executionId },
   }
 }
@@ -353,7 +354,7 @@ export async function executeWorkflowGroupCellJob(
       const hasQueuedMarker = nextExec?.status === 'pending' && nextExec.executionId == null
       if (!hasQueuedMarker) break
       currentPayload = {
-        ...currentPayload,
+        ...payload,
         groupId: next.id,
         workflowId: next.workflowId,
         // Re-derive so a workflow group after an enrichment group doesn't keep a stale enrichmentId.
@@ -365,7 +366,7 @@ export async function executeWorkflowGroupCellJob(
          * belongs to the person who asked for it, so take the subject off the
          * stamp rather than carrying our own into someone else's request.
          */
-        capabilityGovernedUserId: await readStampedCapabilitySubject(rowId, next.id),
+        ...(await readStampedCapabilitySubject(rowId, next.id)),
       }
     }
   } finally {
@@ -391,7 +392,10 @@ export async function runRowCascadeLoop(
   // Fresh executionId per iteration: SQL guard rejects writes whose id ≠
   // row.executions[gid].executionId, so we need a new claim per group.
   let currentExecutionId = payload.executionId
-  let currentCapabilityGovernedUserId = payload.capabilityGovernedUserId
+  let currentSubject = {
+    capabilityGovernedUserId: payload.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
+  }
 
   while (true) {
     if (signal?.aborted) {
@@ -401,7 +405,7 @@ export async function runRowCascadeLoop(
           groupId: currentGroupId,
           workflowId: currentWorkflowId,
           executionId: currentExecutionId,
-          capabilityGovernedUserId: currentCapabilityGovernedUserId,
+          ...currentSubject,
         },
         signal
       )
@@ -411,6 +415,11 @@ export async function runRowCascadeLoop(
     const freshTable = await getTableById(tableId)
     if (!freshTable) {
       logger.warn(`Table ${tableId} vanished mid-cascade`)
+      break
+    }
+    /** Queued before the table was moved: it would be billed to, and look for its row in, the old workspace. */
+    if (freshTable.workspaceId !== workspaceId) {
+      logger.info('Table is in another workspace; dropping the cell', { tableId, rowId })
       break
     }
     const currentGroup = freshTable.schema.workflowGroups?.find((g) => g.id === currentGroupId)
@@ -425,7 +434,7 @@ export async function runRowCascadeLoop(
         groupId: currentGroupId,
         workflowId: currentWorkflowId,
         executionId: currentExecutionId,
-        capabilityGovernedUserId: currentCapabilityGovernedUserId,
+        ...currentSubject,
       },
       signal,
       freshTable,
@@ -449,10 +458,10 @@ export async function runRowCascadeLoop(
      * request from another dispatch that this cascade is draining — so it runs
      * under the subject stamped with that request.
      */
-    currentCapabilityGovernedUserId =
+    currentSubject =
       nextExec?.status === 'pending' && nextExec.executionId == null
         ? await readStampedCapabilitySubject(rowId, next.id)
-        : currentCapabilityGovernedUserId
+        : currentSubject
     currentGroupId = next.id
     currentWorkflowId = next.workflowId
     currentExecutionId = generateId()
@@ -487,9 +496,8 @@ async function runWorkflowAndWriteTerminal(
         writeWorkflowGroupState,
         markWorkflowGroupPickedUp,
       } = await import('@/lib/table/cell-write')
-      const { classifyWorkflowCellTerminalResult } = await import(
-        '@/lib/table/workflow-cell-result'
-      )
+      const { classifyWorkflowCellTerminalResult } =
+        await import('@/lib/table/workflow-cell-result')
       const { stashCellContextForResume } = await import('@/lib/table/workflow-columns')
 
       const cellCtx = { tableId, rowId, workspaceId, groupId, executionId, requestId, table }
@@ -836,7 +844,8 @@ async function runWorkflowAndWriteTerminal(
           .where(eq(workflowTable.id, workflowId))
           .limit(1)
 
-        if (!workflowRecord) {
+        /** One in another workspace would run with that workspace's secrets, into this table. */
+        if (!workflowRecord || workflowRecord.workspaceId !== workspaceId) {
           await writeState({
             status: 'error',
             executionId,
@@ -1157,6 +1166,7 @@ async function runWorkflowAndWriteTerminal(
              * this worker already does.
              */
             capabilityGovernedUserId: payload.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
             principal: {
               kind: 'system',
               serviceId: 'table',
@@ -1212,6 +1222,7 @@ async function runWorkflowAndWriteTerminal(
              * claimed, and the resume worker's own payload has no dispatch.
              */
             capabilityGovernedUserId: payload.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
           })
           return 'paused'
         }

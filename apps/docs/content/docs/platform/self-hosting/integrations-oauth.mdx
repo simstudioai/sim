@@ -1,11 +1,11 @@
 ---
-title: Integrations and OAuth
-description: Configure provider apps, callbacks, and credentials for your deployment
+title: Integrations and Sim Search
+description: Configure provider apps, callbacks, and credentials, and turn on Sim Search
 ---
 
 import { Step, Steps } from '@/components/ui/steps'
 
-Register a provider app for each OAuth integration your team uses. API-key integrations take keys members enter in Sim and need no deployment configuration. Sign-in providers are configured separately in [Authentication](/platform/self-hosting/authentication#social-login), even when they share client credentials.
+Register a provider app for each OAuth integration your team uses. API-key integrations take keys members enter in Sim and need no deployment configuration. Sign-in providers are configured separately in [Sign-in and email](/platform/self-hosting/authentication#social-login), even when they share client credentials. To turn on Sim Search, see [Sim Search](#sim-search).
 
 ## Set up an OAuth client [#setup]
 
@@ -284,7 +284,7 @@ Some providers need more setup than a client ID, secret, and redirect URI:
 | BambooHR | Optional. Without an app, workspaces connect with a [BambooHR API key and company domain](/integrations/bamboohr-service-account). |
 | Bitbucket | Permissions are fixed on the OAuth consumer. Enable Account read, Repositories, Pull requests, Pipelines, and Webhooks read/write; webhooks let triggers manage their subscriptions. |
 | Help Scout | Create the app under **Your Profile → My Apps**; its App ID and App Secret are the client ID and secret. Help Scout has no scopes. |
-| Instagram | Use the Instagram App ID and secret from the Meta App Dashboard (Instagram API setup with Instagram login). Publishing needs [object storage](/platform/self-hosting/object-storage): Meta fetches media from a public HTTPS URL. |
+| Instagram | Use the Instagram App ID and secret from the Meta App Dashboard (Instagram API setup with Instagram login). Publishing needs [object storage](/platform/self-hosting/storage#object-storage): Meta fetches media from a public HTTPS URL. |
 | QuickBooks | No deployment variables: the client ID, secret, and environment are entered in Sim for each connection. Register `/api/auth/oauth2/callback/quickbooks`. |
 | Shopify | Each shop installs the app. |
 | Trello | Uses an API key, not OAuth 2.0. Add your Sim origin to the key's allowed origins, or Trello does not redirect back. |
@@ -303,7 +303,7 @@ Integrations that authenticate with an API key take the key a member enters in S
 
 Slack triggers on a self-hosted deployment use a [custom bot](#slack), which stores its own signing secret. `SLACK_SIGNING_SECRET` configures Sim Cloud's own Slack app; leave it unset. `SLACK_EXTENDED_SCOPES` adds `assistant:write`, `app_mentions:read`, and `im:history` to the Slack OAuth app's connect request; turn it on only after adding those bot scopes to your Slack app, or Slack rejects every connect.
 
-Your deployment must also be reachable from the provider's servers for webhook triggers to fire — a Sim instance on a private network can use polling triggers but not webhook triggers. Polling triggers need the [scheduler](/platform/self-hosting/background-jobs).
+Your deployment must also be reachable from the provider's servers for webhook triggers to fire — a Sim instance on a private network can use polling triggers but not webhook triggers. Polling triggers need the [scheduler](/platform/self-hosting/scaling#background-jobs).
 
 ## Troubleshooting
 
@@ -314,9 +314,101 @@ Your deployment must also be reachable from the provider's servers for webhook t
 | A new scope is missing | Configure the provider permission, update saved organization provider configuration where applicable, then reconnect the account. |
 | Polling trigger stays idle | Verify the scheduler and `CRON_SECRET`; a connected OAuth account does not prove scheduling works. |
 
+## Sim Search [#sim-search]
+
+[Sim Search](/search) lets members of an organization search the apps they connect. It is off by default on self-hosted deployments. This section covers the standard configuration with billing disabled.
+
+### Before you start
+
+- **Public origin.** Serve Sim at its public origin, with `NEXT_PUBLIC_APP_URL` set to it. Provider sign-in returns to this address.
+- **Organization.** Search works only in an organization, not in a personal workspace. If you don't have one, [choose an organization model](/platform/enterprise/self-hosted#choose-an-organization-model) now; you create it in the steps below.
+- **Verified emails.** Members need a verified Sim email to connect an account or to search GitLab. Signing in with SSO, Google, or GitHub verifies it; signing in with Microsoft usually doesn't. If members sign in with a password, [configure email](/platform/self-hosting/authentication#email) and set `EMAIL_VERIFICATION_ENABLED=true`. Members whose email isn't verified yet are emailed a code the next time they sign in with a password.
+
+Search queries each provider when someone searches, so it needs no embedding provider.
+
+### Turn on Search
+
+<Steps>
+<Step>
+#### Set the variables
+
+Set these on the app, in `.env` on Compose or through your [Helm values](/platform/self-hosting/kubernetes#secret-stores):
+
+```bash
+KNOWLEDGE_MEMBER_ACCESS=true
+CREDENTIAL_GROUPS=true
+ORGANIZATIONS_ENABLED=true
+```
+
+`ENTERPRISE_ENABLED=true` covers the last two, but not `KNOWLEDGE_MEMBER_ACCESS`. If you are creating an organization, add the variables for its model too.
+</Step>
+
+<Step>
+#### Register provider apps
+
+Coda, Fireflies, Flow Engineering, Granola, Hex, Jama Connect, Lucid, and Notion need no app. [GitLab](/search/gitlab) uses an access token. To try Search quickly, start with one of these and skip to the next step.
+
+Every other source needs an app that you register with the provider. Register its callback and set its credentials on the Sim app, as listed under [Provider reference](#provider-reference). These need an app of their own, separate from any you use for sign-in or workflows:
+
+- [GitHub](#github-search) uses a GitHub App.
+- [HubSpot](/search/hubspot#self-hosted-setup-and-recovery) uses an MCP app.
+- [Slack](/search/slack#custom-app-and-self-hosted-setup) uses a custom app, which an **Admin** creates from a manifest when adding the source. It needs no variables.
+- [Zoom](/search/zoom#self-hosted-operator-setup) uses its own app, and also needs `ZOOM_SEARCH=true`.
+</Step>
+
+<Step>
+#### Apply the changes
+
+On Compose, run `npx sim-setup restart` (or `docker compose up -d`), or run `helm upgrade` on Kubernetes.
+</Step>
+
+<Step>
+#### Set up the organization
+
+Skip this if the people who will use Search are already in an organization. Otherwise, follow your [organization model](/platform/enterprise/self-hosted#choose-an-organization-model) to create it and add them. Accounts that existed before you set `INSTANCE_ORG_NAME` need the [backfill](/platform/enterprise/self-hosted#backfill-existing-accounts-and-workspaces).
+</Step>
+
+<Step>
+#### Add sources and connect accounts
+
+An organization **Admin** adds each source under **Settings → Sources → Add source**. Each person, including Admins, then connects their own account under **Integrations**. GitLab needs no personal connection. See [Add your first source](/search#add-your-first-source).
+</Step>
+</Steps>
+
+### Turn on Assistant
+
+Finding and reading documents works without Chat. To use these features, [turn on Chat](/platform/self-hosting/chat):
+
+- **Search → Assistant**, which answers questions with citations
+- **Summarize** on a search result
+- The `chat` tool in [Search MCP](/search/mcp)
+- [Sim Search in Slack](/search/slack#use-sim-search-in-slack), which also needs Slack to reach your Sim URL over public HTTPS
+
+**Assistant** and **Summarize** still appear without Chat, even with `NEXT_PUBLIC_CHAT_DISABLED=true`, but can't answer. If you [run your own Mothership](/platform/enterprise/mothership), its Search model needs a configured provider.
+
+### Verify Search [#verify]
+
+1. Open the organization and select **Search** in the sidebar.
+2. Search for a distinctive phrase from a document your connected account can open, then open the result.
+3. If you turned on Chat, ask about that document in **Assistant** and check the citation.
+
+| Symptom | Check |
+| --- | --- |
+| **Search** or **Settings → Sources** is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. Only organization owners and **Admins** see **Sources**. |
+| **Add source** shows **Unavailable in this deployment**, or adding the source reports that sign-in or authorization is not configured | Set the provider's credentials and recreate the app. |
+| Zoom is missing from **Add source** | Set `ZOOM_SEARCH=true` and recreate the app. |
+| **Integrations** shows **Not configured** | For Slack, an **Admin** finishes the app setup in **Settings → Sources**. For other providers, check that the credentials are still set. |
+| Adding a source fails with an error that names `ALLOWED_MCP_DOMAINS` or `ALLOWED_MODEL_PROVIDERS` | Your allowlist blocks it. Add the domain in the error to `ALLOWED_MCP_DOMAINS`, or set `KB_EMBEDDING_MODEL` to a model from an allowed provider. Search does not embed anything, but setting up some sources checks it. |
+| GitLab or Jama Connect on your private network can't be reached | [Allow the host](/platform/self-hosting/security#the-ssrf-boundary) with `EGRESS_ALLOWED_HOSTS`. |
+| Connecting an account, or searching GitLab, asks for a verified email or identity | See [Before you start](#before-you-start). For Jama Connect and Flow Engineering, the provider account must also use the same email as the Sim account. |
+| The provider rejects the redirect | Register the source's exact callback. Its origin must match `NEXT_PUBLIC_APP_URL`. |
+| Search works but **Assistant** fails | Check [Chat](/platform/self-hosting/chat#verify). |
+
+For missing or incomplete results, see [Search troubleshooting](/search/troubleshooting).
+
 ## Related docs
 
-- [Authentication](/platform/self-hosting/authentication)
+- [Sign-in and email](/platform/self-hosting/authentication)
 - [Connected accounts](/platform/connected-accounts)
-- [Search](/search)
-- [Background jobs](/platform/self-hosting/background-jobs)
+- [Use Sim Search](/search)
+- [Self-hosted enterprise](/platform/enterprise/self-hosted)

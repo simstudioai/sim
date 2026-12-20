@@ -1,11 +1,12 @@
-import type {
-  DesktopMeetingActionResult,
-  DesktopMeetingNotice,
-  DesktopMeetingRecording,
-  DesktopMeetingRefusal,
-  DesktopMeetingStart,
-  DesktopMeetingTrack,
-  DesktopMeetingTranscriptEvent,
+import {
+  type DesktopMeetingActionResult,
+  type DesktopMeetingNotice,
+  type DesktopMeetingRecording,
+  type DesktopMeetingRefusal,
+  type DesktopMeetingStart,
+  type DesktopMeetingTrack,
+  type DesktopMeetingTranscriptEvent,
+  isLivePhase,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import type { SpeechSession } from '@sim/speech-protocol'
@@ -16,6 +17,7 @@ import {
   type MeetingClient,
   MeetingRequestError,
   type MeetingRequestFailure,
+  type MeetingTarget,
 } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
 import { MeetingUploader } from '@/main/meetings/uploader'
@@ -34,7 +36,6 @@ const ANSWER_MS = 2 * MINUTE_MS
 const RESUME_WINDOW_MS = 30 * MINUTE_MS
 /** A Mac asleep this long was not just closed for a moment. */
 const LONG_SLEEP_MS = 10 * MINUTE_MS
-const TRANSCRIPTION_OUTAGE_MS = 2 * MINUTE_MS
 /** The most sound the recorder page holds that has yet to become lines. */
 const HELD_SOUND_MS = 30_000
 
@@ -68,6 +69,8 @@ export interface MeetingCapture {
   /** Stops hearing at once. */
   abort(): void
   retry(track: DesktopMeetingTrack): void
+  /** Hears the person through another microphone from now on; null is the Mac's default. */
+  switchMicrophone(microphone: string | null): void
 }
 
 interface RecorderDeps {
@@ -78,6 +81,8 @@ interface RecorderDeps {
   /** Whether the person really is signed out, when Sim says so. */
   isSignedOut(): Promise<boolean>
   onState(recording: DesktopMeetingRecording | null): void
+  /** Sim has all of a meeting that is over, which need not be the one last recorded. */
+  onSettled(meeting: MeetingTarget): void
   onTranscript(event: DesktopMeetingTranscriptEvent): void
 }
 
@@ -95,18 +100,11 @@ interface Meeting {
   notice: DesktopMeetingNotice | null
   prompt: DesktopMeetingRecording['prompt']
   /** The "Still recording?" nobody has answered yet. */
-  asking: {
-    askedAtMs: number
-    stopsAt: number
-    /** Whether someone speaking has already put the end off. */
-    putOff: boolean
-  } | null
+  asking: { askedAtMs: number; stopsAt: number } | null
   /** The person said to keep recording, so is not asked again. */
   keeps: boolean
   /** How a stopped meeting can go on, and until when. */
   resumable: { until: number; nextSeq: number; nextSpeaker: number } | null
-  /** Since when a track cannot be transcribed, and nothing else has been either. */
-  outageSince: number | null
   lastCrashAt: number | null
   /** Until when each track's sound has become lines, in meeting time. */
   heardUntilMs: Record<DesktopMeetingTrack, number>
@@ -226,7 +224,6 @@ export class MeetingRecorder {
     if (meeting?.phase !== 'recording') return
     meeting.phase = 'paused'
     meeting.notice = notice
-    meeting.outageSince = null
     void this.deps.capture.pause()
     this.beat()
     this.changed()
@@ -260,7 +257,7 @@ export class MeetingRecorder {
     const meeting = this.live()
     if (!meeting || meeting.asking || meeting.keeps) return
     const stopsAt = performance.now() + ANSWER_MS
-    meeting.asking = { askedAtMs: meeting.clock.now(), stopsAt, putOff: false }
+    meeting.asking = { askedAtMs: meeting.clock.now(), stopsAt }
     this.updatePrompt(meeting)
   }
 
@@ -341,14 +338,12 @@ export class MeetingRecorder {
         if (!numbered) return
         if (ref) meeting.seqByRef.set(ref, numbered.seq)
         meeting.heardUntilMs[line.track] = Math.max(meeting.heardUntilMs[line.track], line.endMs)
-        if (line.kind === 'speech') meeting.outageSince = null
         if (line.track === 'others' && line.kind === 'speech') this.putOffEnd(meeting, line.endMs)
         this.deps.onTranscript({ meetingId, type: 'line', ...numbered })
         this.uploader.schedule()
         break
       }
       case 'partial':
-        meeting.outageSince = null
         this.deps.onTranscript({ meetingId, ...event })
         break
       case 'speaker': {
@@ -415,7 +410,7 @@ export class MeetingRecorder {
 
   private live(): Meeting | null {
     const { meeting } = this
-    return meeting && (meeting.phase === 'recording' || meeting.phase === 'paused') ? meeting : null
+    return meeting && isLivePhase(meeting.phase) ? meeting : null
   }
 
   private changed(): void {
@@ -484,10 +479,8 @@ export class MeetingRecorder {
         })
       } catch (error) {
         if (!(error instanceof MeetingRequestError) || this.disposed) throw error
-        const inTheWay = error.detail.activeMeeting?.id
-        const ours = inTheWay && (this.deps.outbox.get(inTheWay) || this.meeting?.id === inTheWay)
-        // This Mac has already stopped that one, whatever Sim has heard of it.
-        if (!takeover && ours) takeover = true
+        // Nothing records here now, so what Sim has recording on this Mac was left behind.
+        if (!takeover && error.detail.activeMeeting?.onThisDevice) takeover = true
         else if (error.failure !== 'unreachable' || tries >= START_ATTEMPTS) throw error
         else await sleep(START_RETRY_MS)
       }
@@ -541,7 +534,6 @@ export class MeetingRecorder {
       asking: null,
       keeps: false,
       resumable: null,
-      outageSince: null,
       lastCrashAt: null,
       heardUntilMs: { me: 0, others: 0 },
       seqByRef: new Map(),
@@ -609,13 +601,11 @@ export class MeetingRecorder {
       return
     }
     this.updatePrompt(meeting)
-    this.watchTranscription(meeting)
   }
 
-  /** Someone in the call still speaking puts the end of it off, though only once. */
+  /** Someone in the call still speaking puts the end off: the person may only be muted. */
   private putOffEnd({ asking }: Meeting, spokenUntilMs: number): void {
-    if (!asking || asking.putOff || spokenUntilMs < asking.askedAtMs) return
-    asking.putOff = true
+    if (!asking || spokenUntilMs < asking.askedAtMs) return
     asking.stopsAt = performance.now() + ANSWER_MS
   }
 
@@ -659,22 +649,6 @@ export class MeetingRecorder {
     if (kept === merged) return
     for (const [seq, number] of meeting.speakerBySeq) {
       if (number === merged) this.label(meeting, seq, kept)
-    }
-  }
-
-  /** Pauses when speech-to-text has been down for long, rather than lose more of the meeting. */
-  private watchTranscription(meeting: Meeting): void {
-    const down =
-      meeting.phase === 'recording' &&
-      this.connection !== 'offline' &&
-      Object.values(meeting.tracks).includes('reconnecting')
-    if (!down) {
-      meeting.outageSince = null
-      return
-    }
-    meeting.outageSince ??= performance.now()
-    if (performance.now() - meeting.outageSince >= TRANSCRIPTION_OUTAGE_MS) {
-      this.pause('transcription_unavailable')
     }
   }
 
@@ -807,6 +781,7 @@ export class MeetingRecorder {
 
   /** Sim has everything there was to send for a meeting. */
   private settled(entry: OutboxMeeting, resumes: boolean): void {
+    this.deps.onSettled({ organizationId: entry.organizationId, id: entry.id })
     const { meeting } = this
     if (meeting?.id === entry.id) {
       meeting.phase = 'stopped'

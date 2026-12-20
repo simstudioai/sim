@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import {
+  invitation,
   type InvitationKind,
   type InvitationMembershipIntent,
-  invitation,
   invitationWorkspaceGrant,
   organization,
   workspace,
@@ -11,7 +11,7 @@ import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
 import {
   getEmailSubject,
   renderBatchInvitationEmail,
@@ -134,6 +134,11 @@ async function resolveInvitationOrganizationId(
   return uniqueScopes.length === 1 ? uniqueScopes[0] : input.organizationId
 }
 
+/**
+ * The organization's `pending` invitation for `email`, lapsed or not. Inside
+ * {@link createPendingInvitation}'s transaction a lapsed row is already marked `expired` before
+ * `validateLockedContext` runs, so a lookup there sees only a live invitation.
+ */
 export async function findPendingOrganizationInvitation(
   executor: DbOrTx,
   organizationId: string,
@@ -497,9 +502,10 @@ export async function revertPendingInvitationGrants(params: {
 }
 
 /**
- * Workspaces this email already holds a pending grant for, across every
+ * Workspaces this email already holds a live pending grant for, across every
  * pending invitation. Callers use it to drop workspaces from a new invite
- * rather than rejecting the whole thing.
+ * rather than rejecting the whole thing. A lapsed invitation can no longer be
+ * accepted or resent, so it never blocks a fresh one.
  */
 export async function findPendingGrantWorkspaceIds(params: {
   workspaceIds: string[]
@@ -515,7 +521,8 @@ export async function findPendingGrantWorkspaceIds(params: {
       and(
         inArray(invitationWorkspaceGrant.workspaceId, params.workspaceIds),
         eq(invitation.email, normalizeEmail(params.email)),
-        eq(invitation.status, 'pending')
+        eq(invitation.status, 'pending'),
+        gt(invitation.expiresAt, new Date())
       )
     )
   return new Set(rows.map((row) => row.workspaceId))
@@ -737,6 +744,7 @@ export async function prepareInvitationResend(params: {
   expectedOrganizationId?: string
   expectedUpdatedAt: Date
   actorUserId: string
+  actorHoldsGrants: boolean
 }): Promise<PreparedInvitationResend> {
   return db.transaction(async (tx) => {
     const current = await lockInvitationForMutation(tx, params.invitationId, {
@@ -757,7 +765,13 @@ export async function prepareInvitationResend(params: {
         'conflict',
         'The invitation changed before it could be resent. Refresh before resending.'
       )
-    await lockInvitationResendPolicy(tx, current, params.actorUserId, params.expectedOrganizationId)
+    await lockInvitationResendPolicy(
+      tx,
+      current,
+      params.actorUserId,
+      params.actorHoldsGrants,
+      params.expectedOrganizationId
+    )
     if (current.status !== 'pending' || current.expiresAt.getTime() <= Date.now())
       throw new InvitationNotPendingError('resend')
 

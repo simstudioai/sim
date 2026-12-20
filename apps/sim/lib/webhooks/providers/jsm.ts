@@ -62,8 +62,7 @@ export const jsmHandler: WebhookProviderHandler = {
       const webhookEvent = obj.webhookEvent as string | undefined
       const issueEventTypeName = obj.issue_event_type_name as string | undefined
       const changelog = obj.changelog as
-        | { items?: Array<{ field?: string; toString?: string }> }
-        | undefined
+        { items?: Array<{ field?: string; toString?: string }> } | undefined
 
       const { isJsmEventMatch } = await import('@/triggers/jsm/utils')
       if (!isJsmEventMatch(triggerId, webhookEvent || '', issueEventTypeName, changelog)) {

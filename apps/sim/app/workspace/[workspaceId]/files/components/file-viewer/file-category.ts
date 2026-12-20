@@ -79,6 +79,7 @@ const IMAGE_PREVIEWABLE_EXTENSIONS = new Set([
   'ico',
   'heic',
   'heif',
+  'jfif',
 ])
 
 const AUDIO_PREVIEWABLE_MIME_TYPES = new Set([

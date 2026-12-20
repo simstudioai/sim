@@ -160,10 +160,39 @@ function parseSeqs(value: unknown): number[] | null {
   return Array.isArray(value) && value.every((seq) => Number.isInteger(seq)) ? value : null
 }
 
+export interface MeetingSummaryState {
+  title: string
+  /** `none` for a meeting too short to summarize. */
+  status: 'waiting' | 'written' | 'failed' | 'none'
+}
+
+/** What a meeting's own page says of its summary. */
+function parseSummaryState(body: unknown): MeetingSummaryState | null {
+  const { title, status, summary } = toRecord(toRecord(body).meeting)
+  if (typeof title !== 'string') return null
+  switch (status) {
+    // Sim may not have heard of the stop yet.
+    case 'recording':
+    case 'paused':
+    case 'processing':
+      return { title, status: 'waiting' }
+    case 'failed':
+      return { title, status: 'failed' }
+    case 'ready':
+      return { title, status: isRecordLike(summary) ? 'written' : 'none' }
+    default:
+      return null
+  }
+}
+
 export interface MeetingTarget {
   organizationId: string
   id: string
 }
+
+/** The meeting's page in Sim. */
+export const meetingRoute = ({ organizationId, id }: MeetingTarget) =>
+  `/o/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(id)}`
 
 export interface MeetingClient {
   start(
@@ -182,6 +211,8 @@ export interface MeetingClient {
   /** Ends it, and says whether it can still be resumed. */
   stop(meeting: MeetingTarget, capture: number): Promise<{ resumable: boolean }>
   readConsentReminder(organizationId: string): Promise<boolean>
+  /** How the summary of a meeting that stopped is coming along. */
+  readSummaryState(meeting: MeetingTarget): Promise<MeetingSummaryState>
   resume(meeting: MeetingTarget, body: { capture: number; deviceId: string }): Promise<Recording>
   openSpeechSession(
     meeting: MeetingTarget,
@@ -272,6 +303,13 @@ export function createMeetingClient(options: {
       )
       const { consentReminder } = toRecord(policy)
       return understood(typeof consentReminder === 'boolean' ? consentReminder : null)
+    },
+    async readSummaryState({ organizationId, id }) {
+      return understood(
+        parseSummaryState(
+          await read(await send('GET', organizationId, `/${encodeURIComponent(id)}`))
+        )
+      )
     },
     async resume(meeting, body) {
       return understood(

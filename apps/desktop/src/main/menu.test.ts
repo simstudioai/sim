@@ -30,6 +30,7 @@ function makeDeps(platform: NodeJS.Platform = 'darwin', origin = 'https://sim.ai
     signOut: vi.fn(),
     checkForUpdates: vi.fn(),
     openDiagnostics: vi.fn(),
+    meetingsMenu: vi.fn(() => null),
     platform,
   }
 }
@@ -51,6 +52,15 @@ function accelerators(template: MenuItemConstructorOptions[]): Set<string> {
 }
 
 describe('buildMenuTemplate', () => {
+  it('puts the Meetings submenu in the app menu, only where meetings give one', () => {
+    const deps = makeDeps()
+    const appMenuLabels = () =>
+      (buildMenuTemplate(deps)[0].submenu as MenuItemConstructorOptions[]).map(({ label }) => label)
+    expect(appMenuLabels()).not.toContain('Meetings')
+    deps.meetingsMenu = () => ({ label: 'Meetings', submenu: [] })
+    expect(appMenuLabels()).toContain('Meetings')
+  })
+
   it.each(['darwin', 'win32'] as const)('never exposes developer tools on %s', (platform) => {
     const items = flatten(buildMenuTemplate(makeDeps(platform)))
     expect(items.some((item) => item.role === 'toggleDevTools')).toBe(false)

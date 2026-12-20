@@ -306,8 +306,31 @@ Get metadata (and optionally columns/items) for a SharePoint list
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `list` | object | Information about the SharePoint list |
+|   ↳ `id` | string | The unique ID of the list |
+|   ↳ `displayName` | string | The display name of the list |
+|   ↳ `name` | string | The internal name of the list |
+|   ↳ `webUrl` | string | The web URL of the list |
+|   ↳ `createdDateTime` | string | When the list was created |
+|   ↳ `lastModifiedDateTime` | string | When the list was last modified |
+|   ↳ `list` | object | List properties \(e.g., template\) |
+|   ↳ `columns` | array | List column definitions |
+|   ↳ `items` | array | List items \(with fields when expanded\) |
+|     ↳ `id` | string | Item ID |
+|     ↳ `fields` | object | Field values for the item |
+|     ↳ `webUrl` | string | URL that displays the item |
+|     ↳ `createdDateTime` | string | When the item was created |
+|     ↳ `lastModifiedDateTime` | string | When the item was last modified |
+|     ↳ `createdBy` | object | Identity set of the creator \(e.g. user.displayName, user.email\) |
+|     ↳ `lastModifiedBy` | object | Identity set of the last modifier \(e.g. user.displayName, user.email\) |
 | `lists` | array | All lists in the site when no listId/title provided |
 | `items` | array | List items with expanded fields when reading list items |
+|   ↳ `id` | string | Item ID |
+|   ↳ `fields` | object | Field values for the item |
+|   ↳ `webUrl` | string | URL that displays the item |
+|   ↳ `createdDateTime` | string | When the item was created |
+|   ↳ `lastModifiedDateTime` | string | When the item was last modified |
+|   ↳ `createdBy` | object | Identity set of the creator \(e.g. user.displayName, user.email\) |
+|   ↳ `lastModifiedBy` | object | Identity set of the last modifier \(e.g. user.displayName, user.email\) |
 | `nextPageUrl` | string | Full Microsoft Graph @odata.nextLink URL for the next page of results |
 
 </ReferenceDetails>
@@ -384,6 +407,13 @@ Get a single item (with field values) from a SharePoint list
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `item` | object | SharePoint list item with field values |
+|   ↳ `id` | string | Item ID |
+|   ↳ `fields` | object | Field values for the item |
+|   ↳ `webUrl` | string | URL that displays the item |
+|   ↳ `createdDateTime` | string | When the item was created |
+|   ↳ `lastModifiedDateTime` | string | When the item was last modified |
+|   ↳ `createdBy` | object | Identity set of the creator \(e.g. user.displayName, user.email\) |
+|   ↳ `lastModifiedBy` | object | Identity set of the last modifier \(e.g. user.displayName, user.email\) |
 
 </ReferenceDetails>
 

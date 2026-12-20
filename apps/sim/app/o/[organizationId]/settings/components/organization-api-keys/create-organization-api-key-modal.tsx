@@ -18,9 +18,9 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
 import {
   DEFAULT_EXPIRY,
+  expiresAtFor,
   EXPIRY_OPTIONS,
   type ExpiryOption,
-  expiresAtFor,
 } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { useCreateOrganizationApiKey } from '@/hooks/queries/organization-api-keys'
 
@@ -32,8 +32,11 @@ export const ORGANIZATION_API_KEY_SCOPE_LABELS: Record<OrganizationApiKeyScope, 
   'usage-limits:write': 'Set credit limits',
   'access-requests:create': 'File access requests for members',
   'access-requests:review': 'Review access requests',
+  'access-grants:read': 'Read access grants',
+  'access-grants:write': 'Manage access grants',
   'webhooks:manage': 'Manage webhooks',
   'retired-workspaces:read': 'Read retired workspace reports',
+  'retired-workspaces:write': 'Move items out of retired workspaces',
 }
 
 const SCOPE_OPTIONS = ORGANIZATION_API_KEY_SCOPES.map((scope) => ({

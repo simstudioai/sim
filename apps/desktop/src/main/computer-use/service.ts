@@ -249,6 +249,23 @@ function writeSummary(command: AppCommand, destination: string | undefined): str
   }
 }
 
+const NODE_STATE_FIELDS = ['selected', 'expanded', 'checked'] as const
+
+/**
+ * A reply without nodes' selected, expanded and checked fields, for a web app that did not say it
+ * parses them: an older (self-hosted) web app parses nodes strictly and would reject the whole reply.
+ */
+export function withoutNodeState(result: ComputerUseResult): ComputerUseResult {
+  const strip = (snapshot: ComputerUseSnapshot): ComputerUseSnapshot => ({
+    ...snapshot,
+    nodes: snapshot.nodes.map((node) => omit(node, [...NODE_STATE_FIELDS])),
+  })
+  if (result.kind === 'state') return strip(result)
+  if (result.kind === 'action' && result.observation)
+    return { ...result, observation: strip(result.observation) }
+  return result
+}
+
 function notFound(kind: string, read: string): ComputerUseError {
   return new ComputerUseError({
     code: 'not_found',
@@ -526,11 +543,13 @@ export class ComputerUseService {
        * Element and coordinate calls observe the window they acted on. An untargeted key keeps the
        * focused-window default, so a key that closes the window still returns fresh state.
        */
-      const targetWindow = (target: { windowId?: string; elementId?: string; x?: number }) =>
-        target.windowId ??
-        (target.elementId
+      const targetWindow = (target: object) =>
+        ('windowId' in target && typeof target.windowId === 'string'
+          ? target.windowId
+          : undefined) ??
+        ('elementId' in target && typeof target.elementId === 'string'
           ? (owner?.elementWindows.get(target.elementId) ?? owner?.windowId)
-          : target.x !== undefined
+          : 'x' in target && target.x !== undefined
             ? owner?.windowId
             : undefined)
       /** A batch observes the one window all of its steps target; any untargeted step keeps the focused default. */
@@ -540,11 +559,7 @@ export class ComputerUseService {
         ? batchWindows.size === 1
           ? [...batchWindows][0]
           : undefined
-        : targetWindow({
-            windowId: 'windowId' in input ? input.windowId : undefined,
-            elementId: 'elementId' in input ? input.elementId : undefined,
-            x: 'x' in input ? input.x : undefined,
-          })
+        : targetWindow(input)
       if ('snapshotId' in input) this.snapshots.delete(input.snapshotId)
       /** Mutations accept includeScreenshot as shorthand for observeAfter.includeScreenshot. */
       const isMutation = input.action !== 'get_app_state'
@@ -584,15 +599,32 @@ export class ComputerUseService {
           throw new Error('Computer Use returned an action for a different target.')
         try {
           this.restartHelperIfPending()
-          const observation = await this.deps.native.request('get_app_state', {
-            bundleId: input.bundleId,
-            ...(windowId ? { windowId } : {}),
-            ...observeAfter,
-          })
+          const observe = (target: string | undefined) =>
+            this.deps.native.request('get_app_state', {
+              bundleId: input.bundleId,
+              ...(target ? { windowId: target } : {}),
+              ...observeAfter,
+            })
+          let observedWindow = windowId
+          let observation: ComputerUseResult
+          try {
+            observation = await observe(windowId)
+          } catch (error) {
+            /** The action closed the window it targeted (OK in a dialog): the app's focused window is what remains. */
+            if (
+              !windowId ||
+              !(error instanceof ComputerUseError) ||
+              error.details.code !== 'window_unavailable'
+            )
+              throw error
+            this.check(work)
+            observedWindow = undefined
+            observation = await observe(undefined)
+          }
           this.check(work)
           if (observation.kind !== 'state')
             throw new Error('Computer Use did not return fresh app state.')
-          this.rememberSnapshot(work, observation, windowId)
+          this.rememberSnapshot(work, observation, observedWindow)
           return { ...result, observation }
         } catch (error) {
           this.check(work)

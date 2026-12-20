@@ -11,9 +11,9 @@ import {
   permissions,
   uploadSession,
   user,
-  type WorkspaceFileRow,
   workspace,
   workspaceFileLastUsed,
+  type WorkspaceFileRow,
   workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -39,8 +39,8 @@ import {
   not,
   or,
   type SQL,
-  type SQLWrapper,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm'
 import type { ShareRecord } from '@/lib/api/contracts/public-shares'
 import type { V2FileSortBy } from '@/lib/api/contracts/v2/files'
@@ -48,8 +48,8 @@ import {
   type CursorKey,
   encodeKeyset,
   INVALID_CURSOR_MESSAGE,
-  type KeysetKey,
   keysetAfter,
+  type KeysetKey,
   keysetOrderBy,
   type ListSortOrder,
   numberKey,
@@ -152,8 +152,8 @@ import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import {
   OWNED_FILE_CONTEXTS,
   type OwnedFileContext,
-  type OwnedFileNamespace,
   ownedFileKind,
+  type OwnedFileNamespace,
   parseOwnedFileReference,
 } from '@/lib/workspace-files/owned-files'
 import {
@@ -242,8 +242,10 @@ export interface VersionedWorkspaceFileRecord extends WorkspaceFileRecord {
 }
 
 /** Shared file metadata never substitutes an environment ID for its owning Project. */
-export interface OwnedFileRecord<O extends EditableFileOwner = EditableFileOwner>
-  extends Omit<WorkspaceFileRecord, 'workspaceId' | 'storageContext' | 'vfsNamespace'> {
+export interface OwnedFileRecord<O extends EditableFileOwner = EditableFileOwner> extends Omit<
+  WorkspaceFileRecord,
+  'workspaceId' | 'storageContext' | 'vfsNamespace'
+> {
   owner: O
   folderId: string | null
   folderPath: string | null
@@ -307,7 +309,7 @@ function matchesWorkspaceFilePattern(key: string): boolean {
  * Format: workspace/{workspaceId}/{timestamp}-{random}-{filename}
  * @returns workspaceId if key matches pattern, null otherwise
  */
-export function parseWorkspaceFileKey(key: string): string | null {
+function parseWorkspaceFileKey(key: string): string | null {
   if (!matchesWorkspaceFilePattern(key)) {
     return null
   }
@@ -1508,7 +1510,7 @@ export async function trackChatUpload(
           if (updated.length === 0) {
             // The ownership lookup is a separate statement, so re-assert every
             // predicate here — this UPDATE is the atomic check. A concurrent
-            // `save_upload` flips the same row to context='workspace' and
+            // save of the upload to the workspace flips the same row to context='workspace' and
             // clears chatId; matching on id alone would drag that saved file back
             // into chat scope, hiding it from the Files listing and re-exposing it
             // to the chat-delete cascade.

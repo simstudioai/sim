@@ -53,9 +53,16 @@ jobs:
       # it checks out just those (a blobless clone fetches only their contents): about 2 s instead
       # of 14 s for the whole tree, on the path of every other job. Its output on 16 staging commits
       # was identical to a full checkout's.
+      #
+      # About 1 in 150 TLS handshakes with github.com stalls, and git waits out curl's 300 s connect
+      # timeout (git has no shorter setting; TCP keepalive cannot see the stall). Each plain checkout
+      # gets a time limit and one more attempt; a checkout that fails twice still fails the job.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-planner-paths
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -65,10 +72,14 @@ jobs:
             /scripts/
             **/package.json
             **/turbo.json
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-planner-paths
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
       - name: Install only the pinned task planner
         continue-on-error: true
         run: bun install --global "turbo@$(jq -r .devDependencies.turbo package.json)"
@@ -84,7 +95,7 @@ jobs:
         env:
           BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
-          git fetch --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
+          .github/scripts/git-fetch.sh 30 --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
           echo "sha=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
       - name: Attribute changes to CI tasks
         id: classify
@@ -190,9 +201,17 @@ jobs:
         name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      # Time limit and second attempt: see the changes job.
       - &checkout-plain
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - &checkout-plain-again
+        name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
       - name: Setup workspace
@@ -329,7 +348,11 @@ jobs:
 
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -499,6 +522,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
 
       - name: Setup workspace
@@ -577,9 +601,9 @@ jobs:
 
   # Desktop tools exercise the real Electron app against the shared production build.
   # Hosted 4-vCPU runs passed both shards within 14 seconds of 8-vCPU; production peak ~4 GB.
-  # Three runners: the lease-lapse test sleeps through a long import and then a lease (~3 min) and
-  # the long-import test through an import past the tool budget (~2 min), each as long as or longer
-  # than every other test together, so sharing a runner they set the time for every run.
+  # Three runners: the lease-lapse test waits out a lease and the long-import test an import past the
+  # tool budget (each just under 2 min), each longer than every other test together, so sharing a
+  # runner they set the time for every run.
   # Starts beside build (e2e): setup, migrations, Electron's libraries and its bundle overlap the
   # build, and the job then waits for the build's artifact.
   desktop-live:
@@ -634,6 +658,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -794,7 +819,16 @@ jobs:
           fetch-depth: 2
       - &checkout-plain-depth-2
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 2
+      - &checkout-plain-depth-2-again
+        name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
@@ -870,31 +904,21 @@ jobs:
         id: audit_base
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --depth=1 origin "${{ github.base_ref }}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "${{ github.base_ref }}"
             echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event_name }}" = "merge_group" ]; then
-            git fetch --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
             echo "ref=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
           elif [ -n "${{ github.event.before }}" ] &&
                [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            git fetch --depth=1 origin "${{ github.event.before }}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "${{ github.event.before }}"
             echo "ref=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
           else
             echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
           fi
 
-      # A pull request into staging checks only the files it changed; scripts/lint-changed.ts says
-      # why that misses nothing and falls back to the whole tree when config changes. Pushes, merge
-      # groups, and pull requests into main check the whole tree.
       - name: Lint code
-        env:
-          LINT_BASE: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && steps.audit_base.outputs.ref || '' }}
-        run: |
-          if [ -n "$LINT_BASE" ]; then
-            bun run lint:changed "$LINT_BASE"
-          else
-            bun run lint:check
-          fi
+        run: bun run lint:check
 
       # Workflow syntax, expressions, `needs` references and runner labels. ShellCheck stays off
       # here: the existing run blocks carry info-level findings that are their own cleanup.
@@ -951,6 +975,7 @@ jobs:
     steps:
       - *checkout-mirror-depth-2
       - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -981,6 +1006,7 @@ jobs:
     steps:
       - *checkout-mirror-depth-2
       - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1027,9 +1053,9 @@ jobs:
         run: bash .github/actions/docs-content-cache/prune.sh content
 
   # Type errors in apps/sim's unit tests, ratcheted per file and TS code against a committed
-  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files:
-  # lint's uncached apps/sim type-check alone takes ~35 s on this runner, so it gets its own job
-  # beside lint rather than a place in check:audits, which also runs on laptops. Gated like `test`.
+  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files
+  # in one `bun check`, so it gets its own job beside lint rather than a place in check:audits,
+  # which also runs on laptops. Gated like `test`.
   # On failure the compiler output and its exit status are uploaded, so a fix can shrink the
   # existing baseline from them (`--diagnostics <file> --update`) without a local compile; nothing
   # ever raises the baseline.
@@ -1039,11 +1065,12 @@ jobs:
     if: needs.changes.outputs.test_app == 'true'
     # For its memory: compiling every test file at once outgrew the 4 vCPU runner's.
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 8 # p95 4.0 min, slowest 5.2
+    timeout-minutes: 8
 
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1085,10 +1112,14 @@ jobs:
         with:
           fetch-depth: 2
       - name: Checkout code
+        id: checkout
         if: (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1098,9 +1129,8 @@ jobs:
 
       # Vitest's transformed modules, a third of the suite's time. Their default home is inside
       # node_modules, a sticky disk every job shares with the last writer winning, and lint commits
-      # after the tests do, so the cache never survived a run. Entries are keyed by file content and
-      # config, and a lockfile change clears them. Vitest clears by removing its cache folder, which
-      # fails on a mount point, so the run points it at a folder inside the mount.
+      # after the tests do. Vitest clears a cache by removing its folder, which fails on a mount
+      # point, so each run uses a folder inside the mount; scripts/vitest-cache-folder.ts picks it.
       - name: Mount Vitest module cache
         if: matrix.shard != 0
         uses: ./.github/actions/cache
@@ -1108,6 +1138,13 @@ jobs:
           provider: ${{ vars.CI_PROVIDER }}
           key: ${{ github.repository }}-vitest-cache-test-${{ matrix.shard }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && '-fork' || '' }}
           path: ./.vitest-cache
+
+      - name: Pick the Vitest module cache folder
+        id: vitest-cache
+        if: matrix.shard != 0
+        run: |
+          folder=$(bun scripts/vitest-cache-folder.ts .vitest-cache)
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
 
       # cloud-review-tools.test.ts runs the real helper on the runner, which shells
       # out to rg. Blacksmith's image ships it, GitHub's doesn't.
@@ -1141,6 +1178,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.changes.outputs.test_shards }}
           UNIT_DURATIONS_REPORT_PATH: ${{ runner.temp }}/unit-durations/unit-durations.json
+          VITEST_CACHE_FOLDER: ${{ steps.vitest-cache.outputs.folder }}
         run: |
           if [ "$SHARD" = 0 ]; then
             bun run test:scripts
@@ -1151,7 +1189,7 @@ jobs:
               bunx turbo run test "${filters[@]}" --filter='!@sim/app'
             fi
           else
-            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
+            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$VITEST_CACHE_FOLDER"
           fi
 
       # Per-file seconds for `scripts/update-unit-durations.ts`, which refreshes the weights the app
@@ -1190,6 +1228,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1248,6 +1287,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1278,18 +1318,19 @@ jobs:
           # lint's type-check and the `build` job's own `next build` (generated route types too)
           # already enforce.
           NEXT_BUILD_SKIP_TYPE_CHECK: 'true'
+          # Maps only serve stack traces and devtools, which the suites never read; generating them
+          # added about 30 s to the build.
           NEXT_BUILD_SKIP_SOURCE_MAPS: 'true'
         run: bunx turbo run build --filter=@sim/app
 
       # Everything `next start` reads, including the spreadsheet parse worker it spawns (named, so a
       # missing bundle fails packaging as it fails docker/app.Dockerfile); node_modules and the source
       # tree come from e2e-production's own checkout and setup, at the same workspace path and
-      # lockfile. Source maps are over half the build and only serve stack traces and devtools, which
-      # the suite never reads.
+      # lockfile.
       - name: Package the build for e2e-production
         run: >-
           tar -I 'zstd -T0' -cf "$RUNNER_TEMP/next-build.tar.zst" -C apps/sim
-          --exclude .next/cache --exclude .next/trace --exclude '*.map' .next dist/xlsx-worker.mjs
+          --exclude .next/cache --exclude .next/trace .next dist/xlsx-worker.mjs
 
       # Already zstd-compressed, so stored without zip compression. `overwrite` lets a re-run of
       # this job replace the earlier attempt's build; three days covers re-running a failed shard
@@ -1320,9 +1361,16 @@ jobs:
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-gate-paths
           sparse-checkout: .github/scripts
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-gate-paths
       - name: Require every check to pass
         env:
           NEEDS: ${{ toJSON(needs) }}

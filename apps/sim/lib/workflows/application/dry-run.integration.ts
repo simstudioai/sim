@@ -117,8 +117,8 @@ import { materializeExecutionData } from '@/lib/logs/execution/trace-store'
 import { AGENT_MEMORY_RETRIEVAL_TOOL_ID } from '@/lib/memory/retrieval-tool-types'
 import { WorkflowTestSession } from '@/lib/workflow-tests/session'
 import {
-  type ExecuteManualWorkflowInput,
   executeManualWorkflowFromBlockOperation,
+  type ExecuteManualWorkflowInput,
   executeManualWorkflowOperation,
 } from '@/lib/workflows/application/execute-manual-workflow'
 import { readWorkflowRun } from '@/lib/workflows/application/read-workflow-run'

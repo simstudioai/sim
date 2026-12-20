@@ -1,5 +1,6 @@
 import {
   type DesktopMeetingActionResult,
+  type DesktopMeetingMicrophones,
   type DesktopMeetingRecording,
   type DesktopMeetingTranscriptEvent,
   type DesktopPreferences,
@@ -15,19 +16,25 @@ import { GlobalShortcut } from '@/main/global-shortcut'
 import type { HostedPanelHost } from '@/main/hosted-panel'
 import { watchAudioUse } from '@/main/meetings/audio-use'
 import { CallWatcher } from '@/main/meetings/call-watcher'
+import { meetingRoute, type MeetingTarget } from '@/main/meetings/client'
 import { askConsent } from '@/main/meetings/consent'
 import { MeetingNotifier } from '@/main/meetings/notifier'
 import type { Organization } from '@/main/meetings/organizations'
 import { MeetingPill } from '@/main/meetings/pill'
+import { openCallAudioSettings, openMicrophoneSettings } from '@/main/meetings/privacy-settings'
 import { createMeetingService } from '@/main/meetings/service'
+import { SummaryWatch } from '@/main/meetings/summary-watch'
 import { MeetingWindow } from '@/main/meetings/window'
 import { pillView } from '@/main/meetings/wording'
 import { isAppOrigin } from '@/main/navigation'
+import type { Microphone } from '@/shared/meeting-capture'
 import type { PillCommand } from '@/shared/meeting-pill'
 
 /** Colors the dot beside Sim's icon in the menu bar. */
 const RED_DOT = '\u001b[31m●\u001b[0m'
 const PAUSED_DOT = '○'
+/** The least time the pill tells of a recording that stopped by itself. */
+const NOTICE_MS = 60_000
 
 /** Whether a process is still there. */
 function isRunning(pid: number): boolean {
@@ -54,6 +61,8 @@ export interface MeetingsDeps {
   openMainWindow: (route?: string) => void
   /** Something the tray shows has changed. */
   onTrayChanged: () => void
+  /** Something the app menu shows has changed. */
+  onMenuChanged: () => void
   preferences: () => DesktopPreferences
   panelHost: HostedPanelHost
 }
@@ -67,12 +76,19 @@ export function createMeetings(deps: MeetingsDeps) {
   const { config } = deps
   /** The person hid the pill, until there is something new to show. */
   let pillHidden = false
+  let noticeUntil = 0
   let hasAnswer = false
   let shownRecording: DesktopMeetingRecording | null = null
   let pillTimer: NodeJS.Timeout | null = null
   let stopWatchingCalls: (() => void) | null = null
+  /** The prompt a notification is up for. */
+  let notified: DesktopMeetingRecording['prompt'] = null
+  /** The microphones the recorder last saw; none until it has been open. */
+  let microphones: Microphone[] = []
 
   const notifier = new MeetingNotifier({ preferences: deps.preferences })
+  /** Apart from what is asked about a call or a recording, which comes and goes while one waits. */
+  const summaryNotifier = new MeetingNotifier({ preferences: deps.preferences })
 
   const service = createMeetingService({
     userDataPath: deps.userDataPath,
@@ -83,29 +99,66 @@ export function createMeetings(deps: MeetingsDeps) {
     readOrganizations: deps.readOrganizations,
     askConsent,
     onRecording: showRecording,
+    onSettled: (meeting) => summaries.start(meeting),
     onTranscript: (event: DesktopMeetingTranscriptEvent) => {
       for (const page of pages()) page.send('meetings:transcript', event)
+    },
+    microphone: () => config.get('meetingMicrophone')?.deviceId ?? null,
+    onMicrophones: (found) => {
+      const changed =
+        found.length !== microphones.length ||
+        found.some(({ deviceId, label }, index) => {
+          const was = microphones[index]
+          return deviceId !== was.deviceId || label !== was.label
+        })
+      microphones = found
+      // The recorder's devices are named afresh each launch, so a chosen one is found by its name,
+      // where that name is no other microphone's too.
+      const chosen = config.get('meetingMicrophone')
+      const named = found.filter(({ label }) => label === chosen?.label)
+      const missing = chosen && !found.some(({ deviceId }) => deviceId === chosen.deviceId)
+      if (missing && named.length === 1) chooseMicrophone(named[0].deviceId)
+      else if (changed) microphonesChanged()
     },
     onAccess: (access) => {
       stopWatchingCalls?.()
       calls.reset()
       stopWatchingCalls = access ? watchAudioUse((users) => calls.update(users)) : null
       calls.recordingChanged()
-      if (!access) notifier.close()
+      if (!access) {
+        closeNotification()
+        summaryNotifier.close()
+        summaries.clear()
+      }
       bindShortcuts()
       deps.onTrayChanged()
+      deps.onMenuChanged()
     },
+  })
+
+  const summaries = new SummaryWatch({
+    read: (meeting) => service.readSummaryState(meeting),
+    onWritten: (meeting, title) => notifySummary(meeting, 'Your meeting summary is ready', title),
+    onFailed: (meeting, title) =>
+      notifySummary(meeting, "The meeting summary couldn't be written", title),
   })
 
   const calls = new CallWatcher({
     isRecording: () => service.isRecording(),
     simPids: () => new Set(app.getAppMetrics().map((process) => process.pid)),
-    onCall: (name) =>
+    onCall: (name) => {
+      if (config.get('meetingCallPrompt') === false) return
+      if (config.get('meetingCallPromptMuted')?.includes(name)) return
+      notified = null
       notifier.show({
         title: "Looks like you're in a call. Record?",
         body: name,
-        action: { label: 'Record', run: () => void record() },
-      }),
+        actions: [
+          { label: 'Record', run: () => void record() },
+          { label: `Don't ask for ${name}`, run: () => muteCallPrompt(name) },
+        ],
+      })
+    },
     onCallEnded: () => void service.stop('call_ended'),
     onCallQuiet: () => service.askStillRecording(),
     onCallBack: () => service.callWentOn(),
@@ -174,21 +227,39 @@ export function createMeetings(deps: MeetingsDeps) {
     const isNew =
       recording?.meetingId !== before?.meetingId || recording?.capture !== before?.capture
     // Hiding it is no reason not to hear that the recording started, or ended by itself.
-    if (isNew || (recording?.notice && recording.notice !== before?.notice)) pillHidden = false
+    const told = recording?.notice && recording.notice !== before?.notice
+    if (told) noticeUntil = Date.now() + NOTICE_MS
+    if (isNew || told) pillHidden = false
     if (recording?.prompt === 'still_recording') pillHidden = false
     if (isNew) hasAnswer = false
-    if (isNew && recording?.phase === 'recording') notifier.close()
-    if (recording?.prompt !== before?.prompt) notifyPrompt(recording?.prompt ?? null)
+    if (isNew && recording?.phase === 'recording') closeNotification()
     if (!recording) meetingWindow.close()
     showPill()
     if (isNew || recording?.phase !== before?.phase) deps.onTrayChanged()
+    if (recording?.phase === 'recording') summaries.stop(recording.meetingId)
   }
 
+  function notifySummary(meeting: MeetingTarget, title: string, meetingTitle: string): void {
+    summaryNotifier.show({
+      title,
+      body: meetingTitle,
+      actions: [{ label: 'Open meeting', run: () => deps.openMainWindow(meetingRoute(meeting)) }],
+    })
+  }
+
+  function closeNotification(): void {
+    notified = null
+    notifier.close()
+  }
+
+  /** Tells of a recording's prompt by notification, once for as long as it stands. */
   function notifyPrompt(prompt: DesktopMeetingRecording['prompt']): void {
+    if (prompt === notified) return
+    notified = prompt
     if (prompt === 'still_recording') {
       notifier.show({
         title: 'Still recording?',
-        action: { label: 'Keep recording', run: keepRecording },
+        actions: [{ label: 'Keep recording', run: keepRecording }],
       })
     } else if (prompt === 'stopping_soon') {
       notifier.show({ title: 'Recording stops in 10 minutes' })
@@ -207,19 +278,23 @@ export function createMeetings(deps: MeetingsDeps) {
     if (pillTimer) clearTimeout(pillTimer)
     pillTimer = null
     const recording = service.getRecording()
-    const resumableMs = recording?.resumableUntil
-      ? Date.parse(recording.resumableUntil) - Date.now()
-      : 0
-    const over = recording?.phase === 'stopped' && resumableMs <= 0 && !recording.notice
+    const resumableAt = recording?.resumableUntil ? Date.parse(recording.resumableUntil) : 0
+    // A Stop the person pressed needs no telling once saved; one that came by itself does, for a while.
+    const shownMs = recording?.notice ? Math.max(resumableAt, noticeUntil) - Date.now() : 0
+    const over = recording?.phase === 'stopped' && shownMs <= 0
     // Something must always show that a recording is under way; the meeting window does too.
     const hidden =
       meetingWindow.visible || (pillHidden && (deps.isTrayShown() || !service.isRecording()))
-    if (!recording || over || hidden) {
+    const shown = recording && !over && !hidden ? pillView(recording, hasAnswer) : null
+    // The pill asks "Still recording?" itself while it shows the question; nothing else does.
+    const pillAsks = shown?.message?.actions.some(({ command }) => command === 'keep-recording')
+    notifyPrompt(pillAsks ? null : (recording?.prompt ?? null))
+    if (!shown) {
       pill.hide()
       return
     }
-    pill.show(pillView(recording, hasAnswer))
-    if (resumableMs > 0) pillTimer = setTimeout(showPill, resumableMs)
+    pill.show(shown)
+    if (shownMs > 0) pillTimer = setTimeout(showPill, shownMs)
   }
 
   function runPillCommand(command: PillCommand): void {
@@ -252,6 +327,12 @@ export function createMeetings(deps: MeetingsDeps) {
       case 'sign-in':
         deps.openMainWindow()
         break
+      case 'microphone-settings':
+        void openMicrophoneSettings()
+        break
+      case 'call-audio-settings':
+        void openCallAudioSettings()
+        break
     }
   }
 
@@ -280,10 +361,9 @@ export function createMeetings(deps: MeetingsDeps) {
     if (result.ok) return
     if (result.reason !== 'recording_elsewhere') return explain(result)
     const { response } = await showShellDialog({
-      message: result.activeMeeting?.onThisDevice
-        ? "You're already recording on this Mac."
-        : "You're recording on another Mac.",
-      buttons: ['Stop that one and start here', 'Cancel'],
+      message: "You're recording on another Mac",
+      detail: 'Recording here ends that one.',
+      buttons: ['Record here', 'Cancel'],
       defaultId: 0,
       cancelId: 1,
       floating: true,
@@ -298,6 +378,58 @@ export function createMeetings(deps: MeetingsDeps) {
   async function explain(result: DesktopMeetingActionResult): Promise<void> {
     const message = result.ok ? undefined : MEETING_REFUSALS[result.reason]
     if (message) await showShellDialog({ message, buttons: ['OK'], floating: true })
+  }
+
+  /**
+   * The microphones to choose from. A chosen one that is unplugged stays listed: it is heard
+   * through again once it is back.
+   */
+  function listMicrophones(): DesktopMeetingMicrophones {
+    const chosen = config.get('meetingMicrophone') ?? null
+    const listed =
+      chosen && !microphones.some(({ deviceId }) => deviceId === chosen.deviceId)
+        ? [...microphones, chosen]
+        : microphones
+    return { microphones: listed, chosen: chosen?.deviceId ?? null }
+  }
+
+  /** Hears the person through this listed microphone from now on; null is this Mac's default. */
+  function chooseMicrophone(deviceId: string | null): void {
+    const microphone = listMicrophones().microphones.find((each) => each.deviceId === deviceId)
+    if (deviceId !== null && !microphone) return
+    // Picked again, it is tried again, as one that would not open may now.
+    service.switchMicrophone(deviceId)
+    if (deviceId === (config.get('meetingMicrophone')?.deviceId ?? null)) return
+    config.set('meetingMicrophone', microphone)
+    microphonesChanged()
+  }
+
+  function microphonesChanged(): void {
+    deps.onMenuChanged()
+    const choice = listMicrophones()
+    for (const page of pages()) page.send('meetings:microphones', choice)
+  }
+
+  /** Never offers to record this app's calls again, until it is unmuted. */
+  function muteCallPrompt(app: string): void {
+    const muted = config.get('meetingCallPromptMuted') ?? []
+    if (muted.includes(app)) return
+    config.set('meetingCallPromptMuted', [...muted, app])
+    deps.onMenuChanged()
+  }
+
+  function unmuteCallPrompt(app: string): void {
+    const muted = config.get('meetingCallPromptMuted') ?? []
+    config.set(
+      'meetingCallPromptMuted',
+      muted.filter((each) => each !== app)
+    )
+    deps.onMenuChanged()
+  }
+
+  function setCallPrompt(on: boolean): void {
+    config.set('meetingCallPrompt', on)
+    deps.onMenuChanged()
   }
 
   function bindShortcuts(): void {
@@ -350,12 +482,62 @@ export function createMeetings(deps: MeetingsDeps) {
         ? [{ label: 'Resume Recording', click: () => void resume() }, start]
         : [start]
     },
+    microphones: listMicrophones,
+    chooseMicrophone,
+    /** The app menu's Meetings submenu, while this person can record. */
+    meetingsMenu(): MenuItemConstructorOptions | null {
+      if (!service.access()) return null
+      const { microphones: listed, chosen } = listMicrophones()
+      const muted = config.get('meetingCallPromptMuted') ?? []
+      const item = (label: string, deviceId: string | null): MenuItemConstructorOptions => ({
+        label,
+        type: 'radio',
+        checked: deviceId === chosen,
+        click: () => chooseMicrophone(deviceId),
+      })
+      return {
+        label: 'Meetings',
+        submenu: [
+          {
+            label: 'Microphone',
+            submenu: [
+              item('System Default', null),
+              ...listed.map(({ deviceId, label }) => item(label, deviceId)),
+              ...(microphones.length === 0
+                ? [
+                    { type: 'separator' as const },
+                    { label: 'Other Microphones Appear While Recording', enabled: false },
+                  ]
+                : []),
+            ],
+          },
+          {
+            label: 'Ask to Record Calls',
+            type: 'checkbox',
+            checked: config.get('meetingCallPrompt') !== false,
+            click: (menuItem) => setCallPrompt(menuItem.checked),
+          },
+          ...(muted.length > 0
+            ? [
+                {
+                  label: 'Muted Apps',
+                  submenu: muted.map((app) => ({
+                    label: `Ask Again in ${app}`,
+                    click: () => unmuteCallPrompt(app),
+                  })),
+                },
+              ]
+            : []),
+        ],
+      }
+    },
     /** The meeting window's page, for checks that must see every app page before a relaunch. */
     webContents: () => meetingWindow.webContents(),
     end: service.quit,
     /** Lets go of what belongs to the app rather than to a recording, as it quits. */
     quit(): void {
       stopWatchingCalls?.()
+      summaries.clear()
       for (const shortcut of Object.values(shortcuts)) shortcut.bind(null)
     },
   }

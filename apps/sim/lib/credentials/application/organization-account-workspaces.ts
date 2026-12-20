@@ -4,7 +4,7 @@ import { authorizeOrganizationOperation } from '@/lib/core/application/organizat
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { listViewerOrganizationAccounts } from '@/lib/credential-groups/viewer-accounts'
 import { listWorkspacesAllowingAccountCredentials } from '@/lib/credentials/application/workspace-account-visibility'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 const organizationAccountWorkspacesOperation = defineOrganizationOperation({
   id: 'credentials.organization.personal.workspaces',
@@ -40,12 +40,12 @@ export const listOrganizationAccountWorkspaces = {
         organizationId: context.organizationId,
         userId: context.userId,
       }),
-      listAccessibleWorkspaceRowsForUser(context.userId, 'active', context.organizationId),
+      accessibleWorkspaceIdsQuery(context.userId, 'active', {
+        organizationId: context.organizationId,
+      }),
     ])
-    const workspaceIds = workspaces
-      .filter(({ workspace }) => workspace.organizationId === context.organizationId)
-      .map(({ workspace }) => workspace.id)
-      .sort(compareStrings)
+    /** An organization admin's explicit grants come back twice, once from each source. */
+    const workspaceIds = [...new Set(workspaces.map(({ id }) => id))].sort(compareStrings)
     return listWorkspacesAllowingAccountCredentials(
       context.organizationId,
       workspaceIds,

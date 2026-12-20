@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  Button,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -10,6 +11,7 @@ import {
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
+import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
 import { mcpOauthCallbackContract } from '@/lib/api/contracts/mcp'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { GLEAN_SIGN_IN_SCOPES } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -23,15 +25,27 @@ interface RegistrationModalProps {
   onClose: () => void
 }
 
-/** The organization's Glean and the OAuth client its Glean admin made for Sim. */
+/**
+ * The organization's Glean. Its URL is enough, as Sim registers itself there. Where Glean does not
+ * allow that, the admin adds the OAuth client their Glean admin made instead.
+ */
 export function RegistrationModal({ organizationId, onClose }: RegistrationModalProps) {
   const ensureAccounts = useEnsureOrganizationAccounts()
   const register = useAddOrganizationAccountMcpProvider()
   const [url, setUrl] = useState('')
+  const [usesOwnClient, setUsesOwnClient] = useState(false)
   const [clientId, setClientId] = useState('')
   const [clientSecret, setClientSecret] = useState('')
   const pending = ensureAccounts.isPending || register.isPending
-  const canSave = Boolean(url.trim() && clientId.trim() && clientSecret.trim()) && !pending
+  const hasClient = !usesOwnClient || Boolean(clientId.trim() && clientSecret.trim())
+  const canSave = Boolean(url.trim()) && hasClient && !pending
+
+  /** Hidden details are never sent, so closing the section also clears them. */
+  const toggleOwnClient = () => {
+    setUsesOwnClient((isOn) => !isOn)
+    setClientId('')
+    setClientSecret('')
+  }
 
   const submit = () => {
     register.reset()
@@ -45,8 +59,10 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               organizationId,
               connectorId: 'glean',
               url: url.trim(),
-              oauthClientId: clientId.trim(),
-              oauthClientSecret: clientSecret.trim(),
+              ...(usesOwnClient && {
+                oauthClientId: clientId.trim(),
+                oauthClientSecret: clientSecret.trim(),
+              }),
             },
             {
               onSuccess: () => {
@@ -74,19 +90,6 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
       </ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
-          type='copy'
-          title='Redirect URI'
-          value={`${getBaseUrl()}${mcpOauthCallbackContract.path}`}
-          copyLabel='Copy redirect URI'
-        />
-        <ChipModalField
-          type='copy'
-          title='Scopes'
-          value={GLEAN_SIGN_IN_SCOPES.join(' ')}
-          copyLabel='Copy scopes'
-          hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client."
-        />
-        <ChipModalField
           type='input'
           title='MCP URL'
           value={url}
@@ -96,27 +99,59 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
           maxLength={2048}
           required
         />
-        <ChipModalField
-          type='input'
-          title='OAuth client ID'
-          value={clientId}
-          onChange={setClientId}
-          autoComplete='off'
+        <Button
+          type='button'
+          variant='ghost'
+          aria-expanded={usesOwnClient}
           disabled={pending}
-          maxLength={512}
-          required
-        />
-        <ChipModalField
-          type='input'
-          inputType='password'
-          title='OAuth client secret'
-          value={clientSecret}
-          onChange={setClientSecret}
-          autoComplete='new-password'
-          disabled={pending}
-          maxLength={2048}
-          required
-        />
+          onClick={toggleOwnClient}
+          className='gap-1 self-start py-0 text-small'
+        >
+          {usesOwnClient ? (
+            <ChevronDown className='size-[14px]' />
+          ) : (
+            <ChevronRight className='size-[14px]' />
+          )}
+          Use your own OAuth client
+        </Button>
+        {usesOwnClient && (
+          <>
+            <ChipModalField
+              type='copy'
+              title='Redirect URI'
+              value={`${getBaseUrl()}${mcpOauthCallbackContract.path}`}
+              copyLabel='Copy redirect URI'
+            />
+            <ChipModalField
+              type='copy'
+              title='Scopes'
+              value={GLEAN_SIGN_IN_SCOPES.join(' ')}
+              copyLabel='Copy scopes'
+              hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client."
+            />
+            <ChipModalField
+              type='input'
+              title='OAuth client ID'
+              value={clientId}
+              onChange={setClientId}
+              autoComplete='off'
+              disabled={pending}
+              maxLength={512}
+              required
+            />
+            <ChipModalField
+              type='input'
+              inputType='password'
+              title='OAuth client secret'
+              value={clientSecret}
+              onChange={setClientSecret}
+              autoComplete='new-password'
+              disabled={pending}
+              maxLength={2048}
+              required
+            />
+          </>
+        )}
         <ChipModalError>{(ensureAccounts.error ?? register.error)?.message}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

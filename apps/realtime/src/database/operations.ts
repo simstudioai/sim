@@ -610,8 +610,7 @@ async function handleBlockOperationTx(
 
       const block = blockToRename[0]
       const parentId = (block.data as Record<string, unknown> | null)?.parentId as
-        | string
-        | undefined
+        string | undefined
 
       if (block.locked) {
         logger.info(`Skipping rename of locked block ${payload.id}`)
@@ -1243,8 +1242,7 @@ async function handleBlocksOperationTx(
       for (const id of deletableIds) {
         const block = blocksById[id]
         const parentId = (block?.data as Record<string, unknown> | null)?.parentId as
-          | string
-          | undefined
+          string | undefined
         if (parentId) {
           parentIds.add(parentId)
         }
@@ -1252,7 +1250,7 @@ async function handleBlocksOperationTx(
 
       // Webhook rows are only created at deploy time (saveTriggerWebhooksForDeploy in
       // lib/webhooks/deploy.ts) with deploymentVersionId set; their external-subscription
-      // lifecycle is managed by deploy.ts, lifecycle.ts, and the /api/webhooks/[id] route.
+      // lifecycle is managed by deploy.ts and lifecycle.ts.
       // Removing a trigger block from the draft canvas does not touch any webhook rows.
 
       await tx
@@ -1503,8 +1501,7 @@ async function handleBlocksOperationTx(
         // Fetch current parent to update subflow node lists
         const existing = blocksById[id]
         const existingParentId = (existing?.data as Record<string, unknown> | null)?.parentId as
-          | string
-          | undefined
+          string | undefined
 
         if (!existing) {
           logger.warn(`Block ${id} not found for batch-update-parent`)
@@ -1645,8 +1642,7 @@ async function handleEdgeOperationTx(tx: any, workflowId: string, operation: str
       const parentIds = new Set<string>()
       for (const block of connectedBlocks) {
         const parentId = (block.data as Record<string, unknown> | null)?.parentId as
-          | string
-          | undefined
+          string | undefined
         if (parentId && !blocksById[parentId]) {
           parentIds.add(parentId)
         }
@@ -1750,8 +1746,7 @@ async function handleEdgesOperationTx(
       const parentIds = new Set<string>()
       for (const block of connectedBlocks) {
         const parentId = (block.data as Record<string, unknown> | null)?.parentId as
-          | string
-          | undefined
+          string | undefined
         if (parentId && !blocksById[parentId]) {
           parentIds.add(parentId)
         }

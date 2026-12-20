@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import { filesAuthorizationMock } from '@sim/testing/mocks/files-authorization.mock'
 import {
   workspaceFileSecretProvenanceMock,
@@ -73,6 +73,7 @@ describe('sendA2AMessage', () => {
           headers: new Headers(),
           requestId: 'request-1',
           userId: 'user-1',
+          workspaceId: 'ws',
         }
       )
     ).rejects.toMatchObject({ status: 400 })
@@ -101,6 +102,7 @@ describe('sendA2AMessage', () => {
           headers: new Headers(),
           requestId: 'request-1',
           userId: 'user-1',
+          workspaceId: 'ws',
         }
       )
     ).rejects.toMatchObject({ name: 'PayloadSizeLimitError' })

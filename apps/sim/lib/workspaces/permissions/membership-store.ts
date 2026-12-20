@@ -9,8 +9,8 @@ import {
 } from '@sim/db/schema'
 import {
   isOrgAdminRole,
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
 } from '@sim/platform-authz/workspace'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'

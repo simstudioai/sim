@@ -141,3 +141,40 @@ export function withoutReferences(text: string): string {
   parts.push(text.slice(at))
   return parts.join('')
 }
+
+/**
+ * Names (lowercased, everything but letters and digits removed) whose value is a credential: header
+ * names, properties, tool params, code variables and query parameters alike.
+ */
+const CREDENTIAL_NAMES: ReadonlySet<string> = new Set([
+  'authorization',
+  'proxyauthorization',
+  'apikey',
+  'xapikey',
+  'apitoken',
+  'xapitoken',
+  'apisecret',
+  'authtoken',
+  'xauthtoken',
+  'accesstoken',
+  'xaccesstoken',
+  'refreshtoken',
+  'bearertoken',
+  'privatetoken',
+  'privatekey',
+  'secretkey',
+  'secretaccesskey',
+  'clientsecret',
+  'bottoken',
+  'webhooksecret',
+  'signingsecret',
+  'password',
+  'passwd',
+  'token',
+  'secret',
+])
+
+/** Whether `name` (`x-api-key`, `api_key`, `apiKey`) names a credential. */
+export function isCredentialName(name: string): boolean {
+  return CREDENTIAL_NAMES.has(name.toLowerCase().replace(/[^a-z0-9]/g, ''))
+}

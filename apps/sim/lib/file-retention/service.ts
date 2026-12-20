@@ -84,13 +84,15 @@ export function fileRetentionOwners(
   payload: Pick<CleanupJobPayload, 'projectIds' | 'workspaceIds' | 'organizationIds'>
 ): FileOwner[] {
   return [
-    ...(payload.projectIds ?? []).map(
-      (entityId): FileOwner => ({ entityType: 'project', entityId })
-    ),
+    ...(payload.projectIds ?? []).map((entityId): FileOwner => ({
+      entityType: 'project',
+      entityId,
+    })),
     ...payload.workspaceIds.map((entityId): FileOwner => ({ entityType: 'workspace', entityId })),
-    ...(payload.organizationIds ?? []).map(
-      (entityId): FileOwner => ({ entityType: 'organization', entityId })
-    ),
+    ...(payload.organizationIds ?? []).map((entityId): FileOwner => ({
+      entityType: 'organization',
+      entityId,
+    })),
   ]
 }
 

@@ -17,6 +17,7 @@ import type { MutationProof } from '@/lib/table/mutation-locks'
 import { appendKeys, keyBetween } from '@/lib/table/order-key'
 import { type DbExecutor, type DbTransaction, withSeqscanOff } from '@/lib/table/planner'
 import { TableRowNotFoundError } from '@/lib/table/rows/errors'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import {
   mutateTableRowsWithSecretProvenance,
   type TableRowProvenanceReader,
@@ -106,7 +107,7 @@ async function planLockedDeleteSnapshotBatch(
     .where(
       and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         inArray(userTableRows.id, [...candidateRowIds])
       )
     )
@@ -441,7 +442,7 @@ export async function deleteOrderedRow(params: {
         and(
           eq(userTableRows.id, rowId),
           eq(userTableRows.tableId, tableId),
-          eq(userTableRows.workspaceId, workspaceId)
+          tableInWorkspace(tableId, workspaceId)
         )
       )
       .returning({ id: userTableRows.id, data: userTableRows.data })
@@ -506,7 +507,7 @@ async function deleteSnapshotBatch(
     .where(
       and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         inArray(userTableRows.id, plan.rowIds)
       )
     )
@@ -573,7 +574,7 @@ export async function selectRowIdPage(params: {
       .where(
         and(
           eq(userTableRows.tableId, tableId),
-          eq(userTableRows.workspaceId, workspaceId),
+          tableInWorkspace(tableId, workspaceId),
           lte(userTableRows.createdAt, cutoff),
           afterId ? gt(userTableRows.id, afterId) : undefined,
           filterClause
@@ -617,7 +618,7 @@ export async function selectRowDataPage(params: {
       .where(
         and(
           eq(userTableRows.tableId, tableId),
-          eq(userTableRows.workspaceId, workspaceId),
+          tableInWorkspace(tableId, workspaceId),
           lte(userTableRows.createdAt, cutoff),
           afterId ? gt(userTableRows.id, afterId) : undefined,
           excludeIfPatched
@@ -695,7 +696,7 @@ export async function deletePageByIds(
         .where(
           and(
             eq(userTableRows.tableId, tableId),
-            eq(userTableRows.workspaceId, workspaceId),
+            tableInWorkspace(tableId, workspaceId),
             inArray(userTableRows.id, plan.rowIds)
           )
         )

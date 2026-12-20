@@ -14,8 +14,8 @@ import { createLogger } from '@sim/logger'
 import {
   getErrorMessage,
   getTransientDatabaseFailure,
-  type TransientDatabaseFailureClass,
   toError,
+  type TransientDatabaseFailureClass,
 } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -111,18 +111,18 @@ import {
   holdsMemberSyncLockToken,
   type LeaseTransaction,
   MEMBER_LOCKABLE_CONNECTOR_STATUSES,
-  SyncLockLostException,
   stillHoldsMemberSyncLock,
+  SyncLockLostException,
 } from '@/lib/knowledge/connectors/sync-lock'
 import {
   type KnowledgeBaseOwner,
   persistSourceDocumentFailures,
 } from '@/lib/knowledge/connectors/sync-persistence'
 import {
-  ConnectorDeletedException,
-  ConnectorSyncCapacityError,
   classifyListing,
   classifySuspectListing,
+  ConnectorDeletedException,
+  ConnectorSyncCapacityError,
   countLiveConnectorDocuments,
   createSyncRunState,
   keepsRecordedDocCount,
@@ -881,13 +881,11 @@ async function reconcileMembership(
       cursor: page.nextCursor,
       phase: page.nextCursor ? 'listing' : 'cleanup',
     }
-    const snapshots = page.credentials.map(
-      (entry): MemberCredentialSnapshot => ({
-        credentialId: entry.credentialId,
-        subjectToken: subjectToken(entry),
-        active: deriveMemberActive(entry, optionState),
-      })
-    )
+    const snapshots = page.credentials.map((entry): MemberCredentialSnapshot => ({
+      credentialId: entry.credentialId,
+      subjectToken: subjectToken(entry),
+      active: deriveMemberActive(entry, optionState),
+    }))
     counts.credentials += snapshots.length
     await withMemberLease(run, async (tx) => {
       if (snapshots.length > 0) {
@@ -2506,10 +2504,9 @@ export async function executeMemberSync(
           syncIntervalMinutes: connector.syncIntervalMinutes,
           forceFull: Boolean(
             serviceContent &&
-              (result.docsAdded > 0 ||
-                (connector.lastSyncAt &&
-                  (!member.memberSyncedThrough ||
-                    member.memberSyncedThrough < connector.lastSyncAt)))
+            (result.docsAdded > 0 ||
+              (connector.lastSyncAt &&
+                (!member.memberSyncedThrough || member.memberSyncedThrough < connector.lastSyncAt)))
           ),
           processPage,
         })

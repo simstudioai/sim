@@ -1,10 +1,6 @@
 export { readProjectFileArtifact, readProjectFileText } from './artifacts'
 export { getProjectFileListAccess } from './collection-access'
-export {
-  createProjectFile,
-  downloadProjectFileContent,
-  updateProjectFileContent,
-} from './content'
+export { createProjectFile, downloadProjectFileContent, updateProjectFileContent } from './content'
 export { downloadProjectFileItems, exportProjectFileSnapshot } from './downloads'
 export { extractProjectFile } from './extract'
 export { createProjectFileFolder, listProjectFileFolders, updateProjectFileFolder } from './folders'

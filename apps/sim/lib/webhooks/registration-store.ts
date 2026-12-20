@@ -121,6 +121,7 @@ function rowRegistrationGeneration(row: WebhookRegistrationRow): number {
   return row.registrationGeneration
 }
 
+/** A stored registration's fingerprint, from the user-controlled projection of its persisted config. */
 function fingerprintPersistedWebhook(row: WebhookRegistrationRow): string {
   if (!row.provider) {
     throw new Error(`Webhook registration ${row.id} has no provider`)

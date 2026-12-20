@@ -27,7 +27,13 @@ export async function stageFiles<Name extends string>(
   const workspaceId = await findMemberWorkspace(person)
   if (!workspaceId) return null
   const { userId, organizationId } = person
-  if (await isWorkspaceCapabilityWithheld(userId, workspaceId, 'files.use', organizationId)) {
+  /** The person's own import, continuing their request. */
+  if (
+    await isWorkspaceCapabilityWithheld(userId, workspaceId, 'files.use', {
+      grants: true,
+      organizationId,
+    })
+  ) {
     throw new GleanFilesOffError()
   }
   const staged: StagedFiles<Name> = { workspaceId, files: {} }

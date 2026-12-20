@@ -15,8 +15,8 @@ import { parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
 import { CredentialRevokedError, OAUTH_CREDENTIAL_REVOKED } from '@/lib/oauth/credential-revoked'
 import {
   getCredential,
-  type ResolvedCredential,
   refreshTokenIfNeeded,
+  type ResolvedCredential,
   resolveOAuthAccountId,
   resolveServiceAccountToken,
   type ServiceAccountTokenResult,
@@ -611,8 +611,10 @@ async function resolveCredentialToken(
   }
 }
 
-export interface ResolveCredentialAccessTokenInput
-  extends Omit<ResolveCredentialTokenInput, 'resolvedCredential'> {
+export interface ResolveCredentialAccessTokenInput extends Omit<
+  ResolveCredentialTokenInput,
+  'resolvedCredential'
+> {
   /**
    * Proves a delegation for one managed credential: a workflow execution (the
    * executor binds its delegation origin in-process) or a Chat turn acting as the

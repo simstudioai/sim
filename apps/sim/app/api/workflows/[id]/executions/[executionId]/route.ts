@@ -28,6 +28,7 @@ export const GET = withRouteHandler(
       return NextResponse.json({ error: access.error.message }, { status: access.error.status })
     }
 
+    const viewerUserId = capabilityGovernedAuthUserId(access.auth)
     let status
     try {
       status = await getWorkflowExecutionStatus({
@@ -36,7 +37,8 @@ export const GET = withRouteHandler(
         includeOutput,
         selectedOutputs,
         workspaceId: access.workflow.workspaceId,
-        viewerUserId: capabilityGovernedAuthUserId(access.auth),
+        /** A session or personal key reads as its person, whose grants count. */
+        viewer: viewerUserId ? { userId: viewerUserId, grants: true } : null,
       })
     } catch (error) {
       if (error instanceof FunctionalOutputsUnavailableError) {

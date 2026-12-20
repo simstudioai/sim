@@ -19,7 +19,6 @@ import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/fe
 import { AccessControl } from '@/ee/access-control/components/access-control'
 import { GroupDetail } from '@/ee/access-control/components/group-detail'
 import { allowedProvidersKeys } from '@/hooks/queries/allowed-providers'
-import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
@@ -70,11 +69,9 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   providersUtilsMockFns.mockGetAllProviderIds.mockReturnValue(['openai', 'anthropic'])
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(permissionGroupKeys.members('org-1', 'group-1'), [])
-  client.setQueryData(organizationKeys.roster('org-1'), {
-    members: [],
-    pendingInvitations: [],
-    workspaces: [],
+  client.setQueryData(permissionGroupKeys.memberList('org-1', 'group-1', ''), {
+    pages: [{ members: [], nextCursor: null }],
+    pageParams: [undefined],
   })
   container = document.createElement('div')
   document.body.appendChild(container)

@@ -7,8 +7,8 @@ import {
   type SpanContext,
   SpanKind,
   SpanStatusCode,
-  TraceFlags,
   trace,
+  TraceFlags,
 } from '@opentelemetry/api'
 import { setRequestTraceId } from '@sim/logger'
 import { isTruthyEnv } from '@sim/utils/coerce'

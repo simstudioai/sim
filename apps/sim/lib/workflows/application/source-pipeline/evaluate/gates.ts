@@ -43,7 +43,7 @@ export async function gateSourceGraph(
   const validated = validateEdges(state.edges, state.blocks)
   const storedGraph: SourceGraph = { blocks: state.blocks, edges: validated.valid }
   const droppedStoredEdges = validated.dropped.map(({ edge }) => edge)
-  let blocks = materialized.state.blocks
+  const blocks = materialized.state.blocks
   const edges = materialized.state.edges
   const graphDiff = diffGraphs(storedGraph, { blocks, edges })
 
@@ -73,19 +73,26 @@ export async function gateSourceGraph(
     ...liveTriggerRefusals,
   ]
 
+  /** Copied on the first dropped hosted key, so a graph with none keeps `blocks` itself. */
+  let gatedBlocks: typeof blocks | undefined
   for (const diagnostic of gateDiagnostics) {
     if (diagnostic.code !== 'W_APPLY_HOSTED_KEY_DROPPED' || !diagnostic.blockId) continue
     const { blockId, param } = diagnostic
-    const block = blocks[blockId]
+    const block = (gatedBlocks ?? blocks)[blockId]
     if (!param || !block?.subBlocks?.[param]) continue
-    blocks = {
-      ...blocks,
-      [blockId]: {
-        ...block,
-        subBlocks: { ...block.subBlocks, [param]: { ...block.subBlocks[param], value: null } },
-      },
+    gatedBlocks ??= { ...blocks }
+    gatedBlocks[blockId] = {
+      ...block,
+      subBlocks: { ...block.subBlocks, [param]: { ...block.subBlocks[param], value: null } },
     }
   }
 
-  return { storedGraph, droppedStoredEdges, graphDiff, blocks, edges, gateFindings }
+  return {
+    storedGraph,
+    droppedStoredEdges,
+    graphDiff,
+    blocks: gatedBlocks ?? blocks,
+    edges,
+    gateFindings,
+  }
 }

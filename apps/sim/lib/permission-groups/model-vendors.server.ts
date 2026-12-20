@@ -7,18 +7,20 @@ interface ModelVendorSubject {
   userId: string | null
   workspaceId?: string | null
   organizationId?: string | null
+  /** Whether the person's access grants count; false for a run no person started. */
+  grants: boolean
 }
 
 /** Whether the acting person's group lets a surface outside the tool executor call a model vendor. */
 export async function isModelVendorAllowed(
   vendor: ModelVendorId,
-  { userId, workspaceId, organizationId }: ModelVendorSubject
+  { userId, workspaceId, organizationId, grants }: ModelVendorSubject
 ): Promise<boolean> {
   if (!userId) return true
   const config = workspaceId
-    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants })
     : organizationId
-      ? await getUserPermissionConfigForOrganization(organizationId)
+      ? await getUserPermissionConfigForOrganization(organizationId, grants ? userId : null)
       : null
   return !config?.deniedModelVendors.includes(vendor)
 }

@@ -132,6 +132,7 @@ beforeEach(() => {
     source: 'member',
     memberLimit: 2,
     defaultLimit: null,
+    isOrganizationOwner: false,
   })
   mockGetOrgMemberUsageForCurrentPeriod.mockResolvedValue(1)
   mockIsOrgMemberUsageLimitTarget.mockResolvedValue(true)
@@ -251,7 +252,7 @@ describe('organization credit-limit API', () => {
       expect(response.status).toBe(403)
       expect(
         permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
-      ).toHaveBeenLastCalledWith('org', db)
+      ).toHaveBeenLastCalledWith('org', 'actor', db)
       expect(mockSetOrgMemberUsageLimit).not.toHaveBeenCalled()
       expect(mockRecordAudit).not.toHaveBeenCalled()
     }
@@ -267,6 +268,7 @@ describe('organization credit-limit API', () => {
         limitSource: 'member',
         memberCreditLimit: 400,
         defaultCreditLimit: null,
+        isOrganizationOwner: false,
         billingInterval: 'month',
       },
     })

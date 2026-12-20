@@ -113,6 +113,28 @@ describe('live account discovery boundaries', () => {
       { id: 'gitlab-source:source', type: 'admin_source' },
     ])
   })
+  it('opens a reference to a GitLab source through the account now searching it with others', async () => {
+    mockListOrganizationSearchApprovals.mockResolvedValue(new Map([['gitlab', true]]))
+    mocks.personal.mockResolvedValue([])
+    const combined = {
+      id: 'gitlab-source:a',
+      provider: 'gitlab',
+      providerId: 'gitlab',
+      type: 'admin_source',
+      displayName: 'GitLab',
+      scopes: [],
+      memberAccountIds: ['gitlab-source:a', 'gitlab-source:b'],
+    }
+    mocks.admin.mockResolvedValue([combined])
+    mocks.resolveAdmin.mockImplementation(async (_owner, current) => ({ account: current }))
+
+    await expect(resolveLiveAccount(owner, 'reader', 'gitlab-source:b')).resolves.toEqual({
+      account: combined,
+    })
+    await expect(resolveLiveAccount(owner, 'reader', 'gitlab-source:c')).rejects.toMatchObject({
+      status: 'unavailable',
+    })
+  })
   it('does not discover or decrypt admin-managed sources when GitLab is disabled', async () => {
     await listLiveAccounts(owner, 'reader')
     expect(mocks.admin).not.toHaveBeenCalled()

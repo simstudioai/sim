@@ -4,8 +4,10 @@ import { type ButtonHTMLAttributes, forwardRef, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { chipVariants } from '../chip/chip'
 
-export interface CalendarDayCellProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
+export interface CalendarDayCellProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'children'
+> {
   /** Strong `primary` fill — the selected calendar day or an active weekday toggle. */
   selected?: boolean
   /** The `border` shadow-ring marking today. Ignored while `selected`. */

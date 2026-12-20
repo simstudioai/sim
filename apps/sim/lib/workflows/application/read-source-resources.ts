@@ -6,8 +6,8 @@ import {
   mcpServers,
   skill,
   userTableDefinitions,
-  workflowBlocks,
   workflow as workflowTable,
+  workflowBlocks,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
@@ -29,6 +29,7 @@ import {
 import { discoverMcpServerToolsUseCase } from '@/lib/mcp/application/use-cases'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { isColumnType } from '@/lib/table/column-types'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
@@ -40,7 +41,7 @@ import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { INPUT_DEFINITION_TRIGGER_TYPES } from '@/lib/workflows/triggers/input-definition-triggers'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
-import { type ResourceIdRef, resolveKeys } from '@/lib/workspaces/resource-keys'
+import { resolveKeys, type ResourceIdRef } from '@/lib/workspaces/resource-keys'
 
 const logger = createLogger('ReadSourceResources')
 
@@ -176,12 +177,10 @@ async function visibleSections(principal: Principal, context: WorkspaceAuthoriza
   const withheld = async (capability: StaticPermissionGroupCapability) =>
     governedUserId !== null &&
     context.workspaceOrganizationId !== null &&
-    isWorkspaceCapabilityWithheld(
-      governedUserId,
-      context.workspaceId,
-      capability,
-      context.workspaceOrganizationId
-    )
+    isWorkspaceCapabilityWithheld(governedUserId, context.workspaceId, capability, {
+      grants: principalHoldsGrants(principal, governedUserId),
+      organizationId: context.workspaceOrganizationId,
+    })
   // permission-group-enforced: secrets.manage — omits the env names section, as the env-var autocomplete's workspace environment read refuses
   // permission-group-enforced: integrations.manage — omits the credentials section, as the credential selector refuses
   // permission-group-enforced: skills.use — omits the skills section, as the skill list refuses

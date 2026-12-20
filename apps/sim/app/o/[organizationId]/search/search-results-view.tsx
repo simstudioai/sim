@@ -22,6 +22,7 @@ interface SearchResultsViewProps {
   composer: ReactNode
   query: string
   onSummarize?: (message: string, filters: WorkspaceSearchFilters) => void
+  onAskAssistant?: (query: string, filters: WorkspaceSearchFilters) => void
   onSearchChange?: (search: SearchResource) => void
 }
 
@@ -33,6 +34,7 @@ export function SearchResultsView({
   composer,
   query,
   onSummarize,
+  onAskAssistant,
   onSearchChange,
 }: SearchResultsViewProps) {
   const { organization } = useOrganizationContext()
@@ -61,7 +63,7 @@ export function SearchResultsView({
                 SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
                 scrollFadeClass,
                 overflowFadeSizeClass,
-                'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]'
+                'min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto'
               )}
               {...scrollFadeAttributes(scrollEdges)}
             >
@@ -72,6 +74,7 @@ export function SearchResultsView({
                   scope={scope}
                   query={query}
                   onSummarize={onSummarize}
+                  onAskAssistant={onAskAssistant}
                   onSearchChange={onSearchChange}
                 />
               </div>

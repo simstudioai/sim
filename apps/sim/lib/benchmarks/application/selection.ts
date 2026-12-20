@@ -156,7 +156,10 @@ export const listBenchmarkWorkspaces = defineAuthorizedBenchmarkUseCase({
           throw error
       }
     }
-    const config = await getUserPermissionConfigForOrganization(target.organizationId)
+    const config = await getUserPermissionConfigForOrganization(
+      target.organizationId,
+      target.userId
+    )
     return {
       workspaces,
       nextCursor: result.nextCursor,

@@ -1,11 +1,11 @@
 import type { Principal } from '@sim/auth/principal'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord } from '@sim/utils/object'
+import { decryptApiKey } from '@/lib/api-key/crypto'
 import type {
   SourceDiscoveryInput,
   SourceDiscoveryStatus,
 } from '@/lib/api/contracts/knowledge/source-discovery'
-import { decryptApiKey } from '@/lib/api-key/crypto'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -29,9 +29,9 @@ import { readConnectorPermissionMetadata } from '@/lib/knowledge/connectors/perm
 import { getKnowledgeConnector } from '@/lib/knowledge/orchestration/connectors'
 import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import {
-  type DiscoveryState,
   discoveryOwner,
   discoveryReference,
+  type DiscoveryState,
   getDiscovery,
   requireSameGitLabHost,
 } from '@/connectors/gitlab/permission-config/discovery'
@@ -130,7 +130,11 @@ export const startSourceDiscovery = defineAuthorizedOrganizationUseCase({
     await requireOrganizationSearchAvailable(organizationId)
     await requireOrganizationSearchApproval(organizationId, 'gitlab')
     if (!input.sourceId)
-      await assertConnectorTypeAllowed(userId, { kind: 'organization', organizationId }, 'gitlab')
+      await assertConnectorTypeAllowed(
+        principal,
+        { kind: 'organization', organizationId },
+        'gitlab'
+      )
     const request = await groupRequest(principal, input)
     if (!request) return { status: 'ready', projects: 0 }
     const discoveryId = generateId()

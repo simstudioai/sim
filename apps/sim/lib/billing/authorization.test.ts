@@ -2,11 +2,11 @@ import {
   billingOrganizationMock,
   billingOrganizationMockFns,
 } from '@sim/testing/mocks/billing-organization.mock'
+import { billingSubscriptionUtilsMock } from '@sim/testing/mocks/billing-subscription-utils.mock'
 import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
-import { billingSubscriptionUtilsMock } from '@sim/testing/mocks/billing-subscription-utils.mock'
 import {
   dbChainMockFns,
   hasMockCondition,

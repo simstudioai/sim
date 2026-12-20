@@ -21,7 +21,7 @@ const ANY_TERM_RESULTS = 5
  * any-term query within about 1.5 s, but Jira sometimes stalls until cancelled, and the whole
  * search waits on this budget.
  */
-const ANY_TERM_BUDGET_MS = 2000
+export const ANY_TERM_BUDGET_MS = 2000
 
 const logger = createLogger('SimSearchTermFallback')
 
@@ -50,17 +50,34 @@ export async function searchWithAnyTermFallback(
   input: NativeSearchInput,
   signal: AbortSignal
 ): Promise<NativePage> {
-  const strict = await search(input)
-  const terms = significantTerms(input.query)
-  if (
+  return addPartialMatches(await search(input), search, input, signal)
+}
+
+/**
+ * Whether {@link addPartialMatches} would search `input` again for any of its terms after the
+ * all-terms page `strict`: a plain relevance-ordered query of two or more significant terms whose
+ * page has room left and nothing more to continue.
+ */
+export function allowsPartialMatches(strict: NativePage, input: NativeSearchInput): boolean {
+  return !(
     input.native ||
     dateSortDirection(input.filters) ||
-    terms.length < 2 ||
+    significantTerms(input.query).length < 2 ||
     strict.nextCursor ||
     strict.hasMore ||
     strict.documents.length >= input.limit
   )
-    return strict
+}
+
+/** The second half of {@link searchWithAnyTermFallback}, for a page whose all-terms search is done. */
+export async function addPartialMatches(
+  strict: NativePage,
+  search: (input: NativeSearchInput) => Promise<NativePage>,
+  input: NativeSearchInput,
+  signal: AbortSignal
+): Promise<NativePage> {
+  if (!allowsPartialMatches(strict, input)) return strict
+  const terms = significantTerms(input.query)
   const budget = new AbortController()
   const timer = setTimeout(
     () => budget.abort(new DOMException('Any-term search budget exhausted', 'TimeoutError')),
@@ -93,8 +110,30 @@ export async function searchWithAnyTermFallback(
   } finally {
     clearTimeout(timer)
   }
-  const seen = new Set(strict.documents.map(documentKey))
-  const additions = relaxed.documents
+  const additions = rankPartialMatches(relaxed.documents, strict.documents, terms).slice(
+    0,
+    Math.min(ANY_TERM_RESULTS, input.limit - strict.documents.length)
+  )
+  if (!additions.length) return strict
+  return {
+    ...strict,
+    documents: [...strict.documents, ...additions],
+    partial: strict.partial || relaxed.partial,
+    message: joinMessages([
+      strict.message,
+      'Few results contained every search term, so results containing some of the terms follow, ordered by how many they contain.',
+    ]),
+  }
+}
+
+/** Documents the all-terms page lacks: most terms first, then most in the title, then provider order. */
+export function rankPartialMatches(
+  documents: NativeDocument[],
+  strict: NativeDocument[],
+  terms: string[]
+): NativeDocument[] {
+  const seen = new Set(strict.map(documentKey))
+  return documents
     .filter((document) => !seen.has(documentKey(document)))
     .map((document, rank) => ({
       document,
@@ -108,16 +147,5 @@ export async function searchWithAnyTermFallback(
         right.titleCoverage - left.titleCoverage ||
         left.rank - right.rank
     )
-    .slice(0, Math.min(ANY_TERM_RESULTS, input.limit - strict.documents.length))
     .map(({ document }) => document)
-  if (!additions.length) return strict
-  return {
-    ...strict,
-    documents: [...strict.documents, ...additions],
-    partial: strict.partial || relaxed.partial,
-    message: joinMessages([
-      strict.message,
-      'Few results contained every search term, so results containing some of the terms follow, ordered by how many they contain.',
-    ]),
-  }
 }

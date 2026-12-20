@@ -24,6 +24,18 @@ export const RETIRED_WORKSPACE_REPORT_KINDS = [
 ] as const
 export type RetiredWorkspaceReportKind = (typeof RETIRED_WORKSPACE_REPORT_KINDS)[number]
 
+/** The kinds an administrator can move out of a retired workspace on their own. */
+export const MOVABLE_RETIRED_ITEM_KINDS = [
+  'workflow',
+  'knowledge_base',
+  'table',
+  'file',
+] as const satisfies readonly RetiredWorkspaceReportKind[]
+export type MovableRetiredItemKind = (typeof MOVABLE_RETIRED_ITEM_KINDS)[number]
+
+/** Items one move request may name. */
+export const MAX_RETIRED_ITEMS_PER_MOVE = 100
+
 /** `pending` until someone moves the item out (`moved`) or it is deleted (`deleted`). */
 const RETIRED_WORKSPACE_ITEM_STATUSES = ['pending', 'moved', 'deleted'] as const
 export type RetiredWorkspaceItemStatus = (typeof RETIRED_WORKSPACE_ITEM_STATUSES)[number]
@@ -171,6 +183,11 @@ const tableItemSchema = z.object({
   kind: z.literal('table').describe('Kind of item.'),
   ...itemBase,
   rowCount: z.number().int().nonnegative().describe('Rows in it.'),
+  startsWorkflows: z
+    .boolean()
+    .describe(
+      'Whether changes to its rows start a deployed workflow of the retired workspace once it is active again. Moving the table ends that: the workflow stays behind.'
+    ),
 })
 
 const fileItemSchema = z.object({
@@ -223,4 +240,143 @@ export const v2ListRetiredWorkspaceItemsContract = defineRouteContract({
   params: v2RetiredWorkspaceParamsSchema,
   query: v2RetiredWorkspaceItemsQuerySchema,
   response: { mode: 'json', schema: v2CursorListResponse(v2RetiredWorkspaceItemSchema) },
+})
+
+const movableKindSchema = z.enum(MOVABLE_RETIRED_ITEM_KINDS)
+
+export const v2MoveRetiredWorkspaceItemsBodySchema = z
+  .object({
+    targetWorkspaceId: nonEmptyIdSchema
+      .max(255)
+      .describe(
+        'Workspace to move the items to: an active workspace of the same organization, shared or a member’s own.'
+      ),
+    items: z
+      .array(
+        z
+          .object({
+            kind: movableKindSchema.describe(
+              'Kind of item. A workflow with a run in progress is refused until it ends. One that moves arrives undeployed with its version history: its schedules, webhooks, chats, MCP tools and public API stop, and its paused runs are cancelled. Its past runs’ logs follow over the next minutes; files from those runs stay behind. Public links to a moved file stop working, and workflows left behind no longer start when a moved table changes.'
+            ),
+            id: nonEmptyIdSchema.max(255).describe('Item identifier.'),
+          })
+          .strict()
+      )
+      .min(1, 'items must name at least one item')
+      .max(
+        MAX_RETIRED_ITEMS_PER_MOVE,
+        `items cannot name more than ${MAX_RETIRED_ITEMS_PER_MOVE} items`
+      )
+      .refine(
+        (items) => new Set(items.map((item) => `${item.kind}:${item.id}`)).size === items.length,
+        'items cannot name the same item twice'
+      )
+      .describe(
+        'Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts, variables or older versions are not checked.'
+      ),
+    clearCredentials: z
+      .boolean()
+      .default(false)
+      .describe(
+        'Move items whose only missing dependencies are accounts connected in the retired workspace, with those references cleared so the destination can connect its own. The response lists what was cleared. Without it, such items are refused. A workflow’s versions older than its live one may still name a cleared account, which Sim refuses to use outside the workspace it belongs to.'
+      ),
+  })
+  .strict()
+
+export const v2MovedRetiredWorkspaceItemsSchema = z
+  .object({
+    workspaceId: z.string().describe('Identifier of the retired workspace.'),
+    targetWorkspaceId: z.string().describe('Workspace the items are in now.'),
+    items: z
+      .array(
+        z.object({
+          kind: movableKindSchema.describe('Kind of item.'),
+          id: z.string().describe('Item identifier, unchanged by the move.'),
+          name: z
+            .string()
+            .describe(
+              'Name in the destination, which has a number added when the name was already taken there.'
+            ),
+          clearedCredentials: z
+            .array(
+              z.object({
+                id: z.string().describe('Credential identifier.'),
+                name: z.string().describe('Credential name.'),
+              })
+            )
+            .describe(
+              'Accounts of the retired workspace the item no longer uses, cleared because `clearCredentials` was set. Empty otherwise.'
+            ),
+        })
+      )
+      .describe('The moved items, in the order they were requested.'),
+  })
+  .meta({
+    id: 'V2MovedRetiredWorkspaceItems',
+    title: 'Moved retired workspace items',
+    description: 'Items moved out of a retired workspace and where they are now.',
+  })
+export type MovedRetiredWorkspaceItems = z.output<typeof v2MovedRetiredWorkspaceItemsSchema>
+
+/**
+ * What a refused item still uses in the retired workspace. A secret is named by its key, and a
+ * folder by its path.
+ */
+const RETIRED_ITEM_DEPENDENCY_KINDS = [
+  'workflow',
+  'knowledge_base',
+  'table',
+  'file',
+  'credential',
+  'environment_variable',
+  'mcp_server',
+  'custom_tool',
+  'skill',
+  'sandbox',
+  'folder',
+  'custom_block',
+] as const
+export type RetiredItemDependencyKind = (typeof RETIRED_ITEM_DEPENDENCY_KINDS)[number]
+
+/** An item that cannot be moved. The `409` response in the OpenAPI document explains each `reason`. */
+const retiredItemBlockerSchema = z.object({
+  kind: movableKindSchema,
+  id: z.string(),
+  /** Null for an item that is not in the workspace. */
+  name: z.string().nullable(),
+  reason: z.enum([
+    'missing_dependency',
+    'not_found',
+    'already_moved',
+    'busy',
+    'search_index',
+    'source_permissions',
+    'too_large',
+    'too_many_documents',
+    'unchecked_content',
+  ]),
+  missing: z.array(
+    z.object({ kind: z.enum(RETIRED_ITEM_DEPENDENCY_KINDS), id: z.string(), name: z.string() })
+  ),
+  /** Whether `clearCredentials` would move it: everything it misses is a clearable account. */
+  clearable: z.boolean(),
+})
+export type RetiredItemBlocker = z.output<typeof retiredItemBlockerSchema>
+
+export const RETIRED_ITEMS_NOT_MOVABLE_CODE = 'RETIRED_ITEMS_NOT_MOVABLE'
+
+/** The `details` of the `409` that refuses a move, on both the v2 and the internal route. */
+export const retiredItemsNotMovableDetailsSchema = z.object({
+  code: z.literal(RETIRED_ITEMS_NOT_MOVABLE_CODE),
+  items: z.array(retiredItemBlockerSchema),
+})
+export type RetiredItemsNotMovableDetails = z.output<typeof retiredItemsNotMovableDetailsSchema>
+
+export const v2MoveRetiredWorkspaceItemsContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move',
+  params: v2RetiredWorkspaceParamsSchema,
+  query: noInputSchema,
+  body: v2MoveRetiredWorkspaceItemsBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2MovedRetiredWorkspaceItemsSchema) },
 })

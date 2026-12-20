@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRoomName, ROOM_TYPES, type RoomRef, roomName } from './rooms'
+import { parseRoomName, ROOM_TYPES, roomName, type RoomRef } from './rooms'
 
 describe('roomName', () => {
   it('never collides a namespaced room with a bare workflow id for real ids', () => {

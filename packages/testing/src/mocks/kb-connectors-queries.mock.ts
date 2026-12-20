@@ -2,8 +2,7 @@ import { vi } from 'vitest'
 import { createMutationResultMock, createQueryResultMock } from './react-query.mock'
 
 type MockResourceScope =
-  | { kind: 'workspace'; workspaceId: string }
-  | { kind: 'organization'; organizationId: string }
+  { kind: 'workspace'; workspaceId: string } | { kind: 'organization'; organizationId: string }
 
 function resourceScopeKey(scope: MockResourceScope): string {
   return scope.kind === 'workspace'

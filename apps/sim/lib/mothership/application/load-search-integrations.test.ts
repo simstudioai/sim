@@ -36,6 +36,7 @@ const context = {
   organizationId: 'org-1',
   chatId: 'private-chat-1',
   messageId: 'message-1',
+  userIsActing: true,
 }
 const emptyPage: InventoryPage = {
   connections: [],
@@ -62,6 +63,7 @@ describe('loadCopilotSearchIntegrations', () => {
     expect(principal).toMatchObject({
       kind: 'organization_delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'person-1',
       organizationId: 'org-1',
       delegationId: 'message-1',

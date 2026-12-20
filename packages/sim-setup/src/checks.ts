@@ -41,12 +41,13 @@ import {
   isSecretKey,
   isShortSecret,
   isUsableSecret,
-  ROOT,
+  LATE_REQUIRED_SECRET_KEYS,
   readEnvFile,
   reconcileEnvValues,
-  SHARED_KEYS,
+  ROOT,
   secretRequirement,
   settingValueProblem,
+  SHARED_KEYS,
   writeEnvValues,
 } from './env-files'
 import { httpHealth, pgProbe, redisPing, selfCheckReport } from './probes'
@@ -163,22 +164,28 @@ const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   // interpolation default in docker-compose.*.yml. DATABASE_URL and
   // NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
   // them here would fail a healthy compose install that never wrote them.
-  root: deploymentSettingKeys((setting) => setting.required && isGeneratedSetting(setting)),
+  root: deploymentSettingKeys(
+    (setting) =>
+      setting.required &&
+      isGeneratedSetting(setting) &&
+      !LATE_REQUIRED_SECRET_KEYS.includes(setting.key)
+  ),
 }
 
-/** Required keys for `target`, including those only the production Compose file needs. */
+/** Required keys for `target`; only the production Compose file requires the late-required ones. */
 function requiredKeys(ctx: CheckContext, target: EnvTarget): readonly string[] {
   const keys = REQUIRED_KEYS[target] ?? []
-  return target === 'root' && ctx.composeFile ? [...keys, 'CRON_SECRET'] : keys
+  return target === 'root' && ctx.composeFile ? [...keys, ...LATE_REQUIRED_SECRET_KEYS] : keys
 }
 
 /** How to apply a missing key once doctor generates it, when recreating containers matters. */
 function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined {
-  if (key !== 'CRON_SECRET' || !ctx.composeFile) return undefined
-  const containers = /^ {2}cron:/m.test(readFileSync(ctx.composeFile, 'utf8'))
-    ? 'the app and cron containers'
-    : 'the app container'
-  return `doctor --fix generates it; then run npx sim-setup start to recreate ${containers}`
+  if (!LATE_REQUIRED_SECRET_KEYS.includes(key) || !ctx.composeFile) return undefined
+  const containers =
+    key === 'CRON_SECRET' && /^ {2}cron:/m.test(readFileSync(ctx.composeFile, 'utf8'))
+      ? 'the app and cron containers'
+      : 'the app container'
+  return `doctor --fix generates it; then run npx sim-setup restart to recreate ${containers}`
 }
 
 function rel(file: EnvFile): string {
@@ -267,8 +274,8 @@ function hasPlaceholderPassword(dsn: string): boolean {
 }
 
 /**
- * An optional encryption key such as `API_ENCRYPTION_KEY` is still rejected by the app when it is
- * set but malformed, so a set value gets the same check as a required one. It may be a damaged
+ * An encryption key `.env` need not hold, such as `API_ENCRYPTION_KEY` for the local Compose file,
+ * is still rejected by the app when it is set but malformed, so a set value gets the same check. It may be a damaged
  * copy of the key existing data was encrypted with, so doctor reports it rather than replacing it.
  */
 function checkOptionalHexKeys(
@@ -887,19 +894,25 @@ async function checkRedis(sim: EnvFile): Promise<Finding[]> {
   ]
 }
 
+/** Whether a `SIM_*_PUBLISH` value binds one specific non-loopback address, which `portOpen` cannot see. */
+function publishesElsewhere(publish: string | undefined): boolean {
+  const host = publish?.trim().split(':').slice(0, -1).join(':')
+  return Boolean(host) && host !== '0.0.0.0' && host !== '127.0.0.1'
+}
+
 async function checkService(
   label: string,
   port: number,
   url: string,
-  compose: boolean
+  compose: boolean,
+  publish?: string
 ): Promise<Finding[]> {
   if (!(await portOpen(port))) {
+    const message = `${label}: not running on :${port}`
     return [
-      {
-        group: 'live',
-        status: 'skip',
-        message: `${label}: not running on :${port}`,
-      },
+      compose && !publishesElsewhere(publish)
+        ? { group: 'live', status: 'fail', message, fix: 'npx sim-setup start' }
+        : { group: 'live', status: 'skip', message },
     ]
   }
   if (await httpHealth(url)) {
@@ -1072,7 +1085,10 @@ async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
       group: 'live',
       status: 'warn',
       message: 'self-check: the app rejected CRON_SECRET',
-      fix: 'the running app has a different CRON_SECRET: restart it so it reads the current value',
+      fix:
+        ctx.layout === 'root'
+          ? 'the running app has a different CRON_SECRET: npx sim-setup restart recreates it with the current value'
+          : 'the running app has a different CRON_SECRET: restart it so it reads the current value',
     })
   }
   if (report.status === 404) {
@@ -1130,14 +1146,26 @@ async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   const compose = ctx.layout === 'root'
   const [selfCheck, app, ollama] = await Promise.all([
     checkSelfCheck(ctx),
-    checkService('app', 3000, 'http://localhost:3000/api/health', compose),
+    checkService(
+      'app',
+      3000,
+      'http://localhost:3000/api/health',
+      compose,
+      sim.vars.get('SIM_APP_PUBLISH')
+    ),
     checkOllama(sim, compose),
   ])
   const { covered } = selfCheck
   const [database, redis, realtime] = await Promise.all([
     checkDatabase(sim, compose, { judgeMigrations: !covered.has('migrations') }),
     covered.has('redis') ? [] : checkRedis(sim),
-    checkService('realtime', 3002, 'http://localhost:3002/health', compose),
+    checkService(
+      'realtime',
+      3002,
+      'http://localhost:3002/health',
+      compose,
+      sim.vars.get('SIM_REALTIME_PUBLISH')
+    ),
   ])
   return [...database, ...redis, ...app, ...realtime, ...ollama, ...selfCheck.findings]
 }

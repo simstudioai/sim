@@ -10,11 +10,11 @@ import {
   workflow,
   workspace,
   workspaceFileLastUsed,
+  workspaceFiles,
   workspaceFileSearchBuild,
   workspaceFileSearchChunk,
   workspaceFileSearchRevision,
   workspaceFileSecretProvenance,
-  workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -355,7 +355,7 @@ check('sim_cli for a callerless run holds only the read API scopes', async () =>
   const f = await fixture()
   const name = `capped-${generateId()}`
   const ownerFallback = { ...f.context, workflowId: '', secretActorUserId: null }
-  // In-band calls carry no `userPermission`, only the run's recorded callerless authority.
+  // A callerless run's calls may carry no `userPermission`, only its recorded authority.
   const contexts: ToolExecutionContext[] = [
     { ...ownerFallback, userPermission: 'read' },
     ownerFallback,

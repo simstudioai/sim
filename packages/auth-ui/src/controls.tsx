@@ -239,11 +239,10 @@ export function AuthReadonlyInput({
   )
 }
 
-interface AuthOTPProps
-  extends Omit<
-    InputHTMLAttributes<HTMLInputElement>,
-    'value' | 'onChange' | 'maxLength' | 'children'
-  > {
+interface AuthOTPProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'onChange' | 'maxLength' | 'children'
+> {
   value?: string
   onChange?: (value: string) => void
   maxLength: number

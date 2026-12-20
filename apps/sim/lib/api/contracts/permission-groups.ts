@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { booleanQueryFlagSchema, organizationIdSchema } from '@/lib/api/contracts/primitives'
+import {
+  booleanQueryFlagSchema,
+  organizationIdSchema,
+  queryListSchema,
+} from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   permissionGroupConfigSchema,
@@ -311,14 +315,26 @@ export const deletePermissionGroupContract = defineRouteContract({
   },
 })
 
+/**
+ * A group's members in the order they were added. Without `limit` the whole group is returned;
+ * with it, one page and the cursor that resumes it. `search` matches the member's name or email.
+ */
 export const listPermissionGroupMembersContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/permission-groups/[groupId]/members',
   params: permissionGroupDetailParamsSchema,
+  query: z.object({
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    /** Unbounded like other keyset cursors: it carries the last row's keys. */
+    cursor: z.string().min(1).optional(),
+  }),
   response: {
     mode: 'json',
     schema: z.object({
       members: z.array(permissionGroupMemberSchema).optional(),
+      /** Set when `limit` was given and another page follows. */
+      nextCursor: z.string().nullable().optional(),
     }),
   },
 })
@@ -374,8 +390,9 @@ export const bulkAddPermissionGroupMembersContract = defineRouteContract({
 
 /**
  * The organization's workspaces whose name matches `search`, archived ones included unless
- * `includeArchived=false` (the permission-group workspace picker). Without `limit` every match
- * comes back in one response, as before paging.
+ * `includeArchived=false` (the permission-group workspace picker). `ids` narrows the list to those
+ * workspaces, to label ids a page already holds. Without `limit` every match comes back in one
+ * response, as before paging.
  */
 export const listOrganizationWorkspacesContract = defineRouteContract({
   method: 'GET',
@@ -387,6 +404,7 @@ export const listOrganizationWorkspacesContract = defineRouteContract({
     /** Unbounded like other keyset cursors: it carries the last workspace name, which has no cap. */
     cursor: z.string().min(1).optional(),
     includeArchived: booleanQueryFlagSchema.optional(),
+    ids: queryListSchema(z.string(), { canonical: true, max: 100 }).optional(),
   }),
   response: {
     mode: 'json',

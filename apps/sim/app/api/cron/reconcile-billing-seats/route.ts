@@ -46,7 +46,7 @@ function describeDeadLetter(event: Awaited<ReturnType<typeof findDeadLetteredEve
  * whose seat charge never synced is surfaced for manual remediation rather than
  * silently under-billed.
  *
- * Scheduled in helm/sim/values.yaml under cronjobs.jobs.reconcileBillingSeats.
+ * Scheduled in docker/crontab (reconcile-billing-seats).
  */
 export const GET = withRouteHandler(async (request: NextRequest) => {
   const requestId = generateRequestId()

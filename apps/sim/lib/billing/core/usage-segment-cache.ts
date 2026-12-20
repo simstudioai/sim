@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { randomInt } from '@sim/utils/random'
-import { type UsageSegment, usageHourKey } from '@/lib/billing/core/usage-analytics'
+import { usageHourKey, type UsageSegment } from '@/lib/billing/core/usage-analytics'
 import { getRedisClient } from '@/lib/core/config/redis'
 
 const logger = createLogger('UsageSegmentCache')

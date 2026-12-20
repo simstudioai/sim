@@ -6,8 +6,8 @@ import {
   credentialGroupsAvailabilityMock,
   credentialGroupsAvailabilityMockFns,
 } from '@sim/testing/mocks/credential-groups-availability.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   integrationsAvailabilityMock,
   integrationsAvailabilityMockFns,

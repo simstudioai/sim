@@ -3,13 +3,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SidebarNavItemData } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 
 type OrganizationNavRoute =
-  | 'home'
-  | 'search'
-  | 'meetings'
-  | 'people'
-  | 'integrations'
-  | 'simLinks'
-  | 'benchmark'
+  'home' | 'search' | 'meetings' | 'people' | 'integrations' | 'simLinks' | 'benchmark'
 
 interface OrganizationNavEntry {
   id: string

@@ -34,9 +34,9 @@ const logger = createLogger('GeneralDeploy')
 
 /** The comparison canvas is heavy and rarely opened, so it stays out of the editor's initial bundle. */
 const CompareVersionsModal = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components/compare-versions-modal'
-  ).then((module) => ({ default: module.CompareVersionsModal }))
+  import('@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components/compare-versions-modal').then(
+    (module) => ({ default: module.CompareVersionsModal })
+  )
 )
 
 interface GeneralDeployProps {
@@ -274,7 +274,7 @@ export function GeneralDeploy({
                 </Tooltip.Root>
               </>
             ) : (
-              <div className='flex h-full items-center justify-center text-[var(--text-placeholder)] text-small'>
+              <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
                 Deploy your workflow to see a preview
               </div>
             )}

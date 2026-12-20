@@ -86,7 +86,7 @@ export function candidateFor(
     document,
     documentId: encodeLiveReference(
       {
-        account: account.id,
+        account: document.accountId ?? account.id,
         provider: account.provider,
         id: document.id,
         ...(document.container ? { container: document.container } : {}),

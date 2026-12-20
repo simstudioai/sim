@@ -1,9 +1,6 @@
-# Scheduler for the Docker Compose deployment.
-#
-# Runs the same background jobs the Helm chart schedules as Kubernetes CronJobs,
-# so both deployment paths have the same functionality. Without this service,
-# scheduled workflows, polling triggers, connector syncs, the transactional
-# outbox, and data drains never run.
+# Scheduler for Docker Compose and the Helm chart, which both run this image with
+# docker/crontab. Without it, scheduled workflows, polling triggers, connector
+# syncs, the transactional outbox, and data drains never run.
 #
 # supercronic is used rather than busybox crond because it logs job output to
 # stdout (crond only reaches syslog/sendmail), forwards SIGTERM to running jobs

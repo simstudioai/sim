@@ -14,17 +14,17 @@ import {
   downloadWindchillContent,
   resolveWindchillContentUrl,
   uploadWindchillContent,
-  type WindchillUploadFile,
   windchillDocumentUrl,
   windchillMutationRequest,
+  type WindchillUploadFile,
 } from '@/lib/internal/windchill/client'
 import { WindchillOperationError } from '@/lib/internal/windchill/errors'
 import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { sanitizeFileName } from '@/executor/constants'
@@ -379,6 +379,7 @@ async function executeMutation(
 async function loadUploadFiles(
   inputs: RawFileInput[],
   userId: string,
+  workspaceId: string,
   requestId: string,
   signal?: AbortSignal
 ): Promise<WindchillUploadFile[]> {
@@ -405,7 +406,12 @@ async function loadUploadFiles(
   let actualTotal = 0
   for (const userFile of userFiles) {
     signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      userFile.key,
+      { userId, workspaceId },
+      requestId,
+      logger
+    )
     if (denied) throw new WindchillOperationError('File not found', denied.status)
     try {
       const servable = await downloadServableFileFromStorage(userFile, requestId, logger, {
@@ -587,6 +593,7 @@ export async function executeWindchillOperation(
     const files = await loadUploadFiles(
       inputs,
       requireWindchillExecutionUserId(principal),
+      principal.workspaceId,
       requestId,
       signal
     )

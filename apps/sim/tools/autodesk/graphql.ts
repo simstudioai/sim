@@ -13,8 +13,8 @@
 import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
 import { isPayloadSizeLimitError, readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import {
-  type AutodeskRegion,
   autodeskHeaders,
+  type AutodeskRegion,
   formatAutodeskError,
   redactAutodeskSecrets,
 } from '@/tools/autodesk/shared'

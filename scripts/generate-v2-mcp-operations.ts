@@ -24,10 +24,10 @@
  *   bun run scripts/generate-v2-mcp-operations.ts --check      # fail if it is stale
  */
 
-import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatGeneratedSource } from './format-generated-source'
 import {
   collectOperations,
   docPathKey,
@@ -36,7 +36,6 @@ import {
   type Operation,
   type OperationDoc,
 } from './generate-v2-cli-api'
-import { localBin } from './local-bin'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_ROOT = path.join(ROOT, 'apps/sim')
@@ -150,33 +149,15 @@ export function render(operations: readonly McpOperation[]): string {
   return out.join('\n')
 }
 
-/**
- * Runs the emitted source through `biome check --write`, not only the
- * formatter: the import list is sorted too, and lint-staged applies exactly
- * that to a committed file, so anything less leaves a file the hook rewrites
- * and `--check` then reports as stale.
- */
-function format(source: string): string {
-  const result = spawnSync(localBin('biome'), ['check', '--write', `--stdin-file-path=${OUTPUT}`], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    input: source,
-  })
-  if (result.status !== 0 || !result.stdout) {
-    throw new Error(`biome failed on the generated operation table: ${result.stderr ?? ''}`)
-  }
-  return result.stdout
-}
-
 /** `METHOD path` keys of operations whose public reference is not yet published. */
 async function loadUnpublishedOperationKeys(): Promise<Set<string>> {
-  const { unpublishedProjectFileDocumentation } = await import(
-    path.join(APP_ROOT, 'lib/api/contracts/v2/openapi/unpublished-project-files.ts')
+  const { unpublishedDocumentation } = await import(
+    path.join(APP_ROOT, 'lib/api/contracts/v2/openapi/unpublished.ts')
   )
   return new Set(
-    unpublishedProjectFileDocumentation.routes.map(
-      ({ contract }: { contract: Operation['contract'] }) =>
-        docPathKey(contract.method, contract.path)
+    unpublishedDocumentation.flatMap(
+      ({ document }: { document: { routes: readonly Pick<Operation, 'contract'>[] } }) =>
+        document.routes.map(({ contract }) => docPathKey(contract.method, contract.path))
     )
   )
 }
@@ -210,7 +191,7 @@ async function main() {
     })
   }
 
-  const generated = format(render(operations))
+  const generated = formatGeneratedSource(render(operations), OUTPUT, ROOT)
   const relative = path.relative(ROOT, OUTPUT)
 
   if (check) {

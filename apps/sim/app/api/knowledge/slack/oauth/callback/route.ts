@@ -4,10 +4,10 @@ import { NextResponse } from 'next/server'
 import { slackSearchOAuthCallbackContract } from '@/lib/api/contracts/knowledge/slack'
 import { parseRequest } from '@/lib/api/server'
 import {
-  InternalUnauthenticatedError,
   internalOrchestrationErrorPolicy,
   internalRateLimits,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enforceIpRateLimit } from '@/lib/core/rate-limiter'

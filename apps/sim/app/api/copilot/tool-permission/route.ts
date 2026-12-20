@@ -11,6 +11,7 @@ import {
   getRunSegment,
   recordToolPermissionDecision,
 } from '@/lib/mothership/async-runs/repository'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import {
@@ -92,18 +93,22 @@ async function applyDecision(
    * hiccup. Withholding is also the fail-closed reading of the capability: the
    * always-allow is simply not remembered, and the user is asked again.
    */
-  const mayRemember = run.workspaceId
-    ? !(await isWorkspaceCapabilityWithheld(
-        userId,
-        run.workspaceId,
-        'copilot.tool_auto_approval'
-      ).catch((err) => {
-        logger.warn('Could not resolve the tool auto-approval capability; not remembering', {
-          toolCallId,
-          error: getErrorMessage(err),
-        })
-        return true
-      }))
+  const workspaceId = run.workspaceId
+  const mayRemember = workspaceId
+    ? !(await isStandInChat(run.chatId)
+        .then((standIn) =>
+          isWorkspaceCapabilityWithheld(userId, workspaceId, 'copilot.tool_auto_approval', {
+            /** An always-allow in a chat a stand-in turn ran in counts no grants, as its turns do. */
+            grants: !standIn,
+          })
+        )
+        .catch((err) => {
+          logger.warn('Could not resolve the tool auto-approval capability; not remembering', {
+            toolCallId,
+            error: getErrorMessage(err),
+          })
+          return true
+        }))
     : true
 
   // Best-effort: failing to remember the preference must not block the tool the

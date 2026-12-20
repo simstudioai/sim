@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { selectorKeys } from '@/hooks/queries/utils/selector-keys'
-import { type WorkflowQueryScope, workflowKeys } from '@/hooks/queries/utils/workflow-keys'
+import { workflowKeys, type WorkflowQueryScope } from '@/hooks/queries/utils/workflow-keys'
 
 export async function invalidateWorkflowSelectors(queryClient: QueryClient, _workspaceId: string) {
   await queryClient.invalidateQueries({ queryKey: selectorKeys.all })

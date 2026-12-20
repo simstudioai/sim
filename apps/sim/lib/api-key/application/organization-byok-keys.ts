@@ -10,11 +10,6 @@ import { createLogger } from '@sim/logger'
 import { generateShortId } from '@sim/utils/id'
 import { and, asc, count, eq, sql } from 'drizzle-orm'
 import {
-  byokKeyLimitMessage,
-  isByokEndpointProvider,
-  maxByokKeysForProvider,
-} from '@/lib/api/contracts/byok-keys'
-import {
   byokKeyOperations,
   type OrganizationByokOperation,
   type OrganizationByokPrincipal,
@@ -26,6 +21,11 @@ import {
   maskStoredOrSubmittedKey,
 } from '@/lib/api-key/byok-endpoint'
 import { isOrganizationBYOKEntitled } from '@/lib/api-key/byok-entitlement'
+import {
+  byokKeyLimitMessage,
+  isByokEndpointProvider,
+  maxByokKeysForProvider,
+} from '@/lib/api/contracts/byok-keys'
 import {
   defineAuthorizedWorkspaceUseCase,
   ForbiddenOperationError,
@@ -182,9 +182,8 @@ async function projectOrganizationByokKey(
   try {
     const { decrypted } = await decryptSecret(key.encryptedApiKey)
     maskedKey = maskByokApiKey(decrypted)
-  } catch (error) {
+  } catch {
     logger.error('Failed to decrypt organization BYOK key for display', {
-      error,
       organizationId,
       providerId: key.providerId,
       keyId: key.id,

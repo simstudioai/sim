@@ -14,6 +14,7 @@ import {
   transcriptUnavailable,
 } from '@/lib/meetings/access'
 import {
+  MEETING_BILLING_INTERVAL_MS,
   MEETING_HEARTBEAT_MAX_MS,
   MEETING_LINE_OVERHEAD_BYTES,
   MEETING_MAX_DURATION_MS,
@@ -24,6 +25,7 @@ import {
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
+import { automaticTitle } from '@/lib/meetings/title'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
 import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
@@ -32,6 +34,11 @@ const logger = createLogger('MeetingRecording')
 const ACTIVE_STATUSES = ['recording', 'paused'] as const
 /** Far more recordings than go silent in the minute between sweeps. */
 const WATCHDOG_BATCH_SIZE = 100
+/**
+ * Just over the realtime relay's 5 s save debounce, so notes typed right before Stop reach the
+ * first summary rather than throwing it away.
+ */
+const NOTES_SAVED_AFTER_MS = 6_000
 type ActiveStatus = (typeof ACTIVE_STATUSES)[number]
 
 const recordingColumns = {
@@ -180,9 +187,8 @@ function requireCurrentCapture(row: Recording, capture: number): void {
 /**
  * Lets the owner's meeting be transcribed, and tells for how long it may be. Refused unless it is
  * recording now: a paused one hears nothing, and its time is not counted. One that a heartbeat can
- * still bring back is refused for now rather than for good. The time recorded so far is billed, so
- * that a long meeting counts towards the organization's usage as it goes, at the price of the model
- * that heard it.
+ * still bring back is refused for now rather than for good. The time recorded so far is billed at
+ * the price of the model that heard it, which the new session may not be.
  */
 export async function admitSpeech(
   reader: MeetingReader,
@@ -199,8 +205,7 @@ export async function admitSpeech(
         ? new MeetingConflictError('not_recording', 'This meeting is not recording right now')
         : ended(row)
     }
-    await billUpTo(tx, row, row.recordedMs)
-    await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
+    await billSoFar(tx, row)
     return { remainingMs, sttModel: speechModel(row) }
   })
 }
@@ -293,6 +298,11 @@ async function billUpTo(tx: DbTransaction, row: Recording, recordedMs: number): 
   })
 }
 
+async function billSoFar(tx: DbTransaction, row: Recording): Promise<void> {
+  await billUpTo(tx, row, row.recordedMs)
+  await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
+}
+
 /**
  * Ends the current capture of a meeting the caller has locked, and leaves it waiting for its
  * summary. Recorded time not yet billed is billed now, so a capture that ends, reopens and ends
@@ -319,7 +329,7 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
-  await requestSummary(tx, closed)
+  await requestSummary(tx, closed, { delayMs: NOTES_SAVED_AFTER_MS })
   return closed
 }
 
@@ -357,13 +367,19 @@ async function releaseActiveRecording(
 interface StartInput {
   /** Chosen by the recorder, so a start whose reply was lost can be sent again. */
   id: string
-  title: string
+  title?: string
   timeZone: string
   deviceId: string
   takeover: boolean
 }
 
-async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recording> {
+interface Started {
+  recording: Recording
+  /** This start made it, rather than one sent before. */
+  isNew: boolean
+}
+
+async function tryStart(actor: MeetingActor, input: StartInput): Promise<Started> {
   return db.transaction(async (tx) => {
     const [existing] = await tx
       .select(recordingColumns)
@@ -376,7 +392,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         existing.recorderDeviceId === input.deviceId
       if (!same) throw new MeetingNotFoundError()
       if (existing.deletedAt) throw new MeetingGoneError()
-      return existing
+      return { recording: existing, isNew: false }
     }
     await holdMembership(tx, actor)
     const now = new Date()
@@ -387,7 +403,9 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         id: input.id,
         ownerUserId: actor.userId,
         organizationId: actor.organizationId,
-        title: input.title,
+        ...(input.title
+          ? { title: input.title, titleSource: 'owner' }
+          : automaticTitle({ startedAt: now, timeZone: input.timeZone })),
         timeZone: input.timeZone,
         recorderDeviceId: input.deviceId,
         sttModel: currentRealtimeSpeechModel('meeting'),
@@ -396,7 +414,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         lastHeartbeatAt: now,
       })
       .returning(recordingColumns)
-    return started
+    return { recording: started, isNew: true }
   })
 }
 
@@ -410,7 +428,7 @@ function lostRace(error: unknown): boolean {
  * Starts a recording. Membership is checked again under a lock, so one that ends meanwhile leaves
  * no meeting behind. Sending the same start again returns the meeting it made.
  */
-export async function startRecording(actor: MeetingActor, input: StartInput): Promise<Recording> {
+export async function startRecording(actor: MeetingActor, input: StartInput): Promise<Started> {
   try {
     return await tryStart(actor, input)
   } catch (error) {
@@ -697,6 +715,23 @@ export async function heartbeat(actor: MeetingActor, input: HeartbeatInput): Pro
     : first
   if (!alive) throw ended(row)
   return alive
+}
+
+/** Whether so much of a recording is unbilled that its organization's usage must be checked. */
+export function isBillingDue(row: Recording): boolean {
+  return row.recordedMs - row.billedMs >= MEETING_BILLING_INTERVAL_MS
+}
+
+/** Bills a recording still under way, so that a long one counts towards usage as it goes. */
+export async function billRecordedTime(meetingId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select(recordingColumns)
+      .from(meeting)
+      .where(eq(meeting.id, meetingId))
+      .for('update')
+    if (row) await billSoFar(tx, row)
+  })
 }
 
 /**

@@ -1213,18 +1213,16 @@ describe('GitHub installation source rejection at the application boundary', () 
       organizationId: 'org',
       sourceConfig,
     })
-    vi.spyOn(encryption, 'decryptSecret').mockResolvedValue({
-      decrypted: JSON.stringify({
-        type: 'github_app_installation',
-        version: 1,
-        appId: '1',
-        appClientId: 'app-client',
-        installationId: '42',
-        accountId: '7',
-        accountType: 'Organization',
-        accountLogin: 'example',
-        repositorySelection: 'selected',
-      }),
+    vi.spyOn(encryption, 'decryptSecretJson').mockResolvedValue({
+      type: 'github_app_installation',
+      version: 1,
+      appId: '1',
+      appClientId: 'app-client',
+      installationId: '42',
+      accountId: '7',
+      accountType: 'Organization',
+      accountLogin: 'example',
+      repositorySelection: 'selected',
     })
     vi.spyOn(githubInstallation, 'resolveGitHubInstallationRepository').mockResolvedValue({
       id: '123',

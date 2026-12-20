@@ -19,13 +19,7 @@ function hasLocalNetworkPrivacy(): boolean {
 }
 
 export type LoadErrorKind =
-  | 'offline'
-  | 'dns'
-  | 'tls'
-  | 'timeout'
-  | 'local_network'
-  | 'unreachable'
-  | 'ignored'
+  'offline' | 'dns' | 'tls' | 'timeout' | 'local_network' | 'unreachable' | 'ignored'
 
 /**
  * Maps Chromium net error codes to recovery copy. -3 (ERR_ABORTED) is emitted

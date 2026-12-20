@@ -7,6 +7,7 @@ import {
 import {
   v2GetRetiredWorkspaceReportContract,
   v2ListRetiredWorkspaceItemsContract,
+  v2MoveRetiredWorkspaceItemsContract,
 } from '@/lib/api/contracts/v2/retired-workspaces'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
@@ -113,6 +114,75 @@ export const retiredWorkspaceOpenApiRoutes = [
               },
             ],
             nextCursor: null,
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2MoveRetiredWorkspaceItemsContract,
+    {
+      applicationOperation: retiredWorkspaceOperations.moveItems,
+      operationId: 'moveRetiredWorkspaceItems',
+      summary: 'Move retired workspace items',
+      description: `Move workflows, files, knowledge bases and tables out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner. Each item's \`kind\` says what changes for it. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with \`retired-workspaces:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: [...RESOURCE_ERRORS, 'RetiredItemsNotMovable'],
+      success: { description: 'The moved items.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2MoveRetiredWorkspaceItemsContract.params,
+        'MoveRetiredWorkspaceItemsParams',
+        'Move retired workspace items parameters',
+        'Organization and retired workspace identifiers.'
+      ),
+      query: v2MoveRetiredWorkspaceItemsContract.query,
+      body: documentedSchema(
+        v2MoveRetiredWorkspaceItemsContract.body,
+        'MoveRetiredWorkspaceItemsRequest',
+        'Move retired workspace items request',
+        'The destination and the items to move.',
+        [
+          {
+            targetWorkspaceId: 'workspace-456',
+            items: [
+              { kind: 'workflow', id: 'workflow-123' },
+              { kind: 'knowledge_base', id: 'kb-123' },
+              { kind: 'table', id: 'tbl_123' },
+              { kind: 'file', id: 'file-123' },
+            ],
+            clearCredentials: true,
+          },
+        ]
+      ),
+      response: documentedSchema(
+        v2MoveRetiredWorkspaceItemsContract.response.schema,
+        'MoveRetiredWorkspaceItemsResponse',
+        'Move retired workspace items response',
+        'The moved items, named as they are in the destination.',
+        [
+          {
+            data: {
+              workspaceId: 'workspace-123',
+              targetWorkspaceId: 'workspace-456',
+              items: [
+                {
+                  kind: 'workflow',
+                  id: 'workflow-123',
+                  name: 'Lead router',
+                  clearedCredentials: [{ id: 'credential-123', name: 'Sales inbox' }],
+                },
+                { kind: 'knowledge_base', id: 'kb-123', name: 'Playbooks', clearedCredentials: [] },
+                { kind: 'table', id: 'tbl_123', name: 'leads', clearedCredentials: [] },
+                {
+                  kind: 'file',
+                  id: 'file-123',
+                  name: 'Q3 pipeline (2).csv',
+                  clearedCredentials: [],
+                },
+              ],
+            },
           },
         ]
       ),

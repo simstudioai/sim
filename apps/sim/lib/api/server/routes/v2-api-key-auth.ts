@@ -10,12 +10,12 @@ import { db } from '@sim/db'
 import { apiKey, organizationApiKey, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
-import { parseOrganizationApiKeyScopes } from '@/lib/api/contracts/api-keys'
-import type { V2CredentialHeaders } from '@/lib/api/server/routes/v2-credential-headers'
 import { hashApiKey, isOrganizationApiKeyFormat } from '@/lib/api-key/crypto'
 import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
 import { AUTH_DISABLED_PRINCIPAL, personalApiKeyPrincipal } from '@/lib/api-key/principal'
 import { updateApiKeyLastUsed, updateOrganizationApiKeyLastUsed } from '@/lib/api-key/service'
+import { parseOrganizationApiKeyScopes } from '@/lib/api/contracts/api-keys'
+import type { V2CredentialHeaders } from '@/lib/api/server/routes/v2-credential-headers'
 import {
   InvalidOAuthAccessTokenError,
   type OAuthAccessTokenOptions,

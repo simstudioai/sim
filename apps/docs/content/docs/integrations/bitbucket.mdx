@@ -62,12 +62,6 @@ List Bitbucket Cloud workspaces available to the authenticated account
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Workspace access records |
 |   ↳ `type` | string | Bitbucket workspace-access object type |
 |   ↳ `slug` | string | Workspace slug |
@@ -75,6 +69,12 @@ List Bitbucket Cloud workspaces available to the authenticated account
 |   ↳ `administrator` | boolean | Whether the caller administers the workspace |
 |   ↳ `selfUrl` | string | Workspace API URL |
 |   ↳ `avatarUrl` | string | Workspace avatar URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -99,12 +99,6 @@ List repositories in a Bitbucket Cloud workspace
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Repositories |
 |   ↳ `type` | string | Bitbucket repository object type |
 |   ↳ `uuid` | string | Repository UUID |
@@ -134,6 +128,12 @@ List repositories in a Bitbucket Cloud workspace
 |     ↳ `name` | string | Project name |
 |   ↳ `selfUrl` | string | Repository API URL |
 |   ↳ `htmlUrl` | string | Repository web URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -207,12 +207,6 @@ List branches in a Bitbucket Cloud repository
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Branches |
 |   ↳ `type` | string | Bitbucket branch object type |
 |   ↳ `name` | string | Branch name |
@@ -250,6 +244,12 @@ List branches in a Bitbucket Cloud repository
 |   ↳ `defaultMergeStrategy` | string | Default merge strategy |
 |   ↳ `selfUrl` | string | Branch API URL |
 |   ↳ `htmlUrl` | string | Branch web URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -356,12 +356,6 @@ List repository commits in reverse chronological order
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Commits |
 |   ↳ `type` | string | Bitbucket commit object type |
 |   ↳ `hash` | string | Commit hash |
@@ -392,6 +386,12 @@ List repository commits in reverse chronological order
 |     ↳ `hash` | string | Parent commit hash |
 |   ↳ `selfUrl` | string | Commit API URL |
 |   ↳ `htmlUrl` | string | Commit web URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -469,12 +469,6 @@ List one shallow repository directory at a full commit SHA-1
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Directory entries |
 |   ↳ `type` | string | Entry type, such as commit_file or commit_directory |
 |   ↳ `path` | string | Repository-relative path |
@@ -484,6 +478,12 @@ List one shallow repository directory at a full commit SHA-1
 |   ↳ `isBinary` | boolean | Whether file attributes include the binary marker |
 |   ↳ `selfUrl` | string | Source API URL |
 |   ↳ `metadataUrl` | string | Source metadata API URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -568,12 +568,6 @@ List pull requests in a Bitbucket Cloud repository
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Pull requests |
 |   ↳ `type` | string | Bitbucket pull request object type |
 |   ↳ `id` | number | Repository-scoped pull request ID |
@@ -647,6 +641,12 @@ List pull requests in a Bitbucket Cloud repository
 |     ↳ `participatedOn` | string | Timestamp of the participant action |
 |   ↳ `selfUrl` | string | Pull request API URL |
 |   ↳ `htmlUrl` | string | Pull request web URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -1255,12 +1255,6 @@ List per-file change statistics for a pull request
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Per-file diff statistics |
 |   ↳ `type` | string | Diffstat object type |
 |   ↳ `status` | string | File change status |
@@ -1270,6 +1264,12 @@ List per-file change statistics for a pull request
 |   ↳ `newPath` | string | New file path |
 |   ↳ `oldCommitHash` | string | Old file commit hash |
 |   ↳ `newCommitHash` | string | New file commit hash |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -1295,12 +1295,6 @@ List global, inline, and reply comments on a pull request
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Pull request comments |
 |   ↳ `type` | string | Bitbucket comment object type |
 |   ↳ `id` | number | Comment ID |
@@ -1338,6 +1332,12 @@ List global, inline, and reply comments on a pull request
 |     ↳ `resolvedOn` | string | Resolution timestamp |
 |   ↳ `selfUrl` | string | Comment API URL |
 |   ↳ `htmlUrl` | string | Comment web URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -1423,12 +1423,6 @@ List commit statuses associated with a pull request
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Pull request commit statuses |
 |   ↳ `type` | string | Bitbucket commit-status object type |
 |   ↳ `key` | string | Vendor-unique status key |
@@ -1441,6 +1435,12 @@ List commit statuses associated with a pull request
 |   ↳ `updatedOn` | string | Update timestamp |
 |   ↳ `selfUrl` | string | Status API URL |
 |   ↳ `commitUrl` | string | Commit API URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -1471,12 +1471,6 @@ List pipelines for a Bitbucket Cloud repository
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Pipelines |
 |   ↳ `type` | string | Bitbucket pipeline object type |
 |   ↳ `uuid` | string | Pipeline UUID |
@@ -1510,6 +1504,12 @@ List pipelines for a Bitbucket Cloud repository
 |   ↳ `buildSecondsUsed` | number | Build seconds used |
 |   ↳ `selfUrl` | string | Pipeline API URL |
 |   ↳ `stepsUrl` | string | Pipeline steps API URL |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 
@@ -1665,12 +1665,6 @@ List the steps in a pipeline
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `page` | object | Pagination information |
-|   ↳ `size` | number | Total result count reported by Bitbucket |
-|   ↳ `page` | number | Current page number |
-|   ↳ `pageLen` | number | Number of results requested per page |
-|   ↳ `nextUrl` | string | Validated URL for the next page |
-|   ↳ `previousUrl` | string | Validated URL for the previous page |
 | `items` | array | Pipeline steps |
 |   ↳ `type` | string | Bitbucket pipeline-step object type |
 |   ↳ `uuid` | string | Pipeline step UUID |
@@ -1688,6 +1682,12 @@ List the steps in a pipeline
 |   ↳ `scriptCommands` | array | Build script commands |
 |     ↳ `name` | string | Command name |
 |     ↳ `command` | string | Executable command |
+| `page` | object | Pagination information |
+|   ↳ `size` | number | Total result count reported by Bitbucket |
+|   ↳ `page` | number | Current page number |
+|   ↳ `pageLen` | number | Number of results requested per page |
+|   ↳ `nextUrl` | string | Validated URL for the next page |
+|   ↳ `previousUrl` | string | Validated URL for the previous page |
 
 </ReferenceDetails>
 

@@ -1,8 +1,12 @@
 import { createLogger } from '@sim/logger'
-import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
+import {
+  decrypt,
+  encrypt,
+  isHexEncryptionKey,
+  SecretDecryptionError,
+} from '@sim/security/encryption'
 import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
-import { toError } from '@sim/utils/errors'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
 import { env } from '@/lib/core/config/env'
 
@@ -46,16 +50,15 @@ export async function decryptApiKey(encryptedValue: string): Promise<{ decrypted
     return { decrypted: encryptedValue }
   }
 
-  const key = getApiEncryptionKey()
-  if (!key) {
-    return { decrypted: encryptedValue }
-  }
-
   try {
+    const key = getApiEncryptionKey()
+    if (!key) return { decrypted: encryptedValue }
     return await decrypt(encryptedValue, key)
   } catch (error) {
-    logger.error('API key decryption error:', { error: toError(error).message })
-    throw error
+    const failure =
+      error instanceof SecretDecryptionError ? error : new SecretDecryptionError('key-unavailable')
+    logger.error('API key decryption failed', { reason: failure.reason })
+    throw failure
   }
 }
 

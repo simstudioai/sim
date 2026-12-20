@@ -10,7 +10,7 @@ import {
   loadManagedMcpRuntimeCredential,
   saveManagedMcpToolSnapshot,
 } from '@/lib/credentials/managed-mcp'
-import { SIM_VIA_HEADER, serializeCallChain } from '@/lib/execution/call-chain'
+import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import {
   checkedMcpToolCall,
   coerceToolArguments,
@@ -27,6 +27,7 @@ import { mcpService } from '@/lib/mcp/service'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 import type { McpTool, McpToolCall, McpToolSchema } from '@/lib/mcp/types'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 export interface ExecuteManagedMcpToolInput {
   workspaceId: string
@@ -68,12 +69,10 @@ export const executeManagedMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
   async authorizeResource({ principal, context, resourcePolicy }) {
     const subject = resolvePrincipalSubject(principal)
     if (subject?.kind === 'sim_user')
-      await assertWorkspaceCapability(
-        subject.userId,
-        context.workspaceId,
-        'integrations.manage',
-        context.workspaceOrganizationId
-      )
+      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'integrations.manage', {
+        grants: principalHoldsGrants(principal, subject.userId),
+        organizationId: context.workspaceOrganizationId,
+      })
     await requireCredentialGroupCredentialAccess(principal, context, resourcePolicy)
   },
   async execute({ principal, input, context }): Promise<ExecuteMcpToolResult> {

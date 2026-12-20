@@ -11,7 +11,7 @@ import { openSealedJsonValue, sealBlockSubBlocks, sealWorkflowSecrets } from '@s
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { isSealed, seal } from '@sim/security/encryption'
 import { generateId } from '@sim/utils/id'
-import { sql as dsql, eq } from 'drizzle-orm'
+import { eq, sql as dsql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres, { type Sql } from 'postgres'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -108,7 +108,6 @@ describe('sealing typed secrets in workflow columns', () => {
 
   beforeEach(async () => {
     vi.stubEnv('ENCRYPTION_KEY', KEY_HEX)
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
     await sql.unsafe(`TRUNCATE ${TABLES.join(', ')}`)
   })
 
@@ -240,8 +239,8 @@ describe('sealing typed secrets in workflow columns', () => {
       expect(rows.find((row) => row.id === named)?.subBlocks).toEqual(draft)
     })
 
-    it('writes exactly what it is given while sealing is off, so merging changes no bytes', async () => {
-      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    it('writes exactly what it is given without a usable key, so merging changes no bytes', async () => {
+      vi.stubEnv('ENCRYPTION_KEY', 'z'.repeat(64))
       const id = await insertBlock(sealBlockSubBlocks('agent', agentSubBlocks()))
 
       const stored = await storedText('workflow_blocks', 'sub_blocks', id)
@@ -421,7 +420,7 @@ describe('sealing typed secrets in workflow columns', () => {
       triggerIds: [],
       snapshot: JSON.stringify({ state: { output: 'logs said "enc:v1:" here' } }),
     }
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    vi.stubEnv('ENCRYPTION_KEY', undefined)
     await db.insert(pausedExecutions).values({
       id,
       workflowId: 'wf',
@@ -430,7 +429,6 @@ describe('sealing typed secrets in workflow columns', () => {
       pausePoints: {},
       totalPauseCount: 1,
     })
-    vi.stubEnv('ENCRYPTION_KEY', undefined)
 
     const [row] = await db.select().from(pausedExecutions).where(eq(pausedExecutions.id, id))
     expect(row.executionSnapshot).toEqual(mention)
