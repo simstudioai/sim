@@ -35,7 +35,7 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
       ? [null, []]
       : principalHoldsGrants(principal, userId)
         ? await loadGroupAndGrants(userId, organizationId, context.workspaceId)
-        : [await resolveWorkspaceGroup(userId, organizationId, context.workspaceId), []]
+        : [await resolveWorkspaceGroup(organizationId, context.workspaceId), []]
     const config = applyAccessGrants(resolved?.config ?? null, grantItems).config
 
     const [managesPersonalApiKeys, invitationApproval] = await Promise.all([
