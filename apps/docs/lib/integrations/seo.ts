@@ -85,10 +85,10 @@ function capabilityPhrase({ operations, triggers }: CatalogIntegration): string 
 }
 
 const AUTH_STEP: Record<CatalogIntegration['authType'], (name: string) => string> = {
-  oauth: (name) => `Connect a ${name} account in the block's credential field.`,
+  oauth: (name) => `Connect ${articleFor(name)} ${name} account in the block's credential field.`,
   'api-key': (name) => `Paste your ${name} API key to authenticate.`,
   credentials: (name) =>
-    `Enter the ${name} connection details the block asks for, such as a username and password.`,
+    `Enter the ${name} connection details the block asks for, such as a host or tenant and any username and password.`,
   none: () => 'No authentication is needed, so the block works as soon as you drop it in.',
 }
 
@@ -181,7 +181,7 @@ const AUTHENTICATED_COUNT = INTEGRATIONS.filter(
 const CATALOG_FAQS: readonly IntegrationFaq[] = [
   {
     question: 'How do integrations work in Sim?',
-    answer: `Each integration is a block you drag onto Sim's workflow builder. Together, Sim's ${INTEGRATION_COUNT} integrations expose ${formatLowerBound(INTEGRATION_TOTALS.actions)} tools that AI agents can call. ${AUTHENTICATED_COUNT} connect with an account, an API key or sign-in details, and the rest need no authentication. Wire blocks together, add an AI agent block for reasoning, and run.`,
+    answer: `Each integration is a block you drag onto Sim's workflow builder. Together, Sim's ${INTEGRATION_COUNT} integrations expose ${formatLowerBound(INTEGRATION_TOTALS.actions)} tools that AI agents can call. ${AUTHENTICATED_COUNT} connect with an account, an API key or connection details, and the rest need no authentication. Wire blocks together, add an AI agent block for reasoning, and run.`,
   },
   {
     question: 'Are Sim integrations free to use?',
