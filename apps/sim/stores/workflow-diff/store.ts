@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { omit } from '@sim/utils/object'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
-import { stripWorkflowDiffMarkers, WorkflowDiffEngine } from '@/lib/workflows/diff'
+import { stripWorkflowDiffMarkers } from '@/lib/workflows/diff'
 import { enqueueReplaceWorkflowState } from '@/lib/workflows/operations/socket-operations'
 import { validateWorkflowState } from '@/lib/workflows/sanitization/validation'
 import { useWorkflowRegistry } from '../workflows/registry/store'
@@ -18,7 +18,6 @@ import {
 } from './utils'
 
 const logger = createLogger('WorkflowDiffStore')
-const diffEngine = new WorkflowDiffEngine()
 
 /**
  * Canonical state patch that clears the diff overlay back to `none`: the
@@ -31,7 +30,6 @@ const RESET_DIFF_STATE = {
   diffAnalysis: null,
   diffMetadata: null,
   diffError: null,
-  _triggerMessageId: null,
 } as const
 
 function notifyDiffSettled(workflowId: string | null | undefined): void {
@@ -55,7 +53,6 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
         remoteUpdateVersions: {},
         reconcilingWorkflows: {},
         reconciliationErrors: {},
-        _triggerMessageId: null,
         _batchedStateUpdate: batchedUpdate,
 
         clearDiff: ({ restoreBaseline = true } = {}) => {
@@ -70,8 +67,6 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
           ) {
             applyWorkflowStateToStores(baselineWorkflowId, baselineWorkflow)
           }
-
-          diffEngine.clearDiff()
 
           set(RESET_DIFF_STATE)
           notifyDiffSettled(baselineWorkflowId ?? activeWorkflowId)
@@ -127,9 +122,6 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
           // Clear diff state FIRST to prevent flash of colors
           // This must happen synchronously before applying the cleaned state
           set(RESET_DIFF_STATE)
-
-          // Clear the diff engine
-          diffEngine.clearDiff()
 
           // Now apply the cleaned state
           applyWorkflowStateToStores(activeWorkflowId, stateToApply)
@@ -187,9 +179,6 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
 
           // Clear diff state FIRST for instant UI feedback
           set(RESET_DIFF_STATE)
-
-          // Clear the diff engine
-          diffEngine.clearDiff()
 
           // Apply baseline state locally
           applyWorkflowStateToStores(baselineWorkflowId, baselineWorkflow)

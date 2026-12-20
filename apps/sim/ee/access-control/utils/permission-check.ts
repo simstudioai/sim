@@ -411,7 +411,7 @@ function assertToolOwnersAllowed(
   if (governed.length === 0 || governed.some((type) => isBlockTypeAllowedBy(config, type))) {
     return
   }
-  assertBlockTypeAllowed(config, governed[0], subject)
+  assertBlockTypeAllowed(config, resolveAccessControlBlockType(governed[0]), subject)
 }
 
 /**

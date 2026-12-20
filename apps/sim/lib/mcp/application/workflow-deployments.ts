@@ -5,7 +5,6 @@ import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { mcpServerDelegationPolicy } from '@/lib/mcp/application/authorization'
 import { mcpServerOperations } from '@/lib/mcp/application/operations'
-import { MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES } from '@/lib/mcp/constants'
 import {
   performCreateWorkflowMcpServer,
   performCreateWorkflowMcpTool,
@@ -357,15 +356,6 @@ export const deployWorkflowMcpTool = defineAuthorizedWorkspaceUseCase({
       throw new OrchestrationError(
         'validation',
         'Workflow must be deployed before adding as an MCP tool. Deploy the workflow first.'
-      )
-    }
-    if (
-      input.parameterDescriptions &&
-      input.parameterDescriptions.length > MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES
-    ) {
-      throw new OrchestrationError(
-        'validation',
-        `MCP tools cannot override more than ${MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES} parameter descriptions`
       )
     }
     const existing = await getLiveWorkflowMcpTool(context.server.id, context.workflow.id)

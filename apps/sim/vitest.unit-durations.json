@@ -3250,7 +3250,6 @@
   "apps/sim/lib/workflows/deployment-lifecycle.test.ts": 0.01,
   "apps/sim/lib/workflows/deployment-outbox.test.ts": 0.17,
   "apps/sim/lib/workflows/deployment-status.test.ts": 0.27,
-  "apps/sim/lib/workflows/diff/engine.test.ts": 0.08,
   "apps/sim/lib/workflows/dry-run/placeholders.test.ts": 0.02,
   "apps/sim/lib/workflows/dynamic-handle-topology.test.ts": 0.01,
   "apps/sim/lib/workflows/editing/builders.test.ts": 0.37,

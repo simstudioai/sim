@@ -1,4 +1,4 @@
-import type { DiffAnalysis, WorkflowDiff } from '@/lib/workflows/diff'
+import type { DiffAnalysis, DiffMetadata } from '@/lib/workflows/diff'
 import type { WorkflowState } from '../workflows/workflow/types'
 
 /**
@@ -30,13 +30,12 @@ export interface WorkflowDiffState {
   baselineWorkflow: WorkflowState | null
   baselineWorkflowId: string | null
   diffAnalysis: DiffAnalysis | null
-  diffMetadata: WorkflowDiff['metadata'] | null
+  diffMetadata: DiffMetadata | null
   diffError?: string | null
   pendingExternalUpdates: Record<string, number>
   remoteUpdateVersions: Record<string, number>
   reconcilingWorkflows: Record<string, boolean>
   reconciliationErrors: Record<string, string>
-  _triggerMessageId?: string | null
 }
 
 interface DiffActionOptions {

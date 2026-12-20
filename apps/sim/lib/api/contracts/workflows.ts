@@ -170,9 +170,8 @@ const workflowVariableWriteSchema = z.object({
  * single global store. Without this on the read schema, the field is
  * stripped during `requestJson` Zod parsing and the store filter breaks.
  *
- * Routes stamping this field:
- * - `apps/sim/app/api/workflows/[id]/route.ts` (GET) on `data.variables`
- * - `apps/sim/app/api/workflows/[id]/state/route.ts` (GET) on `variables`
+ * Route stamping this field: `apps/sim/app/api/workflows/[id]/route.ts` (GET) on
+ * `data.variables`.
  */
 const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
   workflowId: z.string(),

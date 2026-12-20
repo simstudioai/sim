@@ -1250,7 +1250,7 @@ async function handleBlocksOperationTx(
 
       // Webhook rows are only created at deploy time (saveTriggerWebhooksForDeploy in
       // lib/webhooks/deploy.ts) with deploymentVersionId set; their external-subscription
-      // lifecycle is managed by deploy.ts, lifecycle.ts, and the /api/webhooks/[id] route.
+      // lifecycle is managed by deploy.ts and lifecycle.ts.
       // Removing a trigger block from the draft canvas does not touch any webhook rows.
 
       await tx
