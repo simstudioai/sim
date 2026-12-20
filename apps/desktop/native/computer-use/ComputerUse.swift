@@ -899,10 +899,10 @@ func axRect(position rawPosition: CFTypeRef?, size rawSize: CFTypeRef?) -> CGRec
           [position.x, position.y, size.width, size.height].allSatisfy(\.isFinite) else { return nil }
     return CGRect(origin: position, size: size)
 }
-/// Apps computer use never operates, lowercased: macOS security settings, password managers, and apps
-/// whose primary purpose is running shell commands or scripts (terminals, Script Editor, Automator,
-/// Shortcuts), since shell access goes through the Terminal tool's own opt-in. Apps that merely embed a
-/// terminal, such as editors, stay usable.
+/// Apps computer use never operates, lowercased: macOS security settings, password managers, apps whose
+/// primary purpose is running shell commands or scripts (terminals, Script Editor, Automator, Shortcuts),
+/// since shell access goes through the Terminal tool's own opt-in, disk, process and installer utilities,
+/// and the system prompts below. Apps that merely embed a terminal, such as editors, stay usable.
 let PROTECTED_APPS: Set<String> = [
     "com.apple.systempreferences", "com.apple.keychainaccess", "com.apple.passwords",
     "com.1password.1password", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx", "com.bitwarden.desktop",
@@ -1298,7 +1298,10 @@ func inAppleMenu(_ item: AXUIElement, pid: pid_t) -> Bool {
             if role == kAXWindowRole || role == kAXApplicationRole { return false }
         }
     }
-    guard let bar = found, let apple = appleMenuBarItem(pid: pid) else { return true }
+    guard let bar = found else { return true }
+    // An app without a menu bar of its own, which lives in the menu-bar extras, has no Apple menu; a regular
+    // app whose menu bar cannot be read is treated as if the item were in it.
+    guard let apple = appleMenuBarItem(pid: pid) else { return NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular }
     return CFEqual(apple, bar)
 }
 /// Whether the app is Finder or the Dock, whose commands empty the Trash or delete without it, which nothing undoes.
@@ -1310,10 +1313,12 @@ func permanentDeleteRefused() -> ComputerError {
 }
 /// Those commands' titles, without a trailing ellipsis. Finder's menu items are also known by their shortcut,
 /// Delete with Command and Shift or Option, which holds in every language; buttons and context menus have only a title.
+/// A Delete button is the alert's for an item that cannot go to the Trash, such as one on a network volume.
 let PERMANENT_DELETE_TITLES: Set<String> = ["empty trash", "empty bin", "delete immediately", "empty"]
 /// Refuses the controls computer use never operates: the Apple menu, and the Trash owners' permanent deletes.
-/// Every element an action names and every point it aims at passes here, so this holds even for an Apple-menu
-/// item an observation never listed. Moving items to the Trash stays available.
+/// Elements actions name and points they aim at pass here, so this covers Apple-menu items an observation
+/// listed anyway, such as those of an open, focused Apple menu. An element whose role cannot be read passes.
+/// Moving items to the Trash stays available.
 func requirePermittedControl(_ element: AXUIElement, pid: pid_t) throws {
     let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, "AXMenuItemCmdVirtualKey"] + MENU_SHORTCUT_ATTRIBUTES)
     let role = values[kAXRoleAttribute] as? String
@@ -1329,7 +1334,7 @@ func requirePermittedControl(_ element: AXUIElement, pid: pid_t) throws {
     let deletesShortcut = deleteKey && modifiers & 8 == 0 && modifiers & 3 != 0
     let titles = [kAXTitleAttribute, kAXDescriptionAttribute].compactMap { values[$0] as? String }
         .map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "…. ")) }
-    if deletesShortcut || titles.contains(where: PERMANENT_DELETE_TITLES.contains) { throw permanentDeleteRefused() }
+    if deletesShortcut || titles.contains(where: { PERMANENT_DELETE_TITLES.contains($0) || (role == kAXButtonRole && $0 == "delete") }) { throw permanentDeleteRefused() }
 }
 func requireObservedFrame(_ observed: CGRect, current: CGRect) throws {
     guard observed == current else { throw ComputerError("stale_window", "Window geometry no longer matches this observation; observe again.") }
