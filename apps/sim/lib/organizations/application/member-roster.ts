@@ -1,3 +1,4 @@
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   foldedEmail,
@@ -9,6 +10,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import { omit } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import {
   and,
@@ -16,6 +18,7 @@ import {
   count,
   countDistinct,
   eq,
+  exists,
   gt,
   inArray,
   isNull,
@@ -25,13 +28,21 @@ import {
 } from 'drizzle-orm'
 import { type CursorKey, searchFilter } from '@/lib/api/list-query'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
-import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
+import {
+  authorizeOrganizationOperation,
+  type OrganizationMembershipContext,
+} from '@/lib/core/application/organization-authorization'
+import {
+  defineOrganizationOperation,
+  type OrganizationOperation,
+} from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type {
-  OrganizationRoster,
-  RosterMember,
-  RosterWorkspaceAccess,
+import {
+  type OrganizationRoster,
+  type RosterMember,
+  type RosterMemberDetail,
+  rosterMemberWorkspaceAccess,
+  type RosterWorkspaceAccess,
 } from '@/lib/organizations/application/member-roster-schema'
 import { memberSearch } from '@/lib/organizations/queries'
 import {
@@ -51,6 +62,14 @@ export const readOrganizationRosterOperation = defineOrganizationOperation({
   delegatedServices: ['copilot'],
 })
 
+/** permission-group-exempt: one person of the roster, under the roster's own policy. */
+export const readOrganizationRosterMemberOperation = defineOrganizationOperation({
+  id: 'organization.members.read',
+  minimumRole: 'member',
+  capability: 'none',
+  principalKinds: ['session'],
+})
+
 interface ReadOrganizationRosterInput {
   organizationId: string
   /**
@@ -62,6 +81,11 @@ interface ReadOrganizationRosterInput {
   cursorKeys?: CursorKey[]
   /** Matches a person's or invitee's name or email. */
   search?: string
+  /**
+   * Only the people who can open this workspace, and the invitations offering it. Organization
+   * owners and admins only.
+   */
+  workspaceId?: string
 }
 
 type OrganizationRosterResult = OrganizationRoster & {
@@ -90,17 +114,84 @@ function readAfterEmail(cursorKeys: CursorKey[] | undefined): string | undefined
   return email
 }
 
+interface ScopedWorkspace {
+  id: string
+  name: string
+  ownerId: string
+  billedAccountUserId: string
+  isTeam: boolean
+}
+
 interface PageWindow {
   limit?: number
   afterEmail?: string
   search?: string
+  /** Only this person. */
+  userId?: string
+  workspace?: ScopedWorkspace
+}
+
+/** Who can open a workspace: its grantees, and on a team workspace every owner and admin. */
+function canOpenWorkspace(scoped: ScopedWorkspace): SQL | undefined {
+  const granted = exists(
+    db
+      .select({ userId: permissions.userId })
+      .from(permissions)
+      .where(
+        and(
+          eq(permissions.entityType, 'workspace'),
+          eq(permissions.entityId, scoped.id),
+          eq(permissions.userId, user.id)
+        )
+      )
+  )
+  return scoped.isTeam ? or(granted, inArray(member.role, ['owner', 'admin'])) : granted
 }
 
 function windowFilter(window: PageWindow): SQL | undefined {
   return and(
     memberSearch(window.search),
-    window.afterEmail === undefined ? undefined : gt(emailOrder, window.afterEmail)
+    window.afterEmail === undefined ? undefined : gt(emailOrder, window.afterEmail),
+    window.userId === undefined ? undefined : eq(user.id, window.userId),
+    window.workspace === undefined ? undefined : canOpenWorkspace(window.workspace)
   )
+}
+
+/**
+ * Whether a pending invitation gives access to a workspace: a grant on it, or, on a team workspace,
+ * joining as an admin of either invitation kind, who administers every team workspace.
+ */
+function offersWorkspace(
+  invitation: { role: string; workspaces: RosterWorkspaceAccess[] },
+  scoped: ScopedWorkspace
+): boolean {
+  if (invitation.workspaces.some((grant) => grant.workspaceId === scoped.id)) return true
+  return scoped.isTeam && invitation.role === 'admin'
+}
+
+/** A live workspace of the organization, retired ones included, or undefined. */
+async function readScopedWorkspace(
+  organizationId: string,
+  workspaceId: string
+): Promise<ScopedWorkspace | undefined> {
+  const [row] = await db
+    .select({
+      id: workspace.id,
+      name: workspace.name,
+      ownerId: workspace.ownerId,
+      billedAccountUserId: workspace.billedAccountUserId,
+      isTeam: isTeamWorkspace,
+    })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.id, workspaceId),
+        eq(workspace.organizationId, organizationId),
+        isNull(workspace.archivedAt)
+      )
+    )
+    .limit(1)
+  return row
 }
 
 function readMemberRows(organizationId: string, window: PageWindow) {
@@ -325,6 +416,8 @@ async function readWorkspaceAccess(organizationId: string, userIds: string[] | u
       ownerId: workspace.ownerId,
       billedAccountUserId: workspace.billedAccountUserId,
       isTeam: isTeamWorkspace,
+      retiredAt: workspace.retiredAt,
+      memberUserId: workspace.memberUserId,
     })
     .from(permissions)
     .innerJoin(workspace, liveOrganizationWorkspace(organizationId))
@@ -344,6 +437,8 @@ async function readWorkspaceAccess(organizationId: string, userIds: string[] | u
         permission: row.permission,
         roleSource: row.ownerId === row.userId ? 'owner' : 'explicit',
         isBilledAccount: row.billedAccountUserId === row.userId,
+        ...(row.retiredAt ? { isRetired: true } : {}),
+        ...(row.memberUserId === row.userId ? { isOwnMemberWorkspace: true } : {}),
       },
     })
     byUser.set(row.userId, list)
@@ -351,13 +446,200 @@ async function readWorkspaceAccess(organizationId: string, userIds: string[] | u
   return byUser
 }
 
+/** Any member may read the roster, unless their permission group withholds the member directory. */
+async function authorizeRosterRead(
+  principal: Principal,
+  operation: OrganizationOperation,
+  input: { organizationId: string }
+): Promise<OrganizationMembershipContext> {
+  const callerMembership = await authorizeOrganizationOperation(principal, operation, input)
+  if (
+    !isOrgAdminRole(callerMembership.role) &&
+    (await isOrganizationCapabilityWithheld(
+      callerMembership.organizationId,
+      callerMembership.userId,
+      'organization.member_directory'
+    ))
+  )
+    throw new OrchestrationError('forbidden', capabilityRefusal('organization.member_directory'))
+  return callerMembership
+}
+
+/** The team workspaces every owner and admin administers by role. */
+function readTeamWorkspaces(organizationId: string) {
+  return db
+    .select({
+      id: workspace.id,
+      name: workspace.name,
+      ownerId: workspace.ownerId,
+      billedAccountUserId: workspace.billedAccountUserId,
+    })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        isNull(workspace.archivedAt),
+        isNull(workspace.memberUserId),
+        isNull(workspace.retiredAt)
+      )
+    )
+}
+
+interface RosterReadInput extends ReadOrganizationRosterInput {
+  /** Only this person; their invitations are not read. */
+  userId?: string
+}
+
+async function readRoster(
+  callerMembership: OrganizationMembershipContext,
+  input: RosterReadInput
+): Promise<OrganizationRosterResult> {
+  const { organizationId } = callerMembership
+  const isAdmin = isOrgAdminRole(callerMembership.role)
+  let scopedWorkspace: ScopedWorkspace | undefined
+  if (input.workspaceId !== undefined) {
+    if (!isAdmin)
+      throw new OrchestrationError(
+        'forbidden',
+        'Only organization admins can list who is in a workspace'
+      )
+    scopedWorkspace = await readScopedWorkspace(organizationId, input.workspaceId)
+    if (!scopedWorkspace) throw new OrchestrationError('not_found', 'Workspace not found')
+  }
+
+  const window: PageWindow = {
+    limit: input.limit,
+    afterEmail: readAfterEmail(input.cursorKeys),
+    search: input.search,
+    userId: input.userId,
+    workspace: scopedWorkspace,
+  }
+  const isPaged = window.limit !== undefined
+  const isFirstPage = window.afterEmail === undefined
+  const isScoped = input.userId !== undefined || scopedWorkspace !== undefined
+  const now = new Date()
+
+  const [memberRows, externalRows] = await Promise.all([
+    readMemberRows(organizationId, window),
+    isAdmin ? readExternalRows(organizationId, window) : Promise.resolve([]),
+  ])
+  /** Each source is cut to `limit + 1`, so their merge holds every person of the page. */
+  const people = [
+    ...memberRows.map((row) => ({ ...row, kind: 'member' as const })),
+    ...externalRows.map((row) => ({ ...row, kind: 'external' as const })),
+  ].sort((left, right) => compareStrings(left.email, right.email))
+  const hasMore = window.limit !== undefined && people.length > window.limit
+  const page = hasMore ? people.slice(0, window.limit) : people
+  const lastPerson = page.at(-1)
+  const nextCursorKeys = hasMore && lastPerson ? [lastPerson.email] : null
+
+  const pageUserIds = isPaged || isScoped ? page.map((person) => person.userId) : undefined
+  const [
+    memberTotal,
+    teamWorkspaces,
+    sharedWorkspaces,
+    accessByUser,
+    directoryManagedIds,
+    pendingInvitations,
+  ] = await Promise.all([
+    isPaged && isFirstPage && !isScoped
+      ? countRosterPeople(organizationId, isAdmin, window.search)
+      : undefined,
+    isAdmin && isFirstPage && !scopedWorkspace ? readTeamWorkspaces(organizationId) : [],
+    isAdmin && isFirstPage && !isScoped
+      ? readSharedWorkspaces(organizationId, now)
+      : new Map<string, string>(),
+    isAdmin ? readWorkspaceAccess(organizationId, pageUserIds) : new Map(),
+    isAdmin
+      ? listDirectoryManagedMemberIds(
+          organizationId,
+          pageUserIds && [...pageUserIds, callerMembership.userId]
+        )
+      : new Set<string>(),
+    isAdmin && isFirstPage && input.userId === undefined
+      ? readPendingInvitations(organizationId, window.search, now).then((invitations) =>
+          scopedWorkspace
+            ? invitations.filter((invitation) => offersWorkspace(invitation, scopedWorkspace))
+            : invitations
+        )
+      : [],
+  ])
+
+  /**
+   * An admin's team-workspace access is carried once, on `workspaces[].team`, rather than copied
+   * into every admin entry; their own list keeps only what the role does not give them.
+   */
+  const members = page.map((person): RosterMember => {
+    const access: WorkspaceAccessEntry[] = accessByUser.get(person.userId) ?? []
+    if (person.kind === 'external') {
+      return {
+        memberId: `external-${person.userId}`,
+        userId: person.userId,
+        role: 'external',
+        createdAt: person.createdAt.toISOString(),
+        name: person.name,
+        email: person.email,
+        image: person.image,
+        suspendedAt: person.suspendedAt?.toISOString() ?? null,
+        workspaces: access.map((entry) => entry.access),
+      }
+    }
+    const isTeamWorkspaceAdmin = isOrgAdminRole(person.role)
+    return {
+      memberId: person.memberId,
+      userId: person.userId,
+      role: person.role === 'owner' ? 'owner' : person.role === 'admin' ? 'admin' : 'member',
+      createdAt: person.createdAt.toISOString(),
+      name: person.name,
+      email: person.email,
+      image: person.image,
+      suspendedAt: person.suspendedAt?.toISOString() ?? null,
+      ...(isAdmin ? { isRoleDirectoryManaged: directoryManagedIds.has(person.userId) } : {}),
+      isTeamWorkspaceAdmin,
+      workspaces: access
+        .filter((entry) => !isTeamWorkspaceAdmin || !entry.isTeam)
+        .map((entry) => entry.access),
+    }
+  })
+
+  const team = (ws: Omit<ScopedWorkspace, 'isTeam'>) => ({
+    ownerId: ws.ownerId,
+    billedAccountUserId: ws.billedAccountUserId,
+  })
+  return {
+    members,
+    pendingInvitations,
+    workspaces: scopedWorkspace
+      ? [
+          {
+            id: scopedWorkspace.id,
+            name: scopedWorkspace.name,
+            ...(scopedWorkspace.isTeam ? { team: team(scopedWorkspace) } : {}),
+          },
+        ]
+      : [
+          ...teamWorkspaces.map((ws) => ({ id: ws.id, name: ws.name, team: team(ws) })),
+          ...[...sharedWorkspaces].map(([id, name]) => ({ id, name })),
+        ],
+    viewer: {
+      role: callerMembership.role,
+      ...(isAdmin
+        ? { isRoleDirectoryManaged: directoryManagedIds.has(callerMembership.userId) }
+        : {}),
+    },
+    memberTotal,
+    nextCursorKeys,
+  }
+}
+
 /**
  * The organization's people for its member settings: members, and for owners and admins also
- * outside collaborators, pending invitations, and the workspaces the sections are built from.
+ * outside collaborators, pending invitations, and the workspaces they can open.
  *
  * With `limit` it reads one email-ordered page of people and only their grants; invitations,
- * workspaces and `memberTotal` come on the first page only. Without it, the whole roster. Either
- * way a read never writes.
+ * workspaces and `memberTotal` come on the first page only. Without it, the whole roster. With
+ * `workspaceId`, only that workspace's people and invitations, without `memberTotal`. Either way
+ * a read never writes.
  */
 export const readOrganizationRoster: OperationUseCase<
   typeof readOrganizationRosterOperation,
@@ -366,145 +648,45 @@ export const readOrganizationRoster: OperationUseCase<
 > = {
   operation: readOrganizationRosterOperation,
   async execute({ principal, input }) {
-    const callerMembership = await authorizeOrganizationOperation(
+    const callerMembership = await authorizeRosterRead(
       principal,
       readOrganizationRosterOperation,
       input
     )
-    const { organizationId } = callerMembership
-    const isAdmin = isOrgAdminRole(callerMembership.role)
-    if (
-      !isAdmin &&
-      (await isOrganizationCapabilityWithheld(
-        organizationId,
-        callerMembership.userId,
-        'organization.member_directory'
-      ))
+    return readRoster(callerMembership, input)
+  },
+}
+
+/**
+ * One person of the roster and every workspace they can open, read the way the roster reads
+ * them, so a reader who cannot see them on the roster cannot see them here either.
+ */
+export const readOrganizationRosterMember: OperationUseCase<
+  typeof readOrganizationRosterMemberOperation,
+  { organizationId: string; userId: string },
+  RosterMemberDetail
+> = {
+  operation: readOrganizationRosterMemberOperation,
+  async execute({ principal, input }) {
+    const callerMembership = await authorizeRosterRead(
+      principal,
+      readOrganizationRosterMemberOperation,
+      input
     )
-      throw new OrchestrationError('forbidden', capabilityRefusal('organization.member_directory'))
-
-    const window: PageWindow = {
-      limit: input.limit,
-      afterEmail: readAfterEmail(input.cursorKeys),
-      search: input.search,
-    }
-    const isPaged = window.limit !== undefined
-    const isFirstPage = window.afterEmail === undefined
-    const now = new Date()
-
-    const [memberRows, externalRows] = await Promise.all([
-      readMemberRows(organizationId, window),
-      isAdmin ? readExternalRows(organizationId, window) : Promise.resolve([]),
-    ])
-    /** Each source is cut to `limit + 1`, so their merge holds every person of the page. */
-    const people = [
-      ...memberRows.map((row) => ({ ...row, kind: 'member' as const })),
-      ...externalRows.map((row) => ({ ...row, kind: 'external' as const })),
-    ].sort((left, right) => compareStrings(left.email, right.email))
-    const hasMore = window.limit !== undefined && people.length > window.limit
-    const page = hasMore ? people.slice(0, window.limit) : people
-    const lastPerson = page.at(-1)
-    const nextCursorKeys = hasMore && lastPerson ? [lastPerson.email] : null
-
-    const pageUserIds = isPaged ? page.map((person) => person.userId) : undefined
-    const [
-      memberTotal,
-      orgWorkspaces,
-      sharedWorkspaces,
-      accessByUser,
-      directoryManagedIds,
-      pendingInvitations,
-    ] = await Promise.all([
-      isPaged && isFirstPage
-        ? countRosterPeople(organizationId, isAdmin, window.search)
-        : undefined,
-      isAdmin && isFirstPage
-        ? db
-            .select({
-              id: workspace.id,
-              name: workspace.name,
-              ownerId: workspace.ownerId,
-              billedAccountUserId: workspace.billedAccountUserId,
-            })
-            .from(workspace)
-            .where(
-              and(
-                eq(workspace.organizationId, organizationId),
-                isNull(workspace.archivedAt),
-                isNull(workspace.memberUserId),
-                isNull(workspace.retiredAt)
-              )
-            )
-        : [],
-      isAdmin && isFirstPage
-        ? readSharedWorkspaces(organizationId, now)
-        : new Map<string, string>(),
-      isAdmin ? readWorkspaceAccess(organizationId, pageUserIds) : new Map(),
-      isAdmin
-        ? listDirectoryManagedMemberIds(
-            organizationId,
-            pageUserIds && [...pageUserIds, callerMembership.userId]
-          )
-        : new Set<string>(),
-      isAdmin && isFirstPage ? readPendingInvitations(organizationId, window.search, now) : [],
-    ])
-
-    /**
-     * An admin's team-workspace access is carried once, on `workspaces[].team`, rather than copied
-     * into every admin entry; their own list keeps only what the role does not give them.
-     */
-    const members = page.map((person): RosterMember => {
-      const access: WorkspaceAccessEntry[] = accessByUser.get(person.userId) ?? []
-      if (person.kind === 'external') {
-        return {
-          memberId: `external-${person.userId}`,
-          userId: person.userId,
-          role: 'external',
-          createdAt: person.createdAt.toISOString(),
-          name: person.name,
-          email: person.email,
-          image: person.image,
-          suspendedAt: person.suspendedAt?.toISOString() ?? null,
-          workspaces: access.map((entry) => entry.access),
-        }
-      }
-      const isTeamWorkspaceAdmin = isOrgAdminRole(person.role)
-      return {
-        memberId: person.memberId,
-        userId: person.userId,
-        role: person.role === 'owner' ? 'owner' : person.role === 'admin' ? 'admin' : 'member',
-        createdAt: person.createdAt.toISOString(),
-        name: person.name,
-        email: person.email,
-        image: person.image,
-        suspendedAt: person.suspendedAt?.toISOString() ?? null,
-        ...(isAdmin ? { isRoleDirectoryManaged: directoryManagedIds.has(person.userId) } : {}),
-        isTeamWorkspaceAdmin,
-        workspaces: access
-          .filter((entry) => !isTeamWorkspaceAdmin || !entry.isTeam)
-          .map((entry) => entry.access),
-      }
+    const roster = await readRoster(callerMembership, {
+      organizationId: input.organizationId,
+      userId: input.userId,
     })
-
+    const [person] = roster.members
+    if (!person) throw new OrchestrationError('not_found', 'Member not found')
     return {
-      members,
-      pendingInvitations,
-      workspaces: [
-        ...orgWorkspaces.map((ws) => ({
-          id: ws.id,
-          name: ws.name,
-          team: { ownerId: ws.ownerId, billedAccountUserId: ws.billedAccountUserId },
-        })),
-        ...[...sharedWorkspaces].map(([id, name]) => ({ id, name })),
-      ],
-      viewer: {
-        role: callerMembership.role,
-        ...(isAdmin
-          ? { isRoleDirectoryManaged: directoryManagedIds.has(callerMembership.userId) }
-          : {}),
-      },
-      memberTotal,
-      nextCursorKeys,
+      member: omit(person, ['workspaces']),
+      workspaces: rosterMemberWorkspaceAccess(person, roster.workspaces).sort((left, right) =>
+        compareStrings(left.workspaceName.toLowerCase(), right.workspaceName.toLowerCase())
+      ),
+      teamWorkspaces: roster.workspaces.flatMap((ws) =>
+        ws.team ? [{ id: ws.id, name: ws.name }] : []
+      ),
     }
   },
 }

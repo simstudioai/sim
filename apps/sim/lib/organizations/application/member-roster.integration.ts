@@ -15,7 +15,7 @@ async function loadRuntime() {
     { db },
     schema,
     { eq, inArray, sql },
-    { readOrganizationRoster },
+    { readOrganizationRoster, readOrganizationRosterMember },
     { rosterMemberWorkspaceAccess },
   ] = await Promise.all([
     import('@sim/db'),
@@ -24,7 +24,16 @@ async function loadRuntime() {
     import('@/lib/organizations/application/member-roster'),
     import('@/lib/organizations/application/member-roster-schema'),
   ])
-  return { db, schema, eq, inArray, sql, readOrganizationRoster, rosterMemberWorkspaceAccess }
+  return {
+    db,
+    schema,
+    eq,
+    inArray,
+    sql,
+    readOrganizationRoster,
+    readOrganizationRosterMember,
+    rosterMemberWorkspaceAccess,
+  }
 }
 
 describe('organization roster with member workspaces in PostgreSQL', () => {
@@ -177,6 +186,7 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
         permission: 'admin',
         roleSource: 'owner',
         isBilledAccount: true,
+        isOwnMemberWorkspace: true,
       },
     ])
     expect(byUser.get(memberId)).toEqual(
@@ -187,6 +197,7 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
           permission: 'admin',
           roleSource: 'owner',
           isBilledAccount: false,
+          isOwnMemberWorkspace: true,
         },
         {
           workspaceId: sharedId,
@@ -388,7 +399,12 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
   async function rosterPage(
     organizationId: string,
     userId: string,
-    page: { limit: number; cursorKeys?: Array<string | number>; search?: string }
+    page: {
+      limit: number
+      cursorKeys?: Array<string | number>
+      search?: string
+      workspaceId?: string
+    }
   ) {
     return rt.readOrganizationRoster.execute({
       principal: { kind: 'session', userId, sessionId: generateId() },
@@ -670,5 +686,204 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     expect(result.pendingInvitations.find((row) => row.id === invitationId)).toMatchObject({
       inviteeName: 'Invitee Name',
     })
+  })
+
+  async function invite(
+    organizationId: string,
+    inviterId: string,
+    role: 'admin' | 'member',
+    grantOn?: string,
+    kind: 'organization' | 'workspace' = 'organization'
+  ) {
+    const id = generateId()
+    await rt.db.insert(rt.schema.invitation).values({
+      id,
+      kind,
+      organizationId,
+      email: `invite-${id}@member-roster.test`,
+      inviterId,
+      role,
+      status: 'pending',
+      token: generateId(),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+    if (grantOn)
+      await rt.db.insert(rt.schema.invitationWorkspaceGrant).values({
+        id: generateId(),
+        invitationId: id,
+        workspaceId: grantOn,
+        permission: 'read',
+      })
+    return id
+  }
+
+  async function memberDetail(organizationId: string, viewerId: string, userId: string) {
+    return rt.readOrganizationRosterMember.execute({
+      principal: { kind: 'session', userId: viewerId, sessionId: generateId() },
+      input: { organizationId, userId },
+    })
+  }
+
+  async function seedScopedOrganization() {
+    const [ownerId, adminId, grantedId, plainId, outsideInId, outsideOutId] = await seedUsers([
+      'Owner',
+      'Admin',
+      'Granted',
+      'Plain',
+      'Outside In',
+      'Outside Out',
+    ])
+    const organizationId = await seedOrganization(true)
+    await rt.db.insert(rt.schema.member).values([
+      { id: generateId(), organizationId, userId: ownerId, role: 'owner' },
+      { id: generateId(), organizationId, userId: adminId, role: 'admin' },
+      { id: generateId(), organizationId, userId: grantedId, role: 'member' },
+      { id: generateId(), organizationId, userId: plainId, role: 'member' },
+    ])
+    const [teamId, otherTeamId, ownId, retiredId] = await seedWorkspaces(organizationId, ownerId, [
+      { name: 'Team' },
+      { name: 'Other team' },
+      { name: 'Own', memberUserId: grantedId },
+      { name: 'Retired', memberUserId: plainId, retiredAt: new Date() },
+    ])
+    await grant(grantedId, teamId, 'write')
+    await grant(grantedId, ownId, 'admin')
+    await grant(outsideInId, teamId, 'write')
+    await grant(outsideOutId, otherTeamId, 'write')
+    await grant(grantedId, retiredId, 'write')
+    return {
+      organizationId,
+      ownerId,
+      adminId,
+      grantedId,
+      plainId,
+      outsideInId,
+      outsideOutId,
+      teamId,
+      otherTeamId,
+      ownId,
+      retiredId,
+    }
+  }
+
+  it('scopes the roster to one workspace: its grantees, and owners and admins on team workspaces only', async () => {
+    const seeded = await seedScopedOrganization()
+    const adminInviteId = await invite(seeded.organizationId, seeded.ownerId, 'admin')
+    const teamInviteId = await invite(
+      seeded.organizationId,
+      seeded.ownerId,
+      'member',
+      seeded.teamId
+    )
+    await invite(seeded.organizationId, seeded.ownerId, 'member', seeded.otherTeamId)
+    /** Inviting an admin through another workspace still makes them admin of this one. */
+    const workspaceAdminInviteId = await invite(
+      seeded.organizationId,
+      seeded.ownerId,
+      'admin',
+      seeded.otherTeamId,
+      'workspace'
+    )
+    const listed = (page: { members: Array<{ userId: string }> }) =>
+      page.members.map((row) => row.userId).sort()
+
+    const team = await rosterPage(seeded.organizationId, seeded.ownerId, {
+      limit: 50,
+      workspaceId: seeded.teamId,
+    })
+    const own = await rosterPage(seeded.organizationId, seeded.ownerId, {
+      limit: 50,
+      workspaceId: seeded.ownId,
+    })
+
+    expect(listed(team)).toEqual(
+      [seeded.ownerId, seeded.adminId, seeded.grantedId, seeded.outsideInId].sort()
+    )
+    expect(team.workspaces).toEqual([
+      {
+        id: seeded.teamId,
+        name: 'Team',
+        team: { ownerId: seeded.ownerId, billedAccountUserId: seeded.ownerId },
+      },
+    ])
+    expect(team.pendingInvitations.map((row) => row.id).sort()).toEqual(
+      [adminInviteId, teamInviteId, workspaceAdminInviteId].sort()
+    )
+    expect(team.memberTotal).toBeUndefined()
+    expect(listed(own)).toEqual([seeded.grantedId])
+    expect(own.workspaces).toEqual([{ id: seeded.ownId, name: 'Own' }])
+    expect(own.pendingInvitations).toEqual([])
+  })
+
+  it('refuses a workspace scope to a plain member', async () => {
+    const seeded = await seedScopedOrganization()
+
+    await expect(
+      rosterPage(seeded.organizationId, seeded.plainId, { limit: 50, workspaceId: seeded.teamId })
+    ).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  it('lists the collaborators who keep access to a retired member workspace', async () => {
+    const seeded = await seedScopedOrganization()
+
+    const retired = await rosterPage(seeded.organizationId, seeded.ownerId, {
+      limit: 50,
+      workspaceId: seeded.retiredId,
+    })
+
+    expect(retired.members.map((row) => row.userId)).toEqual([seeded.grantedId])
+    expect(retired.workspaces).toEqual([{ id: seeded.retiredId, name: 'Retired' }])
+  })
+
+  it('walks a workspace-scoped roster across pages, each person once', async () => {
+    const seeded = await seedPagedOrganization(5)
+    const pages = []
+    let cursorKeys: Array<string | number> | undefined
+    do {
+      const page = await rosterPage(seeded.organizationId, seeded.ownerId, {
+        limit: 3,
+        cursorKeys,
+        workspaceId: seeded.teamId,
+      })
+      pages.push(page)
+      cursorKeys = page.nextCursorKeys ?? undefined
+    } while (cursorKeys && pages.length < 10)
+
+    const listed = pages.flatMap((page) => page.members.map((row) => row.userId))
+    expect(pages).toHaveLength(2)
+    expect(listed).toHaveLength(new Set(listed).size)
+    expect([...listed].sort()).toEqual(
+      [seeded.ownerId, seeded.adminId, ...seeded.externalIds].sort()
+    )
+  })
+
+  it('reads one person with every workspace they can open, as the roster would show them', async () => {
+    const seeded = await seedScopedOrganization()
+
+    const admin = await memberDetail(seeded.organizationId, seeded.ownerId, seeded.adminId)
+    const granted = await memberDetail(seeded.organizationId, seeded.ownerId, seeded.grantedId)
+
+    expect(admin.member).toMatchObject({ userId: seeded.adminId, role: 'admin' })
+    expect(admin.workspaces.map((row) => [row.workspaceName, row.roleSource])).toEqual([
+      ['Other team', 'org-admin'],
+      ['Team', 'org-admin'],
+    ])
+    expect(admin.teamWorkspaces.map((row) => row.id).sort()).toEqual(
+      [seeded.teamId, seeded.otherTeamId].sort()
+    )
+    expect(granted.workspaces.map((row) => [row.workspaceName, row.permission])).toEqual([
+      ['Own', 'admin'],
+      ['Retired', 'write'],
+      ['Team', 'write'],
+    ])
+    await expect(
+      memberDetail(seeded.organizationId, seeded.ownerId, generateId())
+    ).rejects.toMatchObject({ code: 'not_found' })
+    await expect(
+      memberDetail(seeded.organizationId, seeded.plainId, seeded.outsideInId)
+    ).rejects.toMatchObject({ code: 'not_found' })
+    await expect(
+      memberDetail(seeded.organizationId, seeded.ownerId, seeded.outsideInId)
+    ).resolves.toMatchObject({ member: { role: 'external' } })
   })
 })
