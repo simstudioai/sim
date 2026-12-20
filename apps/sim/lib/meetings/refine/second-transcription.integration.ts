@@ -208,12 +208,12 @@ const audioRows = (meetingId: string) =>
     .orderBy(asc(meetingAudio.track))
 
 /** Every object a test stored, so none outlives it, whatever the test left behind. */
-const stored = new Set<string>()
+const storedKeys = new Set<string>()
 
 /** Puts a track's audio where its upload goes, as the recorder's PUT does. */
 async function putAudio(meetingId: string, track: 'me' | 'others', bytes = AUDIO_BYTES) {
   const [row] = (await audioRows(meetingId)).filter((each) => each.track === track)
-  stored.add(row.storageKey)
+  storedKeys.add(row.storageKey)
   await writeLocalPutObject({
     uploadId: uploadIdOf(row.storageKey),
     key: row.storageKey,
@@ -336,8 +336,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await Promise.all([...stored].map((key) => deleteAudio(key)))
-  stored.clear()
+  await Promise.all([...storedKeys].map((key) => deleteAudio(key)))
+  storedKeys.clear()
   await removeFixtures()
 })
 
