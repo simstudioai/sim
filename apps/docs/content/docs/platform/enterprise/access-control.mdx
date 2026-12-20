@@ -204,7 +204,7 @@ In the API, the optional `deniedAccessRequests` list holds the target keys, such
 
 ## Upgrading from member-based groups
 
-Earlier versions applied a group to the people named on it. Groups now govern workspaces only. On upgrade, the people named on each group that gave them more than the default group, such as API keys or Search API, move to a grant named after the group with **(people)** added, such as **Engineering (people)**, so they keep that access. A group that named people and listed workspaces now governs everyone in those workspaces, or lets go of them; the audit log records which, under **Permission group migration**.
+Earlier versions applied a group to the people named on it. Groups now govern workspaces only. On upgrade, people whose group let them create personal API keys or use Search API beyond the default group keep that through a grant named after the group with **(people)** added, such as **Engineering (people)**. Other exceptions a group gave the people it named, such as models or integrations, are not carried over: a group that named people and listed workspaces now governs everyone in those workspaces, or lets go of them, and the audit log records which under **Permission group migration**. Review those workspaces afterwards and add grants where someone needs more.
 
 Self-hosted: before upgrading to a release with workspace-only groups, run the migration from `apps/sim` in a checkout of that release, with `DATABASE_URL` set to your database, first as a dry run and then with `--apply`:
 
