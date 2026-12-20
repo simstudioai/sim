@@ -17,8 +17,12 @@ const logger = createLogger('VariablesHandlers')
 const DEBOUNCE_INTERVAL_MS = 25
 
 type PendingVariable = {
-  latest: { variableId: string; field: string; value: any; timestamp: number }
-  timeout: NodeJS.Timeout
+  /** Newest value, until a flush takes it. */
+  latest?: { variableId: string; field: string; value: any; timestamp: number }
+  timeout?: NodeJS.Timeout
+  /** Settles with the last flush due, so one field's flushes run one at a time, in order. */
+  lastFlush: Promise<void>
+  /** Operations no flush has taken yet, by the socket to answer. */
   opToSocket: Map<string, string>
   /** Most recent writer, used as the audit actor when the coalesced update is persisted. */
   actorId: string
@@ -179,35 +183,26 @@ export function setupVariablesHandlers(socket: AuthenticatedSocket, roomManager:
       await roomManager.updateUserActivity(wf(workflowId), socket.id, { lastActivity: Date.now() })
 
       const debouncedKey = `${workflowId}:${variableId}:${field}`
-      const existing = pendingVariableUpdates.get(debouncedKey)
-      if (existing) {
-        clearTimeout(existing.timeout)
-        existing.latest = { variableId, field, value, timestamp }
-        existing.actorId = session.userId
-        existing.actorName = session.userName
-        if (operationId) existing.opToSocket.set(operationId, socket.id)
-        existing.timeout = setTimeout(async () => {
-          await flushVariableUpdate(workflowId, existing, roomManager)
-          pendingVariableUpdates.delete(debouncedKey)
-        }, DEBOUNCE_INTERVAL_MS)
-      } else {
-        const opToSocket = new Map<string, string>()
-        if (operationId) opToSocket.set(operationId, socket.id)
-        const timeout = setTimeout(async () => {
-          const pending = pendingVariableUpdates.get(debouncedKey)
-          if (pending) {
-            await flushVariableUpdate(workflowId, pending, roomManager)
-            pendingVariableUpdates.delete(debouncedKey)
-          }
-        }, DEBOUNCE_INTERVAL_MS)
-        pendingVariableUpdates.set(debouncedKey, {
-          latest: { variableId, field, value, timestamp },
-          timeout,
-          opToSocket,
-          actorId: session.userId,
-          actorName: session.userName,
-        })
+      const pending: PendingVariable = pendingVariableUpdates.get(debouncedKey) ?? {
+        opToSocket: new Map(),
+        lastFlush: Promise.resolve(),
+        actorId: session.userId,
       }
+      pendingVariableUpdates.set(debouncedKey, pending)
+      pending.latest = { variableId, field, value, timestamp }
+      pending.actorId = session.userId
+      pending.actorName = session.userName
+      if (operationId) pending.opToSocket.set(operationId, socket.id)
+      clearTimeout(pending.timeout)
+      const timeout = setTimeout(async () => {
+        pending.lastFlush = pending.lastFlush.then(() =>
+          flushVariableUpdate(workflowId, pending, roomManager)
+        )
+        await pending.lastFlush
+        // A newer update has its own timer and still needs this entry.
+        if (pending.timeout === timeout) pendingVariableUpdates.delete(debouncedKey)
+      }, DEBOUNCE_INTERVAL_MS)
+      pending.timeout = timeout
     } catch (error) {
       logger.error('Error handling variable update:', error)
 
@@ -236,7 +231,14 @@ async function flushVariableUpdate(
   pending: PendingVariable,
   roomManager: IRoomManager
 ) {
-  const { variableId, field, value, timestamp } = pending.latest
+  // Take the value with its own operations: one that arrives while this is being stored belongs to
+  // the next flush, and must not be answered before its value is persisted.
+  const { latest, opToSocket: operations, actorId, actorName } = pending
+  if (!latest) return
+  pending.latest = undefined
+  pending.opToSocket = new Map()
+
+  const { variableId, field, value, timestamp } = latest
   const io = roomManager.io
 
   try {
@@ -251,7 +253,7 @@ async function flushVariableUpdate(
       .limit(1)
 
     if (workflowExists.length === 0) {
-      pending.opToSocket.forEach((socketId, opId) => {
+      operations.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-failed', {
           operationId: opId,
           error: 'Workflow not found',
@@ -265,7 +267,7 @@ async function flushVariableUpdate(
       await assertWorkflowMutable(workflowId)
     } catch (error) {
       if (error instanceof WorkflowLockedError) {
-        pending.opToSocket.forEach((socketId, opId) => {
+        operations.forEach((socketId, opId) => {
           io.to(socketId).emit('operation-failed', {
             operationId: opId,
             error: error.message,
@@ -315,8 +317,8 @@ async function flushVariableUpdate(
       const workflowRow = workflowExists[0]
       recordAudit({
         workspaceId: workflowRow.workspaceId ?? null,
-        actorId: pending.actorId,
-        actorName: pending.actorName,
+        actorId,
+        actorName,
         action: AuditAction.WORKFLOW_VARIABLES_UPDATED,
         resourceType: AuditResourceType.WORKFLOW,
         resourceId: workflowId,
@@ -325,8 +327,9 @@ async function flushVariableUpdate(
         metadata: { variableId, field },
       })
 
-      // Broadcast to room excluding all senders (works cross-pod via Redis adapter)
-      const senderSocketIds = [...pending.opToSocket.values()]
+      // Broadcast to room excluding all senders (works cross-pod via Redis adapter), and those whose
+      // newer value is waiting for the next flush, which would not send it back to them
+      const senderSocketIds = [...operations.values(), ...pending.opToSocket.values()]
       const broadcastPayload = {
         workflowId,
         variableId,
@@ -341,7 +344,7 @@ async function flushVariableUpdate(
       }
 
       // Confirm all coalesced operationIds (io.to(socketId) works cross-pod)
-      pending.opToSocket.forEach((socketId, opId) => {
+      operations.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-confirmed', {
           operationId: opId,
           serverTimestamp: Date.now(),
@@ -350,7 +353,7 @@ async function flushVariableUpdate(
 
       logger.debug(`Flushed variable update ${workflowId}: ${variableId}.${field}`)
     } else {
-      pending.opToSocket.forEach((socketId, opId) => {
+      operations.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-failed', {
           operationId: opId,
           error: 'Variable no longer exists',
@@ -360,7 +363,7 @@ async function flushVariableUpdate(
     }
   } catch (error) {
     logger.error('Error flushing variable update:', error)
-    pending.opToSocket.forEach((socketId, opId) => {
+    operations.forEach((socketId, opId) => {
       io.to(socketId).emit('operation-failed', {
         operationId: opId,
         error: getErrorMessage(error, 'Unknown error'),
