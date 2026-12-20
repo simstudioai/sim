@@ -228,7 +228,7 @@ async function inspectBinding(
   }
   if (typeof tool.type !== 'string')
     return [{ ...entry, status: 'unavailable', reason: 'Tool type is missing.' }]
-  await validateBlockType(context.userId, context.workspaceId, tool.type, undefined, true)
+  await validateBlockType(context.userId, context.workspaceId, tool.type, undefined, context.grants)
   if (isCustomBlockType(tool.type))
     return [
       {
