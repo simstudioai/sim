@@ -37,8 +37,13 @@ import {
 
 const organizationId = generateId()
 const [sandboxWorkspaceId, sharedWorkspaceId] = [generateId(), generateId()]
-const [namedId, creatorId, colleagueId] = [generateId(), generateId(), generateId()]
-const people = [namedId, creatorId, colleagueId]
+const [namedId, creatorId, colleagueId, adminId] = [
+  generateId(),
+  generateId(),
+  generateId(),
+  generateId(),
+]
+const people = [namedId, creatorId, colleagueId, adminId]
 const groupIds = {
   basic: generateId(),
   existing: generateId(),
@@ -73,8 +78,9 @@ async function seed() {
     createdAt: now,
     updatedAt: now,
   })
+  /** `adminId` exists as a user only; a test makes them an admin of the organization. */
   await db.insert(member).values(
-    people.map((userId) => ({
+    [namedId, creatorId, colleagueId].map((userId) => ({
       id: generateId(),
       userId,
       organizationId,
@@ -94,7 +100,7 @@ async function seed() {
     }))
   )
   await db.insert(permissions).values(
-    people.flatMap((userId) =>
+    [namedId, creatorId, colleagueId].flatMap((userId) =>
       [sandboxWorkspaceId, sharedWorkspaceId].map((entityId) => ({
         id: generateId(),
         userId,
@@ -279,5 +285,51 @@ describe('moving the people named on permission groups onto grants', () => {
         .from(permissionGroupWorkspace)
         .where(eq(permissionGroupWorkspace.permissionGroupId, groupIds.sandbox))
     ).toEqual([])
+  })
+  it('counts an admin who reaches a hiding workspace by role, without a permissions row, as widened', async () => {
+    await db.insert(member).values({
+      id: generateId(),
+      userId: adminId,
+      organizationId,
+      role: 'admin',
+      createdAt: new Date(),
+    })
+    await db.insert(permissionGroupMember).values({
+      id: generateId(),
+      permissionGroupId: groupIds.creators,
+      organizationId,
+      userId: adminId,
+    })
+    const plan = await migrateOrganization(
+      organizationId,
+      options({ decisions: new Map([[groupIds.sandbox, 'workspaces']]) })
+    )
+    const creators = plan.grants.find(({ group }) => group.id === groupIds.creators)
+    expect(creators?.widened).toEqual([{ workspaceId: sandboxWorkspaceId, people: 2 }])
+  })
+
+  it('creates no grant for a group whose named people have all left the organization', async () => {
+    await db.delete(member).where(eq(member.userId, creatorId))
+    const result = await migrateOrganization(
+      organizationId,
+      options({ apply: true, decisions: new Map([[groupIds.sandbox, 'workspaces']]) })
+    )
+    expect(result.applied).toBe(true)
+    expect(
+      await db.select().from(accessGrant).where(eq(accessGrant.organizationId, organizationId))
+    ).toEqual([])
+  })
+
+  it('reports an organization whose workspace two groups list even when no group names anyone', async () => {
+    await db
+      .delete(permissionGroupMember)
+      .where(eq(permissionGroupMember.organizationId, organizationId))
+    await db
+      .update(permissionGroup)
+      .set({ membershipMode: 'inherit' })
+      .where(eq(permissionGroup.organizationId, organizationId))
+    expect(await organizationsToMigrate(organizationId)).toEqual([organizationId])
+    const plan = await migrateOrganization(organizationId, options())
+    expect(plan.blockers.join(' ')).toContain(`Workspace ${sandboxWorkspaceId} would be listed by`)
   })
 })

@@ -28,9 +28,12 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { getErrorMessage } from '@sim/utils/errors'
+import { chunkArray } from '@sim/utils/helpers'
 import { canonicalJson } from '@sim/utils/object'
 import { and, asc, eq, exists, inArray, isNull, ne, or, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { MAX_ACCESS_GRANTS_PER_ORGANIZATION } from '@/lib/access-grants/constants'
 import { expandAccessGrantItems, type ExpandedAccessGrantItem } from '@/lib/access-grants/items'
 import { insertAccessGrantMembers, insertAccessGrantRecord } from '@/lib/access-grants/repository'
@@ -51,6 +54,8 @@ const logger = createLogger('MigratePermissionGroupMembers')
 
 const SEARCH_API_ITEM = 'api:search'
 const API_KEYS_ITEM = 'feature:hideApiKeysTab'
+/** People per grant-member insert, well under PostgreSQL's bind-parameter limit. */
+const MEMBER_BATCH_SIZE = 1000
 
 type Decision = 'workspaces' | 'release'
 
@@ -138,6 +143,9 @@ function parseOptions(argv: readonly string[]): Options {
  * mode, or a directory mapping to a group.
  */
 export async function organizationsToMigrate(only: string | null): Promise<string[]> {
+  const listed = alias(permissionGroupWorkspace, 'listed')
+  const otherListing = alias(permissionGroupWorkspace, 'other_listing')
+  const otherGroup = alias(permissionGroup, 'other_group')
   const rows = await db
     .selectDistinct({ organizationId: permissionGroup.organizationId })
     .from(permissionGroup)
@@ -156,7 +164,30 @@ export async function organizationsToMigrate(only: string | null): Promise<strin
               .from(scimGroupMapping)
               .where(eq(scimGroupMapping.permissionGroupId, permissionGroup.id))
           ),
-          and(eq(permissionGroup.isDefault, false), ne(permissionGroup.membershipMode, 'inherit'))
+          and(eq(permissionGroup.isDefault, false), ne(permissionGroup.membershipMode, 'inherit')),
+          and(
+            eq(permissionGroup.isDefault, false),
+            exists(
+              db
+                .select({ id: listed.id })
+                .from(listed)
+                .innerJoin(
+                  otherListing,
+                  and(
+                    eq(otherListing.workspaceId, listed.workspaceId),
+                    ne(otherListing.permissionGroupId, listed.permissionGroupId)
+                  )
+                )
+                .innerJoin(
+                  otherGroup,
+                  and(
+                    eq(otherGroup.id, otherListing.permissionGroupId),
+                    eq(otherGroup.isDefault, false)
+                  )
+                )
+                .where(eq(listed.permissionGroupId, permissionGroup.id))
+            )
+          )
         ),
         only ? eq(permissionGroup.organizationId, only) : undefined
       )
@@ -227,10 +258,10 @@ async function loadOrganizationState(
   executor: DbOrTx,
   organizationId: string
 ): Promise<OrganizationState> {
-  const [groups, orgMembers, access, grants] = await Promise.all([
+  const [groups, orgMembers, directAccess, teamWorkspaces, grants] = await Promise.all([
     loadGroups(executor, organizationId),
     executor
-      .select({ userId: member.userId })
+      .select({ userId: member.userId, role: member.role })
       .from(member)
       .where(eq(member.organizationId, organizationId)),
     executor
@@ -241,12 +272,32 @@ async function loadOrganizationState(
         and(eq(permissions.entityType, 'workspace'), eq(workspace.organizationId, organizationId))
       ),
     executor
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(
+        and(
+          eq(workspace.organizationId, organizationId),
+          isNull(workspace.archivedAt),
+          isNull(workspace.memberUserId),
+          isNull(workspace.retiredAt)
+        )
+      ),
+    executor
       .select({ name: accessGrant.name })
       .from(accessGrant)
       .where(
         and(eq(accessGrant.organizationId, organizationId), isNull(accessGrant.personalUserId))
       ),
   ])
+  /** Owners and admins reach every team workspace by role, with or without a permissions row. */
+  const adminAccess = orgMembers
+    .filter((row) => isOrgAdminRole(row.role))
+    .flatMap((row) => teamWorkspaces.map((ws) => ({ workspaceId: ws.id, userId: row.userId })))
+  const access = [
+    ...new Map(
+      [...directAccess, ...adminAccess].map((row) => [`${row.workspaceId}:${row.userId}`, row])
+    ).values(),
+  ]
   const mappings = groups.length
     ? await executor
         .select({ id: scimGroupMapping.id, permissionGroupId: scimGroupMapping.permissionGroupId })
@@ -426,8 +477,9 @@ async function planOrganization(
       block(group, `grants named "${group.name}" and "${group.name} (people)" already exist.`)
       continue
     }
-    names.add(name)
     const people = [...group.members].filter((userId) => state.orgMemberIds.has(userId))
+    if (people.length === 0) continue
+    names.add(name)
     const widened = keys.includes(API_KEYS_ITEM)
       ? countBy(
           people.flatMap((userId) =>
@@ -562,13 +614,13 @@ async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
       workspaceIds: [],
       directoryGroupId: null,
     })
-    if (grant.people.length)
+    for (const batch of chunkArray(grant.people, MEMBER_BATCH_SIZE))
       await insertAccessGrantMembers(
         tx,
         organizationId,
         grantId,
         null,
-        grant.people.map((userId) => ({ userId, endsAt: null }))
+        batch.map((userId) => ({ userId, endsAt: null }))
       )
     await audit(`grant:${grant.group.id}`, {
       action: AuditAction.ACCESS_GRANT_CREATED,
