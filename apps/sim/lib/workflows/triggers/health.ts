@@ -37,11 +37,11 @@ import {
   type ScheduleDisableReason,
 } from '@/lib/workflows/schedules/disable-reasons'
 import {
+  isGenericWebhookTrigger,
   isInternalTriggerProvider,
   isPollingWebhookProvider,
   POLLING_PROVIDERS,
 } from '@/triggers/constants'
-import type { WebhookTriggerBlock } from '@/triggers/webhook-url'
 
 /**
  * How a deployed trigger is fired: on a cron (`schedule`), by Sim polling a
@@ -169,38 +169,41 @@ function liveWebhookPredicate(workflowId: string, liveness: TriggerLiveness): SQ
   return predicate
 }
 
-/** The trigger a webhook row was registered for, as deploy stores it on its provider config. */
-export function webhookRowTriggerId(row: { providerConfig: unknown }): string | undefined {
+/**
+ * Whether a webhook row is a Generic Webhook trigger's: by its provider, or by the trigger id
+ * deploy stores on its provider config. The provider alone names rows registered before deploy
+ * stored the id. Publishing and resuming one both decide by this.
+ */
+export function isGenericWebhookRow(row: {
+  provider: string | null
+  providerConfig: unknown
+}): boolean {
   const triggerId = isPlainRecord(row.providerConfig) ? row.providerConfig.triggerId : undefined
-  return typeof triggerId === 'string' ? triggerId : undefined
+  return isGenericWebhookTrigger({ provider: row.provider, triggerId })
 }
 
 /**
- * Which of `triggers` would go live as a new webhook trigger rather than keep one that is running.
- *
- * A trigger is kept when the live deployment has an enabled row for the same block deploying as
- * the same trigger: deploy reconciles registrations by block, so that row is what the publish
- * keeps or re-registers in place. Anything else is new: a block with no live row, one that now
- * deploys as a different trigger, or one whose live row is disabled, since a publish re-registers
- * every trigger enabled and so resumes it. A row without its trigger id counts as nothing kept.
+ * Whether publishing Generic Webhook triggers on `blockIds` would make one live that is not
+ * already running. A block's trigger is kept when the live deployment has an enabled
+ * {@link isGenericWebhookRow} for it, since deploy reconciles registrations by block. A block with
+ * no such row is new, including one whose row is disabled: a publish re-registers every trigger
+ * enabled, and so resumes it.
  */
-export async function findNewWebhookTriggers(
+export async function hasNewGenericWebhookTrigger(
   workflowId: string,
-  triggers: readonly WebhookTriggerBlock[],
+  blockIds: string[],
   executor: DbOrTx = db
-): Promise<WebhookTriggerBlock[]> {
-  if (triggers.length === 0) return []
+): Promise<boolean> {
   const live = await executor
-    .select({ blockId: webhook.blockId, providerConfig: webhook.providerConfig })
+    .select({
+      blockId: webhook.blockId,
+      provider: webhook.provider,
+      providerConfig: webhook.providerConfig,
+    })
     .from(webhook)
     .where(and(liveWebhookPredicate(workflowId, 'running'), eq(webhook.isActive, true)))
-  const kept = new Set(
-    live.flatMap((row) => {
-      const triggerId = webhookRowTriggerId(row)
-      return triggerId ? [`${row.blockId}:${triggerId}`] : []
-    })
-  )
-  return triggers.filter((trigger) => !kept.has(`${trigger.blockId}:${trigger.triggerId}`))
+  const kept = new Set(live.filter(isGenericWebhookRow).map((row) => row.blockId))
+  return blockIds.some((blockId) => !kept.has(blockId))
 }
 
 /**

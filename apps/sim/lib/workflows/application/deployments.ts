@@ -40,9 +40,9 @@ import {
   loadWorkflowDeploymentVersionState,
   updateDeploymentVersionMetadata,
 } from '@/lib/workflows/persistence/utils'
-import { findNewWebhookTriggers } from '@/lib/workflows/triggers/health'
+import { hasNewGenericWebhookTrigger } from '@/lib/workflows/triggers/health'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
-import { genericWebhookTriggerBlocks } from '@/triggers/webhook-url'
+import { genericWebhookTriggerBlockIds } from '@/triggers/webhook-url'
 
 const logger = createLogger('WorkflowDeployments')
 
@@ -194,12 +194,9 @@ type LockedGate = (tx: DbOrTx) => Promise<OrchestrationError | null>
  * The refusal a publish of these Generic Webhook triggers gets on `tx` when
  * any of them is not already running, read once under the deployment lock.
  */
-function refuseNewWebhookTriggers(
-  workflowId: string,
-  triggers: ReturnType<typeof genericWebhookTriggerBlocks>
-): LockedGate {
+function refuseNewWebhookTriggers(workflowId: string, blockIds: string[]): LockedGate {
   return async (tx) =>
-    (await findNewWebhookTriggers(workflowId, triggers, tx)).length > 0
+    (await hasNewGenericWebhookTrigger(workflowId, blockIds, tx))
       ? capabilityRefusalError('triggers.webhook')
       : null
 }
@@ -210,8 +207,8 @@ function refuseNewWebhookTriggers(
  * trigger that is not already running makes the workflow reachable exactly as
  * enabling a paused one would, and is refused on the same terms
  * ({@link isWebhookTriggerWithheld}). Other triggers are not governed by it. A
- * trigger the live deployment already runs, enabled, as the same trigger on the
- * same block is kept rather than created ({@link findNewWebhookTriggers}), so a
+ * Generic Webhook the live deployment already runs, enabled, on the same block
+ * is kept rather than created ({@link hasNewGenericWebhookTrigger}), so a
  * member the group restricts can still republish a workflow that has one. The
  * capability is decided before the admission transaction; what is live, under
  * its lock.
@@ -221,9 +218,9 @@ async function webhookTriggerGate(
   target: PublishTarget,
   graph: WorkflowState
 ): Promise<LockedGate | null> {
-  const triggers = genericWebhookTriggerBlocks(graph.blocks)
-  if (triggers.length === 0 || !(await isWebhookTriggerWithheld(principal, target))) return null
-  return refuseNewWebhookTriggers(target.workflowId, triggers)
+  const blockIds = genericWebhookTriggerBlockIds(graph.blocks)
+  if (blockIds.length === 0 || !(await isWebhookTriggerWithheld(principal, target))) return null
+  return refuseNewWebhookTriggers(target.workflowId, blockIds)
 }
 
 /**
@@ -242,8 +239,8 @@ export function webhookTriggerAdmissionForUser(
 ): (workflowId: string) => GraphAdmission {
   let withheld: Promise<boolean> | undefined
   return (workflowId) => async (graph, executor) => {
-    const triggers = genericWebhookTriggerBlocks(graph.blocks)
-    if (triggers.length === 0) return null
+    const blockIds = genericWebhookTriggerBlockIds(graph.blocks)
+    if (blockIds.length === 0) return null
     withheld ??= resolvePermissionGroupConfig(
       userId,
       workspaceId,
@@ -252,7 +249,7 @@ export function webhookTriggerAdmissionForUser(
       executor
     ).then((config) => capabilityDeniedBy('triggers.webhook', config))
     if (!(await withheld)) return null
-    const refuse = refuseNewWebhookTriggers(workflowId, triggers)
+    const refuse = refuseNewWebhookTriggers(workflowId, blockIds)
     return async (tx) => {
       const refusal = await refuse(tx)
       return refusal ? { message: refusal.message, code: refusal.code } : null

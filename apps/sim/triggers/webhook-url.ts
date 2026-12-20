@@ -55,22 +55,13 @@ export function resolveBlockTriggerId(block: BlockState): string | undefined {
   return undefined
 }
 
-/** A block that deploys as a Generic Webhook trigger, and the trigger it deploys as. */
-export interface WebhookTriggerBlock {
-  blockId: string
-  triggerId: string
-}
-
 /**
- * The Generic Webhook triggers deploying `blocks` registers: every enabled block that resolves to
- * the trigger {@link isGenericWebhookTrigger} names, by the same resolution the deploy's webhook
- * registration uses (`lib/webhooks/deploy`), so a gate on this answer covers every such row that
- * registration writes.
+ * The ids of the enabled blocks in `blocks` that deploy as Generic Webhook triggers
+ * ({@link isGenericWebhookTrigger}), by the same resolution the deploy's webhook registration uses
+ * (`lib/webhooks/deploy`), so a gate on this answer covers every such row that registration writes.
  */
-export function genericWebhookTriggerBlocks(
-  blocks: Record<string, BlockState>
-): WebhookTriggerBlock[] {
-  const triggers: WebhookTriggerBlock[] = []
+export function genericWebhookTriggerBlockIds(blocks: Record<string, BlockState>): string[] {
+  const blockIds: string[] = []
   for (const block of Object.values(blocks)) {
     if (!block || block.enabled === false) continue
     const triggerId = resolveBlockTriggerId(block)
@@ -79,10 +70,10 @@ export function genericWebhookTriggerBlocks(
       isTriggerValid(triggerId) &&
       isGenericWebhookTrigger({ triggerId, provider: getTrigger(triggerId).provider })
     ) {
-      triggers.push({ blockId: block.id, triggerId })
+      blockIds.push(block.id)
     }
   }
-  return triggers
+  return blockIds
 }
 
 /**

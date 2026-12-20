@@ -294,7 +294,11 @@ check('republishing a paused webhook trigger is refused, as resuming it is', asy
   }
 })
 
-check('republishing the generic webhook the live deployment already runs deploys', async () => {
-  await setDraftTriggers([liveHookId])
-  await expect(deploy()).resolves.toMatchObject({ success: true })
-})
+check(
+  'republishing a running generic webhook deploys, even without a stored trigger id',
+  async () => {
+    await setDraftTriggers([liveHookId])
+    await db.update(webhook).set({ providerConfig: {} }).where(eq(webhook.id, liveWebhookId))
+    await expect(deploy()).resolves.toMatchObject({ success: true })
+  }
+)
