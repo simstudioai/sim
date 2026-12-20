@@ -1193,8 +1193,8 @@ export function clearAgentContextMenu(contents: WebContents): void {
 }
 
 /**
- * The final release of a click was sent to a live tab, and the tab was gone when that release
- * was rejected: the release was in flight when the tab closed. Whether it reached the page is
+ * The final release of a click was sent to a live tab, and the tab closed as that release was
+ * rejected: the release was in flight when the tab closed. Whether it reached the page is
  * unknown, so this proves neither delivery nor failure, only that the click must not be repeated.
  */
 export class TabClosedOnReleaseError extends Error {
@@ -1202,6 +1202,28 @@ export class TabClosedOnReleaseError extends Error {
     super('The tab closed while the click release was in flight.')
     this.name = 'TabClosedOnReleaseError'
   }
+}
+
+/**
+ * Whether a tab whose command was just rejected is closing. Chromium detaches the debugger and
+ * rejects in-flight commands as a tab closes itself (`window.close()` in a click handler), a few
+ * milliseconds before Electron destroys the WebContents, so a detached debugger on a live tab
+ * waits for that destruction rather than reading the tab as open.
+ */
+async function isTabClosing(contents: WebContents): Promise<boolean> {
+  if (contents.isDestroyed()) return true
+  if (contents.debugger.isAttached()) return false
+  return new Promise<boolean>((resolve) => {
+    const destroyed = () => {
+      clearTimeout(timer)
+      resolve(true)
+    }
+    const timer = setTimeout(() => {
+      contents.removeListener('destroyed', destroyed)
+      resolve(contents.isDestroyed())
+    }, INPUT_COMMAND_TIMEOUT_MS)
+    contents.once('destroyed', destroyed)
+  })
 }
 
 /**
@@ -1263,7 +1285,8 @@ export async function clickAt(
           clickCount: count,
         })
       } catch (error) {
-        if (finalReleaseToLiveTab && contents.isDestroyed()) throw new TabClosedOnReleaseError()
+        if (finalReleaseToLiveTab && (await isTabClosing(contents)))
+          throw new TabClosedOnReleaseError()
         throw error
       }
     }
