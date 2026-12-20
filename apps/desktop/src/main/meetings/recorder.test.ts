@@ -1211,6 +1211,24 @@ describe('speakers', () => {
     expect(names()).toEqual({ 'Speaker 1': 'Dana Kim' })
   })
 
+  it('keeps the name of a speaker merged into one nobody named', async () => {
+    await startRecording()
+    say('first', { track: 'others', ref: 'others:a:0' })
+    speaker('others:a:0', 'speaker_0')
+    say('second', { track: 'others', ref: 'others:a:1' })
+    speaker('others:a:1', 'speaker_1')
+    nameSpeakers('others:a', { speaker_0: 'Dana Kim' })
+    recorder.heard({
+      type: 'speakers-merged',
+      session: 'others:a',
+      from: 'speaker_0',
+      to: 'speaker_1',
+    })
+    await advance(5 * SECOND)
+    expect(labelled()).toEqual({ first: 'Speaker 2', second: 'Speaker 2' })
+    expect(names()).toMatchObject({ 'Speaker 2': 'Dana Kim' })
+  })
+
   it('cuts a name to what Sim keeps rather than lose it', async () => {
     await startRecording()
     say('hello', { track: 'others', ref: 'others:a:0' })

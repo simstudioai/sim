@@ -19,7 +19,7 @@ import {
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-import { lineColumns, namesLine } from '@/lib/meetings/lines'
+import { lineColumns, namesLine, speakerNameColumn } from '@/lib/meetings/lines'
 
 /** Characters shown of what a person can write without limit. */
 const SUMMARY_CHARACTERS = 100_000
@@ -47,7 +47,7 @@ function transcriptLines(where: SQL | undefined, from: number | undefined) {
       ...lineColumns,
       total: sql<number>`count(*) OVER ()`.mapWith(Number).as('total'),
       bytes:
-        sql<number>`sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${nearest})`
+        sql<number>`sum(octet_length(${meetingSegment.text}) + coalesce(octet_length(${speakerNameColumn}), 0) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${nearest})`
           .mapWith(Number)
           .as('bytes'),
     })

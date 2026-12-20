@@ -49,6 +49,7 @@ const configNames = (process.env.MEETINGS_EVAL_CONFIG ?? 'baseline')
   .split(',')
   .map((name) => name.trim())
   .filter(Boolean)
+assert(configNames.length > 0, 'MEETINGS_EVAL_CONFIG names no configuration')
 
 /** Sent as a live microphone would: each 100 ms of sound once it has been heard. */
 const CHUNK_MS = 100
@@ -525,11 +526,26 @@ function score(meeting: Meeting, record: SessionRecord) {
     const [best] = [...row].sort(([, a], [, b]) => b - a)
     mapping[speaker] = best?.[0] ?? null
   }
+  /**
+   * The strict score's pairing: each voice to at most one real speaker and back, largest overlap
+   * first, so a person split into two voices loses the words of the second.
+   */
+  const strictMapping: Record<string, string> = {}
+  const taken = new Set<string>()
+  const pairs = [...overlapMs].flatMap(([speaker, row]) =>
+    [...row].map(([reference, ms]) => ({ speaker, reference, ms }))
+  )
+  for (const { speaker, reference } of pairs.sort((a, b) => b.ms - a.ms)) {
+    if (speaker in strictMapping || taken.has(reference)) continue
+    strictMapping[speaker] = reference
+    taken.add(reference)
+  }
   let compared = 0
   let correct = 0
   let unmatched = 0
+  let strictCompared = 0
+  let strictCorrect = 0
   for (const word of timedWords) {
-    if (word.speaker === null) continue
     const middle = (word.startMs + word.endMs) / 2
     let truth = overlapping(meeting.reference, longestMs, middle, middle + 1)
     if (truth.length === 0) {
@@ -547,9 +563,14 @@ function score(meeting: Meeting, record: SessionRecord) {
       unmatched += 1
       continue
     }
+    // A word with no speaker counts against the strict score only.
+    strictCompared += 1
+    if (word.speaker === null) continue
     compared += 1
     const mapped = mapping[word.speaker]
     if (truth.some(({ speaker }) => speaker === mapped)) correct += 1
+    const paired = strictMapping[word.speaker]
+    if (truth.some(({ speaker }) => speaker === paired)) strictCorrect += 1
   }
 
   const finalNames = record.names.at(-1)?.names ?? null
@@ -569,6 +590,9 @@ function score(meeting: Meeting, record: SessionRecord) {
       accuracy: ratio(correct, compared),
       correctWords: correct,
       comparedWords: compared,
+      strictAccuracy: ratio(strictCorrect, strictCompared),
+      strictCorrectWords: strictCorrect,
+      strictComparedWords: strictCompared,
       wordsWithoutReference: unmatched,
       wordsWithoutSpeaker: timedWords.filter(({ speaker }) => speaker === null).length,
       hypothesisSpeakers: hypothesisSpeakers.size,
@@ -673,6 +697,10 @@ function aggregate(runs: MeetingRun[]) {
       sum(({ speakerAttribution }) => speakerAttribution.correctWords),
       sum(({ speakerAttribution }) => speakerAttribution.comparedWords)
     ),
+    strictSpeakerAccuracy: ratio(
+      sum(({ speakerAttribution }) => speakerAttribution.strictCorrectWords),
+      sum(({ speakerAttribution }) => speakerAttribution.strictComparedWords)
+    ),
     hypothesisSpeakers: sum(({ speakerAttribution }) => speakerAttribution.hypothesisSpeakers),
     referenceSpeakers: sum(({ speakerAttribution }) => speakerAttribution.referenceSpeakers),
     namedSpeakers: sum(({ namedSpeakers }) => namedSpeakers),
@@ -718,23 +746,23 @@ function summary(report: { gitSha: string | null; startedAt: string; runs: Confi
       '',
       run.description,
       '',
-      '| Meeting | WER | Lines with a speaker | Speaker accuracy | Speakers (found/real) | Split / late | Speaker before line | Commit p50 / p90 | Names |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+      '| Meeting | WER | Lines with a speaker | Speaker accuracy | Strict | Speakers (found/real) | Split / late | Speaker before line | Commit p50 / p90 | Names |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
     )
     for (const meetingRun of run.meetings) {
       const s = meetingRun.score
       if (!s) {
         lines.push(
-          `| ${meetingRun.meeting} | failed: ${meetingRun.error ?? 'unknown'} | | | | | | | |`
+          `| ${meetingRun.meeting} | failed: ${meetingRun.error ?? 'unknown'} | | | | | | | | |`
         )
         continue
       }
       lines.push(
-        `| ${meetingRun.meeting} | ${percent(s.wer)} | ${percent(s.labelCoverage)} (${s.labeledSegments}/${s.spokenSegments}) | ${percent(s.speakerAttribution.accuracy)} | ${s.speakerAttribution.hypothesisSpeakers}/${s.speakerAttribution.referenceSpeakers} | ${s.splitSegments} / ${s.lateSegments} | ${s.ordering.speakerBeforeSegment} | ${millis(s.latency.commitDelayMsP50)} / ${millis(s.latency.commitDelayMsP90)} | ${s.names ? Object.values(s.names).join(', ') || 'none' : 'none'} |`
+        `| ${meetingRun.meeting} | ${percent(s.wer)} | ${percent(s.labelCoverage)} (${s.labeledSegments}/${s.spokenSegments}) | ${percent(s.speakerAttribution.accuracy)} | ${percent(s.speakerAttribution.strictAccuracy)} | ${s.speakerAttribution.hypothesisSpeakers}/${s.speakerAttribution.referenceSpeakers} | ${s.splitSegments} / ${s.lateSegments} | ${s.ordering.speakerBeforeSegment} | ${millis(s.latency.commitDelayMsP50)} / ${millis(s.latency.commitDelayMsP90)} | ${s.names ? Object.values(s.names).join(', ') || 'none' : 'none'} |`
       )
     }
     lines.push(
-      `| **All** | **${percent(total.wer)}** | **${percent(total.labelCoverage)}** | **${percent(total.speakerAccuracy)}** | ${total.hypothesisSpeakers}/${total.referenceSpeakers} | ${total.splitSegments} / ${total.lateSegments} | ${total.speakerBeforeSegment} | | ${total.namedSpeakers} named |`,
+      `| **All** | **${percent(total.wer)}** | **${percent(total.labelCoverage)}** | **${percent(total.speakerAccuracy)}** | **${percent(total.strictSpeakerAccuracy)}** | ${total.hypothesisSpeakers}/${total.referenceSpeakers} | ${total.splitSegments} / ${total.lateSegments} | ${total.speakerBeforeSegment} | | ${total.namedSpeakers} named |`,
       ''
     )
   }

@@ -8,7 +8,6 @@ import { db, runOutsideTransactionContext } from '@sim/db'
 import {
   auditLog,
   meeting,
-  meetingAttendee,
   meetingSegment,
   meetingShare,
   member,
@@ -430,16 +429,6 @@ describe('speaker names', () => {
       .where(eq(organization.id, organizationId))
     expect((await read(id, colleague)).speakers).toEqual([])
     expect((await read(id)).speakers).toHaveLength(1)
-  })
-
-  it('gives a heartbeat the names of the people invited once an event links', async () => {
-    const { id } = await start()
-    expect((await beat(id)).keyterms).not.toContain('Dana Kim')
-    await db.insert(meetingAttendee).values([
-      { meetingId: id, email: 'dana@partner.test', name: 'Dana Kim', isOrganizer: true },
-      { meetingId: id, email: 'sam@partner.test', name: null },
-    ])
-    expect((await beat(id)).keyterms).toContain('Dana Kim')
   })
 })
 

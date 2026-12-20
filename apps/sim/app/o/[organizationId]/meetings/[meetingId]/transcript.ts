@@ -83,8 +83,10 @@ export function transcriptRows(
       continue
     }
     const speaker = speakerName(line, voices)
-    rows.push({ kind: 'speech', key, line, speaker: speaker === speaking ? null : speaker })
-    speaking = speaker
+    // By voice, not name: each voice keeps a heading, and so a way to rename it.
+    const voice = `${line.track}:${line.speakerLabel}:${speaker}`
+    rows.push({ kind: 'speech', key, line, speaker: voice === speaking ? null : speaker })
+    speaking = voice
   }
   if (fullAtMs !== null) rows.push({ kind: 'full', key: 'full', atMs: fullAtMs })
   return rows

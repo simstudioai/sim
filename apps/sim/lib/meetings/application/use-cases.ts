@@ -23,7 +23,7 @@ import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
 import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { startSummary } from '@/lib/meetings/summary/start'
-import { hasSTTService } from '@/lib/speech/realtime'
+import { currentRealtimeSpeechModel, hasSTTService } from '@/lib/speech/realtime'
 
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,
@@ -83,7 +83,10 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
       if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
       await recording.billRecordedTime(alive.id)
     }
-    return { ...alive, keyterms: await readMeetingKeyterms(alive.id) }
+    const keyterms = await readMeetingKeyterms(alive.id)
+    // Terms that would change what its sessions are billed as wait for its next session.
+    const billedAlike = currentRealtimeSpeechModel('meeting', keyterms) === alive.sttModel
+    return billedAlike ? { ...alive, keyterms } : alive
   },
 })
 

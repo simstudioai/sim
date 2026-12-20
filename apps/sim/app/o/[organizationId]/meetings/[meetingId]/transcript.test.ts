@@ -136,7 +136,7 @@ describe('who is speaking', () => {
     ])
   })
 
-  it('reads two voices given the same name as one person talking on, and others apart', () => {
+  it('heads each voice once per turn, even two given the same name, so each can be renamed', () => {
     const lines = [
       others(0, 'Speaker 1'),
       others(1, 'Speaker 3'),
@@ -147,7 +147,7 @@ describe('who is speaking', () => {
     const named = voices(['Speaker 1', 'Priya'], ['Speaker 3', 'Priya'])
     expect(speakers(transcriptRows(lines, named, null))).toEqual([
       'Priya',
-      null,
+      'Priya',
       'Speaker 2',
       'Me',
       'Speaker 2',

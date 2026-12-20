@@ -3,7 +3,14 @@
  * stretch is billed once however its capture ends and reopens, and when speech is refused.
  */
 import { db } from '@sim/db'
-import { meetingShare, organization, outboxEvent, usageLog } from '@sim/db/schema'
+import {
+  meetingAttendee,
+  meetingShare,
+  organization,
+  outboxEvent,
+  usageLog,
+  user,
+} from '@sim/db/schema'
 import { authMock, authMockFns, createMockRequest } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
@@ -389,6 +396,37 @@ function chooseOpenAI(): void {
 }
 
 const BOTH = ['elevenlabs-realtime', 'openai-realtime']
+
+describe('key terms', () => {
+  const invite = (meetingId: string) =>
+    db.insert(meetingAttendee).values([
+      { meetingId, email: 'dana@partner.test', name: 'Dana Kim', isOrganizer: true },
+      { meetingId, email: 'sam@partner.test', name: null },
+    ])
+
+  it('gives a heartbeat the names of the people invited once an event links', async () => {
+    const id = await start()
+    expect((await openSession(id, { track: 'others' })).status).toBe(200)
+    expect((await beat(id)).keyterms).not.toContain('Dana Kim')
+    await invite(id)
+    expect((await beat(id)).keyterms).toContain('Dana Kim')
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
+  })
+
+  it('keeps terms from a session billed without them, until its next session', async () => {
+    await db.update(user).set({ name: 'A' }).where(eq(user.id, owner))
+    await db.update(organization).set({ name: 'B' }).where(eq(organization.id, organizationId))
+    const id = await start()
+    const { url } = await (await openSession(id, { track: 'others' })).json()
+    expect(new URL(url).searchParams.getAll('keyterms')).toEqual([])
+    await invite(id)
+    expect((await beat(id)).keyterms).toBeUndefined()
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+    const next = await (await openSession(id, { track: 'others' })).json()
+    expect(new URL(next.url).searchParams.getAll('keyterms')).toEqual(['Dana Kim'])
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
+  })
+})
 
 describe('speech sessions', () => {
   it('gives an app the chosen provider, and refuses one too old to speak it', async () => {

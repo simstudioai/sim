@@ -94,8 +94,8 @@ function SpeakerNameOptions({ meeting, label, name, saving, onSave }: SpeakerNam
   )
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // Letters typed here are a name, not a jump to the menu row they start.
-    event.stopPropagation()
+    // Letters typed here are a name, not a jump to the menu row they start; Escape still closes it.
+    if (event.key !== 'Escape') event.stopPropagation()
     if (event.key === 'Enter') {
       event.preventDefault()
       const typed = draft.trim()

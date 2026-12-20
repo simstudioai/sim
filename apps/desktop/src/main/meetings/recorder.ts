@@ -699,7 +699,10 @@ export class MeetingRecorder {
       if (number === merged) meeting.speakers.set(speaker, kept)
     }
     meeting.speakers.set(to, kept)
-    const name = meeting.names.get(to)
+    // The lines go to the kept number, so a name only the merged one had goes with them.
+    const name =
+      meeting.names.get(to) ??
+      (meeting.nameByNumber.has(kept) ? undefined : meeting.nameByNumber.get(merged))
     if (name !== undefined) this.nameNumber(meeting, kept, name)
     if (kept === merged) return
     for (const [seq, number] of meeting.speakerBySeq) {

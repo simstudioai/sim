@@ -135,6 +135,7 @@ def main() -> None:
 
     if not shutil.which("ffmpeg"):
         sys.exit("ffmpeg is not on PATH (apt-get install -y ffmpeg)")
+    os.makedirs(args.out, exist_ok=True)
     cache = args.cache or os.path.join(args.out, ".cache")
     os.makedirs(cache, exist_ok=True)
 
