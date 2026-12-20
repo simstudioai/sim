@@ -724,7 +724,10 @@ test.describe('saved password autofill', () => {
     await hideBrowserPanel(host, SCOPE)
     await attachBrowserPanel(host, FRESH_SCOPE, 130)
     await panelAction(host, FRESH_SCOPE, { action: 'navigate', url })
-    await expect.poll(() => inPage<string>(app, url, 'document.readyState')).toBe('complete')
+    // The tab exists only once the navigation commits; until then the read finds no page.
+    await expect
+      .poll(() => inPage<string>(app, url, 'document.readyState').catch(() => null))
+      .toBe('complete')
     return url
   }
 
@@ -760,9 +763,9 @@ test.describe('saved password autofill', () => {
       .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
       .toBe('Your password is typed-secret-42')
 
-    // The typed value reaches main a moment after the last keystroke, so the read is retried.
-    await expect.poll(firstAgentRead).toContain('Your password is [redacted]')
-    expect(await firstAgentRead()).not.toContain('typed-secret')
+    const read = await firstAgentRead()
+    expect(read).toContain('Your password is [redacted]')
+    expect(read).not.toContain('typed-secret')
   })
 
   test('the agent never fills a form that would put the password in the address', async () => {
