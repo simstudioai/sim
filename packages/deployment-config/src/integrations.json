@@ -33897,6 +33897,34 @@
       "updatedAt": "2026-11-10"
     },
     {
+      "type": "voyageai",
+      "slug": "voyage-ai",
+      "name": "Voyage AI",
+      "description": "Contextualized embeddings and reranking",
+      "longDescription": "Embed documents with Voyage AI contextualized models, so each chunk vector reflects the whole document around it, and rerank texts against a query with Voyage AI rerankers.",
+      "bgColor": "#7B4DFF",
+      "iconName": "EmbeddingsIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/voyageai",
+      "operations": [
+        {
+          "name": "Contextualized Embeddings",
+          "description": "Embed documents with a contextualized model: Voyage splits each document into chunks, and every chunk vector also reflects the whole document it came from"
+        },
+        {
+          "name": "Rerank",
+          "description": "Rank a list of texts by relevance to a query with a Voyage AI reranker, most relevant first"
+        }
+      ],
+      "operationCount": 2,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "category": "tools",
+      "integrationType": "ai",
+      "tags": ["llm", "vector-search"],
+      "updatedAt": "2026-12-16"
+    },
+    {
       "type": "wealthbox",
       "slug": "wealthbox",
       "name": "Wealthbox",
