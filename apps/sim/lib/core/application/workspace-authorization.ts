@@ -356,6 +356,31 @@ export async function requireUserCredentialCapabilities(
 }
 
 /**
+ * What {@link authorizeWorkspaceOperation} refuses a personal API key or OAuth token with in
+ * `context`, or `null` when the credential may proceed: the workspace's personal-key setting,
+ * then the caller's permission group ({@link requireUserCredentialCapabilities}). For the surfaces
+ * that authorize outside the funnel; call it after their own workspace role check, so a
+ * non-member is not told how the workspace is configured. Returned rather than thrown so each
+ * surface can render it in its own envelope.
+ *
+ * permission-group-enforced: personal_api_key.use, oauth_apps.use, cli.use, oauth_apps.client — the funnel's credential checks for surfaces outside it.
+ */
+export async function userCredentialRefusalError(
+  principal: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
+  context: WorkspaceAuthorizationContext,
+  executor?: DbOrTx
+): Promise<ForbiddenOperationError | null> {
+  if (!context.allowPersonalApiKeys) return new PersonalApiKeysDisabledError()
+  try {
+    await requireUserCredentialCapabilities(principal, context, executor)
+    return null
+  } catch (error) {
+    if (error instanceof ForbiddenOperationError) return error
+    throw error
+  }
+}
+
+/**
  * The account-level config of the organization that owns the workspace, for a caller who is its
  * member; `undefined` for anyone else, who keeps only the workspace group's check, and when
  * permission groups don't govern the organization, whose ungoverned config allows every app.

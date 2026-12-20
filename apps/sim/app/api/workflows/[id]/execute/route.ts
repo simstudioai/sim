@@ -8,11 +8,7 @@ import { generateId } from '@sim/utils/id'
 import type { BlockState } from '@sim/workflow-types/workflow'
 import { eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
-import {
-  PERSONAL_KEY_DENIED,
-  READ_ONLY_API_KEY_DENIED,
-  WORKSPACE_KEY_SCOPE_DENIED,
-} from '@/lib/api-key/policy-messages'
+import { READ_ONLY_API_KEY_DENIED, WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import {
   executeWorkflowBodySchema,
   executeWorkflowHeadersSchema,
@@ -22,6 +18,7 @@ import {
 } from '@/lib/api/contracts/workflows'
 import { hasExternalApiCredentials } from '@/lib/api/server/credential-headers'
 import { AuthType, checkHybridAuth } from '@/lib/auth/hybrid'
+import { userCredentialRefusal } from '@/lib/auth/user-credential-policy'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import {
   assertBillingAttributionSnapshot,
@@ -161,7 +158,6 @@ import {
   createStreamingResponse,
 } from '@/lib/workflows/streaming/streaming'
 import { createHttpResponseFromBlock, workflowHasResponseBlock } from '@/lib/workflows/utils'
-import { getWorkspaceBillingSettings } from '@/lib/workspaces/utils'
 import {
   PublicApiNotAllowedError,
   validatePublicApiAllowed,
@@ -1059,19 +1055,19 @@ async function handleExecutePost(
     } else {
       throw new Error('Authenticated workflow execution is missing its principal')
     }
-    if (auth.authType === AuthType.API_KEY) {
-      if (auth.apiKeyType === 'workspace' && auth.workspaceId !== workflowWorkspaceId) {
-        return NextResponse.json({ error: WORKSPACE_KEY_SCOPE_DENIED }, { status: 403 })
-      }
-
-      if (auth.apiKeyType === 'personal') {
-        const workspaceSettings = workflowWorkspaceId
-          ? await getWorkspaceBillingSettings(workflowWorkspaceId)
-          : null
-        if (!workspaceSettings?.allowPersonalApiKeys) {
-          return NextResponse.json({ error: PERSONAL_KEY_DENIED }, { status: 403 })
-        }
-      }
+    if (
+      auth.authType === AuthType.API_KEY &&
+      auth.apiKeyType === 'workspace' &&
+      auth.workspaceId !== workflowWorkspaceId
+    ) {
+      return NextResponse.json({ error: WORKSPACE_KEY_SCOPE_DENIED }, { status: 403 })
+    }
+    const credentialRefusal = await userCredentialRefusal(auth, workflowWorkspaceId)
+    if (credentialRefusal) {
+      return NextResponse.json(
+        { error: credentialRefusal.message, details: credentialRefusal.details },
+        { status: credentialRefusal.status }
+      )
     }
 
     /**

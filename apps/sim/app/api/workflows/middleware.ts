@@ -3,12 +3,13 @@ import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/work
 import type { NextRequest } from 'next/server'
 import { WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import { type AuthResult, checkHybridAuth } from '@/lib/auth/hybrid'
+import { userCredentialRefusal } from '@/lib/auth/user-credential-policy'
 import { getWorkflowById } from '@/lib/workflows/utils'
 
 const logger = createLogger('WorkflowMiddleware')
 
 export interface ValidationResult {
-  error?: { message: string; status: number }
+  error?: { message: string; status: number; details?: { code: string } }
   workflow?: any
   auth?: AuthResult
 }
@@ -70,6 +71,9 @@ export async function validateWorkflowAccess(
         },
       }
     }
+
+    const credentialRefusal = await userCredentialRefusal(auth, workflow.workspaceId)
+    if (credentialRefusal) return { error: credentialRefusal }
 
     return { workflow, auth }
   } catch (error) {

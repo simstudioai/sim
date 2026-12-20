@@ -6,9 +6,15 @@ import { count, eq, inArray } from 'drizzle-orm'
 import { adminAccessControlOperations } from '@/lib/admin/access-control/operations'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { adminPagination } from '@/lib/admin/pagination'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { withLockTimeout } from '@/lib/db/advisory-locks'
+import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 
 const logger = createLogger('AdminAccessControl')
+
+/** How long the bulk delete waits for the organization and permission-group locks. */
+const LOCK_WAIT_TIMEOUT_MS = 5_000
 
 /** Every permission group, or one organization's, with its member count. Unpaginated. */
 export const listAdminPermissionGroups = defineAdminUseCase(
@@ -68,10 +74,34 @@ export const deleteAdminPermissionGroups = defineAdminUseCase(
     const { organizationId, reason } = input
     if (!organizationId) throw new OrchestrationError('validation', 'organizationId is required')
 
-    const existingGroups = await db
-      .select({ id: permissionGroup.id, name: permissionGroup.name })
-      .from(permissionGroup)
-      .where(eq(permissionGroup.organizationId, organizationId))
+    /**
+     * Under the organization mutation lock, then the permission-group lock, as every group write
+     * takes them, so a group created or a member added meanwhile is deleted too rather than
+     * surviving the churn. Not `withPermissionGroupMutation`: it refuses an organization off the
+     * Enterprise plan, which is the organization this endpoint cleans up after. The lock wait is
+     * bounded; the cascading delete under the locks keeps the caller's own `lock_timeout`.
+     */
+    const { existingGroups, membersRemoved } = await db.transaction(async (tx) => {
+      await withLockTimeout(tx, LOCK_WAIT_TIMEOUT_MS, async () => {
+        await acquireOrganizationMutationLock(tx, organizationId)
+        await acquirePermissionGroupOrgLock(tx, organizationId, {
+          lockTimeoutAlreadyBounded: true,
+        })
+      })
+      const groups = await tx
+        .select({ id: permissionGroup.id, name: permissionGroup.name })
+        .from(permissionGroup)
+        .where(eq(permissionGroup.organizationId, organizationId))
+      if (groups.length === 0) return { existingGroups: groups, membersRemoved: 0 }
+
+      const groupIds = groups.map((g) => g.id)
+      const [memberCountResult] = await tx
+        .select({ count: count() })
+        .from(permissionGroupMember)
+        .where(inArray(permissionGroupMember.permissionGroupId, groupIds))
+      await tx.delete(permissionGroup).where(inArray(permissionGroup.id, groupIds))
+      return { existingGroups: groups, membersRemoved: memberCountResult?.count ?? 0 }
+    })
 
     if (existingGroups.length === 0) {
       return {
@@ -83,15 +113,6 @@ export const deleteAdminPermissionGroups = defineAdminUseCase(
         },
       }
     }
-
-    const groupIds = existingGroups.map((g) => g.id)
-    const [memberCountResult] = await db
-      .select({ count: count() })
-      .from(permissionGroupMember)
-      .where(inArray(permissionGroupMember.permissionGroupId, groupIds))
-    const membersRemoved = memberCountResult?.count ?? 0
-
-    await db.delete(permissionGroup).where(inArray(permissionGroup.id, groupIds))
 
     for (const group of existingGroups) {
       recordAudit({

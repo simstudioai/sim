@@ -146,7 +146,7 @@ export const listOrganizationAccessRequestsQuerySchema = z
 const accessRequestOutcomeSchema = z
   .enum(ACCESS_REQUEST_OUTCOMES)
   .describe(
-    'For a permission request: `grant` gives only the requester the item through an access grant and changes no group; `policy` changes their governing group for everyone it governs. Defaults to `policy`.'
+    'For a permission request: `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes their governing group for everyone it governs. Defaults to `policy`.'
   )
 
 /** What a reviewer chooses before previewing a permission request; the fingerprint covers it. */
@@ -178,7 +178,7 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
       outcome: accessRequestOutcomeSchema
         .optional()
         .describe(
-          'For a permission request: the outcome the preview was taken with. `grant` gives only the requester the item; `policy` changes their governing group. Defaults to `policy`.'
+          'For a permission request: the outcome the preview was taken with. `grant` gives only the requester the item and its prerequisites; `policy` changes their governing group. Defaults to `policy`.'
         ),
       endsAt: z.iso
         .datetime({ offset: true })
@@ -367,6 +367,23 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
       .nullable()
       .describe(
         'Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request.'
+      ),
+    grantItems: z
+      .array(
+        z.object({
+          key: z.string().describe('The item key.'),
+          label: z.string().describe('What the item is called.'),
+          includedForKey: z
+            .string()
+            .nullable()
+            .describe(
+              'The requested item this one is a prerequisite of; null for the requested item itself.'
+            ),
+        })
+      )
+      .nullable()
+      .describe(
+        'What a `grant` outcome gives the requester: the requested item and each prerequisite it needs, such as a model’s provider or a tool’s integration. Each one is turned on for the requester. Null for `policy` and for a fulfilled request.'
       ),
     alreadyAvailable: z
       .boolean()
