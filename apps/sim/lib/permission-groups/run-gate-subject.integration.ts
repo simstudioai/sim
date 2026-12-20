@@ -40,6 +40,7 @@ vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 import { createAccessGrant } from '@/lib/access-grants/application/use-cases'
 import { capabilityGovernedPrincipalSubject } from '@/lib/core/application/workspace-authorization'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
+import { encryptManagedMcpTokens } from '@/lib/credentials/managed-mcp'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
@@ -69,7 +70,7 @@ const mcpServerId = generateId()
 const managedServerId = generateId()
 const credentialGroupId = generateId()
 const enrollmentId = generateId()
-const managedCredentialId = generateId()
+const managedCredentialId = `mcp-cg-${generateId()}`
 const MCP_REFUSAL = 'MCP tools are not allowed'
 
 const session = (userId: string): SessionPrincipal => ({
@@ -279,7 +280,13 @@ describe('a run gate subject', () => {
       displayName: 'Notion',
       credentialGroupEnrollmentId: enrollmentId,
       mcpServerId: managedServerId,
-      createdBy: billedId,
+      managedOauthStatus: 'active',
+      grantedAt: now,
+      mcpTools: [],
+      encryptedOauthTokenSet: await encryptManagedMcpTokens({
+        access_token: 'fixture-access',
+        token_type: 'Bearer',
+      }),
     })
     await db.insert(workflow).values({
       id: workflowId,
