@@ -1054,17 +1054,17 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
      */
     const reached = new Map<string, SearchedQuery[]>()
     for (const entry of searched) {
-      const key = JSON.stringify([entry.status.provider, entry.status.queryIndex ?? null])
-      reached.set(key, [...(reached.get(key) ?? []), entry])
+      const key = `${entry.status.provider}:${entry.status.queryIndex ?? ''}`
+      const group = reached.get(key)
+      if (group) group.push(entry)
+      else reached.set(key, [entry])
     }
-    for (const [first, ...rest] of reached.values()) {
-      if (!first || ![first, ...rest].every((entry) => entry.outOfScope)) continue
+    for (const entries of reached.values()) {
+      const [first] = entries
+      if (!first || !entries.every((entry) => entry.outOfScope)) continue
       first.status = {
         ...first.status,
-        message: joinMessages([
-          first.status.message,
-          ...[first, ...rest].map((entry) => entry.outOfScope),
-        ]),
+        message: joinMessages([first.status.message, ...entries.map((entry) => entry.outOfScope)]),
       }
     }
     /**

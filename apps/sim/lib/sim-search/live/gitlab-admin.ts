@@ -295,13 +295,8 @@ export async function resolveAdminGitLabAccount(owner: ResourceOwner, account: L
   )
   const [first, ...rest] = opened.flat()
   if (!first) throw unavailable()
-  if (
-    rest.some(
-      (member) =>
-        searchedAs(member.source.config, member.token) !==
-        searchedAs(first.source.config, first.token)
-    )
-  )
+  const expected = searchedAs(first.source.config, first.token)
+  if (rest.some((member) => searchedAs(member.source.config, member.token) !== expected))
     throw unavailable()
   const origin = `https://${normalizeGitLabHost(first.source.config.host)}`
   return {
