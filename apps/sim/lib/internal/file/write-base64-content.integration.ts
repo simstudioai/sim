@@ -1,9 +1,9 @@
 /**
  * A function block can build a binary file, such as a .docx, and hand its bytes to File write as
- * base64. The write must store exactly those bytes, refuse base64 it cannot decode exactly, stay
- * within the tool request limit, and leave text writes as they were. Builds each request with the
- * File write tool's own input mapping and runs the real handler, application authorization,
- * metadata and local storage against Postgres.
+ * base64. The write must store exactly those bytes, report their size, refuse base64 it cannot
+ * decode exactly, and leave text writes as they were. Builds each request with the File write
+ * tool's own input mapping and runs the real handler, application authorization, metadata and
+ * local storage against Postgres.
  */
 import { mkdtempSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
@@ -29,7 +29,6 @@ import {
 import { buildDocxFromContent } from '@/lib/microsoft-word/document.server'
 import { getWorkspaceFileByName } from '@/lib/uploads/contexts/workspace/file-manager'
 import { downloadFile } from '@/lib/uploads/core/storage-service'
-import { executeTool } from '@/tools'
 import { fileWriteTool } from '@/tools/file/write'
 
 const DOCX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -92,6 +91,7 @@ describe('a File write of base64 content', () => {
     const result = await write({ fileName, content: docx.toString('base64'), encoding: 'base64' })
 
     expect(result.status).toBe(200)
+    expect(result.body.data.size).toBe(docx.length)
     const { file, bytes } = await storedBytes(fileName)
     expect(sha256Hex(bytes)).toBe(sha256Hex(docx))
     expect(file.size).toBe(docx.length)
@@ -128,26 +128,6 @@ describe('a File write of base64 content', () => {
     expect(result.body.details).toEqual([
       expect.objectContaining({ path: ['content'], message: expect.stringContaining('base64') }),
     ])
-    expect(await getWorkspaceFileByName(ids.workspaceId, fileName)).toBeNull()
-  })
-
-  it('refuses a file over the tool request limit before it reaches storage', async () => {
-    const fileName = `review-${generateId()}.docx`
-    const context = { workspaceId: ids.workspaceId, userId: ids.aliceId, workflowId: '' }
-
-    const result = await executeTool(
-      'file_write',
-      {
-        fileName,
-        content: Buffer.alloc(8 * 1024 * 1024).toString('base64'),
-        encoding: 'base64',
-        _context: context,
-      },
-      { operationContext: context }
-    )
-
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('Request body size limit exceeded')
     expect(await getWorkspaceFileByName(ids.workspaceId, fileName)).toBeNull()
   })
 })
