@@ -714,9 +714,11 @@ func choosePopUpOption(_ popUp: AXUIElement, title: String, pid: pid_t) async th
     return false
 }
 /// A menu item's keyboard shortcut in macOS notation, such as ⌥⌘N, so the agent can use real shortcuts.
-func menuShortcut(_ item: AXUIElement) -> String? {
-    guard let char = attribute(item, "AXMenuItemCmdChar") as? String, !char.isEmpty, char.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7f }) else { return nil }
-    let modifiers = (attribute(item, "AXMenuItemCmdModifiers") as? NSNumber)?.intValue ?? 0
+/// The attributes `menuShortcut` reads, so a caller can fetch them in the same batched read as the item's role and title.
+let MENU_SHORTCUT_ATTRIBUTES = ["AXMenuItemCmdChar", "AXMenuItemCmdModifiers"]
+func menuShortcut(_ values: [String: CFTypeRef]) -> String? {
+    guard let char = values["AXMenuItemCmdChar"] as? String, !char.isEmpty, char.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7f }) else { return nil }
+    let modifiers = (values["AXMenuItemCmdModifiers"] as? NSNumber)?.intValue ?? 0
     var text = ""
     if modifiers & 4 != 0 { text += "⌃" }
     if modifiers & 2 != 0 { text += "⌥" }
@@ -1134,7 +1136,7 @@ final class Snapshot {
                 if let text = attribute(caption, kAXValueAttribute) as? String ?? attribute(caption, kAXTitleAttribute) as? String, !text.isEmpty { labels = [text] }
             }
             if labels.isEmpty { labels = [kAXPlaceholderValueAttribute, kAXHelpAttribute].compactMap { values[$0] as? String }.filter { !$0.isEmpty } }
-            if role == kAXMenuItemRole, let shortcut = menuShortcut(element) { labels.append(shortcut) }
+            if role == kAXMenuItemRole, let shortcut = menuShortcut(attributes(element, MENU_SHORTCUT_ATTRIBUTES)) { labels.append(shortcut) }
             if !isSecure, !labels.isEmpty { node["label"] = bounded(labels.joined(separator: " "), 1024) }
             if !isSecure, let raw = values[kAXValueAttribute] {
                 if let value = raw as? String { node["value"] = bounded(value, 2048) }
@@ -1191,7 +1193,7 @@ final class Snapshot {
     /// (a menu item's without its shortcut), narrowed by role. With role AXMenuItem an item of a closed menu
     /// counts too, looked up in the app's menus directly so an item the observation left out for space is
     /// counted as well. A failure returned rather than thrown is one that UI still appearing can resolve.
-    func element(labelled label: String, role: String?) throws -> Result<String, ComputerError> {
+    func element(labelled label: String, role: String?, before deadline: Date) throws -> Result<String, ComputerError> {
         let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
         let onScreen = nodes.filter { node in
             node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && (node["label"] as? String).map { labelMatches($0, label) } == true
@@ -1205,7 +1207,7 @@ final class Snapshot {
             guard NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid else {
                 return .failure(ComputerError("element_unavailable", "No open menu has an item \(described), and an app runs commands from its closed menus only while it is in front: retry the batch with activateFirst: true."))
             }
-            let items = try menuItems(labelled: label)
+            let items = try menuItems(labelled: label, before: deadline)
             if items.count == 1 { return .success(register(items[0])) }
             if items.count > 1 { throw ComputerError("element_unavailable", "\(items.count) menu items are \(described); observe the app and use an elementId.") }
         }
@@ -1242,19 +1244,20 @@ final class Snapshot {
     /// The app's menu items with this label, searched through every menu, open or closed, except the Apple
     /// menu (Lock Screen, Log Out and Restart run without asking). A closed menu's items report the enabled
     /// state of the last time they were shown, so it is not a filter here: the app checks the item when pressed.
-    func menuItems(labelled label: String) throws -> [AXUIElement] {
+    func menuItems(labelled label: String, before deadline: Date) throws -> [AXUIElement] {
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.25)
         guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return [] }
         var queue = [unsafeBitCast(raw, to: AXUIElement.self)], next = 0, found: [AXUIElement] = []
         while next < queue.count && next < 3000 {
             if next % 100 == 0 { try checkCancellation() }
+            guard Date() < deadline else { throw ComputerError("element_unavailable", "The batch ran out of time looking through the app's menus for \(bounded(label, 200)).") }
             let element = queue[next]; next += 1
             AXUIElementSetMessagingTimeout(element, 0.25)
-            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute])
+            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute] + MENU_SHORTCUT_ATTRIBUTES)
             if values[kAXRoleAttribute] as? String == kAXMenuItemRole,
                let title = values[kAXTitleAttribute] as? String, !title.isEmpty,
-               labelMatches(title, label) || menuShortcut(element).map({ labelMatches(title + " " + $0, label) }) == true {
+               labelMatches(title, label) || menuShortcut(values).map({ labelMatches(title + " " + $0, label) }) == true {
                 found.append(element)
             }
             let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
@@ -1788,6 +1791,9 @@ final class Driver {
         case "batch":
             let steps = try required(p.steps, "steps")
             var completed = 0
+            // The desktop app gives the whole request 30 s; stopping here leaves room for one more step and
+            // reports how far the batch got, where a timeout would lose that.
+            let deadline = Date().addingTimeInterval(18)
             func stopped(_ message: String) -> [String: Any] {
                 ["kind": "action", "action": "batch", "bundleId": bundle, "dispatched": true, "verified": false,
                  "sequence": ["completedSteps": completed, "totalSteps": steps.count, "error": bounded((message + " The remaining steps were not run; observe the app before continuing, and do not retry the batch."), 2000)]]
@@ -1806,6 +1812,7 @@ final class Driver {
                     if completed == 0 { throw error }
                     return stopped("Stopped before step \(index + 1).")
                 }
+                if index > 0 && Date() >= deadline { return stopped("The batch ran out of time before step \(index + 1).") }
                 let followsLabel = labelFound && step.elementId == nil && step.windowId == nil && (step.action == "press_key" || (step.action == "type_text" && step.x == nil))
                 if screenChanged && step.label == nil && !followsLabel {
                     return stopped("A step before step \(index + 1) opened or closed a window, sheet, menu or popover, so steps that use this snapshot's references no longer apply.")
@@ -1826,10 +1833,10 @@ final class Driver {
                         for attempt in 0... {
                             _ = try await execute(Request(id: request.id, method: "get_app_state", params: Parameters(bundleId: bundle)))
                             target = try required(snapshots[bundle], "observation")
-                            switch try target.element(labelled: label, role: step.role) {
+                            switch try target.element(labelled: label, role: step.role, before: deadline) {
                             case .success(let id): params.elementId = id
                             case .failure(let error):
-                                guard (index > 0 || step.role == kAXMenuItemRole) && attempt < 3 else { throw error }
+                                guard (index > 0 || step.role == kAXMenuItemRole) && attempt < 3 && Date() < deadline else { throw error }
                                 try await Task.sleep(for: .milliseconds(250))
                                 continue
                             }
