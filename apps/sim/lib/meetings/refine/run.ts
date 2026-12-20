@@ -139,7 +139,6 @@ export async function refineMeeting(
     })
     .from(meeting)
     .where(meetingAwaiting(request))
-  const uploaded = rows.filter(({ status }) => status === 'uploaded')
   if (!state || !state.endedAt) {
     await dropTracks(request, rows, 'superseded')
     return
@@ -150,6 +149,10 @@ export async function refineMeeting(
     'awaiting_upload',
     'abandoned',
     'not_uploaded'
+  )
+  // Read after the cut-off: a report taken just before it still counts.
+  const uploaded = (await db.select().from(meetingAudio).where(audioOfRequest(request))).filter(
+    ({ status }) => status === 'uploaded'
   )
 
   const createdAt = Math.min(...rows.map((row) => row.createdAt.getTime()))

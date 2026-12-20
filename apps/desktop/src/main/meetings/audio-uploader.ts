@@ -107,8 +107,8 @@ export class AudioUploader {
           return 'unavailable'
         }
       } catch (error) {
-        if (unreadable) {
-          logger.error('Meeting audio could not be read', { error: getErrorMessage(error) })
+        if (unreadable || error instanceof UnsendableAudioError) {
+          logger.error('Meeting audio could not be sent', { error: getErrorMessage(error) })
           return 'unavailable'
         }
         logger.warn('Meeting audio did not get through', { error: getErrorMessage(error) })
@@ -142,21 +142,25 @@ export class AudioUploader {
   }
 }
 
+/** A PUT that can never succeed as asked, so trying it again would only wait out the URL. */
+class UnsendableAudioError extends Error {}
+
 /**
  * PUTs the audio with Electron's network stack, so it goes through the Mac's proxy settings as the
  * rest of Sim Desktop does. The body is gathered first, at most a track's size cap, so storage gets
  * the exact `Content-Length` it signed for rather than a chunked upload it would refuse.
  */
 export const putAudioOverNet: PutAudio = async ({ url, headers, body, bytes, signal }) => {
-  if (new URL(url).protocol !== 'https:') throw new Error('Audio goes over HTTPS only')
+  if (new URL(url).protocol !== 'https:')
+    throw new UnsendableAudioError('Audio goes over HTTPS only')
   const chunks: Uint8Array[] = []
   let gathered = 0
   for await (const chunk of body) {
     gathered += chunk.byteLength
-    if (gathered > bytes) throw new Error('The audio is larger than declared')
+    if (gathered > bytes) throw new UnsendableAudioError('The audio is larger than declared')
     chunks.push(chunk)
   }
-  if (gathered !== bytes) throw new Error('The audio is smaller than declared')
+  if (gathered !== bytes) throw new UnsendableAudioError('The audio is smaller than declared')
   const response = await net.fetch(url, {
     method: 'PUT',
     headers,
