@@ -1303,7 +1303,7 @@ let PERMANENT_DELETE_TITLES: Set<String> = ["empty trash", "empty bin", "delete 
 /// Refuses the controls computer use never operates: the Apple menu, and the Trash owners' permanent deletes.
 /// Moving items to the Trash stays available.
 func requirePermittedControl(_ element: AXUIElement, pid: pid_t, bundle: String?) throws {
-    let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, "AXMenuItemCmdVirtualKey", "AXMenuItemCmdModifiers"])
+    let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, "AXMenuItemCmdVirtualKey", "AXMenuItemCmdChar", "AXMenuItemCmdModifiers"])
     let role = values[kAXRoleAttribute] as? String
     if role == kAXMenuItemRole || role == kAXMenuBarItemRole, inAppleMenu(element, pid: pid) {
         throw ComputerError("protected_control", "Computer use does not operate the Apple menu (Restart, Shut Down, Log Out, Lock Screen); ask the user.")
@@ -1311,8 +1311,10 @@ func requirePermittedControl(_ element: AXUIElement, pid: pid_t, bundle: String?
     guard let bundle, TRASH_OWNERS.contains(bundle.lowercased()), role == kAXMenuItemRole || role == kAXButtonRole else { return }
     let key = (values["AXMenuItemCmdVirtualKey"] as? NSNumber)?.intValue
     let modifiers = (values["AXMenuItemCmdModifiers"] as? NSNumber)?.intValue ?? 0
-    // Modifier bits: 1 Shift, 2 Option, 8 no Command. Plain Command-Delete is Move to Trash.
-    let deletesShortcut = (key == 51 || key == 117) && modifiers & 8 == 0 && modifiers & 3 != 0
+    // Delete, by key code or by the control character Cocoa reports for it. Modifier bits: 1 Shift, 2 Option,
+    // 8 no Command. Plain Command-Delete is Move to Trash.
+    let deleteKey = key == 51 || key == 117 || ["\u{8}", "\u{7f}"].contains(values["AXMenuItemCmdChar"] as? String ?? "")
+    let deletesShortcut = deleteKey && modifiers & 8 == 0 && modifiers & 3 != 0
     let titles = [kAXTitleAttribute, kAXDescriptionAttribute].compactMap { values[$0] as? String }
         .map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "…. ")) }
     if deletesShortcut || titles.contains(where: PERMANENT_DELETE_TITLES.contains) {
@@ -1433,6 +1435,15 @@ func layoutKeyCodes(_ source: TISInputSource) -> LayoutKeyCodes? {
             let name = aliases[last] ?? last
             let layoutCode = name.count == 1 ? (layout ?? currentLayoutKeyCodes())?.code(for: name, flags: flags) : nil
             guard let code = layoutCode ?? ANSI_KEY_CODES[name] else { throw ComputerError("unsupported_key", "Unsupported key name. Use names such as Enter, Tab, Escape, Backspace, Delete (forward delete), Left, PageUp, F5, or a single character, with Cmd/Shift/Alt/Ctrl modifiers.") }
+            // The Apple menu's Log Out (Shift-Command-Q, with Option without asking), Lock Screen (Control-Command-Q) and
+            // Force Quit (Option-Command-Escape), and Control-F2, which moves keyboard focus to the menu bar. Q is matched by
+            // the key the app reads as Command-Q, so a layout that types another letter there is covered too.
+            let command = flags.contains(.maskCommand)
+            let quitKey = (layout ?? currentLayoutKeyCodes())?.code(for: "q", flags: .maskCommand) ?? 12
+            if (command && code == quitKey && !flags.isDisjoint(with: [.maskShift, .maskControl]))
+                || (name == "escape" && command && flags.contains(.maskAlternate)) || (name == "f2" && flags.contains(.maskControl)) {
+                throw ComputerError("protected_control", "Computer use does not send system shortcuts (Log Out, Lock Screen, Force Quit, menu-bar focus); ask the user.")
+            }
             return KeyChord(code: code, flags: flags, name: name)
 }
 /// The actions a batch may run; each is validated again by its own action path when it runs.
@@ -1493,23 +1504,26 @@ func sendEditorKey(element: AXUIElement, pid: pid_t, chord: KeyChord) throws {
     }
     try postChord(pid: pid, chord: chord)
 }
-/// Sends a chord unless it is one computer use never sends: the Apple menu's Log Out (Shift-Command-Q, and with
-/// Option without asking), Lock Screen (Control-Command-Q), Force Quit (Option-Command-Escape) and the menu-bar
-/// focus key (Control-F2) in every app, and in Finder or the Dock a Command-Delete with Shift or Option, which
-/// empties the Trash or deletes without it.
+/// Sends a chord unless it would run a command computer use never runs: any key but Escape while the Apple menu is
+/// open, where arrows and type-to-select reach Log Out, and in Finder or the Dock a Command-Delete with Shift or
+/// Option, which empties the Trash or deletes without it. Moving items to the Trash stays available.
 func postChord(pid: pid_t, chord: KeyChord) throws {
-    let command = chord.flags.contains(.maskCommand)
-    let systemChord = (chord.name == "q" && command && (chord.flags.contains(.maskShift) || chord.flags.contains(.maskControl)))
-        || (chord.name == "escape" && command && chord.flags.contains(.maskAlternate))
-        || (chord.name == "f2" && chord.flags.contains(.maskControl))
-    let permanentDelete = ["backspace", "delete"].contains(chord.name) && command && (chord.flags.contains(.maskShift) || chord.flags.contains(.maskAlternate))
-        && NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map { TRASH_OWNERS.contains($0.lowercased()) } == true
-    guard !systemChord && !permanentDelete else {
-        throw ComputerError("protected_control", systemChord
-            ? "Computer use does not send system shortcuts (Log Out, Lock Screen, Force Quit, menu-bar focus); ask the user."
-            : "Computer use does not empty the Trash or delete files immediately; move them to the Trash, and ask the user to empty it.")
+    if !(chord.name == "escape" && chord.flags.isEmpty) { try requireAppleMenuClosed(pid: pid) }
+    if ["backspace", "delete"].contains(chord.name), chord.flags.contains(.maskCommand), !chord.flags.isDisjoint(with: [.maskShift, .maskAlternate]),
+       NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map({ TRASH_OWNERS.contains($0.lowercased()) }) == true {
+        throw ComputerError("protected_control", "Computer use does not empty the Trash or delete files immediately; move them to the Trash, and ask the user to empty it.")
     }
     try postKey(pid: pid, code: chord.code, flags: chord.flags)
+}
+/// Refuses keyboard input while the app's Apple menu is open, since keys then drive the menu.
+func requireAppleMenuClosed(pid: pid_t) throws {
+    let root = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(root, 0.25)
+    guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID(),
+          let apple = (attribute(unsafeBitCast(raw, to: AXUIElement.self), kAXChildrenAttribute) as? [AXUIElement])?.first else { return }
+    if attribute(apple, kAXSelectedAttribute) as? Bool == true {
+        throw ComputerError("protected_control", "The Apple menu is open, and computer use does not operate it; press Escape to close it.")
+    }
 }
 func postKey(pid: pid_t, code: CGKeyCode, flags: CGEventFlags = [], text: String? = nil) throws {
     guard let source = CGEventSource(stateID: .privateState), let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true), let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { throw ComputerError("input_failed", "Could not create keyboard event.") }
@@ -2043,6 +2057,7 @@ final class Driver {
                 }
             }
             try validateFocus()
+            try requireAppleMenuClosed(pid: pid)
             var completed = 0
             var dispatched = false
             do {
