@@ -54,8 +54,7 @@ function stripSchemaDescriptions(node: unknown): unknown {
  * structure from the catalog.
  */
 function withoutDescriptions(tool: Record<string, unknown>): Record<string, unknown> {
-  const stripped: Record<string, unknown> = { ...tool }
-  delete stripped.description
+  const { description, ...stripped } = tool
   if ('parameters' in tool) stripped.parameters = stripSchemaDescriptions(tool.parameters)
   if ('resultSchema' in tool) stripped.resultSchema = stripSchemaDescriptions(tool.resultSchema)
   return stripped
