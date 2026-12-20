@@ -116,6 +116,7 @@ async function check(name: string, run: () => Promise<void>) {
       durationMs: Math.round(performance.now() - started),
       error: getErrorMessage(error),
     })
+    logger.error('Check failed', { name, error: getErrorMessage(error) })
     throw error
   }
 }
@@ -1377,13 +1378,15 @@ try {
   await mkdir(dirname(output), { recursive: true })
   await panel.screenshot({ path: output.replace(/\.json$/, '.png'), fullPage: true })
 } catch (error) {
-  if (!checks.some((entry) => entry.status === 'failed'))
+  if (!checks.some((entry) => entry.status === 'failed')) {
     checks.push({
       name: 'Suite setup',
       status: 'failed',
       durationMs: 0,
       error: getErrorMessage(error),
     })
+    logger.error('Suite setup failed', { error: getErrorMessage(error) })
+  }
   process.exitCode = 1
 } finally {
   await context?.close()
