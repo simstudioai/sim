@@ -32,6 +32,7 @@ import {
   InvitationRoleControl,
   OrganizationRoleControl,
   useOrganizationInvitationActions,
+  useWorkspaceInvitationActions,
   WorkspaceRoleControl,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-controls'
 import { useRemoveWorkspaceMember } from '@/hooks/queries/invitations'
@@ -84,7 +85,8 @@ export function OrganizationMemberLists({
   const [creditsTarget, setCreditsTarget] = useState<ManageCreditsTarget | null>(null)
 
   const removeWorkspaceMember = useRemoveWorkspaceMember()
-  const invitationActions = useOrganizationInvitationActions(organizationId)
+  const organizationInvitationActions = useOrganizationInvitationActions(organizationId)
+  const workspaceInvitationActions = useWorkspaceInvitationActions(organizationId)
 
   const members = useMemo(() => roster?.members ?? [], [roster])
   const pendingInvitations = useMemo(() => roster?.pendingInvitations ?? [], [roster])
@@ -161,7 +163,8 @@ export function OrganizationMemberLists({
   const renderInviteRow = (
     invitation: RosterPendingInvitation,
     keyPrefix: string,
-    roleControl: React.ReactNode
+    roleControl: React.ReactNode,
+    manageActions: RowAction[]
   ) => (
     <MemberRow
       key={`${keyPrefix}-${invitation.id}`}
@@ -172,7 +175,7 @@ export function OrganizationMemberLists({
       roleControl={roleControl}
       menu={buildActionsMenu([
         { label: 'Copy email', onSelect: () => copyToClipboard(invitation.email) },
-        ...(canManage ? invitationActions(invitation.id) : []),
+        ...(canManage ? manageActions : []),
       ])}
     />
   )
@@ -185,7 +188,8 @@ export function OrganizationMemberLists({
         organizationId={organizationId}
         invitation={invitation}
         canManage={canManage}
-      />
+      />,
+      organizationInvitationActions(invitation.id)
     )
 
   const renderWorkspaceMemberRow = (
@@ -253,7 +257,12 @@ export function OrganizationMemberLists({
         canManage={canManage}
       />
     )
-    return renderInviteRow(invitation, `ws-${workspaceId}-invite`, roleControl)
+    return renderInviteRow(
+      invitation,
+      `ws-${workspaceId}-invite`,
+      roleControl,
+      workspaceInvitationActions(invitation.id, workspaceId)
+    )
   }
 
   const orgPending = pendingInvitations.filter((inv) => inv.kind === 'organization')

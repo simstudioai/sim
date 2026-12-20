@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { Avatar, ChipTag } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
 import type { SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -33,17 +32,12 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import {
   InvitationGrantControl,
   useOrganizationInvitationActions,
+  useWorkspaceInvitationActions,
   WorkspaceRoleControl,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import {
-  useCancelWorkspaceInvitation,
-  useResendWorkspaceInvitation,
-} from '@/hooks/queries/invitations'
 import { useWorkspaceRoster } from '@/hooks/queries/organization'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-
-const logger = createLogger('WorkspacePeople')
 
 interface WorkspacePeopleProps {
   workspaceId: string
@@ -224,8 +218,7 @@ interface InvitationRowProps {
 }
 
 function InvitationRow({ organizationId, workspaceId, invitation }: InvitationRowProps) {
-  const resendInvitation = useResendWorkspaceInvitation()
-  const withdrawInvitation = useCancelWorkspaceInvitation()
+  const workspaceInvitationActions = useWorkspaceInvitationActions(organizationId)
   const organizationInvitationActions = useOrganizationInvitationActions(organizationId)
   const grant = invitation.workspaces.find((entry) => entry.workspaceId === workspaceId)
   const displayName = invitation.inviteeName ?? invitation.email
@@ -252,23 +245,7 @@ function InvitationRow({ organizationId, workspaceId, invitation }: InvitationRo
             />
             <RowActionsMenu
               label={`Actions for ${displayName}`}
-              actions={[
-                {
-                  label: 'Resend invite',
-                  onSelect: () =>
-                    resendInvitation
-                      .mutateAsync({ invitationId: invitation.id, workspaceId })
-                      .catch((error) => logger.error('Failed to resend invitation', { error })),
-                },
-                {
-                  label: 'Withdraw invite',
-                  destructive: true,
-                  onSelect: () =>
-                    withdrawInvitation
-                      .mutateAsync({ invitationId: invitation.id, workspaceId, organizationId })
-                      .catch((error) => logger.error('Failed to withdraw invitation', { error })),
-                },
-              ]}
+              actions={workspaceInvitationActions(invitation.id, workspaceId)}
             />
           </span>
         ) : (

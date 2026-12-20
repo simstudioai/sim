@@ -15,7 +15,11 @@ import type {
   RosterWorkspaceAccess,
 } from '@/lib/api/contracts/organization'
 import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { useUpdateWorkspacePermissions } from '@/hooks/queries/invitations'
+import {
+  useCancelWorkspaceInvitation,
+  useResendWorkspaceInvitation,
+  useUpdateWorkspacePermissions,
+} from '@/hooks/queries/invitations'
 import {
   useCancelInvitation,
   useResendInvitation,
@@ -205,6 +209,32 @@ export function InvitationGrantControl({
       disabled={!canManage || updateInvitation.isPending}
     />
   )
+}
+
+/**
+ * Resend and withdraw for one workspace's grant of an invitation, as row menu actions. Withdrawing
+ * removes only this workspace, unlike revoking the whole invitation.
+ */
+export function useWorkspaceInvitationActions(organizationId: string) {
+  const resendInvitation = useResendWorkspaceInvitation()
+  const withdrawInvitation = useCancelWorkspaceInvitation()
+  return (invitationId: string, workspaceId: string): RowAction[] => [
+    {
+      label: 'Resend invite',
+      onSelect: () =>
+        resendInvitation
+          .mutateAsync({ invitationId, workspaceId })
+          .catch((error) => logger.error('Failed to resend invitation', { error })),
+    },
+    {
+      label: 'Withdraw invite',
+      destructive: true,
+      onSelect: () =>
+        withdrawInvitation
+          .mutateAsync({ invitationId, workspaceId, organizationId })
+          .catch((error) => logger.error('Failed to withdraw invitation', { error })),
+    },
+  ]
 }
 
 /** Resend and revoke for an organization invitation, as row menu actions. */
