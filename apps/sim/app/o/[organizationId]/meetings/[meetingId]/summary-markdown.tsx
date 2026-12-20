@@ -45,7 +45,7 @@ function TaskItem({ checked, children }: TaskItemProps) {
   )
 }
 
-/** A list item that is only a checkbox and its text, which is all the editor writes for one. */
+/** A list item that is only a checkbox and its text, with no list inside it to lay out. */
 function taskItem(item: ReactNode) {
   if (
     !isValidElement<ComponentProps<'li'>>(item) ||
@@ -54,6 +54,7 @@ function taskItem(item: ReactNode) {
     return null
   const [box, ...text] = Children.toArray(item.props.children)
   if (!isValidElement<ComponentProps<'input'>>(box) || box.type !== 'input') return null
+  if (text.some((child) => isValidElement(child) && LISTS.has(child.type))) return null
   return { key: item.key, checked: box.props.checked ?? false, text }
 }
 
@@ -78,6 +79,13 @@ function BulletList({ children }: ComponentProps<'ul'>) {
   )
 }
 
+function NumberedList({ start, children }: ComponentProps<'ol'>) {
+  return <ol start={start}>{children}</ol>
+}
+
+/** Lists, which a checklist item may hold but the checklist layout cannot. */
+const LISTS = new Set<unknown>([BulletList, NumberedList])
+
 /**
  * Typography comes from the editor's stylesheet. Each element Streamdown would style itself is
  * replaced by a bare one; the rest shape what the stylesheet styles or keep the text from acting.
@@ -85,7 +93,6 @@ function BulletList({ children }: ComponentProps<'ul'>) {
 const COMPONENTS = {
   p: ({ children }: ComponentProps<'p'>) => <p>{children}</p>,
   strong: ({ children }: ComponentProps<'strong'>) => <strong>{children}</strong>,
-  ol: ({ start, children }: ComponentProps<'ol'>) => <ol start={start}>{children}</ol>,
   blockquote: ({ children }: ComponentProps<'blockquote'>) => <blockquote>{children}</blockquote>,
   hr: () => <hr />,
   pre: ({ children }: ComponentProps<'pre'>) => <pre>{children}</pre>,
@@ -97,6 +104,7 @@ const COMPONENTS = {
   h5: heading,
   h6: heading,
   ul: BulletList,
+  ol: NumberedList,
   li: ({ children }: ComponentProps<'li'>) => <li>{children}</li>,
   table: ({ children }: ComponentProps<'table'>) => (
     <div className='tableWrapper'>
