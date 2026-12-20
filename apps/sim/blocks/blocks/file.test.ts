@@ -80,6 +80,32 @@ describe('FileV5Block', () => {
     ).toBe(false)
   })
 
+  it.each([
+    [null, undefined],
+    ['base64', 'base64'],
+  ])('sends a Content Encoding of %s to the write as %s', (encoding, expected) => {
+    const inputs = { operation: 'file_write', fileName: 'a.docx', content: 'UEsDBA==', encoding }
+    const parsed = fileManageWriteBodySchema.parse(
+      fileWriteTool.operation.input({ ...inputs, ...buildParams(inputs) })
+    )
+    expect(parsed.encoding).toBe(expected)
+    expect(parsed.content).toBe('UEsDBA==')
+  })
+
+  it('refuses a Content Encoding the write does not know instead of storing the content as text', () => {
+    const inputs = {
+      operation: 'file_write',
+      fileName: 'a.docx',
+      content: 'UEsDBA==',
+      encoding: 'binary',
+    }
+    expect(
+      fileManageWriteBodySchema.safeParse(
+        fileWriteTool.operation.input({ ...inputs, ...buildParams(inputs) })
+      ).success
+    ).toBe(false)
+  })
+
   it('rejects invalid non-string MIME values at the existing contract', () => {
     const inputs = {
       operation: 'file_write',
