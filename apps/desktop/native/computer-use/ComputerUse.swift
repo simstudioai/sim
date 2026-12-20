@@ -1318,11 +1318,13 @@ func permanentDeleteRefused() -> ComputerError {
 let PERMANENT_DELETE_TITLES: Set<String> = ["empty trash", "empty bin", "delete immediately", "empty"]
 /// Refuses the controls computer use never operates: the Apple menu, and the Trash owners' permanent deletes.
 /// Elements actions name and points they aim at pass here, so this covers Apple-menu items an observation
-/// listed anyway, such as those of an open, focused Apple menu. An element whose role cannot be read passes.
+/// listed anyway, such as those of an open, focused Apple menu. An element whose role cannot be read is refused.
 /// Moving items to the Trash stays available.
 func requirePermittedControl(_ element: AXUIElement, pid: pid_t) throws {
     let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, "AXMenuItemCmdVirtualKey"] + MENU_SHORTCUT_ATTRIBUTES)
-    let role = values[kAXRoleAttribute] as? String
+    guard let role = values[kAXRoleAttribute] as? String else {
+        throw ComputerError("element_unavailable", "The app did not say what this targets, so nothing was sent; observe the app again.")
+    }
     if role == kAXMenuItemRole || role == kAXMenuBarItemRole, inAppleMenu(element, pid: pid) {
         throw ComputerError("protected_control", "Computer use does not operate the Apple menu (Restart, Shut Down, Log Out, Lock Screen); ask the user.")
     }
