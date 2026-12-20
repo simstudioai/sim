@@ -55,6 +55,17 @@ export interface CredentialLoginCapture {
   password: string
 }
 
+/**
+ * A password the user typed, sent by the browser preload to main on each
+ * keystroke, so main can strike it from everything the agent reads. A later
+ * value from the same field replaces it.
+ */
+export interface CredentialPasswordTyped {
+  origin: string
+  fieldId: string
+  password: string
+}
+
 export interface CredentialPickerAccount {
   id: string
   username: string

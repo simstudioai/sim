@@ -1473,6 +1473,7 @@ describe('registerIpcHandlers', () => {
       'browser-credentials:list-fill-options',
       'browser-credentials:login-submitted',
       'browser-credentials:never-saved',
+      'browser-credentials:password-typed',
       'browser-credentials:picker',
       'browser-credentials:reveal',
       'browser-credentials:revoke-agent-sign-in',

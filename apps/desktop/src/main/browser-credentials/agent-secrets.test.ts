@@ -175,3 +175,47 @@ describe('passwords the agent filled', () => {
     expect(secrets.contains(SECRET)).toBe(false)
   })
 })
+
+describe('passwords the user entered', () => {
+  it('are struck from reads before the agent reaches their tab, and its requests checked after', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    let reached = false
+    secrets.remember(SECRET, contents, 'https://example.com', { agentReaches: () => reached })
+    expect(secrets.redact(`Your password is ${SECRET}`)).toBe('Your password is [redacted]')
+    expect(secrets.watches(contents)).toBe(false)
+    expect(secrets.watches(undefined)).toBe(false)
+    const navigation = { url: `https://example.com/?p=${SECRET}`, preventDefault: vi.fn() }
+    fire('will-frame-navigate', navigation)
+    expect(navigation.preventDefault).not.toHaveBeenCalled()
+
+    reached = true
+    expect(secrets.watches(contents)).toBe(true)
+    fire('will-frame-navigate', navigation)
+    expect(navigation.preventDefault).toHaveBeenCalled()
+    fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.redact(SECRET)).toBe(SECRET)
+  })
+
+  it('keep only the latest value typed into a field', () => {
+    const secrets = new AgentSecrets()
+    const { contents } = page()
+    const options = { agentReaches: () => false, key: 'field:1' }
+    secrets.remember('typed-pass', contents, 'https://example.com', options)
+    secrets.remember('typed-password', contents, 'https://example.com', options)
+    expect(secrets.redact('typed-pass typed-password')).toBe('typed-pass [redacted]')
+  })
+
+  it('never push a password the agent filled out of the list', () => {
+    const secrets = new AgentSecrets()
+    const filled = page()
+    secrets.remember(SECRET, filled.contents, 'https://example.com')
+    for (let index = 0; index < 150; index++) {
+      secrets.remember(`typed-password-${index}`, page().contents, 'https://example.com', {
+        agentReaches: () => false,
+      })
+    }
+    expect(secrets.redact(SECRET)).toBe('[redacted]')
+    expect(secrets.watches(filled.contents)).toBe(true)
+  })
+})

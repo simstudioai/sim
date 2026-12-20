@@ -19,6 +19,7 @@ import type {
   CredentialFillStatus,
   CredentialFormReport,
   CredentialLoginCapture,
+  CredentialPasswordTyped,
   CredentialPickerKey,
   CredentialPickerState,
 } from '@/shared/browser-credentials'
@@ -47,6 +48,8 @@ interface AgentFill {
   secret: string
   type: string
 }
+/** Each typed-into field's id, under which main keeps only its latest value. */
+const passwordFieldIds = new WeakMap<HTMLInputElement, string>()
 /** Passwords the agent filled on this page. */
 const agentFills: AgentFill[] = []
 let agentGuard: MutationObserver | null = null
@@ -112,6 +115,22 @@ function submitCapture(): void {
     password: login?.password ?? '',
   }
   ipcRenderer.send('browser-credentials:login-submitted', submitted)
+}
+
+/**
+ * Sends a password the user typed to main on each keystroke, read as the trusted keystroke
+ * lands, so main strikes it from everything the agent reads with no window in between: the
+ * agent may reach this tab only later, after the page has copied the password elsewhere.
+ */
+function sendTypedPassword(field: HTMLInputElement): void {
+  if (!field.value) return
+  let fieldId = passwordFieldIds.get(field)
+  if (!fieldId) {
+    fieldId = generateId()
+    passwordFieldIds.set(field, fieldId)
+  }
+  const typed: CredentialPasswordTyped = { origin: location.origin, fieldId, password: field.value }
+  ipcRenderer.send('browser-credentials:password-typed', typed)
 }
 
 function report(): void {
@@ -493,17 +512,19 @@ ipcRenderer.on('browser-credentials:rescan', (_event, reason?: 'navigation' | 'a
 // Only typing counts: a value Sim filled is already saved, and a page script
 // setting a field never produces a trusted event. Like Chrome, a login's
 // `autocomplete=off` is ignored: sites set it to stop password managers, and
-// honoring it only pushes people toward weaker, reused passwords.
-document.addEventListener(
+// honoring it only pushes people toward weaker, reused passwords. Armed on window in the capture
+// phase before any page script runs, so no page listener comes first to stop it.
+window.addEventListener(
   'input',
   (event) => {
     if (!event.isTrusted || filling) return
     const field = event.composedPath().find((node) => node instanceof HTMLInputElement)
     if (!(field instanceof HTMLInputElement)) return
-    if (isPasswordInput(field)) {
-      if (!capture?.passwords.includes(field)) {
-        capture = loginCaptureFieldsFor(field, collectLoginFields().fields) ?? capture
-      }
+    // A password field the page's reveal toggle turned into a text field is still one.
+    const captured = capture?.passwords.includes(field) === true
+    if (captured || isPasswordInput(field)) {
+      if (!captured) capture = loginCaptureFieldsFor(field, collectLoginFields().fields) ?? capture
+      sendTypedPassword(field)
       return
     }
     if (field !== target?.username) return
