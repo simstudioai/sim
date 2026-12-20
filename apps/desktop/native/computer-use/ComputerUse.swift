@@ -1223,8 +1223,20 @@ final class Snapshot {
         return .success(id)
     }
     /// Whether a menu item belongs to the Apple menu (Lock Screen, Log Out and Restart run without asking).
+    /// An item whose ancestry cannot be read counts as in it; one in a context menu (under a window, the app, or no parent) does not.
     func inAppleMenu(_ item: AXUIElement) -> Bool {
-        guard let bar = ancestor(of: item, role: kAXMenuBarItemRole) else { return false }
+        var current = item, found: AXUIElement?
+        for _ in 0..<16 {
+            guard let raw = attribute(current, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else {
+                // A context menu can have no parent at all; a menu-bar menu always has its bar item.
+                return attribute(current, kAXRoleAttribute) as? String != kAXMenuRole
+            }
+            current = unsafeBitCast(raw, to: AXUIElement.self)
+            let role = attribute(current, kAXRoleAttribute) as? String
+            if role == kAXMenuBarItemRole { found = current; break }
+            if role == kAXWindowRole || role == kAXApplicationRole { return false }
+        }
+        guard let bar = found else { return true }
         let root = AXUIElementCreateApplication(pid)
         guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID(),
               let first = (attribute(unsafeBitCast(raw, to: AXUIElement.self), kAXChildrenAttribute) as? [AXUIElement])?.first else { return true }
