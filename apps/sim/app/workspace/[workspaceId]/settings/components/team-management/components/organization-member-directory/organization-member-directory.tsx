@@ -60,8 +60,8 @@ interface OrganizationMemberDirectoryProps {
 /**
  * The organization's people, one row per person, then every pending invitation. For an admin a
  * person's row opens their page, where their workspaces, access and removal are managed; for
- * everyone else the rows are read-only. The
- * search filters on the server, and the current rows stay until a new search answers.
+ * everyone else the rows are read-only and list no workspaces, which the roster only gives admins.
+ * The search filters on the server, and the current rows stay until a new search answers.
  */
 export function OrganizationMemberDirectory({
   canManage,
@@ -90,9 +90,11 @@ export function OrganizationMemberDirectory({
       badge: (
         <span className='flex items-center gap-2'>
           {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
-          <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-            {describeWorkspaces(member, hasTeamWorkspaces)}
-          </span>
+          {canManage && (
+            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
+              {describeWorkspaces(member, hasTeamWorkspaces)}
+            </span>
+          )}
         </span>
       ),
       trailing: (
