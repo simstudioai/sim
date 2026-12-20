@@ -1250,10 +1250,8 @@ final class Snapshot {
         guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return [] }
         var queue = [unsafeBitCast(raw, to: AXUIElement.self)], next = 0, found: [AXUIElement] = []
         while next < queue.count && next < 3000 {
-            if next % 100 == 0 {
-                try checkCancellation()
-                guard Date() < deadline else { throw ComputerError("element_unavailable", "The batch ran out of time looking through the app's menus for \(bounded(label, 200)).") }
-            }
+            if next % 100 == 0 { try checkCancellation() }
+            guard Date() < deadline else { throw ComputerError("element_unavailable", "The batch ran out of time looking through the app's menus for \(bounded(label, 200)).") }
             let element = queue[next]; next += 1
             AXUIElementSetMessagingTimeout(element, 0.25)
             let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute] + MENU_SHORTCUT_ATTRIBUTES)
