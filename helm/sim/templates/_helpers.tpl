@@ -1417,7 +1417,7 @@ Kubernetes sandbox provider: the agent init container's limit for a resource
 Usage: {{ include "sim.sandbox.agentInitLimit" "memory" }}
 */}}
 {{- define "sim.sandbox.agentInitLimit" -}}
-{{- get (dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi") . -}}
+{{- get (dict "cpu" "100m" "memory" "320Mi" "ephemeralStorage" "32Mi") . -}}
 {{- end }}
 
 {{/*
