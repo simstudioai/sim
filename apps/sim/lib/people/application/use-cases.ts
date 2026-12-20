@@ -35,7 +35,7 @@ async function authorizeDirectory<I extends OrganizationInput>({
 }: OrganizationUseCaseContext<I>): Promise<void> {
   await Promise.all([
     requirePeopleEnabled(input.organizationId),
-    requireOrganizationMemberDirectory(input.organizationId, context.userId, context.role),
+    requireOrganizationMemberDirectory(context),
   ])
 }
 

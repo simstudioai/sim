@@ -266,7 +266,7 @@ describe('configured workflow tool inspection', () => {
     })
     expect(mocks.ambient).toHaveBeenCalledExactlyOnceWith(
       'reader',
-      { schemaSurface: 'copilot' },
+      { schemaSurface: 'copilot', grants: true },
       'workspace'
     )
     expect(JSON.stringify(result)).not.toContain('privateMarker')

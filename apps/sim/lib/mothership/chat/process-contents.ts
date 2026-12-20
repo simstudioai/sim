@@ -295,6 +295,7 @@ export async function processContextsServer(
       return await processBlockMetadata(
         ctx.kind === 'integration' ? ctx.blockType : ctx.blockIds[0],
         ctx.label ? `@${ctx.label}` : '@',
+        userIsActing,
         userId,
         workspaceId
       )
@@ -784,14 +785,14 @@ async function processKnowledgeFromDb(
 async function processBlockMetadata(
   blockId: string,
   tag: string,
+  userIsActing: boolean,
   userId?: string,
   workspaceId?: string
 ): Promise<AgentContext | null> {
   try {
     const [permissionConfig, visibility] = await Promise.all([
-      /** Describes what the user could hold: listing is not authorization, execution decides. */
       userId && workspaceId
-        ? resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants: true })
+        ? resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants: userIsActing })
         : null,
       userId ? getBlockVisibilityForCopilot(userId, workspaceId) : null,
     ])
@@ -1036,6 +1037,7 @@ export async function resolveActiveResourceContext(
         const context = await processBlockMetadata(
           resourceId,
           '@active_resource',
+          userIsActing,
           userId,
           workspaceId
         )

@@ -11,7 +11,10 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import {
+  authorizeOrganizationOperation,
+  type OrganizationMembershipContext,
+} from '@/lib/core/application/organization-authorization'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
@@ -119,7 +122,10 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
     let chatAccess: OrganizationChatAccess | undefined
     if (input.includeChatAccess) {
       const [config, searchAccess] = await Promise.all([
-        getUserPermissionConfigForOrganization(context.organizationId, context.userId),
+        getUserPermissionConfigForOrganization(
+          context.organizationId,
+          context.grants ? context.userId : null
+        ),
         resolveKnowledgeAccessAvailability({ organizationId: context.organizationId }),
       ])
       chatAccess = projectOrganizationChatAccess({ role: context.role, config, searchAccess })
@@ -137,15 +143,13 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
 
 /** permission-group-enforced: organization.member_directory — administrators retain their member-management surface. */
 export async function requireOrganizationMemberDirectory(
-  organizationId: string,
-  userId: string,
-  role: string
+  membership: Pick<OrganizationMembershipContext, 'organizationId' | 'userId' | 'role' | 'grants'>
 ) {
   if (
-    !isOrgAdminRole(role) &&
+    !isOrgAdminRole(membership.role) &&
     (await isOrganizationCapabilityWithheld(
-      organizationId,
-      userId,
+      membership.organizationId,
+      membership.grants ? membership.userId : null,
       'organization.member_directory'
     ))
   )
@@ -159,10 +163,8 @@ export async function requireOrganizationMemberDirectory(
  */
 export const listOrganizationMembers = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.listMembers,
-  authorizeResource: ({ input, context }) =>
-    'role' in context
-      ? requireOrganizationMemberDirectory(input.organizationId, context.userId, context.role)
-      : undefined,
+  authorizeResource: ({ context }) =>
+    'role' in context ? requireOrganizationMemberDirectory(context) : undefined,
   async execute({
     input,
     context,

@@ -347,6 +347,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
             {
               schemaSurface: 'copilot',
               organizationId: context.organizationId,
+              grants: principalHoldsGrants(principal, context.userId),
               ...(context.mode === 'assistant' ? { personalAccountsOnly: true } : {}),
             },
             workspaceId
