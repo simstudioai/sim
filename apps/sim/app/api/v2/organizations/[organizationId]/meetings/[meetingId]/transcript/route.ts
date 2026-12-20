@@ -47,6 +47,7 @@ export const GET = defineV2JsonRoute({
       kind: line.kind,
       source: line.track === 'me' ? ('owner_microphone' as const) : line.track,
       speakerLabel: line.speakerLabel,
+      speakerName: line.speakerName,
       text: line.text,
       startMs: line.startMs,
       endMs: line.endMs,

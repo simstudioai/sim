@@ -17,6 +17,8 @@ import {
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
+import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
+import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
@@ -55,7 +57,11 @@ export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: OrganizationUseCaseContext<
-    MeetingInput & { lines: recording.TranscriptLine[]; speakers?: recording.LineSpeaker[] }
+    MeetingInput & {
+      lines: recording.TranscriptLine[]
+      speakers?: recording.LineSpeaker[]
+      speakerNames?: SpeakerName[]
+    }
   >) {
     return recording.appendLines(await loadMeetingReader(context), input)
   },
@@ -77,7 +83,7 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
       if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
       await recording.billRecordedTime(alive.id)
     }
-    return alive
+    return { ...alive, keyterms: await readMeetingKeyterms(alive.id) }
   },
 })
 
@@ -147,6 +153,18 @@ export const renameMeeting = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput & { title: string }>) {
     await repository.renameMeeting(context, input)
+    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
+  },
+})
+
+export const nameMeetingSpeaker = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.nameSpeaker,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<MeetingInput & { label: string; name: string | null }>) {
+    await nameSpeaker(context, input)
     return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
   },
 })

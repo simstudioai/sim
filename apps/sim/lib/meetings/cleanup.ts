@@ -6,6 +6,7 @@ import {
   meetingChat,
   meetingPassage,
   meetingSegment,
+  meetingSpeaker,
   organization,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -108,6 +109,7 @@ async function deleteTranscript(meetingId: string): Promise<void> {
 /** Lines go a batch at a time, so no statement holds many rows; their search passages go with them. */
 async function deleteLines(meetingId: string): Promise<void> {
   await cleanupDb.delete(meetingPassage).where(eq(meetingPassage.meetingId, meetingId))
+  await cleanupDb.delete(meetingSpeaker).where(eq(meetingSpeaker.meetingId, meetingId))
   for (;;) {
     const deleted = await cleanupDb
       .delete(meetingSegment)

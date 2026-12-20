@@ -113,6 +113,12 @@ const v2MeetingTranscriptLineSchema = z
       .describe(
         'Voice told apart by speech recognition, such as `Speaker 2`, or null when none was. It does not name a person, and the same person can have several. Labels can be added or change during a recording and shortly after it, so read the transcript again once the meeting has ended.'
       ),
+    speakerName: z
+      .string()
+      .nullable()
+      .describe(
+        "What the voice is called: the name the meeting's owner gave it, or else one speech recognition inferred from what was said, such as an introduction. Null when neither is known. It can change during a recording and after it."
+      ),
     text: z.string().describe('What was heard.'),
     startMs: z.number().int().describe('Start of the line, in milliseconds from `startedAt`.'),
     endMs: z.number().int().describe('End of the line, in milliseconds from `startedAt`.'),

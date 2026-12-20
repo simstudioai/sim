@@ -195,7 +195,7 @@ describe('billing', () => {
       billingEntityId: organizationId,
       workspaceId: null,
     })
-    expect(Number(first.cost)).toBeCloseTo(0.44, 3)
+    expect(Number(first.cost)).toBeCloseTo(0.54, 3)
 
     await db
       .update(outboxEvent)
@@ -212,12 +212,12 @@ describe('billing', () => {
     // The operator moves the deployment back to ElevenLabs mid-meeting.
     speech.provider = undefined
     expect((await openSession(id)).status).toBe(200)
-    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
     await backdate(id, { recordedMs: 2 * HOUR_MS, lastHeartbeatAt: new Date() })
     await stop(id)
     const costs = (await usageOf(id)).map(({ cost }) => Number(cost)).sort((a, b) => a - b)
     expect(costs[0]).toBeCloseTo(0.36, 3)
-    expect(costs[1]).toBeCloseTo(0.44, 3)
+    expect(costs[1]).toBeCloseTo(0.54, 3)
   })
 
   it('bills only the new time of a capture that was closed, reopened and closed again', async () => {
@@ -236,7 +236,7 @@ describe('billing', () => {
     const { recordedMs } = await meetingRow(id)
     expect(seconds(recordedMs)).toBe(630)
     const total = (await usageOf(id)).reduce((sum, { cost }) => sum + Number(cost), 0)
-    expect(total).toBeCloseTo((recordedMs / HOUR_MS) * 0.44, 6)
+    expect(total).toBeCloseTo((recordedMs / HOUR_MS) * 0.54, 6)
   })
 
   it('bills once when a Stop races the watchdog', async () => {
@@ -318,7 +318,7 @@ describe('billing', () => {
     expect(await usageEvents(id)).toHaveLength(1)
     await stop(id)
     const billed = (await usageOf(id)).reduce((sum, { cost }) => sum + Number(cost), 0)
-    expect(billed).toBeCloseTo((0.44 * (await recordedSeconds(id))) / 3_600, 3)
+    expect(billed).toBeCloseTo((0.54 * (await recordedSeconds(id))) / 3_600, 3)
   })
 
   it('tells a recorder to stop once the organization runs out, though not for an outage', async () => {
@@ -442,7 +442,7 @@ describe('speech sessions', () => {
     chooseOpenAI()
     vi.mocked(fetch).mockImplementation(async () => Response.json({}, { status: 500 }))
     expect((await openSession(id, { protocols: BOTH })).status).toBe(502)
-    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
   })
 
   it('refuses an app that speaks none of what is configured', async () => {
@@ -466,6 +466,12 @@ describe('speech sessions', () => {
     })
     const url = new URL(session.url)
     expect(url.origin + url.pathname).toBe('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
+    // The owner and the organization; the title is still the automatic one, which names no one.
+    expect(url.searchParams.getAll('keyterms')).toEqual([
+      expect.stringMatching(/^Person /),
+      'Meetings fixture',
+    ])
+    url.searchParams.delete('keyterms')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       model_id: 'scribe_v3_live',
       audio_format: 'pcm_16000',
@@ -476,6 +482,7 @@ describe('speech sessions', () => {
       keepalive_interval_ms: '3000',
       enable_logging: 'false',
       diarize: 'true',
+      infer_speaker_names: 'true',
       token: 'single-use',
     })
     const requested = new URL(String(vi.mocked(fetch).mock.calls[0][0]))

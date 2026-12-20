@@ -233,6 +233,7 @@ describe('what each caller reads', () => {
         kind: 'speech',
         source: 'others',
         speakerLabel: null,
+        speakerName: null,
         text: 'second',
         startMs: 1_000,
         endMs: 1_500,

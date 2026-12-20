@@ -11239,6 +11239,31 @@ export const meetingAttendee = pgTable(
   ]
 )
 
+/**
+ * What a voice on a meeting's other-people track is called, by the label the recorder gave it.
+ * The owner's name for it wins over the one speech-to-text inferred from what was said.
+ */
+export const meetingSpeaker = pgTable(
+  'meeting_speaker',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** `Speaker N`, as in `meeting_segment.speaker_label`. */
+    label: text('label').notNull(),
+    inferredName: text('inferred_name'),
+    ownerName: text('owner_name'),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_speaker_pk', columns: [table.meetingId, table.label] }),
+    check(
+      'meeting_speaker_named_check',
+      sql`${table.inferredName} IS NOT NULL OR ${table.ownerName} IS NOT NULL`
+    ),
+  ]
+)
+
 /** One transcript line. `(meetingId, seq)` is its permanent address. */
 export const meetingSegment = pgTable(
   'meeting_segment',

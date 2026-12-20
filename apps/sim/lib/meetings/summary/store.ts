@@ -9,6 +9,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, count, eq, gt, inArray, isNull, lt, max, notExists, or, sql } from 'drizzle-orm'
+import { speakerNameColumn } from '@/lib/meetings/lines'
 import { INFLIGHT_OUTBOX_STATUSES } from '@/lib/core/outbox/service'
 import { runDetached } from '@/lib/core/utils/background'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
@@ -88,6 +89,7 @@ async function loadLines(meetingId: string): Promise<SummaryLine[]> {
         kind: meetingSegment.kind,
         track: meetingSegment.track,
         speakerLabel: meetingSegment.speakerLabel,
+        speakerName: speakerNameColumn,
         text: meetingSegment.text,
         startMs: meetingSegment.startMs,
         endMs: meetingSegment.endMs,

@@ -10,6 +10,7 @@ import { meetingOperations } from '@/lib/meetings/application/operations'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
 import { MEETING_SPEECH_SESSION_MAX_MS } from '@/lib/meetings/constants'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
+import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
 import { admitSpeech, recordSpeechModel } from '@/lib/meetings/recording'
 import { selectRealtimeSpeechAdapter } from '@/lib/speech/realtime'
 
@@ -39,6 +40,7 @@ export const openMeetingSpeechSession = defineAuthorizedOrganizationUseCase({
       diarize: input.track === 'others',
       maxMs: Math.min(admitted.remainingMs, MEETING_SPEECH_SESSION_MAX_MS),
       userId: context.userId,
+      keyterms: await readMeetingKeyterms(input.meetingId),
     })
     // Only a session that opened changes the price: time admitted above was billed at the old one.
     await recordSpeechModel(input.meetingId, {

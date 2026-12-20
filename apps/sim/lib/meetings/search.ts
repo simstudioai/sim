@@ -6,6 +6,7 @@ import {
   meetingNote,
   meetingPassage,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   user,
 } from '@sim/db/schema'
@@ -70,7 +71,11 @@ interface MatchRow extends Record<string, unknown> {
   gist: string | null
   body: string | null
   lines:
-    Pick<MeetingLine, 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'>[] | null
+    | Pick<
+        MeetingLine,
+        'kind' | 'track' | 'speakerLabel' | 'speakerName' | 'text' | 'startMs' | 'endMs'
+      >[]
+    | null
 }
 
 /** The words worth looking for, as the `simple` text search configuration splits them. */
@@ -163,7 +168,10 @@ export async function searchMeetings(
         ) shown ON true
         LEFT JOIN LATERAL (
           SELECT json_agg(json_build_object('kind', l.kind, 'track', l.track,
-            'speakerLabel', l.speaker_label, 'text', l.text,
+            'speakerLabel', l.speaker_label,
+            'speakerName', (SELECT coalesce(sp.owner_name, sp.inferred_name) FROM ${meetingSpeaker} sp
+              WHERE sp.meeting_id = l.meeting_id AND sp.label = l.speaker_label),
+            'text', l.text,
             'startMs', l.start_ms, 'endMs', l.end_ms) ORDER BY l.seq) AS lines
           FROM (
             SELECT * FROM ${meetingSegment} around

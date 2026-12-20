@@ -63,7 +63,8 @@ async function meetingSession({
     keepalive_interval_ms: '3000',
     /** Zero retention: people are told no audio is saved. */
     enable_logging: 'false',
-    ...(diarize ? { diarize: 'true' } : {}),
+    /** Names a voice when the conversation does, as an introduction or a greeting. */
+    ...(diarize ? { diarize: 'true', infer_speaker_names: 'true' } : {}),
     token,
   })
   for (const term of keyterms) query.append('keyterms', term)

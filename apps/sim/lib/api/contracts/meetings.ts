@@ -50,6 +50,11 @@ const recordingSchema = z.object({
   capture: z.number().int(),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
+  /**
+   * What the meeting's speech sessions should be biased toward now, as its event links and its
+   * title changes. Only a heartbeat sends it; absent means no change.
+   */
+  keyterms: z.array(z.string()).optional(),
 })
 const recordingResponse = {
   mode: 'json' as const,
@@ -345,6 +350,8 @@ const transcriptLineSchema = z.object({
   kind: z.enum(['speech', 'gap']),
   track: z.enum(['me', 'others']),
   speakerLabel: z.string().nullable(),
+  /** What the voice is called, where known. Defaults for servers that predate it. */
+  speakerName: z.string().nullable().default(null),
   text: z.string(),
   startMs: z.number().int(),
   endMs: z.number().int(),

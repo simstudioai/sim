@@ -27,7 +27,7 @@ const LINES_PER_PART = 100
 export type MeetingLine = Pick<
   typeof meetingSegment.$inferSelect,
   'seq' | 'capture' | 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'
->
+> & { speakerName: string | null }
 
 /**
  * As many lines of a transcript as fit in one read, in order: those that follow line `from`, or the
@@ -111,8 +111,8 @@ export type MeetingContent = Awaited<ReturnType<typeof readMeetingContent>>
 export function formatMeetingLine(line: Omit<MeetingLine, 'seq' | 'capture'>): string {
   const time = formatElapsed(line.startMs)
   if (line.kind === 'gap') return `[${time} to ${formatElapsed(line.endMs)}: audio lost]`
-  const voice =
-    line.track === 'me' ? 'Me' : line.speakerLabel ? `Others (${line.speakerLabel})` : 'Others'
+  const speaker = line.speakerName ?? line.speakerLabel
+  const voice = line.track === 'me' ? 'Me' : speaker ? `Others (${speaker})` : 'Others'
   return `[${time}] ${voice}: ${line.text}`
 }
 
