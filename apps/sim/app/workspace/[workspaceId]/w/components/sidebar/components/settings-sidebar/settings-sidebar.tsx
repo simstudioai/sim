@@ -48,7 +48,6 @@ import {
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
-import { useSSOProviders } from '@/ee/sso/hooks/sso'
 import { useForkingAvailable } from '@/ee/workspace-forking/hooks/use-forking-available'
 import { useGeneralSettings } from '@/hooks/queries/general-settings'
 import { useInboxConfig } from '@/hooks/queries/inbox'
@@ -91,9 +90,6 @@ export function SettingsSidebar({
   const { hosted, billingEnabled } = deployment
   const { data: generalSettings } = useGeneralSettings()
   const { data: inboxConfig } = useInboxConfig(workspaceId)
-  const { data: ssoProvidersData, isLoading: isLoadingSSO } = useSSOProviders({
-    enabled: !hosted,
-  })
 
   const { config } = usePermissionConfig()
   const { data: userPermissionConfig } = useUserPermissionConfig(workspaceId)
@@ -111,10 +107,9 @@ export function SettingsSidebar({
   const userId = session?.user?.id
 
   const isOrgAdminOrOwner = hostContext.viewer.isHostOrganizationAdmin
-  const organizationSettingsId =
-    hostContext.features?.organizationSearch && hostContext.viewer.isHostOrganizationMember
-      ? hostContext.hostOrganizationId
-      : null
+  const organizationSettingsId = hostContext.viewer.isHostOrganizationMember
+    ? hostContext.hostOrganizationId
+    : null
   const subscriptionAccess = getSubscriptionAccessState(hostContext.ownerBilling)
   const inboxEntitled = inboxConfig?.entitled ?? false
   const hasEnterprisePlan = subscriptionAccess.hasUsableEnterpriseAccess
@@ -122,34 +117,20 @@ export function SettingsSidebar({
 
   const isSuperUser = session?.user?.role === 'admin'
 
-  const isSSOProviderOwner =
-    hosted || !userId || isLoadingSSO
-      ? null
-      : (ssoProvidersData?.providers?.some((provider) => provider.userId === userId) ?? false)
-
   const navigationItems = useMemo(() => {
     return allNavigationItems.filter((item) => {
+      /**
+       * Organization sections live in the organization's own settings (linked above); a personal
+       * workspace has none of them but its own billing.
+       */
       if (
-        hostContext.hostOrganizationId &&
         ORGANIZATION_PLANE_UNIFIED_SECTIONS.has(item.id) &&
-        (organizationSettingsId || !hostContext.viewer.isHostOrganizationMember)
+        (hostContext.hostOrganizationId || item.id !== 'billing')
       ) {
         return false
       }
-      if (item.id === 'connected-accounts') {
-        return Boolean(
-          hostContext.hostOrganizationId &&
-          isOrgAdminOrOwner &&
-          hostContext.features?.credentialGroups
-        )
-      }
       if (item.id === 'requests') {
         return Boolean(hostContext.hostOrganizationId)
-      }
-      if (item.id === 'organization') {
-        return Boolean(
-          hostContext.hostOrganizationId && hostContext.viewer.isHostOrganizationMember
-        )
       }
       if (item.requiresSelfHosted && hosted) {
         return false
@@ -220,22 +201,7 @@ export function SettingsSidebar({
         return false
       }
 
-      if (isSelfHostedOverrideEnabled(item.selfHostedOverride, deployment)) {
-        /**
-         * Org-plane sections route through the organization gate in
-         * `settings/[section]/page.tsx` (host organization + org-admin viewer),
-         * which 404s other viewers — mirror it here so the item never links to
-         * a dead page.
-         */
-        if (ORGANIZATION_PLANE_UNIFIED_SECTIONS.has(item.id) && !isOrgAdminOrOwner) {
-          return false
-        }
-        if (item.id === 'sso') {
-          const hasProviders = (ssoProvidersData?.providers?.length ?? 0) > 0
-          return !hasProviders || isSSOProviderOwner === true
-        }
-        return true
-      }
+      if (isSelfHostedOverrideEnabled(item.selfHostedOverride, deployment)) return true
 
       const orgAdminSatisfied = isOrgAdminOrOwner || item.allowNonOrgAdmin
 
@@ -277,9 +243,6 @@ export function SettingsSidebar({
     hostContext,
     userId,
     isOrgAdminOrOwner,
-    organizationSettingsId,
-    isSSOProviderOwner,
-    ssoProvidersData?.providers?.length,
     permissionConfig,
     requestableFeatureKeys,
     isSuperUser,

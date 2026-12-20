@@ -12,7 +12,7 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { generateSlug, type Member } from '@/lib/workspaces/organization'
+import { generateSlug } from '@/lib/workspaces/organization/utils'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import {
   SettingsEmptyState,
@@ -24,7 +24,6 @@ import {
   type MemberRemovalTarget,
   NoOrganizationView,
   OrganizationMemberDirectory,
-  OrganizationMemberLists,
   TeamSeatsOverview,
   TransferOwnershipDialog,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
@@ -46,15 +45,8 @@ const logger = createLogger('TeamManagement')
 interface TeamManagementProps {
   organizationId: string
   canInviteMembers?: boolean
-  /**
-   * The caller owns navigation so the same panel works in organization and
-   * legacy workspace settings.
-   */
   billingHref: string
-  /**
-   * Where a person's page opens, for an organization admin on the organization surface. With it
-   * the roster lists one row per person; without it, the legacy per-workspace sections.
-   */
+  /** Where a person's page opens, for an organization admin; without it the rows are read-only. */
   memberHref?: (userId: string) => string
 }
 
@@ -213,30 +205,6 @@ export function TeamManagement({
     }
   }
 
-  const handleRemoveMember = async (member: Member) => {
-    if (!session?.user) return
-
-    if (!member.user?.id) {
-      logger.error('Member object missing user ID', { member })
-      return
-    }
-
-    const isLeavingSelf = member.user?.email === session.user.email
-    const displayName = isLeavingSelf
-      ? 'yourself'
-      : member.user?.name || member.user?.email || 'this member'
-
-    setRemoval({
-      open: true,
-      target: {
-        userId: member.user.id,
-        name: displayName,
-        isSelf: isLeavingSelf,
-        isExternal: member.role === 'external',
-      },
-    })
-  }
-
   const handleLeave = () => {
     if (!session?.user) return
     setRemoval({
@@ -364,7 +332,7 @@ export function TeamManagement({
           placeholder: 'Search members...',
         }}
         actions={[
-          ...(memberHref && confirmedRole === 'owner'
+          ...(confirmedRole === 'owner'
             ? [
                 {
                   id: 'transfer-ownership',
@@ -433,7 +401,7 @@ export function TeamManagement({
             onRetry={() => void refetchRoster()}
             variant='inline'
           />
-        ) : memberHref ? (
+        ) : (
           <OrganizationMemberDirectory
             canManage={adminOrOwner}
             memberHref={memberHref}
@@ -442,17 +410,6 @@ export function TeamManagement({
             pagination={rosterQuery}
             currentUserId={session?.user?.id ?? ''}
             query={memberQuery}
-          />
-        ) : (
-          <OrganizationMemberLists
-            canManage={adminOrOwner}
-            organizationId={displayOrganization.id}
-            roster={roster ?? null}
-            pagination={rosterQuery}
-            currentUserId={session?.user?.id ?? ''}
-            query={memberQuery}
-            onRemoveMember={handleRemoveMember}
-            onTransferOwnership={handleOpenTransferDialog}
           />
         )}
       </SettingsPanel>

@@ -97,7 +97,6 @@ export const ROUTE_FAMILIES = [
   '/workspace/[workspaceId]/settings/[section]',
   '/workspace/[workspaceId]/settings/billing/credit-usage',
   '/workspace/[workspaceId]/settings/secrets/[credentialId]',
-  '/workspace/[workspaceId]/settings/usage/events',
   '/workspace/[workspaceId]/skills',
   '/workspace/[workspaceId]/skills/[skillId]',
   '/workspace/[workspaceId]/skills/new',

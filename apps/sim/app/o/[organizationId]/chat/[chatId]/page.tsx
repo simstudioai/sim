@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { getAccessibleCopilotChatAuth } from '@/lib/mothership/chat/lifecycle'
-import { organizationRoutes, WORKSPACE_SETTINGS_PATH } from '@/lib/navigation/paths'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import OrganizationChatLoading from '@/app/o/[organizationId]/chat/[chatId]/loading'
 import { OrganizationConversation } from '@/app/o/[organizationId]/components/organization-conversation'
@@ -30,7 +30,7 @@ export default async function OrganizationChatPage({
   })
   if (!chat || chat.type !== 'mothership' || chat.organizationId !== organizationId) notFound()
   if (chat.mode === 'assistant') {
-    if (!context.searchAccess.memberScoped) redirect(WORKSPACE_SETTINGS_PATH)
+    if (!context.searchAccess.memberScoped) redirect(organizationRoutes(organizationId).root)
     redirect(organizationRoutes(organizationId).searchChat(chatId))
   }
   const homeRedirect = getOrganizationHomeRedirect(context, organizationId)
