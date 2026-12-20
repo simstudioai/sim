@@ -33,7 +33,7 @@ const mocks = {
  */
 function runDeclaring(capabilityGovernedUserId?: string | null): ExecutionContext {
   return {
-    metadata: { capabilityGovernedUserId },
+    metadata: { capabilityGovernedUserId, capabilityGovernedHoldsGrants: true },
     permissionConfigCache: new Map(),
   } as unknown as ExecutionContext
 }

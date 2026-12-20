@@ -1407,6 +1407,7 @@ describe('moving items out of a retired workspace', () => {
         workspaceId: sourceId,
         executionId: generateId(),
         capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
         billingAttribution: await resolveBillingAttribution({
           actorUserId: ownerId,
           workspaceId: sourceId,
@@ -1588,6 +1589,7 @@ describe('moving items out of a retired workspace', () => {
           workspaceId: sourceId,
           executionId: generateId(),
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           billingAttribution,
         })
       ).resolves.toBeUndefined()

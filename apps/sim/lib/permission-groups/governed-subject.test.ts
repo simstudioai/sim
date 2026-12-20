@@ -11,7 +11,11 @@ import {
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { describe, expect, it } from 'vitest'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import {
+  governedSubjectHoldsGrants,
+  principalHoldsGrants,
+} from '@/lib/permission-groups/governed-subject'
+import type { ExecutionContext } from '@/executor/types'
 
 const acting = createDelegatedPrincipal({ userIsActing: true })
 const standIn = createDelegatedPrincipal({ userIsActing: false })
@@ -57,5 +61,26 @@ describe('principalHoldsGrants', () => {
   it('holds none for a principal that is nobody acting', () => {
     expect(principalHoldsGrants(createWorkspaceApiKeyPrincipal(), 'user-1')).toBe(false)
     expect(principalHoldsGrants(undefined, 'user-1')).toBe(false)
+  })
+})
+
+describe('governedSubjectHoldsGrants', () => {
+  /** A table cell run: the table's system principal, gated on the subject its write stamped. */
+  const cellRun = (capabilityGovernedHoldsGrants?: boolean) => {
+    const context: Partial<ExecutionContext> = {
+      principal: { kind: 'system', serviceId: 'table', workspaceId: 'w', workflowId: 'wf' },
+      metadata: {
+        duration: 0,
+        capabilityGovernedUserId: 'user-1',
+        ...(capabilityGovernedHoldsGrants === undefined ? {} : { capabilityGovernedHoldsGrants }),
+      },
+    }
+    return context as ExecutionContext
+  }
+
+  it('counts a declared subject only when the write that stamped it held their grants', () => {
+    expect(governedSubjectHoldsGrants('user-1', cellRun(true), false)).toBe(true)
+    expect(governedSubjectHoldsGrants('user-1', cellRun(false), false)).toBe(false)
+    expect(governedSubjectHoldsGrants('user-1', cellRun(), false)).toBe(false)
   })
 })

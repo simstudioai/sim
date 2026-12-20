@@ -689,7 +689,7 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
       : !workspaceId && organizationId
         ? await loadOrganizationPermissionConfig(
             organizationId,
-            userId && governedSubjectHoldsGrants(userId, ctx, grants) ? userId : null,
+            userId && governedSubjectHoldsGrants(userId, ctx, grants ?? false) ? userId : null,
             signal
           )
         : mergeEnvAllowlist(null)

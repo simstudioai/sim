@@ -119,13 +119,14 @@ export function sourceScope(principal: Principal, target: CommitTarget): SourceS
     target.kind === 'existing'
       ? target.context
       : { ...target.workspace, workflowId: target.workflowId }
+  // actorless-unsupported: workflows.source.apply, .plan and .create admit only session, personal-key, OAuth or Copilot principals, never an executor or workspace key.
+  const subjectUserId = requirePrincipalSubjectUserId(principal)
   return {
     workflowId: context.workflowId,
     workspaceId: context.workspaceId,
     workspaceOrganizationId: context.workspaceOrganizationId,
-    // actorless-unsupported: workflows.source.apply, .plan and .create admit only session, personal-key, OAuth or Copilot principals, never an executor or workspace key.
-    subjectUserId: requirePrincipalSubjectUserId(principal),
-    subjectHoldsGrants: principalHoldsGrants(principal, requirePrincipalSubjectUserId(principal)),
+    subjectUserId,
+    subjectHoldsGrants: principalHoldsGrants(principal, subjectUserId),
     folderId: target.kind === 'existing' ? target.context.workflow.folderId : target.folderId,
   }
 }

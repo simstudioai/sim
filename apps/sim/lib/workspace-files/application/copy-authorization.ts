@@ -77,11 +77,17 @@ interface CopyOwnerPolicyInput {
 type CopyOwnerPolicy = (input: CopyOwnerPolicyInput) => Promise<FileCopyOwnerContext>
 
 const COPY_OWNER_POLICIES: FileOwnerAdapters<CopyOwnerPolicy> = {
-  async project({ tx, principal, owner, mode, projects }) {
+  async project({ tx, principal, userId, owner, mode, projects }) {
     const access = projects.get(owner.entityId)
     if (!access) throw new OrchestrationError('not_found', 'Project not found')
     const context = await requireProjectFileOwnerRole(tx, principal, access, mode)
-    await requireProjectFileOwnerCapabilities(tx, principal, access, fileCopyOperation.capability)
+    await requireProjectFileOwnerCapabilities(
+      tx,
+      principal,
+      access,
+      fileCopyOperation.capability,
+      principalHoldsGrants(principal, userId)
+    )
     return context
   },
   async workspace({ tx, principal, userId, owner, mode, workspaces }) {

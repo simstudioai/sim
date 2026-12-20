@@ -264,7 +264,9 @@ function createInternalToolOperationContext(
     executionId: context.executionId,
     userId: context.userId,
     governedUserId: governed ?? null,
-    governedSubjectHoldsGrants: governed ? governedSubjectHoldsGrants(governed, context) : false,
+    governedSubjectHoldsGrants: governed
+      ? governedSubjectHoldsGrants(governed, context, false)
+      : false,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,

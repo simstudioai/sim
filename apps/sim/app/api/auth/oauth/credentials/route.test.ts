@@ -321,7 +321,8 @@ describe('OAuth Credentials API Route', () => {
       expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
         'user-123',
         'workspace-1',
-        undefined
+        undefined,
+        { grants: true }
       )
     })
 

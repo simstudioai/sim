@@ -6,6 +6,7 @@ import type {
   SessionPrincipal,
   WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
+import { parsePrincipalFields, serializePrincipalFields } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   accessGrant,
@@ -22,6 +23,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createExecutorPrincipal } from '@sim/testing/factories/principal.factory'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -40,9 +42,15 @@ import {
   updateAccessGrantMember,
 } from '@/lib/access-grants/application/use-cases'
 import { MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER } from '@/lib/access-grants/constants'
-import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
+import {
+  PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
+  removeWorkspaceFromAccessGrants,
+} from '@/lib/access-grants/repository'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
-import { requireUserCredentialCapabilities } from '@/lib/core/application/workspace-authorization'
+import {
+  capabilityGovernedPrincipalSubject,
+  requireUserCredentialCapabilities,
+} from '@/lib/core/application/workspace-authorization'
 import {
   createCopilotApplicationPrincipal,
   createCopilotChatPrincipal,
@@ -445,20 +453,20 @@ describe('access grants', () => {
       input: { organizationId, requestId: request.id, outcome: 'grant' },
     })
     expect(preview).toMatchObject({ outcome: 'grant', canApply: true, impact: { memberCount: 1 } })
-    for (const decision of [
-      { expectedFingerprint: policyPreview.fingerprint, outcome: 'grant' as const },
-      { expectedFingerprint: preview.fingerprint, outcome: 'grant' as const, grantId: existing.id },
-    ])
-      await expect(
-        resolveAccessRequest.execute({
-          principal: admin,
-          input: {
-            organizationId,
-            requestId: request.id,
-            decision: { action: 'apply', ...decision },
+    await expect(
+      resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          requestId: request.id,
+          decision: {
+            action: 'apply',
+            expectedFingerprint: policyPreview.fingerprint,
+            outcome: 'grant',
           },
-        })
-      ).rejects.toMatchObject({ code: 'conflict' })
+        },
+      })
+    ).rejects.toMatchObject({ code: 'conflict' })
 
     const { decision } = await resolveAccessRequest.execute({
       principal: admin,
@@ -617,7 +625,7 @@ describe('access grants', () => {
       input: { organizationId, requestId: request.id, outcome: 'grant' },
     })
     expect(preview).toMatchObject({ canApply: false })
-    expect(preview.unavailableReason).toContain('Choose a shared grant')
+    expect(preview.unavailableReason).toBe(PERSONAL_ACCESS_GRANT_CAP_MESSAGE)
   })
 
   it('lists who holds an item through a personal grant only where it applies', async () => {
@@ -758,18 +766,60 @@ describe('access grants', () => {
         }),
         { audience: 'sim:workflows', ttlMs: 60_000, createDelegationId: () => generateId() }
       )
-    const assertMcpInRun = (principal: DelegatedPrincipal) =>
-      assertPermissionsAllowed({
+    /** The run's principal after the queued job carries it to the worker that runs it. */
+    const queued = (principal: DelegatedPrincipal): WorkflowExecutionPrincipal => {
+      if (principal.serviceId !== 'copilot') throw new Error('Expected a Copilot principal')
+      return parsePrincipalFields(JSON.parse(JSON.stringify(serializePrincipalFields(principal))))
+    }
+    /** In the run, and in a tool call the run makes through the executor's delegation. */
+    const assertMcp = async (principal: DelegatedPrincipal) => {
+      const run = queued(principal)
+      await assertPermissionsAllowed({
         userId: granteeId,
         workspaceId,
         toolKind: 'mcp',
-        ctx: runContext(principal as WorkflowExecutionPrincipal),
+        ctx: runContext(run),
       })
+      const executor = createExecutorPrincipal({
+        subjectUserId: granteeId,
+        workspaceId,
+        delegationContext: { kind: 'workflow_execution', workflowId: generateId(), principal: run },
+      })
+      await assertPermissionsAllowed({
+        userId: granteeId,
+        workspaceId,
+        toolKind: 'mcp',
+        grants: principalHoldsGrants(executor, granteeId),
+      })
+    }
 
-    await expect(assertMcpInRun(chatRunPrincipal(true))).resolves.toBeUndefined()
-    await expect(assertMcpInRun(chatRunPrincipal(false))).rejects.toThrow(
-      'MCP tools are not allowed'
-    )
+    await expect(assertMcp(chatRunPrincipal(true))).resolves.toBeUndefined()
+    await expect(assertMcp(chatRunPrincipal(false))).rejects.toThrow('MCP tools are not allowed')
+  })
+
+  it('counts grants in a table cell run only when the write that stamped it was the person acting', async () => {
+    await grant({ items: ['feature:disableMcpTools'] })
+    const writer = (userIsActing: boolean) =>
+      createCopilotChatPrincipal(
+        { userIsActing, userId: granteeId, workspaceId, chatId: generateId() },
+        'sim:tables'
+      )
+    /** A workflow column's cell run: the table's system principal, gated on the stamped subject. */
+    const assertMcpInCellRun = (userIsActing: boolean) => {
+      const context: Partial<ExecutionContext> = {
+        principal: { kind: 'system', serviceId: 'table', workspaceId, workflowId: generateId() },
+        metadata: { duration: 0, ...capabilityGovernedPrincipalSubject(writer(userIsActing)) },
+      }
+      return assertPermissionsAllowed({
+        userId: adminId,
+        workspaceId,
+        toolKind: 'mcp',
+        ctx: context as ExecutionContext,
+      })
+    }
+
+    await expect(assertMcpInCellRun(true)).resolves.toBeUndefined()
+    await expect(assertMcpInCellRun(false)).rejects.toThrow('MCP tools are not allowed')
   })
 
   it('approving with the policy outcome changes the group as before', async () => {

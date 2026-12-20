@@ -10209,6 +10209,10 @@ export const tableRowExecutions = pgTable(
     capabilityGovernedUserId: text('capability_governed_user_id').references(() => user.id, {
       onDelete: 'set null',
     }),
+    /** Whether that person's access grants count for the run: their own write, never a stand-in's. */
+    capabilityGovernedHoldsGrants: boolean('capability_governed_holds_grants')
+      .notNull()
+      .default(false),
     /**
      * Enrichment cascade breakdown (provider outcomes, cost, timing) for
      * `enrichment`-type groups. Null for workflow groups and pre-feature runs.
@@ -10295,6 +10299,10 @@ export const tableRunDispatches = pgTable(
     capabilityGovernedUserId: text('capability_governed_user_id').references(() => user.id, {
       onDelete: 'set null',
     }),
+    /** Whether that person's access grants count for the run: their own write, never a stand-in's. */
+    capabilityGovernedHoldsGrants: boolean('capability_governed_holds_grants')
+      .notNull()
+      .default(false),
     requestedAt: timestamp('requested_at').notNull().defaultNow(),
     /** Last time the dispatcher loop made progress on this dispatch. Stamped by
      *  the same per-window writes that advance `cursor` and `processed_count`,

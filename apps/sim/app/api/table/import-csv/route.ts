@@ -154,6 +154,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
        * to re-argue.
        */
       capabilityGovernedUserId: governedUserId,
+      /** Only a person's own session or key names a subject, so it holds their grants. */
+      capabilityGovernedHoldsGrants: governedUserId !== null,
     })
 
     if (!outcome.success) {

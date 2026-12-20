@@ -126,12 +126,7 @@ async function projectAccess(
        * The worker reports no turn identity, so a shared write counts no grants: a stand-in turn
        * must not borrow its user's Files grant.
        */
-      await requireProjectFileOwnerCapabilities(
-        tx,
-        principal.serviceId === 'copilot' ? { ...principal, userIsActing: false } : principal,
-        access,
-        'files.use'
-      )
+      await requireProjectFileOwnerCapabilities(tx, principal, access, 'files.use', false)
     } catch (error) {
       if (!(error instanceof PermissionGroupCapabilityError)) throw error
       sharedMutation = false

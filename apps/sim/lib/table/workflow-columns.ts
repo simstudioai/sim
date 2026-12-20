@@ -201,6 +201,8 @@ export interface ScheduleOpts {
    *  with no gate by simply not thinking about one; see
    *  {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 /** Pure eligibility filter + payload building. Shared by the auto-fire path
@@ -245,6 +247,7 @@ export function buildPendingRuns(
         workspaceId: table.workspaceId,
         executionId: generateId(),
         capabilityGovernedUserId: opts.capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants: opts.capabilityGovernedHoldsGrants,
       })
     }
   }
@@ -470,6 +473,8 @@ export interface WorkflowGroupCellPayload {
    *  deliberate `null` both read as "ungated", so the compiler is what makes a
    *  caller state which one it means. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export type QueuedWorkflowGroupCellPayload = Omit<
@@ -802,6 +807,7 @@ export async function cancelWorkflowGroupRuns(
               executionsPatch: mutation.executionsPatch,
               /** A cancellation stamp writes no cell values and fires no enrichment. */
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             `wfgrp-cancel-${mutation.rowId}`
@@ -1014,6 +1020,8 @@ export async function runWorkflowColumn(opts: {
    *  has no acting person (workspace key, schedule, auto-fire). Required, and
    *  never defaulted from `triggeredByUserId`; see {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }): Promise<{ dispatchId: string | null; shouldSignalRowsChanged: boolean }> {
   const {
     tableId,
@@ -1027,6 +1035,7 @@ export async function runWorkflowColumn(opts: {
     limit,
     triggeredByUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   } = opts
   const isManualRun = opts.isManualRun ?? true
   // Empty `rowIds` array means "scope explicitly empty" — auto-fire callers
@@ -1103,6 +1112,7 @@ export async function runWorkflowColumn(opts: {
     isManualRun,
     triggeredByUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   })
 
   try {
@@ -1251,11 +1261,14 @@ export interface CellResumeContext {
    * reads back `undefined`, which the resume worker normalizes to `null`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 interface PausedMetadataPatch {
   /** Read back from jsonb, so a pause written before a field existed lacks it. */
-  cellContext?: Partial<CellResumeContext> & Omit<CellResumeContext, 'capabilityGovernedUserId'>
+  cellContext?: Partial<CellResumeContext> &
+    Omit<CellResumeContext, 'capabilityGovernedUserId' | 'capabilityGovernedHoldsGrants'>
   [key: string]: unknown
 }
 
@@ -1307,6 +1320,7 @@ export async function findCellContextByExecutionId(
       ...stored,
       /** A pause stashed before the subject was carried is an ungated resume. */
       capabilityGovernedUserId: stored.capabilityGovernedUserId ?? null,
+      capabilityGovernedHoldsGrants: stored.capabilityGovernedHoldsGrants ?? false,
     }
   } catch (err) {
     logger.error(`Failed to read cell context for executionId=${executionId}:`, err)

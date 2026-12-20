@@ -1954,14 +1954,13 @@
   "apps/sim/lib/table/update-row.test.ts": {
     "TS18047": 2,
     "TS2493": 1,
-    "TS2739": 7,
-    "TS2741": 2
+    "TS2741": 1
   },
   "apps/sim/lib/table/views/service.test.ts": {
     "TS2322": 5
   },
   "apps/sim/lib/table/workflow-columns.test.ts": {
-    "TS2741": 4
+    "TS2741": 1
   },
   "apps/sim/lib/table/workflow-groups/service.test.ts": {
     "TS2352": 2,

@@ -170,6 +170,8 @@ export const POST = withRouteHandler(async (request: NextRequest, { params }: Ro
        * call must dispatch under nobody.
        */
       capabilityGovernedUserId: capabilityGovernedAuthUserId(authResult),
+      /** Only a person's own session or key names a subject, so it holds their grants. */
+      capabilityGovernedHoldsGrants: capabilityGovernedAuthUserId(authResult) !== null,
     })
 
     if (!outcome.success) {

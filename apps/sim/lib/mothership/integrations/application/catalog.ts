@@ -29,6 +29,7 @@ import { listMcpServersUseCase } from '@/lib/mcp/application/use-cases'
 import { parseMcpToolTarget } from '@/lib/mcp/utils'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { buildIntegrationToolSchemas, type ToolSchema } from '@/lib/mothership/chat/payload'
@@ -374,7 +375,9 @@ const catalogUseCase = defineAuthorizedChatUseCase({
         toolKind: 'mcp',
         /**
          * Listing is not authorization: a chat lists what its user could hold, and execution
-         * decides. A Sim Chat block lists by the principal of the run that started it.
+         * decides. A Sim Chat block lists by the principal of the run that started it, which the
+         * worker's catalog contract carries without the acting bit until that shared contract
+         * adds it, so a run a Chat turn started lists by its group alone.
          */
         grants: input.mcpExecution?.principal
           ? principalHoldsGrants(parsePrincipal(input.mcpExecution.principal), context.userId)
@@ -476,7 +479,7 @@ async function listUsableMcpServerIds(userId: string, workspaceId: string): Prom
   const { servers } = await listMcpServersUseCase.execute({
     /** Listing is not authorization: it lists what the user could hold, and execution decides. */
     principal: createCopilotChatPrincipal(
-      { userId, userIsActing: true, workspaceId },
+      { userId, userIsActing: WORKER_TURN_IS_ACTING, workspaceId },
       MCP_SERVER_DELEGATION_AUDIENCE
     ),
     input: { workspaceId },

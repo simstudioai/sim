@@ -232,7 +232,9 @@ export async function requireProjectFileOwnerCapabilities(
   tx: DbTransaction,
   principal: ProjectFilePrincipal | SubjectDelegatedPrincipal | OrganizationDelegatedPrincipal,
   access: Awaited<ReturnType<typeof loadProjectAccess>>,
-  capability: ProjectFileOperation['capability']
+  capability: ProjectFileOperation['capability'],
+  /** Whether the subject's access grants count. */
+  grants: boolean
 ): Promise<void> {
   const userId = requirePrincipalSubjectUserId(principal)
   for (const environment of access.visible) {
@@ -251,7 +253,7 @@ export async function requireProjectFileOwnerCapabilities(
       environment.id,
       capability,
       {
-        grants: principalHoldsGrants(principal, userId),
+        grants,
         organizationId: access.record.organizationId,
       },
       tx
@@ -309,7 +311,13 @@ export async function createProjectFileAuthorizer(
       if (!invocationScope) throw new Error('Copilot Project invocation was not prepared')
       await requireCurrentCopilotProjectInvocation(tx, principal, access, invocationScope)
     }
-    await requireProjectFileOwnerCapabilities(tx, principal, access, operation.capability)
+    await requireProjectFileOwnerCapabilities(
+      tx,
+      principal,
+      access,
+      operation.capability,
+      principalHoldsGrants(principal, requirePrincipalSubjectUserId(principal))
+    )
     return {
       ...context,
       ...(exclusive ? { projectLock: 'exclusive' as const } : {}),

@@ -37,6 +37,8 @@ export interface ExecutionMetadata {
    * context's `ExecutionMetadata` in `@/executor/types`.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
   /** Original authenticated caller. Billing and executor user IDs never replace it. */
   principal: WorkflowExecutionPrincipal
   /** Immutable actor/payer decision captured before execution. */

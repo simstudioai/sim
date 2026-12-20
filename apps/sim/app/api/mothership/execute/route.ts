@@ -325,6 +325,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
           executionId: delegation.executionId,
           mcpBlockId: delegation.mcpBlockId,
           subjectUserId: delegation.subjectUserId,
+          /** The worker's strict contract has no field for the acting bit; the catalog reads a stand-in. */
           ...(delegation.principal ? { principal: serializePrincipal(delegation.principal) } : {}),
           ...(delegation.currentWorkflow ? { currentWorkflow: delegation.currentWorkflow } : {}),
         }),

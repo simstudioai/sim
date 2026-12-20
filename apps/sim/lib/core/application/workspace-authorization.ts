@@ -83,6 +83,24 @@ export function capabilityGovernedPrincipalUserId(principal: Principal): string 
   }
 }
 
+/**
+ * {@link capabilityGovernedPrincipalUserId} together with whether that person's access grants
+ * count ({@link principalHoldsGrants}), as the pair a table write stamps on the cell runs it can
+ * start: a stand-in's write stamps its subject without their grants.
+ */
+export function capabilityGovernedPrincipalSubject(principal: Principal): {
+  capabilityGovernedUserId: string | null
+  capabilityGovernedHoldsGrants: boolean
+} {
+  const capabilityGovernedUserId = capabilityGovernedPrincipalUserId(principal)
+  return {
+    capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants:
+      capabilityGovernedUserId !== null &&
+      principalHoldsGrants(principal, capabilityGovernedUserId),
+  }
+}
+
 export interface WorkspaceAuthorizationContext {
   workspaceId: string
   workspaceOrganizationId: string | null

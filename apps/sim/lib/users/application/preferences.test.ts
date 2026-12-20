@@ -70,7 +70,7 @@ describe('account preference mutations', () => {
         input: { telemetryEnabled: true },
       })
     ).rejects.toMatchObject({ capability: 'telemetry.browser' })
-    expect(mocks.isWithheld).toHaveBeenCalledWith('actor', 'telemetry.browser')
+    expect(mocks.isWithheld).toHaveBeenCalledWith('actor', 'telemetry.browser', { grants: true })
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })
   it('lets a member turn browser telemetry off when the organization turned it off', async () => {

@@ -75,6 +75,8 @@ export const POST = withRouteHandler(async (request: NextRequest, { params }: Ro
        * `checkAccess` above may gate on but no dispatch may run as.
        */
       capabilityGovernedUserId: capabilityGovernedAuthUserId(auth),
+      /** Only a person's own session or key names a subject, so it holds their grants. */
+      capabilityGovernedHoldsGrants: capabilityGovernedAuthUserId(auth) !== null,
     })
 
     // Starting a run clears the target group's cells to pending (`bulkClearWorkflowGroupCells`) — a DB
