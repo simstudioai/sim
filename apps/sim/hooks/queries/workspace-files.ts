@@ -1174,6 +1174,7 @@ export function useWorkspaceFileBinary(
     // it's actually ready, instead of hammering the serve URL through generation.
     enabled: !!workspaceId && !!fileId && !!key && (options?.enabled ?? true),
     staleTime: WORKSPACE_FILE_BINARY_STALE_TIME,
+    // rq-lint-allow: an agent or another tab may rewrite the file while away; keepEqualBuffer keeps unchanged bytes' identity
     refetchOnWindowFocus: 'always',
     structuralSharing: keepEqualBuffer,
     placeholderData: keepPreviousData,

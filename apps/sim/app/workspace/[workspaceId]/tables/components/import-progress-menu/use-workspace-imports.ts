@@ -44,6 +44,7 @@ export function useWorkspaceImports(
   scopeTableId?: string
 ): ImportRow[] {
   const { data: tables } = useTablesList(workspaceId, 'active', {
+    // rq-lint-allow: cleanup-stale-executions fails table jobs past TABLE_JOB_STALE_THRESHOLD_MINUTES
     refetchInterval: (list) =>
       list?.some((t) => t.jobStatus === 'running') ? POLL_INTERVAL_MS : false,
   })

@@ -98,6 +98,7 @@ import {
   isImageExtractionEnabled,
   SEMANTIC_IMAGE_MIME_TYPES,
 } from '@/lib/knowledge/documents/image-extraction-policy'
+import { stalledDocumentProcessingSelection } from '@/lib/knowledge/documents/processing-recovery-policy'
 import {
   documentProcessingOutcomeSelection,
   failedDocumentCondition,
@@ -1290,17 +1291,20 @@ export const syncKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
   }),
 })
 
-const connectorDocumentSelection = {
-  id: document.id,
-  filename: document.filename,
-  externalId: document.externalId,
-  sourceUrl: document.sourceUrl,
-  enabled: document.enabled,
-  userExcluded: document.userExcluded,
-  uploadedAt: document.uploadedAt,
-  processingStatus: document.processingStatus,
-  processingOutcome: documentProcessingOutcomeSelection(),
-  processingError: document.processingError,
+function connectorDocumentSelection(now: Date) {
+  return {
+    id: document.id,
+    filename: document.filename,
+    externalId: document.externalId,
+    sourceUrl: document.sourceUrl,
+    enabled: document.enabled,
+    userExcluded: document.userExcluded,
+    uploadedAt: document.uploadedAt,
+    processingStatus: document.processingStatus,
+    processingOutcome: documentProcessingOutcomeSelection(),
+    processingStalled: stalledDocumentProcessingSelection(now),
+    processingError: document.processingError,
+  }
 }
 
 export const listKnowledgeConnectorDocuments = defineAuthorizedKnowledgeUseCase({
@@ -1351,13 +1355,16 @@ export const listKnowledgeConnectorDocuments = defineAuthorizedKnowledgeUseCase(
       : undefined
     const baseConditions = [...scopeConditions, searchCondition] as const
     const active = sql`${document.userExcluded} = false`
+    const now = new Date()
+    /** A stalled run reads as failed everywhere it is shown, so it is counted and filtered as one. */
+    const failed = sql`(${failedDocumentCondition()} OR ${stalledDocumentProcessingSelection(now)})`
     /** One pass over the source's readable documents; excluded rows are scanned only when counted. */
     const [[counts], rows] = await Promise.all([
       db
         .select({
           active: sql<number>`count(*) FILTER (WHERE ${active})::int`,
           excluded: sql<number>`count(*) FILTER (WHERE ${document.userExcluded} = true)::int`,
-          failed: sql<number>`count(*) FILTER (WHERE ${active} AND ${failedDocumentCondition()})::int`,
+          failed: sql<number>`count(*) FILTER (WHERE ${active} AND ${failed})::int`,
           skipped: sql<number>`count(*) FILTER (WHERE ${active} AND ${skippedDocumentCondition()})::int`,
         })
         .from(document)
@@ -1368,13 +1375,13 @@ export const listKnowledgeConnectorDocuments = defineAuthorizedKnowledgeUseCase(
           )
         ),
       db
-        .select(connectorDocumentSelection)
+        .select(connectorDocumentSelection(now))
         .from(document)
         .where(
           and(
             ...baseConditions,
             filter ? eq(document.userExcluded, filter === 'excluded') : undefined,
-            filter === 'failed' ? failedDocumentCondition() : undefined,
+            filter === 'failed' ? failed : undefined,
             filter === 'skipped' ? skippedDocumentCondition() : undefined
           )
         )

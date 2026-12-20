@@ -536,7 +536,6 @@ interface UpdateDocumentParams {
     enabled?: boolean
     filename?: string
     retryProcessing?: boolean
-    markFailedDueToTimeout?: boolean
   }
 }
 

@@ -550,6 +550,7 @@ export function useGleanOrganizationResults(organizationId: string, runId: strin
       return null
     },
     staleTime: Number.POSITIVE_INFINITY,
+    // rq-lint-allow: staleTime is infinite; each open reads the latest run outcome once
     refetchOnMount: 'always',
   })
 }

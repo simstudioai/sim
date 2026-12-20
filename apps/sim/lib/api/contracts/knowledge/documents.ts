@@ -299,6 +299,11 @@ export const documentDataSchema = z
     characterCount: z.number(),
     processingStatus: z.enum(DOCUMENT_PROCESSING_STATUSES),
     processingOutcome: z.literal('skipped').nullable().default(null),
+    /**
+     * Still `pending` or `processing`, but past the windows in which its indexing could run, so
+     * nothing will move it. Absent from older servers.
+     */
+    processingStalled: z.boolean().optional(),
     /** When indexing was last dispatched to a worker, which precedes a worker starting it. */
     processingQueuedAt: nullableWireDateSchema.optional(),
     processingStartedAt: nullableWireDateSchema.optional(),
