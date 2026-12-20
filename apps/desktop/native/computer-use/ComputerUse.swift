@@ -820,10 +820,10 @@ func labelMatches(_ text: String, _ label: String) -> Bool {
         return String(text[..<space])
     }
     func folded(_ text: String) -> String {
-        text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ":$", with: "", options: .regularExpression)
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        var trimmed = text.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasSuffix(":") { trimmed.removeLast() }
+        return trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
-    if text == label || title(text) == label { return true }
     let wanted = folded(label)
     return folded(text) == wanted || folded(title(text)) == wanted
 }
@@ -1089,11 +1089,8 @@ final class Snapshot {
                 guard menuCount < 80 else { continue }
                 menuCount += 1
             }
-            let id: String
-            if let known = index.id(of: element) { id = known } else {
-                id = "e\(nextOrdinal)"; nextOrdinal += 1; index.insert(element, id: id)
-            }
-            elements[id] = element; seen.insert(element, id: id)
+            let id = register(element)
+            seen.insert(element, id: id)
             var node: [String: Any] = ["elementId": id, "role": role, "actions": [String]()]
             if let parent = entry.parent, let parentID = seen.id(of: parent) { node["parentId"] = parentID }
             let isSecure = values[kAXSubroleAttribute] as? String == kAXSecureTextFieldSubrole
@@ -1195,13 +1192,13 @@ final class Snapshot {
             if next % 100 == 0 { try checkCancellation() }
             let element = queue[next]; next += 1
             AXUIElementSetMessagingTimeout(element, 0.25)
-            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute])
+            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXChildrenAttribute])
             if values[kAXRoleAttribute] as? String == kAXMenuItemRole,
                let title = values[kAXTitleAttribute] as? String, !title.isEmpty,
                labelMatches(title, label) || menuShortcut(element).map({ labelMatches(title + " " + $0, label) }) == true {
                 found.append(element)
             }
-            queue.append(contentsOf: attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+            queue.append(contentsOf: values[kAXChildrenAttribute] as? [AXUIElement] ?? [])
         }
         return found
     }
@@ -1717,15 +1714,12 @@ final class Driver {
         // Set when an action reads back its own effect, as choosing a pop-up option does.
         var verified = false
         // input_sequence activates after its editor checks; pointer actions and batches do it before anything else.
-        if p.activateFirst == true, ["click", "scroll", "drag", "batch"].contains(request.method) {
-            // A malformed batch is refused before the app is brought forward.
-            if request.method == "batch" { try validateBatchSteps(try required(p.steps, "steps")) }
-            try await activate(app)
-        }
+        // A malformed batch is refused before step 1 runs or the app is brought forward.
+        if request.method == "batch" { try validateBatchSteps(try required(p.steps, "steps")) }
+        if p.activateFirst == true, ["click", "scroll", "drag", "batch"].contains(request.method) { try await activate(app) }
         switch request.method {
         case "batch":
             let steps = try required(p.steps, "steps")
-            try validateBatchSteps(steps)
             var completed = 0
             func stopped(_ message: String) -> [String: Any] {
                 ["kind": "action", "action": "batch", "bundleId": bundle, "dispatched": true, "verified": false,
@@ -1772,7 +1766,6 @@ final class Driver {
                         current = target
                         // A menu item found past the observation took a new id; later observations must not reuse it.
                         nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, target.nextOrdinal)
-                        params.label = nil; params.role = nil
                     }
                     _ = try await act(Request(id: request.id, method: try required(step.action, "action"), params: params), app: app, bundle: bundle, snapshot: target)
                     if step.label != nil { labelFound = true }

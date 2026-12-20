@@ -52,7 +52,7 @@ const InputSequenceStep = z.discriminatedUnion("action", [
 ]);
 const ElementTarget = { bundleId: BundleId, snapshotId: SnapshotId, elementId: ElementId };
 /** Text input may leave out its element: it then goes to the field that holds keyboard focus in an observed window. */
-const TextTarget = { bundleId: BundleId, snapshotId: SnapshotId, elementId: ElementId.optional() };
+const TextTarget = { ...ElementTarget, elementId: ElementId.optional() };
 const PointTarget = {
   bundleId: BundleId,
   snapshotId: SnapshotId,
