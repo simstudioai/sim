@@ -6,10 +6,8 @@
  * announces itself through the chat status channel exactly like a typed turn, so an open
  * chat attaches to the live stream and a closed one shows the new turn on return.
  */
-import { db, mothershipInboxTask, user } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, eq, ne, or, sql } from 'drizzle-orm'
 import {
   resolveBillingAttribution,
   resolveOrganizationBillingAttribution,
@@ -24,6 +22,7 @@ import {
   buildPersistedAssistantMessage,
   buildPersistedUserMessage,
 } from '@/lib/mothership/chat/persisted-message'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import type { TaskWakeRequest as WakeRequest } from '@/lib/mothership/generated/tasks'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
@@ -33,30 +32,6 @@ import { authorizeTaskWake } from '@/lib/mothership/tasks/application/prepare-wa
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('CopilotTaskWake')
-
-/**
- * Whether a wake turn is the chat owner's own request, so their access grants count. The worker
- * keeps no record of the turn that scheduled a task, so the chat decides: one an inbox message
- * from anyone but its owner reached ran as a stand-in for that sender, and any task it scheduled
- * may have come from such a turn.
- */
-async function wakeTurnIsActing(chatId: string, userId: string): Promise<boolean> {
-  const [standIn] = await db
-    .select({ id: mothershipInboxTask.id })
-    .from(mothershipInboxTask)
-    .innerJoin(user, eq(user.id, userId))
-    .where(
-      and(
-        eq(mothershipInboxTask.chatId, chatId),
-        or(
-          eq(mothershipInboxTask.senderAuthenticated, false),
-          ne(sql`lower(${mothershipInboxTask.fromEmail})`, sql`lower(${user.email})`)
-        )
-      )
-    )
-    .limit(1)
-  return !standIn
-}
 
 /** Runs the wake turn to completion; the caller has already answered the worker. */
 export async function runWakeTurn(input: WakeRequest): Promise<void> {
@@ -70,7 +45,8 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
     streamId: userMessageId,
   })
   try {
-    const userIsActing = await wakeTurnIsActing(chatId, userId)
+    /** A wake in a chat a stand-in turn ran in gets that turn's reach, not its owner's. */
+    const userIsActing = !(await isStandInChat(chatId))
     const mode = await authorizeTaskWake({
       principal: organizationId
         ? createTrustedOrganizationCopilotPrincipal(
@@ -115,7 +91,10 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
       autoExecuteTools: true,
       interactive: false,
       billingAttribution,
-      ...(access.permission ? { userPermission: access.permission } : {}),
+      ...(access.permission
+        ? { userPermission: userIsActing ? access.permission : ('read' as const) }
+        : {}),
+      ...(userIsActing ? {} : { secretActorUserId: null }),
       userIsActing,
     })
     if (result.success && !result.content && result.contentBlocks.length === 0) return
