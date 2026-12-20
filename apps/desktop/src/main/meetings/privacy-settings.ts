@@ -32,9 +32,12 @@ export async function openMicrophoneSettings(
 }
 
 /** Opens the macOS pane where Sim is allowed to hear what other apps play. */
-export function openCallAudioSettings(): Promise<boolean> {
-  return shell.openExternal(CALL_AUDIO_SETTINGS_URL).then(
-    () => true,
-    () => false
-  )
+export async function openCallAudioSettings(): Promise<boolean> {
+  try {
+    await shell.openExternal(CALL_AUDIO_SETTINGS_URL)
+    return true
+  } catch (error) {
+    logger.warn('Could not open call audio privacy settings', { error: getErrorMessage(error) })
+    return false
+  }
 }
