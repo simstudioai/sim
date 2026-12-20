@@ -52,7 +52,7 @@ const AGENT_VOLUME = 'sim-agent'
 const AGENT_DIRECTORY = '/opt/sim-agent'
 const AGENT_BINARY = `${AGENT_DIRECTORY}/sim-sandbox-agent`
 const AGENT_PORT_NAME = 'agent'
-/** The agent binary is ~155 MiB per architecture; the volume holds only it. */
+/** The agent binary is ~155 MiB on x64 (arm64 is unmeasured); the volume holds only it. */
 const AGENT_VOLUME_MIB = 256
 /**
  * The installer's memory limit; the chart mirrors it in `sim.sandbox.agentInitLimit`. The kernel
