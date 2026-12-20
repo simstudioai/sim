@@ -1,68 +1,121 @@
 'use client'
 
-import { type ComponentProps, type ReactNode, useMemo } from 'react'
+import {
+  Children,
+  type ComponentProps,
+  isValidElement,
+  type ReactNode,
+  useId,
+  useMemo,
+} from 'react'
 import Link from 'next/link'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { linkedLine } from '@/app/o/[organizationId]/meetings/[meetingId]/line-link'
+import '@/app/workspace/[workspaceId]/files/components/file-viewer/document-table.css'
+import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.css'
 
 /** Meeting text is untrusted, so the plugin that turns raw HTML into elements is left out. */
 const REHYPE_PLUGINS = [defaultRehypePlugins.sanitize, defaultRehypePlugins.harden]
 
-const LINK_CLASS =
-  'text-[var(--brand-blue)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+/** The editor's own document classes, so a summary reads the same in it and out of it. */
+const PROSE_CLASS =
+  'space-y-0 rich-markdown-static rich-markdown-nodes rich-markdown-prose rich-markdown-page-prose'
 
-const heading = ({ children }: ComponentProps<'h3'>) => (
-  <h3 className='mt-6 mb-2 text-base font-medium text-[var(--text-primary)]'>{children}</h3>
-)
+const LINK_CLASS = 'focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
 
 /** The page's title is its only other heading, so a summary's are all one level. */
+const heading = ({ children }: ComponentProps<'h3'>) => <h3>{children}</h3>
+
+interface TaskItemProps {
+  checked: boolean
+  children: ReactNode
+}
+
+/** A checklist item, laid out as the editor lays out its own so the stylesheet treats both alike. */
+function TaskItem({ checked, children }: TaskItemProps) {
+  const textId = useId()
+  return (
+    <li>
+      <label aria-labelledby={textId}>
+        <input type='checkbox' checked={checked} disabled aria-labelledby={textId} />
+      </label>
+      <div id={textId}>{children}</div>
+    </li>
+  )
+}
+
+/** A list item that is only a checkbox and its text, with no list inside it to lay out. */
+function taskItem(item: ReactNode) {
+  if (
+    !isValidElement<ComponentProps<'li'>>(item) ||
+    !item.props.className?.includes('task-list-item')
+  )
+    return null
+  const [box, ...text] = Children.toArray(item.props.children)
+  if (!isValidElement<ComponentProps<'input'>>(box) || box.type !== 'input') return null
+  if (text.some((child) => isValidElement(child) && LISTS.has(child.type))) return null
+  return { key: item.key, checked: box.props.checked ?? false, text }
+}
+
+/**
+ * A bulleted list, or a checklist when every item is a plain checklist item. Anything else, such as
+ * an item with more than one paragraph, keeps the bullets and shows its checkbox inline.
+ */
+function BulletList({ children }: ComponentProps<'ul'>) {
+  const tasks = Children.toArray(children).filter(isValidElement).map(taskItem)
+  if (tasks.length === 0 || tasks.some((task) => task === null)) return <ul>{children}</ul>
+  return (
+    <ul data-type='taskList'>
+      {tasks.map(
+        (task) =>
+          task && (
+            <TaskItem key={task.key} checked={task.checked}>
+              {task.text}
+            </TaskItem>
+          )
+      )}
+    </ul>
+  )
+}
+
+function NumberedList({ start, children }: ComponentProps<'ol'>) {
+  return <ol start={start}>{children}</ol>
+}
+
+/** Lists, which a checklist item may hold but the checklist layout cannot. */
+const LISTS = new Set<unknown>([BulletList, NumberedList])
+
+/**
+ * Typography comes from the editor's stylesheet. Each element Streamdown would style itself is
+ * replaced by a bare one; the rest shape what the stylesheet styles or keep the text from acting.
+ */
 const COMPONENTS = {
+  p: ({ children }: ComponentProps<'p'>) => <p>{children}</p>,
+  strong: ({ children }: ComponentProps<'strong'>) => <strong>{children}</strong>,
+  blockquote: ({ children }: ComponentProps<'blockquote'>) => <blockquote>{children}</blockquote>,
+  hr: () => <hr />,
+  pre: ({ children }: ComponentProps<'pre'>) => <pre>{children}</pre>,
+  code: ({ children }: ComponentProps<'code'>) => <code>{children}</code>,
   h1: heading,
   h2: heading,
   h3: heading,
   h4: heading,
   h5: heading,
   h6: heading,
-  p: ({ children }: ComponentProps<'p'>) => <p className='my-2'>{children}</p>,
-  ul: ({ children }: ComponentProps<'ul'>) => (
-    <ul className='my-2 list-disc space-y-1.5 pl-5 marker:text-[var(--text-icon)] [&_ol]:my-1.5 [&_ul]:my-1.5'>
-      {children}
-    </ul>
-  ),
-  ol: ({ children, start }: ComponentProps<'ol'>) => (
-    <ol
-      start={start}
-      className='my-2 list-decimal space-y-1.5 pl-5 marker:text-[var(--text-icon)] [&_ol]:my-1.5 [&_ul]:my-1.5'
-    >
-      {children}
-    </ol>
-  ),
+  ul: BulletList,
+  ol: NumberedList,
   li: ({ children }: ComponentProps<'li'>) => <li>{children}</li>,
-  strong: ({ children }: ComponentProps<'strong'>) => (
-    <strong className='font-medium'>{children}</strong>
-  ),
-  blockquote: ({ children }: ComponentProps<'blockquote'>) => (
-    <blockquote className='my-2 border-l-2 border-[var(--border)] pl-4'>{children}</blockquote>
-  ),
-  hr: () => <hr className='my-6 border-[var(--border)]' />,
-  pre: ({ children }: ComponentProps<'pre'>) => (
-    <pre className='my-2 overflow-x-auto rounded-lg bg-[var(--surface-5)] p-3'>{children}</pre>
-  ),
-  code: ({ children }: ComponentProps<'code'>) => (
-    <code className='rounded bg-[var(--surface-5)] px-1 font-mono text-small'>{children}</code>
-  ),
   table: ({ children }: ComponentProps<'table'>) => (
-    <div className='my-2 overflow-x-auto'>
-      <table className='w-full text-sm'>{children}</table>
+    <div className='tableWrapper'>
+      <table>{children}</table>
     </div>
   ),
-  th: ({ children }: ComponentProps<'th'>) => (
-    <th className='border-b border-[var(--border)] px-3 py-2 text-left font-medium'>{children}</th>
-  ),
-  td: ({ children }: ComponentProps<'td'>) => (
-    <td className='border-b border-[var(--border)] px-3 py-2'>{children}</td>
-  ),
+  thead: ({ children }: ComponentProps<'thead'>) => <thead>{children}</thead>,
+  tbody: ({ children }: ComponentProps<'tbody'>) => <tbody>{children}</tbody>,
+  tr: ({ children }: ComponentProps<'tr'>) => <tr>{children}</tr>,
+  th: ({ children }: ComponentProps<'th'>) => <th>{children}</th>,
+  td: ({ children }: ComponentProps<'td'>) => <td>{children}</td>,
   /** Showing it would fetch it from wherever the text says as soon as the page opens. */
   img: ({ alt }: ComponentProps<'img'>) => <>{alt}</>,
 }
@@ -111,15 +164,14 @@ export function SummaryMarkdown({ children, meetingPath }: SummaryMarkdownProps)
     [meetingPath]
   )
   return (
-    <div className='mt-5 text-base leading-relaxed break-words text-[var(--text-primary)]'>
-      <Streamdown
-        mode='static'
-        controls={false}
-        components={components}
-        rehypePlugins={REHYPE_PLUGINS}
-      >
-        {children}
-      </Streamdown>
-    </div>
+    <Streamdown
+      mode='static'
+      controls={false}
+      components={components}
+      rehypePlugins={REHYPE_PLUGINS}
+      className={PROSE_CLASS}
+    >
+      {children}
+    </Streamdown>
   )
 }

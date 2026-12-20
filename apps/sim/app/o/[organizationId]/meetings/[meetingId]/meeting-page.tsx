@@ -306,7 +306,11 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                   meeting={meeting}
                   isBeingRecorded={isBeingRecorded}
                   onLineSelect={showLine}
-                  onTranscriptOpen={() => void setPanel({ panel: 'transcript', line: null })}
+                  onTranscriptOpen={
+                    transcriptOpen
+                      ? undefined
+                      : () => void setPanel({ panel: 'transcript', line: null })
+                  }
                 />
               )}
             </div>
