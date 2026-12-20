@@ -63,9 +63,7 @@ const v2MeetingSchema = v2MeetingListItemSchema
     summary: z
       .string()
       .nullable()
-      .describe(
-        'Summary as Markdown, with action items under `Next steps`, or null when there is none.'
-      ),
+      .describe('Summary as Markdown, in the language of the meeting, or null when there is none.'),
     notes: z
       .string()
       .nullable()
