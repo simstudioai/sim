@@ -1,6 +1,7 @@
 {
   "background-executor.spec.ts": 85.16,
   "browser-chrome.spec.ts": 19.81,
+  "browser-client-hints.spec.ts": 12,
   "browser-find-and-media.spec.ts": 11.46,
   "browser-focus.spec.ts": 7.77,
   "browser-page-dialogs.spec.ts": 26.19,
