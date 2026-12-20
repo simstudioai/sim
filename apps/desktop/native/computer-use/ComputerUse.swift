@@ -1164,15 +1164,16 @@ final class Snapshot {
         // Off-screen matches are items of closed menus. Only a step that asks for a menu item gets one, so a
         // label meant for a button that has not appeared yet never runs a menu command of the same name.
         let menuItem = role == kAXMenuItemRole
-        let candidates = onScreen.isEmpty && menuItem ? matches : onScreen
         let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
+        // A background app accepts a press on a closed menu's item but does not run it.
+        if onScreen.isEmpty, menuItem, NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+            throw ComputerError("element_unavailable", "No open menu has an item \(described), and an app runs commands from its closed menus only while it is in front: retry the batch with activateFirst: true.")
+        }
+        let candidates = onScreen.isEmpty && menuItem ? matches : onScreen
         if candidates.isEmpty, menuItem {
             let items = try menuItems(labelled: label)
             if items.count == 1 { return register(items[0]) }
             if items.count > 1 { throw ComputerError("element_unavailable", "\(items.count) menu items are \(described); observe the app and use an elementId.") }
-            if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
-                throw ComputerError("element_unavailable", "No menu item is \(described). An app's menus answer only while it is in front: retry the batch with activateFirst: true.")
-            }
         }
         guard !candidates.isEmpty else { throw ComputerError("element_unavailable", "No enabled element is \(described). Observe the app to see what is on screen.") }
         guard candidates.count == 1, let id = candidates[0]["elementId"] as? String else {
@@ -1192,13 +1193,13 @@ final class Snapshot {
             if next % 100 == 0 { try checkCancellation() }
             let element = queue[next]; next += 1
             AXUIElementSetMessagingTimeout(element, 0.25)
-            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXChildrenAttribute])
+            let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute])
             if values[kAXRoleAttribute] as? String == kAXMenuItemRole,
                let title = values[kAXTitleAttribute] as? String, !title.isEmpty,
                labelMatches(title, label) || menuShortcut(element).map({ labelMatches(title + " " + $0, label) }) == true {
                 found.append(element)
             }
-            queue.append(contentsOf: values[kAXChildrenAttribute] as? [AXUIElement] ?? [])
+            queue.append(contentsOf: attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
         }
         return found
     }
