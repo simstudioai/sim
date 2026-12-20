@@ -16,6 +16,7 @@ import {
 } from '@/lib/internal/workflows/read-tool-enrichment'
 import { resolveCustomBlockToolBinding } from '@/lib/workflows/custom-blocks/operations'
 import { getAllBlocks } from '@/blocks/registry'
+import { validateBlockType } from '@/ee/access-control/utils/permission-check'
 import type { ToolInput } from '@/executor/handlers/agent/types'
 import type { PiToolResult, PiToolSpec } from '@/executor/handlers/pi/core/backend'
 import type { ExecutionContext } from '@/executor/types'
@@ -241,7 +242,8 @@ function buildSimToolSpec(
 
 /**
  * Builds the Sim tool specs exposed to Pi for a local run. Only tools the user
- * added to the block are included, and `usageControl: 'none'` tools are dropped.
+ * added to the block are included; `usageControl: 'none'` tools and tools whose
+ * block the run's permission group refuses are dropped.
  */
 export async function buildSimToolSpecs(
   ctx: ExecutionContext,
@@ -259,6 +261,7 @@ export async function buildSimToolSpecs(
     if (!tool.type || tool.type === 'mcp' || tool.type === 'custom-tool') continue
 
     try {
+      await validateBlockType(ctx.userId, ctx.workspaceId, tool.type, ctx)
       const provider = await transformBlockTool(tool, {
         selectedOperation: tool.operation,
         getAllBlocks,

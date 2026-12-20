@@ -164,16 +164,21 @@ const escapeSearchPhrase = (value: string) =>
  * The `text ~` clause for a plain query in Jira JQL. `any` ORs every pair of the query's longest
  * terms, so a match contains at least two of them somewhere in the issue, or either term of a
  * two-term query. Jira stems text search, so a word and its plural share one term.
+ *
+ * Only the longest ⌊n/2⌋ + 2 of the n terms are paired: an issue {@link holdsHalfTheTerms} keeps
+ * holds ⌈n/2⌉ of them, so at least two of those, and pairing the rest finds only issues it drops
+ * while slowing Jira past the search budget.
  */
 export function jiraTextClause(text: string, match: TextMatch = 'all'): string {
   const terms = match === 'any' ? distinctTerms(text, singularKey) : []
   if (terms.length < 2) return `text ~ ${escapeSearchPhrase(text)}`
   const clause = (term: string) => `text ~ ${escapeSearchPhrase(term)}`
+  const paired = terms.slice(0, Math.floor(terms.length / 2) + 2)
   const groups =
-    terms.length === 2
-      ? terms.map(clause)
-      : terms.flatMap((first, index) =>
-          terms.slice(index + 1).map((second) => `(${clause(first)} AND ${clause(second)})`)
+    paired.length === 2
+      ? paired.map(clause)
+      : paired.flatMap((first, index) =>
+          paired.slice(index + 1).map((second) => `(${clause(first)} AND ${clause(second)})`)
         )
   return `(${groups.join(' OR ')})`
 }

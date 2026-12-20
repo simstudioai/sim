@@ -148,6 +148,11 @@ export type AccessRequestPreview = Omit<
         /** Where a `grant` outcome applies; null for `policy` and for a fulfilled request. */
         grantPlaces: { appliesEverywhere: boolean; workspaceIds: string[] } | null
         /**
+         * What a `grant` outcome gives: the requested item and each prerequisite it needs, which
+         * lifts that restriction for the requester too. Null for `policy` and for a fulfilled request.
+         */
+        grantItems: { key: string; label: string; includedForKey: string | null }[] | null
+        /**
          * For a `grant` outcome: the requester can already use the item and its prerequisites at the
          * request's place, so approving fulfills the request without writing a grant.
          */

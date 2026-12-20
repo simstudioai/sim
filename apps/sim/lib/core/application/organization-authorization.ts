@@ -67,6 +67,8 @@ export interface OrganizationAuthorizationContext {
 export interface OrganizationMembershipContext extends OrganizationAuthorizationContext {
   userId: string
   role: OrganizationRole
+  /** Whether `userId` is the person acting, so their access grants count. */
+  grants: boolean
 }
 
 /**
@@ -162,7 +164,7 @@ export async function requireOrganizationSubjectMembership(
     await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
-  return { organizationId, userId, role }
+  return { organizationId, userId, role, grants }
 }
 
 /** Refuses a principal kind or OAuth grant the operation does not admit, before any lookup. */

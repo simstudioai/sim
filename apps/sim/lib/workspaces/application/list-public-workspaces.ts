@@ -10,6 +10,7 @@ import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   loadOAuthClientRegistration,
   oauthClientDeniedBy,
@@ -71,7 +72,8 @@ async function requirePublicWorkspaceDetail(workspaceId: string): Promise<Public
  */
 async function resolveCandidateConfigs(
   userId: string,
-  candidates: readonly WorkspaceRow[]
+  candidates: readonly WorkspaceRow[],
+  grants: boolean
 ): Promise<Map<string, PermissionGroupConfig | null>> {
   const byOrganization = new Map<string, string[]>()
   const configs = new Map<string, PermissionGroupConfig | null>()
@@ -86,7 +88,7 @@ async function resolveCandidateConfigs(
   }
   const resolved = await Promise.all(
     [...byOrganization].map(([organizationId, workspaceIds]) =>
-      resolveUserPermissionConfigsForWorkspaces(userId, organizationId, workspaceIds)
+      resolveUserPermissionConfigsForWorkspaces(userId, organizationId, workspaceIds, { grants })
     )
   )
   for (const organizationConfigs of resolved) {
@@ -150,7 +152,11 @@ export const listPublicWorkspaces: OperationUseCase<
 
     const candidates = await listPersonalKeyWorkspaceCandidates(principal.userId)
     const [configs, accountConfigs] = await Promise.all([
-      resolveCandidateConfigs(principal.userId, candidates),
+      resolveCandidateConfigs(
+        principal.userId,
+        candidates,
+        principalHoldsGrants(principal, principal.userId)
+      ),
       principal.kind === 'oauth_access_token'
         ? resolveOwningOrganizationConfigs(principal.userId, candidates)
         : new Map<string, PermissionGroupConfig | null>(),

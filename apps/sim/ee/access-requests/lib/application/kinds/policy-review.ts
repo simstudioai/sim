@@ -334,6 +334,12 @@ export async function loadPolicyReview({
           outcome: outcomeChoice?.outcome ?? 'policy',
           grant: null,
           grantPlaces: grantPlan?.places ?? null,
+          grantItems:
+            grantPlan?.items.map(({ key, label, includedForKey }) => ({
+              key,
+              label,
+              includedForKey,
+            })) ?? null,
           alreadyAvailable,
         }
   return { preview, policy, grantPlan }

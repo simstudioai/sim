@@ -17185,11 +17185,17 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
     id: string
     name: string
     change?: 'created' | 'items_added'
+    items?: Array<string>
   } | null
   grantPlaces: {
     appliesEverywhere: boolean
     workspaceIds: Array<string>
   } | null
+  grantItems: Array<{
+    key: string
+    label: string
+    includedForKey: string | null
+  }> | null
   alreadyAvailable: boolean
 }
 
@@ -32002,7 +32008,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['grant', 'policy'] as const,
         describe:
-          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
+          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
       },
       endsAt: {
         kind: 'string',
@@ -32053,7 +32059,7 @@ export const V2_OPERATIONS = {
             kind: 'enum',
             values: ['grant', 'policy'] as const,
             describe:
-              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
+              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
           },
           endsAt: {
             kind: 'string',

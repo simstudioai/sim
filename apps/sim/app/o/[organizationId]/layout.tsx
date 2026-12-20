@@ -8,7 +8,7 @@ import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
-import { organizationRoutes, WORKSPACE_SETTINGS_PATH } from '@/lib/navigation/paths'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { canBrowsePeople } from '@/lib/people/feature-flag'
 import { isProjectsEnabled } from '@/lib/projects/rollout.server'
@@ -35,9 +35,9 @@ const logger = createLogger('OrganizationLayout')
 
 /**
  * The organization surface: the viewer's own view of one organization, outside
- * any workspace. Requires membership and an available organization chat surface.
- * Non-members get an explicit denial; members outside the rollout retain
- * workspace settings, including when following a saved organization link.
+ * any workspace. Requires membership; non-members get an explicit denial. Each
+ * feature (Home, Search, Meetings, People, Links) appears only where it is on, so
+ * an organization with none of them is its workspaces and settings.
  */
 export default async function OrganizationLayout({
   children,
@@ -65,17 +65,6 @@ export default async function OrganizationLayout({
   if (!context) {
     return <OrganizationAccessDenied />
   }
-  const peopleEnabledLookup = canBrowsePeople(organizationId, session.user.id, context.viewer.role)
-  const simLinksEnabledLookup = isSimLinksEnabled(organizationId)
-  if (
-    !context.mothershipAvailable &&
-    !context.searchAccess.memberScoped &&
-    !(await peopleEnabledLookup) &&
-    !(await simLinksEnabledLookup) &&
-    !context.meetingsAvailable
-  )
-    redirect(WORKSPACE_SETTINGS_PATH)
-
   const [
     ,
     modelSelectorEnabled,
@@ -103,8 +92,8 @@ export default async function OrganizationLayout({
     isWorkflowTestsEnabled(organizationId),
     isChangelogEnabled(organizationId),
     isProjectsEnabled(),
-    simLinksEnabledLookup,
-    peopleEnabledLookup,
+    isSimLinksEnabled(organizationId),
+    canBrowsePeople(organizationId, session.user.id, context.viewer.role),
     resolveSimLinkOrganization({
       kind: 'session',
       userId: session.user.id,

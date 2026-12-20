@@ -59,7 +59,7 @@ export const shareMeeting = defineAuthorizedOrganizationUseCase({
   /** The answer names people, so sharing takes the right to look them up. */
   async authorizeResource({ input, context }: OrganizationUseCaseContext<ShareInput>) {
     await requireMeetingsEnabled(input.organizationId)
-    await requireOrganizationMemberDirectory(input.organizationId, context.userId, context.role)
+    await requireOrganizationMemberDirectory(context)
   },
   async execute(call: OrganizationUseCaseContext<ShareInput>) {
     const { input, context } = call

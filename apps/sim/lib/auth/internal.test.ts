@@ -131,6 +131,57 @@ describe('internal executor delegation claims', () => {
     )
   })
 
+  it.each([
+    { userId: 'user-1', holdsGrants: true },
+    { userId: 'user-1', holdsGrants: false },
+    { userId: null, holdsGrants: false },
+  ])('round-trips the run gate subject %j', async (governedSubject) => {
+    const token = await generateInternalDelegationToken({
+      subjectUserId: 'user-1',
+      workflowId: 'workflow-1',
+      governedSubject,
+    })
+
+    await expect(verifyInternalDelegationToken(token)).resolves.toMatchObject({ governedSubject })
+  })
+
+  it('leaves the run gate subject unset on a token minted without one', async () => {
+    const token = await generateInternalDelegationToken({
+      subjectUserId: 'user-1',
+      workflowId: 'workflow-1',
+    })
+
+    expect((await verifyInternalDelegationToken(token)).governedSubject).toBeUndefined()
+  })
+
+  it.each([
+    null,
+    {},
+    { userId: 'user-1' },
+    { userId: '', holdsGrants: false },
+    { userId: null, holdsGrants: true },
+    { userId: 'user-1', holdsGrants: 'yes' },
+    { userId: 'user-1', holdsGrants: true, extra: 1 },
+  ])('rejects a malformed signed run gate subject %j', async (governedSubject) => {
+    const token = await new SignJWT({
+      type: 'internal_delegation',
+      serviceId: 'executor',
+      workflowId: 'workflow-1',
+      governedSubject,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('user-1')
+      .setJti('delegation-1')
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .setIssuer('sim-internal')
+      .setAudience('sim-api')
+      .sign(new TextEncoder().encode(env.INTERNAL_API_SECRET))
+    await expect(verifyInternalDelegationToken(token)).rejects.toBeInstanceOf(
+      InvalidInternalDelegationTokenError
+    )
+  })
+
   it('round-trips a subject-bearing workflow execution delegation', async () => {
     const token = await generateInternalDelegationToken({
       subjectUserId: 'user-1',

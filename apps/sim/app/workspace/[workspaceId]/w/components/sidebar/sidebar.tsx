@@ -883,15 +883,9 @@ export const Sidebar = memo(function Sidebar({
       onNavigate: () => handleOpenSettings(id),
     }))
 
-  /**
-   * Admins of this workspace's organization browse all of its workspaces from the switcher, when
-   * that organization's surface is rolled out (`organizationSearch`, the check the organization
-   * entry path uses).
-   */
+  /** Admins of this workspace's organization browse all of its workspaces from the switcher. */
   const organizationWorkspacesHref =
-    hostContext.hostOrganizationId &&
-    hostContext.viewer.isHostOrganizationAdmin &&
-    hostContext.features?.organizationSearch
+    hostContext.hostOrganizationId && hostContext.viewer.isHostOrganizationAdmin
       ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('workspaces')
       : null
 

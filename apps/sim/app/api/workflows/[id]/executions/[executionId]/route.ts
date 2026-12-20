@@ -25,7 +25,10 @@ export const GET = withRouteHandler(
 
     const access = await validateWorkflowAccess(request, workflowId)
     if (access.error) {
-      return NextResponse.json({ error: access.error.message }, { status: access.error.status })
+      return NextResponse.json(
+        { error: access.error.message, details: access.error.details },
+        { status: access.error.status }
+      )
     }
 
     const viewerUserId = capabilityGovernedAuthUserId(access.auth)

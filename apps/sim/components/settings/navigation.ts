@@ -869,10 +869,10 @@ export const WORKSPACE_SETTINGS_ITEMS: SettingsNavigationItem<WorkspaceSettingsS
   buildPlaneSettingsItems('workspace')
 
 /**
- * Unified sections that resolve to organization-plane settings. The workspace
- * settings section page routes these through the organization gate (host
- * organization present + org-admin viewer), so workspace-plane navigation must
- * apply the same requirement before surfacing them.
+ * Unified sections that resolve to organization-plane settings. They live in the
+ * organization's own settings: the workspace settings page redirects them there,
+ * and workspace-plane navigation never lists them (a personal workspace keeps its
+ * own billing).
  */
 export const ORGANIZATION_PLANE_UNIFIED_SECTIONS: ReadonlySet<UnifiedSettingsSection> = new Set(
   SETTINGS_SECTION_REGISTRY.flatMap((entry) =>

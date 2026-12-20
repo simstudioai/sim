@@ -18427,7 +18427,7 @@
       "get": {
         "operationId": "previewOrganizationAccessRequest",
         "summary": "Preview organization access request",
-        "description": "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. A permission request is applied one of two ways, chosen with `outcome`: `grant` gives only the requester the item through their personal access grant and changes no group; `policy` changes the entire governing group, not only the requester. The fingerprint covers the choice. `outcome` defaults to `policy`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. A permission request is applied one of two ways, chosen with `outcome`: `grant` gives only the requester the item and each prerequisite it needs, listed in `grantItems`, through their personal access grant and changes no group; `policy` changes the entire governing group, not only the requester. The fingerprint covers the choice. `outcome` defaults to `policy`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.preview",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -18550,6 +18550,7 @@
                         "outcome": "policy",
                         "grant": null,
                         "grantPlaces": null,
+                        "grantItems": null,
                         "alreadyAvailable": false
                       }
                     }
@@ -40422,6 +40423,13 @@
                     "description": "What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview, and when approval added the requester to a shared grant.",
                     "type": "string",
                     "enum": ["created", "items_added"]
+                  },
+                  "items": {
+                    "description": "The item keys this approval added to the grant: the requested item and each prerequisite it needs that the grant did not already hold. Absent for approvals recorded before this was kept.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 },
                 "required": ["id", "name"],
@@ -40458,6 +40466,43 @@
             ],
             "description": "Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request."
           },
+          "grantItems": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The item key."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "What the item is called."
+                    },
+                    "includedForKey": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The requested item this one is a prerequisite of; null for the requested item itself."
+                    }
+                  },
+                  "required": ["key", "label", "includedForKey"],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a `grant` outcome gives the requester: the requested item and each prerequisite it needs, such as a model’s provider or a tool’s integration. Each one is turned on for the requester. Null for `policy` and for a fulfilled request."
+          },
           "alreadyAvailable": {
             "type": "boolean",
             "description": "For a `grant` outcome: true when the requester can already use the item and its prerequisites where they asked, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise."
@@ -40477,6 +40522,7 @@
           "outcome",
           "grant",
           "grantPlaces",
+          "grantItems",
           "alreadyAvailable"
         ],
         "additionalProperties": false
@@ -42771,6 +42817,7 @@
               "outcome": "policy",
               "grant": null,
               "grantPlaces": null,
+              "grantItems": null,
               "alreadyAvailable": false
             }
           }
@@ -42885,7 +42932,7 @@
                 "maximum": 9007199254740991
               },
               "outcome": {
-                "description": "Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.",
+                "description": "Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.",
                 "type": "string",
                 "enum": ["grant", "policy"]
               },

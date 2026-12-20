@@ -9,7 +9,6 @@ import {
 } from '@/hooks/queries/environment'
 import { pendingInvitationsQueryOptions } from '@/hooks/queries/invitations'
 import { mcpServersQueryOptions } from '@/hooks/queries/mcp'
-import { organizationBillingSummaryOptions } from '@/hooks/queries/organization-billing-summary'
 import { subscriptionDataQueryOptions } from '@/hooks/queries/subscription-data'
 import { workspaceCredentialListQueryOptions } from '@/hooks/queries/utils/fetch-workspace-credentials'
 import { prefetchQueryOnIntent } from '@/hooks/queries/utils/prefetch-query-on-intent'
@@ -84,18 +83,11 @@ const SETTINGS_QUERY_WARMERS: Partial<
     prefetchQueryOnIntent(queryClient, mcpServersQueryOptions(workspaceId)),
   'workflow-mcp-servers': (queryClient, { workspaceId }) =>
     prefetchQueryOnIntent(queryClient, workflowMcpServersQueryOptions(workspaceId)),
-  billing: (queryClient, { billingOrganizationId }) => {
-    if (billingOrganizationId) {
-      prefetchQueryOnIntent(queryClient, organizationBillingSummaryOptions(billingOrganizationId))
-      return
-    }
-    prefetchQueryOnIntent(queryClient, subscriptionDataQueryOptions(false))
-  },
+  billing: (queryClient) => prefetchQueryOnIntent(queryClient, subscriptionDataQueryOptions(false)),
 }
 
 export interface SettingsQueryWarmContext {
   workspaceId: string
-  billingOrganizationId: string | null
 }
 
 /**

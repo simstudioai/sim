@@ -79,28 +79,34 @@ export const permissionKind: AccessRequestKindResolver = {
         const actor = grantActor(source.actor)
         if (!grantPlan)
           throw new OrchestrationError('internal', 'The grant outcome was not reviewed')
-        const added = (itemKeys: readonly string[]) =>
-          grantPlan.items.filter((item) => !itemKeys.includes(item.key))
+        const added = (heldKeys: readonly string[]) =>
+          grantPlan.items.filter((item) => !heldKeys.includes(item.key))
         const personal = await findPersonalAccessGrant(
           executor,
           row.organizationId,
           row.requesterId,
           row.workspaceId,
           endsAt,
-          (itemKeys) => itemKeys.length + added(itemKeys).length <= MAX_ACCESS_GRANT_ITEMS
+          (heldKeys) => heldKeys.length + added(heldKeys).length <= MAX_ACCESS_GRANT_ITEMS
         )
         if (personal) {
+          const newItems = added(personal.itemKeys)
           await addPersonalAccessGrantItems(
             executor,
             row.organizationId,
             personal.id,
             actor,
-            added(personal.itemKeys),
+            newItems,
             now
           )
           return {
             decision: decisionFromPreview(preview, {
-              grant: { id: personal.id, name: personal.name, change: 'items_added' },
+              grant: {
+                id: personal.id,
+                name: personal.name,
+                change: 'items_added',
+                items: newItems.map((item) => item.key),
+              },
             }),
           }
         }
@@ -134,7 +140,12 @@ export const permissionKind: AccessRequestKindResolver = {
         )
         return {
           decision: decisionFromPreview(preview, {
-            grant: { id: grantId, name, change: 'created' },
+            grant: {
+              id: grantId,
+              name,
+              change: 'created',
+              items: grantPlan.items.map((item) => item.key),
+            },
           }),
         }
       },
@@ -148,6 +159,7 @@ export const permissionKind: AccessRequestKindResolver = {
     outcome: decision.outcome ?? 'policy',
     grant: decision.grant,
     grantPlaces: null,
+    grantItems: null,
     alreadyAvailable: false,
   }),
   projectAudit: (decision, request): WorkspaceUseCaseAuditEntry[] => {
@@ -156,7 +168,11 @@ export const permissionKind: AccessRequestKindResolver = {
         resourceType: AuditResourceType.ACCESS_GRANT,
         resourceId: decision.grant.id,
         resourceName: decision.grant.name,
-        metadata: { requestId: request.id, userId: request.requester.id },
+        metadata: {
+          requestId: request.id,
+          userId: request.requester.id,
+          items: decision.grant.items ?? [],
+        },
       }
       return decision.grant.change === 'created'
         ? [

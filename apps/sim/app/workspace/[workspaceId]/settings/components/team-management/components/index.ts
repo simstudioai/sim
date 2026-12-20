@@ -1,6 +1,5 @@
 export { NoOrganizationView } from './no-organization-view'
 export { OrganizationMemberDirectory } from './organization-member-directory'
-export { OrganizationMemberLists } from './organization-member-lists'
 export { MemberRemovalDialog, type MemberRemovalTarget } from './remove-member-dialog'
 export {
   InvitationGrantControl,

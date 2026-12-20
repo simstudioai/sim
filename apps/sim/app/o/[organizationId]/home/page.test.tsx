@@ -74,9 +74,7 @@ describe('organization Search page gates', () => {
       canBuild: false,
       searchAccess: { memberScoped: false },
     })
-    await expect(OrganizationHomePage({ params })).rejects.toThrow(
-      'NEXT_REDIRECT:/workspace?redirect=settings'
-    )
+    await expect(OrganizationHomePage({ params })).rejects.toThrow('NEXT_REDIRECT:/o/org-1')
     expect(mockChat).not.toHaveBeenCalled()
   })
 
@@ -86,9 +84,7 @@ describe('organization Search page gates', () => {
       canBuild: false,
       searchAccess: { memberScoped: false },
     })
-    await expect(OrganizationChatPage({ params })).rejects.toThrow(
-      'NEXT_REDIRECT:/workspace?redirect=settings'
-    )
+    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_REDIRECT:/o/org-1')
     mocks.context.mockResolvedValue({
       mothershipAvailable: false,
       canBuild: false,

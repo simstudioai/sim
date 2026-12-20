@@ -3,6 +3,7 @@ import {
   type OAuthAccessTokenPrincipal,
   type PersonalApiKeyPrincipal,
   type Principal,
+  resolvePrincipalExecutionActorUserId,
   resolvePrincipalSubject,
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -84,20 +85,47 @@ export function capabilityGovernedPrincipalUserId(principal: Principal): string 
 }
 
 /**
- * {@link capabilityGovernedPrincipalUserId} together with whether that person's access grants
- * count ({@link principalHoldsGrants}), as the pair a table write stamps on the cell runs it can
- * start: a stand-in's write stamps its subject without their grants.
+ * The person whose group gates what `principal` sets in motion, and whether their access grants
+ * count: the pair a table write stamps on the cell runs it can start, and the subject a use case
+ * rechecks a run's call against. {@link capabilityGovernedPrincipalUserId} with
+ * {@link principalHoldsGrants}, except that a workflow run answers with its own gate subject
+ * (`ExecutorGovernedSubject` in `@sim/auth/principal`), since what it starts has no gate of its own.
+ * A run bound without one is decided about its actor, and refused when it has none.
  */
 export function capabilityGovernedPrincipalSubject(principal: Principal): {
   capabilityGovernedUserId: string | null
   capabilityGovernedHoldsGrants: boolean
 } {
+  if (principal.kind === 'delegated' && principal.serviceId === 'executor') {
+    const governed = principal.delegationContext?.governedSubject
+    if (governed)
+      return {
+        capabilityGovernedUserId: governed.userId,
+        capabilityGovernedHoldsGrants: governed.holdsGrants,
+      }
+    const actorUserId = resolvePrincipalExecutionActorUserId(principal)
+    if (!actorUserId) throw new ExecutorGateSubjectUnknownError()
+    return {
+      capabilityGovernedUserId: actorUserId,
+      capabilityGovernedHoldsGrants: principalHoldsGrants(principal, actorUserId),
+    }
+  }
   const capabilityGovernedUserId = capabilityGovernedPrincipalUserId(principal)
   return {
     capabilityGovernedUserId,
     capabilityGovernedHoldsGrants:
       capabilityGovernedUserId !== null &&
       principalHoldsGrants(principal, capabilityGovernedUserId),
+  }
+}
+
+/**
+ * A workflow run's principal that carries neither its run's gate subject nor an actor. Refused
+ * rather than treated as actorless, which would leave what it starts ungated.
+ */
+class ExecutorGateSubjectUnknownError extends OrchestrationError {
+  constructor() {
+    super('forbidden', 'This run does not say whose permission group governs it')
   }
 }
 
@@ -353,6 +381,31 @@ export async function requireUserCredentialCapabilities(
   const owningConfig = await accountConfig
   if (owningConfig !== undefined && owningConfig !== null)
     await requireOwningOrganizationAllowsApp(principal, owningConfig, executor)
+}
+
+/**
+ * What {@link authorizeWorkspaceOperation} refuses a personal API key or OAuth token with in
+ * `context`, or `null` when the credential may proceed: the workspace's personal-key setting,
+ * then the caller's permission group ({@link requireUserCredentialCapabilities}). For the surfaces
+ * that authorize outside the funnel; call it after their own workspace role check, so a
+ * non-member is not told how the workspace is configured. Returned rather than thrown so each
+ * surface can render it in its own envelope.
+ *
+ * permission-group-enforced: personal_api_key.use, oauth_apps.use, cli.use, oauth_apps.client — the funnel's credential checks for surfaces outside it.
+ */
+export async function userCredentialRefusalError(
+  principal: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
+  context: WorkspaceAuthorizationContext,
+  executor?: DbOrTx
+): Promise<ForbiddenOperationError | null> {
+  if (!context.allowPersonalApiKeys) return new PersonalApiKeysDisabledError()
+  try {
+    await requireUserCredentialCapabilities(principal, context, executor)
+    return null
+  } catch (error) {
+    if (error instanceof ForbiddenOperationError) return error
+    throw error
+  }
 }
 
 /**
