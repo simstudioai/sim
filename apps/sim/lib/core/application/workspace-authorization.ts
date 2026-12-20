@@ -288,9 +288,10 @@ function requirePermission(
 /**
  * Refuses an operation whose capability the caller's permission group withholds.
  *
- * Runs only for a principal that stands for a person, because a permission
- * group is a membership of users — see {@link authorizeWorkspaceOperation} for
- * why an actorless caller passes through rather than being denied.
+ * Runs only for a principal that stands for a person: an actorless caller,
+ * such as a workspace API key, is held to its own scope and role ceiling — see
+ * {@link authorizeWorkspaceOperation} for why it passes through rather than
+ * being denied.
  */
 async function requireCapability(
   userId: string,

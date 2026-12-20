@@ -28768,7 +28768,7 @@
             "description": "Group settings to set. Omitted keys use the default permission configuration."
           },
           "isDefault": {
-            "description": "Whether the group is the organization default. Only one group can be the default.",
+            "description": "Whether the group is the organization default, which governs every workspace no other group lists. Making a group the default turns the previous default into an ordinary group with no workspaces.",
             "type": "boolean"
           },
           "workspaceIds": {
@@ -29320,11 +29320,11 @@
             "description": "Patch of group settings. Omitted keys remain unchanged; each supplied array replaces that entire list."
           },
           "isDefault": {
-            "description": "Whether the group is the organization default. Only one group can be the default.",
+            "description": "Whether the group is the organization default, which governs every workspace no other group lists. Making a group the default turns the previous default into an ordinary group with no workspaces.",
             "type": "boolean"
           },
           "workspaceIds": {
-            "description": "Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.",
+            "description": "Replaces every workspace the non-default group lists: send each one to keep. A workspace another non-default group lists is refused with a 409 naming that group. With an empty list the group restricts no one.",
             "maxItems": 500,
             "type": "array",
             "items": {
