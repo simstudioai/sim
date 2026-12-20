@@ -543,11 +543,11 @@ export class ComputerUseService {
        * Element and coordinate calls observe the window they acted on. An untargeted key keeps the
        * focused-window default, so a key that closes the window still returns fresh state.
        */
-      const targetWindow = (target: { windowId?: string; elementId?: string; x?: number }) =>
-        target.windowId ??
-        (target.elementId
+      const targetWindow = (target: object) =>
+        ('windowId' in target && typeof target.windowId === 'string' ? target.windowId : undefined) ??
+        ('elementId' in target && typeof target.elementId === 'string'
           ? (owner?.elementWindows.get(target.elementId) ?? owner?.windowId)
-          : target.x !== undefined
+          : 'x' in target && target.x !== undefined
             ? owner?.windowId
             : undefined)
       /** A batch observes the one window all of its steps target; any untargeted step keeps the focused default. */
@@ -557,11 +557,7 @@ export class ComputerUseService {
         ? batchWindows.size === 1
           ? [...batchWindows][0]
           : undefined
-        : targetWindow({
-            windowId: 'windowId' in input ? input.windowId : undefined,
-            elementId: 'elementId' in input ? input.elementId : undefined,
-            x: 'x' in input ? input.x : undefined,
-          })
+        : targetWindow(input)
       if ('snapshotId' in input) this.snapshots.delete(input.snapshotId)
       /** Mutations accept includeScreenshot as shorthand for observeAfter.includeScreenshot. */
       const isMutation = input.action !== 'get_app_state'

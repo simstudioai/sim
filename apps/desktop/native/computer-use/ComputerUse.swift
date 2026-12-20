@@ -1016,7 +1016,9 @@ struct AXTraversalQueue<Element> {
         if menuIndex < menus.count { defer { menuIndex += 1 }; return menus[menuIndex] }
         return nil
     }
-    var hasPending: Bool { priorityIndex < priority.count || contentIndex < content.count || menuIndex < menus.count }
+    var hasPending: Bool { contentPending || menuIndex < menus.count }
+    /// Whether entries outside closed menus are still unread.
+    var contentPending: Bool { priorityIndex < priority.count || contentIndex < content.count }
 }
 func pagedElements(_ element: AXUIElement, name: String, limit: Int) -> ([AXUIElement], Bool) {
     var count = 0
@@ -1053,6 +1055,8 @@ final class Snapshot {
     var selectedWindowId: String?
     var nodes: [[String: Any]] = []
     var truncated = false
+    /// Whether the read left out anything outside closed menus, so a label found once may not be unique.
+    var contentTruncated = false
     /// Every element this app session has been given an id, so the same element keeps its id across observations.
     private(set) var index = ElementIndex()
     private(set) var nextOrdinal: Int
@@ -1080,6 +1084,7 @@ final class Snapshot {
         queue.append(AXTraversalEntry(element: root, parent: nil, depth: 0, menu: false, priority: true))
         let (windows, windowsTruncated) = pagedElements(root, name: kAXWindowsAttribute, limit: 100)
         truncated = windowsTruncated
+        contentTruncated = windowsTruncated
         var preferredWindow = windows.first
         if let preferredWindowFrame { preferredWindow = windows.first { elementRect($0) == preferredWindowFrame } }
         else if let raw = attribute(root, kAXFocusedWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() { preferredWindow = unsafeBitCast(raw, to: AXUIElement.self) }
@@ -1166,13 +1171,15 @@ final class Snapshot {
             if !isSecure, entry.depth < 64 {
                 let (children, childrenTruncated) = pagedElements(element, name: kAXChildrenAttribute, limit: 500)
                 truncated = truncated || childrenTruncated
+                if childrenTruncated && !entry.menu && role != kAXMenuRole { contentTruncated = true }
                 // An open menu's items and their submenus come first; a closed menu (no height) keeps its items last.
                 let openMenu = role == kAXMenuRole ? (elementRect(element)?.height ?? 0) > 0 : isMenu && entry.priority
                 let deferChildren = !openMenu && (entry.menu || role == kAXMenuRole)
                 for child in children { queue.append(AXTraversalEntry(element: child, parent: element, depth: entry.depth + 1, menu: deferChildren, priority: openMenu)) }
-            } else if entry.depth >= 64 { truncated = true }
+            } else if entry.depth >= 64 { truncated = true; if !entry.menu { contentTruncated = true } }
         }
         if queue.hasPending || queue.truncated { truncated = true }
+        if queue.contentPending || queue.truncated { contentTruncated = true }
     }
     /// The observed windowId whose window holds `element`; a sheet counts as the window it is attached to.
     func windowId(holding element: AXUIElement) -> String? {
@@ -1192,6 +1199,7 @@ final class Snapshot {
         let onScreen = nodes.filter { node in
             node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && (node["label"] as? String).map { labelMatches($0, label) } == true
                 && (node["width"] as? Double ?? 0) > 0 && (node["height"] as? Double ?? 0) > 0
+                && !(node["role"] as? String == kAXMenuItemRole && (node["elementId"] as? String).flatMap { elements[$0] }.map(inAppleMenu) != false)
         }
         // Only a step that asks for a menu item reaches closed menus, so a label meant for a button that has
         // not appeared yet never runs a menu command of the same name.
@@ -1208,7 +1216,19 @@ final class Snapshot {
         guard onScreen.count == 1, let id = onScreen[0]["elementId"] as? String else {
             throw ComputerError("element_unavailable", "\(onScreen.count) elements are \(described); give a role, or observe the app and use an elementId.")
         }
+        // A partial read may have left out another element with the same label.
+        guard !contentTruncated else {
+            throw ComputerError("element_unavailable", "The app has more on screen than one observation reads, so the element \(described) may not be the only one; observe the app and use an elementId.")
+        }
         return .success(id)
+    }
+    /// Whether a menu item belongs to the Apple menu (Lock Screen, Log Out and Restart run without asking).
+    func inAppleMenu(_ item: AXUIElement) -> Bool {
+        guard let bar = ancestor(of: item, role: kAXMenuBarItemRole) else { return false }
+        let root = AXUIElementCreateApplication(pid)
+        guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID(),
+              let first = (attribute(unsafeBitCast(raw, to: AXUIElement.self), kAXChildrenAttribute) as? [AXUIElement])?.first else { return true }
+        return CFEqual(first, bar)
     }
     /// The app's menu items with this label, searched through every menu, open or closed, except the Apple
     /// menu (Lock Screen, Log Out and Restart run without asking). A closed menu's items report the enabled
@@ -1231,6 +1251,9 @@ final class Snapshot {
             let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
             // The menu bar's first item is the Apple menu.
             queue.append(contentsOf: next == 1 ? Array(children.dropFirst()) : children)
+        }
+        guard next >= queue.count else {
+            throw ComputerError("element_unavailable", "The app has too many menu items to check that one is \(bounded(label, 200)); observe the app and use an elementId.")
         }
         return found
     }
@@ -1623,9 +1646,10 @@ final class Driver {
         guard app.activate(options: []) else { throw ComputerError("activation_failed", "macOS did not accept app activation.") }
         // An app reports itself active a moment before it owns the menu bar; until then its menu commands do not run.
         // Only a regular app ever owns it.
-        for _ in 0..<(app.activationPolicy == .regular ? 20 : 0) {
+        let ownsMenus = app.activationPolicy == .regular
+        for _ in 0..<20 {
             try checkCancellation()
-            if app.isActive && NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == app.processIdentifier { return }
+            if app.isActive && (!ownsMenus || NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == app.processIdentifier) { return }
             try await Task.sleep(for: .milliseconds(50))
         }
         guard app.isActive else { throw ComputerError("activation_failed", "App did not become active; observe before retrying.") }
