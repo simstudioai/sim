@@ -84,6 +84,7 @@ import {
 } from '@/lib/meetings/refine/event'
 import { refineMeeting } from '@/lib/meetings/refine/run'
 import { uploadIdOf } from '@/lib/meetings/refine/schedule'
+import { deleteAudio } from '@/lib/meetings/refine/storage'
 import { deleteStaleMeetingAudio } from '@/lib/meetings/refine/sweep'
 import { updateMeetingSettings } from '@/lib/meetings/settings'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
@@ -206,9 +207,13 @@ const audioRows = (meetingId: string) =>
     .where(eq(meetingAudio.meetingId, meetingId))
     .orderBy(asc(meetingAudio.track))
 
+/** Every object a test stored, so none outlives it, whatever the test left behind. */
+const stored = new Set<string>()
+
 /** Puts a track's audio where its upload goes, as the recorder's PUT does. */
 async function putAudio(meetingId: string, track: 'me' | 'others', bytes = AUDIO_BYTES) {
   const [row] = (await audioRows(meetingId)).filter((each) => each.track === track)
+  stored.add(row.storageKey)
   await writeLocalPutObject({
     uploadId: uploadIdOf(row.storageKey),
     key: row.storageKey,
@@ -331,6 +336,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  await Promise.all([...stored].map((key) => deleteAudio(key)))
+  stored.clear()
   await removeFixtures()
 })
 

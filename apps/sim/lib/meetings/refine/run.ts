@@ -230,18 +230,34 @@ export async function refineMeeting(
       error: getErrorMessage(error),
     })
   }
-  await markTracks(
-    request,
-    failures.map(({ row }) => row.track),
-    'uploaded',
-    'failed',
-    'transcription_failed'
-  )
-  // What was heard is saved before its audio goes; a worker that dies between leaves the audio
-  // to the sweep, never the meeting without what was heard.
-  await finishRefinement(
-    request,
-    results.flatMap((result) => ('refined' in result ? [result.refined] : []))
-  )
+  try {
+    await markTracks(
+      request,
+      failures.map(({ row }) => row.track),
+      'uploaded',
+      'failed',
+      'transcription_failed'
+    )
+    // What was heard is saved before its audio goes; a worker that dies between leaves the audio
+    // to the sweep, never the meeting without what was heard.
+    await finishRefinement(
+      request,
+      results.flatMap((result) => ('refined' in result ? [result.refined] : []))
+    )
+  } catch (error) {
+    // Transcribed and paid for: trying again would pay for every track again. The notes go ahead
+    // from the live lines, by this or, failing that too, by the summary's backstop.
+    logger.error('Could not save the second transcription; notes use the live lines', {
+      meetingId: request.meetingId,
+      capture: request.capture,
+      error: getErrorMessage(error),
+    })
+    await abandonRefinement(request, 'save_failed').catch((abandonError: unknown) =>
+      logger.error('Could not hand the meeting back to its live lines', {
+        meetingId: request.meetingId,
+        error: getErrorMessage(abandonError),
+      })
+    )
+  }
   await deleteUploaded(uploaded)
 }

@@ -121,6 +121,7 @@ export class AudioUploader {
   /** Tells Sim, trying again while that could still help. */
   private async tell(meeting: MeetingTarget, body: AudioReport, until: number): Promise<void> {
     for (let attempt = 0; !this.deps.isDisposed() && Date.now() < until; attempt++) {
+      let retryAfterMs: number | null = null
       try {
         await this.deps.report(meeting, body)
         return
@@ -129,8 +130,14 @@ export class AudioUploader {
           logger.warn('Sim did not take word of meeting audio', { error: getErrorMessage(error) })
           return
         }
+        retryAfterMs = error.detail.retryAfterMs ?? null
       }
-      await sleep(backoffWithJitter(attempt + 1, null, BACKOFF))
+      await sleep(
+        Math.min(
+          backoffWithJitter(attempt + 1, retryAfterMs, BACKOFF),
+          Math.max(until - Date.now(), 0)
+        )
+      )
     }
   }
 }
@@ -153,7 +160,7 @@ export const putAudioOverNet: PutAudio = async ({ url, headers, body, bytes, sig
   const response = await net.fetch(url, {
     method: 'PUT',
     headers,
-    body: new Uint8Array(Buffer.concat(chunks, bytes)),
+    body: Buffer.concat(chunks, bytes),
     credentials: 'omit',
     signal,
   })
