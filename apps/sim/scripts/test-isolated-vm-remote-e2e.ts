@@ -574,6 +574,21 @@ async function run() {
     }
   )
 
+  await check(
+    'fails only a result too large for the app, not others on its connection',
+    async () => {
+      const neighbour = execute(slowFetch(500))
+      await sleep(100)
+      // A control character is one byte in the isolate and six once JSON-escaped, so a 24 MB
+      // string fits the isolate and still makes a result frame over the 128 MB limit.
+      const oversized = await execute("return '\\u0001'.repeat(24 * 1024 * 1024)")
+      assert.match(oversized.error?.message ?? '', /result is too large for the code sandbox/)
+      assert.notEqual(oversized.error?.isSystemError, true)
+      const result = await neighbour
+      assert.equal(result.result, 'done', result.error?.message)
+    }
+  )
+
   await check('enforces the execution timeout', async () => {
     const result = await execute('while (true) {}', { timeoutMs: 500 })
     assert.equal(result.error?.name, 'TimeoutError', result.error?.message)
