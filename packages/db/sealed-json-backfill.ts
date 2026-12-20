@@ -109,10 +109,10 @@ export function takeWithinBytes(
 
 /**
  * Seals the literal secrets of one sealed JSON column stored before its writes were sealed.
- * Idempotent and resumable: a row already in the target form is
- * skipped, and a pass stopped by its deadline (or, with `stopOnTimeout`, a timeout) returns the id
- * to resume after. Batches are capped by stored bytes so one large row is read alone. Each row is
- * rewritten only while its stored JSON is still what this pass read, so a concurrent writer wins.
+ * Idempotent and resumable: a row already in the target form is skipped, and a pass stopped by its
+ * deadline (or, with `stopOnTimeout`, a timeout) returns the id to resume after. Batches are capped
+ * by stored bytes so one large row is read alone. Each row is rewritten only while its stored JSON
+ * is still what this pass read, so a concurrent writer wins.
  * A value sealed under another key is left as it is (and its row counted); the rest of the row is
  * still sealed.
  */
@@ -237,8 +237,9 @@ export async function backfillSealedJsonColumn(
 
 /**
  * Every sealed JSON column a backfill pass may target, keyed by the name operators pass. Webhook
- * configs and MCP headers are sealed during `migrate`; the rest are large and run as a manual, resumable pass
- * (the `seal-workflow-secrets` task, or `db:seal-workflow-secrets`). Live paused runs come first.
+ * configs and MCP headers are sealed during `migrate`; the rest are large and run as a manual,
+ * resumable pass (the `seal-workflow-secrets` task, or `db:seal-workflow-secrets`). Live paused
+ * runs come first.
  */
 export const WORKFLOW_SECRET_TARGETS = {
   webhook_configs: {

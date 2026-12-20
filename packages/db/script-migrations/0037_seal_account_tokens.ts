@@ -1,4 +1,5 @@
 import { account } from '@sim/db/schema'
+import { MIGRATE_TIME_BUDGET_MS } from '@sim/db/script-migrations/sealing'
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
 import {
   readEncryptionKey,
@@ -164,9 +165,9 @@ const SEALED_READER_ROLLOUT_GRACE = '1 hour'
  * Seals the account tokens stored before this deployment sealed its writes, during `migrate`.
  * Defers, leaving itself unrecorded, while the migrations container has no usable
  * `ENCRYPTION_KEY`, so it runs once an operator gives it one. Also defers within the rollout grace
- * after an upgrade from a release that cannot read sealed tokens, and when a batch times out on a
- * lock: an unfinished pass resumes on the next run, which is safer than failing the deploy over a
- * backfill that reads never need.
+ * after an upgrade from a release that cannot read sealed tokens, when a batch times out on a
+ * lock, and once it has spent its time budget: the next run skips rows already sealed, which is
+ * safer than failing or holding up the deploy over a backfill that reads never need.
  */
 export const sealAccountTokensMigration: ScriptMigration = {
   name: '0037_seal_account_tokens',
@@ -184,9 +185,15 @@ export const sealAccountTokensMigration: ScriptMigration = {
     try {
       const result = await sealAccountTokens(sql, {
         expectedKeyId: sealingKeyId(readEncryptionKey()),
+        deadline: Date.now() + MIGRATE_TIME_BUDGET_MS,
       })
       if (result.foreignKey > 0) {
         logger.warn('Account tokens sealed under another key were left as they are', result)
+      }
+      if (!result.done) {
+        throw new ScriptMigrationDeferred(
+          'sealing account tokens reached its time budget; the next run continues'
+        )
       }
       logger.info('Account token backfill finished', result)
     } catch (error) {
