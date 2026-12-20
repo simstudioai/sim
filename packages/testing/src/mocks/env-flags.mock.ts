@@ -22,7 +22,7 @@ interface EnvFlagsMockState {
   isChatEnabled: boolean
   isStatusNoticePreviewEnabled: boolean
   isCopilotToolPermissionsEnabled: boolean
-  isMothershipBenchmarkEnabled: boolean
+  isMothershipPlanEnabled: boolean
   isMcpOauthClientMetadataDocumentEnabled: boolean
   isBillingEnabled: boolean
   isEmailVerificationEnabled: boolean
@@ -77,7 +77,7 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isChatEnabled: true,
   isStatusNoticePreviewEnabled: false,
   isCopilotToolPermissionsEnabled: false,
-  isMothershipBenchmarkEnabled: false,
+  isMothershipPlanEnabled: false,
   isMcpOauthClientMetadataDocumentEnabled: false,
   isBillingEnabled: false,
   isEmailVerificationEnabled: false,

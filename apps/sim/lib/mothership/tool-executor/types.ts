@@ -9,8 +9,6 @@ import type { ExecutorDelegationOrigin } from '@/executor/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 export interface ToolExecutionContext {
-  /** Trusted server-selected benchmark policy; never populated from model tool arguments. */
-  benchmark?: 'plan' | 'tool-free' | 'distill' | 'reconstruct' | 'resolve'
   /** What the turn's chat may do, read from the chat as the turn starts; null for an ordinary chat. */
   chatPolicy?: ChatPolicy | null
   /** Worker endpoint chosen at turn admission; retained for cost delivery. */

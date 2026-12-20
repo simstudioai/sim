@@ -6,7 +6,6 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord, omit } from '@sim/utils/object'
 import { workspaceSearchFiltersSchema } from '@/lib/api/contracts/knowledge/search'
-import { getBenchmarkMothershipUrl } from '@/lib/benchmarks/config'
 import {
   assertBillingAttributionSnapshot,
   type AttributedBillingRequestEnvelope,
@@ -286,8 +285,6 @@ function resultContent(context: StreamingContext, options: CopilotLifecycleOptio
 }
 
 export interface CopilotLifecycleOptions extends OrchestratorOptions {
-  /** Internal benchmark runner policy, independent of browser and model payloads. */
-  benchmark?: 'plan' | 'tool-free' | 'distill' | 'reconstruct' | 'resolve'
   copilotResourceAdmission?: CopilotResourceAdmission
   /** Trusted entry point for Search metering; never read from model arguments. */
   searchSurface?: 'copilot' | 'slack'
@@ -513,7 +510,6 @@ export async function runCopilotLifecycle(
     execContext.secretMountPolicy = secretAuthority.secretMountPolicy
     execContext.secretActorUserId = secretAuthority.secretActorUserId
     execContext.userIsActing = secretAuthority.userIsActing
-    execContext.benchmark = options.benchmark
     execContext.chatPolicy = chatPolicy
     if (lifecycleOptions.copilotResourceAdmission)
       execContext.copilotResourceAdmission = lifecycleOptions.copilotResourceAdmission
@@ -846,17 +842,10 @@ async function runCheckpointLoop(
   let payload: Record<string, unknown> = initialPayload
   let retry: StreamRetryWindow | undefined
   const callerOnEvent = options.onEvent
-  const mothershipBaseURL = options.benchmark
-    ? getBenchmarkMothershipUrl()
-    : await getMothershipBaseURL({ userId: options.userId })
+  const mothershipBaseURL = await getMothershipBaseURL({ userId: options.userId })
   execContext.mothershipBaseURL = mothershipBaseURL
-  if (
-    initialRoute === '/api/mothership' ||
-    initialRoute === '/api/copilot' ||
-    (initialRoute === '/api/mothership/execute' && options.benchmark)
-  ) {
-    const simConnection = getSimConnection(options.benchmark ? 'checkpoint' : undefined)
-    payload = { ...payload, simConnection }
+  if (initialRoute === '/api/mothership' || initialRoute === '/api/copilot') {
+    payload = { ...payload, simConnection: getSimConnection() }
   }
   const lifecycleWorkspaceId = nonBlankString(options.workspaceId)
   const lifecycleOrganizationId = nonBlankString(execContext.organizationId)
@@ -867,7 +856,6 @@ async function runCheckpointLoop(
   const systemPromptOverride = env.MSHIP_SYSPROMPT_OVERRIDE
 
   if (
-    !options.benchmark &&
     initialRoute !== '/api/tools/resume' &&
     typeof systemPromptOverride === 'string' &&
     systemPromptOverride.trim() !== ''

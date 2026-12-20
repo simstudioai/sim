@@ -2,7 +2,6 @@ import { db } from '@sim/db'
 import {
   copilotChats,
   member,
-  mothershipBenchmarks,
   mothershipMemorySelections,
   mothershipMemorySpaces,
   organization,
@@ -16,7 +15,6 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { emptyBenchmarkArtifacts } from '@/lib/benchmarks/types'
 import {
   createTrustedCopilotPrincipal,
   createTrustedOrganizationCopilotPrincipal,
@@ -41,7 +39,7 @@ import {
 } from '@/lib/mothership/memory/application/spaces'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 
-const inheritedBenchmarkEnabled = vi.hoisted(() => {
+const inheritedPlanEnabled = vi.hoisted(() => {
   const previous = process.env.MOTHERSHIP_BENCHMARK_ENABLED
   process.env.MOTHERSHIP_BENCHMARK_ENABLED = 'true'
   return previous
@@ -142,9 +140,9 @@ beforeAll(async () => {
   )
 })
 afterAll(async () => {
-  if (inheritedBenchmarkEnabled === undefined)
+  if (inheritedPlanEnabled === undefined)
     Reflect.deleteProperty(process.env, 'MOTHERSHIP_BENCHMARK_ENABLED')
-  else process.env.MOTHERSHIP_BENCHMARK_ENABLED = inheritedBenchmarkEnabled
+  else process.env.MOTHERSHIP_BENCHMARK_ENABLED = inheritedPlanEnabled
   await deleteWorkspaceFixture(db, inArray(workspace.id, [ids.workspace, ids.secondWorkspace]))
   await db.delete(organization).where(inArray(organization.id, [ids.org, ids.secondOrg]))
   await db.delete(user).where(inArray(user.id, [ids.owner, ids.other, ids.outsider, ids.regular]))
@@ -169,28 +167,6 @@ describe('private KG selection through authorized application boundaries', () =>
       principal: caller,
       input: { ...input, mode: 'agent' },
     })
-    expect(await scope(chat.id, undefined, ids.regular)).toMatchObject({
-      enabled: false,
-      userId: ids.regular,
-    })
-  })
-
-  it('does not grant an ineligible user access through a benchmark operator', async () => {
-    const benchmarkId = generateId()
-    await db.insert(mothershipBenchmarks).values({
-      id: benchmarkId,
-      organizationId: ids.org,
-      userId: ids.owner,
-      runAsUserId: ids.regular,
-      sourceWorkspaceId: ids.workspace,
-      name: 'Synthetic scope fixture',
-      artifacts: emptyBenchmarkArtifacts(),
-    })
-    const chat = await createOrganizationChatRecord(
-      { userId: ids.regular, organizationId: ids.org },
-      'plan',
-      { benchmark: { id: benchmarkId, operatorUserId: ids.owner } }
-    )
     expect(await scope(chat.id, undefined, ids.regular)).toMatchObject({
       enabled: false,
       userId: ids.regular,
@@ -504,40 +480,6 @@ describe('private KG selection through authorized application boundaries', () =>
           .set({ organizationId: ids.org })
           .where(eq(workspace.id, ids.workspace))
       })
-    }
-  })
-
-  it('removes private benchmark artifacts when their execution target is deleted', async () => {
-    const targetId = generateId()
-    const benchmarkId = generateId()
-    await db.insert(user).values({
-      id: targetId,
-      name: 'Deleted target',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      email: `${targetId}@fixture.test`,
-      emailVerified: true,
-    })
-    await db.insert(mothershipBenchmarks).values({
-      id: benchmarkId,
-      organizationId: ids.org,
-      userId: ids.owner,
-      runAsUserId: targetId,
-      sourceWorkspaceId: ids.workspace,
-      name: 'Target deletion fixture',
-      artifacts: emptyBenchmarkArtifacts(),
-    })
-    try {
-      await db.delete(user).where(eq(user.id, targetId))
-      expect(
-        await db
-          .select({ id: mothershipBenchmarks.id })
-          .from(mothershipBenchmarks)
-          .where(eq(mothershipBenchmarks.id, benchmarkId))
-      ).toEqual([])
-    } finally {
-      await db.delete(mothershipBenchmarks).where(eq(mothershipBenchmarks.id, benchmarkId))
-      await db.delete(user).where(eq(user.id, targetId))
     }
   })
 

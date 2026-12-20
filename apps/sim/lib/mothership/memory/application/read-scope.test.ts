@@ -46,7 +46,7 @@ function queueChat(mode = 'plan', membership = true) {
 describe('private memory scope', () => {
   beforeEach(() => {
     resetDbChainMock()
-    setEnvFlags({ isMothershipBenchmarkEnabled: true })
+    setEnvFlags({ isMothershipPlanEnabled: true })
     queueTableRows(user, [{ role: 'admin' }])
     queueTableRows(settings, [{ superUserModeEnabled: true }])
     authBanMockFns.mockGetActivelyBannedUserIds.mockResolvedValue([])
@@ -66,7 +66,7 @@ describe('private memory scope', () => {
     })
   })
   it('reports Graphiti disabled independently of the chat mode and preserves its graph binding', async () => {
-    setEnvFlags({ isMothershipBenchmarkEnabled: false })
+    setEnvFlags({ isMothershipPlanEnabled: false })
     queueTableRows(copilotChats, [
       {
         userId: 'actor',

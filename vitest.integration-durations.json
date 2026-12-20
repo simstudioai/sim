@@ -62,7 +62,6 @@
   "apps/sim/lib/auth/sso/primary-provider.integration.ts": 0.9,
   "apps/sim/lib/auth/sso/provider-concurrency.integration.ts": 0.6,
   "apps/sim/lib/auth/two-factor/guard.integration.ts": 4.3,
-  "apps/sim/lib/benchmarks/repository.integration.ts": 2.2,
   "apps/sim/lib/billing/application/organization-billing/get-organization-plan-seats.integration.ts": 0.4,
   "apps/sim/lib/billing/aws-marketplace/checkout-guard.integration.ts": 0.1,
   "apps/sim/lib/billing/aws-marketplace/lifecycle.integration.ts": 4.4,

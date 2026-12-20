@@ -50,23 +50,6 @@ export async function executeTool(
 ): Promise<ToolExecutionResult> {
   if (!(await isToolAllowed(toolId, context)))
     return { success: false, error: TOOL_NOT_ALLOWED_MESSAGE }
-  if (
-    context.benchmark &&
-    !(context.benchmark === 'distill'
-      ? toolId === 'sim_cli' &&
-        context.workspaceId &&
-        !context.organizationId &&
-        !context.targetWorkspaceId &&
-        !context.workflowId
-      : (context.benchmark === 'plan' || context.benchmark === 'resolve') &&
-        ['search_workspace', 'read_document'].includes(toolId) &&
-        context.organizationId &&
-        !context.workspaceId &&
-        !context.workflowId &&
-        !context.targetWorkspaceId)
-  ) {
-    return { success: false, error: 'This tool is unavailable in this benchmark stage.' }
-  }
   if (toolId === 'open_resource') {
     const parsed = openResourceInputSchema.safeParse(params)
     if (
