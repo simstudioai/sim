@@ -991,7 +991,6 @@ describe('desktop request capabilities', () => {
       mode: 'ask',
       model: 'gpt-6-astra',
       browser: true,
-      waitForUser: true,
       terminalCapable: true,
       desktopPlatform: 'win32',
       terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
@@ -1003,7 +1002,6 @@ describe('desktop request capabilities', () => {
       computerUse: false,
       computerUseAppCommands: false,
       browser: true,
-      waitForUser: true,
       terminal: true,
       platform: 'win32',
       terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
@@ -1011,23 +1009,6 @@ describe('desktop request capabilities', () => {
         { hostname: 'example.com', evidence: 'cookies', lastObservedAt: '2026-09-08' },
       ],
     })
-  })
-
-  it('offers the wait for the user only to a renderer that shows its Done button', async () => {
-    const payload = (waitForUser: boolean) =>
-      buildCopilotRequestPayload({
-        message: 'Sign in to my bank',
-        workspaceId: 'workspace',
-        userId: 'user',
-        userMessageId: 'message',
-        mode: 'agent',
-        model: 'gpt-6-astra',
-        browser: true,
-        waitForUser,
-      })
-    // A tab still on an older bundle advertises the browser but cannot show the button.
-    expect((await payload(false)).desktop?.waitForUser).toBe(false)
-    expect((await payload(true)).desktop?.waitForUser).toBe(true)
   })
 
   it('advertises native files in org mode independently of browser and terminal', async () => {
@@ -1046,7 +1027,6 @@ describe('desktop request capabilities', () => {
       computerUseAppCommands: false,
       localFiles: true,
       browser: false,
-      waitForUser: false,
       terminal: false,
       terminals: [],
       browserSessions: [],
