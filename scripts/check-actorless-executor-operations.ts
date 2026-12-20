@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
-const SCAN_ROOTS = ['apps/sim/lib', 'apps/sim/app']
+const SCAN_ROOTS = ['apps/sim/lib', 'apps/sim/app', 'apps/sim/ee']
 const REQUIRE_CALL = 'requirePrincipalSubjectUserId('
 const ANNOTATION = 'actorless-unsupported:'
 const MAX_ANNOTATION_LOOKBACK = 3

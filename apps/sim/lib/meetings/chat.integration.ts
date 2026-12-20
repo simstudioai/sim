@@ -23,7 +23,6 @@ import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
-import { copilotChatsSource } from '@/lib/data-drains/sources/copilot-chats'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
 import {
@@ -62,6 +61,7 @@ import { executeTool } from '@/lib/mothership/tool-executor'
 import { executeSimControl } from '@/lib/mothership/transport/control'
 import { GET as listTrayChats } from '@/app/api/copilot/chats/route'
 import { POST as readLiveReferencesRoute } from '@/app/api/mothership/live-references/route'
+import { copilotChatsSource } from '@/ee/data-drains/lib/sources/copilot-chats'
 
 vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))
 const { flags, worker, session } = vi.hoisted(() => ({

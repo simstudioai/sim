@@ -4,6 +4,7 @@ paths:
   - "apps/sim/app/api/**"
   - "apps/sim/lib/api/**"
   - "apps/sim/lib/**/application/**"
+  - "apps/sim/ee/**/application/**"
   - "apps/sim/hooks/queries/**"
 ---
 

@@ -15,22 +15,6 @@ import {
 } from '@/lib/api/contracts/permission-groups'
 import { RETIRED_WORKSPACE_REPORT_KINDS } from '@/lib/api/contracts/v2/retired-workspaces'
 import { updateWorkspacePermissionsBodySchema } from '@/lib/api/contracts/workspaces'
-import { getOrganizationUsageBreakdown } from '@/lib/billing/application/organization-usage/get-organization-usage-breakdown'
-import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
-import { listOrganizationUsageEvents } from '@/lib/billing/application/organization-usage/list-organization-usage-events'
-import {
-  dataDrainToolPatchSchema,
-  projectDataDrainForTool,
-  projectDataDrainRunForTool,
-} from '@/lib/data-drains/application/tool-projection'
-import {
-  deleteDataDrain,
-  getDataDrain,
-  listDataDrainRuns,
-  runDataDrain,
-  testDataDrain,
-  updateDataDrain,
-} from '@/lib/data-drains/application/use-cases'
 import { listWorkspaceInvitations } from '@/lib/invitations/application/list-workspace-invitations'
 import {
   cancelInvitation,
@@ -98,6 +82,22 @@ import {
   listRetiredWorkspaceReportItems,
   readRetiredWorkspaceReport,
 } from '@/lib/workspaces/member-workspaces/report'
+import {
+  deleteDataDrain,
+  getDataDrain,
+  listDataDrainRuns,
+  runDataDrain,
+  testDataDrain,
+  updateDataDrain,
+} from '@/ee/data-drains/application/drains'
+import {
+  dataDrainToolPatchSchema,
+  projectDataDrainForTool,
+  projectDataDrainRunForTool,
+} from '@/ee/data-drains/application/tool-projection'
+import { getOrganizationUsageBreakdown } from '@/ee/organization-usage/application/get-organization-usage-breakdown'
+import { getOrganizationUsageSummary } from '@/ee/organization-usage/application/get-organization-usage-summary'
+import { listOrganizationUsageEvents } from '@/ee/organization-usage/application/list-organization-usage-events'
 
 function dates<T extends { startDate?: string; endDate?: string }>(input: T) {
   return {

@@ -631,6 +631,36 @@
     "TS2345": 1,
     "TS2740": 17
   },
+  "apps/sim/ee/data-drains/lib/destinations/azure-blob.test.ts": {
+    "TS2345": 2,
+    "TS2352": 1
+  },
+  "apps/sim/ee/data-drains/lib/destinations/bigquery.test.ts": {
+    "TS2345": 1,
+    "TS2352": 2
+  },
+  "apps/sim/ee/data-drains/lib/destinations/datadog.test.ts": {
+    "TS2352": 3,
+    "TS2493": 2
+  },
+  "apps/sim/ee/data-drains/lib/destinations/gcs.test.ts": {
+    "TS2345": 1,
+    "TS2352": 3
+  },
+  "apps/sim/ee/data-drains/lib/destinations/s3-transport.test.ts": {
+    "TS2322": 1,
+    "TS2739": 3
+  },
+  "apps/sim/ee/data-drains/lib/destinations/s3.test.ts": {
+    "TS2345": 3
+  },
+  "apps/sim/ee/data-drains/lib/destinations/snowflake.test.ts": {
+    "TS2352": 2,
+    "TS2493": 2
+  },
+  "apps/sim/ee/data-drains/lib/destinations/webhook.test.ts": {
+    "TS2741": 7
+  },
   "apps/sim/ee/scim/lib/identity/resolve-user.test.ts": {
     "TS18046": 2
   },
@@ -1082,36 +1112,6 @@
   },
   "apps/sim/lib/custom-tools/application/use-cases.test.ts": {
     "TS2322": 2
-  },
-  "apps/sim/lib/data-drains/destinations/azure-blob.test.ts": {
-    "TS2345": 2,
-    "TS2352": 1
-  },
-  "apps/sim/lib/data-drains/destinations/bigquery.test.ts": {
-    "TS2345": 1,
-    "TS2352": 2
-  },
-  "apps/sim/lib/data-drains/destinations/datadog.test.ts": {
-    "TS2352": 3,
-    "TS2493": 2
-  },
-  "apps/sim/lib/data-drains/destinations/gcs.test.ts": {
-    "TS2345": 1,
-    "TS2352": 3
-  },
-  "apps/sim/lib/data-drains/destinations/s3-transport.test.ts": {
-    "TS2322": 1,
-    "TS2739": 3
-  },
-  "apps/sim/lib/data-drains/destinations/s3.test.ts": {
-    "TS2345": 3
-  },
-  "apps/sim/lib/data-drains/destinations/snowflake.test.ts": {
-    "TS2352": 2,
-    "TS2493": 2
-  },
-  "apps/sim/lib/data-drains/destinations/webhook.test.ts": {
-    "TS2741": 7
   },
   "apps/sim/lib/desktop/preferences-loading.test.ts": {
     "TS2550": 1,

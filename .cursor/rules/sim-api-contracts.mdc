@@ -1,6 +1,6 @@
 ---
 description: "API contracts, route builders, boundary annotations, and the requestJson client boundary"
-globs: ["apps/sim/app/api/**","apps/sim/lib/api/**","apps/sim/lib/**/application/**","apps/sim/hooks/queries/**"]
+globs: ["apps/sim/app/api/**","apps/sim/lib/api/**","apps/sim/lib/**/application/**","apps/sim/ee/**/application/**","apps/sim/hooks/queries/**"]
 ---
 
 <!-- Generated from .claude/rules/sim-api-contracts.md by `bun run skills:sync`. Edit the source, not this file. -->
