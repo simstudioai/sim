@@ -832,17 +832,15 @@ func actionName(_ raw: String) -> String {
     guard raw.hasPrefix("Name:") else { return raw }
     return String(raw.dropFirst(5).prefix { $0 != "\n" })
 }
-/// Closes the menu of a menu-bar item if it is open, waiting briefly for a pressed item to close it first.
-/// Returns whether it was still open.
-@discardableResult
-func closeMenu(of barItem: AXUIElement, pid: pid_t) async -> Bool {
+/// Closes the menu of a menu-bar item if it is still open, waiting briefly for a pressed item to close it first.
+func closeMenu(of barItem: AXUIElement, pid: pid_t) async {
     func open() -> Bool {
         (attribute(barItem, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains {
             attribute($0, kAXRoleAttribute) as? String == kAXMenuRole && (elementRect($0)?.height ?? 0) > 0
         }
     }
     for _ in 0..<6 {
-        guard open() else { return false }
+        guard open() else { return }
         try? await Task.sleep(for: .milliseconds(50))
     }
     // Escape closes one level of open menus, so an open submenu takes a second.
@@ -850,7 +848,6 @@ func closeMenu(of barItem: AXUIElement, pid: pid_t) async -> Bool {
         try? postKey(pid: pid, code: 53)
         try? await Task.sleep(for: .milliseconds(50))
     }
-    return true
 }
 /// The nearest ancestor of `element` with this role.
 func ancestor(of element: AXUIElement, role: String) -> AXUIElement? {
@@ -1858,10 +1855,9 @@ final class Driver {
                         if let bar = openedMenu { await closeMenu(of: bar, pid: pid) }
                         throw error
                     }
-                    // A menu still open after its item was pressed means the item did not run (it was disabled, or refused).
-                    if let bar = openedMenu, await closeMenu(of: bar, pid: pid) {
-                        throw ComputerError("unsupported_action", "The menu item did not run; it may be disabled. Observe the app to see the menu.")
-                    }
+                    // A disabled item leaves the menu this step opened on screen. Whether the item ran is left to the
+                    // fresh state: a menu that closes late does not prove the command failed.
+                    if let bar = openedMenu { await closeMenu(of: bar, pid: pid) }
                     if step.label != nil { labelFound = true }
                 }
                 catch {
