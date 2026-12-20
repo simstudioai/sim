@@ -87,7 +87,22 @@ const WRAPPER_ROLES = new Set([
   'AXUnknown',
 ])
 
+/** Menus, menu bar items and menu items all advertise these; a row lists only the actions beyond them. */
+const MENU_ROLES = new Set(['AXMenuBar', 'AXMenu', 'AXMenuBarItem', 'AXMenuItem'])
+const MENU_ACTIONS = new Set(['AXCancel', 'AXPress', 'AXPick'])
+
+function shownActions(node: SnapshotNode): string[] {
+  if (!MENU_ROLES.has(node.role)) return node.actions
+  return node.actions.filter((action) => !MENU_ACTIONS.has(action))
+}
+
+/** A closed menu has no size and says nothing its menu bar item doesn't; its items are shown under that item. */
+function isClosedMenu(node: SnapshotNode): boolean {
+  return node.role === 'AXMenu' && !node.label && !node.height && shownActions(node).length === 0
+}
+
 function isWrapper(node: SnapshotNode): boolean {
+  if (isClosedMenu(node)) return true
   return (
     WRAPPER_ROLES.has(node.role) &&
     !node.label &&
@@ -120,14 +135,10 @@ function nodeRow(
   if (node.checked) fields.push('checked')
   if (node.editable) fields.push('editable')
   if (node.enabled === false) fields.push('disabled')
-  if (node.actions.length) fields.push(`actions=${JSON.stringify(node.actions.slice(0, 16))}`)
+  const actions = shownActions(node)
+  if (actions.length) fields.push(`actions=${JSON.stringify(actions.slice(0, 16))}`)
   if (node.windowId && node.windowId !== selectedWindowId) fields.push(`window=${node.windowId}`)
-  if (
-    node.x !== undefined &&
-    node.y !== undefined &&
-    node.width !== undefined &&
-    node.height !== undefined
-  )
+  if (node.x !== undefined && node.y !== undefined && node.width && node.height)
     fields.push(
       `screenRect=${[node.x, node.y, node.width, node.height].map((value) => Math.round(value)).join(',')}`
     )
@@ -155,7 +166,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     windows,
     omittedWindowCount: allWindows.length - windows.length,
     treeFormat:
-      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [selected] [expanded] [checked] [editable] [disabled] [actions=JSON array of exact names] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points]. Empty layout groups are folded into their parent.',
+      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [selected] [expanded] [checked] [editable] [disabled] [actions=JSON array of exact names; menus and menu items list only actions beyond pressing] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points, omitted when the element has no on-screen size, such as an item of a closed menu]. Empty layout groups and closed menus are folded into their parent.',
     accessibilityTree: '',
     omittedNodeCount: nodes.filter((node) => !isWrapper(node)).length,
     nodeTextLimit: 512,
