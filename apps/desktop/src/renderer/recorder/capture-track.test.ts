@@ -146,8 +146,8 @@ beforeEach(() => {
   )
 })
 
-afterEach(() => {
-  void track.release().then((speech) => speech?.finish())
+afterEach(async () => {
+  await (await release())?.finish()
   vi.useRealTimers()
 })
 
