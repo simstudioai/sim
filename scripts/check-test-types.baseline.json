@@ -577,12 +577,6 @@
   "apps/sim/blocks/blocks/crowdstrike.test.ts": {
     "TS2722": 1
   },
-  "apps/sim/blocks/blocks/file.test.ts": {
-    "TS18048": 2,
-    "TS2345": 4,
-    "TS2554": 2,
-    "TS2722": 13
-  },
   "apps/sim/blocks/blocks/gitlab.test.ts": {
     "TS18048": 7
   },

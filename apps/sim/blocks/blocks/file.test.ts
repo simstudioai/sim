@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { fileManageWriteBodySchema } from '@/lib/api/contracts/tools/file'
 import { FileV4Block, FileV5Block } from '@/blocks/blocks/file'
+import type { BlockConfig } from '@/blocks/types'
 import { fileWriteTool } from '@/tools/file/write'
 
+/** A File block's `tools.config.params` mapper, which every version defines. */
+function paramsMapper(block: BlockConfig) {
+  const mapper = block.tools.config?.params
+  if (!mapper) throw new Error(`${block.type} defines no tools.config.params`)
+  return mapper
+}
+
 describe('FileV4Block', () => {
-  const buildParams = FileV4Block.tools.config.params
+  const buildParams = paramsMapper(FileV4Block)
 
   it('rejects inline content for fetch', () => {
     expect(() =>
@@ -26,7 +34,19 @@ describe('FileV4Block', () => {
 })
 
 describe('FileV5Block', () => {
-  const buildParams = FileV5Block.tools.config.params
+  const buildParams = paramsMapper(FileV5Block)
+
+  /**
+   * The File write input a File block sends: GenericBlockHandler forwards the block's raw inputs
+   * with its params mapping applied on top, so a key the mapping omits still reaches the tool raw.
+   */
+  function writeRequest(inputs: Record<string, unknown>) {
+    const forwarded: Parameters<typeof fileWriteTool.operation.input>[0] = {
+      ...inputs,
+      ...buildParams(inputs),
+    }
+    return fileWriteTool.operation.input(forwarded)
+  }
 
   it.each([
     [null, null],
@@ -55,9 +75,7 @@ describe('FileV5Block', () => {
         overwrite: false,
         _context: { workspaceId: 'workspace-1' },
       }
-      // GenericBlockHandler retains raw inputs when applying a block's transform.
-      const params = { ...inputs, ...buildParams(inputs) }
-      const parsed = fileManageWriteBodySchema.parse(fileWriteTool.operation.input(params))
+      const parsed = fileManageWriteBodySchema.parse(writeRequest(inputs))
       expect(parsed.fileInput).toEqual(file)
       expect(parsed.content).toBeUndefined()
       expect(parsed.contentType).toBe(contentType ?? undefined)
@@ -67,17 +85,11 @@ describe('FileV5Block', () => {
 
   it('preserves empty text writes and rejects a file combined with nonempty text', () => {
     const text = { operation: 'file_write', fileName: 'empty.txt', content: '', contentType: null }
-    const parsed = fileManageWriteBodySchema.parse(
-      fileWriteTool.operation.input({ ...text, ...buildParams(text) })
-    )
+    const parsed = fileManageWriteBodySchema.parse(writeRequest(text))
     expect(parsed.content).toBe('')
     expect(parsed.fileInput).toBeUndefined()
     const both = { ...text, content: 'conflict', writeFileInput: { id: 'file-output' } }
-    expect(
-      fileManageWriteBodySchema.safeParse(
-        fileWriteTool.operation.input({ ...both, ...buildParams(both) })
-      ).success
-    ).toBe(false)
+    expect(fileManageWriteBodySchema.safeParse(writeRequest(both)).success).toBe(false)
   })
 
   it.each([
@@ -85,9 +97,7 @@ describe('FileV5Block', () => {
     ['base64', 'base64'],
   ])('sends a Content Encoding of %s to the write as %s', (encoding, expected) => {
     const inputs = { operation: 'file_write', fileName: 'a.docx', content: 'UEsDBA==', encoding }
-    const parsed = fileManageWriteBodySchema.parse(
-      fileWriteTool.operation.input({ ...inputs, ...buildParams(inputs) })
-    )
+    const parsed = fileManageWriteBodySchema.parse(writeRequest(inputs))
     expect(parsed.encoding).toBe(expected)
     expect(parsed.content).toBe('UEsDBA==')
   })
@@ -99,11 +109,7 @@ describe('FileV5Block', () => {
       content: 'UEsDBA==',
       encoding: 'binary',
     }
-    expect(
-      fileManageWriteBodySchema.safeParse(
-        fileWriteTool.operation.input({ ...inputs, ...buildParams(inputs) })
-      ).success
-    ).toBe(false)
+    expect(fileManageWriteBodySchema.safeParse(writeRequest(inputs)).success).toBe(false)
   })
 
   it('rejects invalid non-string MIME values at the existing contract', () => {
@@ -113,11 +119,7 @@ describe('FileV5Block', () => {
       content: 'keep this text',
       contentType: 42,
     }
-    expect(
-      fileManageWriteBodySchema.safeParse(
-        fileWriteTool.operation.input({ ...inputs, ...buildParams(inputs) })
-      ).success
-    ).toBe(false)
+    expect(fileManageWriteBodySchema.safeParse(writeRequest(inputs)).success).toBe(false)
   })
 
   it('keeps the builder-configured search limit as a fixed hard cap', () => {
@@ -137,8 +139,8 @@ describe('FileV5Block', () => {
     expect(maxResults?.paramVisibility).toBe('user-only')
     expect(query?.canonicalParamId).toBeUndefined()
     expect(maxResults?.canonicalParamId).toBeUndefined()
-    expect(maxResults?.value?.()).toBe('50')
-    expect(mode?.value?.()).toBe('regex')
+    expect(maxResults?.value?.({})).toBe('50')
+    expect(mode?.value?.({})).toBe('regex')
   })
 
   it.each([
