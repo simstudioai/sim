@@ -4,24 +4,22 @@ import { slackConversationName, slackConversationUrl } from '@/lib/sim-search/li
 
 describe('Slack search presentation', () => {
   it('names group DMs and channels without leaking internal slugs', () => {
-    expect(slackConversationName('mpdm-waleed--vikhyath--sid-1')).toBe(
-      'Group DM · Waleed, Vikhyath, Sid'
-    )
-    expect(slackConversationName('mpdm-marcus.arkan--mary-jane-2')).toBe(
-      'Group DM · Marcus Arkan, Mary-Jane'
+    expect(slackConversationName('mpdm-alex--blair--casey-1')).toBe('Group DM · Alex, Blair, Casey')
+    expect(slackConversationName('mpdm-jordan.lee--mary-jane-2')).toBe(
+      'Group DM · Jordan Lee, Mary-Jane'
     )
     expect(slackConversationName('west-internal', 'C1')).toBe('#west-internal')
-    expect(slackConversationName('vikhyath', 'D1')).toBe('DM · Vikhyath')
+    expect(slackConversationName('blair', 'D1')).toBe('DM · Blair')
     expect(slackConversationName('D1', 'D1')).toBe('Direct message')
   })
   it('only derives conversation links from valid returned Slack destinations', () => {
-    expect(slackConversationUrl('https://sim.slack.com/archives/G123/p456', 'G123')).toBe(
-      'https://sim.slack.com/archives/G123'
+    expect(slackConversationUrl('https://acme.slack.com/archives/G123/p456', 'G123')).toBe(
+      'https://acme.slack.com/archives/G123'
     )
     for (const url of [
       'javascript:alert(1)',
       'https://evilslack.com/x',
-      'https://user:password@sim.slack.com/x',
+      'https://user:password@acme.slack.com/x',
     ])
       expect(slackConversationUrl(url, 'G123')).toBeUndefined()
   })
@@ -32,7 +30,7 @@ describe('Slack search presentation', () => {
         if (path === '/api/conversations.replies')
           return { ok: true, messages: [{ ts: '123.456', text: 'hi', user: 'U1' }] }
         if (path === '/api/chat.getPermalink')
-          return { ok: true, permalink: 'https://sim.slack.com/archives/D1/p123456' }
+          return { ok: true, permalink: 'https://acme.slack.com/archives/D1/p123456' }
         throw aborted
       }),
       text: vi.fn(),

@@ -19,6 +19,48 @@ const RUNTIME_SCHEMA_OUTPUT_PATH = resolve(
   'apps/sim/lib/mothership/generated/tool-schemas-v1.ts'
 )
 
+/** Keys whose values are schema maps: their keys are property names, never keywords. */
+const SCHEMA_MAP_KEYS = new Set(['properties', 'patternProperties', 'definitions', '$defs'])
+/** Keys whose values are data, copied verbatim. */
+const SCHEMA_DATA_KEYS = new Set(['enum', 'const', 'default', 'examples'])
+
+/**
+ * Drops the model-facing `description` keyword from a JSON Schema. Sim validates tool payloads
+ * against these schemas and never reads the prose; a property that is itself named
+ * `description` is kept.
+ */
+function stripSchemaDescriptions(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(stripSchemaDescriptions)
+  if (typeof node !== 'object' || node === null) return node
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'description' && typeof value === 'string') continue
+    if (SCHEMA_DATA_KEYS.has(key)) {
+      out[key] = value
+    } else if (SCHEMA_MAP_KEYS.has(key) && typeof value === 'object' && value !== null) {
+      out[key] = Object.fromEntries(
+        Object.entries(value).map(([name, schema]) => [name, stripSchemaDescriptions(schema)])
+      )
+    } else {
+      out[key] = stripSchemaDescriptions(value)
+    }
+  }
+  return out
+}
+
+/**
+ * The Mothership worker's catalog entry without its model-facing prose: the tool `description`
+ * and every schema `description`. Sim reads only routing, approval, permission and the schemas'
+ * structure from the catalog.
+ */
+function withoutDescriptions(tool: Record<string, unknown>): Record<string, unknown> {
+  const stripped: Record<string, unknown> = { ...tool }
+  delete stripped.description
+  if ('parameters' in tool) stripped.parameters = stripSchemaDescriptions(tool.parameters)
+  if ('resultSchema' in tool) stripped.resultSchema = stripSchemaDescriptions(tool.resultSchema)
+  return stripped
+}
+
 function snakeToPascal(s: string): string {
   return s
     .split('_')
@@ -149,7 +191,8 @@ async function main() {
     : DEFAULT_CATALOG_PATH
 
   const raw = await readFile(inputPath, 'utf8')
-  const catalog = JSON.parse(raw) as { version: string; tools: Record<string, unknown>[] }
+  const source = JSON.parse(raw) as { version: string; tools: Record<string, unknown>[] }
+  const catalog = { ...source, tools: source.tools.map(withoutDescriptions) }
 
   /** Sim-owned tools and inputs come from their actual execution boundary. */
   const definitions = [
@@ -162,7 +205,7 @@ async function main() {
   for (const contract of definitions) {
     let entry = catalog.tools.find((tool) => tool.id === contract.id)
     if (!entry) {
-      entry = { id: contract.id, description: contract.description }
+      entry = { id: contract.id }
       catalog.tools.push(entry)
     }
     entry.route = contract.route
