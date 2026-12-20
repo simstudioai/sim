@@ -236,8 +236,11 @@ describe('a personal API key on routes outside the workspace funnel', () => {
     expect(await readJobIn(governedWorkspaceId)).toEqual(REFUSED)
   })
 
-  it('reaches a run and reads a job where the workspace and the group allow the key', async () => {
-    expect((await readExecutionOf(openWorkspaceId)).status).not.toBe(403)
+  it('looks a run up and reads a job where the workspace and the group allow the key', async () => {
+    expect(await readExecutionOf(openWorkspaceId)).toEqual({
+      status: 404,
+      body: { error: 'Execution not found' },
+    })
     expect(await readJobIn(openWorkspaceId)).toMatchObject({ status: 200 })
   })
 

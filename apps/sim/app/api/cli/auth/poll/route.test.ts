@@ -231,6 +231,18 @@ describe('POST /api/cli/auth/poll', () => {
       )
     })
 
+    it('keeps the approval for a later poll when the check fails to run', async () => {
+      mockPollApproval.mockResolvedValue(approved({ scope: 'platform', workspaceId: 'ws-1' }))
+      mockGetPermissions.mockRejectedValue(new Error('connection reset'))
+
+      const response = await poll(pollRequest({ request: REQUEST, verifier: VERIFIER }))
+
+      expect(response.status).toBe(503)
+      expect(mockReleaseMint).toHaveBeenCalledWith(REQUEST)
+      expect(mockCompleteApproval).not.toHaveBeenCalled()
+      expect(mockCreatePersonalApiKey).not.toHaveBeenCalled()
+    })
+
     it('refuses a workspace key once the group withholds API key management there', async () => {
       mockPollApproval.mockResolvedValue(
         approved({ scope: 'platform', workspaceId: 'ws-1', workspaceBound: true })

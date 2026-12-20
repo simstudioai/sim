@@ -145,8 +145,21 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     return NextResponse.json({ status: 'pending' })
   }
 
-  /** {@link cliHandoffRefusal}; a refusal consumes the approval, since a retry would only be refused again. */
-  const refusal = await cliHandoffRefusal(result)
+  /**
+   * {@link cliHandoffRefusal}. A refusal consumes the approval, since a retry would only be
+   * refused again; a check that fails to run releases the reservation so a later poll retries.
+   */
+  let refusal: Awaited<ReturnType<typeof cliHandoffRefusal>>
+  try {
+    refusal = await cliHandoffRefusal(result)
+  } catch (error) {
+    logger.error('Failed to recheck a CLI approval before minting', {
+      error,
+      userId: result.userId,
+    })
+    await releaseMint(requestId)
+    return NextResponse.json({ error: 'Could not check CLI access. Try again.' }, { status: 503 })
+  }
   if (refusal) {
     await completeApproval(requestId).catch((error) => {
       logger.error('Failed to consume a refused CLI approval', { error, userId: result.userId })
