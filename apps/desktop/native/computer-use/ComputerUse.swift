@@ -1165,8 +1165,8 @@ final class Snapshot {
         // label meant for a button that has not appeared yet never runs a menu command of the same name.
         let menuItem = role == kAXMenuItemRole
         let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
-        // A background app accepts a press on a closed menu's item but does not run it.
-        if onScreen.isEmpty, menuItem, NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+        // An app that does not own the menu bar accepts a press on a closed menu's item but does not run it.
+        if onScreen.isEmpty, menuItem, NSWorkspace.shared.menuBarOwningApplication?.processIdentifier != pid {
             throw ComputerError("element_unavailable", "No open menu has an item \(described), and an app runs commands from its closed menus only while it is in front: retry the batch with activateFirst: true.")
         }
         let candidates = onScreen.isEmpty && menuItem ? matches : onScreen
@@ -1590,12 +1590,13 @@ final class Driver {
     }
     func activate(_ app: NSRunningApplication) async throws {
         guard app.activate(options: []) else { throw ComputerError("activation_failed", "macOS did not accept app activation.") }
+        // An app reports itself active a moment before it owns the menu bar; until then its menu commands do not run.
         for _ in 0..<20 {
             try checkCancellation()
-            if app.isActive { return }
+            if app.isActive && NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == app.processIdentifier { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        throw ComputerError("activation_failed", "App did not become active; observe before retrying.")
+        guard app.isActive else { throw ComputerError("activation_failed", "App did not become active; observe before retrying.") }
     }
     func execute(_ request: Request) async throws -> [String: Any] {
         try checkCancellation()
