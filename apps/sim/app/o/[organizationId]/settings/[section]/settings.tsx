@@ -3,11 +3,11 @@
 import dynamic from 'next/dynamic'
 import {
   getOrganizationSettingsHref,
-  isOrganizationSettingsSectionAvailable,
   ORGANIZATION_SETTINGS_ITEMS,
   type OrganizationSettingsSection,
 } from '@/components/settings/navigation'
 import { SettingsSectionProvider } from '@/components/settings/settings-panel'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 
 const KnowledgeGraphs = dynamic(() =>
@@ -106,10 +106,8 @@ interface OrganizationSettingsProps {
 }
 
 export function OrganizationSettings({ section }: OrganizationSettingsProps) {
-  const { organization, viewer, settingsFeatures } = useOrganizationContext()
+  const { organization, viewer } = useOrganizationContext()
   const organizationId = organization.id
-  const canViewMemberAccess =
-    viewer.isAdmin && isOrganizationSettingsSectionAvailable('grants', settingsFeatures)
   const meta = ORGANIZATION_SETTINGS_ITEMS.find(({ id }) => id === section)
 
   return (
@@ -129,15 +127,9 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
           organizationId={organizationId}
           canInviteMembers={viewer.canInviteMembers}
           billingHref={getOrganizationSettingsHref(organizationId, 'billing')}
-          canOpenMemberWorkspaces={organization.hasActiveMemberWorkspaces}
-          memberAccessHref={
-            canViewMemberAccess
-              ? (userId) =>
-                  getOrganizationSettingsHref(
-                    organizationId,
-                    'grants',
-                    new URLSearchParams({ 'access-user': userId })
-                  )
+          memberHref={
+            viewer.isAdmin
+              ? (userId) => organizationRoutes(organizationId).member(userId)
               : undefined
           }
         />

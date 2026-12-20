@@ -1,6 +1,7 @@
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
+  hashKey,
   type InfiniteData,
   infiniteQueryOptions,
   queryOptions,
@@ -24,6 +25,7 @@ import {
   getOrganizationDefaultMemberUsageLimitContract,
   getOrganizationMemberUsageLimitContract,
   getOrganizationRosterContract,
+  getOrganizationRosterMemberContract,
   type OrganizationBillingSummary,
   type OrganizationMemberUsageLimitData,
   type OrganizationRoster,
@@ -127,6 +129,52 @@ export function useOrganizationRoster(
     enabled: Boolean(orgId) && (options.enabled ?? true),
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2] === orgId ? previous : undefined,
+  })
+}
+
+/**
+ * The people who can open one workspace and the invitations offering it, a page at a time and
+ * searched on the server. A new search keeps the current rows until it answers.
+ */
+export function useWorkspaceRoster(orgId: string, workspaceId: string, search: string) {
+  return useInfiniteQuery({
+    queryKey: organizationKeys.rosterWorkspace(orgId, workspaceId, search),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson(getOrganizationRosterContract, {
+        params: { id: orgId },
+        query: {
+          limit: ORGANIZATION_ROSTER_PAGE_SIZE,
+          cursor: pageParam,
+          search: search || undefined,
+          workspaceId,
+        },
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    staleTime: ORGANIZATION_ROSTER_STALE_TIME,
+    select: selectOrganizationRoster,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery &&
+      hashKey(previousQuery.queryKey.slice(0, -1)) ===
+        hashKey(organizationKeys.rosterWorkspaceScope(orgId, workspaceId))
+        ? previous
+        : undefined,
+  })
+}
+
+/** One person of the roster and every workspace they can open. */
+export function useOrganizationRosterMember(orgId: string, userId: string) {
+  return useQuery({
+    queryKey: organizationKeys.rosterMember(orgId, userId),
+    queryFn: async ({ signal }) => {
+      const response = await requestJson(getOrganizationRosterMemberContract, {
+        params: { id: orgId, userId },
+        signal,
+      })
+      return response.data
+    },
+    staleTime: ORGANIZATION_ROSTER_STALE_TIME,
   })
 }
 

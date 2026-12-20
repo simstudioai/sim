@@ -13,6 +13,7 @@ import {
 } from '@/lib/billing/application/usage-limit-validation'
 import {
   organizationRosterSchema as domainOrganizationRosterSchema,
+  rosterMemberDetailSchema,
   rosterMemberSchema as domainRosterMemberSchema,
   rosterPendingInvitationSchema as domainRosterPendingInvitationSchema,
   rosterWorkspaceAccessSchema as domainRosterWorkspaceAccessSchema,
@@ -335,6 +336,8 @@ export const getOrganizationRosterContract = defineRouteContract({
     /** Unbounded like other keyset cursors: it carries the last email on the page. */
     cursor: z.string().min(1).optional(),
     search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
+    /** Only the people who can open this workspace; organization admins only. */
+    workspaceId: workspaceIdSchema.optional(),
   }),
   response: {
     mode: 'json',
@@ -344,6 +347,17 @@ export const getOrganizationRosterContract = defineRouteContract({
       /** The next page, or null on the last one. Absent on an unpaged read. */
       nextCursor: z.string().nullable().optional(),
     }),
+  },
+})
+
+/** One person of the roster, with every workspace they can open. */
+export const getOrganizationRosterMemberContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/roster/[userId]',
+  params: z.object({ id: z.string().min(1), userId: z.string().min(1) }),
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.boolean(), data: rosterMemberDetailSchema }),
   },
 })
 
@@ -870,6 +884,7 @@ export const updateOrganizationUsageLimitContract = defineRouteContract({
 export type OrganizationRoster = z.infer<typeof organizationRosterSchema>
 export type RosterWorkspaceAccess = z.infer<typeof rosterWorkspaceAccessSchema>
 export type RosterMember = z.infer<typeof rosterMemberSchema>
+export type RosterMemberDetail = z.infer<typeof rosterMemberDetailSchema>
 export type RosterPendingInvitation = z.infer<typeof rosterPendingInvitationSchema>
 export type OrganizationMemberUsageLimitData = z.infer<
   typeof organizationMemberUsageLimitDataSchema
