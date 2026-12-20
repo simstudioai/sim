@@ -515,9 +515,9 @@ function printPlan(plan: OrganizationPlan) {
   const { state } = plan
   console.log(`\nOrganization ${state.organizationId}`)
   for (const grant of plan.grants) {
+    const dropped = grant.formerMembers ? ` (${grant.formerMembers} former members dropped)` : ''
     console.log(
-      `  Grant "${grant.name}" to ${grant.people.length} people, everywhere: ${grant.items.map((item) => item.key).join(', ')}` +
-        (grant.formerMembers ? ` (${grant.formerMembers} former members dropped)` : '')
+      `  Grant "${grant.name}" to ${grant.people.length} people, everywhere: ${grant.items.map((item) => item.key).join(', ')}${dropped}`
     )
     for (const { workspaceId, people } of grant.widened)
       console.log(`    Opens API keys for ${people} of them in workspace ${workspaceId}`)

@@ -1247,8 +1247,9 @@ async function run() {
         values (${generateId()}, ${groupId}, 'permission_group', ${permissionGroupId})`
         const listed = (await admin(primary, '/mappings')).body.groups as unknown[]
         const listedGroup = listed.map(record).find((group) => group.id === groupId)
+        assert.ok(listedGroup, 'the mapped group is listed')
         assert.deepEqual(
-          (listedGroup?.mappings as unknown[]).map((mapping) => record(mapping).targetKind).sort(),
+          (listedGroup.mappings as unknown[]).map((mapping) => record(mapping).targetKind).sort(),
           ['org_role', 'workspace']
         )
         const reconciledWithLegacy = (await admin(primary, '/reconcile', { method: 'POST' })).body

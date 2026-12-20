@@ -36,7 +36,6 @@ import {
   type GrantPlan,
   planGrantChanges,
   type ProjectionGrant,
-  type ProjectionTargetKind,
   resolveDesiredGrants,
 } from '@/ee/scim/lib/projection/grants'
 import { PG_LOCK_NOT_AVAILABLE } from '@/ee/scim/lib/protocol/errors'

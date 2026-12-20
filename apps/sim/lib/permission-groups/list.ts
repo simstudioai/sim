@@ -14,7 +14,6 @@ import {
   textKey,
   timestampKey,
 } from '@/lib/api/list-query'
-import { memberSearch } from '@/lib/organizations/queries'
 import { parsePermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { getWorkspacesForGroups } from '@/lib/permission-groups/repository'
 
