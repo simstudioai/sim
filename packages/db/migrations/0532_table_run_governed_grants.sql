@@ -1,2 +1,2 @@
-ALTER TABLE "table_row_executions" ADD COLUMN "capability_governed_holds_grants" boolean DEFAULT false NOT NULL;--> statement-breakpoint
-ALTER TABLE "table_run_dispatches" ADD COLUMN "capability_governed_holds_grants" boolean DEFAULT false NOT NULL;
+ALTER TABLE "table_row_executions" ADD COLUMN IF NOT EXISTS "capability_governed_holds_grants" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "table_run_dispatches" ADD COLUMN IF NOT EXISTS "capability_governed_holds_grants" boolean DEFAULT false NOT NULL;
