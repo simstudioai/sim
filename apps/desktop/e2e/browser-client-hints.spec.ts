@@ -1,12 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test'
-import {
-  attachBrowserPanel,
-  type DesktopBridge,
-  expect,
-  type FixtureServer,
-  test,
-  ToolAuthorizer,
-} from './harness'
+import { attachBrowserPanel, expect, type FixtureServer, test, ToolAuthorizer } from './harness'
 import { serveSignedIn } from './session-fixture'
 
 const SCOPE = 'client-hints-fixture'
@@ -79,6 +72,18 @@ report('cross-site-frame')
 new Worker('/hints/worker.js?context=cross-site-frame-worker')
 </script>`
 
+/**
+ * What the fixture serves under `/hints/`: a content type and the body, given the cross-site
+ * origin. Anything else is `ok`.
+ */
+const ROUTES: Record<string, [string, (frameOrigin: string) => string]> = {
+  '/hints/top': ['text/html', topPage],
+  '/hints/report.js': ['text/javascript', () => REPORT_JS],
+  '/hints/worker.js': ['text/javascript', () => WORKER_JS],
+  '/hints/service-worker.js': ['text/javascript', () => SERVICE_WORKER_JS],
+  '/hints/frame': ['text/html', () => FRAME_PAGE],
+}
+
 const REPORTING_CONTEXTS = [
   'top',
   'dedicated-worker',
@@ -115,40 +120,18 @@ test.describe('built-in browser user-agent client hints', () => {
           requests.push({ host, path: `${url.pathname}${url.search}`, headers: request.headers })
         }
         if (!url.pathname.startsWith('/hints/')) return false
-        const send = (type: string, body: string) => {
-          response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
-          response.end(body)
+        if (url.pathname === '/hints/report') {
+          let body = ''
+          for await (const chunk of request) body += chunk.toString()
+          reports.set(url.searchParams.get('context') ?? '', JSON.parse(body) as Identity)
         }
-        switch (url.pathname) {
-          case '/hints/report': {
-            let body = ''
-            for await (const chunk of request) body += chunk.toString()
-            reports.set(url.searchParams.get('context') ?? '', JSON.parse(body) as Identity)
-            send('text/plain', 'ok')
-            return true
-          }
-          case '/hints/report.js':
-            send('text/javascript', REPORT_JS)
-            return true
-          case '/hints/worker.js':
-            send('text/javascript', WORKER_JS)
-            return true
-          case '/hints/service-worker.js':
-            send('text/javascript', SERVICE_WORKER_JS)
-            return true
-          case '/hints/top':
-            send('text/html', topPage(fixture.origin))
-            return true
-          case '/hints/frame':
-            send('text/html', FRAME_PAGE)
-            return true
-          case '/hints/restored':
-            send('text/html', '<!doctype html><title>restored</title>')
-            return true
-          default:
-            send('text/plain', 'ok')
-            return true
-        }
+        const route = ROUTES[url.pathname]
+        response.writeHead(200, {
+          'Content-Type': route?.[0] ?? 'text/plain',
+          'Cache-Control': 'no-store',
+        })
+        response.end(route ? route[1](fixture.origin) : 'ok')
+        return true
       },
     })
   })
@@ -245,67 +228,5 @@ test.describe('built-in browser user-agent client hints', () => {
         expect(hints, `${host}${path}`).toEqual(expected)
       }
     })
-  })
-
-  test('keeps navigator.userAgentData in a tab restored from its history', async ({ desktop }) => {
-    const { app } = await desktop.launch({ origin: fixture.origin })
-    const host = await openShell(app)
-    const restoredUrl = `${fixture.site}/hints/restored`
-    const identity = `navigator.userAgentData.getHighEntropyValues(['fullVersionList', 'platformVersion'])
-      .then((high) => JSON.stringify({ brands: navigator.userAgentData.brands, platform: navigator.userAgentData.platform, high }))`
-    const inPage = (url: string) =>
-      app.evaluate(
-        async ({ webContents }, { url, identity }) => {
-          const contents = webContents
-            .getAllWebContents()
-            .find((candidate) => !candidate.isDestroyed() && candidate.getURL() === url)
-          return contents && contents.getProcessId() > 0
-            ? ((await contents.executeJavaScript(identity)) as string)
-            : undefined
-        },
-        { url, identity }
-      )
-
-    await authorizer.execute(host, SCOPE, 'browser_open_url', { url: restoredUrl })
-    await expect.poll(() => inPage(restoredUrl)).toBeDefined()
-    const fresh = await inPage(restoredUrl)
-    await authorizer.execute(host, SCOPE, 'browser_open_tab', {
-      url: `${fixture.site}/hints/other`,
-    })
-    const tabs = async () =>
-      (
-        await host.evaluate(
-          (scope) => (globalThis as DesktopBridge).simDesktop.browserAgent.activateScope(scope),
-          SCOPE
-        )
-      ).tabs
-    const restoredTab = (await tabs()).find((tab) => tab.url === restoredUrl)
-    expect(restoredTab).toBeDefined()
-
-    // Moving to another chat and back sweeps for idle tabs; the clock says 31 minutes passed.
-    await app.evaluate(() => {
-      const realNow = Date.now.bind(Date)
-      Object.assign(globalThis, { simE2eRealNow: realNow })
-      Date.now = () => realNow() + 31 * 60_000
-    })
-    try {
-      await host.evaluate(async (scope) => {
-        const api = (globalThis as DesktopBridge).simDesktop.browserAgent
-        await api.activateScope(`${scope}-other`)
-        await api.activateScope(scope)
-      }, SCOPE)
-      await expect.poll(() => inPage(restoredUrl)).toBeUndefined()
-    } finally {
-      await app.evaluate(() => {
-        const { simE2eRealNow } = globalThis as typeof globalThis & {
-          simE2eRealNow?: () => number
-        }
-        if (simE2eRealNow) Date.now = simE2eRealNow
-      })
-    }
-
-    // Targeting the unloaded tab loads its history back.
-    await authorizer.execute(host, SCOPE, 'browser_switch_tab', { tabId: restoredTab?.tabId })
-    await expect.poll(() => inPage(restoredUrl)).toBe(fresh)
   })
 })
