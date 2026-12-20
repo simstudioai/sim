@@ -98,17 +98,12 @@ async function dispatchMcpMessage(
   })
   try {
     await server.connect(transport)
-    const response = await transport.handleRequest(request, { parsedBody })
-    if (!isRecordLike(parsedBody)) return { response, served: 'legacy' }
-    if (parsedBody.method === 'tools/list') {
-      return { response: await withLegacyToolSchemas(response), served: 'legacy' }
+    let response = await transport.handleRequest(request, { parsedBody })
+    if (isRecordLike(parsedBody)) {
+      if (parsedBody.method === 'tools/list') response = await withLegacyToolSchemas(response)
+      else if (isUnknownToolCall(server, parsedBody)) response = await asLegacyToolError(response)
     }
-    return {
-      response: isUnknownToolCall(server, parsedBody)
-        ? await asLegacyToolError(response)
-        : response,
-      served: 'legacy',
-    }
+    return { response, served: 'legacy' }
   } finally {
     await server.close()
   }
