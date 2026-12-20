@@ -238,8 +238,7 @@ export async function backfillSealedJsonColumn(
 /**
  * Every sealed JSON column a backfill pass may target, keyed by the name operators pass. Webhook
  * configs and MCP headers are sealed during `migrate`; the rest are large and run as a manual,
- * resumable pass (the `seal-workflow-secrets` task, or `db:seal-workflow-secrets`). Live paused
- * runs come first.
+ * resumable pass (`db:seal-workflow-secrets`). Live paused runs come first.
  */
 export const WORKFLOW_SECRET_TARGETS = {
   webhook_configs: {

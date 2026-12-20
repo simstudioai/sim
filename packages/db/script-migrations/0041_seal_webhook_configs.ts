@@ -10,7 +10,7 @@ const logger = createLogger('WebhookConfigSealing', { enabled: true, logLevel: '
  * During `migrate`: seals the secret keys of every stored webhook provider config. Defers,
  * unrecorded, while no usable key is set, within the reader rollout grace, past its time budget,
  * and when a batch times out on a lock; the next run resumes. The larger workflow tables are
- * sealed by the `seal-workflow-secrets` task instead.
+ * sealed by `db:seal-workflow-secrets` instead.
  */
 export const sealWebhookConfigsMigration: ScriptMigration = {
   name: '0041_seal_webhook_configs',
