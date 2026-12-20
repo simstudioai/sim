@@ -11,11 +11,14 @@ import { LoopTool } from '../apps/sim/app/workspace/[workspaceId]/w/[workflowId]
 import { ParallelTool } from '../apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
 import { BLOCK_REGISTRY } from '../apps/sim/blocks/registry-maps'
 import { AuthMode, type BlockConfig } from '../apps/sim/blocks/types'
-import { INTEGRATION_METADATA } from '../packages/deployment-config/src/integration-metadata'
+import {
+  INTEGRATION_METADATA,
+  type IntegrationMetadata,
+} from '../packages/deployment-config/src/integration-metadata'
 import integrationsJson from '../packages/deployment-config/src/integrations.json'
 import { defaultIntegrationDocsUrl, DOCS_ORIGIN, DOCS_OUTPUT_PATH } from './generate-docs'
 
-type CatalogAuthType = 'oauth' | 'api-key' | 'none'
+type CatalogAuthType = IntegrationMetadata['authType']
 
 interface CatalogEntry {
   type: string
@@ -37,6 +40,7 @@ function resolveAuthType(block: BlockConfig): CatalogAuthType {
   ) {
     return 'api-key'
   }
+  if (block.subBlocks.some((subBlock) => subBlock.password)) return 'credentials'
   return 'none'
 }
 
