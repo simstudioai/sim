@@ -1193,7 +1193,7 @@ final class Snapshot {
     /// (a menu item's without its shortcut), narrowed by role. With role AXMenuItem an item of a closed menu
     /// counts too, looked up in the app's menus directly so an item the observation left out for space is
     /// counted as well. A failure returned rather than thrown is one that UI still appearing can resolve.
-    func element(labelled label: String, role: String?) throws -> Result<String, ComputerError> {
+    func element(labelled label: String, role: String?, before deadline: Date) throws -> Result<String, ComputerError> {
         let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
         let onScreen = nodes.filter { node in
             node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && (node["label"] as? String).map { labelMatches($0, label) } == true
@@ -1207,7 +1207,7 @@ final class Snapshot {
             guard NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid else {
                 return .failure(ComputerError("element_unavailable", "No open menu has an item \(described), and an app runs commands from its closed menus only while it is in front: retry the batch with activateFirst: true."))
             }
-            let items = try menuItems(labelled: label)
+            let items = try menuItems(labelled: label, before: deadline)
             if items.count == 1 { return .success(register(items[0])) }
             if items.count > 1 { throw ComputerError("element_unavailable", "\(items.count) menu items are \(described); observe the app and use an elementId.") }
         }
@@ -1244,13 +1244,16 @@ final class Snapshot {
     /// The app's menu items with this label, searched through every menu, open or closed, except the Apple
     /// menu (Lock Screen, Log Out and Restart run without asking). A closed menu's items report the enabled
     /// state of the last time they were shown, so it is not a filter here: the app checks the item when pressed.
-    func menuItems(labelled label: String) throws -> [AXUIElement] {
+    func menuItems(labelled label: String, before deadline: Date) throws -> [AXUIElement] {
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.25)
         guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return [] }
         var queue = [unsafeBitCast(raw, to: AXUIElement.self)], next = 0, found: [AXUIElement] = []
         while next < queue.count && next < 3000 {
-            if next % 100 == 0 { try checkCancellation() }
+            if next % 100 == 0 {
+                try checkCancellation()
+                guard Date() < deadline else { throw ComputerError("element_unavailable", "The batch ran out of time looking through the app's menus for \(bounded(label, 200)).") }
+            }
             let element = queue[next]; next += 1
             AXUIElementSetMessagingTimeout(element, 0.25)
             let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute] + MENU_SHORTCUT_ATTRIBUTES)
@@ -1832,7 +1835,7 @@ final class Driver {
                         for attempt in 0... {
                             _ = try await execute(Request(id: request.id, method: "get_app_state", params: Parameters(bundleId: bundle)))
                             target = try required(snapshots[bundle], "observation")
-                            switch try target.element(labelled: label, role: step.role) {
+                            switch try target.element(labelled: label, role: step.role, before: deadline) {
                             case .success(let id): params.elementId = id
                             case .failure(let error):
                                 guard (index > 0 || step.role == kAXMenuItemRole) && attempt < 3 && Date() < deadline else { throw error }
