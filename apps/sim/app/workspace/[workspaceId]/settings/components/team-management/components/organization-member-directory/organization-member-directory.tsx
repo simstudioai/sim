@@ -42,8 +42,8 @@ function describeWorkspaces(member: RosterMember, hasTeamWorkspaces: boolean) {
 
 interface OrganizationMemberDirectoryProps {
   canManage: boolean
-  /** Where a person's page opens; their actions live there. */
-  memberHref: (userId: string) => string
+  /** Where a person's page opens, for an admin; their actions live there. Without it rows are read-only. */
+  memberHref?: (userId: string) => string
   organizationId: string
   roster: OrganizationRoster | null | undefined
   /** The roster's paging: people arrive a page at a time. */
@@ -58,8 +58,9 @@ interface OrganizationMemberDirectoryProps {
 }
 
 /**
- * The organization's people for its admins, one row per person, then every pending invitation. A
- * person's row opens their page, where their workspaces, access and removal are managed. The
+ * The organization's people, one row per person, then every pending invitation. For an admin a
+ * person's row opens their page, where their workspaces, access and removal are managed; for
+ * everyone else the rows are read-only. The
  * search filters on the server, and the current rows stay until a new search answers.
  */
 export function OrganizationMemberDirectory({
@@ -81,6 +82,7 @@ export function OrganizationMemberDirectory({
 
   const renderMemberRow = (member: RosterMember) => {
     const displayName = member.name || member.email
+    const href = memberHref?.(member.userId)
     return (
       <SettingsResourceRow
         key={member.memberId}
@@ -88,10 +90,8 @@ export function OrganizationMemberDirectory({
         icon={<Avatar size='xs' name={displayName} src={member.image} aria-hidden />}
         title={displayName}
         description={member.email}
-        href={memberHref(member.userId)}
-        prefetch={false}
-        clickLabel={`Open ${displayName}`}
-        navigable
+        {...(href ? { href, prefetch: false, clickLabel: `Open ${displayName}` } : {})}
+        navigable={href !== undefined}
         badge={
           <span className='flex items-center gap-2'>
             {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
