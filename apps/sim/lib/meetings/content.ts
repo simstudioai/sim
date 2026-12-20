@@ -1,5 +1,12 @@
 import { db } from '@sim/db'
-import { meeting, meetingNote, meetingSegment, meetingSummary, user } from '@sim/db/schema'
+import {
+  meeting,
+  meetingNote,
+  meetingSegment,
+  meetingSpeaker,
+  meetingSummary,
+  user,
+} from '@sim/db/schema'
 import { formatElapsed } from '@sim/utils/formatting'
 import { and, asc, desc, eq, gte, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
@@ -12,7 +19,7 @@ import {
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-import { lineColumns } from '@/lib/meetings/lines'
+import { lineColumns, namesLine } from '@/lib/meetings/lines'
 
 /** Characters shown of what a person can write without limit. */
 const SUMMARY_CHARACTERS = 100_000
@@ -46,6 +53,7 @@ function transcriptLines(where: SQL | undefined, from: number | undefined) {
     })
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
+    .leftJoin(meetingSpeaker, namesLine)
     .where(and(where, from === undefined ? undefined : gte(meetingSegment.seq, from)))
     .as('measured')
   return db

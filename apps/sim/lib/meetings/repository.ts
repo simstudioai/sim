@@ -3,6 +3,7 @@ import {
   meeting,
   meetingNote,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   organization,
   user,
@@ -36,7 +37,7 @@ import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meet
 import { retireMeetingDocs } from '@/lib/meetings/documents/live'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { selectSpeakerNames } from '@/lib/meetings/speakers'
-import { lineColumns } from '@/lib/meetings/lines'
+import { lineColumns, namesLine } from '@/lib/meetings/lines'
 import { isActive } from '@/lib/meetings/recording'
 import { purgeCutoff } from '@/lib/meetings/retention'
 import { requestSummary } from '@/lib/meetings/summary/request'
@@ -195,6 +196,7 @@ export async function readTranscript(
     .select(lineColumns)
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
+    .leftJoin(meetingSpeaker, namesLine)
     .where(
       and(
         eq(meetingSegment.meetingId, meetingId),

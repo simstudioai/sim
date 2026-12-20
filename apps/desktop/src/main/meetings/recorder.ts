@@ -688,7 +688,9 @@ export class MeetingRecorder {
   }
 
   private nameNumber(meeting: Meeting, number: number, said: string): void {
-    const name = toWellFormed(said.trim().slice(0, SPEAKER_NAME_MAX_LENGTH)).trim()
+    // Sim drops NULs and refuses what is left empty, which would cost the labels sent alongside.
+    const name = toWellFormed(said.replaceAll('\u0000', '').trim().slice(0, SPEAKER_NAME_MAX_LENGTH))
+      .trim()
     if (!name || meeting.nameByNumber.get(number) === name) return
     meeting.nameByNumber.set(number, name)
     this.deps.outbox.addSpeakerName(meeting.id, { label: `Speaker ${number}`, name })

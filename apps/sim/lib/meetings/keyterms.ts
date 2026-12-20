@@ -19,10 +19,14 @@ export interface KeytermSources {
   title: string | null
 }
 
+/**
+ * A term as a name is written: letters, digits and the marks names use, such as "O'Brien",
+ * "Jean-Luc" or "AT&T". Anything else, emoji included, could have the provider refuse the session.
+ */
 function clean(term: string): string | null {
   const text = term
     .normalize('NFC')
-    .replace(/[\p{Cc}\p{Cf}]/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s'’.&-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
   return text.length >= 2 && [...text].length <= MAX_TERM_CHARACTERS ? text : null

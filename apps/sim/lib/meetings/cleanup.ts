@@ -109,7 +109,6 @@ async function deleteTranscript(meetingId: string): Promise<void> {
 /** Lines go a batch at a time, so no statement holds many rows; their search passages go with them. */
 async function deleteLines(meetingId: string): Promise<void> {
   await cleanupDb.delete(meetingPassage).where(eq(meetingPassage.meetingId, meetingId))
-  await cleanupDb.delete(meetingSpeaker).where(eq(meetingSpeaker.meetingId, meetingId))
   for (;;) {
     const deleted = await cleanupDb
       .delete(meetingSegment)
@@ -127,8 +126,10 @@ async function deleteLines(meetingId: string): Promise<void> {
           )
         )
       )
-    if (deleted.count < LINE_BATCH_SIZE) return
+    if (deleted.count < LINE_BATCH_SIZE) break
   }
+  // Names come from what was said, so they go with it, once nothing is left to name.
+  await cleanupDb.delete(meetingSpeaker).where(eq(meetingSpeaker.meetingId, meetingId))
 }
 
 /** The meeting goes last, so a run that stops partway finds it, and what is left of it, again. */
@@ -248,20 +249,29 @@ async function markOrganizations(
 }
 
 async function expireTranscripts(sweep: Sweep): Promise<void> {
-  /** A version that knows nothing of passages leaves them when it deletes the lines. */
+  /** A version that knows nothing of passages or speaker names leaves them with the lines gone. */
   await sweepMeetings(
     sweep,
     and(
       isNotNull(meeting.transcriptDeletedAt),
-      exists(
-        cleanupDb
-          .select({ passage: meetingPassage.passage })
-          .from(meetingPassage)
-          .where(eq(meetingPassage.meetingId, meeting.id))
+      or(
+        exists(
+          cleanupDb
+            .select({ passage: meetingPassage.passage })
+            .from(meetingPassage)
+            .where(eq(meetingPassage.meetingId, meeting.id))
+        ),
+        exists(
+          cleanupDb
+            .select({ label: meetingSpeaker.label })
+            .from(meetingSpeaker)
+            .where(eq(meetingSpeaker.meetingId, meeting.id))
+        )
       )
     ),
     async () => async (meetingId) => {
       await cleanupDb.delete(meetingPassage).where(eq(meetingPassage.meetingId, meetingId))
+      await cleanupDb.delete(meetingSpeaker).where(eq(meetingSpeaker.meetingId, meetingId))
       return false
     }
   )

@@ -10,6 +10,7 @@ import {
   meetingChat,
   meetingPassage,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   organization,
   outboxEvent,
@@ -192,11 +193,17 @@ describe('transcript retention', () => {
       model: 'test',
       generatedAt: new Date(),
     })
-    for (const meetingId of [expired, kept])
+    for (const meetingId of [expired, kept]) {
       await db
         .insert(meetingPassage)
         .values({ meetingId, passage: 0, search: sql`to_tsvector('simple', 'said')` })
+      await db
+        .insert(meetingSpeaker)
+        .values({ meetingId, label: 'Speaker 1', inferredName: 'Dana', ownerName: 'Dana Kim' })
+    }
     expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 1, failed: 0 })
+    expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, expired))).toBe(0)
+    expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, kept))).toBe(1)
     expect(await lineCount(expired)).toBe(0)
     expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, expired))).toBe(0)
     expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, kept))).toBe(1)
@@ -236,6 +243,16 @@ describe('transcript retention', () => {
     expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 0, failed: 0 })
     expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, gone))).toBe(0)
     expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, kept))).toBe(1)
+  })
+
+  it('removes the speaker names of a transcript deleted by a version without them', async () => {
+    const gone = await addMeeting(owner, { transcriptDeletedAt: new Date() })
+    const kept = await addMeeting(owner, {})
+    for (const meetingId of [gone, kept])
+      await db.insert(meetingSpeaker).values({ meetingId, label: 'Speaker 1', inferredName: 'Dana' })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 0, failed: 0 })
+    expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, gone))).toBe(0)
+    expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, kept))).toBe(1)
   })
 
   it('takes up a long transcript that an earlier run left part of', async () => {

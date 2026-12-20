@@ -36,7 +36,8 @@ export async function storeInferredNames(
 
 /**
  * The owner names a voice in their own meeting, or with `name` null takes back the name they gave
- * it, which leaves the inferred one, if there is one. Only a voice its transcript holds is named.
+ * it, which leaves the inferred one, if there is one. Only a voice its transcript, while kept, holds
+ * is named.
  */
 export async function nameSpeaker(
   actor: MeetingActor,
@@ -59,8 +60,15 @@ export async function nameSpeaker(
         ).mapWith(Boolean),
       })
       .from(meeting)
-      .where(and(eq(meeting.id, meetingId), ownedMeetings(actor), isNull(meeting.deletedAt)))
-      .for('update')
+      .where(
+        and(
+          eq(meeting.id, meetingId),
+          ownedMeetings(actor),
+          isNull(meeting.deletedAt),
+          isNull(meeting.transcriptDeletedAt)
+        )
+      )
+      .for('share')
     if (!own) throw new MeetingNotFoundError()
     if (!own.isHeard)
       throw new OrchestrationError('validation', 'This transcript has no such speaker')

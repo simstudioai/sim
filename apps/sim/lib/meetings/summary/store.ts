@@ -3,13 +3,14 @@ import {
   meeting,
   meetingNote,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   outboxEvent,
   user,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, count, eq, gt, inArray, isNull, lt, max, notExists, or, sql } from 'drizzle-orm'
-import { speakerNameColumn } from '@/lib/meetings/lines'
+import { namesLine, speakerNameColumn } from '@/lib/meetings/lines'
 import { INFLIGHT_OUTBOX_STATUSES } from '@/lib/core/outbox/service'
 import { runDetached } from '@/lib/core/utils/background'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
@@ -95,6 +96,7 @@ async function loadLines(meetingId: string): Promise<SummaryLine[]> {
         endMs: meetingSegment.endMs,
       })
       .from(meetingSegment)
+      .leftJoin(meetingSpeaker, namesLine)
       .where(and(eq(meetingSegment.meetingId, meetingId), gt(meetingSegment.seq, afterSeq)))
       .orderBy(asc(meetingSegment.seq))
       .limit(LINE_PAGE_SIZE)

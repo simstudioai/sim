@@ -99,14 +99,12 @@ function block(name: string, text: string): string {
 function otherSpeaker({ attendees, ownAddress, lines }: SummaryInput) {
   if (ownAddress === null) return null
   const others = attendees.filter(({ email }) => email !== ownAddress)
-  const voices = new Set(
-    lines.flatMap(({ kind, track, speakerLabel, speakerName }) =>
-      kind === 'speech' && track === 'others' && speakerLabel && speakerName === null
-        ? [speakerLabel]
-        : []
-    )
+  const heard = lines.filter(
+    ({ kind, track, speakerLabel }) => kind === 'speech' && track === 'others' && speakerLabel
   )
-  return others.length === 1 && voices.size === 1 ? others[0] : null
+  const voices = new Set(heard.map(({ speakerLabel }) => speakerLabel))
+  const isNamed = heard.some(({ speakerName }) => speakerName !== null)
+  return others.length === 1 && voices.size === 1 && !isNamed ? others[0] : null
 }
 
 function person({ name, email }: SummaryInput['attendees'][number]): string {

@@ -63,6 +63,15 @@ describe('the other voice in a meeting of two', () => {
       'the other voice already has a name',
       { lines: [{ ...said('others', 'Speaker 1'), speakerName: 'Priya Rao' }] },
     ],
+    [
+      'one of two voices has a name',
+      {
+        lines: [
+          { ...said('others', 'Speaker 1'), speakerName: 'Priya Rao' },
+          said('others', 'Speaker 2'),
+        ],
+      },
+    ],
     ['only the owner spoke', { lines: [said('me', 'Speaker 1')] }],
     [
       'the other voice was lost',

@@ -25,11 +25,11 @@ describe('meetingKeyterms', () => {
     expect(
       meetingKeyterms(
         sources({
-          attendeeNames: ['', 'Q', 'x'.repeat(51), 'Zed\u0000\u200bBrown'],
+          attendeeNames: ['', 'Q', 'x'.repeat(51), 'Zed\u0000\u200bBrown', "Seán O'Brien 🎉", '🎉🎉'],
           title: 'A',
         })
       )
-    ).toEqual(['Ada Lovelace', 'Zed Brown', 'Acme'])
+    ).toEqual(['Ada Lovelace', 'Zed Brown', "Seán O'Brien", 'Acme'])
   })
 
   it('stops at the provider’s limits, keeping the most important terms', () => {
