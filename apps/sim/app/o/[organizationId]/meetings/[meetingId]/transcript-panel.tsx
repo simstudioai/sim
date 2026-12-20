@@ -50,7 +50,7 @@ function BeingSaid({ partials, voices }: BeingSaidProps) {
           <span aria-hidden className='w-12 shrink-0' />
           <div className='min-w-0 flex-1'>
             <p className='text-caption leading-5 text-[var(--text-muted)]'>
-              {speakerName({ track, speakerLabel: null, speakerName: null }, voices)}
+              {speakerName({ track, speakerLabel: null }, voices)}
             </p>
             <p className='text-sm leading-5 break-words text-[var(--text-muted)]'>
               {partials[track]}
