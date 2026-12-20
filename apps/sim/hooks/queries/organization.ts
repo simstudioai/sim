@@ -95,9 +95,12 @@ function selectOrganizationRoster(data: InfiniteData<OrganizationRosterPage>): O
   return { ...first.data, members: data.pages.flatMap((page) => page.data.members) }
 }
 
-export function organizationRosterQueryOptions(orgId: string, search = '') {
+/** The roster a page at a time; with `workspaceId`, only the people and invitations for it. */
+export function organizationRosterQueryOptions(orgId: string, search = '', workspaceId?: string) {
   return infiniteQueryOptions({
-    queryKey: organizationKeys.rosterSearch(orgId, search),
+    queryKey: workspaceId
+      ? organizationKeys.rosterWorkspace(orgId, workspaceId, search)
+      : organizationKeys.rosterSearch(orgId, search),
     queryFn: ({ pageParam, signal }) =>
       requestJson(getOrganizationRosterContract, {
         params: { id: orgId },
@@ -105,6 +108,7 @@ export function organizationRosterQueryOptions(orgId: string, search = '') {
           limit: ORGANIZATION_ROSTER_PAGE_SIZE,
           cursor: pageParam,
           search: search || undefined,
+          workspaceId,
         },
         signal,
       }),
@@ -138,21 +142,7 @@ export function useOrganizationRoster(
  */
 export function useWorkspaceRoster(orgId: string, workspaceId: string, search: string) {
   return useInfiniteQuery({
-    queryKey: organizationKeys.rosterWorkspace(orgId, workspaceId, search),
-    queryFn: ({ pageParam, signal }) =>
-      requestJson(getOrganizationRosterContract, {
-        params: { id: orgId },
-        query: {
-          limit: ORGANIZATION_ROSTER_PAGE_SIZE,
-          cursor: pageParam,
-          search: search || undefined,
-          workspaceId,
-        },
-        signal,
-      }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    staleTime: ORGANIZATION_ROSTER_STALE_TIME,
+    ...organizationRosterQueryOptions(orgId, search, workspaceId),
     select: selectOrganizationRoster,
     placeholderData: (previous, previousQuery) =>
       previousQuery &&

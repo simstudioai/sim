@@ -446,7 +446,6 @@ export function TeamManagement({
         ) : (
           <OrganizationMemberLists
             canManage={adminOrOwner}
-            canOpenMemberWorkspaces={false}
             organizationId={displayOrganization.id}
             roster={roster ?? null}
             pagination={rosterQuery}

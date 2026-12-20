@@ -9,13 +9,23 @@ import {
   RoleLockTooltip,
   workspaceRoleLockReason,
 } from '@/components/permissions'
-import type { RosterMember, RosterWorkspaceAccess } from '@/lib/api/contracts/organization'
+import type {
+  RosterMember,
+  RosterPendingInvitation,
+  RosterWorkspaceAccess,
+} from '@/lib/api/contracts/organization'
+import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { useUpdateWorkspacePermissions } from '@/hooks/queries/invitations'
-import { useUpdateOrganizationMemberRole } from '@/hooks/queries/organization'
+import {
+  useCancelInvitation,
+  useResendInvitation,
+  useUpdateInvitation,
+  useUpdateOrganizationMemberRole,
+} from '@/hooks/queries/organization'
 
 const logger = createLogger('RoleControls')
 
-export const ORG_ROLE_OPTIONS = [
+const ORG_ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin' },
   { value: 'member', label: 'Member' },
 ] as const
@@ -119,4 +129,103 @@ export function WorkspaceRoleControl({
       />
     </RoleLockTooltip>
   )
+}
+
+interface InvitationRoleControlProps {
+  organizationId: string
+  invitation: Pick<RosterPendingInvitation, 'id' | 'kind' | 'role' | 'membershipIntent'>
+  canManage: boolean
+}
+
+/**
+ * The organization role an invitation offers: a dropdown an admin can change, or a tag for an
+ * outside collaborator, a workspace-only invitation, and anyone the viewer cannot manage.
+ */
+export function InvitationRoleControl({
+  organizationId,
+  invitation,
+  canManage,
+}: InvitationRoleControlProps) {
+  const updateInvitation = useUpdateInvitation()
+  const isExternal = invitation.membershipIntent === 'external'
+  const role = invitation.role === 'admin' ? 'admin' : 'member'
+  if (isExternal || invitation.kind === 'workspace' || !canManage)
+    return <ChipTag variant='mono'>{isExternal ? 'External' : ORG_ROLE_LABELS[role]}</ChipTag>
+
+  return (
+    <ChipDropdown
+      value={role}
+      onChange={(next) =>
+        updateInvitation
+          .mutateAsync({
+            orgId: organizationId,
+            invitationId: invitation.id,
+            role: next as OrgRole,
+          })
+          .catch((error) => logger.error('Failed to update invitation role', { error }))
+      }
+      options={ORG_ROLE_OPTIONS}
+      matchTriggerWidth={false}
+      aria-label='Invited role'
+      disabled={updateInvitation.isPending}
+    />
+  )
+}
+
+interface InvitationGrantControlProps {
+  organizationId: string
+  invitationId: string
+  grant: Pick<RosterWorkspaceAccess, 'workspaceId' | 'permission'>
+  canManage: boolean
+}
+
+/** The role an invitation offers in one workspace, which an admin can change before it is accepted. */
+export function InvitationGrantControl({
+  organizationId,
+  invitationId,
+  grant,
+  canManage,
+}: InvitationGrantControlProps) {
+  const updateInvitation = useUpdateInvitation()
+  return (
+    <ChipDropdown
+      value={grant.permission}
+      onChange={(permission) =>
+        updateInvitation
+          .mutateAsync({
+            orgId: organizationId,
+            invitationId,
+            grants: [{ workspaceId: grant.workspaceId, permission: permission as PermissionType }],
+          })
+          .catch((error) => logger.error('Failed to update invitation grant', { error }))
+      }
+      options={WORKSPACE_ROLE_OPTIONS}
+      matchTriggerWidth={false}
+      aria-label='Invited role'
+      disabled={!canManage || updateInvitation.isPending}
+    />
+  )
+}
+
+/** Resend and revoke for an organization invitation, as row menu actions. */
+export function useOrganizationInvitationActions(organizationId: string) {
+  const resendInvitation = useResendInvitation()
+  const cancelInvitation = useCancelInvitation()
+  return (invitationId: string): RowAction[] => [
+    {
+      label: 'Resend invite',
+      onSelect: () =>
+        resendInvitation
+          .mutateAsync({ invitationId, orgId: organizationId })
+          .catch((error) => logger.error('Failed to resend invitation', { error })),
+    },
+    {
+      label: 'Revoke invite',
+      destructive: true,
+      onSelect: () =>
+        cancelInvitation
+          .mutateAsync({ invitationId, orgId: organizationId })
+          .catch((error) => logger.error('Failed to revoke invitation', { error })),
+    },
+  ]
 }

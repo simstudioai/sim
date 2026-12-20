@@ -1,6 +1,8 @@
 export {
-  ORG_ROLE_OPTIONS,
+  InvitationGrantControl,
+  InvitationRoleControl,
   OrganizationRoleControl,
+  useOrganizationInvitationActions,
   WORKSPACE_ROLE_OPTIONS,
   WorkspaceRoleControl,
 } from './role-controls'

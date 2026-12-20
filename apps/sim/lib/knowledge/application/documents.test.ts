@@ -37,7 +37,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const hoisted = vi.hoisted(() => ({
   performSingleUpload: vi.fn(),
   performBulkUpload: vi.fn(),
-  markTimedOut: vi.fn(),
   retryProcessing: vi.fn(),
   generateKnowledgeBaseFileKey: vi.fn(),
 }))
@@ -62,7 +61,6 @@ vi.mock(
 vi.mock('@/lib/knowledge/orchestration/documents', () => ({
   performUploadKnowledgeDocument: hoisted.performSingleUpload,
   performUploadKnowledgeDocuments: hoisted.performBulkUpload,
-  performMarkKnowledgeDocumentTimedOut: hoisted.markTimedOut,
   performRetryKnowledgeDocumentProcessing: hoisted.retryProcessing,
 }))
 
