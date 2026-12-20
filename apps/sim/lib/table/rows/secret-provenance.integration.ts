@@ -204,7 +204,8 @@ describe('table provenance in PostgreSQL', () => {
         group_id text NOT NULL, status text NOT NULL, execution_id text, job_id text,
         workflow_id text NOT NULL, error text, running_block_ids text[] NOT NULL DEFAULT '{}',
         block_errors jsonb NOT NULL DEFAULT '{}', cancelled_at timestamp,
-        capability_governed_user_id text, enrichment_details jsonb,
+        capability_governed_user_id text,
+        capability_governed_holds_grants boolean NOT NULL DEFAULT false, enrichment_details jsonb,
         updated_at timestamp NOT NULL DEFAULT now(), PRIMARY KEY (row_id, group_id)
       );
       CREATE TABLE user_table_row_secret_provenance (

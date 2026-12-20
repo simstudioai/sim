@@ -769,7 +769,7 @@ describe('access grants', () => {
     /** The run's principal after the queued job carries it to the worker that runs it. */
     const queued = (principal: DelegatedPrincipal): WorkflowExecutionPrincipal => {
       if (principal.serviceId !== 'copilot') throw new Error('Expected a Copilot principal')
-      return parsePrincipalFields(JSON.parse(JSON.stringify(serializePrincipalFields(principal))))
+      return parsePrincipalFields(structuredClone(serializePrincipalFields(principal)))
     }
     /** In the run, and in a tool call the run makes through the executor's delegation. */
     const assertMcp = async (principal: DelegatedPrincipal) => {
