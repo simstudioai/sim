@@ -38,8 +38,6 @@ export class CaptureTrack {
   /** Until a source let go of has handed on the last of its sound. */
   private closing: Promise<void> | null = null
   private over = false
-  /** The meeting's key terms as Sim last gave them; null until it has. */
-  private keyterms: readonly string[] | null = null
   private placer = new ChunkPlacer()
   /** The meeting time since which nothing has been heard. */
   private silentFromMs: number | null = null
@@ -53,7 +51,9 @@ export class CaptureTrack {
     /** What was transcribing this track until a moment ago, if it can simply go on. */
     private speech: SpeechTrack | null,
     /** The microphone chosen to hear it through; null is the Mac's default. */
-    private microphone: string | null
+    private microphone: string | null,
+    /** The meeting's key terms as Sim last gave them; null until it has. */
+    private readonly keyterms: () => readonly string[] | null
   ) {}
 
   /** Opens its sound, unless it is open or being opened already. */
@@ -77,10 +77,9 @@ export class CaptureTrack {
     void this.settle()
   }
 
-  /** Has what transcribes it, now and once it starts, listen for these words. */
-  updateKeyterms(terms: readonly string[]): void {
-    this.keyterms = terms
-    this.speech?.updateKeyterms(terms)
+  /** Has what transcribes it listen for the meeting's key terms as they are now. */
+  applyKeyterms(): void {
+    this.speech?.applyKeyterms()
   }
 
   /** Settles what is being said right now. */
@@ -202,8 +201,8 @@ export class CaptureTrack {
       openSession: (track) => this.api.openSpeechSession(track),
       connect: connectSpeech,
       emit: (event) => this.api.send(event),
+      keyterms: this.keyterms,
     })
-    if (this.keyterms) this.speech.updateKeyterms(this.keyterms)
     this.speech.report()
   }
 

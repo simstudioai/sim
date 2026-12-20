@@ -7,8 +7,6 @@ const logger = createLogger('MeetingUploader')
 
 /** The most lines Sim takes at once. */
 const BATCH_SIZE = 200
-/** The most speaker names Sim takes at once: as many as there can be speakers. */
-const NAMES_BATCH_SIZE = 999
 /** Gathers the lines of a few seconds into one request. */
 const BATCH_DELAY_MS = 2_000
 const RETRY_MS = 5_000
@@ -125,7 +123,7 @@ export class MeetingUploader {
       const lines = meeting.lines.slice(0, BATCH_SIZE).map(({ heardAt: _heardAt, ...line }) => line)
       // Only of lines Sim has, which are all those no longer here.
       const speakers = lines.length > 0 ? [] : meeting.speakers.slice(0, BATCH_SIZE)
-      const speakerNames = lines.length > 0 ? [] : meeting.speakerNames.slice(0, NAMES_BATCH_SIZE)
+      const speakerNames = lines.length > 0 ? [] : meeting.speakerNames
       const labels = speakers.length + speakerNames.length > 0
       const request = lines.length > 0 ? 'lines' : labels ? 'labels' : 'stop'
       if (request === 'stop' && meeting.stage === 'ended') {

@@ -70,6 +70,8 @@ interface SpeechTrackDeps {
   openSession(track: DesktopMeetingTrack): Promise<SpeechSession | NoSpeechSession>
   connect(session: SpeechSession, events: SpeechSessionEvents): SpeechConnection
   emit(event: CaptureEvent): void
+  /** The meeting's key terms as Sim last gave them; null until it has. */
+  keyterms(): readonly string[] | null
 }
 
 /**
@@ -121,8 +123,6 @@ class Listener {
   readonly deferredSpeakers = new Map<number, string>()
   /** Segments it set aside wholly that a successful hand-over left to its successor. */
   readonly handedOver = new Set<number>()
-  /** Segments it reported a line for, which alone can take a speaker. */
-  readonly reportedIndexes = new Set<number>()
   /** The last segment it settled, while its speaker is still to come. */
   speakerOwed: number | null = null
 
@@ -213,8 +213,6 @@ export class SpeechTrack {
   /** Said to be reconnecting. */
   private troubled = false
   private over = false
-  /** The meeting's key terms as Sim last gave them; null until it has. */
-  private keyterms: readonly string[] | null = null
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
 
   constructor(private readonly deps: SpeechTrackDeps) {}
@@ -301,14 +299,18 @@ export class SpeechTrack {
   }
 
   /**
-   * Has the sessions listening now, and every later one, listen for these words. A session opened
-   * with them already is sent nothing.
+   * Has the sessions listening now listen for the meeting's key terms; each later one does once it
+   * is ready. A session that has them already is sent nothing.
    */
-  updateKeyterms(terms: readonly string[]): void {
-    this.keyterms = terms
+  applyKeyterms(): void {
     for (const listener of [this.listener, this.successor]) {
-      if (listener?.ready) listener.connection?.updateKeyterms?.(terms)
+      if (listener?.ready) this.tellKeyterms(listener.connection)
     }
+  }
+
+  private tellKeyterms(connection: SpeechConnection | null): void {
+    const terms = this.deps.keyterms()
+    if (terms) connection?.updateKeyterms?.(terms)
   }
 
   /** Settles what is being said right now, if anything is. */
@@ -477,7 +479,7 @@ export class SpeechTrack {
             return
           }
           listener.ready = true
-          if (this.keyterms) connection.updateKeyterms?.(this.keyterms)
+          this.tellKeyterms(connection)
           resolve(true)
         },
         onClosed: () => {
@@ -499,9 +501,7 @@ export class SpeechTrack {
           }
         },
         onSegment: (segment) => {
-          if (segment.index !== null && listener.connection?.speakerStats) {
-            listener.speakerOwed = segment.index
-          }
+          if (segment.index !== null) listener.speakerOwed = segment.index
           this.settle(listener, segment)
           listener.onSettled?.()
         },
@@ -515,8 +515,8 @@ export class SpeechTrack {
           // A line still set aside has no place to take its speaker yet; the first part of one
           // split at the boundary was reported, and takes it now.
           if (setAside) listener.deferredSpeakers.set(index, speaker)
-          if (setAside && !setAside.rest) return
-          if (listener.reportedIndexes.has(index)) this.emitSpeaker(listener, index, speaker)
+          // A speaker for a segment that made no line names a line nobody has, and is ignored.
+          if (!setAside || setAside.rest) this.emitSpeaker(listener, index, speaker)
         },
         onSpeakersMerged: (from, to) => {
           for (const [index, speaker] of listener.deferredSpeakers) {
@@ -764,7 +764,6 @@ export class SpeechTrack {
     // Nothing reported this long ago can still be heard again.
     this.reported = this.reported.filter((reported) => reported.untilMs > endMs - 2 * MAX_HELD_MS)
     const { track } = this.deps
-    if (segment.index !== null && !segment.rest) listener.reportedIndexes.add(segment.index)
     this.deps.emit({
       type: 'line',
       line: {

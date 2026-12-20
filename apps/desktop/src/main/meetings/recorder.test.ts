@@ -1220,6 +1220,24 @@ describe('speakers', () => {
     expect(names()).toEqual({ 'Speaker 1': 'n'.repeat(100) })
   })
 
+  it('cuts a name before a character it would split, rather than mangle it', async () => {
+    await startRecording()
+    say('hello', { track: 'others', ref: 'others:a:0' })
+    speaker('others:a:0', 'speaker_0')
+    nameSpeakers('others:a', { speaker_0: `${'n'.repeat(99)}😀` })
+    await advance(5 * SECOND)
+    expect(names()).toEqual({ 'Speaker 1': 'n'.repeat(99) })
+  })
+
+  it('numbers nobody for a speaker of a line it never heard', async () => {
+    await startRecording()
+    speaker('others:a:7', 'speaker_0')
+    say('hello', { track: 'others', ref: 'others:a:8' })
+    speaker('others:a:8', 'speaker_1')
+    await advance(5 * SECOND)
+    expect(labelled()).toEqual({ hello: 'Speaker 1' })
+  })
+
   it('keeps the latest name through a crash', async () => {
     await startRecording()
     sim.fault = () => 'offline'
@@ -1252,12 +1270,12 @@ describe('speakers', () => {
 describe('key terms', () => {
   const told = () => capture.updateKeyterms.mock.calls.map(([terms]) => terms)
 
-  it('has the capture listen for those Sim gives, once each time they change', async () => {
+  it('has the capture listen for those Sim gives, the latest at every heartbeat', async () => {
     await startRecording()
     await advance(30 * SECOND)
     expect(told()).toEqual([])
     sim.keyterms = ['Dana Kim']
-    await advance(60 * SECOND)
+    await advance(30 * SECOND)
     expect(told()).toEqual([['Dana Kim']])
     sim.keyterms = ['Dana Kim', 'Sim']
     await advance(30 * SECOND)
@@ -1269,8 +1287,9 @@ describe('key terms', () => {
     await startRecording()
     await advance(30 * SECOND)
     recorder.captureCrashed()
+    capture.updateKeyterms.mockClear()
     await advance(30 * SECOND)
-    expect(told()).toEqual([['Dana Kim'], ['Dana Kim']])
+    expect(told()).toEqual([['Dana Kim']])
   })
 })
 

@@ -5,11 +5,13 @@ import { dirname, join } from 'node:path'
 import { createLogger } from '@sim/logger'
 import {
   connectSpeech,
+  type SpeakerStats,
   SPEECH_INPUT_SAMPLE_RATE,
   type SpeechSegment,
   type SpeechSession,
   type SpeechSessionEvents,
 } from '@sim/speech-protocol'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
@@ -21,14 +23,14 @@ import { elevenLabsSpeechAdapter } from '@/lib/speech/realtime/providers/elevenl
  * builder opens each session exactly as it does for a meeting's `others` track, and the shared
  * speech protocol streams recorded meetings at real-time pace and reports what came back. Each
  * transcript is scored against the AMI Meeting Corpus' manual reference: word error rate, how many
- * lines end with a speaker, whether speakers match the real people, speaker names, and the order
- * speakers and lines arrive in. It calls ElevenLabs (about $0.27 an hour of audio) and needs no
+ * lines end with a speaker, whether speakers match the real people, speaker names, how many segments
+ * were split where the speaker changed, and the order speakers and lines arrive in. It calls ElevenLabs (about $0.27 an hour of audio) and needs no
  * database or running app; the desktop's track splitting and session hand-over are not exercised.
  *
  * Fetch the audio with `scripts/meetings-eval/fetch_ami.py` (see its README), then from apps/sim:
  *
  *   MEETINGS_EVAL_DATA=/data/ami MEETINGS_EVAL_REPORT_PATH=/tmp/eval/report.json \
- *   MEETINGS_EVAL_CONFIG=baseline,names bun --no-env-file scripts/test-meetings-transcription-e2e.ts
+ *   MEETINGS_EVAL_CONFIG=baseline,no-names bun --no-env-file scripts/test-meetings-transcription-e2e.ts
  *
  * The JSON report goes to `MEETINGS_EVAL_REPORT_PATH`, with a markdown summary beside it.
  */
@@ -72,13 +74,14 @@ interface EvalConfig {
 /** Every configuration differs from production in this one place. */
 const CONFIGS: Readonly<Record<string, EvalConfig>> = {
   baseline: {
-    description: "Production: the server's meeting session for the others track, diarized",
+    description:
+      "Production: the server's meeting session for the others track, diarized, with speaker names inferred. Production also sends the meeting's key terms (owner, organization, invitees); AMI meetings have none of that, so none are sent here",
     keyterms: false,
     params: {},
   },
   keyterms: {
     description:
-      "Production plus the scenario's domain terms (AMI has no real names, so this mostly checks they do no harm)",
+      "Production plus the scenario's domain terms in place of meeting key terms (AMI has no real names, so this mostly checks they do no harm)",
     keyterms: true,
     params: {},
   },
@@ -87,10 +90,10 @@ const CONFIGS: Readonly<Record<string, EvalConfig>> = {
     keyterms: false,
     params: { commit_strategy: 'turn_prediction' },
   },
-  names: {
-    description: 'Production with infer_speaker_names=true',
+  'no-names': {
+    description: 'Production without infer_speaker_names, to see what naming speakers costs',
     keyterms: false,
-    params: { infer_speaker_names: 'true' },
+    params: { infer_speaker_names: 'false' },
   },
 }
 
@@ -130,14 +133,6 @@ interface Meeting {
   referenceSpeakers: string[]
 }
 
-/**
- * The receive-side view of `SpeechSessionEvents` the harness listens with. `onSpeakerNames` is
- * newer than some versions of the protocol; a parameter of `unknown` fits whatever shape it has.
- */
-interface EvalSessionEvents extends SpeechSessionEvents {
-  onSpeakerNames?(names: unknown): void
-}
-
 interface ReceivedSegment extends SpeechSegment {
   receivedMs: number
 }
@@ -153,6 +148,8 @@ interface SessionRecord {
   endedMs: number | null
   maxUnansweredMs: number
   maxBacklogBytes: number
+  /** What the protocol counted of telling speakers apart, once the session is over. */
+  speakerStats: SpeakerStats | null
 }
 
 function isReferenceWord(value: unknown): value is ReferenceWord {
@@ -247,16 +244,6 @@ function sessionChoices(session: SpeechSession): Record<string, string | string[
   return choices
 }
 
-function parseNames(value: unknown): Record<string, string> {
-  const entries =
-    value instanceof Map ? [...value] : isRecordLike(value) ? Object.entries(value) : []
-  const names: Record<string, string> = {}
-  for (const [id, name] of entries) {
-    if (typeof id === 'string' && typeof name === 'string') names[id] = name
-  }
-  return names
-}
-
 /** Streams one meeting through one session and records everything that comes back, with times. */
 async function transcribe(meeting: Meeting, session: SpeechSession): Promise<SessionRecord> {
   const record: SessionRecord = {
@@ -269,6 +256,7 @@ async function transcribe(meeting: Meeting, session: SpeechSession): Promise<Ses
     endedMs: null,
     maxUnansweredMs: 0,
     maxBacklogBytes: 0,
+    speakerStats: null,
   }
   let streamStart = performance.now()
   let lastEventAt = streamStart
@@ -280,7 +268,7 @@ async function transcribe(meeting: Meeting, session: SpeechSession): Promise<Ses
   const ready = new Promise<void>((resolve) => {
     markReady = resolve
   })
-  const events: EvalSessionEvents = {
+  const events: SpeechSessionEvents = {
     onReady: () => markReady(),
     onPartial: () => {
       at()
@@ -292,7 +280,8 @@ async function transcribe(meeting: Meeting, session: SpeechSession): Promise<Ses
       if (speaker !== null) record.speakers.push({ index, speaker, receivedMs: at() })
     },
     onSpeakersMerged: (from, to) => record.merges.push({ from, to, receivedMs: at() }),
-    onSpeakerNames: (names) => record.names.push({ names: parseNames(names), receivedMs: at() }),
+    onSpeakerNames: (names) =>
+      record.names.push({ names: Object.fromEntries(names), receivedMs: at() }),
     onClosed: () => {
       record.closedMs = at()
       markReady()
@@ -329,7 +318,9 @@ async function transcribe(meeting: Meeting, session: SpeechSession): Promise<Ses
     }
     return record
   } finally {
+    // Closing reports any segment still waiting for who spoke it.
     connection.close()
+    record.speakerStats = connection.speakerStats ? { ...connection.speakerStats } : null
   }
 }
 
@@ -592,6 +583,8 @@ function score(meeting: Meeting, record: SessionRecord) {
     },
     names: finalNames,
     namedSpeakers: finalNames ? Object.keys(finalNames).length : 0,
+    splitSegments: record.speakerStats?.split ?? 0,
+    lateSegments: record.speakerStats?.late ?? 0,
     ordering: {
       speakerBeforeSegment,
       merges: record.merges.length,
@@ -657,20 +650,6 @@ async function runMeeting(meeting: Meeting, config: EvalConfig): Promise<Meeting
   }
 }
 
-async function inParallel<T, R>(items: T[], limit: number, run: (item: T) => Promise<R>) {
-  const results: R[] = new Array(items.length)
-  let next = 0
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const index = next++
-        results[index] = await run(items[index])
-      }
-    })
-  )
-  return results
-}
-
 /** Totals over every scored meeting: rates are pooled over words and segments, not averaged. */
 function aggregate(runs: MeetingRun[]) {
   const scores = runs.flatMap(({ score: meetingScore }) => (meetingScore ? [meetingScore] : []))
@@ -699,6 +678,8 @@ function aggregate(runs: MeetingRun[]) {
     namedSpeakers: sum(({ namedSpeakers }) => namedSpeakers),
     speakerBeforeSegment: sum(({ ordering }) => ordering.speakerBeforeSegment),
     segments: sum(({ segments }) => segments),
+    splitSegments: sum(({ splitSegments }) => splitSegments),
+    lateSegments: sum(({ lateSegments }) => lateSegments),
   }
 }
 
@@ -737,23 +718,23 @@ function summary(report: { gitSha: string | null; startedAt: string; runs: Confi
       '',
       run.description,
       '',
-      '| Meeting | WER | Lines with a speaker | Speaker accuracy | Speakers (found/real) | Speaker before line | Commit p50 / p90 | Names |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- |'
+      '| Meeting | WER | Lines with a speaker | Speaker accuracy | Speakers (found/real) | Split / late | Speaker before line | Commit p50 / p90 | Names |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- |'
     )
     for (const meetingRun of run.meetings) {
       const s = meetingRun.score
       if (!s) {
         lines.push(
-          `| ${meetingRun.meeting} | failed: ${meetingRun.error ?? 'unknown'} | | | | | | |`
+          `| ${meetingRun.meeting} | failed: ${meetingRun.error ?? 'unknown'} | | | | | | | |`
         )
         continue
       }
       lines.push(
-        `| ${meetingRun.meeting} | ${percent(s.wer)} | ${percent(s.labelCoverage)} (${s.labeledSegments}/${s.spokenSegments}) | ${percent(s.speakerAttribution.accuracy)} | ${s.speakerAttribution.hypothesisSpeakers}/${s.speakerAttribution.referenceSpeakers} | ${s.ordering.speakerBeforeSegment} | ${millis(s.latency.commitDelayMsP50)} / ${millis(s.latency.commitDelayMsP90)} | ${s.names ? Object.values(s.names).join(', ') || 'none' : 'none'} |`
+        `| ${meetingRun.meeting} | ${percent(s.wer)} | ${percent(s.labelCoverage)} (${s.labeledSegments}/${s.spokenSegments}) | ${percent(s.speakerAttribution.accuracy)} | ${s.speakerAttribution.hypothesisSpeakers}/${s.speakerAttribution.referenceSpeakers} | ${s.splitSegments} / ${s.lateSegments} | ${s.ordering.speakerBeforeSegment} | ${millis(s.latency.commitDelayMsP50)} / ${millis(s.latency.commitDelayMsP90)} | ${s.names ? Object.values(s.names).join(', ') || 'none' : 'none'} |`
       )
     }
     lines.push(
-      `| **All** | **${percent(total.wer)}** | **${percent(total.labelCoverage)}** | **${percent(total.speakerAccuracy)}** | ${total.hypothesisSpeakers}/${total.referenceSpeakers} | ${total.speakerBeforeSegment} | | ${total.namedSpeakers} named |`,
+      `| **All** | **${percent(total.wer)}** | **${percent(total.labelCoverage)}** | **${percent(total.speakerAccuracy)}** | ${total.hypothesisSpeakers}/${total.referenceSpeakers} | ${total.splitSegments} / ${total.lateSegments} | ${total.speakerBeforeSegment} | | ${total.namedSpeakers} named |`,
       ''
     )
   }
@@ -783,7 +764,7 @@ const runs: ConfigRun[] = []
 for (const name of configNames) {
   const config = CONFIGS[name]
   logger.info('Running configuration', { config: name })
-  const meetingRuns = await inParallel(meetings, concurrency, (meeting) =>
+  const meetingRuns = await mapWithConcurrency(meetings, concurrency, (meeting) =>
     runMeeting(meeting, config)
   )
   runs.push({

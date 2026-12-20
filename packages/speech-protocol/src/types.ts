@@ -48,8 +48,8 @@ export interface SpeechSegment {
   /** Null when the session gives no times. */
   words: SpokenWord[] | null
   /**
-   * Names the segment to the `onSpeaker` that follows it; null when the session tells no speakers
-   * apart.
+   * Names the segment to the one `onSpeaker` that follows it unless the session ends first, so a
+   * caller can wait for who spoke it; null when the session tells no speakers apart.
    */
   index: number | null
   /** Where it lies in the session's sound, in milliseconds, when the session says without words. */
@@ -89,14 +89,18 @@ export interface SpeechSessionEvents {
 
 /** How speakers were told apart over a session, to see how well that went. */
 export interface SpeakerStats {
-  /** Segments reported with an index, each of which is owed a speaker. */
+  /** Lines reported with an index, each of which is owed a speaker. */
   segments: number
   /** Segments the session said who spoke, recognized or not. */
   told: number
   /** Of those, the ones it recognized nobody in. */
   unrecognized: number
-  /** Of those, the ones it told of before the segment itself, which were held back for it. */
+  /** Of those, the ones it told of before the segment itself had settled. */
   early: number
+  /** Segments split into several lines, where the speaker changed. */
+  split: number
+  /** Segments reported whole, before who spoke them came. */
+  late: number
 }
 
 /** An open session from `connectSpeech`: send sound in, `flush` or `end` to settle it, `close` to drop it. */
@@ -105,10 +109,7 @@ export interface SpeechConnection {
   readonly backlog: number
   /** How long sound owed an answer has gone without one; 0 where the session promises none. */
   readonly unansweredMs: number
-  /**
-   * Present where speakers are told after their segments, not with them: each segment with an
-   * index waits for its `onSpeaker`.
-   */
+  /** Present where speakers are told after their segments, to log how that went; nothing more. */
   readonly speakerStats?: SpeakerStats
   /** Mono PCM16 at {@link SPEECH_INPUT_SAMPLE_RATE}. */
   sendAudio(samples: Int16Array): void

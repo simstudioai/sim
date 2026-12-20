@@ -5,7 +5,7 @@ interface FakeSpeech {
   of: string
   flush(): Promise<void>
   finish(): Promise<void>
-  updateKeyterms(terms: readonly string[]): void
+  applyKeyterms(): void
 }
 
 /** Each track's sound, which takes as long as a test says to hand on its last. */
@@ -16,6 +16,8 @@ const tracks = vi.hoisted(() => ({
   opened: [] as { name: string; speech: unknown; microphone: string | null }[],
   /** What each track was told to do, by name. */
   told: [] as string[],
+  /** How each track opened reads the meeting's key terms, by name. */
+  keyterms: new Map<string, () => readonly string[] | null>(),
   /** Holds back the next flush until the test lets it go. */
   flushing: null as Promise<void> | null,
 }))
@@ -27,14 +29,16 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
       _clock: unknown,
       _api: unknown,
       earlier: FakeSpeech | null,
-      microphone: string | null
+      microphone: string | null,
+      keyterms: () => readonly string[] | null
     ) {
       tracks.opened.push({ name, speech: earlier, microphone })
+      tracks.keyterms.set(name, keyterms)
       this.speech = earlier ?? {
         of: `${name} ${tracks.opened.length}`,
         flush: async () => {},
         finish: async () => void tracks.finished.push(this.speech.of),
-        updateKeyterms: (terms) => void tracks.told.push(`${terms} for the speech of ${name}`),
+        applyKeyterms: () => void tracks.told.push(`${keyterms()} for the speech of ${name}`),
       }
     }
     open() {
@@ -46,8 +50,8 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
     devicesChanged() {
       tracks.told.push(`devices changed on ${this.name}`)
     }
-    updateKeyterms(terms: readonly string[]) {
-      tracks.told.push(`${terms} on ${this.name}`)
+    applyKeyterms() {
+      tracks.told.push(`${tracks.keyterms.get(this.name)?.()} on ${this.name}`)
     }
     async flush() {
       tracks.told.push(`flush ${this.name}`)
@@ -79,6 +83,7 @@ beforeEach(async () => {
   tracks.finished = []
   tracks.opened = []
   tracks.told = []
+  tracks.keyterms.clear()
   tracks.flushing = null
   const page: Record<string, unknown> = {
     simRecorder: { send: (event: CaptureEvent) => sent.push(event), openSpeechSession: vi.fn() },
@@ -145,14 +150,11 @@ it('has every track listen for the key terms, paused ones and those started late
     'Dana Kim,Sim for the speech of me',
     'Dana Kim,Sim for the speech of others',
   ])
-  tracks.told = []
   capture({ type: 'start', elapsedMs: 1_000, microphone: null })
   await handOn()
-  expect(tracks.told).toEqual([
-    'Dana Kim,Sim on me',
-    'open me',
-    'Dana Kim,Sim on others',
-    'open others',
+  expect([...tracks.keyterms.values()].map((keyterms) => keyterms())).toEqual([
+    ['Dana Kim', 'Sim'],
+    ['Dana Kim', 'Sim'],
   ])
 })
 
