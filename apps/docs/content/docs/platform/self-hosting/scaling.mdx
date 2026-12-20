@@ -296,15 +296,15 @@ Generated from `docker/crontab`, the schedule both Helm and Compose run.
 
 #### Usage cost rollup
 
-Usage limits and billing pages sum a payer's usage from daily totals instead of from every charge once the rollup is turned on. A new install with no usage yet starts with it on. An install upgraded with existing usage keeps summing every charge until you turn it on:
+Optional; nothing breaks if you skip it. Once the rollup is on, usage limits and billing pages sum a payer's usage from daily totals instead of from every charge. A new install starts with it on; an install upgraded with existing usage keeps summing every charge until you turn it on:
 
-1. Keep the `usage-rollup` job running. It folds new usage into the daily totals and, after the upgrade, backfills the usage recorded before it. Its log reports `backfillComplete: true` when the backfill is done.
-2. Compare the totals with the ledger: from `apps/sim` in a checkout of the release you run, with `DATABASE_URL` pointing at its database, run `bun scripts/verify-usage-rollup.ts --limit=20`. It reads only, and exits `1` if the backfill is not complete, nothing was compared, or any total differs. If it reports "Nothing was compared", no payer had usage in the last 30 days: run it again once new usage arrives.
-3. Only after a clean run, turn reads on: `UPDATE usage_log_cost_rollup_state SET reads_enabled = true WHERE id = 'usage_log';`. Setting it back to `false` returns every read to summing each charge at once.
+1. Keep the `usage-rollup` job running. Its log reports `backfillComplete: true` once usage from before the upgrade is folded in.
+2. From `apps/sim` in a checkout of your release, with `DATABASE_URL` set, run `bun scripts/verify-usage-rollup.ts --limit=20`. It only reads, and exits `1` unless the backfill is complete and every compared total matches. "Nothing was compared" means no payer had usage in the last 30 days: run it again later.
+3. After a clean run: `UPDATE usage_log_cost_rollup_state SET reads_enabled = true WHERE id = 'usage_log';`. Setting it back to `false` returns every read to summing each charge.
 
 #### Data drains
 
-Without Trigger.dev, each app process runs at most two drain jobs at a time. With Trigger.dev, each drain's jobs run one at a time. When a release adds a drain cadence or destination, apply its migrations and deploy every app replica, and with Trigger.dev its tasks, before using it.
+Each app process runs at most two data drain jobs at a time. When a release adds a drain cadence or destination, apply its migrations and deploy every app replica before using it.
 
 ## Observability [#observability]
 

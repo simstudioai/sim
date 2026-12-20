@@ -11,12 +11,12 @@ A new install runs workflows without any of these. Turn on Chat with one key, gi
 
 Chat, the Sim Chat workflow block, Inbox, and **Assistant** in [Sim Search](/platform/self-hosting/integrations-oauth#turn-on-assistant) run on the Mothership, a separate Chat service. A self-hosted Sim connects to the Mothership on Sim Cloud with an API key. Chat appears in your deployment once the key is set.
 
-1. Sign in to [sim.ai](https://www.sim.ai) with an account on a paid plan or with credits (Chat refuses a free account's key), and create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys). The page exists only on Sim Cloud, not on your deployment.
-2. Set `COPILOT_API_KEY` to it on the app:
-   - **Compose:** run `npx sim-setup add chat`, then `npx sim-setup restart`.
-   - **Helm:** with inline values, set `app.env.COPILOT_API_KEY` and run `helm upgrade`. With an existing Secret or External Secrets, add the key there, then run `kubectl rollout restart deploy/sim-app -n simstudio`. See [Secret stores](/platform/self-hosting/kubernetes#secret-stores).
-3. If you set `NEXT_PUBLIC_CHAT_DISABLED=true` earlier (older Helm examples and `sim-setup` versions wrote it), remove it or set it to `false`, then recreate the app (`npx sim-setup restart`, or `helm upgrade` and a rollout restart).
-4. Reload Sim. Chat appears in every workspace.
+Chat needs a [sim.ai](https://www.sim.ai) account on a paid plan or with credits; Chat refuses a free account's key.
+
+- **Compose:** run `npx sim-setup add chat`. It opens sim.ai in your browser, creates the key once you sign in, and saves it to `.env` as `COPILOT_API_KEY`. Then run `npx sim-setup restart`.
+- **Helm:** create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys) (the page exists only on Sim Cloud, not on your deployment). With inline values, set `app.env.COPILOT_API_KEY` and run `helm upgrade`. With an existing Secret or External Secrets, add the key there, then run `kubectl rollout restart deploy/sim-app -n simstudio`. See [Secret stores](/platform/self-hosting/kubernetes#secret-stores). If your values set `NEXT_PUBLIC_CHAT_DISABLED=true` (older Helm examples did), remove it, or Chat stays hidden.
+
+Reload Sim. Chat appears in every workspace.
 
 Sim reaches the Mothership at `https://www.copilot.sim.ai` over outbound HTTPS. The Mothership on Sim Cloud needs no route into your deployment: Sim collects its tool calls over that same outbound connection. Chat content goes to Sim's model providers. Chat attachments are stored with your other uploads; see [Object storage](/platform/self-hosting/storage#object-storage).
 
@@ -26,7 +26,7 @@ Without `COPILOT_API_KEY`, self-hosted Sim shows no Chat: workspaces open on the
 
 ### Code tools and documents
 
-Chat's code tools and document generation run in Sim's [sandbox provider](/platform/self-hosting/sandboxes). On Kubernetes sandboxes they need two private images, pulled with a registry token from Sim; [contact us](https://www.sim.ai/enterprise) for one. See [Images](/platform/self-hosting/kubernetes-sandboxes#images). Without them the rest of Chat works, and those two features report that they are not configured.
+Chat's code tools and document generation run in Sim's [sandbox provider](/platform/self-hosting/sandboxes). On Kubernetes sandboxes they need two private images, pulled with a registry token from Sim; [contact us](https://www.sim.ai/enterprise) for one. See [Images](/platform/self-hosting/kubernetes-sandboxes#images). Without them the rest of Chat works: code tools report that they are not configured, and documents compile through a JavaScript path in Sim instead, which cannot run template-clone (`#!simdoc`) scripts.
 
 ### Verify
 
@@ -72,7 +72,15 @@ Then run `npx sim-setup restart` (or `docker compose up -d`). Ollama must listen
 
 ### Ollama in the Compose stack
 
-`docker-compose.ollama.yml` adds an Ollama server to the production stack, reachable only inside the Compose network as `ollama:11434`. Add the overlay, a server profile, and the address to `.env`; the overlay refuses to start without the address:
+`docker-compose.ollama.yml` adds an Ollama server to the production stack, reachable only inside the Compose network as `ollama:11434`. `sim-setup` does not install the overlay, so download it from the release in your `.env`'s `SIM_VERSION`, in the installation directory:
+
+```bash
+curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/<SIM_VERSION>/docker-compose.ollama.yml"
+```
+
+Use `main` in place of `<SIM_VERSION>` if `.env` leaves it unset or `latest`.
+
+Add the overlay, a server profile, and the address to `.env`; the overlay refuses to start without the address:
 
 ```bash
 COMPOSE_FILE=docker-compose.prod.yml:docker-compose.ollama.yml

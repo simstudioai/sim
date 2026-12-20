@@ -5,7 +5,7 @@ description: Deployment configuration, feature prerequisites, and limits
 
 import { Callout } from '@/components/ui/callout'
 
-Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset; a self-hosted deployment runs background jobs in the app.
+Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL` from `POSTGRES_PASSWORD` (required) and the other `POSTGRES_*` values, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset; a self-hosted deployment runs background jobs in the app.
 
 ## Required
 
@@ -13,8 +13,8 @@ Set these in `.env` on Compose or through your [secret strategy](/platform/self-
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string |
 | `BETTER_AUTH_SECRET` | Auth secret, at least 32 characters. **Must be identical on the app and realtime** |
-| `ENCRYPTION_KEY` | Exactly 64 hex characters. Any other format fails every encryption, and the Helm chart refuses to render it |
-| `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters |
+| `ENCRYPTION_KEY` | Exactly 64 hex characters. Any other format fails every encryption, and the Helm chart refuses to render it. **Must be identical on the app and realtime** |
+| `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters. **Must be identical on the app and realtime** |
 | `NEXT_PUBLIC_APP_URL` | Your public app URL: the real origin users visit, not `localhost`. Auth and realtime use it too |
 | `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. See [Redis](/platform/self-hosting/storage#redis) |
 | `API_ENCRYPTION_KEY` | Exactly 64 hex characters. Encrypts stored Sim API keys; without it they are stored in plain text. Keys stored before you set it keep working |
@@ -39,7 +39,7 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 | `SIM_MCP_URL` | Public URL of the [Sim MCP server](/mcp/overview) when you serve it on its own host, such as `https://mcp.example.com/mcp`. Point that host at the app; Sim serves only the MCP endpoint and its OAuth metadata there, and stops serving `/api/mcp` on the app host so clients use one URL. Defaults to `<NEXT_PUBLIC_APP_URL>/api/mcp` |
 | `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` | `true` makes Sim identify itself to MCP OAuth servers that support it with a client ID metadata document, instead of registering a new client at each server. The server reads `<NEXT_PUBLIC_APP_URL>/api/mcp/oauth/client-metadata`, so turn it on only when that HTTPS URL is reachable from the internet. Off by default, and no effect while the app URL is not HTTPS. See [MCP client registration](/agents/mcp#oauth-client-registration) |
 | `DATABASE_REPLICA_URL` | Read-replica connection string for log listing, audit logs, and dashboard aggregations. Falls back to the primary |
-| `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload: `WEB` (the app's main pool), `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, or `AUTH` inside the app, and `REALTIME` for realtime. Each falls back to `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
+| `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload. `WEB` (the app's main pool) and `REALTIME` fall back to `DATABASE_URL`; the app's workload pools, `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, `AUTH`, and `SCIM`, fall back to `DATABASE_URL_WEB`, then `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
 
 ## AI providers
 

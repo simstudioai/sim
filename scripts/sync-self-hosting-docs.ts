@@ -116,8 +116,6 @@ const RETIRED_ENV_NAMES = new Set([
  * chart's `appVersion` instead.
  */
 const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
-  'kubernetes-sandboxes.mdx': ['v0.9.73'],
-  'security.mdx': ['v0.9.33', 'v0.9.80', 'v0.9.81', 'v0.9.82', 'v0.9.84', 'v0.9.85', 'v0.9.86'],
   'upgrades.mdx': [
     'v0.9.33',
     'v0.9.65',

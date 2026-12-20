@@ -97,8 +97,6 @@ services:
       - NODE_ENV=production
       - 'DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?is required. For a new install set it in .env to the output of: openssl rand -hex 24. An install created before it was required uses the password postgres - set POSTGRES_PASSWORD=postgres to keep its data.}@db:5432/${POSTGRES_DB:-simstudio}'
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-      # Older realtime images require it; current ones use NEXT_PUBLIC_APP_URL.
-      - BETTER_AUTH_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       - 'BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?is required and must match the value used by the simstudio service}'
       - 'INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?is required and must match the value used by the simstudio service}'
       # Opens workflow secrets sealed at rest; must match the simstudio service's key.
@@ -159,12 +157,10 @@ services:
   # Runs the background jobs (the Helm chart runs the same image as its cron Deployment):
   # scheduled workflows, polling triggers, connector syncs, the transactional
   # outbox, subscription renewal, and data drains. Without it none of those run.
-  # Schedules live in docker/crontab; the Helm chart runs the same image.
+  # Schedules live in docker/crontab.
   cron:
-    # Deliberately NOT pinned to SIM_VERSION: the scheduler only makes HTTP calls
-    # and shares no database schema with the app, so it does not need to move in
-    # lockstep — and no cron tag exists for releases that predate it.
-    image: ghcr.io/simstudioai/cron:${SIM_CRON_VERSION:-latest}
+    # Same release as the app: its crontab calls that release's job endpoints.
+    image: ghcr.io/simstudioai/cron:${SIM_VERSION:-latest}
     restart: on-failure
     environment:
       - SIM_URL=http://simstudio:3000
@@ -178,8 +174,8 @@ services:
   # Compose network as db:5432. A host `ports:` mapping binds every interface and
   # Docker's own iptables rules bypass host firewalls, so it would put the
   # database on the network. For host access (psql, a desktop client), use
-  # `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'`, or pass a second -f
-  # file that publishes '127.0.0.1:5432:5432' (-f disables override files).
+  # `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'`, or add an overlay
+  # that publishes '127.0.0.1:5432:5432' to COMPOSE_FILE in .env.
   db:
     image: pgvector/pgvector:pg17
     restart: unless-stopped

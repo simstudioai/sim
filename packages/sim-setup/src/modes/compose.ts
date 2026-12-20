@@ -346,7 +346,9 @@ export async function runComposeMode(
     const release = process.env.SIM_VERSION || (await fetchLatestRelease())
     if (release) {
       values.SIM_VERSION = release
-      p.log.step(`Pinned SIM_VERSION=${release}; npx sim-setup update moves it`)
+      p.log.step(
+        `Pinned SIM_VERSION=${release}; to upgrade, change SIM_VERSION in .env and run npx sim-setup update`
+      )
     } else {
       p.log.warn(
         'Could not look up the newest release on GitHub, so the images track latest. Set SIM_VERSION in .env to pin one.'
