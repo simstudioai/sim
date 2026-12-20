@@ -415,8 +415,8 @@ function canonicalizeDeploymentWorkflowState(
 }
 
 /**
- * The request's idempotency hash, stored with the operation (`storedDigest`: keyed while workflow
- * secrets are sealed, since a deploy request carries the workflow's typed secrets), and the
+ * The request's idempotency hash, stored with the operation (`storedDigest`: keyed under a usable
+ * `ENCRYPTION_KEY`, since a deploy request carries the workflow's typed secrets), and the
  * idempotency key bound to it.
  */
 function createDeploymentRequestIdentity(

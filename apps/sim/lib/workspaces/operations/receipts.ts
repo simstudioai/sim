@@ -83,7 +83,7 @@ export function workflowOperationFingerprint(value: unknown): string {
 
 /**
  * The digest a receipt stores for its request. An import request carries the workflow's typed
- * secrets, so it is keyed while they are sealed (`storedDigest`).
+ * secrets, so it is keyed under a usable `ENCRYPTION_KEY` (`storedDigest`).
  */
 export function workspaceOperationRequestHash(value: unknown): StoredDigest {
   return storedDigest(JSON.stringify(sortObjectKeysDeep(value)), 'workspace-operation')

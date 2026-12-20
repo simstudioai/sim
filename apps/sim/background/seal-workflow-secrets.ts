@@ -71,9 +71,9 @@ function assertIntegerInRange(name: string, value: number | undefined, min: numb
 /**
  * Hosted Sim's path for every backfill that needs `ENCRYPTION_KEY`: its `migrate` runs without the
  * key, so the sealing script migrations defer there and these passes do their work. Seals one
- * target, or `all` of them in order. Every pass is idempotent. A run that reaches its time budget or a lock/statement
- * timeout returns `done: false` and `resume`; trigger it again with those. Refuses a key id other
- * than this worker's.
+ * target, or `all` of them in order. Every pass is idempotent. A run that reaches its time budget
+ * or a lock/statement timeout returns `done: false` and `resume`; trigger it again with those.
+ * Refuses a key id other than this worker's.
  */
 export async function runSealWorkflowSecrets(
   payload: SealWorkflowSecretsPayload
