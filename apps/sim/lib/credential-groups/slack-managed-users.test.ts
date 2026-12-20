@@ -320,7 +320,10 @@ describe('Slack managed-user authorization', () => {
           )
           .mockResolvedValueOnce(slackResponse({ ok: true, team_id: 'T123', user_id: 'U123' }))
           .mockResolvedValueOnce(
-            slackResponse({ ok: true, user: { id: 'U123', profile: { email: 'theo@sim.ai' } } })
+            slackResponse({
+              ok: true,
+              user: { id: 'U123', profile: { email: 'member@example.com' } },
+            })
           )
           .mockResolvedValueOnce(slackResponse({ ok: true, revoked: true }))
       )
@@ -478,7 +481,7 @@ describe('Slack managed-user authorization', () => {
         .mockResolvedValueOnce(
           slackResponse({
             ok: true,
-            user: { id: 'U123', profile: { email: 'theo@sim.ai' } },
+            user: { id: 'U123', profile: { email: 'member@example.com' } },
           })
         )
         .mockResolvedValueOnce(slackResponse({ ok: true, revoked: true }))
