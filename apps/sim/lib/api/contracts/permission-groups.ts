@@ -159,12 +159,12 @@ export const createPermissionGroupBodySchema = z
       .boolean()
       .optional()
       .describe(
-        'Whether the group is the organization default. Only one group can be the default.'
+        'Whether the group is the organization default, which governs every workspace no other group lists. Making a group the default turns the previous default into an ordinary group with no workspaces.'
       ),
     workspaceIds: workspaceIdsSchema
       .optional()
       .describe(
-        'Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.'
+        'Workspace identifiers for a non-default group. Required on creation. A workspace another non-default group lists is refused with a 409 naming that group. With an empty list the group restricts no one.'
       ),
   })
   .superRefine(refineWorkspaceScope)
@@ -193,12 +193,12 @@ export const updatePermissionGroupBodySchema = z
       .boolean()
       .optional()
       .describe(
-        'Whether the group is the organization default. Only one group can be the default.'
+        'Whether the group is the organization default, which governs every workspace no other group lists. Making a group the default turns the previous default into an ordinary group with no workspaces.'
       ),
     workspaceIds: workspaceIdsSchema
       .optional()
       .describe(
-        'Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.'
+        'Replaces every workspace the non-default group lists: send each one to keep. A workspace another non-default group lists is refused with a 409 naming that group. With an empty list the group restricts no one.'
       ),
   })
   .superRefine(refineWorkspaceScope)
