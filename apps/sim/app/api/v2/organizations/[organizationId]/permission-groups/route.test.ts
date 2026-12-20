@@ -1,4 +1,4 @@
-import { member, permissionGroup } from '@sim/db/schema'
+import { member, permissionGroup, permissionGroupWorkspace } from '@sim/db/schema'
 import { authMockFns, dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
   createPersonalApiKeyPrincipal,
@@ -28,8 +28,6 @@ const mocks = vi.hoisted(() => {
     group: vi.fn(),
     workspaces: vi.fn(),
     groupWorkspaces: vi.fn(),
-    conflict: vi.fn(),
-    scopeConflicts: vi.fn(),
     Unauthenticated,
   }
 })
@@ -43,10 +41,6 @@ vi.mock('@/lib/permission-groups/repository', () => ({
   getGroupWorkspaces: mocks.groupWorkspaces,
   getWorkspacesForGroups: mocks.workspaces,
   findWorkspacesNotInOrganization: vi.fn().mockResolvedValue([]),
-}))
-vi.mock('@/lib/permission-groups/application/group-membership', () => ({
-  findAllMembersWorkspaceConflict: mocks.conflict,
-  findScopeConflicts: mocks.scopeConflicts,
 }))
 
 import { dispatchMcpOperation } from '@/lib/api/mcp/dispatch'
@@ -78,7 +72,6 @@ const group = {
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-01'),
   isDefault: false,
-  membershipMode: 'inherit',
   creatorName: 'Admin',
   creatorEmail: null,
 }
@@ -118,8 +111,6 @@ beforeEach(() => {
   mocks.workspaces.mockResolvedValue(
     new Map([['group-1', [{ id: 'workspace-1', name: 'Engineering' }]]])
   )
-  mocks.conflict.mockResolvedValue(null)
-  mocks.scopeConflicts.mockResolvedValue([])
   authMockFns.mockGetSession.mockResolvedValue({
     user: { id: 'admin-1' },
     session: { id: 'session-1' },
@@ -195,10 +186,9 @@ describe('permission groups across internal and public surfaces', () => {
   })
   it('returns conflicts without creating a group', async () => {
     authorize()
-    mocks.conflict.mockResolvedValue({
-      conflictingGroupName: 'Existing',
-      workspaceName: 'Engineering',
-    })
+    queueTableRows(permissionGroupWorkspace, [
+      { groupName: 'Existing', workspaceName: 'Engineering' },
+    ])
     const response = await POST(
       request('POST', '', { name: 'Restricted', workspaceIds: ['workspace-1'] }),
       context

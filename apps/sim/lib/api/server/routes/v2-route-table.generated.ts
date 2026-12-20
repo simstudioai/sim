@@ -472,21 +472,6 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/route'),
   },
   {
-    pattern: '/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members',
-    load: () =>
-      import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/route'),
-  },
-  {
-    pattern: '/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members/{userId}',
-    load: () =>
-      import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]/route'),
-  },
-  {
-    pattern: '/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members/bulk',
-    load: () =>
-      import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk/route'),
-  },
-  {
     pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/move',
     load: () =>
       import('@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move/route'),

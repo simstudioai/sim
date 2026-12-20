@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  type InfiniteData,
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
@@ -11,40 +10,27 @@ import {
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type BulkAddPermissionGroupMembersBody,
-  bulkAddPermissionGroupMembersContract,
   type CreatePermissionGroupBody,
   createPermissionGroupContract,
   deletePermissionGroupContract,
   getUserPermissionConfigContract,
   listOrganizationWorkspacesContract,
-  listPermissionGroupMembersContract,
   listPermissionGroupsContract,
   type PermissionGroup,
-  type PermissionGroupMember,
   type PermissionGroupWorkspaceRef,
-  removePermissionGroupMemberContract,
-  type RemovePermissionGroupMemberQuery,
   type UpdatePermissionGroupBody,
   updatePermissionGroupContract,
   type UserPermissionConfig,
 } from '@/lib/api/contracts/permission-groups'
-import type { ContractJsonResponse } from '@/lib/api/contracts/types'
 import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import {
-  PERMISSION_GROUP_MEMBERS_STALE_TIME,
   PERMISSION_GROUPS_STALE_TIME,
   permissionGroupKeys,
 } from '@/hooks/queries/utils/permission-group-keys'
 import { shouldRetrySettingsRead } from '@/hooks/queries/utils/settings-read-retry'
 
-export type {
-  PermissionGroup,
-  PermissionGroupMember,
-  PermissionGroupWorkspaceRef,
-  UserPermissionConfig,
-}
+export type { PermissionGroup, PermissionGroupWorkspaceRef, UserPermissionConfig }
 
 export interface PermissionGroupList {
   groups: PermissionGroup[]
@@ -70,50 +56,6 @@ export function usePermissionGroups(organizationId?: string, enabled = true) {
     staleTime: PERMISSION_GROUPS_STALE_TIME,
     retry: shouldRetrySettingsRead,
     retryOnMount: true,
-  })
-}
-
-const GROUP_MEMBERS_PAGE_SIZE = 50
-
-type PermissionGroupMemberPages = InfiniteData<
-  ContractJsonResponse<typeof listPermissionGroupMembersContract>,
-  string | undefined
->
-
-/** Every loaded page's members as one list, beside the pages the paging state reads. */
-function selectGroupMembers(data: PermissionGroupMemberPages) {
-  return { ...data, members: data.pages.flatMap((page) => page.members ?? []) }
-}
-
-/**
- * A permission group's members in the order they were added, a page at a time, filtered on the
- * server by name or email. A new search keeps the current rows on screen until it answers. Pass
- * `enabled: false` while the list is not on screen.
- */
-export function usePermissionGroupMembers(
-  organizationId: string,
-  permissionGroupId: string,
-  search: string,
-  { enabled }: { enabled: boolean }
-) {
-  return useInfiniteQuery({
-    queryKey: permissionGroupKeys.memberList(organizationId, permissionGroupId, search),
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ signal, pageParam }) =>
-      requestJson(listPermissionGroupMembersContract, {
-        params: { id: organizationId, groupId: permissionGroupId },
-        query: { search: search || undefined, limit: GROUP_MEMBERS_PAGE_SIZE, cursor: pageParam },
-        signal,
-      }),
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    select: selectGroupMembers,
-    enabled: Boolean(organizationId) && Boolean(permissionGroupId) && enabled,
-    staleTime: PERMISSION_GROUP_MEMBERS_STALE_TIME,
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === organizationId &&
-      previousQuery.queryKey[3] === permissionGroupId
-        ? previous
-        : undefined,
   })
 }
 
@@ -294,7 +236,7 @@ export function useUpdatePermissionGroup() {
       })
     },
     onSettled: (_data, _error, { organizationId }) => {
-      // `all` is the prefix of every key in the factory (list/detail/members/userConfig),
+      // `all` is the prefix of every key in the factory (list/userConfig/orgWorkspaces),
       // so a single invalidation covers them — including the workspace-keyed userConfig
       // entries a mutation that only knows organizationId cannot target directly.
       void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
@@ -319,62 +261,6 @@ export function useDeletePermissionGroup() {
     mutationFn: async ({ permissionGroupId, organizationId }: DeletePermissionGroupVariables) => {
       return requestJson(deletePermissionGroupContract, {
         params: { id: organizationId, groupId: permissionGroupId },
-      })
-    },
-    onSettled: (_data, _error, { organizationId }) => {
-      void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
-      invalidateAccessViews(queryClient)
-      void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
-      void queryClient.invalidateQueries({
-        queryKey: accessRequestKeys.organizationDetails(organizationId),
-      })
-    },
-  })
-}
-
-type RemovePermissionGroupMemberVariables = RemovePermissionGroupMemberQuery & {
-  organizationId: string
-  permissionGroupId: string
-}
-
-export function useRemovePermissionGroupMember() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async (data: RemovePermissionGroupMemberVariables) => {
-      return requestJson(removePermissionGroupMemberContract, {
-        params: { id: data.organizationId, groupId: data.permissionGroupId },
-        query: { memberId: data.memberId },
-      })
-    },
-    onSettled: (_data, _error, { organizationId }) => {
-      void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
-      invalidateAccessViews(queryClient)
-      void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
-      void queryClient.invalidateQueries({
-        queryKey: accessRequestKeys.organizationDetails(organizationId),
-      })
-    },
-  })
-}
-
-type BulkAddPermissionGroupMembersVariables = BulkAddPermissionGroupMembersBody & {
-  organizationId: string
-  permissionGroupId: string
-}
-
-export function useBulkAddPermissionGroupMembers() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({
-      organizationId,
-      permissionGroupId,
-      ...data
-    }: BulkAddPermissionGroupMembersVariables) => {
-      return requestJson(bulkAddPermissionGroupMembersContract, {
-        params: { id: organizationId, groupId: permissionGroupId },
-        body: data,
       })
     },
     onSettled: (_data, _error, { organizationId }) => {

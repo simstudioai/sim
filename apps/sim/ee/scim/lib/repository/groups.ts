@@ -2,8 +2,9 @@ import { scimGroup, scimGroupMapping, scimGroupMember, scimUser } from '@sim/db/
 import { createLogger } from '@sim/logger'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, asc, count, eq, gt, inArray, type SQL, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
+import { PROJECTION_TARGET_KINDS } from '@/ee/scim/lib/projection/grants'
 import type { ScimFilterTerm, ScimGroupFilterField } from '@/ee/scim/lib/protocol/filter'
 import { buildOrderKey } from '@/ee/scim/lib/repository/users'
 
@@ -55,24 +56,6 @@ export async function findScimGroupById(
     .where(and(eq(scimGroup.connectionId, connectionId), eq(scimGroup.id, groupId)))
     .limit(1)
   return row ?? null
-}
-
-/** Stable, bounded pages for remapping groups that arrived before automatic matching was enabled. */
-export async function listScimGroupsForReconcile(
-  tx: DbOrTx,
-  params: { connectionId: string; afterOrderKey?: string; limit: number }
-): Promise<Array<{ id: string; displayName: string; orderKey: string }>> {
-  return tx
-    .select({ id: scimGroup.id, displayName: scimGroup.displayName, orderKey: scimGroup.orderKey })
-    .from(scimGroup)
-    .where(
-      and(
-        eq(scimGroup.connectionId, params.connectionId),
-        params.afterOrderKey ? gt(scimGroup.orderKey, params.afterOrderKey) : undefined
-      )
-    )
-    .orderBy(asc(scimGroup.orderKey))
-    .limit(params.limit)
 }
 
 export async function pageScimGroups(
@@ -290,7 +273,12 @@ export async function groupHasMappings(tx: DbOrTx, groupId: string): Promise<boo
   const [row] = await tx
     .select({ id: scimGroupMapping.id })
     .from(scimGroupMapping)
-    .where(eq(scimGroupMapping.groupId, groupId))
+    .where(
+      and(
+        eq(scimGroupMapping.groupId, groupId),
+        inArray(scimGroupMapping.targetKind, PROJECTION_TARGET_KINDS)
+      )
+    )
     .limit(1)
   return Boolean(row)
 }

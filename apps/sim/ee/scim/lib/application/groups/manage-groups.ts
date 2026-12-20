@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { scimConnection, type ScimConnectionSettings, scimGroup } from '@sim/db/schema'
+import { scimConnection, scimGroup } from '@sim/db/schema'
 import { and, eq, ne } from 'drizzle-orm'
 import type { ScimPatchOperation } from '@/lib/api/contracts/scim'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
@@ -14,12 +14,7 @@ import {
 } from '@/ee/scim/lib/application/authorized-scim-use-case'
 import { scimOperations } from '@/ee/scim/lib/application/operations'
 import { scimTransaction } from '@/ee/scim/lib/db'
-import {
-  autoMapPermissionGroupByName,
-  settleMappedPermissionGroupsExplicit,
-} from '@/ee/scim/lib/projection/auto-map'
 import { deferUsersProjectionTx, projectDeferredUsersNow } from '@/ee/scim/lib/projection/deferred'
-import { projectPermissionGroupsTx } from '@/ee/scim/lib/projection/permission-groups'
 import {
   PROJECTION_BATCH_SIZE,
   reconcileUsersProjection,
@@ -69,12 +64,12 @@ import {
  */
 async function withGroupWrite<T extends GroupWriteProjection>(
   context: ScimUseCaseContext,
-  work: (tx: DbTransaction, settings: ScimConnectionSettings) => Promise<T>
+  work: (tx: DbTransaction) => Promise<T>
 ): Promise<Omit<T, keyof GroupWriteProjection>> {
   const { stoppedRuns, deferredProjection, ...result } = await scimTransaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, context.organizationId)
     const [connection] = await tx
-      .select({ status: scimConnection.status, settings: scimConnection.settings })
+      .select({ status: scimConnection.status })
       .from(scimConnection)
       .where(
         and(
@@ -88,7 +83,7 @@ async function withGroupWrite<T extends GroupWriteProjection>(
         'WWW-Authenticate': 'Bearer realm="SCIM"',
       })
     }
-    return work(tx, connection.settings)
+    return work(tx)
   })
   deliverRunStops(stoppedRuns)
   if (deferredProjection) await projectDeferredUsersNow(deferredProjection)
@@ -101,32 +96,24 @@ interface GroupWriteProjection {
   deferredProjection: string | null
 }
 
+const NO_PROJECTION: GroupWriteProjection = { stoppedRuns: [], deferredProjection: null }
+
 /**
  * Projects the people a group write moved, or whose access its mapping change moved.
  *
- * The contract: in the write's own commit, everyone touched is put under every permission group
- * their directory groups now map to (set-based, see {@link projectPermissionGroupsTx}), and the
- * first {@link PROJECTION_BATCH_SIZE} of them also get or lose their workspace and role grants and
- * leave the policies they no longer map to, unless a withdrawal had to leave their workspace
- * access in place (its ownership could not be handed on), when their policies stay with it. All
- * of that commits with the membership change or not at all. Everyone else's workspace and role
- * grants are projected after commit, a batch per transaction, by {@link projectDeferredUsersNow}
- * and then the outbox worker; each batch commits on its own, so a batch that fails leaves the
- * membership and every earlier batch committed, and is retried. Projection reads committed state
- * under the lock, so a retry, a later write, or the scheduled pass all converge on the same
- * access. Projection that may only withdraw (the mode is read under the lock, as entitlement can
- * lapse after the request was authenticated) grants nothing and skips the policy pass.
+ * The contract: the first {@link PROJECTION_BATCH_SIZE} of them get or lose their workspace and
+ * role grants in the write's own commit, so all of that commits with the membership change or not
+ * at all. Everyone else is projected after commit, a batch per transaction, by
+ * {@link projectDeferredUsersNow} and then the outbox worker; each batch commits on its own, so a
+ * batch that fails leaves the membership and every earlier batch committed, and is retried.
+ * Projection reads committed state under the lock, so a retry, a later write, or the scheduled
+ * pass all converge on the same access. Projection that may only withdraw (the mode is read under
+ * the lock, as entitlement can lapse after the request was authenticated) grants nothing.
  *
- * A policy never lags the access it governs: a new one applies at once, even ahead of the access,
- * and an old one is lifted only in the same transaction that withdraws its person's access, so
- * nobody holds a workspace without the policy that governed it. A person joining a policy that
- * collides with one they are leaving is refused it at once and given it with their batch, so
- * meanwhile the old, already stricter, policy still governs them.
- *
- * For grants, everyone who may lose access goes first. A write that ends access for at most one
- * batch of people, the everyday case of someone leaving a group, ends it in its own commit. Only
- * a write that ends it for more (a group deleted or unmapped, or emptied by a full replace) leaves
- * the rest holding workspace or role access after commit, each until their batch commits, in
+ * Everyone who may lose access goes first. A write that ends access for at most one batch of
+ * people, the everyday case of someone leaving a group, ends it in its own commit. Only a write
+ * that ends it for more (a group deleted or unmapped, or emptied by a full replace) leaves the
+ * rest holding workspace or role access after commit, each until their batch commits, in
  * losers-first order. Anyone gaining a workspace or role just has none yet until their batch.
  */
 async function projectGroupWrite(
@@ -136,24 +123,13 @@ async function projectGroupWrite(
 ): Promise<GroupWriteProjection> {
   const losing = [...new Set(people.mayLose)].sort()
   const ordered = [...new Set([...losing, ...[...people.mayGain].sort()])]
-  if (ordered.length === 0) return { stoppedRuns: [], deferredProjection: null }
+  if (ordered.length === 0) return NO_PROJECTION
   const target = { connectionId: context.connection.id, organizationId: context.organizationId }
   const firstBatch = ordered.slice(0, PROJECTION_BATCH_SIZE)
   const projection = await reconcileUsersProjection(tx, {
     ...target,
     scimUserIds: firstBatch,
-    permissionGroups: 'skip',
   })
-  if (projection.mode === 'full') {
-    // Last, as the permission-group lock is the leaf the per-user locks above must precede.
-    await projectPermissionGroupsTx(tx, {
-      ...target,
-      scimUserIds: ordered,
-      withdrawScimUserIds: firstBatch.filter(
-        (scimUserId) => !projection.accessKept.includes(scimUserId)
-      ),
-    })
-  }
   const deferred = ordered.slice(PROJECTION_BATCH_SIZE)
   return {
     stoppedRuns: projection.stoppedRuns,
@@ -213,11 +189,8 @@ export const listScimGroups = defineAuthorizedScimUseCase({
       limit: page.count,
     })
 
-    /**
-     * Microsoft Entra lists groups with `excludedAttributes=members` on every
-     * cycle. Honoring that skips the membership query entirely rather than
-     * loading thousands of rows only to drop them.
-     */
+    // Entra lists groups with `excludedAttributes=members` every cycle; honoring it skips the
+    // membership query instead of loading thousands of rows only to drop them.
     const wantsMembers = projectionWants(input.projection, 'members')
     const membersByGroup = wantsMembers
       ? await loadGroupMembersForGroups(
@@ -252,10 +225,7 @@ export const getScimGroup = defineAuthorizedScimUseCase({
   async execute({ input, context }: ScimUseCaseArgs<GetScimGroupInput>) {
     const record = await findScimGroupById(db, context.connection.id, input.groupId)
     if (!record) throw notFound('SCIM Group not found')
-    /**
-     * Okta requires the member list on a bare read, so `members` is included
-     * unless the request explicitly excluded it.
-     */
+    // Okta requires the member list on a bare read.
     const members = projectionWants(input.projection, 'members')
       ? await loadGroupMembers(db, record.id)
       : undefined
@@ -286,7 +256,7 @@ export const createScimGroup = defineAuthorizedScimUseCase({
     context,
   }: ScimUseCaseArgs<CreateScimGroupInput>): Promise<ScimGroupWriteResult> {
     const { group } = input
-    return withGroupWrite(context, async (tx, settings) => {
+    return withGroupWrite(context, async (tx) => {
       await assertDisplayNameAvailable(tx, {
         connectionId: context.connection.id,
         displayName: group.displayName,
@@ -301,25 +271,6 @@ export const createScimGroup = defineAuthorizedScimUseCase({
       await addGroupMembers(tx, { groupId: created.id, scimUserIds: memberIds })
       await assertMemberCount(tx, created.id)
 
-      const mapped = settings.autoMapPermissionGroupsByName
-        ? await autoMapPermissionGroupByName(tx, {
-            organizationId: context.organizationId,
-            scimGroupId: created.id,
-            displayName: created.displayName,
-          })
-        : 'no-match'
-
-      const projection = await projectGroupWrite(tx, context, {
-        mayLose: [],
-        mayGain: mapped === 'mapped' ? memberIds : [],
-      })
-      if (mapped === 'mapped') {
-        await settleMappedPermissionGroupsExplicit(tx, {
-          organizationId: context.organizationId,
-          scimGroupId: created.id,
-        })
-      }
-
       const members = await loadGroupMembers(tx, created.id)
       return {
         groupId: created.id,
@@ -327,7 +278,8 @@ export const createScimGroup = defineAuthorizedScimUseCase({
         resource: toGroupResource({ ...created, members }, context.baseUrl),
         touchedUserIds: memberIds,
         renamed: true,
-        ...projection,
+        // A new group has no mappings yet, so its members gain nothing from it.
+        ...NO_PROJECTION,
       }
     })
   },
@@ -351,7 +303,7 @@ export const replaceScimGroup = defineAuthorizedScimUseCase({
     input,
     context,
   }: ScimUseCaseArgs<ReplaceScimGroupInput>): Promise<ScimGroupWriteResult> {
-    return withGroupWrite(context, async (tx, settings) => {
+    return withGroupWrite(context, async (tx) => {
       const current = await findScimGroupById(tx, context.connection.id, input.groupId)
       if (!current) throw notFound('SCIM Group not found')
 
@@ -374,20 +326,6 @@ export const replaceScimGroup = defineAuthorizedScimUseCase({
           externalId: input.group.externalId ?? null,
         })
       }
-      let adopted = false
-      let mappingChanged = false
-      if (renamed && settings.autoMapPermissionGroupsByName) {
-        const mapped = await autoMapPermissionGroupByName(tx, {
-          organizationId: context.organizationId,
-          scimGroupId: current.id,
-          displayName: input.group.displayName,
-        })
-        adopted = mapped === 'mapped'
-        /** A mapping gained or lost applies to everyone already in the group, not only to those moving today. */
-        mappingChanged = mapped === 'mapped' || mapped === 'unmapped'
-        if (mappingChanged) for (const scimUserId of before) touched.add(scimUserId)
-      }
-
       const removed = await removeGroupMembers(tx, {
         groupId: current.id,
         scimUserIds: before.filter((scimUserId) => !desired.has(scimUserId)),
@@ -401,19 +339,9 @@ export const replaceScimGroup = defineAuthorizedScimUseCase({
       await assertMemberCount(tx, current.id)
       if (touched.size > 0) await touchScimGroup(tx, current.id)
 
-      const projection =
-        mappingChanged || (await groupHasMappings(tx, current.id))
-          ? await projectGroupWrite(tx, context, {
-              mayLose: [...removed, ...(mappingChanged ? before : [])],
-              mayGain: added,
-            })
-          : { stoppedRuns: [], deferredProjection: null }
-      if (adopted) {
-        await settleMappedPermissionGroupsExplicit(tx, {
-          organizationId: context.organizationId,
-          scimGroupId: current.id,
-        })
-      }
+      const projection = (await groupHasMappings(tx, current.id))
+        ? await projectGroupWrite(tx, context, { mayLose: removed, mayGain: added })
+        : NO_PROJECTION
 
       const refreshed = await findScimGroupById(tx, context.connection.id, current.id)
       if (!refreshed) throw new ScimError(500, undefined, 'The group could not be read back')
@@ -461,14 +389,11 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
   }: ScimUseCaseArgs<PatchScimGroupInput>): Promise<PatchScimGroupResult> {
     const patch = parseGroupPatch(input.operations)
 
-    return withGroupWrite(context, async (tx, settings) => {
+    return withGroupWrite(context, async (tx) => {
       const current = await findScimGroupById(tx, context.connection.id, input.groupId)
       if (!current) throw notFound('SCIM Group not found')
 
-      let adopted = false
-      let mappingChanged = false
       const touched = new Set<string>()
-      /** Of those touched, the people who may lose access: removed, or in a group whose mapping moved. */
       const mayLose = new Set<string>()
       let renamed = false
 
@@ -508,21 +433,6 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
             ...(externalIdChanged ? { externalId: patch.externalId } : {}),
           })
         }
-        if (renamed && patch.displayName && settings.autoMapPermissionGroupsByName) {
-          const mapped = await autoMapPermissionGroupByName(tx, {
-            organizationId: context.organizationId,
-            scimGroupId: current.id,
-            displayName: patch.displayName,
-          })
-          adopted = adopted || mapped === 'mapped'
-          mappingChanged = mapped === 'mapped' || mapped === 'unmapped'
-          if (mappingChanged) {
-            for (const scimUserId of await loadGroupMemberIds(tx, current.id)) {
-              touched.add(scimUserId)
-              mayLose.add(scimUserId)
-            }
-          }
-        }
         renamed = renamed || externalIdChanged
         if (patch.members !== undefined) {
           const before = new Set(await loadGroupMemberIds(tx, current.id))
@@ -537,16 +447,9 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
       await assertMemberCount(tx, current.id)
       if (touched.size > 0) await touchScimGroup(tx, current.id)
 
-      const projection =
-        mappingChanged || (await groupHasMappings(tx, current.id))
-          ? await projectGroupWrite(tx, context, { mayLose, mayGain: touched })
-          : { stoppedRuns: [], deferredProjection: null }
-      if (adopted) {
-        await settleMappedPermissionGroupsExplicit(tx, {
-          organizationId: context.organizationId,
-          scimGroupId: current.id,
-        })
-      }
+      const projection = (await groupHasMappings(tx, current.id))
+        ? await projectGroupWrite(tx, context, { mayLose, mayGain: touched })
+        : NO_PROJECTION
 
       return {
         groupId: current.id,
@@ -582,18 +485,13 @@ export const deleteScimGroup = defineAuthorizedScimUseCase({
       const current = await findScimGroupById(tx, context.connection.id, input.groupId)
       if (!current) throw notFound('SCIM Group not found')
 
-      /**
-       * Members are read before the delete cascades their rows away, because
-       * each of them loses whatever access the group's mappings granted and the
-       * projection has to be re-run for them afterwards.
-       */
+      // Read before the delete cascades the member and mapping rows away.
       const memberIds = await loadGroupMemberIds(tx, current.id)
       const mapped = await groupHasMappings(tx, current.id)
       await deleteScimGroupRow(tx, current.id)
-      const projection = await projectGroupWrite(tx, context, {
-        mayLose: mapped ? memberIds : [],
-        mayGain: [],
-      })
+      const projection = mapped
+        ? await projectGroupWrite(tx, context, { mayLose: memberIds, mayGain: [] })
+        : NO_PROJECTION
       return {
         groupId: current.id,
         displayName: current.displayName,

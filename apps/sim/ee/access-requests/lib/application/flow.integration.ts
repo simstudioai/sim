@@ -133,17 +133,12 @@ beforeAll(async () => {
       id text PRIMARY KEY, organization_id text REFERENCES organization(id), name text,
       description text, config jsonb NOT NULL DEFAULT '{}', created_by text,
       created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now(),
-      is_default boolean DEFAULT false, membership_mode text DEFAULT 'inherit'
+      is_default boolean DEFAULT false
     );
     CREATE TABLE permission_group_workspace (
       id text PRIMARY KEY, permission_group_id text REFERENCES permission_group(id),
       workspace_id text REFERENCES workspace(id), organization_id text REFERENCES organization(id),
       created_at timestamp DEFAULT now()
-    );
-    CREATE TABLE permission_group_member (
-      id text PRIMARY KEY, permission_group_id text REFERENCES permission_group(id),
-      organization_id text REFERENCES organization(id), user_id text REFERENCES "user"(id),
-      assigned_by text, assigned_at timestamp DEFAULT now()
     );
     CREATE TABLE access_grant (LIKE public.access_grant INCLUDING ALL);
     CREATE TABLE access_grant_item (LIKE public.access_grant_item INCLUDING ALL);
@@ -214,7 +209,7 @@ beforeEach(async () => {
   setEnvFlags({ isHosted: true, isBillingEnabled: true, isAccessControlEnabled: true })
   await connection.unsafe(`
     TRUNCATE "user", organization, member, user_stats, subscription, workspace, permissions,
-      permission_group, permission_group_workspace, permission_group_member,
+      permission_group, permission_group_workspace,
       organization_member_usage_limit, organization_access_request_settings,
       organization_api_key, permission_access_request, outbox_event;
     INSERT INTO "user" (id, name, email) VALUES

@@ -1,22 +1,14 @@
 import { db } from '@sim/db'
-import { scimConnection, type ScimConnectionSettings, scimGroup } from '@sim/db/schema'
+import { scimConnection } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
-import {
-  autoMapPermissionGroupByName,
-  autoMapPermissionGroupByNameIsCurrent,
-  settleMappedPermissionGroupsExplicit,
-} from '@/ee/scim/lib/projection/auto-map'
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { recoverDeadLetteredProjections } from '@/ee/scim/lib/projection/deferred'
 import {
   findUsersNeedingProjection,
-  PROJECTION_BATCH_SIZE,
   projectionModeFor,
   reconcileUsersProjectionInBatches,
 } from '@/ee/scim/lib/projection/reconcile-user'
-import { listScimGroupsForReconcile } from '@/ee/scim/lib/repository/groups'
 import { listScimUserIds } from '@/ee/scim/lib/repository/users'
 import { pruneScimRequestLog } from '@/ee/scim/lib/request-log'
 
@@ -93,94 +85,6 @@ async function holdsLease(connectionId: string, runId: string): Promise<boolean>
   return row?.token === runId
 }
 
-/**
- * Matches existing groups before projecting users, so enabling matching does not require a
- * directory rename. Each page is checked unlocked first; the organization lock is taken only for
- * the groups whose mapping no longer follows its name, a batch per transaction, and each is
- * matched again under it by the name it holds then: a rename that commits in between has already
- * matched the new name, and a group deleted meanwhile is skipped.
- */
-async function reconcileExistingGroupNames(
-  connection: { id: string; organizationId: string },
-  runId: string
-): Promise<boolean> {
-  let cursor: string | undefined
-  for (;;) {
-    const [fresh] = await db
-      .select({
-        status: scimConnection.status,
-        token: scimConnection.reconcileLockToken,
-        settings: scimConnection.settings,
-      })
-      .from(scimConnection)
-      .where(eq(scimConnection.id, connection.id))
-      .limit(1)
-    if (fresh?.status !== 'active' || fresh.token !== runId) return false
-    if (!fresh.settings.autoMapPermissionGroupsByName) return true
-
-    const groups = await listScimGroupsForReconcile(db, {
-      connectionId: connection.id,
-      afterOrderKey: cursor,
-      limit: RECONCILE_PAGE_SIZE,
-    })
-    const stale: typeof groups = []
-    for (const group of groups) {
-      const current = await autoMapPermissionGroupByNameIsCurrent(db, {
-        organizationId: connection.organizationId,
-        scimGroupId: group.id,
-        displayName: group.displayName,
-      })
-      if (!current) stale.push(group)
-    }
-    for (let start = 0; start < stale.length; start += PROJECTION_BATCH_SIZE) {
-      const chunk = stale.slice(start, start + PROJECTION_BATCH_SIZE)
-      const stopped = await db.transaction(async (tx) => {
-        await acquireOrganizationMutationLock(tx, connection.organizationId)
-        const [locked] = await tx
-          .select({
-            status: scimConnection.status,
-            token: scimConnection.reconcileLockToken,
-            settings: scimConnection.settings,
-          })
-          .from(scimConnection)
-          .where(eq(scimConnection.id, connection.id))
-          .limit(1)
-        if (locked?.status !== 'active' || locked.token !== runId) return true
-        if (!locked.settings.autoMapPermissionGroupsByName) return false
-        const current = await tx
-          .select({ id: scimGroup.id, displayName: scimGroup.displayName })
-          .from(scimGroup)
-          .where(
-            and(
-              eq(scimGroup.connectionId, connection.id),
-              inArray(
-                scimGroup.id,
-                chunk.map((group) => group.id)
-              )
-            )
-          )
-        for (const group of current) {
-          const mapped = await autoMapPermissionGroupByName(tx, {
-            organizationId: connection.organizationId,
-            scimGroupId: group.id,
-            displayName: group.displayName,
-          })
-          if (mapped === 'mapped') {
-            await settleMappedPermissionGroupsExplicit(tx, {
-              organizationId: connection.organizationId,
-              scimGroupId: group.id,
-            })
-          }
-        }
-        return false
-      })
-      if (stopped) return false
-    }
-    if (groups.length < RECONCILE_PAGE_SIZE) return true
-    cursor = groups[groups.length - 1].orderKey
-  }
-}
-
 /** Releases the lease; the watermark advances only when the pass finished, so a failed batch is retried next hour. */
 async function releaseLease(
   connectionId: string,
@@ -201,19 +105,14 @@ async function releaseLease(
  * Connections whose last sweep is older than the interval, oldest first, whatever their status:
  * one switched off is still swept withdraw-only.
  */
-async function findConnectionsDueForReconcile(limit: number): Promise<
-  Array<{
-    id: string
-    organizationId: string
-    settings: ScimConnectionSettings
-  }>
-> {
+async function findConnectionsDueForReconcile(
+  limit: number
+): Promise<Array<{ id: string; organizationId: string }>> {
   const dueBefore = new Date(Date.now() - RECONCILE_INTERVAL_MS)
   return db
     .select({
       id: scimConnection.id,
       organizationId: scimConnection.organizationId,
-      settings: scimConnection.settings,
     })
     .from(scimConnection)
     .where(or(isNull(scimConnection.reconciledAt), lt(scimConnection.reconciledAt, dueBefore)))
@@ -224,7 +123,6 @@ async function findConnectionsDueForReconcile(limit: number): Promise<
 export async function reconcileConnection(connection: {
   id: string
   organizationId: string
-  settings: ScimConnectionSettings
 }): Promise<ScimReconcileReport | null> {
   /**
    * A switched-off connection or a lapsed organization grants nothing more, but everyone its
@@ -246,13 +144,6 @@ export async function reconcileConnection(connection: {
   try {
     /** Pruned before the pass, so a connection whose pass keeps failing still keeps its log bounded. */
     await pruneScimRequestLog(connection.id)
-    if (
-      mode === 'full' &&
-      connection.settings.autoMapPermissionGroupsByName &&
-      !(await reconcileExistingGroupNames(connection, runId))
-    ) {
-      return null
-    }
     let cursor: string | undefined
     for (;;) {
       const page = await listScimUserIds(db, {

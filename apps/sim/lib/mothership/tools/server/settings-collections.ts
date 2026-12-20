@@ -129,14 +129,3 @@ export async function readSettingsGroups(context: SettingsContext, page = initia
 export function projectSettingsWorkspace<T extends { id: string; name: string }>(row: T) {
   return { id: row.id, name: label(row.name) }
 }
-export function projectSettingsGroupMember<
-  T extends {
-    id: string
-    userName: string | null
-    userEmail: string | null
-    userImage: string | null
-  },
->(row: T) {
-  const { userImage: _image, ...member } = row
-  return { ...member, userName: label(row.userName), userEmail: label(row.userEmail) }
-}

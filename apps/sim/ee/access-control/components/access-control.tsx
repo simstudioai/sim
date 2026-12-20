@@ -42,21 +42,12 @@ import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/compon
 import { GroupDetail } from '@/ee/access-control/components/group-detail'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import {
-  type PermissionGroup,
   type PermissionGroupWorkspaceRef,
   useCreatePermissionGroup,
   usePermissionGroups,
 } from '@/ee/access-control/hooks/permission-groups'
 
 const logger = createLogger('AccessControl')
-
-function groupMembersLabel({
-  memberCount,
-  workspaces,
-}: Pick<PermissionGroup, 'memberCount' | 'workspaces'>): string {
-  if (memberCount > 0) return `${memberCount} member${memberCount === 1 ? '' : 's'}`
-  return workspaces.length === 0 ? 'No members' : 'All members'
-}
 
 interface AccessControlProps {
   isOrganizationAdmin: boolean
@@ -259,7 +250,7 @@ export function AccessControl({
                   description={
                     group.isDefault
                       ? 'Everyone in the organization'
-                      : `${groupMembersLabel(group)} · ${group.workspaces.length} workspace${
+                      : `${group.workspaces.length} workspace${
                           group.workspaces.length === 1 ? '' : 's'
                         }`
                   }
@@ -299,7 +290,7 @@ export function AccessControl({
             onChange={(value) => setNewGroupDescription(value)}
             placeholder='e.g., Limited access for marketing users'
           />
-          <ChipModalField type='custom' title='Membership'>
+          <ChipModalField type='custom' title='Scope'>
             <div className='flex items-center gap-2'>
               <Checkbox
                 id='default-group'
@@ -322,7 +313,7 @@ export function AccessControl({
               newGroupIsDefault
                 ? undefined
                 : newGroupWorkspaces.length > 0
-                  ? 'Applies to all members of the selected workspaces.'
+                  ? 'Applies to everyone in the selected workspaces.'
                   : 'Without workspaces, the group restricts no one.'
             }
           >

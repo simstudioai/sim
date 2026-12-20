@@ -129,7 +129,7 @@ function attributes(overrides: Partial<ScimUserAttributes> = {}): ScimUserAttrib
 
 function stageConnection() {
   queueTableRows(scimConnection, [
-    { id: 'conn-1', organizationId: 'org-1', status: 'active', settings: { autoMap: true } },
+    { id: 'conn-1', organizationId: 'org-1', status: 'active', settings: {} },
   ])
 }
 

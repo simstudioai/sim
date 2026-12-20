@@ -1,7 +1,6 @@
 import { db } from '@sim/db'
 import {
   member,
-  permissionGroupMember,
   permissions,
   scimConnection,
   scimGroupMember,
@@ -17,7 +16,6 @@ import {
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
-  projectPolicies: vi.fn(),
   changeMemberRole: vi.fn(),
   grantWorkspace: vi.fn(),
   lowerWorkspace: vi.fn(),
@@ -27,9 +25,6 @@ const hoistedMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
-vi.mock('@/ee/scim/lib/projection/permission-groups', () => ({
-  projectPermissionGroupsTx: hoistedMocks.projectPolicies,
-}))
 vi.mock('@/lib/organizations/members/lifecycle', () => ({
   changeMemberRoleTx: hoistedMocks.changeMemberRole,
 }))
@@ -65,7 +60,6 @@ interface Scenario {
   mappings?: Array<Record<string, unknown>>
   ownedWorkspaces?: string[]
   actualWorkspaces?: Array<{ id: string; permissionType: 'read' | 'write' | 'admin' }>
-  actualGroups?: string[]
   actualRole?: string
 }
 
@@ -75,7 +69,6 @@ function stage({
   mappings = [],
   ownedWorkspaces = ['ws-1'],
   actualWorkspaces,
-  actualGroups = [],
   actualRole = 'member',
 }: Scenario) {
   queueTableRows(scimConnection, [{ status: 'active' }])
@@ -93,10 +86,6 @@ function stage({
         .filter((grant) => grant.targetKind === 'workspace')
         .map((grant) => ({ id: grant.targetId, permissionType: grant.permissionType }))
   )
-  queueTableRows(
-    permissionGroupMember,
-    actualGroups.map((id) => ({ id }))
-  )
   queueTableRows(member, [{ role: actualRole }])
 }
 
@@ -104,7 +93,6 @@ const workspaceMapping = (workspaceId: string, permissionType: string) => ({
   targetKind: 'workspace',
   workspaceId,
   permissionType,
-  permissionGroupId: null,
   role: null,
 })
 
@@ -125,7 +113,6 @@ describe('reconcileUsersProjection for one user', () => {
       stoppedRuns: [],
     })
     mocks.stopRuns.mockResolvedValue([])
-    mocks.projectPolicies.mockResolvedValue({ added: [], removed: [] })
     mocks.changeMemberRole.mockResolvedValue({
       changed: true,
       from: 'member',
@@ -187,27 +174,13 @@ describe('reconcileUsersProjection for one user', () => {
     }
   )
 
-  it('hands permission groups to the set-based pass and repairs a manually lowered organization role', async () => {
+  it('repairs a manually lowered organization role', async () => {
     stage({
-      current: [
-        { targetKind: 'permission_group', targetId: 'pg-1', origin: 'directory' },
-        { targetKind: 'org_role', targetId: 'admin', origin: 'directory' },
-      ],
-      mappings: [
-        { targetKind: 'permission_group', permissionGroupId: 'pg-1' },
-        { targetKind: 'org_role', role: 'admin' },
-      ],
-      actualGroups: [],
+      current: [{ targetKind: 'org_role', targetId: 'admin', origin: 'directory' }],
+      mappings: [{ targetKind: 'org_role', role: 'admin' }],
       actualRole: 'member',
     })
     await reconcileUsersProjection(db, params)
-    expect(mocks.projectPolicies).toHaveBeenCalledWith(
-      db,
-      expect.objectContaining({
-        scimUserIds: params.scimUserIds,
-        withdrawScimUserIds: params.scimUserIds,
-      })
-    )
     expect(mocks.changeMemberRole).toHaveBeenCalledWith(db, {
       organizationId: 'org-1',
       userId: 'u-1',
@@ -400,7 +373,6 @@ describe('reconcileUsersProjection for one user', () => {
           role: 'admin',
           workspaceId: null,
           permissionType: null,
-          permissionGroupId: null,
         },
       ],
     })

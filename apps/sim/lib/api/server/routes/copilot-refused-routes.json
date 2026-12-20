@@ -230,26 +230,6 @@
     "operation": "permission_groups.delete"
   },
   {
-    "method": "GET",
-    "path": "/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members",
-    "operation": "permission_groups.members.list"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members",
-    "operation": "permission_groups.members.add"
-  },
-  {
-    "method": "DELETE",
-    "path": "/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]",
-    "operation": "permission_groups.members.remove"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk",
-    "operation": "permission_groups.members.bulk_add"
-  },
-  {
     "method": "POST",
     "path": "/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move",
     "operation": "organization.retired_workspaces.items.move"

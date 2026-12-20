@@ -66,30 +66,22 @@ interface WorkspaceGroupRow {
   id?: string
   name?: string
   config: Record<string, unknown>
-  isMember?: boolean
-  hasMembers?: boolean
 }
 
 /**
- * Queue one group-resolution pass. resolveWorkspaceGroup selects non-default
- * groups targeting the workspace first (FROM permissionGroup INNER JOIN
- * permissionGroupWorkspace, awaited at `orderBy`); each row carries
- * `isMember`/`hasMembers` booleans, and a row with neither flag set reads as
- * an all-members group. Only when no workspace group wins does
- * resolveDefaultGroup select the org default (also FROM permissionGroup, with
- * `limit(1)`). Both selects read the same table, so the queue holds the
- * workspace-group set first and the default-group set second.
+ * Queue one group-resolution pass. resolveWorkspaceGroup reads the governing group in one select
+ * on permissionGroup: the group listing `workspace-1`, else the organization's default.
  */
 function queueGroupResolution(
   workspaceGroups: WorkspaceGroupRow[] = [],
   defaultGroup: Array<{ config: Record<string, unknown> }> = []
 ) {
-  /** Every row carries the column default the resolver reads, as a real row would. */
   queueTableRows(
     permissionGroup,
-    workspaceGroups.map((row) => ({ membershipMode: 'inherit', ...row }))
+    workspaceGroups.length
+      ? workspaceGroups.slice(0, 1).map((row) => ({ isDefault: false, ...row }))
+      : defaultGroup.map((row) => ({ isDefault: true, ...row }))
   )
-  queueTableRows(permissionGroup, defaultGroup)
 }
 
 /** The global registry mock's getBlock, driven per-test in this suite. */
@@ -172,16 +164,10 @@ describe('access control context resolution', () => {
     mockGetAllowedIntegrationsFromEnv.mockReturnValue(null)
   })
 
-  it('returns the explicit governing group and its effective config', async () => {
+  it('returns the workspace group and its effective config', async () => {
     mockIsOrganizationOnEnterprisePlan.mockResolvedValue(true)
     queueGroupResolution([
-      {
-        id: 'group-explicit',
-        name: 'Engineering',
-        config: { disableMcpTools: true },
-        isMember: true,
-        hasMembers: true,
-      },
+      { id: 'group-workspace', name: 'Engineering', config: { disableMcpTools: true } },
     ])
 
     await expect(
@@ -189,55 +175,29 @@ describe('access control context resolution', () => {
     ).resolves.toEqual({
       organizationId: 'org-1',
       entitled: true,
-      permissionGroup: {
-        id: 'group-explicit',
-        name: 'Engineering',
-        resolution: 'explicit-member',
-      },
+      permissionGroup: { id: 'group-workspace', name: 'Engineering', resolution: 'workspace' },
       config: expect.objectContaining({ disableMcpTools: true }),
     })
   })
 })
 
-describe('getUserPermissionConfig (workspace-group precedence)', () => {
+describe('getUserPermissionConfig (workspace group)', () => {
   beforeEach(() => {
     resetDbChainMock()
     mockGetAllowedIntegrationsFromEnv.mockReturnValue(null)
     setEnterpriseOrgWorkspace()
   })
 
-  it('governs all members (including non-listed) via an all-members group', async () => {
-    queueGroupResolution([
-      { id: 'g', config: { disableSkills: true }, isMember: false, hasMembers: false },
-    ])
-
-    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
-
-    expect(config?.disableSkills).toBe(true)
-  })
-
-  it('prefers an explicit-member group over an all-members group on the same workspace', async () => {
-    queueGroupResolution([
-      { id: 'all', config: { disableMcpTools: true }, isMember: false, hasMembers: false },
-      { id: 'explicit', config: { disableSkills: true }, isMember: true, hasMembers: true },
-    ])
-
-    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
-
-    expect(config?.disableSkills).toBe(true)
-    expect(config?.disableMcpTools).toBe(false)
-  })
-
-  it('a narrowed group (has members) does not govern a non-member; falls back to default', async () => {
+  it('governs everyone in the workspace through the group that lists it, not the default', async () => {
     queueGroupResolution(
-      [{ id: 'narrowed', config: { disableSkills: true }, isMember: false, hasMembers: true }],
+      [{ id: 'g', config: { disableSkills: true } }],
       [{ config: { disableCustomTools: true } }]
     )
 
     const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
-    expect(config?.disableCustomTools).toBe(true)
-    expect(config?.disableSkills).toBe(false)
+    expect(config?.disableSkills).toBe(true)
+    expect(config?.disableCustomTools).toBe(false)
   })
 })
 

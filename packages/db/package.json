@@ -66,6 +66,10 @@
       "types": "./testing/statements.ts",
       "default": "./testing/statements.ts"
     },
+    "./testing/access-grant-fixtures": {
+      "types": "./testing/access-grant-fixtures.ts",
+      "default": "./testing/access-grant-fixtures.ts"
+    },
     "./testing/test-infrastructure": {
       "types": "./testing/test-infrastructure.ts",
       "default": "./testing/test-infrastructure.ts"

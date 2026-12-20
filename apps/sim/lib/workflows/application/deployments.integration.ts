@@ -193,7 +193,6 @@ beforeAll(async () => {
     createdBy: ownerId,
     name: 'Deploy webhook gate fixture',
     config: { disableWebhookTriggers: true },
-    membershipMode: 'inherit',
   })
   await db.insert(permissionGroupWorkspace).values({
     id: generateId(),

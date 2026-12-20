@@ -325,7 +325,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-api-keys',
     label: 'API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys.',
+    hint: 'Prevent members from viewing, creating, or revoking workspace API keys. Allowed in the default group, it lets members create personal keys.',
   }),
   hideInboxTab: booleanRestriction('capability', {
     scope: 'workspace',
@@ -611,7 +611,8 @@ export const PERMISSION_GROUP_FIELDS = {
   }),
   /**
    * A grant rather than a restriction: off unless a group turns it on. Read by
-   * `resolvePersonalKeyAccess`, across every group that names the person.
+   * `resolvePersonalKeyAccess` from the account-level config, so only the default group's
+   * value and grants that apply everywhere count.
    */
   allowSearchApi: {
     kind: 'grant',

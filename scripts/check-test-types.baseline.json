@@ -634,14 +634,8 @@
   "apps/sim/ee/scim/lib/identity/resolve-user.test.ts": {
     "TS18046": 2
   },
-  "apps/sim/ee/scim/lib/projection/auto-map.test.ts": {
-    "TS2345": 2
-  },
   "apps/sim/ee/scim/lib/projection/reconcile-user.test.ts": {
     "TS2345": 15
-  },
-  "apps/sim/ee/scim/lib/reconcile/job.test.ts": {
-    "TS2345": 5
   },
   "apps/sim/ee/sso/components/sso-settings.test.tsx": {
     "TS2339": 2
@@ -1813,9 +1807,6 @@
     "TS2345": 1
   },
   "apps/sim/lib/organizations/members/lifecycle.test.ts": {
-    "TS2345": 6
-  },
-  "apps/sim/lib/permission-groups/application/group-membership.test.ts": {
     "TS2345": 6
   },
   "apps/sim/lib/permission-groups/config-scope.server.test.ts": {

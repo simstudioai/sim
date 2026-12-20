@@ -2,21 +2,18 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
-  Chip,
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
   ChipModalTabs,
   Info,
   Label,
-  Skeleton,
   Switch,
   toast,
 } from '@sim/emcn'
-import { ArrowLeft, Plus, Search } from '@sim/emcn/icons'
+import { ArrowLeft, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { formatDate } from '@sim/utils/formatting'
 import { useQueryState } from 'nuqs'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
@@ -28,7 +25,6 @@ import {
 } from '@/lib/permission-groups/features'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { resolveAgentDefaultModel } from '@/lib/permission-groups/model-access'
-import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   groupSearchParam,
   groupSearchUrlKeys,
@@ -38,18 +34,12 @@ import {
   groupTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import {
-  AddMembersModal,
-  type OrganizationMemberOption,
-} from '@/ee/access-control/components/add-members-modal'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
 import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
 import {
@@ -70,12 +60,8 @@ import {
 } from '@/ee/access-control/hooks/access-catalog'
 import {
   type PermissionGroup,
-  type PermissionGroupMember,
   type PermissionGroupWorkspaceRef,
-  useBulkAddPermissionGroupMembers,
   useDeletePermissionGroup,
-  usePermissionGroupMembers,
-  useRemovePermissionGroupMember,
   useUpdatePermissionGroup,
 } from '@/ee/access-control/hooks/permission-groups'
 import { withPermissionGroupAccessState } from '@/ee/access-control/utils/access-state'
@@ -90,14 +76,10 @@ import {
 import { SettingRow } from '@/ee/components/setting-row'
 import { useAccessRequestSettings } from '@/hooks/queries/access-requests'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
-import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('AccessControlGroupDetail')
 
 type ConfigTab = 'general' | 'providers' | 'blocks' | 'platform'
-
-/** Stable empty list, so memos over the members do not rerun while they load. */
-const NO_GROUP_MEMBERS: PermissionGroupMember[] = []
 
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'requestable' | 'unavailable'
 
@@ -152,8 +134,7 @@ interface GroupDetailProps {
 
 /**
  * Full-surface, tabbed configuration view for a single permission group. Owns
- * its own editing buffer (`editingConfig`), scope/default writes, and member
- * management — replacing the former cramped configure modal.
+ * its own editing buffer (`editingConfig`) and scope/default writes.
  */
 export function GroupDetail({
   group,
@@ -166,8 +147,6 @@ export function GroupDetail({
   const { hosted } = useDeploymentShape()
   const updatePermissionGroup = useUpdatePermissionGroup()
   const deletePermissionGroup = useDeletePermissionGroup()
-  const removeMember = useRemovePermissionGroupMember()
-  const bulkAddMembers = useBulkAddPermissionGroupMembers()
 
   /**
    * Local, authoritative copy of the group while the detail view is open. Seeded
@@ -214,15 +193,8 @@ export function GroupDetail({
     [setConfigTab, setSearchTerm, setStatusFilter]
   )
 
-  const [showAddMembersModal, setShowAddMembersModal] = useState(false)
-  const [addMembersError, setAddMembersError] = useState<string | null>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
-  const memberSearch = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
-  const groupMembers = usePermissionGroupMembers(organizationId, viewingGroup.id, memberSearch, {
-    enabled: configTab === 'general' && !viewingGroup.isDefault,
-  })
-  const members = groupMembers.data?.members ?? NO_GROUP_MEMBERS
   const { data: accessRequestSettings } = useAccessRequestSettings(organizationId)
   const {
     blacklistedProviders,
@@ -309,7 +281,9 @@ export function GroupDetail({
 
   /** A grant has no request state to filter by, so only a search narrows it. */
   const matchesSearchApi =
-    statusFilter === 'all' && 'search api'.includes(searchTerm.trim().toLowerCase())
+    viewingGroup.isDefault &&
+    statusFilter === 'all' &&
+    'search api'.includes(searchTerm.trim().toLowerCase())
 
   const platformCategories = useMemo(() => {
     const categories: Record<string, (typeof PLATFORM_FEATURES)[number][]> = {}
@@ -409,8 +383,6 @@ export function GroupDetail({
         .sort((a, b) => a.name.localeCompare(b.name)),
     [filteredBlocks]
   )
-
-  const existingMemberUserIds = useMemo(() => new Set(members.map((m) => m.userId)), [members])
 
   const featureExtras = {
     'hide-deploy-chatbot': (
@@ -574,47 +546,6 @@ export function GroupDetail({
     [viewingGroup.id, organizationId, updatePermissionGroup]
   )
 
-  const handleRemoveMember = useCallback(
-    async (memberId: string) => {
-      try {
-        await removeMember.mutateAsync({
-          organizationId,
-          permissionGroupId: viewingGroup.id,
-          memberId,
-        })
-      } catch (error) {
-        logger.error('Failed to remove member', error)
-        toast.error("Couldn't remove member", {
-          description: getErrorMessage(error, 'Please try again in a moment.'),
-        })
-      }
-    },
-    [viewingGroup.id, organizationId, removeMember]
-  )
-
-  const handleOpenAddMembersModal = useCallback(() => {
-    setAddMembersError(null)
-    setShowAddMembersModal(true)
-  }, [])
-
-  const handleAddSelectedMembers = useCallback(
-    async (selected: OrganizationMemberOption[]) => {
-      setAddMembersError(null)
-      try {
-        await bulkAddMembers.mutateAsync({
-          organizationId,
-          permissionGroupId: viewingGroup.id,
-          userIds: selected.map((member) => member.userId),
-        })
-        setShowAddMembersModal(false)
-      } catch (error) {
-        logger.error('Failed to add members', error)
-        setAddMembersError(getErrorMessage(error, 'Failed to add members'))
-      }
-    },
-    [viewingGroup.id, organizationId]
-  )
-
   const confirmDelete = useCallback(async () => {
     try {
       await deletePermissionGroup.mutateAsync({
@@ -698,7 +629,7 @@ export function GroupDetail({
             <SettingsSection label='Default group'>
               <div className='flex items-center justify-between gap-3'>
                 <span className='text-small text-[var(--text-muted)]'>
-                  Applies to everyone not in another group, including external members
+                  Governs every workspace no other group lists
                 </span>
                 <Switch
                   checked={viewingGroup.isDefault}
@@ -708,22 +639,16 @@ export function GroupDetail({
               </div>
             </SettingsSection>
 
-            <SettingsSection label='Workspaces'>
-              {viewingGroup.isDefault ? (
-                <div className='flex items-center justify-between gap-3'>
-                  <span className='text-small text-[var(--text-muted)]'>
-                    Governs every workspace in the organization
-                  </span>
-                </div>
-              ) : (
+            {!viewingGroup.isDefault && (
+              <SettingsSection label='Applies to'>
                 <div className='flex flex-col gap-3'>
                   <div className='flex items-center justify-between gap-3'>
                     <span className='min-w-0 text-small text-[var(--text-muted)]'>
                       {viewingGroup.workspaces.length > 0
-                        ? `Governs ${viewingGroup.workspaces.length} workspace${
+                        ? `Everyone in ${viewingGroup.workspaces.length} workspace${
                             viewingGroup.workspaces.length === 1 ? '' : 's'
                           }`
-                        : 'Restricts no one until you select workspaces'}
+                        : 'No one until you select workspaces'}
                     </span>
                     <WorkspaceSelect
                       aria-label='Workspaces'
@@ -747,90 +672,9 @@ export function GroupDetail({
                       ))}
                     </div>
                   )}
-                </div>
-              )}
-            </SettingsSection>
-
-            {!viewingGroup.isDefault && (
-              <SettingsSection label='Members'>
-                <div className='flex flex-col gap-3'>
-                  <div className='flex items-center justify-between gap-3'>
-                    <span className='text-small text-[var(--text-muted)]'>
-                      {group.memberCount === 0
-                        ? group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
-                          ? 'Applies to all members of its workspaces. Add members to restrict it to specific people.'
-                          : 'No members assigned.'
-                        : `Restricted to ${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
-                    </span>
-                    <Chip
-                      variant='primary'
-                      leftIcon={Plus}
-                      onClick={handleOpenAddMembersModal}
-                      className='shrink-0'
-                    >
-                      Add
-                    </Chip>
-                  </div>
-                  {(group.memberCount > 0 || searchTerm) && (
-                    <ChipInput
-                      icon={Search}
-                      placeholder='Search members...'
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                  )}
-                  {groupMembers.isError && !groupMembers.isFetchNextPageError ? (
-                    <SettingsQueryErrorState
-                      error={groupMembers.error}
-                      fallback='Could not load members'
-                      isRetrying={groupMembers.isFetching}
-                      onRetry={() => void groupMembers.refetch()}
-                      variant='inline'
-                    />
-                  ) : groupMembers.isPending ? (
-                    <div className='-mx-2 flex flex-col gap-y-0.5'>
-                      {[1, 2].map((i) => (
-                        <div key={i} className='flex items-center gap-2.5 p-2'>
-                          <Skeleton className='size-[14px] shrink-0 rounded-full' />
-                          <Skeleton className='h-[14px] w-[180px]' />
-                        </div>
-                      ))}
-                    </div>
-                  ) : members.length === 0 ? (
-                    searchTerm && (
-                      <SettingsEmptyState variant='inline'>
-                        No members matching “{searchTerm}”
-                      </SettingsEmptyState>
-                    )
-                  ) : (
-                    <div className='-mx-2 flex flex-col gap-y-0.5'>
-                      {members.map((member) => (
-                        <MemberRow
-                          key={member.id}
-                          name={member.userName || member.userEmail || 'Unknown'}
-                          email={member.userEmail || member.userName || 'Unknown'}
-                          image={member.userImage}
-                          status={`Added ${formatDate(new Date(member.assignedAt))}`}
-                          menu={
-                            <RowActionsMenu
-                              label='Member actions'
-                              actions={[
-                                {
-                                  label: 'Remove',
-                                  onSelect: () => handleRemoveMember(member.id),
-                                  destructive: true,
-                                },
-                              ]}
-                            />
-                          }
-                        />
-                      ))}
-                    </div>
-                  )}
-                  <SettingsListPagination
-                    {...groupMembers}
-                    fallback='Could not load more members'
-                  />
+                  <span className='text-small text-[var(--text-muted)]'>
+                    To give specific people more access, use Grants.
+                  </span>
                 </div>
               </SettingsSection>
             )}
@@ -1016,12 +860,9 @@ export function GroupDetail({
                   <div className='flex items-center gap-2'>
                     <Label htmlFor='allow-search-api'>Search API</Label>
                     <Info label='About Search API'>
-                      {viewingGroup.isDefault
-                        ? 'Everyone in the organization can'
-                        : 'Members added to this group can'}{' '}
-                      use Search and the Assistant with their own API keys, even where API keys are
-                      withheld. Without this, a General API key can still reach Search through chat
-                      or a workflow.
+                      Everyone in the organization can use Search and the Assistant with their own
+                      API keys, even where API keys are withheld. Without this, a General API key
+                      can still reach Search through chat or a workflow.
                     </Info>
                   </div>
                   <Switch
@@ -1032,15 +873,6 @@ export function GroupDetail({
                     }
                   />
                 </div>
-                {editingConfig.allowSearchApi &&
-                  !viewingGroup.isDefault &&
-                  group.memberCount === 0 && (
-                    <span className='text-small text-[var(--text-muted)]'>
-                      {group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
-                        ? "Gives access to no one until you add members. Adding one limits this group's rules to them, so use a separate group without workspaces."
-                        : 'Gives access to no one until you add members.'}
-                    </span>
-                  )}
               </SettingsSection>
             )}
             <ProjectIssueRestrictions
@@ -1057,20 +889,6 @@ export function GroupDetail({
         )}
       </SettingsPanel>
 
-      <AddMembersModal
-        open={showAddMembersModal}
-        onOpenChange={(open) => {
-          setShowAddMembersModal(open)
-          if (!open) setAddMembersError(null)
-        }}
-        organizationId={organizationId}
-        existingMemberUserIds={existingMemberUserIds}
-        everyoneAddedLabel='All organization members are already in this group.'
-        onAdd={handleAddSelectedMembers}
-        isAdding={bulkAddMembers.isPending}
-        errorMessage={addMembersError}
-      />
-
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={() => setShowDeleteConfirm(false)}
@@ -1080,7 +898,10 @@ export function GroupDetail({
           'Delete ',
           { text: viewingGroup.name, bold: true },
           '? ',
-          { text: 'All members will be removed from this group.', error: true },
+          {
+            text: 'Its workspaces will fall back to the organization default group.',
+            error: true,
+          },
           ' This cannot be undone.',
         ]}
         confirm={{

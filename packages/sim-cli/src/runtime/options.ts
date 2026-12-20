@@ -36,7 +36,6 @@ const COMPLETE_LIST_OPERATIONS: ReadonlySet<V2OperationName> = new Set([
   'listCredentials',
   'listCustomTools',
   'listPermissionGroups',
-  'listPermissionGroupMembers',
   'listOrganizations',
   'listOrganizationDomains',
   'listOrganizationMembers',

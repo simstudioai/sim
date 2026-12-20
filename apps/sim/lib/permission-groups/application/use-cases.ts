@@ -15,21 +15,12 @@ import {
   updatePermissionGroupRecord,
 } from '@/lib/permission-groups/group-manager'
 import {
-  listPermissionGroupMemberRecords,
   listPermissionGroupRecords,
   listPermissionGroupWorkspaceRecords,
   type PermissionGroupListOptions,
-  type PermissionGroupMemberSortBy,
   type PermissionGroupSortBy,
   type PermissionGroupWorkspaceSortBy,
 } from '@/lib/permission-groups/list'
-import {
-  addPermissionGroupMemberRecord,
-  bulkAddPermissionGroupMemberRecords,
-  type BulkAddPermissionGroupMembersInput,
-  type PermissionGroupMemberTarget,
-  removePermissionGroupMemberRecord,
-} from '@/lib/permission-groups/member-manager'
 import { getGroupWorkspaces } from '@/lib/permission-groups/repository'
 
 export const listPermissionGroups = defineAuthorizedPermissionGroupUseCase({
@@ -110,94 +101,6 @@ export const deletePermissionGroup = defineAuthorizedPermissionGroupUseCase({
     resourceName: result.name,
     description: `Deleted permission group "${result.name}"`,
   }),
-})
-
-export const listPermissionGroupMembers = defineAuthorizedPermissionGroupUseCase({
-  operation: permissionGroupOperations.listMembers,
-  async execute({
-    input,
-  }: {
-    input: PermissionGroupInput &
-      PermissionGroupListOptions<PermissionGroupMemberSortBy> & { search?: string }
-  }) {
-    const group = await requirePermissionGroup(input.organizationId, input.groupId)
-    return listPermissionGroupMemberRecords(group.id, input)
-  },
-})
-
-export const addPermissionGroupMember = defineAuthorizedPermissionGroupUseCase({
-  operation: permissionGroupOperations.addMember,
-  execute: ({
-    input,
-    context,
-  }: {
-    input: PermissionGroupInput & { userId: string }
-    context: { userId: string }
-  }) =>
-    addPermissionGroupMemberRecord(
-      input.organizationId,
-      input.groupId,
-      input.userId,
-      context.userId
-    ),
-  projectAudit: ({ result }) => ({
-    action: AuditAction.PERMISSION_GROUP_MEMBER_ADDED,
-    resourceType: AuditResourceType.PERMISSION_GROUP,
-    resourceId: result.group.id,
-    resourceName: result.group.name,
-    description: `Added member ${result.member.userId} to permission group "${result.group.name}"`,
-    metadata: { targetUserId: result.member.userId, permissionGroupId: result.group.id },
-  }),
-})
-
-export const removePermissionGroupMember = defineAuthorizedPermissionGroupUseCase({
-  operation: permissionGroupOperations.removeMember,
-  execute: ({ input }: { input: PermissionGroupInput & PermissionGroupMemberTarget }) =>
-    removePermissionGroupMemberRecord(input.organizationId, input.groupId, input),
-  projectAudit: ({ result }) => ({
-    action: AuditAction.PERMISSION_GROUP_MEMBER_REMOVED,
-    resourceType: AuditResourceType.PERMISSION_GROUP,
-    resourceId: result.group.id,
-    resourceName: result.group.name,
-    description: `Removed member ${result.member.userId} from permission group "${result.group.name}"`,
-    metadata: {
-      targetUserId: result.member.userId,
-      targetEmail: result.member.email ?? undefined,
-      memberId: result.member.id,
-      permissionGroupId: result.group.id,
-    },
-  }),
-})
-
-export const bulkAddPermissionGroupMembers = defineAuthorizedPermissionGroupUseCase({
-  operation: permissionGroupOperations.bulkAddMembers,
-  execute: ({
-    input,
-    context,
-  }: {
-    input: PermissionGroupInput & BulkAddPermissionGroupMembersInput
-    context: { userId: string }
-  }) =>
-    bulkAddPermissionGroupMemberRecords(input.organizationId, input.groupId, input, context.userId),
-  projectAudit: ({ result }) =>
-    result.added
-      ? [
-          {
-            action: AuditAction.PERMISSION_GROUP_MEMBER_ADDED,
-            resourceType: AuditResourceType.PERMISSION_GROUP,
-            resourceId: result.group.id,
-            resourceName: result.group.name,
-            description: `Bulk added ${result.added} member(s) to permission group "${result.group.name}"`,
-            metadata: {
-              permissionGroupId: result.group.id,
-              added: result.added,
-              addedUserIds: result.addedUserIds,
-              ...(result.added > result.addedUserIds.length && { addedUserIdsTruncated: true }),
-              skipped: result.skipped,
-            },
-          },
-        ]
-      : [],
 })
 
 export const listPermissionGroupWorkspaces = defineAuthorizedPermissionGroupUseCase({

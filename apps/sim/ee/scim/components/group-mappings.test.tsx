@@ -40,20 +40,15 @@ function respond(input: RequestInfo | URL) {
               groupId: 'group-a',
               groupDisplayName: 'Engineering',
               targetKind: 'workspace',
-              permissionGroupId: null,
               workspaceId: FAR.id,
               workspaceName: FAR.name,
               permissionType: 'write',
               role: null,
-              source: 'manual',
             },
           ],
         },
       ],
     })
-  }
-  if (url.pathname === '/api/organizations/org-a/permission-groups') {
-    return jsonResponse({ permissionGroups: [], unavailableFeatures: [] })
   }
   if (url.pathname === WORKSPACES_PATH) {
     workspaceRequests.push(url.searchParams)
@@ -77,20 +72,6 @@ function trigger(label: string) {
   const node = document.querySelector<HTMLElement>(`[aria-label="${label}"]`)
   if (!node) throw new Error(`Missing ${label}`)
   return node
-}
-
-async function chooseTargetKind(label: string) {
-  act(() =>
-    trigger('Mapping target type').dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
-    )
-  )
-  const option = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
-    (node) => node.textContent?.trim() === label
-  )
-  if (!option) throw new Error(`Missing target kind ${label}`)
-  act(() => option.click())
-  await settle()
 }
 
 async function type(value: string) {
@@ -130,13 +111,7 @@ beforeEach(async () => {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <GroupMappings
-          organizationId='org-a'
-          active
-          autoMapByName={false}
-          onReconcile={async () => {}}
-          reconciling={false}
-        />
+        <GroupMappings organizationId='org-a' active />
       </QueryClientProvider>
     )
   })
@@ -156,7 +131,6 @@ describe('SCIM group mappings workspace reads', () => {
   })
 
   it('loads one bounded page when the picker opens and searches on the server', async () => {
-    await chooseTargetKind('Workspace')
     expect(workspaceRequests).toEqual([])
 
     act(() => trigger('Workspace').click())

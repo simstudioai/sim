@@ -1,10 +1,6 @@
 import { scimConnection } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { idMock, idMockFns } from '@sim/testing/mocks/id.mock'
-import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
@@ -14,26 +10,13 @@ const hoistedMocks = vi.hoisted(() => ({
   findDrifted: vi.fn(),
   listScimUserIds: vi.fn(),
   prune: vi.fn(),
-  listGroups: vi.fn(),
-  autoMap: vi.fn(),
-  settleGroups: vi.fn(),
 }))
 
-vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@sim/utils/id', () => idMock)
-vi.mock('@/ee/scim/lib/projection/auto-map', () => ({
-  autoMapPermissionGroupByName: hoistedMocks.autoMap,
-  autoMapPermissionGroupByNameIsCurrent: async () => false,
-  settleMappedPermissionGroupsExplicit: hoistedMocks.settleGroups,
-}))
-vi.mock('@/ee/scim/lib/repository/groups', () => ({
-  listScimGroupsForReconcile: hoistedMocks.listGroups,
-}))
 vi.mock('@/ee/scim/lib/projection/deferred', () => ({
   recoverDeadLetteredProjections: hoistedMocks.recoverDeadLetters,
 }))
 vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
-  PROJECTION_BATCH_SIZE: 25,
   projectionModeFor: hoistedMocks.mode,
   findUsersNeedingProjection: hoistedMocks.findDrifted,
   reconcileUsersProjectionInBatches: hoistedMocks.reconcileBatch,
@@ -49,15 +32,12 @@ import { reconcileConnection, runScimReconcileSweep } from '@/ee/scim/lib/reconc
 
 idMockFns.mockGenerateId.mockReturnValue('run-1')
 
-const mocks = {
-  ...hoistedMocks,
-  acquireLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
-}
+const mocks = hoistedMocks
 
 const NOW = new Date('2026-03-01T12:00:00.000Z')
 const LEASE_TTL_MS = 15 * 60 * 1000
 
-const connection = { id: 'conn-1', organizationId: 'org-1', settings: { autoMap: true } }
+const connection = { id: 'conn-1', organizationId: 'org-1' }
 
 const page = (ids: string[]) => ids.map((id) => ({ id, orderKey: `k-${id}` }))
 
@@ -105,26 +85,20 @@ describe('reconcileConnection', () => {
       async ({ scimUserIds }: { scimUserIds: string[] }) => scimUserIds
     )
     mocks.listScimUserIds.mockResolvedValue([])
-    mocks.listGroups.mockResolvedValue([])
-    mocks.autoMap.mockResolvedValue('mapped')
   })
 
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('sweeps a connection that can no longer grant withdraw-only, without name matching', async () => {
+  it('sweeps a connection that can no longer grant withdraw-only', async () => {
     mocks.mode.mockResolvedValue('withdraw-only')
     grantLease()
     mocks.listScimUserIds.mockResolvedValueOnce(page(['su-1']))
     stageBatch('run-1')
-    const report = await reconcileConnection({
-      ...connection,
-      settings: { autoMapPermissionGroupsByName: true },
-    })
+    const report = await reconcileConnection(connection)
     expect(report).toMatchObject({ reconciledUsers: 1 })
     expect(mocks.mode).toHaveBeenCalledWith('conn-1', 'org-1')
-    expect(mocks.listGroups).not.toHaveBeenCalled()
     expect(mocks.findDrifted).toHaveBeenCalledWith(
       expect.objectContaining({ mode: 'withdraw-only' })
     )
@@ -167,17 +141,6 @@ describe('reconcileConnection', () => {
     const release = setCalls()[1]
     expect(release).toEqual({ reconcileLockToken: null, reconcileLeaseAt: null })
     expect(release).not.toHaveProperty('reconciledAt')
-  })
-
-  it('stops automatic matching when the rule was disabled after the pass was queued', async () => {
-    grantLease()
-    queueTableRows(scimConnection, [{ status: 'active', token: 'run-1', settings: {} }])
-    await reconcileConnection({
-      ...connection,
-      settings: { autoMapPermissionGroupsByName: true },
-    })
-    expect(mocks.listGroups).not.toHaveBeenCalled()
-    expect(mocks.autoMap).not.toHaveBeenCalled()
   })
 
   it('stamps reconciledAt only after a completed pass', async () => {
@@ -242,9 +205,9 @@ describe('runScimReconcileSweep', () => {
 
   it('totals the completed passes and keeps going past a connection that fails', async () => {
     queueTableRows(scimConnection, [
-      { id: 'conn-1', organizationId: 'org-1', settings: {} },
-      { id: 'conn-2', organizationId: 'org-2', settings: {} },
-      { id: 'conn-3', organizationId: 'org-3', settings: {} },
+      { id: 'conn-1', organizationId: 'org-1' },
+      { id: 'conn-2', organizationId: 'org-2' },
+      { id: 'conn-3', organizationId: 'org-3' },
     ])
 
     grantLease()

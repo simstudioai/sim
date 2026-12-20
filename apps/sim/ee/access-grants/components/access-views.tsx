@@ -40,8 +40,7 @@ import {
 } from '@/hooks/queries/access-grants'
 
 const RESOLUTION_LABELS = {
-  'explicit-member': 'Added directly',
-  'all-members': 'Everyone in its workspaces',
+  workspace: 'Workspace group',
   default: 'Organization default',
 } as const
 

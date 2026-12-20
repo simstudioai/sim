@@ -341,15 +341,9 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       <SettingsSection label='Group mappings'>
         <SettingRow
           label='Directory groups'
-          description='Map directory groups to permission groups, workspaces, or the organization admin role.'
+          description='Map directory groups to workspaces or the organization admin role. Use Grants to give a directory group extra capabilities.'
         >
-          <GroupMappings
-            organizationId={organizationId}
-            active={active}
-            autoMapByName={connection.settings.autoMapPermissionGroupsByName === true}
-            onReconcile={handleReconcile}
-            reconciling={reconcile.isPending}
-          />
+          <GroupMappings organizationId={organizationId} active={active} />
         </SettingRow>
       </SettingsSection>
 

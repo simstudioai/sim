@@ -629,7 +629,6 @@ describe('Mothership origin navigation and independent Project authority', () =>
             organizationId: f.organizationId,
             createdBy: f.ownerId,
             name: 'Revoked capability',
-            membershipMode: 'inherit',
             config: revoke === 'copilot' ? { hideCopilot: true } : { hideFilesTab: true },
           })
           await db.insert(permissionGroupWorkspace).values({

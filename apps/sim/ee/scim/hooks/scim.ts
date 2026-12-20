@@ -13,7 +13,6 @@ import {
   type ScimGroupMappingBody,
   upsertScimGroupMappingContract,
 } from '@/lib/api/contracts/organization-scim'
-import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 
 const SCIM_CONNECTION_STALE_TIME = 30 * 1000
 const SCIM_MAPPINGS_STALE_TIME = 30 * 1000
@@ -140,7 +139,6 @@ export function useUpsertScimGroupMapping() {
       requestJson(upsertScimGroupMappingContract, { params: { id: organizationId }, body }),
     onSettled: (_data, _error, { organizationId }) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
-      queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
     },
   })
 }
@@ -157,7 +155,6 @@ export function useDeleteScimGroupMapping() {
       requestJson(deleteScimGroupMappingContract, { params: { id: organizationId, mappingId } }),
     onSettled: (_data, _error, { organizationId }) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
-      queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
     },
   })
 }
@@ -170,7 +167,6 @@ export function useReconcileScimConnection() {
     onSettled: (_data, _error, organizationId) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.connection(organizationId) })
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
-      queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
     },
   })
 }
