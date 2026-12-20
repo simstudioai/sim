@@ -23,7 +23,10 @@ export interface RealtimeSpeechAdapter {
   protocol: SpeechProtocol
   /** Whether the deployment has what this provider needs; never calls out. */
   isConfigured(): boolean
-  /** The model a session for this purpose runs on, which prices it. */
-  model(purpose: RealtimeSpeechPurpose): string
+  /**
+   * What a session for this purpose is billed as: its model, and the key terms it is given where
+   * the provider charges for them.
+   */
+  model(purpose: RealtimeSpeechPurpose, keyterms?: readonly string[]): string
   createSession(request: RealtimeSpeechRequest): Promise<SpeechSession>
 }

@@ -5,6 +5,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { type MeetingActor, ownedMeetings } from '@/lib/meetings/access'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
+import { speakerNameColumn } from '@/lib/meetings/lines'
 
 export interface SpeakerName {
   label: string
@@ -90,17 +91,15 @@ export async function nameSpeaker(
 
 /** What each named voice of a meeting is called, by label. */
 export async function selectSpeakerNames(meetingId: string): Promise<NamedSpeaker[]> {
-  const rows = await db
+  return db
     .select({
       label: meetingSpeaker.label,
-      ownerName: meetingSpeaker.ownerName,
-      inferredName: meetingSpeaker.inferredName,
+      name: sql<string>`${speakerNameColumn}`,
+      source: sql<
+        NamedSpeaker['source']
+      >`CASE WHEN ${meetingSpeaker.ownerName} IS NULL THEN 'inferred' ELSE 'owner' END`,
     })
     .from(meetingSpeaker)
     .where(eq(meetingSpeaker.meetingId, meetingId))
     .orderBy(asc(meetingSpeaker.label))
-  return rows.flatMap<NamedSpeaker>(({ label, ownerName, inferredName }) => {
-    if (ownerName !== null) return [{ label, name: ownerName, source: 'owner' }]
-    return inferredName === null ? [] : [{ label, name: inferredName, source: 'inferred' }]
-  })
 }

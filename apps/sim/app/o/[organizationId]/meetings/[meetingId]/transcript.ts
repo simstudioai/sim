@@ -33,13 +33,14 @@ export function meetingVoices(meeting: Pick<Meeting, 'isOwner' | 'owner' | 'spea
   }
 }
 
+/** The meeting's names are the one source, so lines heard live and read earlier agree. */
 export function speakerName(
-  line: Pick<TranscriptLine, 'track' | 'speakerLabel' | 'speakerName'>,
+  { track, speakerLabel }: Pick<TranscriptLine, 'track' | 'speakerLabel'>,
   { microphone, names }: Voices
 ): string {
-  if (line.track === 'me') return microphone
-  const named = line.speakerLabel === null ? undefined : names.get(line.speakerLabel)
-  return named ?? line.speakerName ?? line.speakerLabel ?? 'Others'
+  if (track === 'me') return microphone
+  if (speakerLabel === null) return 'Others'
+  return names.get(speakerLabel) ?? speakerLabel
 }
 
 export function lineKey(seq: number): string {

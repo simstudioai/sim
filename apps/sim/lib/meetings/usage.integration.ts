@@ -195,7 +195,7 @@ describe('billing', () => {
       billingEntityId: organizationId,
       workspaceId: null,
     })
-    expect(Number(first.cost)).toBeCloseTo(0.54, 3)
+    expect(Number(first.cost)).toBeCloseTo(0.44, 3)
 
     await db
       .update(outboxEvent)
@@ -236,7 +236,7 @@ describe('billing', () => {
     const { recordedMs } = await meetingRow(id)
     expect(seconds(recordedMs)).toBe(630)
     const total = (await usageOf(id)).reduce((sum, { cost }) => sum + Number(cost), 0)
-    expect(total).toBeCloseTo((recordedMs / HOUR_MS) * 0.54, 6)
+    expect(total).toBeCloseTo((recordedMs / HOUR_MS) * 0.44, 6)
   })
 
   it('bills once when a Stop races the watchdog', async () => {
@@ -318,7 +318,7 @@ describe('billing', () => {
     expect(await usageEvents(id)).toHaveLength(1)
     await stop(id)
     const billed = (await usageOf(id)).reduce((sum, { cost }) => sum + Number(cost), 0)
-    expect(billed).toBeCloseTo((0.54 * (await recordedSeconds(id))) / 3_600, 3)
+    expect(billed).toBeCloseTo((0.44 * (await recordedSeconds(id))) / 3_600, 3)
   })
 
   it('tells a recorder to stop once the organization runs out, though not for an outage', async () => {
@@ -442,7 +442,7 @@ describe('speech sessions', () => {
     chooseOpenAI()
     vi.mocked(fetch).mockImplementation(async () => Response.json({}, { status: 500 }))
     expect((await openSession(id, { protocols: BOTH })).status).toBe(502)
-    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
   })
 
   it('refuses an app that speaks none of what is configured', async () => {

@@ -59,15 +59,6 @@ describe('a live transcript', () => {
     expect(line.speakerLabel).toBe('Speaker 1')
   })
 
-  it('drops the name Sim read a line with once the recorder hears another voice in it', () => {
-    const named = stored(0, { speakerLabel: 'Speaker 1', speakerName: 'Priya' })
-    expect(withHeard([named], heard(speaker(0, 'Speaker 2')))[0]).toMatchObject({
-      speakerLabel: 'Speaker 2',
-      speakerName: null,
-    })
-    expect(withHeard([named], heard(speaker(0, 'Speaker 1')))[0]).toBe(named)
-  })
-
   it("takes Sim's word for a number two lines were given, speaker included", () => {
     const [line] = withHeard(
       [stored(0, { text: 'stored', speakerLabel: 'Speaker 1' })],

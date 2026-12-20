@@ -20,6 +20,7 @@ import {
 } from '@/lib/meetings/access'
 import { MEETING_PASSAGE_LINES } from '@/lib/meetings/constants'
 import { formatMeetingLine, type MeetingLine } from '@/lib/meetings/content'
+import { speakerNameColumn } from '@/lib/meetings/lines'
 import { significantTerms } from '@/lib/sim-search/live/text-match'
 
 /** A meeting has at most this many passages of its transcript in one search. */
@@ -169,8 +170,8 @@ export async function searchMeetings(
         LEFT JOIN LATERAL (
           SELECT json_agg(json_build_object('kind', l.kind, 'track', l.track,
             'speakerLabel', l.speaker_label,
-            'speakerName', (SELECT coalesce(sp.owner_name, sp.inferred_name) FROM ${meetingSpeaker} sp
-              WHERE sp.meeting_id = l.meeting_id AND sp.label = l.speaker_label),
+            'speakerName', (SELECT ${speakerNameColumn} FROM ${meetingSpeaker}
+              WHERE ${meetingSpeaker.meetingId} = l.meeting_id AND ${meetingSpeaker.label} = l.speaker_label),
             'text', l.text,
             'startMs', l.start_ms, 'endMs', l.end_ms) ORDER BY l.seq) AS lines
           FROM (

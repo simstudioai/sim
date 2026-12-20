@@ -114,11 +114,10 @@ describe('who is speaking', () => {
     expect(microphone).toBe(expected)
   })
 
-  it("takes the meeting's word on a voice over the name its line was read with", () => {
+  it("names a voice by the meeting's word alone, whatever name its line was read with", () => {
     const named = voices(['Speaker 1', 'Priya'])
     expect(speakerName(others(0, 'Speaker 1', { speakerName: 'Pria' }), named)).toBe('Priya')
-    expect(speakerName(others(0, 'Speaker 2', { speakerName: 'Sam' }), named)).toBe('Sam')
-    expect(speakerName(others(0, 'Speaker 2'), named)).toBe('Speaker 2')
+    expect(speakerName(others(0, 'Speaker 2', { speakerName: 'Sam' }), named)).toBe('Speaker 2')
     expect(speakerName(others(0, null), named)).toBe('Others')
   })
 

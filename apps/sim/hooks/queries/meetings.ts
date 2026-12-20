@@ -282,27 +282,17 @@ export function useRenameMeeting(organizationId: string, meetingId: string) {
   )
 }
 
-/**
- * Names a voice on the other people's track, or with `name` null takes back the name given it. The
- * lines read before carry the name they had then, so the transcript is read again.
- */
+/** Names a voice on the other people's track, or with `name` null takes back the name given it. */
 export function useNameMeetingSpeaker(organizationId: string, meetingId: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (speaker: { label: string; name: string | null }) =>
+  return useMeetingMutation(
+    organizationId,
+    meetingId,
+    (speaker: { label: string; name: string | null }) =>
       requestJson(nameMeetingSpeakerContract, {
         params: { id: organizationId, meetingId },
         body: speaker,
-      }),
-    onSuccess: ({ meeting }) => {
-      client.setQueryData(meetingKeys.meeting(organizationId, meetingId), meeting)
-      void client.invalidateQueries({
-        queryKey: meetingKeys.transcript(organizationId, meetingId),
-        exact: true,
       })
-    },
-    onError: () => recheckAccess(client, organizationId, meetingId),
-  })
+  )
 }
 
 /**

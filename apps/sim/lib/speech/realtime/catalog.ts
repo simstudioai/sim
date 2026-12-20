@@ -1,5 +1,5 @@
 export const ELEVENLABS_MEETING_MODEL = 'scribe_v3_live'
-/** A meeting session of {@link ELEVENLABS_MEETING_MODEL}, which is always given key terms. */
+/** A meeting session of {@link ELEVENLABS_MEETING_MODEL} given key terms, which cost more. */
 export const ELEVENLABS_MEETING_WITH_KEYTERMS = 'scribe_v3_live+keyterms'
 export const ELEVENLABS_DICTATION_MODEL = 'scribe_v2_realtime'
 /** Transcribe has no model to choose; this names it in meeting records and billing. */

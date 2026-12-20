@@ -31,7 +31,10 @@ export const openMeetingSpeechSession = defineAuthorizedOrganizationUseCase({
     // A client that cannot speak the provider is refused before any time is admitted or billed.
     const adapter = selectRealtimeSpeechAdapter(input.protocols)
     const admitted = await admitSpeech(await loadMeetingReader(context), input)
-    const usage = await checkMeetingUsage(context)
+    const [usage, keyterms] = await Promise.all([
+      checkMeetingUsage(context),
+      readMeetingKeyterms(input.meetingId),
+    ])
     if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
     if (usage.status === 'unavailable') throw new OrchestrationError('unavailable', usage.message)
     const session = await adapter.createSession({
@@ -40,12 +43,12 @@ export const openMeetingSpeechSession = defineAuthorizedOrganizationUseCase({
       diarize: input.track === 'others',
       maxMs: Math.min(admitted.remainingMs, MEETING_SPEECH_SESSION_MAX_MS),
       userId: context.userId,
-      keyterms: await readMeetingKeyterms(input.meetingId),
+      keyterms,
     })
     // Only a session that opened changes the price: time admitted above was billed at the old one.
     await recordSpeechModel(input.meetingId, {
       from: admitted.sttModel,
-      to: adapter.model('meeting'),
+      to: adapter.model('meeting', keyterms),
     })
     return session
   },

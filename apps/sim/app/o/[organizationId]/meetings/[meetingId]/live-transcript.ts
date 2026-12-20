@@ -64,10 +64,7 @@ export function withHeard(
       const heard = lines.get(line.seq)
       if (heard && heard.text !== line.text) return line
       const speakerLabel = speakers.get(line.seq) ?? line.speakerLabel
-      // A name Sim gave the line was for its other label.
-      return speakerLabel === line.speakerLabel
-        ? line
-        : { ...line, speakerLabel, speakerName: null }
+      return speakerLabel === line.speakerLabel ? line : { ...line, speakerLabel }
     })
     .sort((a, b) => a.seq - b.seq)
 }

@@ -98,8 +98,10 @@ async function dictationSession({ maxMs }: RealtimeSpeechRequest): Promise<Speec
 export const elevenLabsSpeechAdapter: RealtimeSpeechAdapter = {
   protocol: 'elevenlabs-realtime',
   isConfigured: () => Boolean(env.ELEVENLABS_API_KEY?.trim()),
-  model: (purpose) =>
-    purpose === 'meeting' ? ELEVENLABS_MEETING_WITH_KEYTERMS : ELEVENLABS_DICTATION_MODEL,
+  model: (purpose, keyterms = []) => {
+    if (purpose === 'dictation') return ELEVENLABS_DICTATION_MODEL
+    return keyterms.length > 0 ? ELEVENLABS_MEETING_WITH_KEYTERMS : ELEVENLABS_MEETING_MODEL
+  },
   createSession: (request) =>
     request.purpose === 'meeting' ? meetingSession(request) : dictationSession(request),
 }

@@ -62,19 +62,21 @@ export function meetingKeyterms({
 
 /** What a meeting's speech sessions are biased toward, from the meeting as it stands now. */
 export async function readMeetingKeyterms(meetingId: string): Promise<string[]> {
-  const [row] = await db
-    .select({
-      ownerName: user.name,
-      organizationName: organization.name,
-      title: meeting.title,
-      titleSource: meeting.titleSource,
-    })
-    .from(meeting)
-    .innerJoin(user, eq(user.id, meeting.ownerUserId))
-    .innerJoin(organization, eq(organization.id, meeting.organizationId))
-    .where(eq(meeting.id, meetingId))
+  const [[row], attendees] = await Promise.all([
+    db
+      .select({
+        ownerName: user.name,
+        organizationName: organization.name,
+        title: meeting.title,
+        titleSource: meeting.titleSource,
+      })
+      .from(meeting)
+      .innerJoin(user, eq(user.id, meeting.ownerUserId))
+      .innerJoin(organization, eq(organization.id, meeting.organizationId))
+      .where(eq(meeting.id, meetingId)),
+    selectAttendees(eq(meeting.id, meetingId)),
+  ])
   if (!row) return []
-  const attendees = await selectAttendees(eq(meeting.id, meetingId))
   return meetingKeyterms({
     ownerName: row.ownerName,
     attendeeNames: attendees.map(({ name }) => name),
