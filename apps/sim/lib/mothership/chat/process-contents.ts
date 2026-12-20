@@ -857,9 +857,7 @@ async function processWorkflowBlockFromDb(
  * Cap on the serialized summary (including the block overview tree) sent for
  * a tagged run. `toOverview` already excludes every block's input/output, so
  * this is a safety net against pathological span counts, not the primary
- * defense — mirrors `MAX_FULL_RESULT_BYTES` in `query-logs.ts`, scaled down
- * since this lands in the prompt unconditionally rather than behind an
- * explicit tool call.
+ * defense, sized small since it lands in the prompt unconditionally.
  */
 const MAX_LOG_SUMMARY_BYTES = 64 * 1024
 
@@ -868,10 +866,9 @@ const MAX_LOG_SUMMARY_BYTES = 64 * 1024
  * trace. A run's trace can carry every block's input/output plus nested
  * tool-call spans, which is unbounded and would repeatedly blow the context
  * window if inlined directly. The summary includes the block-level overview
- * tree (name/type/status/timing/cost, no input or output — the same
- * projection `query_logs`'s `overview` view returns) so the model can see
- * which block failed without a round trip, and points it at `query_logs` for
- * that block's actual input/output/error, or to grep the trace.
+ * tree (name/type/status/timing/cost, no input or output) so the model can
+ * see which block failed without a round trip, and points it at
+ * `logs get <id> --trace` for that block's actual input/output/error.
  *
  * `materializeExecutionData` only unwraps a top-level object-storage pointer,
  * for runs whose whole trace was offloaded as one blob — a no-op for the

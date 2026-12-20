@@ -1797,7 +1797,6 @@ export function useUndoRedo() {
               diffAnalysis: null,
               diffMetadata: null,
               diffError: null,
-              _triggerMessageId: null,
             })
 
             // Apply the after-accept state (without markers) and broadcast
@@ -1845,7 +1844,6 @@ export function useUndoRedo() {
               diffAnalysis: null,
               diffMetadata: null,
               diffError: null,
-              _triggerMessageId: null,
             })
 
             // Apply the after-reject state (baseline) and broadcast
