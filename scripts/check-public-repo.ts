@@ -105,7 +105,7 @@ function findUnlicensedFonts(files: string[]): string[] {
 async function findPrivateInfrastructure(files: string[]): Promise<string[]> {
   const findings: string[] = []
   for (const file of files) {
-    if (SKIPPED_TEXT.test(file) || file === path.relative(ROOT, BASELINE_PATH)) continue
+    if (SKIPPED_TEXT.test(file) || path.resolve(ROOT, file) === BASELINE_PATH) continue
     const source = Bun.file(path.join(ROOT, file))
     if (!(await source.exists())) continue
     const text = await source.text()
