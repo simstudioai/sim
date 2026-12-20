@@ -92,9 +92,8 @@ const MENU_ROLES = new Set(['AXMenuBar', 'AXMenu', 'AXMenuBarItem', 'AXMenuItem'
 const MENU_ACTIONS = new Set(['AXCancel', 'AXPress', 'AXPick'])
 
 function shownActions(node: SnapshotNode): string[] {
-  if (MENU_ROLES.has(node.role) && node.actions.every((action) => MENU_ACTIONS.has(action)))
-    return []
-  return node.actions
+  if (!MENU_ROLES.has(node.role)) return node.actions
+  return node.actions.filter((action) => !MENU_ACTIONS.has(action))
 }
 
 /** A closed menu has no size and says nothing its menu bar item doesn't; its items are shown under that item. */

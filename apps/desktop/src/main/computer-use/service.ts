@@ -544,7 +544,9 @@ export class ComputerUseService {
        * focused-window default, so a key that closes the window still returns fresh state.
        */
       const targetWindow = (target: object) =>
-        ('windowId' in target && typeof target.windowId === 'string' ? target.windowId : undefined) ??
+        ('windowId' in target && typeof target.windowId === 'string'
+          ? target.windowId
+          : undefined) ??
         ('elementId' in target && typeof target.elementId === 'string'
           ? (owner?.elementWindows.get(target.elementId) ?? owner?.windowId)
           : 'x' in target && target.x !== undefined
