@@ -12,6 +12,7 @@ import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
+import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
 /**
  * Proves that a page offers a member only what their permission group allows, in a real browser
@@ -298,10 +299,12 @@ async function run() {
       })
 
       await check(`${viewer}: adding workspace files to a base`, async () => {
-        const response = await context.request.post(
+        const response = await requestOnOwnConnection(
+          context.request,
           new URL(`/api/v2/knowledge/${knowledgeBaseId}/documents/from-workspace-files`, baseUrl)
             .href,
           {
+            method: 'POST',
             headers: { 'X-API-Key': apiKey },
             data: { workspaceId, fileReferences: ['files/missing.pdf'] },
           }
