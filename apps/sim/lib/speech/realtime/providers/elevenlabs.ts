@@ -61,7 +61,7 @@ async function meetingSession({
     multilang_mode: 'true',
     /** Has it answer even silence, which is how the desktop knows its sound arrives. */
     keepalive_interval_ms: '3000',
-    /** Zero retention: people are told no audio is saved. */
+    /** Zero retention at the provider. */
     enable_logging: 'false',
     /** Names a voice when the conversation does, as an introduction or a greeting. */
     ...(diarize ? { diarize: 'true', infer_speaker_names: 'true' } : {}),

@@ -55,6 +55,7 @@ import {
   MEETING_DOC_RECONCILE_EVENT,
   MEETING_DOC_RETIRE_EVENT,
 } from '@/lib/meetings/documents/events'
+import { MEETING_BATCH_USAGE_EVENT, MEETING_REFINE_EVENT } from '@/lib/meetings/refine/event'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
@@ -449,6 +450,20 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     load: async () => {
       const { meetingSummaryOutboxHandlers } = await import('@/lib/meetings/summary/outbox')
       return meetingSummaryOutboxHandlers
+    },
+  },
+  {
+    events: [MEETING_REFINE_EVENT],
+    load: async () => {
+      const { meetingRefineOutboxHandlers } = await import('@/lib/meetings/refine/outbox')
+      return meetingRefineOutboxHandlers
+    },
+  },
+  {
+    events: [MEETING_BATCH_USAGE_EVENT],
+    load: async () => {
+      const { meetingBatchUsageOutboxHandlers } = await import('@/lib/meetings/refine/usage')
+      return meetingBatchUsageOutboxHandlers
     },
   },
   {

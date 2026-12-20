@@ -1,11 +1,17 @@
 import { db } from '@sim/db'
-import { meeting, meetingPassage, meetingSegment, meetingShare } from '@sim/db/schema'
+import {
+  meeting,
+  meetingPassage,
+  meetingSegment,
+  meetingShare,
+  meetingSpeaker,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresConstraintName } from '@sim/utils/errors'
 import { and, eq, inArray, isNull, lt, max, ne, sql } from 'drizzle-orm'
 import { isEqual, partition } from 'es-toolkit'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
   type MeetingActor,
@@ -24,6 +30,13 @@ import {
   MEETING_TRANSCRIPT_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
+import { REFINE_BACKSTOP_MS } from '@/lib/meetings/refine/constants'
+import {
+  type DeclaredAudio,
+  holdSummaryForAudio,
+  type PendingUpload,
+  pendingUploads,
+} from '@/lib/meetings/refine/schedule'
 import { type SpeakerName, storeInferredNames } from '@/lib/meetings/speakers'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
 import { automaticTitle } from '@/lib/meetings/title'
@@ -39,7 +52,7 @@ const WATCHDOG_BATCH_SIZE = 100
  * Just over the realtime relay's 5 s save debounce, so notes typed right before Stop reach the
  * first summary rather than throwing it away.
  */
-const NOTES_SAVED_AFTER_MS = 6_000
+export const NOTES_SAVED_AFTER_MS = 6_000
 type ActiveStatus = (typeof ACTIVE_STATUSES)[number]
 
 const recordingColumns = {
@@ -313,7 +326,8 @@ async function endCapture(
   tx: DbTransaction,
   row: Recording,
   endedBy: EndedBy,
-  now: Date
+  now: Date,
+  audio: DeclaredAudio[] = []
 ): Promise<Recording> {
   const recordedMs = recordedMsBy(row, now)
   await billUpTo(tx, row, recordedMs)
@@ -330,7 +344,12 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
-  await requestSummary(tx, closed, { delayMs: NOTES_SAVED_AFTER_MS })
+  // Only the owner's Stop takes no later lines, so only then can the capture's lines be replaced.
+  const refines = endedBy === 'owner' && audio.length > 0 && row.transcriptFullAtMs === null
+  const summaryRequestId = await requestSummary(tx, closed, {
+    delayMs: refines ? REFINE_BACKSTOP_MS : NOTES_SAVED_AFTER_MS,
+  })
+  if (refines) await holdSummaryForAudio(tx, closed, summaryRequestId, audio)
   return closed
 }
 
@@ -559,9 +578,19 @@ async function markTranscriptFull(
 async function indexPassages(
   tx: DbTransaction,
   meetingId: string,
-  lines: TranscriptLine[]
+  lines: Pick<TranscriptLine, 'seq'>[]
 ): Promise<void> {
-  const passages = [...new Set(lines.map(({ seq }) => Math.floor(seq / MEETING_PASSAGE_LINES)))]
+  await indexPassageNumbers(tx, meetingId, [
+    ...new Set(lines.map(({ seq }) => Math.floor(seq / MEETING_PASSAGE_LINES))),
+  ])
+}
+
+/** Rebuilds these search passages from the lines they hold now. */
+export async function indexPassageNumbers(
+  tx: DbTransaction,
+  meetingId: string,
+  passages: number[]
+): Promise<void> {
   for (const passage of passages) {
     const first = passage * MEETING_PASSAGE_LINES
     const search = sql<string>`(
@@ -743,19 +772,38 @@ export async function billRecordedTime(meetingId: string): Promise<void> {
  */
 export async function stopRecording(
   actor: MeetingActor,
-  input: { meetingId: string; capture: number }
-): Promise<Recording & { resumable: boolean }> {
+  input: {
+    meetingId: string
+    capture: number
+    /** The audio the recorder holds of this capture, when it may be transcribed again. */
+    audio?: DeclaredAudio[]
+  }
+): Promise<
+  Recording & {
+    resumable: boolean
+    refinement: { summaryRequestId: string; uploads: PendingUpload[] } | null
+  }
+> {
   return db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
-    if (row.capture !== input.capture) return { ...row, resumable: false }
+    if (row.capture !== input.capture) return { ...row, resumable: false, refinement: null }
     const now = new Date()
-    const stopped = await endByOwner(tx, row, now)
-    return { ...stopped, resumable: await mayResume(tx, stopped, now) }
+    const stopped = await endByOwner(tx, row, now, input.audio)
+    return {
+      ...stopped,
+      resumable: await mayResume(tx, stopped, now),
+      refinement: await pendingUploads(tx, stopped),
+    }
   })
 }
 
-async function endByOwner(tx: DbTransaction, row: Recording, now: Date): Promise<Recording> {
-  if (isActive(row)) return endCapture(tx, row, 'owner', now)
+async function endByOwner(
+  tx: DbTransaction,
+  row: Recording,
+  now: Date,
+  audio?: DeclaredAudio[]
+): Promise<Recording> {
+  if (isActive(row)) return endCapture(tx, row, 'owner', now, audio)
   if (row.endedBy !== 'watchdog') return row
   const [confirmed] = await tx
     .update(meeting)
@@ -827,6 +875,40 @@ export async function endRecordingOnLeaving(
     )
     .for('update')
   if (active) await endCapture(tx, active, 'access_lost', now)
+}
+
+/** The highest line number and `Speaker N` a meeting's lines and names hold. */
+export async function highestNumbers(
+  executor: DbOrTx,
+  meetingId: string
+): Promise<{ seq: number | null; speaker: number }> {
+  const numbered = (label: typeof meetingSegment.speakerLabel | typeof meetingSpeaker.label) =>
+    sql<
+      number | null
+    >`max(CASE WHEN ${label} ~ '^Speaker [0-9]{1,3}$' THEN substring(${label} from 9)::int END)`
+  const [lines] = await executor
+    .select({ seq: max(meetingSegment.seq), speaker: numbered(meetingSegment.speakerLabel) })
+    .from(meetingSegment)
+    .where(eq(meetingSegment.meetingId, meetingId))
+  const [names] = await executor
+    .select({ speaker: numbered(meetingSpeaker.label) })
+    .from(meetingSpeaker)
+    .where(eq(meetingSpeaker.meetingId, meetingId))
+  return {
+    seq: lines?.seq ?? null,
+    speaker: Math.max(lines?.speaker ?? 0, names?.speaker ?? 0),
+  }
+}
+
+/**
+ * The lowest line number and speaker number nothing in a meeting holds. A capture transcribed
+ * again was numbered after every line it had, past what its recorder counted to.
+ */
+export async function freeNumbers(
+  meetingId: string
+): Promise<{ nextSeq: number; nextSpeaker: number }> {
+  const highest = await highestNumbers(db, meetingId)
+  return { nextSeq: (highest.seq ?? -1) + 1, nextSpeaker: highest.speaker + 1 }
 }
 
 /** Continues a meeting just ended, on the Mac that recorded it, as its next capture. */

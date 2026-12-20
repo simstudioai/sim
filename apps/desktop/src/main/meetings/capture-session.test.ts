@@ -80,7 +80,7 @@ beforeEach(() => {
     },
     microphone: () => null,
     onMicrophones: () => {},
-  }).start(0)
+  }).start(0, false)
   const [win] = BrowserWindow.instances
   page = win
   page.webContents.mainFrame = { url: PAGE_URL } as typeof page.webContents.mainFrame

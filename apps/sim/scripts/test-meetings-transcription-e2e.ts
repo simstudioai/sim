@@ -16,6 +16,8 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { MEETING_SPEECH_SESSION_MAX_MS } from '@/lib/meetings/constants'
+import { buildLines } from '@/lib/meetings/refine/lines'
+import { buildBatchRequest, transcribeBatch } from '@/lib/speech/batch/elevenlabs'
 import { elevenLabsSpeechAdapter } from '@/lib/speech/realtime/providers/elevenlabs'
 
 /**
@@ -26,6 +28,11 @@ import { elevenLabsSpeechAdapter } from '@/lib/speech/realtime/providers/elevenl
  * lines end with a speaker, whether speakers match the real people, speaker names, how many segments
  * were split where the speaker changed, and the order speakers and lines arrive in. It calls ElevenLabs (about $0.27 an hour of audio) and needs no
  * database or running app; the desktop's track splitting and session hand-over are not exercised.
+ *
+ * The `batch` configurations send the same audio through the server's batch request builder and
+ * its line builder instead, as a meeting is transcribed again after Stop, so the two can be
+ * compared on the same meetings. The `opus` ones encode it first as the desktop does (needs
+ * `ffmpeg`), to measure what the codec costs.
  *
  * Fetch the audio with `scripts/meetings-eval/fetch_ami.py` (see its README), then from apps/sim:
  *
@@ -70,6 +77,13 @@ interface EvalConfig {
   keyterms: boolean
   /** Query parameters set on the session URL over what the server builds. */
   params: Readonly<Record<string, string>>
+  /** Transcribes the whole recording at once with the batch API, as after Stop, instead. */
+  batch?: {
+    /** How the audio is sent: as recorded, or encoded as the desktop encodes it. */
+    audio: 'wav' | 'opus24' | 'opus16'
+    /** Whether ElevenLabs is told how many people speak, as invitees would tell it. */
+    numSpeakers: boolean
+  }
 }
 
 /** Every configuration differs from production in this one place. */
@@ -96,7 +110,42 @@ const CONFIGS: Readonly<Record<string, EvalConfig>> = {
     keyterms: false,
     params: { infer_speaker_names: 'false' },
   },
+  batch: {
+    description: "The server's batch request after Stop (scribe_v3), the WAV as recorded",
+    keyterms: false,
+    params: {},
+    batch: { audio: 'wav', numSpeakers: false },
+  },
+  'batch-opus24': {
+    description: 'Batch, with the audio encoded as the desktop does: Opus at 24 kbps',
+    keyterms: false,
+    params: {},
+    batch: { audio: 'opus24', numSpeakers: false },
+  },
+  'batch-opus16': {
+    description: 'Batch, with the audio encoded as Opus at 16 kbps',
+    keyterms: false,
+    params: {},
+    batch: { audio: 'opus16', numSpeakers: false },
+  },
+  'batch-numspeakers': {
+    description: 'Batch, told how many people speak (an upper bound on what invitees would give)',
+    keyterms: false,
+    params: {},
+    batch: { audio: 'wav', numSpeakers: true },
+  },
+  'batch-keyterms': {
+    description: "Batch with the scenario's domain terms",
+    keyterms: true,
+    params: {},
+    batch: { audio: 'wav', numSpeakers: false },
+  },
 }
+
+/** How long one batch transcription is waited for. */
+const BATCH_TIMEOUT_MS = 15 * 60_000
+/** The desktop's own Opus settings, at each bitrate measured. */
+const OPUS_BITRATES = { opus24: '24k', opus16: '16k' } as const
 
 /** The AMI ES, IS and TS meetings are teams designing a remote control; EN meetings are unscripted. */
 const DESIGN_SCENARIO_TERMS = [
@@ -637,9 +686,129 @@ interface MeetingRun {
   record?: SessionRecord
 }
 
+/** The meeting's audio as the batch configuration sends it. */
+function batchAudio(meeting: Meeting, audio: 'wav' | 'opus24' | 'opus16'): Promise<Blob> {
+  const wav = join(dataDir, `${meeting.id}.wav`)
+  if (audio === 'wav') return readFile(wav).then((bytes) => new Blob([new Uint8Array(bytes)]))
+  const encoded = execFileSync(
+    'ffmpeg',
+    ['-v', 'error', '-i', wav, '-ac', '1', '-ar', '16000', '-c:a', 'libopus'].concat([
+      '-b:a',
+      OPUS_BITRATES[audio],
+      '-application',
+      'voip',
+      '-f',
+      'ogg',
+      '-',
+    ]),
+    { maxBuffer: 512 * 1024 * 1024 }
+  )
+  return Promise.resolve(new Blob([new Uint8Array(encoded)]))
+}
+
+/**
+ * Transcribes a meeting with the batch API exactly as the server's request builder asks, and
+ * turns the words into lines with the server's own line builder, reported as a session would have
+ * reported them: each line's voice known at once, its names once at the end.
+ */
+async function transcribeInBatch(
+  meeting: Meeting,
+  config: EvalConfig & { batch: NonNullable<EvalConfig['batch']> }
+): Promise<{
+  record: SessionRecord
+  choices: Record<string, string | string[]>
+  fields: string[]
+}> {
+  const request = {
+    diarize: true,
+    keyterms: config.keyterms ? keytermsFor(meeting.id) : [],
+    ...(config.batch.numSpeakers ? { numSpeakers: meeting.referenceSpeakers.length } : {}),
+  }
+  const audio = await batchAudio(meeting, config.batch.audio)
+  const started = performance.now()
+  const transcript = await transcribeBatch(
+    {
+      ...request,
+      source: {
+        file: audio,
+        name: `${meeting.id}.${config.batch.audio === 'wav' ? 'wav' : 'ogg'}`,
+      },
+    },
+    { signal: AbortSignal.timeout(BATCH_TIMEOUT_MS) }
+  )
+  const latencyMs = Math.round(performance.now() - started)
+  const lines = buildLines(transcript.words, 'others', [])
+  const words = transcript.words.map((word) => ({
+    text: word.text,
+    startMs: Math.round(word.start * 1_000),
+    endMs: Math.round(word.end * 1_000),
+    speaker: word.speakerId,
+  }))
+  const record: SessionRecord = {
+    segments: lines.map((line, index) => ({
+      index,
+      text: line.text,
+      words: words
+        .filter(
+          (word) =>
+            word.speaker === line.voice && word.startMs >= line.startMs && word.endMs <= line.endMs
+        )
+        .map(({ text, startMs, endMs }) => ({ text, startMs, endMs, spoken: true })),
+      receivedMs: latencyMs,
+    })),
+    speakers: lines.flatMap((line, index) =>
+      line.voice ? [{ index, speaker: line.voice, receivedMs: latencyMs }] : []
+    ),
+    merges: [],
+    names: [{ names: transcript.speakerNames, receivedMs: latencyMs }],
+    partials: 0,
+    closedMs: latencyMs,
+    endedMs: 0,
+    maxUnansweredMs: 0,
+    maxBacklogBytes: 0,
+    speakerStats: null,
+  }
+  const { body } = buildBatchRequest({ ...request, source: { url: 'https://example.invalid' } })
+  const choices: Record<string, string | string[]> = {
+    audio: config.batch.audio,
+  }
+  for (const name of new Set(body.keys())) {
+    if (name === 'source_url') continue
+    const values = body.getAll(name).map(String)
+    choices[name] = values.length === 1 ? values[0] : values
+  }
+  return { record, choices, fields: transcript.fields }
+}
+
 async function runMeeting(meeting: Meeting, config: EvalConfig): Promise<MeetingRun> {
   const started = performance.now()
   try {
+    if (config.batch) {
+      const { record, choices, fields } = await transcribeInBatch(meeting, {
+        ...config,
+        batch: config.batch,
+      })
+      const meetingScore = score(meeting, record)
+      logger.info('Meeting transcribed in batch', {
+        meeting: meeting.id,
+        wer: meetingScore.wer,
+        speakerAccuracy: meetingScore.speakerAttribution.accuracy,
+        fields,
+      })
+      return {
+        meeting: meeting.id,
+        status: 'passed',
+        durationMs: Math.round(performance.now() - started),
+        session: { ...choices, answerFields: fields },
+        score: meetingScore,
+        transcript: record.segments.map(({ index, text }) => ({
+          index,
+          speaker: record.speakers.find((entry) => entry.index === index)?.speaker ?? null,
+          text,
+        })),
+        record,
+      }
+    }
     const session = await openSession(meeting.id, config)
     const record = await transcribe(meeting, session)
     const speakerAt = finalSpeakers(record)

@@ -14,6 +14,8 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
+import { AudioUploader, type PutAudio } from '@/main/meetings/audio-uploader'
+import type { AudioVault } from '@/main/meetings/audio-vault'
 import {
   type MeetingClient,
   MeetingRequestError,
@@ -62,7 +64,8 @@ const FAILED_TO_START: Record<MeetingRequestFailure, DesktopMeetingRefusal> = {
 
 /** Hears the meeting. The way it captures sound is its own business. */
 export interface MeetingCapture {
-  start(elapsedMs: number): void
+  /** `keepAudio`: also encode what is heard, for the audio Sim transcribes again after Stop. */
+  start(elapsedMs: number, keepAudio: boolean): void
   /** Has what is being said right now reported. */
   flush(): Promise<void>
   /** Stops hearing, as {@link halt} does, but may well start again in a moment. */
@@ -82,6 +85,8 @@ interface RecorderDeps {
   client: MeetingClient
   outbox: MeetingOutbox
   capture: MeetingCapture
+  /** Where a meeting's audio waits until Sim has it, and how it is sent. */
+  audio: { vault: AudioVault; put: PutAudio }
   deviceId: string
   /** Whether the person really is signed out, when Sim says so. */
   isSignedOut(): Promise<boolean>
@@ -122,6 +127,8 @@ interface Meeting {
   names: Map<string, string>
   /** The name last kept for each number. */
   nameByNumber: Map<number, string>
+  /** Whether its audio is kept until Sim has it, as the organization said before it started. */
+  keepsAudio: boolean
 }
 
 const OPENING: DesktopMeetingRecording['tracks'] = { me: 'starting', others: 'starting' }
@@ -159,11 +166,29 @@ export class MeetingRecorder {
   /** A start Sim may have accepted without this Mac hearing so; sent again under the same id. */
   private unansweredStart: { organizationId: string; id: string; at: number } | null = null
   private readonly uploader: MeetingUploader
+  private readonly audioUploader: AudioUploader
 
   constructor(private readonly deps: RecorderDeps) {
+    const { vault, put } = deps.audio
+    this.audioUploader = new AudioUploader({
+      vault,
+      report: (meeting, body) => deps.client.reportAudio(meeting, body),
+      put,
+      isDisposed: () => this.disposed,
+    })
     this.uploader = new MeetingUploader({
       client: deps.client,
       outbox: deps.outbox,
+      audioOf: ({ id, capture }) => vault.tracksFor({ meetingId: id, capture }),
+      onAudio: (meeting, capture, uploads) => {
+        const done =
+          uploads.length > 0
+            ? this.audioUploader.upload(meeting, capture, uploads)
+            : vault.discard(meeting.id, capture)
+        void done.catch((error: unknown) =>
+          logger.error('Could not put away meeting audio', { error: getErrorMessage(error) })
+        )
+      },
       onRefused: (error, { meetingId, request, seqs }) =>
         this.handleRefusal(error, meetingId, request, seqs),
       onRenumbered: (meetingId, renumbered) => {
@@ -224,8 +249,12 @@ export class MeetingRecorder {
     return this.live() !== null
   }
 
-  async start(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
-    return this.begin(() => this.startMeeting(input))
+  /** `keepAudio`: the organization has its meetings transcribed again after Stop. */
+  async start(
+    input: DesktopMeetingStart,
+    { keepAudio = false }: { keepAudio?: boolean } = {}
+  ): Promise<DesktopMeetingActionResult> {
+    return this.begin(() => this.startMeeting(input, keepAudio))
   }
 
   pause(notice: DesktopMeetingNotice | null = null): void {
@@ -238,8 +267,13 @@ export class MeetingRecorder {
     this.changed()
   }
 
-  /** Goes on after a pause, or after a Stop if that is still allowed. */
-  async resume(): Promise<DesktopMeetingActionResult> {
+  /**
+   * Goes on after a pause, or after a Stop if that is still allowed; `keepAudio` is for the
+   * capture a Stop's resume begins, as the organization says now.
+   */
+  async resume({
+    keepAudio = false,
+  }: { keepAudio?: boolean } = {}): Promise<DesktopMeetingActionResult> {
     const { meeting } = this
     if (meeting?.phase === 'paused') {
       meeting.phase = 'recording'
@@ -252,7 +286,7 @@ export class MeetingRecorder {
     if (meeting?.phase !== 'stopped' || !meeting.resumable) {
       return { ok: false, reason: 'not_resumable' }
     }
-    return this.begin(() => this.resumeMeeting(meeting))
+    return this.begin(() => this.resumeMeeting(meeting, keepAudio))
   }
 
   /** Ends the recording; its lines, and then the Stop itself, follow as Sim can be reached. */
@@ -331,6 +365,7 @@ export class MeetingRecorder {
     this.stopTimers()
     this.uploader.dispose()
     this.deps.capture.abort()
+    void this.deps.audio.vault.discardAll()
     this.meeting = null
     this.deps.onState(null)
   }
@@ -340,7 +375,17 @@ export class MeetingRecorder {
     const { meeting } = this
     if (!meeting || this.disposed) return
     const meetingId = meeting.id
+    const target = { meetingId, capture: meeting.capture }
     switch (event.type) {
+      case 'audio':
+        if (meeting.keepsAudio) this.deps.audio.vault.packet(target, event)
+        break
+      case 'audio-span':
+        if (meeting.keepsAudio) this.deps.audio.vault.span(target, event)
+        break
+      case 'audio-failed':
+        this.deps.audio.vault.fail(target, event.track, event.reason)
+        break
       case 'line': {
         const { ref, ...line } = event.line
         const numbered = this.deps.outbox.addLine(meetingId, line)
@@ -456,7 +501,10 @@ export class MeetingRecorder {
     }
   }
 
-  private async startMeeting(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
+  private async startMeeting(
+    input: DesktopMeetingStart,
+    keepsAudio: boolean
+  ): Promise<DesktopMeetingActionResult> {
     const { organizationId } = input
     const unanswered =
       this.unansweredStart?.organizationId === organizationId ? this.unansweredStart : null
@@ -475,7 +523,7 @@ export class MeetingRecorder {
     if (this.disposed) return { ok: false, reason: 'signed_out' }
     if (!started.active) {
       // The earlier start went through, and Sim has since given up on that meeting.
-      return unanswered ? this.startMeeting(input) : { ok: false, reason: 'failed' }
+      return unanswered ? this.startMeeting(input, keepsAudio) : { ok: false, reason: 'failed' }
     }
     const { title, startedAt, capture, ageMs } = started
     const { id, at } = attempt
@@ -484,7 +532,7 @@ export class MeetingRecorder {
     const zeroAt = Date.now() - elapsedMs
     this.deps.outbox.add({ organizationId, id, title, startedAt, capture, zeroAt })
     const clock = new MeetingClock(elapsedMs)
-    this.record({ organizationId, id, title, startedAt, capture, clock })
+    this.record({ organizationId, id, title, startedAt, capture, clock, keepsAudio })
     return { ok: true }
   }
 
@@ -510,7 +558,10 @@ export class MeetingRecorder {
     }
   }
 
-  private async resumeMeeting(meeting: Meeting): Promise<DesktopMeetingActionResult> {
+  private async resumeMeeting(
+    meeting: Meeting,
+    keepsAudio: boolean
+  ): Promise<DesktopMeetingActionResult> {
     const { deviceId, client, outbox } = this.deps
     const { resumable } = meeting
     if (!resumable) return { ok: false, reason: 'not_resumable' }
@@ -519,10 +570,12 @@ export class MeetingRecorder {
       if (this.disposed) return { ok: false, reason: 'signed_out' }
       const { organizationId, id, startedAt, clock } = meeting
       const { title, capture } = resumed
-      const { nextSeq, nextSpeaker } = resumable
+      // Sim numbers lines of its own when it transcribes a capture again, past any this Mac gave.
+      const nextSeq = Math.max(resumable.nextSeq, resumed.nextSeq ?? 0)
+      const nextSpeaker = Math.max(resumable.nextSpeaker, resumed.nextSpeaker ?? 0)
       const zeroAt = Math.round(Date.now() - clock.now())
       outbox.add({ organizationId, id, title, startedAt, capture, zeroAt, nextSeq, nextSpeaker })
-      this.record({ organizationId, id, title, startedAt, capture, clock })
+      this.record({ organizationId, id, title, startedAt, capture, clock, keepsAudio })
       return { ok: true }
     } catch (error) {
       if (error instanceof MeetingRequestError && error.detail.reason === 'not_resumable') {
@@ -534,9 +587,13 @@ export class MeetingRecorder {
   }
 
   private record(
-    meeting: Pick<Meeting, 'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock'>
+    meeting: Pick<
+      Meeting,
+      'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock' | 'keepsAudio'
+    >
   ): void {
-    this.meeting = { ...this.idle(meeting), phase: 'recording', stoppedAtMs: null }
+    const { keepsAudio, ...rest } = meeting
+    this.meeting = { ...this.idle(rest), phase: 'recording', stoppedAtMs: null, keepsAudio }
     this.connection = 'online'
     this.stopTimers()
     this.heartbeatTimer = setInterval(() => this.beat(), HEARTBEAT_MS)
@@ -564,6 +621,7 @@ export class MeetingRecorder {
       speakerBySeq: new Map(),
       names: new Map(),
       nameByNumber: new Map(),
+      keepsAudio: false,
     }
   }
 
@@ -571,7 +629,7 @@ export class MeetingRecorder {
     const elapsedMs = meeting.clock.now()
     meeting.tracks = { ...OPENING }
     meeting.heardUntilMs = { me: Math.round(elapsedMs), others: Math.round(elapsedMs) }
-    this.deps.capture.start(elapsedMs)
+    this.deps.capture.start(elapsedMs, meeting.keepsAudio)
     this.changed()
   }
 
@@ -721,6 +779,12 @@ export class MeetingRecorder {
     seqs: readonly number[] = []
   ): Promise<boolean> {
     const { outbox } = this.deps
+    // What Sim will no longer take for the meeting includes its audio.
+    const refusesAudio =
+      error.failure === 'gone' ||
+      error.failure === 'forbidden' ||
+      (error.failure === 'conflict' && request === 'stop')
+    if (refusesAudio) void this.deps.audio.vault.discard(meetingId)
     switch (error.failure) {
       case 'signed_out':
         if (!(await this.deps.isSignedOut())) return false
@@ -804,6 +868,10 @@ export class MeetingRecorder {
 
   private async hearOut(meeting: Meeting, stage: 'stopping' | 'ended'): Promise<void> {
     await this.deps.capture.halt()
+    // Whatever reached it, ended or not: a page gone during a long pause says nothing more.
+    const target = { meetingId: meeting.id, capture: meeting.capture }
+    if (stage === 'stopping') await this.deps.audio.vault.seal(target)
+    else await this.deps.audio.vault.discard(meeting.id, meeting.capture)
     if (this.disposed) return
     if (!this.deps.outbox.get(meeting.id)) {
       // Cut off while it was being heard out.
@@ -820,6 +888,7 @@ export class MeetingRecorder {
     const { meeting } = this
     if (!meeting || meeting.phase === 'stopped') return
     this.deps.capture.abort()
+    void this.deps.audio.vault.discard(meeting.id)
     this.close(meeting, 'stopped', notice)
     void this.uploader.sendNow()
   }

@@ -26,10 +26,12 @@ const line = (seq: number): TranscriptLine => ({
 
 /** The transcript as the server holds it. */
 let stored: TranscriptLine[]
-let status: 'recording' | 'ready'
+let status: 'recording' | 'processing' | 'ready'
+let revision: number
 let shown: TranscriptLine[]
 let fetchMock = setupGlobalFetchMock()
 let root: Root
+let client: QueryClient
 let transcript: ReturnType<typeof useMeetingTranscript>
 
 function Transcript() {
@@ -38,6 +40,7 @@ function Transcript() {
     status,
     endedAt: status === 'ready' ? new Date(0).toISOString() : null,
     transcriptUnavailable: null,
+    transcriptRevision: revision,
   })
   shown = transcript.data?.pages.flatMap((page) => page.lines) ?? []
   return null
@@ -47,9 +50,10 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
 async function open() {
   root = createRoot(document.createElement('div'))
+  client = new QueryClient()
   await act(async () =>
     root.render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={client}>
         <Transcript />
         <Transcript />
       </QueryClientProvider>
@@ -66,6 +70,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   status = 'recording'
+  revision = 0
   stored = Array.from({ length: 4_999 }, (_, seq) => line(seq))
   fetchMock = setupGlobalFetchMock()
   fetchMock.mockImplementation(async (input) => {
@@ -170,5 +175,23 @@ describe('watching the transcript of a three-hour meeting', () => {
     fetchMock.mockClear()
     await wait(5 * MINUTE_MS)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('shows a transcript transcribed again in place of the old one, nothing of it twice', async () => {
+    status = 'processing'
+    stored = [line(0), line(1), line(2)]
+    await open()
+    stored = [line(0), { ...line(3), text: 'refined' }, { ...line(4), text: 'refined' }]
+    revision = 1
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Transcript />
+          <Transcript />
+        </QueryClientProvider>
+      )
+    )
+    await wait(6_000)
+    expect(shown.map(({ seq }) => seq)).toEqual([0, 3, 4])
   })
 })

@@ -11,8 +11,11 @@ export const CONSENT = {
   reminder:
     'This meeting will be transcribed. Let everyone in the meeting know before you continue.',
   organization: (name: string) => `It will be kept in ${name}.`,
-  notice:
-    "Heads up: I'm using Sim to transcribe this meeting for my notes. No audio is saved. Let me know if you'd rather I didn't.",
+  /** `keepsAudio`: its audio is kept until it has been transcribed again, so it is not said. */
+  notice: (keepsAudio: boolean) =>
+    keepsAudio
+      ? "Heads up: I'm using Sim to transcribe this meeting for my notes. Let me know if you'd rather I didn't."
+      : "Heads up: I'm using Sim to transcribe this meeting for my notes. No audio is saved. Let me know if you'd rather I didn't.",
 } as const
 
 function remedyAction(remedy: MeetingRemedy): { command: PillCommand; label: string } {

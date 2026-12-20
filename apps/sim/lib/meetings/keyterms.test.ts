@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type KeytermSources, meetingKeyterms } from '@/lib/meetings/keyterms'
+import { BATCH_KEYTERM_LIMITS, type KeytermSources, meetingKeyterms } from '@/lib/meetings/keyterms'
 
 const sources = (overrides: Partial<KeytermSources> = {}): KeytermSources => ({
   ownerName: 'Ada Lovelace',
@@ -51,5 +51,21 @@ describe('meetingKeyterms', () => {
     const capped = meetingKeyterms(sources({ attendeeNames: long }))
     expect(capped.join('').length).toBeLessThanOrEqual(1_000)
     expect(capped.length).toBeLessThan(30)
+  })
+
+  it('takes every person a batch request can, past the realtime limits', () => {
+    const many = Array.from({ length: 150 }, (_, i) => `${'n'.repeat(30)} Person ${i}`)
+    const terms = meetingKeyterms(sources({ attendeeNames: many }), BATCH_KEYTERM_LIMITS)
+    expect(terms).toHaveLength(152)
+    expect(terms.at(-1)).toBe('Acme')
+  })
+
+  it('leaves out a batch term of more than five words, which ElevenLabs refuses', () => {
+    expect(
+      meetingKeyterms(
+        sources({ attendeeNames: ['Maria de la Cruz Santos', 'Maria de la Cruz Santos Ruiz'] }),
+        BATCH_KEYTERM_LIMITS
+      )
+    ).toEqual(['Ada Lovelace', 'Maria de la Cruz Santos', 'Acme'])
   })
 })

@@ -43,6 +43,11 @@ export function currentRealtimeSpeechModel(
   return (configuredAdapter() ?? getRealtimeSpeechAdapter('elevenlabs')).model(purpose, keyterms)
 }
 
+/** Whether this deployment's speech goes to ElevenLabs, whose batch API can transcribe a meeting again. */
+export function isElevenLabsSpeech(): boolean {
+  return configuredAdapter()?.protocol === 'elevenlabs-realtime'
+}
+
 /** Whether this deployment can transcribe speech at all, for a client that speaks every protocol. */
 export function hasSTTService(): boolean {
   return configuredAdapter() !== null

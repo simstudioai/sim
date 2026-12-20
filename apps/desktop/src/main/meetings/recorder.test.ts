@@ -4,11 +4,14 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import type { DesktopMeetingRecording, DesktopMeetingTranscriptEvent } from '@sim/desktop-bridge'
+import { isRecordLike } from '@sim/utils/object'
 import { safeStorage } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 
+import type { PutAudio } from '@/main/meetings/audio-uploader'
+import { AudioVault } from '@/main/meetings/audio-vault'
 import { createMeetingClient, type TranscriptLine } from '@/main/meetings/client'
 import { createMeetingOutbox, type MeetingOutbox } from '@/main/meetings/outbox'
 import { MeetingRecorder } from '@/main/meetings/recorder'
@@ -41,6 +44,10 @@ interface RequestBody {
   speakerNames?: { label: string; name: string }[]
   capture: number
   status: 'recording' | 'paused'
+  audio?: { tracks: { track: string; bytes: number }[] }
+  track?: string
+  outcome?: string
+  timeline?: unknown[]
 }
 
 type Fault =
@@ -64,6 +71,14 @@ class FakeSim {
   received = 0
   /** The key terms heartbeats answer with; left out while undefined. */
   keyterms: string[] | undefined
+  /** The audio each Stop said this Mac holds. */
+  stopAudio: (RequestBody['audio'] | undefined)[] = []
+  /** Whether a Stop that names audio is answered with where to send it, and until when. */
+  wantsAudio: { expiresAt: string } | null = null
+  /** What this Mac said of each upload. */
+  audioReports: Pick<RequestBody, 'track' | 'outcome' | 'timeline'>[] = []
+  /** The lines and speakers a resume answers with, as Sim gives them after transcribing again. */
+  resumeNumbers: { nextSeq: number; nextSpeaker: number } | null = null
 
   readonly fetch = async (url: string, init: RequestInit): Promise<Response> => {
     const [, id = '', action = 'start'] =
@@ -204,12 +219,31 @@ class FakeSim {
         if (!isActive(meeting) && meeting.endedBy !== 'watchdog') return over()
         Object.assign(meeting, { status: body.status, endedBy: null, endedAt: null })
         return ok(meeting)
-      case 'stop':
+      case 'stop': {
         if (body.capture === meeting.capture) {
           if (isActive(meeting)) this.end(meeting, 'owner')
           else if (meeting.endedBy === 'watchdog') meeting.endedBy = 'owner'
         }
-        return [200, { resumable: meeting.endedBy === 'owner' }]
+        this.stopAudio.push(body.audio)
+        const uploads =
+          body.audio && this.wantsAudio
+            ? body.audio.tracks.map(({ track }) => ({
+                track,
+                url: `https://storage.test/${track}`,
+                headers: { 'Content-Type': 'audio/ogg' },
+                expiresAt: this.wantsAudio?.expiresAt,
+              }))
+            : null
+        return [
+          200,
+          { resumable: meeting.endedBy === 'owner', ...(uploads ? { audio: { uploads } } : {}) },
+        ]
+      }
+      case 'audio': {
+        const { track, outcome, timeline } = body
+        this.audioReports.push({ track, outcome, ...(timeline ? { timeline } : {}) })
+        return [200, { accepted: true }]
+      }
       case 'resume':
         if (isActive(meeting) && body.capture === meeting.capture) return ok(meeting)
         if (body.capture !== meeting.capture + 1 || meeting.endedBy === 'takeover') {
@@ -221,6 +255,10 @@ class FakeSim {
           endedBy: null,
           endedAt: null,
         })
+        if (this.resumeNumbers) {
+          const [status, answer] = ok(meeting)
+          return [status, isRecordLike(answer) ? { ...answer, ...this.resumeNumbers } : answer]
+        }
         return ok(meeting)
       case 'speech-session':
         if (meeting.status !== 'recording' || body.capture !== meeting.capture) {
@@ -254,6 +292,12 @@ let state: DesktopMeetingRecording | null
 let transcript: DesktopMeetingTranscriptEvent[]
 /** The meetings told of as over. */
 let settled: string[]
+let audioDir: string
+let vault: AudioVault
+/** What reached storage, by URL. */
+let stored: Map<string, Buffer>
+/** How storage answers a PUT. */
+let storageStatus: number
 
 function fakeCapture() {
   return {
@@ -273,10 +317,20 @@ async function launch(): Promise<void> {
   outbox = createMeetingOutbox(filePath)
   await outbox.load()
   capture = fakeCapture()
+  vault = new AudioVault(audioDir)
+  const put: PutAudio = async ({ url, body, bytes }) => {
+    const chunks: Buffer[] = []
+    for await (const chunk of body) chunks.push(Buffer.from(chunk))
+    const sent = Buffer.concat(chunks)
+    expect(sent.length).toBe(bytes)
+    stored.set(url, sent)
+    return storageStatus
+  }
   recorder = new MeetingRecorder({
     client: createMeetingClient({ origin: () => 'https://sim.test', fetch: sim.fetch }),
     outbox,
     capture,
+    audio: { vault, put },
     deviceId: 'device-1',
     isSignedOut: async () => signedOut,
     onState: (next) => {
@@ -348,6 +402,9 @@ beforeEach(async () => {
   transcript = []
   settled = []
   filePath = join(await mkdtemp(join(tmpdir(), 'sim-meetings-')), 'outbox.json')
+  audioDir = join(dirname(filePath), 'meeting-audio')
+  stored = new Map()
+  storageStatus = 200
   await launch()
 })
 
@@ -771,7 +828,7 @@ describe('starting', () => {
     await advance(20 * SECOND)
     await startRecording()
     expect(sim.meetings.size).toBe(1)
-    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(25 * SECOND, -3.5))
+    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(25 * SECOND, -3.5), false)
   })
 
   it.each(
@@ -793,7 +850,7 @@ describe('starting', () => {
       sim.fault = () => null
       await advance(is.afterMs - 5 * SECOND)
       await startRecording()
-      expect(capture.start).toHaveBeenLastCalledWith(expect.closeTo(is.elapsedMs, -3.5))
+      expect(capture.start).toHaveBeenLastCalledWith(expect.closeTo(is.elapsedMs, -3.5), false)
       await advance(MINUTE)
       expect(state?.phase).toBe('recording')
     }
@@ -918,7 +975,7 @@ describe('time', () => {
     await recorder.resume()
     expect(await recorder.openSpeechSession('me')).toHaveProperty('url')
     expect(sim.only().status).toBe('recording')
-    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(MINUTE, -3))
+    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(MINUTE, -3), false)
   })
 
   it('stops after three hours of the meeting, whatever the system clock does', async () => {
@@ -958,7 +1015,7 @@ describe('time', () => {
       expect(sim.only().status).toBe('paused')
 
       await recorder.resume()
-      expect(capture.start).toHaveBeenCalledWith(expect.closeTo(11 * MINUTE, -3))
+      expect(capture.start).toHaveBeenCalledWith(expect.closeTo(11 * MINUTE, -3), false)
     })
 
     it('ends the recording after ten minutes, paused or not', async () => {
@@ -1013,7 +1070,7 @@ describe('tracks', () => {
     await advance(MINUTE)
     capture.start.mockClear()
     recorder.captureCrashed()
-    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(MINUTE, -3))
+    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(MINUTE, -3), false)
     await advance(30 * SECOND)
     recorder.captureCrashed()
     await settle()
@@ -1464,4 +1521,134 @@ it('sends and shows nothing more once its account is let go mid-recording', asyn
   await advance(MINUTE)
   expect(state).toBeNull()
   expect(sim.requests).toHaveLength(requests)
+})
+
+describe('audio kept for Sim to transcribe again', () => {
+  const later = () => new Date(Date.now() + 15 * MINUTE).toISOString()
+  const audioFiles = () => (existsSync(audioDir) ? readdirSync(audioDir) : [])
+
+  /** What the recorder page hands on of a track: a stretch heard from `meetingMs`, three packets. */
+  function hearAudio(track: 'me' | 'others', meetingMs = SECOND): void {
+    recorder.heard({ type: 'audio-span', track, segment: 's1', segmentMs: 0, meetingMs })
+    for (let i = 0; i < 3; i += 1) {
+      const data = new Uint8Array([0xfc, i, 1, 2, 3])
+      recorder.heard({ type: 'audio', track, segment: 's1', data, durationUs: 20_000 })
+    }
+  }
+
+  async function recordWithAudio(): Promise<void> {
+    const started = recorder.start({ organizationId: ORG }, { keepAudio: true })
+    await settle()
+    expect(await started).toEqual({ ok: true })
+    expect(capture.start).toHaveBeenLastCalledWith(expect.any(Number), true)
+    hearAudio('me')
+    hearAudio('others')
+  }
+
+  it('names what it holds with its Stop, sends it where Sim says, reports it, and deletes it', async () => {
+    sim.wantsAudio = { expiresAt: later() }
+    await recordWithAudio()
+    await recorder.stop()
+    await advance(MINUTE)
+
+    expect(sim.stopAudio).toEqual([
+      {
+        tracks: [
+          { track: 'me', bytes: expect.any(Number) },
+          { track: 'others', bytes: expect.any(Number) },
+        ],
+      },
+    ])
+    const sentMe = stored.get('https://storage.test/me')
+    expect(sentMe?.subarray(0, 4).toString()).toBe('OggS')
+    expect(sentMe?.length).toBe(sim.stopAudio[0]?.tracks[0].bytes)
+    expect(sim.audioReports).toHaveLength(2)
+    expect(sim.audioReports).toEqual(
+      expect.arrayContaining([
+        { track: 'me', outcome: 'uploaded', timeline: [{ fileMs: 0, meetingMs: SECOND }] },
+        { track: 'others', outcome: 'uploaded', timeline: [{ fileMs: 0, meetingMs: SECOND }] },
+      ])
+    )
+    expect(audioFiles()).toEqual([])
+  })
+
+  it('deletes the audio at once when Sim does not ask for it', async () => {
+    await recordWithAudio()
+    // Files are written on the thread pool, which a few turns of the event loop may not outlast.
+    await vi.waitFor(() => expect(audioFiles()).toHaveLength(2))
+    await recorder.stop()
+    await advance(MINUTE)
+    expect(sim.stopAudio).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(sim.audioReports).toEqual([])
+    expect(audioFiles()).toEqual([])
+  })
+
+  it('tells Sim the audio is unavailable once its URL has expired, and deletes it', async () => {
+    sim.wantsAudio = { expiresAt: new Date(Date.now() - SECOND).toISOString() }
+    await recordWithAudio()
+    await recorder.stop()
+    await advance(MINUTE)
+    expect(stored.size).toBe(0)
+    expect(sim.audioReports).toHaveLength(2)
+    expect(sim.audioReports).toEqual(
+      expect.arrayContaining([
+        { track: 'me', outcome: 'unavailable' },
+        { track: 'others', outcome: 'unavailable' },
+      ])
+    )
+    expect(audioFiles()).toEqual([])
+  })
+
+  it('gives up on a track storage refuses, without trying it again', async () => {
+    sim.wantsAudio = { expiresAt: later() }
+    storageStatus = 403
+    await recordWithAudio()
+    await recorder.stop()
+    await advance(MINUTE)
+    expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['unavailable', 'unavailable'])
+    expect(audioFiles()).toEqual([])
+  })
+
+  it('names no audio in a Stop a later run sends: the keys went with the run that recorded it', async () => {
+    sim.wantsAudio = { expiresAt: later() }
+    await recordWithAudio()
+    sim.fault = (action) => (action === 'stop' ? 'offline' : null)
+    await recorder.stop()
+    await advance(10 * SECOND)
+    await crash()
+    sim.fault = () => null
+    await launch()
+    await advance(MINUTE)
+    expect(sim.stopAudio).toEqual([undefined])
+    expect(stored.size).toBe(0)
+  })
+
+  it('keeps nothing of a meeting the organization does not have transcribed again', async () => {
+    sim.wantsAudio = { expiresAt: later() }
+    await startRecording()
+    expect(capture.start).toHaveBeenLastCalledWith(expect.any(Number), false)
+    hearAudio('me')
+    await recorder.stop()
+    await advance(MINUTE)
+    expect(audioFiles()).toEqual([])
+    expect(sim.stopAudio).toEqual([undefined])
+  })
+
+  it('numbers lines after the ones Sim gave a capture it transcribed again, once resumed', async () => {
+    await startRecording()
+    say('before')
+    await recorder.stop()
+    await advance(MINUTE)
+    sim.resumeNumbers = { nextSeq: 500, nextSpeaker: 9 }
+    await recorder.resume()
+    await advance(SECOND)
+    const ref = 'others:b:1'
+    say('after', { track: 'others', ref })
+    recorder.heard({ type: 'speaker', ref, session: 'others:b', speaker: 's0' })
+    await advance(MINUTE)
+    const after = [...sim.only().lines.values()].find(({ text }) => text === 'after')
+    expect(after?.seq).toBe(500)
+    expect([...sim.only().speakers.values()]).toEqual(['Speaker 9'])
+  })
 })

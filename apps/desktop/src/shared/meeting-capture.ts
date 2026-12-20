@@ -22,9 +22,10 @@ export interface Microphone {
 export type CaptureCommand =
   /**
    * Opens both tracks; `elapsedMs` is the meeting time now. `microphone` is the device chosen to
-   * be heard through, or null for whichever this Mac uses.
+   * be heard through, or null for whichever this Mac uses. `keepAudio` also encodes what is heard,
+   * for Sim to transcribe again once the meeting stops.
    */
-  | { type: 'start'; elapsedMs: number; microphone: string | null }
+  | { type: 'start'; elapsedMs: number; microphone: string | null; keepAudio: boolean }
   /** Hears the person through another microphone from now on, as `start` names it. */
   | { type: 'microphone'; microphone: string | null }
   /** Closes both tracks, sends what was still being said, and answers `halted` by the same id. */
@@ -66,6 +67,31 @@ export type CaptureEvent =
   | { type: 'halted'; id: number }
   /** The microphones this Mac has now, besides its default; none while their names are withheld. */
   | { type: 'microphones'; microphones: Microphone[] }
+  /**
+   * A packet of a track's encoded audio. `segment` names one run of the page's encoder; `head` is
+   * the encoder's `decoderConfig.description`, with its first packet.
+   */
+  | {
+      type: 'audio'
+      track: DesktopMeetingTrack
+      segment: string
+      data: Uint8Array
+      durationUs: number
+      head?: Uint8Array
+    }
+  /** Sound from `segmentMs` into a run of the encoder was heard at `meetingMs`. */
+  | {
+      type: 'audio-span'
+      track: DesktopMeetingTrack
+      segment: string
+      segmentMs: number
+      meetingMs: number
+    }
+  /** A track's audio could not be encoded; what it had is not worth sending. */
+  | { type: 'audio-failed'; track: DesktopMeetingTrack; reason: string }
+
+/** Opus at 24 kbit/s keeps speech as speech-to-text needs it, at about 11 MB an hour. */
+export const MEETING_AUDIO_BITRATE = 24_000
 
 /** Why there is no speech-to-text session to be had now, and how long Sim asked to be left alone. */
 export interface NoSpeechSession {

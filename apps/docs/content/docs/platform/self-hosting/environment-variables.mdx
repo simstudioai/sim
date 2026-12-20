@@ -146,6 +146,8 @@ When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropi
 
 Voice input and meeting notes transcribe speech live. The browser or the desktop app streams audio straight to the provider, with a short-lived credential Sim issues for each session.
 
+With ElevenLabs and S3, Azure Blob or Google Cloud storage, the desktop app also uploads each meeting's audio when it ends, so ElevenLabs can transcribe it again for a more accurate transcript before the notes are written. The audio is deleted once that is done, and in any case within six hours. Organization admins can turn this off in meeting settings.
+
 | Variable | Description |
 |----------|-------------|
 | `SPEECH_TO_TEXT_PROVIDER` | `elevenlabs`, `openai`, or `aws-transcribe`. Unset, Sim uses ElevenLabs when `ELEVENLABS_API_KEY` is set and nothing otherwise: OpenAI and Amazon Transcribe are used only when named here. OpenAI also needs `ALLOWED_MODEL_PROVIDERS` to allow `openai`. An unknown value turns speech-to-text off, with a warning in the app log. Update every desktop app before naming `openai` or `aws-transcribe`: desktop apps released before this setting speak only ElevenLabs, and are refused meeting notes once another provider is named. Keeping `ELEVENLABS_API_KEY` set does not send them to ElevenLabs instead |
