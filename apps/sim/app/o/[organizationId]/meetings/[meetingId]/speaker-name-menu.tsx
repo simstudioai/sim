@@ -81,7 +81,7 @@ function SpeakerNameOptions({ meeting, label, name, saving, onSave }: SpeakerNam
   }, [])
 
   // The owner's own voice is on their microphone, never this track.
-  const ownAddress = session?.user.email.toLowerCase()
+  const ownAddress = session?.user?.email.toLowerCase()
   const invited = [
     ...new Set(
       meeting.attendees.flatMap((attendee) =>

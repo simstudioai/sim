@@ -99,8 +99,8 @@ export async function selectSpeakerNames(meetingId: string): Promise<NamedSpeake
     .from(meetingSpeaker)
     .where(eq(meetingSpeaker.meetingId, meetingId))
     .orderBy(asc(meetingSpeaker.label))
-  return rows.flatMap(({ label, ownerName, inferredName }) => {
-    if (ownerName !== null) return [{ label, name: ownerName, source: 'owner' as const }]
-    return inferredName === null ? [] : [{ label, name: inferredName, source: 'inferred' as const }]
+  return rows.flatMap<NamedSpeaker>(({ label, ownerName, inferredName }) => {
+    if (ownerName !== null) return [{ label, name: ownerName, source: 'owner' }]
+    return inferredName === null ? [] : [{ label, name: inferredName, source: 'inferred' }]
   })
 }

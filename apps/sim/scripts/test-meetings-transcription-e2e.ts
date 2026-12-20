@@ -287,7 +287,10 @@ async function transcribe(meeting: Meeting, session: SpeechSession): Promise<Ses
       record.partials += 1
     },
     onSegment: (segment) => record.segments.push({ ...segment, receivedMs: at() }),
-    onSpeaker: (index, speaker) => record.speakers.push({ index, speaker, receivedMs: at() }),
+    onSpeaker: (index, speaker) => {
+      // Null is a segment it recognized nobody in, which leaves the line without a speaker.
+      if (speaker !== null) record.speakers.push({ index, speaker, receivedMs: at() })
+    },
     onSpeakersMerged: (from, to) => record.merges.push({ from, to, receivedMs: at() }),
     onSpeakerNames: (names) => record.names.push({ names: parseNames(names), receivedMs: at() }),
     onClosed: () => {

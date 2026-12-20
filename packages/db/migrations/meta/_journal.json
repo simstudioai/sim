@@ -3725,6 +3725,13 @@
       "when": 1797735789849,
       "tag": "0532_table_run_governed_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 533,
+      "version": "7",
+      "when": 1797799860763,
+      "tag": "0533_meeting_speaker",
+      "breakpoints": true
     }
   ]
 }
