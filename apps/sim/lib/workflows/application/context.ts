@@ -5,12 +5,16 @@ import {
   workflow,
   workflowDeploymentVersion,
   workflowExecutionLogs,
+  workspace,
 } from '@sim/db/schema'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { getJobQueue } from '@/lib/core/async-jobs'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { WORKFLOW_EXECUTION_JOB_ID_PREFIX } from '@/lib/workflows/executor/execution-job-ids'
-import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
+import {
+  toWorkspaceApplicationContext,
+  WORKSPACE_APPLICATION_CONTEXT_COLUMNS,
+} from '@/lib/workspaces/application/context-row'
 
 export interface ActiveWorkflowApplicationContext {
   workflowId: string
@@ -33,32 +37,68 @@ export interface ActiveWorkflowDeploymentVersionApplicationContext extends Activ
   deploymentVersionId: string
 }
 
+interface WorkflowContextRow {
+  workflow: typeof workflow.$inferSelect | null
+  workspace: Parameters<typeof toWorkspaceApplicationContext>[0] | null
+}
+
+/** Selects the workflow with its workspace; pair with a left join on {@link JOIN_ACTIVE_WORKSPACE}. */
+const WORKFLOW_CONTEXT_SELECTION = { workflow, workspace: WORKSPACE_APPLICATION_CONTEXT_COLUMNS }
+
+const JOIN_ACTIVE_WORKSPACE = and(
+  eq(workspace.id, workflow.workspaceId),
+  isNull(workspace.archivedAt)
+)
+
+const JOIN_ACTIVE_WORKFLOW = and(
+  eq(workflow.id, workflowExecutionLogs.workflowId),
+  isNull(workflow.archivedAt)
+)
+
+/** An absent workflow, a workspace mismatch, and an inactive workspace are the same not-found. */
+function toWorkflowApplicationContext(
+  row: WorkflowContextRow | undefined,
+  assertedWorkspaceId: string | undefined
+): ActiveWorkflowApplicationContext {
+  const canonicalWorkflow = row?.workflow
+  if (
+    !canonicalWorkflow?.workspaceId ||
+    (assertedWorkspaceId !== undefined && assertedWorkspaceId !== canonicalWorkflow.workspaceId) ||
+    !row?.workspace?.id
+  ) {
+    throw new OrchestrationError('not_found', 'Workflow not found')
+  }
+  return {
+    ...toWorkspaceApplicationContext(row.workspace),
+    workflowId: canonicalWorkflow.id,
+    workflow: canonicalWorkflow,
+  }
+}
+
+async function resolveWorkflowApplicationContext(input: {
+  workflowId: string
+  assertedWorkspaceId?: string
+  includeArchived: boolean
+}): Promise<ActiveWorkflowApplicationContext> {
+  const [row] = await db
+    .select(WORKFLOW_CONTEXT_SELECTION)
+    .from(workflow)
+    .leftJoin(workspace, JOIN_ACTIVE_WORKSPACE)
+    .where(
+      and(
+        eq(workflow.id, input.workflowId),
+        input.includeArchived ? undefined : isNull(workflow.archivedAt)
+      )
+    )
+    .limit(1)
+  return toWorkflowApplicationContext(row, input.assertedWorkspaceId)
+}
+
 export async function resolveActiveWorkflowApplicationContext(input: {
   workflowId: string
   assertedWorkspaceId?: string
 }): Promise<ActiveWorkflowApplicationContext> {
-  const [canonicalWorkflow] = await db
-    .select({
-      workflowId: workflow.id,
-      workflow,
-      workspaceId: workflow.workspaceId,
-    })
-    .from(workflow)
-    .where(and(eq(workflow.id, input.workflowId), isNull(workflow.archivedAt)))
-    .limit(1)
-
-  if (
-    !canonicalWorkflow?.workspaceId ||
-    (input.assertedWorkspaceId !== undefined &&
-      input.assertedWorkspaceId !== canonicalWorkflow.workspaceId)
-  ) {
-    throw new OrchestrationError('not_found', 'Workflow not found')
-  }
-  const workspaceContext = await loadActiveWorkspaceApplicationContext(
-    canonicalWorkflow.workspaceId
-  )
-  if (!workspaceContext) throw new OrchestrationError('not_found', 'Workflow not found')
-  return { ...workspaceContext, ...canonicalWorkflow, workspaceId: workspaceContext.workspaceId }
+  return resolveWorkflowApplicationContext({ ...input, includeArchived: false })
 }
 
 /**
@@ -72,28 +112,7 @@ export async function resolveArchivedWorkflowApplicationContext(input: {
   workflowId: string
   assertedWorkspaceId?: string
 }): Promise<ActiveWorkflowApplicationContext> {
-  const [canonicalWorkflow] = await db
-    .select({
-      workflowId: workflow.id,
-      workflow,
-      workspaceId: workflow.workspaceId,
-    })
-    .from(workflow)
-    .where(eq(workflow.id, input.workflowId))
-    .limit(1)
-
-  if (
-    !canonicalWorkflow?.workspaceId ||
-    (input.assertedWorkspaceId !== undefined &&
-      input.assertedWorkspaceId !== canonicalWorkflow.workspaceId)
-  ) {
-    throw new OrchestrationError('not_found', 'Workflow not found')
-  }
-  const workspaceContext = await loadActiveWorkspaceApplicationContext(
-    canonicalWorkflow.workspaceId
-  )
-  if (!workspaceContext) throw new OrchestrationError('not_found', 'Workflow not found')
-  return { ...workspaceContext, ...canonicalWorkflow, workspaceId: workspaceContext.workspaceId }
+  return resolveWorkflowApplicationContext({ ...input, includeArchived: true })
 }
 
 async function resolveCanonicalRunWorkflowId(runId: string): Promise<string | null> {
@@ -158,11 +177,14 @@ export async function resolveActiveWorkflowExecutionApplicationContext(input: {
     workflowId: workflowExecutionLogs.workflowId,
     workspaceId: workflowExecutionLogs.workspaceId,
     deploymentVersionId: workflowExecutionLogs.deploymentVersionId,
+    ...WORKFLOW_CONTEXT_SELECTION,
   }
   const [directRows, resumedRows] = await Promise.all([
     db
       .select(projection)
       .from(workflowExecutionLogs)
+      .leftJoin(workflow, JOIN_ACTIVE_WORKFLOW)
+      .leftJoin(workspace, JOIN_ACTIVE_WORKSPACE)
       .where(
         and(
           eq(workflowExecutionLogs.executionId, input.runId),
@@ -177,6 +199,8 @@ export async function resolveActiveWorkflowExecutionApplicationContext(input: {
         workflowExecutionLogs,
         eq(resumeQueue.parentExecutionId, workflowExecutionLogs.executionId)
       )
+      .leftJoin(workflow, JOIN_ACTIVE_WORKFLOW)
+      .leftJoin(workspace, JOIN_ACTIVE_WORKSPACE)
       .where(
         and(
           eq(resumeQueue.newExecutionId, input.runId),
@@ -206,12 +230,8 @@ export async function resolveActiveWorkflowExecutionApplicationContext(input: {
     throw new OrchestrationError('not_found', 'Run not found')
   }
 
-  const context = await resolveActiveWorkflowApplicationContext({
-    workflowId: run.workflowId,
-    assertedWorkspaceId: run.workspaceId,
-  })
   return {
-    ...context,
+    ...toWorkflowApplicationContext(run, run.workspaceId),
     runId: input.runId,
     deploymentVersionId: run.deploymentVersionId,
   }

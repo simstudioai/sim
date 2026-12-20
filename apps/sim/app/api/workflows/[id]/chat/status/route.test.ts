@@ -13,10 +13,7 @@ import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { schemaMock } from '@sim/testing/mocks/schema.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
-import {
-  workspaceContextMock,
-  workspaceContextMockFns,
-} from '@sim/testing/mocks/workspace-context.mock'
+import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
@@ -38,7 +35,6 @@ import { GET } from '@/app/api/workflows/[id]/chat/status/route'
 const mocks = {
   ...hoisted,
   resolvePermission: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
-  loadWorkspaceContext: workspaceContextMockFns.mockLoadActiveWorkspaceApplicationContext,
 }
 
 const WORKFLOW_ID = 'workflow-1'
@@ -93,15 +89,17 @@ describe('workflow chat deployment status route', () => {
       session: { id: 'session-1' },
     })
     mocks.resolvePermission.mockResolvedValue('read')
-    mocks.loadWorkspaceContext.mockResolvedValue({
-      workspaceId: WORKSPACE_ID,
-      workspaceOrganizationId: null,
-      allowPersonalApiKeys: true,
-      billedAccountUserId: 'billing-owner-1',
-    })
     mocks.getLiveChatDeploymentForWorkflow.mockResolvedValue(chatRow())
     queueTableRows(schemaMock.workflow, [
-      { workflowId: WORKFLOW_ID, workflow: { id: WORKFLOW_ID }, workspaceId: WORKSPACE_ID },
+      {
+        workflow: { id: WORKFLOW_ID, workspaceId: WORKSPACE_ID },
+        workspace: {
+          id: WORKSPACE_ID,
+          organizationId: null,
+          allowPersonalApiKeys: true,
+          billedAccountUserId: 'billing-owner-1',
+        },
+      },
     ])
   })
 

@@ -256,22 +256,17 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
       rateLimitSubscription: null,
       keyType: 'workspace',
     })
-    dbChainMockFns.limit
-      .mockResolvedValueOnce([
-        {
-          workflowId: workflowRecord.id,
-          workflow: workflowRecord,
-          workspaceId: workflowRecord.workspaceId,
-        },
-      ])
-      .mockResolvedValueOnce([
-        {
+    dbChainMockFns.limit.mockResolvedValueOnce([
+      {
+        workflow: workflowRecord,
+        workspace: {
           id: applicationContext.workspaceId,
           organizationId: applicationContext.workspaceOrganizationId,
           allowPersonalApiKeys: applicationContext.allowPersonalApiKeys,
           billedAccountUserId: applicationContext.billedAccountUserId,
         },
-      ])
+      },
+    ])
     mockAuthorize.mockResolvedValue({ allowed: true, workflow: workflowRecord })
     mockClaimExecutionId.mockImplementation(async (executionId: string) => ({
       key: `workflow-execution-id:${executionId}`,
@@ -937,22 +932,17 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
       keyType: 'personal',
     })
     dbChainMockFns.limit.mockReset()
-    dbChainMockFns.limit
-      .mockResolvedValueOnce([
-        {
-          workflowId: workflowRecord.id,
-          workflow: workflowRecord,
-          workspaceId: workflowRecord.workspaceId,
-        },
-      ])
-      .mockResolvedValueOnce([
-        {
+    dbChainMockFns.limit.mockResolvedValueOnce([
+      {
+        workflow: workflowRecord,
+        workspace: {
           id: applicationContext.workspaceId,
           organizationId: applicationContext.workspaceOrganizationId,
           allowPersonalApiKeys: false,
           billedAccountUserId: applicationContext.billedAccountUserId,
         },
-      ])
+      },
+    ])
 
     const res = await callExecute({ input: {} })
 
