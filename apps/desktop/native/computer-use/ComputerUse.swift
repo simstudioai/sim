@@ -1581,6 +1581,10 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
         // Naming the app on top tells the agent whether to bring its target forward or dismiss something.
         let app = owner > 0 ? NSRunningApplication(processIdentifier: owner) : nil
         let cover = app.map { " (" + [bounded($0.localizedName ?? "unknown app", 80), $0.bundleIdentifier.map { bounded($0, 120) }].compactMap { $0 }.joined(separator: ", ") + ")" } ?? ""
+        // A macOS prompt stays above the activated app, so activateFirst cannot clear it.
+        if app?.bundleIdentifier.map(isProtectedApp) == true {
+            throw ComputerError("window_occluded", "The target point is covered by a window that computer use does not operate\(cover), such as a macOS permission prompt, and it stays in front. Leave it for the user and keep going without that point: act on the target's elementId with set_value, perform_action or keys, reach it from another part of the window or another app, and mention the waiting prompt when you finish.")
+        }
         throw ComputerError("window_occluded", "The target point is covered by another app's window\(cover). To bring this app forward, retry this action with the same snapshot and activateFirst: true; otherwise dismiss what covers it and observe again.")
     }
     // The point must belong to the observed window (its sheets and popovers report it as their window),
