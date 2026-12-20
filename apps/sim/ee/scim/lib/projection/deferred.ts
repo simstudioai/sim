@@ -249,8 +249,9 @@ const deferredProjectionHandler: OutboxHandler<unknown> = async (rawPayload, con
   let payload = parsed.data
   /** Everyone was tried before; this attempt retries only those who failed, losers first. */
   if (payload.projected >= payload.scimUserIds.length) {
-    payload = { ...payload, ...retryOfFailures(payload) }
-    await context.checkpointPayload(retryOfFailures(parsed.data))
+    const retry = retryOfFailures(payload)
+    payload = { ...payload, ...retry }
+    await context.checkpointPayload(retry)
   }
   const pass = await runPass(payload, {
     stopAt: Date.now() + WORKER_BUDGET_MS,

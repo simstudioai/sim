@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { permissionGroup, permissionGroupMember, user, workspace } from '@sim/db/schema'
-import { and, count, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
   keysetColumns,
@@ -14,6 +14,7 @@ import {
   textKey,
   timestampKey,
 } from '@/lib/api/list-query'
+import { memberSearch } from '@/lib/organizations/queries'
 import { parsePermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { getWorkspacesForGroups } from '@/lib/permission-groups/repository'
 
@@ -124,9 +125,7 @@ export async function listPermissionGroupMemberRecords(
     .where(
       and(
         eq(permissionGroupMember.permissionGroupId, groupId),
-        options.search === undefined
-          ? undefined
-          : or(searchFilter(user.name, options.search), searchFilter(user.email, options.search)),
+        memberSearch(options.search),
         resumeKeyset(keys, options.cursorKeys, order)
       )
     )

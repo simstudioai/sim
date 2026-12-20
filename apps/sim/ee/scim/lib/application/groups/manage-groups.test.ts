@@ -110,6 +110,7 @@ describe('replaceScimGroup', () => {
       raised: [],
       stoppedRuns: [],
       accessKept: [],
+      mode: 'full',
     })
     mocks.touch.mockImplementation(async () => {
       group = { ...group, updatedAt: new Date('2026-01-02T00:00:00.000Z') }

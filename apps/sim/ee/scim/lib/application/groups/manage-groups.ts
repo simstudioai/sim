@@ -107,15 +107,15 @@ interface GroupWriteProjection {
  * The contract: in the write's own commit, everyone touched is put under every permission group
  * their directory groups now map to (set-based, see {@link projectPermissionGroupsTx}), and the
  * first {@link PROJECTION_BATCH_SIZE} of them also get or lose their workspace and role grants and
- * leave the policies they no longer map to, unless a withdrawal had to leave their workspace access
- * in place (its ownership could not be handed on), when their policies stay with it. All of that
- * commits with the membership change or not
- * at all. Everyone else's
- * workspace and role grants are projected after commit, a batch per transaction, by
- * {@link projectDeferredUsersNow} and then the outbox worker; each batch commits on its own, so a
- * batch that fails leaves the membership and every earlier batch committed, and is retried.
- * Projection reads committed state under the lock, so a retry, a later write, or the scheduled
- * pass all converge on the same access.
+ * leave the policies they no longer map to, unless a withdrawal had to leave their workspace
+ * access in place (its ownership could not be handed on), when their policies stay with it. All
+ * of that commits with the membership change or not at all. Everyone else's workspace and role
+ * grants are projected after commit, a batch per transaction, by {@link projectDeferredUsersNow}
+ * and then the outbox worker; each batch commits on its own, so a batch that fails leaves the
+ * membership and every earlier batch committed, and is retried. Projection reads committed state
+ * under the lock, so a retry, a later write, or the scheduled pass all converge on the same
+ * access. Projection that may only withdraw (the mode is read under the lock, as entitlement can
+ * lapse after the request was authenticated) grants nothing and skips the policy pass.
  *
  * A policy never lags the access it governs: a new one applies at once, even ahead of the access,
  * and an old one is lifted only in the same transaction that withdraws its person's access, so
@@ -127,9 +127,7 @@ interface GroupWriteProjection {
  * batch of people, the everyday case of someone leaving a group, ends it in its own commit. Only
  * a write that ends it for more (a group deleted or unmapped, or emptied by a full replace) leaves
  * the rest holding workspace or role access after commit, each until their batch commits, in
- * losers-first order. Those people held the same access for as long before, when the whole
- * projection had to finish before the commit that ended it. Anyone gaining a workspace or role
- * just has none yet until their batch.
+ * losers-first order. Anyone gaining a workspace or role just has none yet until their batch.
  */
 async function projectGroupWrite(
   tx: DbTransaction,
@@ -138,20 +136,24 @@ async function projectGroupWrite(
 ): Promise<GroupWriteProjection> {
   const losing = [...new Set(people.mayLose)].sort()
   const ordered = [...new Set([...losing, ...[...people.mayGain].sort()])]
+  if (ordered.length === 0) return { stoppedRuns: [], deferredProjection: null }
   const target = { connectionId: context.connection.id, organizationId: context.organizationId }
+  const firstBatch = ordered.slice(0, PROJECTION_BATCH_SIZE)
   const projection = await reconcileUsersProjection(tx, {
     ...target,
-    scimUserIds: ordered.slice(0, PROJECTION_BATCH_SIZE),
+    scimUserIds: firstBatch,
     permissionGroups: 'skip',
   })
-  /** Last, as the permission-group lock is the leaf the per-user locks above must precede. */
-  await projectPermissionGroupsTx(tx, {
-    ...target,
-    scimUserIds: ordered,
-    withdrawScimUserIds: ordered
-      .slice(0, PROJECTION_BATCH_SIZE)
-      .filter((scimUserId) => !projection.accessKept.includes(scimUserId)),
-  })
+  if (projection.mode === 'full') {
+    // Last, as the permission-group lock is the leaf the per-user locks above must precede.
+    await projectPermissionGroupsTx(tx, {
+      ...target,
+      scimUserIds: ordered,
+      withdrawScimUserIds: firstBatch.filter(
+        (scimUserId) => !projection.accessKept.includes(scimUserId)
+      ),
+    })
+  }
   const deferred = ordered.slice(PROJECTION_BATCH_SIZE)
   return {
     stoppedRuns: projection.stoppedRuns,

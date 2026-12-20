@@ -151,8 +151,7 @@ export function DeployModal({
   )
   const apiKeyWorkspaceKeys = apiKeysData?.workspaceKeys || []
   const apiKeyPersonalKeys = apiKeysData?.personalKeys || []
-  const allowPersonalApiKeys =
-    workspaceSettingsData?.settings?.workspace?.allowPersonalApiKeys ?? true
+  const allowPersonalApiKeys = workspaceSettingsData?.workspace?.allowPersonalApiKeys ?? true
   const defaultKeyType = allowPersonalApiKeys ? 'personal' : 'workspace'
   const isApiKeysLoading = isLoadingKeys || isLoadingSettings
   const createButtonDisabled =

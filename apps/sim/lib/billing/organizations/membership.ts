@@ -864,26 +864,31 @@ export async function ensureUserInOrganizationTx(
     }
   }
 
+  const validatesSeats = isBillingEnabled && !skipSeatValidation
+  const [organizationSubscription] =
+    validatesSeats || !skipBillingLogic
+      ? await tx
+          .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
+          .from(subscriptionTable)
+          .leftJoin(
+            subscriptionSponsorship,
+            eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+          )
+          .where(
+            and(
+              eq(subscriptionTable.referenceId, organizationId),
+              inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
+              organizationSubscriptionId
+                ? eq(subscriptionTable.id, organizationSubscriptionId)
+                : undefined
+            )
+          )
+          .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
+          .limit(1)
+      : []
+
   let seatCap: Awaited<ReturnType<typeof resolveSeatCap>> | undefined
-  if (isBillingEnabled && !skipSeatValidation) {
-    const [organizationSubscription] = await tx
-      .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
-      .from(subscriptionTable)
-      .leftJoin(
-        subscriptionSponsorship,
-        eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
-      )
-      .where(
-        and(
-          eq(subscriptionTable.referenceId, organizationId),
-          inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
-          organizationSubscriptionId
-            ? eq(subscriptionTable.id, organizationSubscriptionId)
-            : undefined
-        )
-      )
-      .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
-      .limit(1)
+  if (validatesSeats) {
     if (!organizationSubscription || !isPaid(organizationSubscription.plan)) {
       return {
         success: false,
@@ -902,24 +907,7 @@ export async function ensureUserInOrganizationTx(
     organizationRow.memberWorkspacesEnabled ||
     (await hasRetiredMemberWorkspace(tx, organizationId, userId))
   const joinsPaidOrganization =
-    !skipBillingLogic &&
-    (await (async () => {
-      const [organizationSubscription] = await tx
-        .select({ plan: subscriptionTable.plan })
-        .from(subscriptionTable)
-        .where(
-          and(
-            eq(subscriptionTable.referenceId, organizationId),
-            inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
-            organizationSubscriptionId
-              ? eq(subscriptionTable.id, organizationSubscriptionId)
-              : undefined
-          )
-        )
-        .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
-        .limit(1)
-      return Boolean(organizationSubscription && isPaid(organizationSubscription.plan))
-    })())
+    !skipBillingLogic && Boolean(organizationSubscription && isPaid(organizationSubscription.plan))
 
   // Acceptance validates only committed members. Pending invitations never
   // reserve Enterprise capacity; serialized acceptances consume seats one by one.

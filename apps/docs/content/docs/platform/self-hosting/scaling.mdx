@@ -288,7 +288,7 @@ Generated from `docker/crontab`, the schedule both Helm and Compose run.
 | `knowledge-projection` | `/api/cron/knowledge-projection` | `*/1 * * * *` | Brings knowledge base search up to date with document, permission, and chunk changes |
 | `activity-rollup` | `/api/cron/activity-rollup` | `*/2 * * * *` | Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on |
 | `fold-table-row-changes` | `/api/cron/fold-table-row-changes` | `*/1 * * * *` | Updates each table's row count and version from recent row changes |
-| `usage-rollup` | `/api/cron/usage-rollup` | `*/1 * * * *` | Folds recent usage into daily totals and backfills the usage from before the upgrade; usage reads switch to the totals only once you enable them (see Usage cost rollup below) |
+| `usage-rollup` | `/api/cron/usage-rollup` | `*/1 * * * *` | Folds recent usage into daily totals and backfills the usage from before the upgrade; usage reads switch to the totals only once you enable them (see Usage cost rollup in the self-hosting scaling guide) |
 | `cleanup-stale-executions` | `/api/cron/cleanup-stale-executions` | `*/30 * * * *` | Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records |
 | `idempotency-cleanup` | `/api/webhooks/cleanup/idempotency` | `0 5 * * *` | Deletes deduplication records older than seven days |
 

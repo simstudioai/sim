@@ -35,6 +35,19 @@ vi.mock('@/lib/billing/organizations/membership', async (importOriginal) => {
   }
 })
 
+/** While set, the organization is no longer entitled to SCIM, as if its plan lapsed mid-request. */
+const entitlement = vi.hoisted(() => ({ lapsed: false }))
+vi.mock('@/ee/scim/lib/entitlement', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/ee/scim/lib/entitlement')>()
+  return {
+    ...actual,
+    isScimEntitledForOrganization: (
+      ...args: Parameters<typeof actual.isScimEntitledForOrganization>
+    ) =>
+      entitlement.lapsed ? Promise.resolve(false) : actual.isScimEntitledForOrganization(...args),
+  }
+})
+
 /** While set, a group write's own pass over its deferred people never runs, as if its process died. */
 const inline = vi.hoisted(() => ({ skipped: false }))
 vi.mock('@/ee/scim/lib/projection/deferred', async (importOriginal) => {
@@ -116,6 +129,7 @@ const cleanups: (() => Promise<void>)[] = []
 
 afterEach(async () => {
   inline.skipped = false
+  entitlement.lapsed = false
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
   if (organizationIds.length > 0) {
     await db.delete(workspace).where(inArray(workspace.organizationId, organizationIds))
@@ -1216,6 +1230,23 @@ describe('a large group mapped to a permission group', () => {
     expect(hold).toBeLessThan(2_000)
   }, 300_000)
 
+  it('adds no policy in a write whose organization stopped being entitled after it authenticated', async () => {
+    const directory = await seedDirectory()
+    const policy = await seedPolicy(directory, {
+      mode: 'explicit',
+      workspaceIds: [directory.workspaceId],
+    })
+    await mapToPolicy(directory.groupId, policy)
+    const people = await seedDirectoryMembers(directory, 3)
+    /** Group writes do not check entitlement again before the lock; projection reads it under it. */
+    entitlement.lapsed = true
+
+    await pushGroup(directory, people)
+
+    expect(await governedBy(policy)).toEqual([])
+    expect(await grantedUsers(directory)).toEqual([])
+  })
+
   it('lifts the policy for each person removed in the same commit that withdraws their access', async () => {
     const directory = await seedDirectory()
     const policy = await seedPolicy(directory, {
@@ -1668,11 +1699,13 @@ describe('the set-based permission-group pass', () => {
           lockManualMembership: scenario.lockManualMembership,
         })
       }
+      const scimUserIds = setBased.people.map((person) => person.scimUserId)
       await db.transaction((tx) =>
         projectPermissionGroupsTx(tx, {
           connectionId: setBased.directory.connectionId,
           organizationId: setBased.directory.organizationId,
-          scimUserIds: setBased.people.map((person) => person.scimUserId),
+          scimUserIds,
+          withdrawScimUserIds: scimUserIds,
         })
       )
 
@@ -1835,13 +1868,14 @@ describe('policies and the backstops', () => {
         )
       }
     }
-    const project = (withdrawOnly = false) =>
+    const scimUserIds = people.map((person) => person.scimUserId)
+    const project = () =>
       db.transaction((tx) =>
         projectPermissionGroupsTx(tx, {
           connectionId: directory.connectionId,
           organizationId: directory.organizationId,
-          scimUserIds: people.map((person) => person.scimUserId),
-          withdrawOnly,
+          scimUserIds,
+          withdrawScimUserIds: scimUserIds,
         })
       )
 
@@ -1850,8 +1884,6 @@ describe('policies and the backstops', () => {
     expect(await governedBy(policy)).toEqual(userIdsOf(people))
 
     await setMembers([])
-    /** Withdraw-only lifts no policy: that would loosen, not withdraw. */
-    expect(await project(true)).toEqual({ added: [], removed: [] })
     expect(await governedBy(policy)).toEqual(userIdsOf(people))
     expect((await project()).removed).toHaveLength(people.length)
     expect(await governedBy(policy)).toEqual([])

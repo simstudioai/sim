@@ -225,9 +225,7 @@ export function ShareMeetingModal({
             hasMore={roster.hasNextPage && !waiting}
             isLoadingMore={roster.isFetchingNextPage}
             onLoadMore={() => void roster.fetchNextPage()}
-            isLoading={
-              waiting || (roster.isFetching && !roster.isFetchingNextPage) || shares.isLoading
-            }
+            isLoading={waiting || roster.isPending || shares.isLoading}
             error={roster.error?.message}
             disabled={share.isPending}
             className='w-full'

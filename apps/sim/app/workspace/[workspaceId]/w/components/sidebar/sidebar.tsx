@@ -417,7 +417,7 @@ export const Sidebar = memo(function Sidebar({
   const hostContext = useWorkspaceHostContext()
   const { workspace: routeWorkspace } = hostContext
   const { hosted, chatEnabled } = useDeploymentShape()
-  const { canAdmin, canEdit, isLoading: permissionsLoading } = useUserPermissionsContext()
+  const { canAdmin, canEdit } = useUserPermissionsContext()
   const { config: permissionConfig, integrationAvailability } = usePermissionConfig()
   useSearchData()
   const { getAccess: getIntegrationAccess } = useIntegrationAccess(workspaceId)
@@ -743,7 +743,7 @@ export const Sidebar = memo(function Sidebar({
           // Creation navigates optimistically, so a read-only member would land
           // on a workflow the server declined to create.
           hidden:
-            (!chatEnabled && !permissionsLoading && !canEdit) ||
+            (!chatEnabled && !canEdit) ||
             (chatEnabled &&
               permissionConfig.hideCopilot &&
               !requestableFeatureKeys.has('hideCopilot')),
@@ -785,7 +785,6 @@ export const Sidebar = memo(function Sidebar({
       workspaceId,
       createWorkflow,
       canEdit,
-      permissionsLoading,
       permissionConfig.hideIntegrationsTab,
       permissionConfig.hideCopilot,
       permissionConfig.hideFilesTab,
@@ -1713,7 +1712,7 @@ export const Sidebar = memo(function Sidebar({
                                       aria-label='More actions'
                                       variant='quiet'
                                       size='icon'
-                                      disabled={!permissionsLoading && !canEdit}
+                                      disabled={!canEdit}
                                     >
                                       {isImporting || isCreatingFolder ? (
                                         <Loader className='size-[16px]' animate />
@@ -1757,7 +1756,7 @@ export const Sidebar = memo(function Sidebar({
                                   variant='quiet'
                                   size='icon'
                                   onClick={handleCreateWorkflow}
-                                  disabled={isCreatingWorkflow || (!permissionsLoading && !canEdit)}
+                                  disabled={isCreatingWorkflow || !canEdit}
                                 >
                                   <Plus className='size-[16px]' />
                                 </Button>

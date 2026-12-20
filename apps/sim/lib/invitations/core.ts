@@ -2029,10 +2029,8 @@ export async function listPendingInvitationsForEmail(
 }
 
 /**
- * Live pending grants for these workspaces. Terminal invitations were filtered on the client, so
- * accepted and revoked rows — and the addresses on them — left the server for no reason. A lapsed
- * invitation stays `pending` in the table until a new one replaces it, and it can no longer be
- * accepted, resent or cancelled, so it is left out like a terminal one.
+ * Live pending grants for these workspaces; terminal and lapsed invitations (a lapsed one stays
+ * `pending` until replaced) are left out.
  */
 export async function listInvitationsForWorkspaces(workspaceIds: string[] | SQLWrapper) {
   if (Array.isArray(workspaceIds) && workspaceIds.length === 0) return []

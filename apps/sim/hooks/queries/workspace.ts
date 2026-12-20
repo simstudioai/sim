@@ -456,11 +456,6 @@ export function useWorkspaceMembersQuery(workspaceId: string | null | undefined)
   })
 }
 
-async function fetchWorkspaceSettings(workspaceId: string, signal?: AbortSignal) {
-  const settings = await requestJson(getWorkspaceContract, { params: { id: workspaceId }, signal })
-  return { settings }
-}
-
 /**
  * Prefetch a workspace's settings into the cache. Use on hover to warm data before navigating
  * to a settings-style route.
@@ -475,7 +470,8 @@ export function prefetchWorkspaceSettings(queryClient: QueryClient, workspaceId:
 export function workspaceSettingsQueryOptions(workspaceId: string) {
   return queryOptions({
     queryKey: workspaceKeys.settings(workspaceId),
-    queryFn: ({ signal }) => fetchWorkspaceSettings(workspaceId, signal),
+    queryFn: ({ signal }) =>
+      requestJson(getWorkspaceContract, { params: { id: workspaceId }, signal }),
     staleTime: WORKSPACE_SETTINGS_STALE_TIME,
     placeholderData: keepPreviousData,
   })

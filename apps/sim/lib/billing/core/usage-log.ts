@@ -238,9 +238,10 @@ async function resolveBillingContext(
  * Returns attributed ledger usage for a billing entity/period. The ledger is
  * the sole source of truth for usage — there is no userStats baseline.
  *
- * A total over every source is read from the usage cost rollup once its backfill is complete,
- * which gives the same exact sum while reading one row per day instead of one per charge (see
- * `lib/billing/usage-rollup/read.ts`); otherwise, and for a source subset, it sums the ledger.
+ * A total over every source is read from the usage cost rollup once its backfill is complete and
+ * an operator has set `reads_enabled`, which gives the same exact sum while reading one row per
+ * day instead of one per charge (see `lib/billing/usage-rollup/read.ts`); otherwise, and for a
+ * source subset, it sums the ledger.
  */
 export async function getBillingPeriodUsageCost(
   billingEntity: BillingEntity,

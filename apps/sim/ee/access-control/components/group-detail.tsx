@@ -828,11 +828,7 @@ export function GroupDetail({
                     </div>
                   )}
                   <SettingsListPagination
-                    hasNextPage={groupMembers.hasNextPage}
-                    isFetchingNextPage={groupMembers.isFetchingNextPage}
-                    isFetchNextPageError={groupMembers.isFetchNextPageError}
-                    error={groupMembers.error}
-                    fetchNextPage={groupMembers.fetchNextPage}
+                    {...groupMembers}
                     fallback='Could not load more members'
                   />
                 </div>

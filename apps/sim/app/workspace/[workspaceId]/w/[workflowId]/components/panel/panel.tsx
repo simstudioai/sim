@@ -764,9 +764,7 @@ export const Panel = memo(function Panel() {
   }, [collaborativeBatchToggleLocked])
 
   const canRun = userPermissions.canRead
-  const isLoadingPermissions = userPermissions.isLoading
-  const isButtonDisabled =
-    !isExecuting && (isUsageGateLoading || (!canRun && !isLoadingPermissions))
+  const isButtonDisabled = !isExecuting && (isUsageGateLoading || !canRun)
 
   /**
    * Register global keyboard shortcuts using the central commands registry.

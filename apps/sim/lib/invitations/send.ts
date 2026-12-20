@@ -135,9 +135,9 @@ async function resolveInvitationOrganizationId(
 }
 
 /**
- * The organization's `pending` invitation for `email`, lapsed or not: creating one flips a lapsed
- * row before it inserts. A caller asking whether the invitation still holds a seat or blocks a new
- * one checks `isLiveInvitation` from `@/lib/invitations/expiry` too.
+ * The organization's `pending` invitation for `email`, lapsed or not. Inside
+ * {@link createPendingInvitation}'s transaction a lapsed row is already marked `expired` before
+ * `validateLockedContext` runs, so a lookup there sees only a live invitation.
  */
 export async function findPendingOrganizationInvitation(
   executor: DbOrTx,

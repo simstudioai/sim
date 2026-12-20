@@ -294,19 +294,6 @@ export async function getUserEntityPermissions(
   return highestPermission.permissionType
 }
 
-/**
- * Retrieves a list of users with their associated permissions for a given workspace.
- *
- * A member is `isExternal` when they hold workspace access but belong to a
- * different organization than the workspace (or to any organization when the
- * workspace is personal/grandfathered and has none). The workspace owner is
- * never external. This mirrors the accept-time `external` membership intent so
- * the UI tag matches how the member actually joined.
- *
- * @param workspaceId - The ID of the workspace to retrieve user permissions for.
- * @param resolvedWorkspace - An already-authorized workspace row that avoids a duplicate lookup.
- * @returns A promise that resolves to an array of user objects, each containing user details and their permission type.
- */
 type MemberRoleSource = 'owner' | 'explicit' | 'org-admin'
 
 export interface WorkspaceMemberWithRole {
@@ -341,13 +328,6 @@ export interface WorkspaceMemberWithRole {
   isBilledAccount: boolean
 }
 
-export async function getUsersWithPermissions(
-  workspaceId: string,
-  resolvedWorkspace?: WorkspaceWithOwner
-): Promise<WorkspaceMemberWithRole[]> {
-  return findWorkspaceMembers(workspaceId, {}, resolvedWorkspace)
-}
-
 /** Narrows {@link findWorkspaceMembers} in SQL. Every set field must match. */
 interface WorkspaceMemberFilter {
   /** Effective roles to keep. An organization admin's effective role is `admin`. */
@@ -358,10 +338,17 @@ interface WorkspaceMemberFilter {
 }
 
 /**
- * The workspace's effective members that `filter` selects, projected and ordered like
- * {@link getUsersWithPermissions}: explicit grants plus organization owners and admins, who are
- * admins of every workspace in their organization. Filtering runs in SQL, so a caller after the
- * admins (or one member) never reads the whole roster.
+ * The workspace's effective members that `filter` selects: explicit grants plus organization
+ * owners and admins, who are admins of every workspace in their organization. Filtering runs in
+ * SQL, so a caller after the admins (or one member) never reads the whole roster; an empty filter
+ * reads every member.
+ *
+ * A member is `isExternal` when they hold workspace access but belong to a different organization
+ * than the workspace (or to any organization when the workspace is personal/grandfathered and has
+ * none). The workspace owner is never external. This mirrors the accept-time `external` membership
+ * intent so the UI tag matches how the member actually joined.
+ *
+ * @param resolvedWorkspace - An already-authorized workspace row that avoids a duplicate lookup.
  */
 export async function findWorkspaceMembers(
   workspaceId: string,
@@ -549,7 +536,7 @@ export interface WorkspaceMemberProfile {
 
 /**
  * Fetches minimal profile data (id, name, image) for all members of a workspace.
- * Use this instead of getUsersWithPermissions when you only need display info.
+ * Use this instead of {@link findWorkspaceMembers} when you only need display info.
  */
 export async function getWorkspaceMemberProfiles(
   workspaceId: string

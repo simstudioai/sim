@@ -55,7 +55,7 @@ interface ReadOrganizationRosterInput {
   organizationId: string
   /**
    * Reads one page of people (members and, for admins, outside collaborators) in email order.
-   * Absent reads the whole roster, for callers that predate paging.
+   * Absent reads the whole roster, as the Assistant settings tools do.
    */
   limit?: number
   /** The `[email]` keyset of the last person on the previous page. */

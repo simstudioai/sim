@@ -1926,12 +1926,11 @@ function FilesContent() {
               }
             : undefined,
         currentFolderActions:
-          openListFolder && (canEdit || userPermissions.isLoading)
+          openListFolder && canEdit
             ? [
                 {
                   label: 'Rename',
                   icon: Pencil,
-                  disabled: !canEdit,
                   onClick: () =>
                     breadcrumbRename.startRename(openListFolder.id, openListFolder.name),
                 },
@@ -1943,7 +1942,6 @@ function FilesContent() {
       openListFolder,
       navigateToFolder,
       canEdit,
-      userPermissions.isLoading,
       breadcrumbRename.editingId,
       breadcrumbRename.editValue,
       breadcrumbRename.setEditValue,
