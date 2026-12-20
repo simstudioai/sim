@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Chip,
   ChipModal,
@@ -75,6 +75,11 @@ export function AccessRequestReview({
     permission?.grantPlaces?.workspaceIds ?? []
   )
   const grantEndsAtPast = grants && grantEndsAt !== null && hasEnded(grantEndsAt)
+  const grantItems = permission?.grantItems
+  const grantItemLabels = useMemo(
+    () => new Map((grantItems ?? []).map((item) => [item.key, item.label])),
+    [grantItems]
+  )
 
   const apply = () => {
     if (!data || !preview.isSuccess || preview.isFetching) return
@@ -208,10 +213,9 @@ export function AccessRequestReview({
                       {data.grantItems && data.grantItems.length > 0 && (
                         <ChipModalField type='custom' title='Turns on'>
                           <ul className='flex flex-col gap-1'>
-                            {data.grantItems.map((item, _, items) => {
+                            {data.grantItems.map((item) => {
                               const includedFor =
-                                item.includedForKey &&
-                                items.find((entry) => entry.key === item.includedForKey)?.label
+                                item.includedForKey && grantItemLabels.get(item.includedForKey)
                               return (
                                 <li
                                   key={item.key}

@@ -6,8 +6,9 @@
  */
 import { db } from '@sim/db'
 import { environment, member, organization, permissionGroup, user } from '@sim/db/schema'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,7 +21,23 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
   }),
 }))
 
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { GET, POST } from '@/app/api/environment/route'
+
+/** The backend waiting on `pid`, once there is one. */
+async function waitForBlockedBy(pid: number): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        (
+          await db.execute<{ pid: number }>(
+            sql`SELECT pid FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))`
+          )
+        ).length,
+      { timeout: 10_000 }
+    )
+    .toBeGreaterThan(0)
+}
 
 const organizations: string[] = []
 const users: string[] = []
@@ -116,5 +133,50 @@ describe('personal secrets withheld by the default group', () => {
       status: 200,
       body: { data: { API_TOKEN: { key: 'API_TOKEN', value: 'secret' } } },
     })
+  })
+})
+
+describe('personal secrets while the person moves organization', () => {
+  /**
+   * The person starts in an organization that withholds nothing, and moves to this fixture's
+   * organization, whose default group withholds secrets. A read that starts during the move must
+   * not decide against the organization they are leaving.
+   */
+  it('waits for the move and refuses rather than deciding against the old organization', async () => {
+    const openOrganizationId = generateId()
+    organizations.push(openOrganizationId)
+    await db.insert(organization).values({
+      id: openOrganizationId,
+      slug: openOrganizationId,
+      name: 'Open fixture',
+      createdAt: new Date(),
+    })
+    const mover = await addUser(openOrganizationId)
+
+    const holding = createDeferred<number>()
+    const release = createDeferred<void>()
+    const move = db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, openOrganizationId)
+      await tx
+        .delete(member)
+        .where(and(eq(member.userId, mover), eq(member.organizationId, openOrganizationId)))
+      await tx
+        .insert(member)
+        .values({ id: generateId(), organizationId, userId: mover, role: 'member' })
+      const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      holding.resolve(connection.pid)
+      await release.promise
+    })
+
+    const movePid = await holding.promise
+    const read = readSecrets(mover)
+    try {
+      await waitForBlockedBy(movePid)
+    } finally {
+      release.resolve()
+    }
+    await move
+
+    expect(await read).toMatchObject({ status: 403 })
   })
 })

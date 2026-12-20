@@ -1,4 +1,7 @@
-import { getUserOrganization } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  getUserOrganization,
+} from '@/lib/billing/organizations/membership'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   capabilityDeniedBy,
@@ -53,9 +56,15 @@ export async function isCapabilityWithheldForUser(
 
 /**
  * {@link isCapabilityWithheldForUser} for a user-global act made in `tx`, held
- * until it commits: the organization's permission-group lock is taken shared
- * before the group is read, so a group change cannot land between this decision
- * and the write the caller makes in the same transaction.
+ * until it commits. It takes the person's organization mutation lock shared,
+ * then that organization's permission-group lock shared (the order every group
+ * and membership writer takes them), so neither a move to another organization
+ * nor a group change can land between this decision and the caller's write.
+ * Call it before taking any other advisory lock in `tx`.
+ *
+ * A membership that changed before the lock was granted refuses rather than
+ * deciding: locking the new organization after the old one could deadlock with
+ * the move itself, and a retry decides against where the person is now.
  */
 export async function isCapabilityWithheldForUserInTx(
   tx: DbTransaction,
@@ -63,16 +72,14 @@ export async function isCapabilityWithheldForUserInTx(
   capability: StaticPermissionGroupCapability,
   options: { grants: boolean }
 ): Promise<boolean> {
-  const membership = await getUserOrganization(userId, tx)
-  if (!membership?.organizationId) return false
-  await acquirePermissionGroupOrgReadLock(tx, membership.organizationId)
+  const organizationId = (await getUserOrganization(userId, tx))?.organizationId
+  if (!organizationId) return false
+  await acquireOrganizationMutationLock(tx, organizationId, 'shared')
+  if ((await getUserOrganization(userId, tx))?.organizationId !== organizationId) return true
+  await acquirePermissionGroupOrgReadLock(tx, organizationId)
   return capabilityDeniedBy(
     capability,
-    await getUserPermissionConfigForOrganization(
-      membership.organizationId,
-      options.grants ? userId : null,
-      tx
-    )
+    await getUserPermissionConfigForOrganization(organizationId, options.grants ? userId : null, tx)
   )
 }
 
