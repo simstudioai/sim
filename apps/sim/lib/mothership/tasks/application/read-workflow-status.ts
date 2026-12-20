@@ -26,7 +26,10 @@ export const readWatchedWorkflowStatus = defineAuthorizedChatUseCase({
     if (context.workspaceId && input.workspaceId && context.workspaceId !== input.workspaceId)
       throw new OrchestrationError('not_found', 'Run not found')
     const target = context.organizationId
-      ? await resolveInvocationWorkspace(context, input.workspaceId)
+      ? await resolveInvocationWorkspace(
+          { ...context, userIsActing: principalHoldsGrants(principal, context.userId) },
+          input.workspaceId
+        )
       : { workspaceId: context.workspaceId! }
     const run = await resolveActiveWorkflowRunApplicationContext({
       runId: input.executionId,

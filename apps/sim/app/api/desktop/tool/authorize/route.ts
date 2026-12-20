@@ -13,6 +13,7 @@ import {
   getAsyncToolCall,
   getRunSegment,
 } from '@/lib/mothership/async-runs/repository'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import {
   authenticateCopilotRequestSessionOnly,
   createNotFoundResponse,
@@ -106,6 +107,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       await resolveInvocationWorkspace(
         {
           userId,
+          userIsActing: !(await isStandInChat(run.chatId)),
           chatId: run.chatId,
           workspaceId: run.workspaceId ?? undefined,
           organizationId: run.organizationId ?? undefined,

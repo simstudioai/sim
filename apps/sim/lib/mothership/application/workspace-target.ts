@@ -13,8 +13,8 @@ import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/appli
 
 export interface InvocationOwner {
   userId: string
-  /** The turn's `TurnSecretAuthority.userIsActing`; absent counts no grants. */
-  userIsActing?: boolean
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   workspaceId?: string
   organizationId?: string
   chatOrganizationId?: string
@@ -37,7 +37,7 @@ export async function resolveInvocationWorkspace(owner: InvocationOwner, request
       ? createTrustedOrganizationCopilotPrincipal(
           {
             userId: owner.userId,
-            userIsActing: owner.userIsActing === true,
+            userIsActing: owner.userIsActing,
             organizationId,
             chatId: owner.chatId,
             delegationId: `workspace-target:${owner.chatId}`,
@@ -47,7 +47,7 @@ export async function resolveInvocationWorkspace(owner: InvocationOwner, request
       : createCopilotChatPrincipal(
           {
             userId: owner.userId,
-            userIsActing: owner.userIsActing === true,
+            userIsActing: owner.userIsActing,
             workspaceId,
             chatId: owner.chatId,
           },
@@ -62,7 +62,7 @@ export async function resolveInvocationWorkspace(owner: InvocationOwner, request
     throw new OrchestrationError('validation', 'Organization operations require an owned chat')
   const context = await resolveActiveWorkspaceApplicationContext(workspaceId)
   const principal = createCopilotChatPrincipal(
-    { userId: owner.userId, userIsActing: owner.userIsActing === true, workspaceId },
+    { userId: owner.userId, userIsActing: owner.userIsActing, workspaceId },
     WORKSPACE_TARGET_AUDIENCE
   )
   await authorizeWorkspaceOperation(principal, headlessTargetOperation, context, {

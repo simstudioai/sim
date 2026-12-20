@@ -32,6 +32,10 @@ import { ChatPayloadSchema, ModelSelectionSchema } from '@/lib/mothership/genera
 import { DEFAULT_MOTHERSHIP_EFFORT } from '@/lib/mothership/model-options'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
 import {
+  governedSubjectHoldsGrants,
+  governedSubjectUserId,
+} from '@/lib/permission-groups/governed-subject'
+import {
   areModelSafeWorkspaceFileKeys,
   MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -954,9 +958,14 @@ export class MothershipBlockHandler implements BlockHandler {
     const headers = await buildAuthHeaders(ctx.userId)
     if (!ctx.executorDelegationOrigin)
       throw new Error('Mothership requires workflow delegation provenance')
+    /** A table cell run's stamped subject decides as it does for the run's other blocks. */
+    const governedUserId = governedSubjectUserId(ctx.userId, ctx)
     headers['X-Sim-Mcp-Delegation'] = await generateInternalDelegationToken({
       ...ctx.executorDelegationOrigin,
       mcpBlockId: block.id,
+      ...(governedUserId && governedSubjectHoldsGrants(governedUserId, ctx, false)
+        ? { actingUserId: governedUserId }
+        : {}),
     })
     headers.Accept = 'application/x-ndjson'
     headers[MOTHERSHIP_EXECUTE_STREAM_HEADER] = MOTHERSHIP_EXECUTE_STREAM_VALUE

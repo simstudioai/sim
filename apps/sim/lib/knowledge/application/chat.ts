@@ -55,6 +55,7 @@ import {
   unregisterActiveStream,
 } from '@/lib/mothership/request/session/abort'
 import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/explicit-abort'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   isResolvedSecretModelContentUnchanged,
   projectResolvedSecretModelJsonContent,
@@ -199,6 +200,8 @@ async function answerSearchChat(
   input: OrganizationSearchChatInput
 ): Promise<OrganizationSearchChatResult> {
   const { userId, organizationId } = await authorize(principal, input.organizationId)
+  /** Search admits only the person's own session, key or OAuth token. */
+  const userIsActing = principalHoldsGrants(principal, userId)
   input.signal?.throwIfAborted()
   const query = input.query.trim()
   if (!query || query.length > 8192) {
@@ -283,7 +286,7 @@ async function answerSearchChat(
       assistantSearch: filters,
       workspaceContext: await loadCopilotSearchIntegrations({
         userId,
-        userIsActing: false,
+        userIsActing,
         organizationId,
         chatId,
         messageId,
@@ -299,7 +302,7 @@ async function answerSearchChat(
       interactive: false,
       autoExecuteTools: true,
       secretActorUserId: null,
-      userIsActing: false,
+      userIsActing,
       billingAttribution,
       resolvedSecretTraceRegistry: registry,
       abortSignal: controller.signal,

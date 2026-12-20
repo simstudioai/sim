@@ -482,7 +482,7 @@ export const accessRequestOpenApiRoutes = [
         v2PreviewOrganizationAccessRequestContract.query,
         'PreviewOrganizationAccessRequestQuery',
         'Preview organization access request query',
-        'The outcome to preview a permission request with, and the existing grant for a grant outcome.'
+        'The outcome to preview a permission request with.'
       ),
       response: documentedSchema(
         v2PreviewOrganizationAccessRequestContract.response.schema,

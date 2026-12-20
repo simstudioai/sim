@@ -13,7 +13,7 @@ import {
   createCopilotChatPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
-import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
+import { runHoldsGrants, runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import type { AgentCliRawResult, AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
 import type { ResourceChange } from '@/lib/mothership/generated/resources'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
@@ -27,7 +27,10 @@ export async function executeWorkspaceCliRequest(
   context: AgentCliExecutionContext,
   workspaceId = request.workspaceId
 ): Promise<AgentCliRawResult> {
-  const target = await resolveInvocationWorkspace(context, workspaceId)
+  const target = await resolveInvocationWorkspace(
+    { ...context, userIsActing: runHoldsGrants(context) },
+    workspaceId
+  )
   return withWorkspaceInvocationScope(
     {
       workspaceId: target.workspaceId,

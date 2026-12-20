@@ -326,12 +326,17 @@ const catalogUseCase = defineAuthorizedChatUseCase({
   authorizationOptions: {
     delegation: { audience: INTEGRATION_CATALOG_AUDIENCE, isWithinScope: () => true },
   },
-  async execute({ input, context }) {
+  async execute({ principal, input, context }) {
     if (input.mcpExecution && context.organizationId)
       throw new OrchestrationError('forbidden', 'Executor catalogs require workspace agent scope')
     let workspaceId = context.workspaceId
     if (context.organizationId && input.workspaceId) {
-      workspaceId = (await resolveInvocationWorkspace(context, input.workspaceId)).workspaceId
+      workspaceId = (
+        await resolveInvocationWorkspace(
+          { ...context, userIsActing: principalHoldsGrants(principal, context.userId) },
+          input.workspaceId
+        )
+      ).workspaceId
     }
     const mcpOnly = input.toolId?.startsWith('mcp-') || input.service?.startsWith('mcp:')
     const [tools, connectedProviderIds]: [ToolSchema[], string[]] = await Promise.all([

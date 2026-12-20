@@ -1,7 +1,4 @@
-import {
-  createSessionPrincipal,
-  createWorkspaceApiKeyPrincipal,
-} from '@sim/testing/factories/principal.factory'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { authInternalMock, authInternalMockFns } from '@sim/testing/mocks/auth-internal.mock'
 import {
   billingAttributionMock,
@@ -355,22 +352,19 @@ describe('mothership private trace provenance transport', () => {
   })
 
   it.each([
-    { started: 'by the user', principal: createSessionPrincipal(), userIsActing: true },
-    {
-      started: 'by a workspace API key, billed to the user',
-      principal: createWorkspaceApiKeyPrincipal(),
-      userIsActing: false,
-    },
-    { started: 'with no principal', principal: undefined, userIsActing: false },
+    { signed: 'names the user', actingUserId: 'user-1', userIsActing: true },
+    { signed: 'names someone else', actingUserId: 'user-2', userIsActing: false },
+    { signed: 'names no one', actingUserId: undefined, userIsActing: false },
   ])(
-    "counts the user's access grants only for a block run started $started",
-    async ({ principal, userIsActing }) => {
+    "counts the user's access grants only when the executor's signed delegation $signed",
+    async ({ actingUserId, userIsActing }) => {
       authInternalMockFns.mockVerifyInternalDelegationToken.mockResolvedValueOnce({
         workflowId: 'workflow-1',
         executionId: 'execution-1',
         mcpBlockId: 'block-1',
         subjectUserId: 'user-1',
-        ...(principal ? { principal } : {}),
+        principal: createSessionPrincipal(),
+        ...(actingUserId ? { actingUserId } : {}),
       })
       mockRunHeadlessCopilotLifecycle.mockResolvedValue(successResult())
 

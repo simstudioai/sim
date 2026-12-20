@@ -56,11 +56,11 @@ describe('stand-in chats', () => {
     expect(stored?.config).toEqual({ conversationMode: 'agent', standIn: true })
   })
 
-  it('treats benchmark, Search and missing chats as stand-ins', async () => {
+  it('treats benchmark and missing chats as stand-ins, and a Search chat as its person', async () => {
     expect(
       await isStandInChat(await chat({ benchmark: { id: 'b', operatorUserId: userId } }))
     ).toBe(true)
-    expect(await isStandInChat(await chat({ surface: 'search_mcp' }))).toBe(true)
+    expect(await isStandInChat(await chat({ surface: 'search_mcp' }))).toBe(false)
     expect(await isStandInChat(await chat(null))).toBe(false)
     expect(await isStandInChat(generateId())).toBe(true)
   })

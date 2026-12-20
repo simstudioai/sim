@@ -37,7 +37,6 @@ import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/exp
 import type { StreamEvent } from '@/lib/mothership/request/types'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
 import { getSimConnection } from '@/lib/mothership/transport/connection'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   assertActiveWorkspaceAccess,
   isWorkspaceAccessDeniedError,
@@ -207,8 +206,11 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       )
     }
     const userId = auth.userId ?? bodyUserId
-    /** A block a schedule, webhook or workspace API key started runs as a stand-in, holding no grants. */
-    const userIsActing = principalHoldsGrants(delegation.principal, userId)
+    /**
+     * The executor signs whose grants the run counts, deciding as for the run's other blocks; a block
+     * a schedule, webhook or workspace API key started counts no one's.
+     */
+    const userIsActing = delegation.actingUserId === userId
 
     const workspaceAccess = await assertActiveWorkspaceAccess(workspaceId, userId)
     const billingAttribution = requireBillingAttributionHeader(req.headers, {

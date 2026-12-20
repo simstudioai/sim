@@ -231,7 +231,13 @@ describe('desktop tool authorization', () => {
     expect((await POST(request('import-1'), createRouteContext({}))).status).toBe(404)
     expect((await POST(request('import-1', true), createRouteContext({}))).status).toBe(200)
     expect(resolveInvocationWorkspace).toHaveBeenCalledWith(
-      { userId: 'user-1', chatId: 'chat-1', organizationId: 'org-1', workspaceId: undefined },
+      {
+        userId: 'user-1',
+        userIsActing: false,
+        chatId: 'chat-1',
+        organizationId: 'org-1',
+        workspaceId: undefined,
+      },
       'target'
     )
     getAsyncToolCall.mockResolvedValue({ ...tool, status: 'running', claimedBy: 'desktop-files' })

@@ -122,7 +122,10 @@ export async function executeTool(
   }
   if (context.organizationId || context.targetWorkspaceId) {
     try {
-      const target = await resolveInvocationWorkspace(context, context.targetWorkspaceId)
+      const target = await resolveInvocationWorkspace(
+        { ...context, userIsActing: runHoldsGrants(context) },
+        context.targetWorkspaceId
+      )
       const chatOrganizationId = context.organizationId
       const environment = await prepareCopilotEnvironmentContext(
         context.userId,

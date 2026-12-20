@@ -46,6 +46,7 @@ import {
   getAsyncToolCall,
   renewSimToolExecutionLease,
 } from '@/lib/mothership/async-runs/repository'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import { sealClientToolSettlement } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import {
   clientToolCompletionMessage,
@@ -299,6 +300,7 @@ export const claimDesktopTool = defineAuthorizedCredentialUserUseCase({
       await resolveInvocationWorkspace(
         {
           userId: principal.userId,
+          userIsActing: !(await isStandInChat(call.chatId)),
           chatId: call.chatId,
           workspaceId: call.workspaceId ?? undefined,
           organizationId: call.organizationId ?? undefined,
