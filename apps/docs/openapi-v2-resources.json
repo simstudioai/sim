@@ -28122,7 +28122,7 @@
               "allowSearchApi": {
                 "default": false,
                 "type": "boolean",
-                "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+                "description": "Whether people can use organization Search and the Assistant with their own API keys. Read only from the default group, where it covers every organization member; a grant gives it to named people. Off on the default group and in every grant, no one can."
               },
               "disableBrowserSavedLogins": {
                 "type": "boolean",
@@ -28757,7 +28757,7 @@
               },
               "allowSearchApi": {
                 "type": "boolean",
-                "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+                "description": "Whether people can use organization Search and the Assistant with their own API keys. Read only from the default group, where it covers every organization member; a grant gives it to named people. Off on the default group and in every grant, no one can."
               },
               "disableBrowserSavedLogins": {
                 "type": "boolean",
@@ -29309,7 +29309,7 @@
               },
               "allowSearchApi": {
                 "type": "boolean",
-                "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+                "description": "Whether people can use organization Search and the Assistant with their own API keys. Read only from the default group, where it covers every organization member; a grant gives it to named people. Off on the default group and in every grant, no one can."
               },
               "disableBrowserSavedLogins": {
                 "type": "boolean",
@@ -35969,7 +35969,7 @@
                   "allowSearchApi": {
                     "default": false,
                     "type": "boolean",
-                    "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+                    "description": "Whether people can use organization Search and the Assistant with their own API keys. Read only from the default group, where it covers every organization member; a grant gives it to named people. Off on the default group and in every grant, no one can."
                   },
                   "disableBrowserSavedLogins": {
                     "type": "boolean",
