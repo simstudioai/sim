@@ -42,12 +42,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
-import {
-  ALL_TAG_SLOTS,
-  type AllTagSlot,
-  getFieldTypeForSlot,
-  KNOWLEDGE_DOCUMENT_PROCESSING_STALE_THRESHOLD_MS,
-} from '@/lib/knowledge/constants'
+import { ALL_TAG_SLOTS, type AllTagSlot, getFieldTypeForSlot } from '@/lib/knowledge/constants'
 import {
   type DocumentSortField,
   getDocumentIndexingStatus,
@@ -140,17 +135,6 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
 const logger = createLogger('KnowledgeBase')
-
-/**
- * Identifies one processing *run*, not one document.
- *
- * Keying on the attempt's start time makes the reported-set self-invalidating:
- * a document that is retried gets a new `processingStartedAt`, so a later stall
- * is reportable again without the set needing to be pruned.
- */
-function deadProcessKey(doc: Pick<DocumentData, 'id' | 'processingStartedAt'>) {
-  return `${doc.id}:${doc.processingStartedAt ?? ''}`
-}
 
 const DOCUMENTS_PER_PAGE = 50
 
@@ -509,6 +493,7 @@ export function KnowledgeBase({
     offset: (currentPage - 1) * DOCUMENTS_PER_PAGE,
     sortBy: sortColumn as DocumentSortField,
     sortOrder: sortDirection as SortOrder,
+    // rq-lint-allow: ends when each document settles or is processingStalled (a run Trigger.dev accepted has no TTL, so that one polls until it settles); a sync ends when the scheduler reclaims its lease
     refetchInterval: (data) => {
       if (isDeleting) return false
       if (hasProcessingDocuments(data?.documents ?? [])) return PROCESSING_POLL_INTERVAL_MS
@@ -529,6 +514,9 @@ export function KnowledgeBase({
   const contextMenuDocument = contextMenuDocumentId
     ? (documents.find((doc) => doc.id === contextMenuDocumentId) ?? null)
     : null
+  const contextMenuStatus = contextMenuDocument
+    ? getDocumentIndexingStatus(contextMenuDocument)
+    : undefined
 
   const prevHadSyncingRef = useRef(false)
   useEffect(() => {
@@ -567,61 +555,6 @@ export function KnowledgeBase({
 
   const totalPages = Math.ceil(pagination.total / pagination.limit)
 
-  /**
-   * Processing runs already reported as timed out.
-   *
-   * The list below polls every few seconds while anything is processing, and
-   * each poll hands this effect a new array. Without this the same stale
-   * document is re-reported on every tick until the server's new status comes
-   * back — one redundant write per poll, per open tab.
-   */
-  const reportedDeadProcessesRef = useRef<Set<string> | null>(null)
-
-  const checkForDeadProcesses = useCallback(
-    (docsToCheck: DocumentData[]) => {
-      const reported = (reportedDeadProcessesRef.current ??= new Set())
-      const nowMs = Date.now()
-
-      const staleDocuments = docsToCheck.filter((doc) => {
-        if (doc.processingStatus !== 'processing' || !doc.processingStartedAt) return false
-        if (reported.has(deadProcessKey(doc))) return false
-        return (
-          nowMs - new Date(doc.processingStartedAt).getTime() >
-          KNOWLEDGE_DOCUMENT_PROCESSING_STALE_THRESHOLD_MS
-        )
-      })
-
-      if (staleDocuments.length === 0) return
-
-      logger.warn(`Found ${staleDocuments.length} documents with dead processes`)
-
-      staleDocuments.forEach((doc) => {
-        reported.add(deadProcessKey(doc))
-        updateDocumentMutation(
-          {
-            knowledgeBaseId: id,
-            documentId: doc.id,
-            updates: { markFailedDueToTimeout: true },
-          },
-          {
-            onSuccess: () => {
-              logger.info(
-                `Successfully marked dead process as failed for document: ${doc.filename}`
-              )
-            },
-            /** Retried on the next poll rather than left silently unreported. */
-            onError: () => reported.delete(deadProcessKey(doc)),
-          }
-        )
-      })
-    },
-    [id, updateDocumentMutation]
-  )
-
-  useEffect(() => {
-    checkForDeadProcesses(documents)
-  }, [documents, checkForDeadProcesses])
-
   const handleToggleEnabled = (docId: string) => {
     const document = documents.find((doc) => doc.id === docId)
     if (!document) return
@@ -647,6 +580,7 @@ export function KnowledgeBase({
   const handleRetryDocument = (docId: string) => {
     updateDocument(docId, {
       processingStatus: 'pending',
+      processingStalled: false,
       processingError: null,
       processingStartedAt: null,
       processingCompletedAt: null,
@@ -1601,7 +1535,7 @@ export function KnowledgeBase({
         }
         onRetry={
           contextMenuDocument &&
-          getDocumentIndexingStatus(contextMenuDocument) === 'failed' &&
+          contextMenuStatus === 'failed' &&
           selectedDocumentCount === 1 &&
           userPermissions.canEdit
             ? () => handleRetryDocument(contextMenuDocument.id)
@@ -1618,12 +1552,10 @@ export function KnowledgeBase({
         disableRename={!userPermissions.canEdit}
         disableToggleEnabled={
           !userPermissions.canEdit ||
-          contextMenuDocument?.processingStatus === 'processing' ||
-          contextMenuDocument?.processingStatus === 'pending'
+          contextMenuStatus === 'processing' ||
+          contextMenuStatus === 'pending'
         }
-        disableDelete={
-          !userPermissions.canEdit || contextMenuDocument?.processingStatus === 'processing'
-        }
+        disableDelete={!userPermissions.canEdit || contextMenuStatus === 'processing'}
         disableAddDocument={!userPermissions.canEdit}
       />
     </>

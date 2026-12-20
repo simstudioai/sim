@@ -478,6 +478,7 @@ export function useOrganizationDefaultMemberUsageLimit(orgId: string) {
     },
     enabled: Boolean(orgId),
     staleTime: ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME,
+    // rq-lint-allow: the modal seeds an editable draft from it, so every open reads it fresh
     refetchOnMount: 'always',
     /** A background refetch would remount the modal's form and drop an edit in progress. */
     refetchOnWindowFocus: false,

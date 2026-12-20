@@ -44,6 +44,7 @@ export function useGitHubSearchSetup(scope?: GitHubSearchSetupScope) {
     staleTime: 0,
     gcTime: 5 * 60_000,
     retry: (failures, error) => !isGitHubSetupTerminalError(error) && failures < 2,
+    // rq-lint-allow: a setup attempt expires after GITHUB_SETUP_TTL_MS
     refetchInterval: (query) =>
       scope &&
       !isGitHubSetupTerminalError(query.state.error) &&

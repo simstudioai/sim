@@ -2102,6 +2102,7 @@ export function useWorkspaceExportJobs(workspaceId?: string) {
     queryFn: ({ signal }) => fetchWorkspaceExportJobs(workspaceId as string, signal),
     enabled: Boolean(workspaceId),
     staleTime: TABLE_EXPORT_JOBS_STALE_TIME,
+    // rq-lint-allow: cleanup-stale-executions fails table jobs past TABLE_JOB_STALE_THRESHOLD_MINUTES
     refetchInterval: (query) =>
       query.state.data?.some((j) => j.status === 'running') ? 2000 : false,
   })

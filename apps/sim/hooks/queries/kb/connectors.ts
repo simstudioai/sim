@@ -144,6 +144,7 @@ export function useConnectorList(knowledgeBaseId?: string) {
     queryFn: ({ signal }) => fetchConnectors(knowledgeBaseId as string, 'live', signal),
     enabled: Boolean(knowledgeBaseId),
     staleTime: CONNECTOR_LIST_STALE_TIME,
+    // rq-lint-allow: the scheduler reclaims a sync whose lease went stale (CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
     refetchInterval: (query) => {
       const connectors = query.state.data
       if (!connectors?.length) return false
@@ -175,6 +176,7 @@ export function useConnectorDetail(knowledgeBaseId?: string, connectorId?: strin
      * sync, so it tracks the list's cadence instead of going stale behind an
      * animating spinner.
      */
+    // rq-lint-allow: the scheduler reclaims a sync whose lease went stale (CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
     refetchInterval: (query) => {
       const connector = query.state.data
       if (!connector) return false

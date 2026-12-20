@@ -44,6 +44,7 @@ export function useFileShare(workspaceId: string, fileId: string, options?: { en
     queryFn: ({ signal }) => fetchFileShare(workspaceId, fileId, signal),
     enabled: Boolean(workspaceId) && Boolean(fileId) && (options?.enabled ?? true),
     staleTime: FILE_SHARE_STALE_TIME,
+    // rq-lint-allow: another member may have changed or revoked the link since the dialog last opened
     refetchOnMount: 'always',
   })
 }

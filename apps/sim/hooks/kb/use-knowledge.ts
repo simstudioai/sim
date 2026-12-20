@@ -61,14 +61,19 @@ export function useDocument(knowledgeBaseId: string, documentId: string) {
 const EMPTY_DOCUMENTS: DocumentData[] = []
 
 /**
- * Whether any of these documents still has indexing work outstanding.
+ * Whether any of these documents is still being indexed: `pending` or `processing`, and not
+ * reported stalled by the server, which nothing will move on.
  *
  * Exported so a caller driving its own poll cadence reads the same rule this
  * hook does rather than repeating the status literals.
  */
-export function hasProcessingDocuments(documents: Pick<DocumentData, 'processingStatus'>[]) {
+export function hasProcessingDocuments(
+  documents: Pick<DocumentData, 'processingStatus' | 'processingStalled'>[]
+) {
   return documents.some(
-    (doc) => doc.processingStatus === 'pending' || doc.processingStatus === 'processing'
+    (doc) =>
+      !doc.processingStalled &&
+      (doc.processingStatus === 'pending' || doc.processingStatus === 'processing')
   )
 }
 

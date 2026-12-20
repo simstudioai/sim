@@ -80,6 +80,11 @@ export function useEntityList(workspaceId?: string, options?: { enabled?: boolea
 }
 ```
 
+## Polling and Eager Refetches
+
+- A `refetchInterval` that polls only while the data reports work in flight needs a terminal bound, or work the server left in a non-terminal state costs a request every few seconds for as long as the tab is open. Prefer a stalled flag the server computes (the knowledge document list's `processingStalled`), since the windows usually depend on server configuration. Otherwise compare the work's server timestamp with `Date.now()` in the same condition, or annotate `// rq-lint-allow: <what settles it>` naming the server reaper or TTL. Never cap with `dataUpdateCount`: it never resets, so a page left open stops polling new work.
+- `refetchOnMount: 'always'` and `refetchOnWindowFocus: 'always'` bypass `staleTime` for every reader, so every mount or focus sends a request. Give them only to the surface that needs them, with `// rq-lint-allow: <reason>`. `refetchOnWindowFocus: true` needs no annotation: it refetches only a stale query.
+
 ## Mutation Hook
 
 - Use targeted invalidation (`entityKeys.lists()`) not broad (`entityKeys.all`) when possible
@@ -172,4 +177,4 @@ Hooks import named type aliases from `@/lib/api/contracts/**` and never import `
 
 ## Enforcement
 
-`scripts/check-react-query-patterns.ts` (`bun run check:react-query`, run in CI) statically enforces these conventions: every `useQuery`/`useInfiniteQuery`/`useSuspenseQuery` declares an explicit `staleTime`, inline `queryFn`s destructure `signal`, `queryKey`s reference a colocated factory rather than an inline literal, every `*Keys` factory in `hooks/queries/**` exposes an `all` root key, and every identifier the `queryFn` forwards into the fetch also appears in the `queryKey` (`key-fetch-arg-drift`). Any violation under `apps/sim/**` fails. For a genuine exception, put `// rq-lint-allow: <reason>` on the line directly above the flagged construct.
+`scripts/check-react-query-patterns.ts` (`bun run check:react-query`, run in CI) statically enforces these conventions: every `useQuery`/`useInfiniteQuery`/`useSuspenseQuery` declares an explicit `staleTime`, inline `queryFn`s destructure `signal`, `queryKey`s reference a colocated factory rather than an inline literal, every `*Keys` factory in `hooks/queries/**` exposes an `all` root key, every identifier the `queryFn` forwards into the fetch also appears in the `queryKey` (`key-fetch-arg-drift`), an inline status-keyed `refetchInterval` arrow has a terminal bound (`unbounded-status-poll`; a poll passed as a named function is not inspected), and `'always'` refetches carry a reason (`eager-refetch`). Any violation under `apps/sim/**` fails. For a genuine exception, put `// rq-lint-allow: <reason>` on the line directly above the flagged construct.

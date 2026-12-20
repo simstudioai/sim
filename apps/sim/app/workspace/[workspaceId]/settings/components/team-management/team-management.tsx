@@ -111,6 +111,7 @@ export function TeamManagement({
   const rosterRole = roster?.viewer?.role
   const organizationSummary = useOrganizationSummary(organizationId, {
     enabled: rosterError !== null,
+    // rq-lint-allow: the role below must come from a read made on this mount, by the current session
     refetchOnMount: 'always',
   })
   // Fetched on this mount, so the identity-scoped role belongs to the current session.
