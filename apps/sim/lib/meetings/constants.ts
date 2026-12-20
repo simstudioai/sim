@@ -35,6 +35,9 @@ export const MEETING_ATTENDEES_MAX = 200
 export const MEETING_INVITE_MAX_LENGTH = 20_000
 export const MEETING_SEGMENT_BATCH_MAX = 200
 export const MEETING_SPEAKER_BATCH_MAX = 1_000
+/** As many voices as the recorder numbers. */
+export const MEETING_SPEAKERS_MAX = 999
+export const MEETING_SPEAKER_NAME_MAX_LENGTH = 100
 export const MEETING_SEGMENT_TEXT_MAX_LENGTH = 4_000
 /** Counted for each transcript line on top of its text, so that empty lines have a limit too. */
 export const MEETING_LINE_OVERHEAD_BYTES = 32

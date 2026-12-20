@@ -3,6 +3,7 @@ import {
   meeting,
   meetingNote,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   organization,
   user,
@@ -35,9 +36,10 @@ import { selectAttendees } from '@/lib/meetings/attendees'
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
 import { retireMeetingDocs } from '@/lib/meetings/documents/live'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-import { lineColumns } from '@/lib/meetings/lines'
+import { lineColumns, namesLine } from '@/lib/meetings/lines'
 import { isActive } from '@/lib/meetings/recording'
 import { purgeCutoff } from '@/lib/meetings/retention'
+import { selectSpeakerNames } from '@/lib/meetings/speakers'
 import { requestSummary } from '@/lib/meetings/summary/request'
 
 export type MeetingView = 'all' | 'mine' | 'shared' | 'deleted'
@@ -129,7 +131,7 @@ export async function listMeetings(
  */
 export async function getMeeting(reader: MeetingReader, meetingId: string) {
   const readable = and(eq(meeting.id, meetingId), readableMeetings(reader))
-  const [[row], attendees] = await Promise.all([
+  const [[row], attendees, speakers] = await Promise.all([
     db
       .select({
         id: meeting.id,
@@ -161,6 +163,7 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
       )
       .where(readable),
     selectAttendees(readable),
+    selectSpeakerNames(meetingId),
   ])
   if (!row) throw new MeetingNotFoundError()
   const { calendarEvent: event, ...rest } = row
@@ -169,6 +172,8 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
     ...rest,
     isOwner,
     attendees,
+    /** Names come from what was said, so they go where the transcript goes. */
+    speakers: row.transcriptUnavailable === null ? speakers : [],
     calendarEvent: event && {
       startsAt: event.scheduledStart,
       endsAt: event.scheduledEnd,
@@ -191,6 +196,7 @@ export async function readTranscript(
     .select(lineColumns)
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
+    .leftJoin(meetingSpeaker, namesLine)
     .where(
       and(
         eq(meetingSegment.meetingId, meetingId),

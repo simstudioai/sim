@@ -18830,6 +18830,7 @@ type ReadMeetingTranscriptResponseRef0 = {
   kind: 'speech' | 'gap'
   source: 'owner_microphone' | 'others'
   speakerLabel: string | null
+  speakerName: string | null
   text: string
   startMs: number
   endMs: number

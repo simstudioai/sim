@@ -28,6 +28,7 @@ import {
   getMeetingContract,
   listMeetingsContract,
   type Meeting,
+  nameMeetingSpeakerContract,
   readMeetingTranscriptContract,
   restoreMeetingContract,
   updateMeetingContract,
@@ -278,6 +279,19 @@ export function useRenameMeeting(organizationId: string, meetingId: string) {
       params: { id: organizationId, meetingId },
       body: { title },
     })
+  )
+}
+
+/** Names a voice on the other people's track, or with `name` null takes back the name given it. */
+export function useNameMeetingSpeaker(organizationId: string, meetingId: string) {
+  return useMeetingMutation(
+    organizationId,
+    meetingId,
+    (speaker: { label: string; name: string | null }) =>
+      requestJson(nameMeetingSpeakerContract, {
+        params: { id: organizationId, meetingId },
+        body: speaker,
+      })
   )
 }
 

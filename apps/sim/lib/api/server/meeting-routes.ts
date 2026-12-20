@@ -89,7 +89,7 @@ export const meetingRecorderRoutePolicy = {
   }),
 }
 
-export function presentRecording(row: Recording) {
+export function presentRecording(row: Recording & { keyterms?: string[] }) {
   return {
     meeting: {
       id: row.id,
@@ -98,6 +98,7 @@ export function presentRecording(row: Recording) {
       capture: row.capture,
       startedAt: row.startedAt.toISOString(),
       endedAt: row.endedAt?.toISOString() ?? null,
+      ...(row.keyterms && { keyterms: row.keyterms }),
     },
   }
 }
@@ -137,6 +138,7 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       notes: row.notes,
       calendarEvent: row.calendarEvent,
       attendees: row.attendees,
+      speakers: row.speakers,
       transcriptUnavailable: row.transcriptUnavailable,
       transcriptFullAtMs: row.transcriptFullAtMs,
       recorder:

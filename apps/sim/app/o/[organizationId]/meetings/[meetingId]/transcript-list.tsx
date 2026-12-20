@@ -5,6 +5,7 @@ import { Button, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } fro
 import { Loader } from '@sim/emcn/icons'
 import { formatElapsed } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import type { TranscriptLine } from '@/lib/api/contracts/meetings'
 import {
   lineKey,
   type TranscriptRow,
@@ -27,14 +28,24 @@ function dividerText(row: Exclude<TranscriptRow, { kind: 'speech' }>): string {
   }
 }
 
+/** Draws a speaker's name as something the reader can act on; null where it is only read. */
+type RenderSpeaker = (speaker: string, line: TranscriptLine) => ReactNode
+
 interface TranscriptRowContentProps {
   row: TranscriptRow
   search: string
   selected: boolean
   onSelect: (seq: number) => void
+  renderSpeaker?: RenderSpeaker
 }
 
-function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRowContentProps) {
+function TranscriptRowContent({
+  row,
+  search,
+  selected,
+  onSelect,
+  renderSpeaker,
+}: TranscriptRowContentProps) {
   if (row.kind !== 'speech')
     return (
       <div className='flex items-center gap-3 px-4 py-3 text-caption text-[var(--text-muted)]'>
@@ -62,7 +73,11 @@ function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRow
         {time}
       </Button>
       <div className='min-w-0 flex-1'>
-        {speaker && <p className='text-caption leading-5 text-[var(--text-muted)]'>{speaker}</p>}
+        {speaker && (
+          <div className='flex text-caption leading-5 text-[var(--text-muted)]'>
+            {renderSpeaker?.(speaker, line) ?? speaker}
+          </div>
+        )}
         <p className='text-sm leading-5 break-words text-[var(--text-body)]'>
           {search ? <SearchHighlight text={line.text} searchQuery={search} /> : line.text}
         </p>
@@ -81,6 +96,7 @@ interface TranscriptListProps {
   isLoadingMore: boolean
   /** Keeps to the latest line, until the reader scrolls up to read another. */
   follow?: boolean
+  renderSpeaker?: RenderSpeaker
   /** What is being said after the last line. */
   children?: ReactNode
 }
@@ -93,6 +109,7 @@ export function TranscriptList({
   loadMoreRef,
   isLoadingMore,
   follow = false,
+  renderSpeaker,
   children,
 }: TranscriptListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -194,6 +211,7 @@ export function TranscriptList({
                   search={search}
                   selected={item.index === selectedIndex}
                   onSelect={selectLine}
+                  renderSpeaker={renderSpeaker}
                 />
               </div>
             ))}

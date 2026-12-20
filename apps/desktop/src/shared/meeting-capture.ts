@@ -1,6 +1,10 @@
 /** What the main process and the hidden recorder page say to each other. */
 import type { DesktopMeetingTrack, DesktopMeetingTrackStatus } from '@sim/desktop-bridge'
-import { SPEECH_INPUT_SAMPLE_RATE, type SpeechSession } from '@sim/speech-protocol'
+import {
+  type SpeakerStats,
+  SPEECH_INPUT_SAMPLE_RATE,
+  type SpeechSession,
+} from '@sim/speech-protocol'
 
 /** What the recorder hears at, which is what every speech-to-text connection is handed. */
 export const MEETING_SAMPLE_RATE = SPEECH_INPUT_SAMPLE_RATE
@@ -29,6 +33,8 @@ export type CaptureCommand =
   | { type: 'flush' }
   /** Opens a failed track again. */
   | { type: 'retry'; track: DesktopMeetingTrack }
+  /** The words speech-to-text should listen for from now on, as Sim gave them last. */
+  | { type: 'keyterms'; keyterms: string[] }
 
 /** A line as it was heard, at its place in the meeting. */
 export interface HeardLine {
@@ -49,6 +55,12 @@ export type CaptureEvent =
   | { type: 'speaker'; ref: string; session: string; speaker: string }
   /** Two names a session gave were one person's, whom it calls `to` from now on. */
   | { type: 'speakers-merged'; session: string; from: string; to: string }
+  /** What the people a session told apart are called, by its names for them, all it knows so far. */
+  | { type: 'speaker-names'; session: string; names: Record<string, string> }
+  /** How well a session that told speakers apart did, once it is over. */
+  | ({ type: 'speaker-stats'; session: string } & SpeakerStats)
+  /** Speech-to-text kept the key terms it had. */
+  | { type: 'keyterms-rejected'; track: DesktopMeetingTrack; reason: string }
   /** A track's sound stopped by itself, and it should be opened again in a moment. */
   | { type: 'lost'; track: DesktopMeetingTrack; retryInMs: number }
   | { type: 'halted'; id: number }

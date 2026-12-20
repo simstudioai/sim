@@ -123,7 +123,9 @@ export class MeetingUploader {
       const lines = meeting.lines.slice(0, BATCH_SIZE).map(({ heardAt: _heardAt, ...line }) => line)
       // Only of lines Sim has, which are all those no longer here.
       const speakers = lines.length > 0 ? [] : meeting.speakers.slice(0, BATCH_SIZE)
-      const request = lines.length > 0 ? 'lines' : speakers.length > 0 ? 'labels' : 'stop'
+      const speakerNames = lines.length > 0 ? [] : meeting.speakerNames
+      const labels = speakers.length + speakerNames.length > 0
+      const request = lines.length > 0 ? 'lines' : labels ? 'labels' : 'stop'
       if (request === 'stop' && meeting.stage === 'ended') {
         outbox.remove(id)
         this.deps.onSettled(meeting, false)
@@ -144,8 +146,9 @@ export class MeetingUploader {
           const renumbered = outbox.renumber(id, reused)
           if (renumbered.size > 0) this.deps.onRenumbered(id, renumbered)
         } else if (request === 'labels') {
-          await client.label(meeting, speakers)
+          await client.label(meeting, { speakers, speakerNames })
           outbox.dropSpeakers(id, speakers)
+          outbox.dropSpeakerNames(id, speakerNames)
           if (this.disposed) return null
         } else {
           const { resumable } = await client.stop(meeting, meeting.capture)
@@ -163,6 +166,7 @@ export class MeetingUploader {
         // A label is never worth holding up a line or the Stop for.
         if (request === 'labels' && (error.failure === 'failed' || error.failure === 'conflict')) {
           outbox.dropSpeakers(id, speakers)
+          outbox.dropSpeakerNames(id, speakerNames)
           continue
         }
         const seqs = lines.map((line) => line.seq)

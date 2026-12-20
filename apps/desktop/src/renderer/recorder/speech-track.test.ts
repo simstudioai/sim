@@ -1,4 +1,4 @@
-import type { SpeechSessionEvents, SpokenWord } from '@sim/speech-protocol'
+import type { SpeakerStats, SpeechSessionEvents, SpokenWord } from '@sim/speech-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
@@ -17,8 +17,16 @@ class FakeSession {
   closed = false
   flushes = 0
   ends = 0
+  /** Set for a session that tells speakers after their segments. */
+  speakerStats?: SpeakerStats
+  /** Each list of key terms it was told to listen for. */
+  keyterms: (readonly string[])[] = []
 
   constructor(readonly events: SpeechSessionEvents) {}
+
+  updateKeyterms(terms: readonly string[]) {
+    this.keyterms.push(terms)
+  }
 
   sendAudio(samples: Int16Array) {
     this.sentMs += (samples.length / MEETING_SAMPLE_RATE) * 1_000
@@ -42,7 +50,7 @@ class FakeSession {
       ...(i > 0 ? [{ text: ' ', startMs, endMs: startMs, spoken: false }] : []),
       { text, startMs, endMs, spoken: true },
     ])
-    this.events.onSegment({ text: spoken.map(([text]) => text).join(' '), words, index: 0 })
+    this.events.onSegment({ text: spoken.map(([text]) => text).join(' '), words, index: null })
   }
 }
 
@@ -55,6 +63,8 @@ let connects: boolean
 let nowMs: number
 /** How loud the meeting is now. */
 let loudness: number
+/** The meeting's key terms, as the page last heard them. */
+let keyterms: readonly string[] | null
 let track: SpeechTrack
 
 const lines = (): HeardLine[] => events.flatMap((e) => (e.type === 'line' ? [e.line] : []))
@@ -88,6 +98,7 @@ beforeEach(async () => {
   connects = true
   nowMs = 0
   loudness = 5_000
+  keyterms = null
   track = new SpeechTrack({
     track: 'me',
     openSession: async () => {
@@ -108,6 +119,7 @@ beforeEach(async () => {
       return session
     },
     emit: (event) => events.push(event),
+    keyterms: () => keyterms,
   })
   await vi.advanceTimersByTimeAsync(0)
 })
@@ -824,6 +836,104 @@ describe('finishing', () => {
     await listen(8 * SECOND)
     await track.finish()
     expect(summary().at(-1)).toEqual(['[gap]', 5_000, 13_000])
+  })
+})
+
+describe('speakers', () => {
+  const speakers = () => events.flatMap((e) => (e.type === 'speaker' ? [[e.ref, e.speaker]] : []))
+  const say = (session: FakeSession, text: string, index: number) =>
+    session.events.onSegment({
+      text,
+      words: [{ text, startMs: 0, endMs: 500, spoken: true }],
+      index,
+    })
+
+  it.each<[string, string | null]>([
+    ['who it was', 'speaker_1'],
+    ['that nobody was recognized', null],
+  ])('waits to close a session until it tells %s for the last words', async (_what, who) => {
+    await listen(3 * SECOND)
+    const finished = vi.fn()
+    void track.finish().then(finished)
+    await vi.advanceTimersByTimeAsync(200)
+    say(sessions[0], 'goodbye', 7)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(finished).not.toHaveBeenCalled()
+    sessions[0].events.onSpeaker?.(7, who)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(finished).toHaveBeenCalled()
+    const [line] = lines()
+    expect(speakers()).toEqual(who ? [[line?.ref, who]] : [])
+  })
+
+  it('closes a session whose last speaker never comes, though not at once', async () => {
+    await listen(3 * SECOND)
+    const finished = vi.fn()
+    void track.finish().then(finished)
+    say(sessions[0], 'goodbye', 7)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(finished).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(finished).toHaveBeenCalled()
+  })
+
+  it('names no line for a segment it reported no line for', async () => {
+    await listen(3 * SECOND)
+    sessions[0].events.onSegment({ text: '', words: null, index: 2 })
+    sessions[0].events.onSpeaker?.(2, 'speaker_0')
+    say(sessions[0], 'hello', 3)
+    sessions[0].events.onSpeaker?.(3, 'speaker_1')
+    const refs = lines().map(({ ref }) => ref)
+    expect(speakers().filter(([ref]) => refs.includes(ref))).toEqual([[refs[0], 'speaker_1']])
+  })
+
+  it('tells what the people of a session are called, by that session', async () => {
+    await listen(3 * SECOND)
+    say(sessions[0], 'hello', 0)
+    sessions[0].events.onSpeakerNames?.(new Map([['speaker_0', 'Dana Kim']]))
+    const ref = lines()[0]?.ref ?? ''
+    expect(events.filter((e) => e.type === 'speaker-names')).toEqual([
+      {
+        type: 'speaker-names',
+        session: ref.slice(0, ref.lastIndexOf(':')),
+        names: { speaker_0: 'Dana Kim' },
+      },
+    ])
+  })
+
+  it('says how well a session told speakers apart once it is over', async () => {
+    await listen(3 * SECOND)
+    const stats = { segments: 4, told: 3, unrecognized: 1, early: 2, split: 1, late: 0 }
+    sessions[0].speakerStats = stats
+    const finished = track.finish()
+    await vi.advanceTimersByTimeAsync(2 * SECOND)
+    await finished
+    expect(events.filter((e) => e.type === 'speaker-stats')).toEqual([
+      expect.objectContaining(stats),
+    ])
+  })
+})
+
+describe('key terms', () => {
+  it('tells the session listening now, and the next ones once they are ready', async () => {
+    keyterms = ['Dana Kim']
+    await listen(SECOND)
+    expect(sessions[0].keyterms).toEqual([['Dana Kim']])
+    keyterms = ['Dana Kim', 'Sim']
+    track.applyKeyterms()
+    expect(sessions[0].keyterms).toEqual([['Dana Kim'], ['Dana Kim', 'Sim']])
+    sessions[0].die()
+    while (sessions.length < 2) await listen(CHUNK_MS)
+    await listen(CHUNK_MS)
+    expect(sessions[1].keyterms).toEqual([['Dana Kim', 'Sim']])
+  })
+
+  it('tells both sessions of a hand-over', async () => {
+    while (sessions.length < 2) await listen(CHUNK_MS)
+    await listen(CHUNK_MS)
+    keyterms = ['Dana Kim']
+    track.applyKeyterms()
+    expect(sessions.map(({ keyterms }) => keyterms)).toEqual([[['Dana Kim']], [['Dana Kim']]])
   })
 })
 

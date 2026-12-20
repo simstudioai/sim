@@ -24,6 +24,7 @@ import {
   MEETING_TRANSCRIPT_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
+import { type SpeakerName, storeInferredNames } from '@/lib/meetings/speakers'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
 import { automaticTitle } from '@/lib/meetings/title'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
@@ -608,6 +609,7 @@ interface AppendInput {
   meetingId: string
   lines: TranscriptLine[]
   speakers?: LineSpeaker[]
+  speakerNames?: SpeakerName[]
 }
 
 /**
@@ -636,6 +638,7 @@ async function tryAppend(
       kept.length > 0 ? await storeLines(tx, row.id, kept) : { accepted: [], reused: [], added: 0 }
     await indexPassages(tx, row.id, kept)
     if (input.speakers?.length) await labelSpeakers(tx, row.id, input.speakers)
+    if (input.speakerNames?.length) await storeInferredNames(tx, row.id, input.speakerNames)
     if ((added > 0 || fills) && !isActive(row)) await summarizeLateLines(tx, row.id)
     /** A line that does not fit is accepted too, so the recorder is never left holding it. */
     return { accepted: [...accepted, ...dropped.map((line) => line.seq)], reused }

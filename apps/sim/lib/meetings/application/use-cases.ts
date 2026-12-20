@@ -18,10 +18,12 @@ import { meetingOperations } from '@/lib/meetings/application/operations'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
+import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
+import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { startSummary } from '@/lib/meetings/summary/start'
-import { hasSTTService } from '@/lib/speech/realtime'
+import { currentRealtimeSpeechModel, hasSTTService } from '@/lib/speech/realtime'
 
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,
@@ -55,7 +57,11 @@ export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: OrganizationUseCaseContext<
-    MeetingInput & { lines: recording.TranscriptLine[]; speakers?: recording.LineSpeaker[] }
+    MeetingInput & {
+      lines: recording.TranscriptLine[]
+      speakers?: recording.LineSpeaker[]
+      speakerNames?: SpeakerName[]
+    }
   >) {
     return recording.appendLines(await loadMeetingReader(context), input)
   },
@@ -77,7 +83,10 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
       if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
       await recording.billRecordedTime(alive.id)
     }
-    return alive
+    const keyterms = await readMeetingKeyterms(alive.id)
+    // Terms that would change what its sessions are billed as wait for its next session.
+    const billedAlike = currentRealtimeSpeechModel('meeting', keyterms) === alive.sttModel
+    return { ...alive, ...(billedAlike && { keyterms }) }
   },
 })
 
@@ -147,6 +156,18 @@ export const renameMeeting = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput & { title: string }>) {
     await repository.renameMeeting(context, input)
+    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
+  },
+})
+
+export const nameMeetingSpeaker = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.nameSpeaker,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<MeetingInput & { label: string; name: string | null }>) {
+    await nameSpeaker(context, input)
     return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
   },
 })

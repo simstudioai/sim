@@ -13,6 +13,7 @@ import type { SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
+import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
 import {
   type MeetingClient,
   MeetingRequestError,
@@ -44,6 +45,8 @@ const TICK_MS = 5_000
 const START_ATTEMPTS = 3
 const FLUSH_MS = 1_000
 const START_RETRY_MS = 1_000
+/** The longest name Sim keeps for a speaker. */
+const SPEAKER_NAME_MAX_LENGTH = 100
 
 const FAILED_TO_START: Record<MeetingRequestFailure, DesktopMeetingRefusal> = {
   unreachable: 'offline',
@@ -71,6 +74,8 @@ export interface MeetingCapture {
   retry(track: DesktopMeetingTrack): void
   /** Hears the person through another microphone from now on; null is the Mac's default. */
   switchMicrophone(microphone: string | null): void
+  /** Has speech-to-text listen for these words from now on. */
+  updateKeyterms(terms: readonly string[]): void
 }
 
 interface RecorderDeps {
@@ -113,6 +118,10 @@ interface Meeting {
   speakers: Map<string, number>
   /** Who spoke each line, by that number. */
   speakerBySeq: Map<number, number>
+  /** What each person a speech-to-text session tells apart is called, as it last said. */
+  names: Map<string, string>
+  /** The name last kept for each number. */
+  nameByNumber: Map<number, string>
 }
 
 const OPENING: DesktopMeetingRecording['tracks'] = { me: 'starting', others: 'starting' }
@@ -361,6 +370,20 @@ export class MeetingRecorder {
           `${event.session}:${event.to}`
         )
         break
+      case 'speaker-names':
+        this.nameSpeakers(meeting, event.session, event.names)
+        break
+      case 'speaker-stats': {
+        const { type: _type, ...stats } = event
+        logger.info('A speech-to-text session told speakers apart', { meetingId, ...stats })
+        break
+      }
+      case 'keyterms-rejected':
+        logger.warn('Speech-to-text kept its key terms', {
+          track: event.track,
+          reason: event.reason,
+        })
+        break
       case 'track':
         if (meeting.phase !== 'recording') return
         meeting.tracks[event.track] = event.status
@@ -539,6 +562,8 @@ export class MeetingRecorder {
       seqByRef: new Map(),
       speakers: new Map(),
       speakerBySeq: new Map(),
+      names: new Map(),
+      nameByNumber: new Map(),
     }
   }
 
@@ -572,11 +597,13 @@ export class MeetingRecorder {
     const { id, capture } = meeting
     const status = meeting.phase === 'paused' ? 'paused' : 'recording'
     try {
-      const { title } = await this.deps.client.heartbeat(meeting, { capture, status })
+      const { title, keyterms } = await this.deps.client.heartbeat(meeting, { capture, status })
       if (this.disposed || this.live() !== meeting) return
       const before = this.connection
       this.connection = 'online'
       meeting.title = title
+      // Every time: a recorder page opened again learns them, and a session skips a repeat.
+      if (keyterms) this.deps.capture.updateKeyterms(keyterms)
       this.changed()
       if (before !== 'online') void this.uploader.sendNow()
     } catch (error) {
@@ -625,8 +652,34 @@ export class MeetingRecorder {
     const known = meeting.speakers.get(speaker)
     if (known !== undefined) return known
     const number = this.deps.outbox.numberSpeaker(meeting.id)
-    if (number !== null) meeting.speakers.set(speaker, number)
+    if (number === null) return null
+    meeting.speakers.set(speaker, number)
+    const name = meeting.names.get(speaker)
+    if (name !== undefined) this.nameNumber(meeting, number, name)
     return number
+  }
+
+  /**
+   * Names the people a session told apart, as it made out from what was said. One with no number
+   * yet takes the name once it has one: until it has spoken a line, there is nothing to name.
+   */
+  private nameSpeakers(meeting: Meeting, session: string, names: Record<string, string>): void {
+    for (const [speaker, name] of Object.entries(names)) {
+      const key = `${session}:${speaker}`
+      meeting.names.set(key, name)
+      const number = meeting.speakers.get(key)
+      if (number !== undefined) this.nameNumber(meeting, number, name)
+    }
+  }
+
+  private nameNumber(meeting: Meeting, number: number, said: string): void {
+    // Sim drops NULs and refuses what is left empty, which would cost the labels sent alongside.
+    const trimmed = said.replaceAll('\u0000', '').trim()
+    const name = toWellFormed(truncateAtCodePoint(trimmed, SPEAKER_NAME_MAX_LENGTH, '')).trim()
+    if (!name || meeting.nameByNumber.get(number) === name) return
+    meeting.nameByNumber.set(number, name)
+    this.deps.outbox.addSpeakerName(meeting.id, { label: `Speaker ${number}`, name })
+    this.uploader.schedule()
   }
 
   private label(meeting: Meeting, seq: number, speaker: number): void {
@@ -646,6 +699,11 @@ export class MeetingRecorder {
       if (number === merged) meeting.speakers.set(speaker, kept)
     }
     meeting.speakers.set(to, kept)
+    // The lines go to the kept number, so a name only the merged one had goes with them.
+    const name =
+      meeting.names.get(to) ??
+      (meeting.nameByNumber.has(kept) ? undefined : meeting.nameByNumber.get(merged))
+    if (name !== undefined) this.nameNumber(meeting, kept, name)
     if (kept === merged) return
     for (const [seq, number] of meeting.speakerBySeq) {
       if (number === merged) this.label(meeting, seq, kept)
@@ -684,6 +742,7 @@ export class MeetingRecorder {
             meetingId,
             [...unsent.lines, ...unsent.speakers].map(({ seq }) => seq)
           )
+          outbox.dropSpeakerNames(meetingId, unsent.speakerNames)
           outbox.setStage(meetingId, 'stopping')
         } else {
           outbox.remove(meetingId)

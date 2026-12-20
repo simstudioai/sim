@@ -9,6 +9,8 @@ import {
   MEETING_SEGMENT_BATCH_MAX,
   MEETING_SEGMENT_TEXT_MAX_LENGTH,
   MEETING_SPEAKER_BATCH_MAX,
+  MEETING_SPEAKER_NAME_MAX_LENGTH,
+  MEETING_SPEAKERS_MAX,
   MEETING_TITLE_MAX_LENGTH,
 } from '@/lib/meetings/constants'
 
@@ -32,6 +34,13 @@ const title = z
   .transform(withoutNul)
   .pipe(z.string().trim().min(1).max(MEETING_TITLE_MAX_LENGTH))
 const status = z.enum(['recording', 'paused', 'processing', 'ready', 'failed'])
+/** A voice speech-to-text told apart on the other people's track, as the recorder numbers it. */
+const speakerLabel = z.string().regex(/^Speaker [1-9]\d{0,2}$/)
+/** What a voice is called: its name, as speech-to-text inferred it or the owner gave it. */
+const speakerName = z
+  .string()
+  .transform(withoutNul)
+  .pipe(z.string().trim().min(1).max(MEETING_SPEAKER_NAME_MAX_LENGTH))
 const timeZone = z.string().max(100).refine(isValidTimezone, 'Unknown time zone')
 
 const recordingSchema = z.object({
@@ -41,6 +50,11 @@ const recordingSchema = z.object({
   capture: z.number().int(),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
+  /**
+   * What the meeting's speech sessions should be biased toward now, as its event links and its
+   * title changes. Only a heartbeat sends it; absent means no change.
+   */
+  keyterms: z.array(z.string()).optional(),
 })
 const recordingResponse = {
   mode: 'json' as const,
@@ -129,13 +143,23 @@ export const appendMeetingLinesContract = defineRouteContract({
       lines: z.array(lineSchema).max(MEETING_SEGMENT_BATCH_MAX),
       /** Who speech-to-text has since decided spoke lines already stored. The last one sent holds. */
       speakers: z
-        .array(z.object({ seq, label: z.string().regex(/^Speaker [1-9]\d{0,2}$/) }))
+        .array(z.object({ seq, label: speakerLabel }))
         .max(MEETING_SPEAKER_BATCH_MAX)
         .default([]),
+      /**
+       * What speech-to-text has inferred the voices are called, from what was said. The last name
+       * sent for a voice holds, unless its owner named it.
+       */
+      speakerNames: z
+        .array(z.object({ label: speakerLabel, name: speakerName }))
+        .max(MEETING_SPEAKERS_MAX)
+        .default([]),
     })
-    .refine(({ lines, speakers }) => lines.length + speakers.length > 0, {
-      message: 'Send at least one line or speaker',
-    }),
+    .refine(
+      ({ lines, speakers, speakerNames }) =>
+        lines.length + speakers.length + speakerNames.length > 0,
+      { message: 'Send at least one line, speaker or speaker name' }
+    ),
   response: {
     mode: 'json',
     schema: z.object({
@@ -259,6 +283,13 @@ const meetingDetailSchema = z.object({
     .nullable(),
   /** The people invited to it, its organizer first. */
   attendees: z.array(attendeeSchema),
+  /**
+   * What the voices on the other people's track are called, where that is known: given by the
+   * owner, or else inferred by speech-to-text. Defaults for servers that predate it.
+   */
+  speakers: z
+    .array(z.object({ label: z.string(), name: z.string(), source: z.enum(['inferred', 'owner']) }))
+    .default([]),
   /** Why this reader cannot open the transcript; null when they can. */
   transcriptUnavailable: z.enum(['imported', 'sharing_off', 'retention']).nullable(),
   /** Where the transcript reached its size limit and ends; null when it did not. */
@@ -288,6 +319,15 @@ export const updateMeetingContract = defineRouteContract({
   response: meetingResponse,
 })
 
+/** The owner names a voice, or with `name` null takes back the name they gave it. */
+export const nameMeetingSpeakerContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/meetings/[meetingId]/speakers',
+  params: meetingParams,
+  body: z.object({ label: speakerLabel, name: speakerName.nullable() }),
+  response: meetingResponse,
+})
+
 export const deleteMeetingContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/organizations/[id]/meetings/[meetingId]',
@@ -308,6 +348,8 @@ const transcriptLineSchema = z.object({
   kind: z.enum(['speech', 'gap']),
   track: z.enum(['me', 'others']),
   speakerLabel: z.string().nullable(),
+  /** What the voice is called, where known. Defaults for servers that predate it. */
+  speakerName: z.string().nullable().default(null),
   text: z.string(),
   startMs: z.number().int(),
   endMs: z.number().int(),

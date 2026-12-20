@@ -3,6 +3,7 @@ import {
   meeting,
   meetingNote,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   outboxEvent,
   user,
@@ -16,6 +17,7 @@ import { loadMeetingReader, type MeetingReader, transcriptUnavailable } from '@/
 import { selectAttendees } from '@/lib/meetings/attendees'
 import { reconcileMeetingDoc } from '@/lib/meetings/documents/live'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
+import { namesLine, speakerNameColumn } from '@/lib/meetings/lines'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import type { SummaryLine } from '@/lib/meetings/summary/prompt'
 import type { WrittenSummary } from '@/lib/meetings/summary/write'
@@ -88,11 +90,13 @@ async function loadLines(meetingId: string): Promise<SummaryLine[]> {
         kind: meetingSegment.kind,
         track: meetingSegment.track,
         speakerLabel: meetingSegment.speakerLabel,
+        speakerName: speakerNameColumn,
         text: meetingSegment.text,
         startMs: meetingSegment.startMs,
         endMs: meetingSegment.endMs,
       })
       .from(meetingSegment)
+      .leftJoin(meetingSpeaker, namesLine)
       .where(and(eq(meetingSegment.meetingId, meetingId), gt(meetingSegment.seq, afterSeq)))
       .orderBy(asc(meetingSegment.seq))
       .limit(LINE_PAGE_SIZE)

@@ -29,5 +29,6 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
     async flush() {},
     retry() {},
     switchMicrophone() {},
+    updateKeyterms() {},
   }
 }

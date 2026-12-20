@@ -76,6 +76,12 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  // permission-group-exempt: people change only meetings they recorded.
+  nameSpeaker: defineOrganizationOperation({
+    id: 'organization.meetings.speaker.name',
+    capability: 'none',
+    ...member,
+  }),
   // permission-group-exempt: people read only their own calendar, for a meeting they recorded.
   listCalendarEvents: defineOrganizationOperation({
     id: 'organization.meetings.calendar_events.list',
