@@ -119,7 +119,7 @@ export function AgentStreamThinkingChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-[var(--text-muted)] text-sm transition-colors hover:text-[var(--text-secondary)]'
+        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]'
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-thinking-toggle'
@@ -156,8 +156,8 @@ export function AgentStreamThinkingChrome({
               onScroll={handleScroll}
               data-testid='agent-stream-thinking-body'
               className={cn(
-                'max-h-40 overflow-y-auto border-[var(--border)] border-l pl-3',
-                'whitespace-pre-wrap break-words text-sm leading-relaxed',
+                'max-h-40 overflow-y-auto border-l border-[var(--border)] pl-3',
+                'text-sm leading-relaxed break-words whitespace-pre-wrap',
                 !isStreaming && 'text-[var(--text-muted)]'
               )}
             >
@@ -216,7 +216,7 @@ export function AgentStreamToolCallsChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-[var(--text-muted)] text-sm transition-colors hover:text-[var(--text-secondary)]'
+        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]'
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-tools-toggle'
@@ -227,7 +227,7 @@ export function AgentStreamToolCallsChrome({
         <span>{isStreaming ? 'Using tools...' : 'Tools'}</span>
       </button>
       {open && (
-        <ul className='mt-2 space-y-1.5 text-[var(--text-muted)] text-sm'>
+        <ul className='mt-2 space-y-1.5 text-sm text-[var(--text-muted)]'>
           {toolCalls.map((tool) => (
             <li key={tool.key} className='flex items-center gap-2'>
               <ToolStatusIcon status={tool.status} />

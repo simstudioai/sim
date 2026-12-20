@@ -11,8 +11,8 @@ import { eq } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 import {
-  IssuedSubscriptionError,
   isNonterminalSubscriptionStatus,
+  IssuedSubscriptionError,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { getPlanByName } from '@/lib/billing/plans'
@@ -23,9 +23,9 @@ import {
 import { SPONSORSHIP_CHANGE_WINDOW_MS, toWholeSecond } from '@/lib/billing/sponsorships/dates'
 import {
   type LiveSponsorship,
-  type SubscriptionSponsorship,
   selectLiveSponsorship,
   selectSponsorship,
+  type SubscriptionSponsorship,
 } from '@/lib/billing/sponsorships/records'
 import {
   applySponsorshipStripeTarget,

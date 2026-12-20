@@ -71,11 +71,12 @@ const asChat = <T>(execute: () => T) => observeContentDelivery(secretFreeGate, e
 
 function copilotPrincipal() {
   const copilot = createCopilotChatPrincipal(
-    { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
+    { userIsActing: true, userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
     WORKSPACE_FILES_DELEGATION_AUDIENCE
   )
   markCopilotWorkspaceInvocation(copilot, {
     secretActorUserId: 'user-1',
+    userIsActing: true,
     secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
   })
   return copilot

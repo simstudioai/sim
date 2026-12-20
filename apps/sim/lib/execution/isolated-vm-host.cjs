@@ -316,6 +316,32 @@ function authenticate(ws, socket, peer) {
   ws.on('close', () => settle())
 }
 
+/**
+ * The frame to send the app for a worker message. The app's WebSocket client closes the connection
+ * on a frame over `MAX_MESSAGE_BYTES`, failing every execution on it, so a result that large becomes
+ * that execution's error instead, without its stdout, which can be large too. Other worker messages
+ * are capped well below the limit in the worker.
+ */
+function frameForApp(message) {
+  const frame = JSON.stringify(message)
+  if (message?.type !== 'result') return frame
+  const bytes = Buffer.byteLength(frame)
+  if (bytes <= MAX_MESSAGE_BYTES) return frame
+  const toMiB = (value) => Math.ceil(value / (1024 * 1024))
+  return JSON.stringify({
+    type: 'result',
+    executionId: message.executionId,
+    result: {
+      result: null,
+      stdout: '',
+      error: {
+        message: `The result is too large for the code sandbox (${toMiB(bytes)} MB; the limit is ${toMiB(MAX_MESSAGE_BYTES)} MB).`,
+        name: 'Error',
+      },
+    },
+  })
+}
+
 function attachWorker(ws, workerEnv, peer) {
   const connectionId = ++nextConnectionId
   // Required for isolated-vm on Node.js 20+ (issue #377).
@@ -362,7 +388,7 @@ function attachWorker(ws, workerEnv, peer) {
       clearTimeout(startTimeout)
     }
     if (ws.readyState !== ws.OPEN) return
-    ws.send(JSON.stringify(message))
+    ws.send(frameForApp(message))
     // The app registers a worker only once it is ready, so a drain notice that
     // reached this connection earlier was dropped; repeat it now.
     if (becameReady && draining) ws.send('{"type":"host:draining"}')

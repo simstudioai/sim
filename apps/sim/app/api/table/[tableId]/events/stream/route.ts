@@ -7,7 +7,7 @@ import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { createEventStreamResponse } from '@/lib/realtime/event-stream-route'
 import { getLatestTableEventId, readTableEventsSince } from '@/lib/table/events'
-import { accessError, checkAccess } from '@/app/api/table/utils'
+import { accessError, checkAccess, userTableAccessPrincipal } from '@/app/api/table/utils'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -39,7 +39,7 @@ export const GET = withRouteHandler(async (req: NextRequest, context: RouteConte
   // The session check also runs at open: `auth` may come from the signed cookie
   // cache, which would let a revoked session reopen the stream after every rotate.
   const isSessionLive = async () => !session || (await isSessionActive(session))
-  const checkReadAccess = () => checkAccess(tableId, { kind: 'user', userId }, 'read')
+  const checkReadAccess = () => checkAccess(tableId, userTableAccessPrincipal(auth, userId), 'read')
 
   if (!(await isSessionLive())) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 })

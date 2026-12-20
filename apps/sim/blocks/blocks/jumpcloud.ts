@@ -147,13 +147,11 @@ const PROFILE_FIELDS = (
       mode: 'advanced',
     },
   ] satisfies Pick<SubBlockConfig, 'id' | 'title' | 'placeholder' | 'mode'>[]
-).map(
-  (field): SubBlockConfig => ({
-    ...field,
-    type: 'short-input',
-    condition: { field: 'operation', value: PROFILE_OPERATIONS },
-  })
-)
+).map((field): SubBlockConfig => ({
+  ...field,
+  type: 'short-input',
+  condition: { field: 'operation', value: PROFILE_OPERATIONS },
+}))
 
 export const JumpCloudBlock: BlockConfig = {
   type: 'jumpcloud',

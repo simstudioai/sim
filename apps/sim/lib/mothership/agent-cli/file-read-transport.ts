@@ -69,7 +69,10 @@ export function createFileReadTransport(context: {
     try {
       request.signal.throwIfAborted()
       const principal = createCopilotChatPrincipal(
-        context.invocation,
+        {
+          ...context.invocation,
+          userIsActing: context.invocation.secretAuthority.userIsActing,
+        },
         WORKSPACE_FILES_DELEGATION_AUDIENCE
       )
       const params = { fileId: route.params.fileId ?? '' }

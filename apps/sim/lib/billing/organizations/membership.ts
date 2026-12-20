@@ -14,8 +14,8 @@ import {
   organization,
   permissionGroupMember,
   permissions,
-  subscriptionSponsorship,
   subscription as subscriptionTable,
+  subscriptionSponsorship,
   user,
   userStats,
   workspace,
@@ -37,6 +37,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm'
+import { removeOrganizationMemberFromAccessGrants } from '@/lib/access-grants/repository'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
@@ -67,12 +68,16 @@ import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
-import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
+import {
+  acquireAdvisoryXactLock,
+  acquireAdvisoryXactLocks,
+  setLockTimeout,
+} from '@/lib/db/advisory-locks'
 import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
-import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { stopLiveRunsTx, type StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { enqueueMemoryCleanup } from '@/lib/mothership/memories/cleanup-outbox'
 import { requireMemberManagementAuthority } from '@/lib/organizations/members/authority'
 import {
@@ -105,19 +110,48 @@ const ORG_MEMBERSHIP_LOCK_TIMEOUT_MS = 5_000
 const organizationMutationKey = (organizationId: string) =>
   `organization-mutation:${organizationId}`
 
+/**
+ * How a transaction holds `organization-mutation:<org>`.
+ *
+ * `exclusive` is for work that changes something organization-wide: the owner, a member's role,
+ * a removal or move, the plan or a setting. `shared` is for work that changes only one person's
+ * standing and reads organization state that every such change takes `exclusive` to write; the
+ * per-user locks then order it against other work on the same person, and the seat lock orders
+ * its seat decision against other shared admissions. A transaction picks one mode before its
+ * first acquisition: asking for `exclusive` while holding `shared` waits on every other shared
+ * holder, and two such upgrades deadlock.
+ */
+export type OrganizationLockMode = 'exclusive' | 'shared'
+
 /** Serializes organization-wide owner, seat, move, and membership decisions. */
 export async function acquireOrganizationMutationLock(
   tx: DbTransaction,
-  organizationId: string
+  organizationId: string,
+  mode: OrganizationLockMode = 'exclusive'
 ): Promise<void> {
-  await tx.execute(
-    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
-  )
+  if (mode === 'shared') {
+    await acquireSharedOrganizationMutationLock(tx, organizationId)
+    return
+  }
+  await setLockTimeout(tx, ORG_MEMBERSHIP_LOCK_TIMEOUT_MS)
   await acquireAdvisoryXactLock(
     tx,
     'organization_mutation',
     organizationMutationKey(organizationId)
   )
+}
+
+/**
+ * Orders seat decisions: counting members against a fixed seat cap and inserting the new one.
+ * Taken by every admission that validates seats, after its organization and per-user locks.
+ * Under the exclusive organization lock nobody else can hold it, so it only ever orders shared
+ * admissions against each other. No advisory lock is acquired after it.
+ */
+async function acquireOrganizationSeatLock(
+  tx: DbTransaction,
+  organizationId: string
+): Promise<void> {
+  await acquireAdvisoryXactLock(tx, 'organization_seats', `organization-seats:${organizationId}`)
 }
 
 /**
@@ -129,9 +163,7 @@ export async function acquireSharedOrganizationMutationLock(
   tx: DbTransaction,
   organizationId: string
 ): Promise<void> {
-  await tx.execute(
-    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
-  )
+  await setLockTimeout(tx, ORG_MEMBERSHIP_LOCK_TIMEOUT_MS)
   await acquireAdvisoryXactLocks(tx, 'organization_mutation', [
     { key: organizationMutationKey(organizationId), shared: true },
   ])
@@ -154,9 +186,7 @@ export async function acquireOrgMembershipLock(
   userId: string,
   organizationId: string
 ): Promise<void> {
-  await tx.execute(
-    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
-  )
+  await setLockTimeout(tx, ORG_MEMBERSHIP_LOCK_TIMEOUT_MS)
   await acquireAdvisoryXactLock(tx, 'organization_membership', `${userId}:${organizationId}`)
 }
 
@@ -173,11 +203,15 @@ export async function acquireOrgMembershipLock(
  */
 export async function acquireOrganizationUserMutationLocks(
   tx: DbTransaction,
-  params: { userId: string; organizationIds: string[] }
+  params: {
+    userId: string
+    organizationIds: string[]
+    organizationLock?: OrganizationLockMode
+  }
 ): Promise<void> {
   const organizationIds = [...new Set(params.organizationIds)].sort()
   for (const organizationId of organizationIds) {
-    await acquireOrganizationMutationLock(tx, organizationId)
+    await acquireOrganizationMutationLock(tx, organizationId, params.organizationLock)
   }
   await acquireUserBillingIdentityLock(tx, params.userId)
   for (const organizationId of organizationIds) {
@@ -514,6 +548,12 @@ export interface AddMemberParams {
   organizationSubscriptionId?: string
   /** When provided, the acceptor's own pending invitation is excluded from the seat count during validation. */
   acceptingInvitationId?: string
+  /**
+   * `shared` lets admissions into one organization run side by side; only their seat decisions
+   * are ordered. The rest of the caller's transaction must then never need the exclusive lock.
+   * See {@link OrganizationLockMode}.
+   */
+  organizationLock?: OrganizationLockMode
 }
 
 interface AddMemberResult {
@@ -753,15 +793,18 @@ export async function ensureUserInOrganizationTx(
     skipBillingLogic = false,
     skipSeatValidation = false,
     organizationSubscriptionId,
+    organizationLock,
   } = params
   const emptyBillingActions = {
     proUsageSnapshotted: false,
     proCancelledAtPeriodEnd: false,
   }
 
-  await acquireOrganizationMutationLock(tx, organizationId)
-  await acquireUserBillingIdentityLock(tx, userId)
-  await acquireOrgMembershipLock(tx, userId, organizationId)
+  await acquireOrganizationUserMutationLocks(tx, {
+    userId,
+    organizationIds: [organizationId],
+    organizationLock,
+  })
 
   const existingMemberships = await tx
     .select({ id: member.id, organizationId: member.organizationId })
@@ -821,25 +864,31 @@ export async function ensureUserInOrganizationTx(
     }
   }
 
-  if (isBillingEnabled && !skipSeatValidation) {
-    const [organizationSubscription] = await tx
-      .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
-      .from(subscriptionTable)
-      .leftJoin(
-        subscriptionSponsorship,
-        eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
-      )
-      .where(
-        and(
-          eq(subscriptionTable.referenceId, organizationId),
-          inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
-          organizationSubscriptionId
-            ? eq(subscriptionTable.id, organizationSubscriptionId)
-            : undefined
-        )
-      )
-      .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
-      .limit(1)
+  const validatesSeats = isBillingEnabled && !skipSeatValidation
+  const [organizationSubscription] =
+    validatesSeats || !skipBillingLogic
+      ? await tx
+          .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
+          .from(subscriptionTable)
+          .leftJoin(
+            subscriptionSponsorship,
+            eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+          )
+          .where(
+            and(
+              eq(subscriptionTable.referenceId, organizationId),
+              inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
+              organizationSubscriptionId
+                ? eq(subscriptionTable.id, organizationSubscriptionId)
+                : undefined
+            )
+          )
+          .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
+          .limit(1)
+      : []
+
+  let seatCap: Awaited<ReturnType<typeof resolveSeatCap>> | undefined
+  if (validatesSeats) {
     if (!organizationSubscription || !isPaid(organizationSubscription.plan)) {
       return {
         success: false,
@@ -850,14 +899,27 @@ export async function ensureUserInOrganizationTx(
       }
     }
 
-    // Acceptance validates only committed members. Pending invitations never
-    // reserve Enterprise capacity; serialized acceptances consume seats one by one.
+    seatCap = await resolveSeatCap(organizationSubscription, tx)
+  }
+
+  /** Read before any seat is taken, so the seat-ordered section below is only the count and the writes. */
+  const queuesMemberWorkspace =
+    organizationRow.memberWorkspacesEnabled ||
+    (await hasRetiredMemberWorkspace(tx, organizationId, userId))
+  const joinsPaidOrganization =
+    !skipBillingLogic && Boolean(organizationSubscription && isPaid(organizationSubscription.plan))
+
+  // Acceptance validates only committed members. Pending invitations never
+  // reserve Enterprise capacity; serialized acceptances consume seats one by one.
+  if (seatCap && seatCap.kind !== 'baseline') {
+    // Held from this count until commit, so no other admission counts before
+    // this one's member row is visible. Only the writes below follow it.
+    await acquireOrganizationSeatLock(tx, organizationId)
     const [memberCountRow] = await tx
       .select({ value: count() })
       .from(member)
       .where(eq(member.organizationId, organizationId))
-    const seatCap = await resolveSeatCap(organizationSubscription, tx)
-    if (seatCap.kind !== 'baseline' && (memberCountRow?.value ?? 0) >= seatCap.seats) {
+    if ((memberCountRow?.value ?? 0) >= seatCap.seats) {
       return {
         success: false,
         alreadyMember: false,
@@ -877,34 +939,13 @@ export async function ensureUserInOrganizationTx(
     createdAt: new Date(),
   })
   /** Creates their member workspace, or restores the one they left behind whatever the setting. */
-  if (
-    organizationRow.memberWorkspacesEnabled ||
-    (await hasRetiredMemberWorkspace(tx, organizationId, userId))
-  ) {
+  if (queuesMemberWorkspace) {
     await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_ENSURE_EVENT, { organizationId, userId })
   }
 
-  const billingActions = skipBillingLogic
-    ? emptyBillingActions
-    : await (async () => {
-        const [organizationSubscription] = await tx
-          .select({ plan: subscriptionTable.plan })
-          .from(subscriptionTable)
-          .where(
-            and(
-              eq(subscriptionTable.referenceId, organizationId),
-              inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
-              organizationSubscriptionId
-                ? eq(subscriptionTable.id, organizationSubscriptionId)
-                : undefined
-            )
-          )
-          .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
-          .limit(1)
-        return organizationSubscription && isPaid(organizationSubscription.plan)
-          ? applyPaidOrgJoinBillingTx(tx, userId, organizationId)
-          : emptyBillingActions
-      })()
+  const billingActions = joinsPaidOrganization
+    ? await applyPaidOrgJoinBillingTx(tx, userId, organizationId)
+    : emptyBillingActions
 
   return {
     success: true,
@@ -1301,6 +1342,11 @@ export async function transferUserBetweenOrganizations(
               eq(permissionGroupMember.organizationId, params.sourceOrganizationId)
             )
           )
+        await removeOrganizationMemberFromAccessGrants(
+          tx,
+          params.sourceOrganizationId,
+          params.userId
+        )
 
         await setOrgMemberUsageLimit(
           params.sourceOrganizationId,
@@ -1551,6 +1597,7 @@ export async function removeUserFromOrganization(
               eq(permissionGroupMember.organizationId, organizationId)
             )
           )
+        await removeOrganizationMemberFromAccessGrants(tx, organizationId, userId)
         await clearOrgMemberUnlimitedOverrideTx(tx, organizationId, userId)
 
         /**
@@ -1833,6 +1880,7 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
             )
           )
           .returning({ id: permissionGroupMember.id })
+        await removeOrganizationMemberFromAccessGrants(tx, organizationId, userId)
 
         /**
          * A retired member workspace is not handed over: it runs nothing and is restored whole if

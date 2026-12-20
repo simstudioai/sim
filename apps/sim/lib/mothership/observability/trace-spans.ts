@@ -42,7 +42,6 @@ export const TraceSpan = {
   CopilotToolWaitForClientResult: 'copilot.tool.wait_for_client_result',
   CopilotToolWaitForPermission: 'copilot.tool.wait_for_permission',
   CopilotToolPermissionDecide: 'copilot.tool_permission.decide',
-  CopilotToolsExecuteInband: 'copilot.tools.execute_inband',
   CopilotToolsHandleResourceSideEffects: 'copilot.tools.handle_resource_side_effects',
   CopilotToolsWriteCsvToTable: 'copilot.tools.write_csv_to_table',
   CopilotToolsWriteOutputFile: 'copilot.tools.write_output_file',

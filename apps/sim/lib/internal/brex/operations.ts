@@ -13,6 +13,7 @@ const MAX_BREX_RECEIPT_BYTES = 50 * 1024 * 1024
 
 export interface BrexReceiptOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -30,7 +31,7 @@ async function executeReceipt(
   const userFile = userFiles[0]
   if (!userFile) return failureResponse('Invalid file input', 400)
 
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) return denied
 

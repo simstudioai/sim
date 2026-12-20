@@ -37,9 +37,7 @@ export interface HTTPError extends Error {
 }
 
 type RetryableError =
-  | HTTPError
-  | Error
-  | { status?: number; message?: string; headers?: HeaderReader }
+  HTTPError | Error | { status?: number; message?: string; headers?: HeaderReader }
 
 export interface RetryOptions {
   /** Admission hooks must call the supplied transport, which resolves routing after any wait. */

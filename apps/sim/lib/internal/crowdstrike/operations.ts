@@ -5,9 +5,9 @@ import { truncate } from '@sim/utils/string'
 import type { CrowdstrikeQueryBody } from '@/lib/api/contracts/tools/crowdstrike'
 import {
   buildUrl,
+  callCrowdStrike,
   CrowdStrikeAuthError,
   type CrowdStrikeCallResult,
-  callCrowdStrike,
   getAccessToken,
   getCloudBaseUrl,
   getCursorPagination,

@@ -174,6 +174,9 @@ const ChatMessageSchema = z
         /** Optional: shells that predate it are all macOS. */
         platform: z.enum(DESKTOP_PLATFORMS).optional(),
         computerUseAppCommands: z.boolean().optional(),
+        browserSavedLogins: z.boolean().optional(),
+        /** This renderer shows a wait for the user with its Done button. */
+        waitForUser: z.boolean().optional(),
         terminals: z
           .array(
             z.object({
@@ -301,6 +304,8 @@ type UnifiedChatBranch =
         computerUse?: boolean
         desktopPlatform?: DesktopPlatform
         computerUseAppCommands?: boolean
+        browserSavedLogins?: boolean
+        waitForUser?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -345,6 +350,8 @@ type UnifiedChatBranch =
         computerUse?: boolean
         desktopPlatform?: DesktopPlatform
         computerUseAppCommands?: boolean
+        browserSavedLogins?: boolean
+        waitForUser?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -433,12 +440,14 @@ async function resolveAgentContexts(params: {
       agentContexts = await processContextsServer(
         contexts as ChatContext[],
         userId,
+        true,
         message,
         workspaceId,
         chatId,
         resolvedSecretTraceRegistry,
         organizationId,
-        requestMode
+        requestMode,
+        browserAvailable
       )
     } catch (error) {
       logger.error('Failed to process contexts', error, { requestId })
@@ -449,6 +458,7 @@ async function resolveAgentContexts(params: {
     ...(await resolveResourceAttachmentContexts({
       resourceAttachments,
       userId,
+      userIsActing: true,
       workspaceId,
       organizationId,
       chatId,
@@ -645,6 +655,8 @@ async function resolveBranch(params: {
           computerUse: payloadParams.computerUse,
           desktopPlatform: payloadParams.desktopPlatform,
           computerUseAppCommands: payloadParams.computerUseAppCommands,
+          browserSavedLogins: payloadParams.browserSavedLogins,
+          waitForUser: payloadParams.waitForUser,
           terminals: payloadParams.terminals,
           browserSessions: payloadParams.browserSessions,
         }),
@@ -711,6 +723,8 @@ async function resolveBranch(params: {
         computerUse: payloadParams.computerUse,
         desktopPlatform: payloadParams.desktopPlatform,
         computerUseAppCommands: payloadParams.computerUseAppCommands,
+        browserSavedLogins: payloadParams.browserSavedLogins,
+        waitForUser: payloadParams.waitForUser,
         terminals: payloadParams.terminals,
         browserSessions: payloadParams.browserSessions,
       }),
@@ -915,7 +929,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         (await isWorkspaceCapabilityWithheld(
           authenticatedUserId,
           branch.workspaceId,
-          chatCapability
+          chatCapability,
+          { grants: true }
         ))
       ) {
         activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 403)
@@ -1122,6 +1137,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           return processContextsServer(
             normalizedContexts as ChatContext[],
             authenticatedUserId,
+            true,
             body.message
           )
         }
@@ -1187,6 +1203,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       ) {
         workspaceContext = await loadCopilotSearchIntegrations({
           userId: authenticatedUserId,
+          userIsActing: true,
           organizationId: branch.organizationId,
           chatId: actualChatId,
           messageId: userMessageId,
@@ -1248,6 +1265,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 computerUse: body.desktopCapabilities?.computerUse === true,
                 desktopPlatform: body.desktopCapabilities?.platform,
                 computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
+                browserSavedLogins: body.desktopCapabilities?.browserSavedLogins === true,
+                waitForUser: body.desktopCapabilities?.waitForUser === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
@@ -1278,6 +1297,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 computerUse: body.desktopCapabilities?.computerUse === true,
                 desktopPlatform: body.desktopCapabilities?.platform,
                 computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
+                browserSavedLogins: body.desktopCapabilities?.browserSavedLogins === true,
+                waitForUser: body.desktopCapabilities?.waitForUser === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
@@ -1380,6 +1401,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         otelRoot: activeOtelRoot,
         orchestrateOptions: {
           userId: authenticatedUserId,
+          userIsActing: true,
           ...(branch.kind === 'workflow' ? { workflowId: branch.workflowId } : {}),
           ...(workspaceId ? { workspaceId } : {}),
           ...(branch.kind === 'organization' ? { organizationId: branch.organizationId } : {}),

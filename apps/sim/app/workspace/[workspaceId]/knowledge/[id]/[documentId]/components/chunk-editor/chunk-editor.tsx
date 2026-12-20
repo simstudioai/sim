@@ -246,7 +246,7 @@ export function ChunkEditor({
         ref={scrollRef}
         role='group'
         aria-label='Chunk content editor'
-        className='min-h-0 flex-1 cursor-text overflow-y-auto [scrollbar-gutter:stable_both-edges]'
+        className='min-h-0 flex-1 cursor-text [scrollbar-gutter:stable_both-edges] overflow-y-auto'
         onClick={(e) => {
           if (e.target === e.currentTarget) textareaRef.current?.focus()
         }}
@@ -256,7 +256,7 @@ export function ChunkEditor({
         }}
       >
         {tokenizerOn ? (
-          <div className='mx-auto min-h-full w-full max-w-[48rem] cursor-default whitespace-pre-wrap break-words px-8 py-6 font-sans text-[var(--text-body)] text-sm'>
+          <div className='mx-auto min-h-full w-full max-w-[48rem] cursor-default px-8 py-6 font-sans text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
             {tokenStrings.map((token, index) => (
               <span
                 key={index}
@@ -282,20 +282,20 @@ export function ChunkEditor({
                     ? 'This chunk is synced from a connector and cannot be edited'
                     : 'Read-only view'
             }
-            className='mx-auto block min-h-full w-full max-w-[48rem] resize-none overflow-hidden border-0 bg-transparent px-8 py-6 font-sans text-[var(--text-body)] text-sm outline-hidden placeholder:text-[var(--text-subtle)]'
+            className='mx-auto block min-h-full w-full max-w-[48rem] resize-none overflow-hidden border-0 bg-transparent px-8 py-6 font-sans text-sm text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-subtle)]'
             disabled={!canEdit}
             readOnly={!canEdit}
             spellCheck={false}
           />
         )}
       </div>
-      <div className='flex shrink-0 items-center justify-between border-[var(--border)] border-t px-6 py-2.5'>
+      <div className='flex shrink-0 items-center justify-between border-t border-[var(--border)] px-6 py-2.5'>
         <TokenizerToggle
           checked={tokenizerOn}
           onCheckedChange={handleTokenizerChange}
           hoveredTokenIndex={tokenizerOn ? hoveredTokenIndex : null}
         />
-        <span className='text-[var(--text-secondary)] text-caption'>
+        <span className='text-caption text-[var(--text-secondary)]'>
           {tokenCount.toLocaleString()}
           {maxChunkSize !== undefined && `/${maxChunkSize.toLocaleString()}`} tokens
         </span>
@@ -315,10 +315,10 @@ const TokenizerToggle = React.memo(function TokenizerToggle({
 }) {
   return (
     <div className='flex items-center gap-2'>
-      <Label className='text-[var(--text-secondary)] text-caption'>Tokenizer</Label>
+      <Label className='text-caption text-[var(--text-secondary)]'>Tokenizer</Label>
       <Switch checked={checked} onCheckedChange={onCheckedChange} />
       {checked && hoveredTokenIndex !== null && (
-        <span className='text-[var(--text-tertiary)] text-caption'>
+        <span className='text-caption text-[var(--text-tertiary)]'>
           Token #{hoveredTokenIndex + 1}
         </span>
       )}

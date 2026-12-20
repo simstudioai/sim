@@ -189,6 +189,7 @@ describe('Mothership Search setup authorization', () => {
   const delegated = {
     kind: 'organization_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'user-1',
     organizationId: 'org-1',
     delegationId: 'source-setup',

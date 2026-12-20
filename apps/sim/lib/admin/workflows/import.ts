@@ -66,7 +66,7 @@ export async function createImportedWorkflow({
     description,
     variables: normalizeImportedVariables(workflowData.variables),
     state: { ...workflowData, ...preparedState },
-    governance: { workspaceId: null, subjectUserId: null },
+    governance: { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false },
   })
   return { workflowId, created }
 }

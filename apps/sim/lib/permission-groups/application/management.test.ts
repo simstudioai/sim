@@ -4,8 +4,8 @@ import { member, permissionGroupMember } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { createWorkspaceApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMockFns } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   permissionGroupLocksMock,
   permissionGroupLocksMockFns,
@@ -60,6 +60,7 @@ const mocks = {
 const principal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'org',
   delegationId: 'management',

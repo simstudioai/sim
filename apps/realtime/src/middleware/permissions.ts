@@ -21,10 +21,10 @@ import {
   isProjectRoom,
   meetingDocTarget,
   ROOM_TYPES,
-  type RoomRef,
   roomAuthority,
   roomAuthorizesConnection,
   roomName,
+  type RoomRef,
 } from '@sim/realtime-protocol/rooms'
 import { and, eq, isNull } from 'drizzle-orm'
 import { fetchFileDocAccess, fetchMeetingDocAccess } from '@/handlers/file-doc-app'

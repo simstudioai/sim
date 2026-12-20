@@ -16,8 +16,8 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import {
   buildFlyoutEntries,
-  FOLDERED_RESOURCE_HEADERS,
   flyoutLevelFolders,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { CollapsedResourceFlyout } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/collapsed-sidebar-menu'

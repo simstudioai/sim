@@ -42,6 +42,7 @@ export const executeDropboxTool: InternalToolOperationHandler = async (request) 
   try {
     return await executeDropboxUpload(parsed.data, {
       userId,
+      workspaceId: request.context.workspaceId,
       requestId: request.requestId,
       signal: request.signal,
     })

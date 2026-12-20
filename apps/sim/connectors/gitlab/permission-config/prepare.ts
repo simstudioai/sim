@@ -91,10 +91,12 @@ export async function prepareGitLabPermissionChange(input: {
     !input.apiKey &&
     existing.mode === permissions.mode
       ? { host: existing.host, projectId: existing.projectId, projectPath: existing.projectPath }
-      : await (input.sourceConfig.scope === 'group'
-          ? (token: string, config: Record<string, unknown>) =>
-              resolveGitLabGroup(token, config, permissions.mode, input.discovery)
-          : validateGitLabCsvToken)(
+      : await (
+          input.sourceConfig.scope === 'group'
+            ? (token: string, config: Record<string, unknown>) =>
+                resolveGitLabGroup(token, config, permissions.mode, input.discovery)
+            : validateGitLabCsvToken
+        )(
           input.apiKey ??
             (input.existing?.encryptedApiKey
               ? (await decryptApiKey(input.existing.encryptedApiKey)).decrypted

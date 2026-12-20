@@ -47,12 +47,7 @@ export class ManagedMcpConnectorError extends Error {
   constructor(
     message: string,
     readonly code:
-      | 'validation'
-      | 'not_found'
-      | 'conflict'
-      | 'forbidden'
-      | 'bad_gateway'
-      | 'unavailable'
+      'validation' | 'not_found' | 'conflict' | 'forbidden' | 'bad_gateway' | 'unavailable'
   ) {
     super(message)
     this.name = 'ManagedMcpConnectorError'

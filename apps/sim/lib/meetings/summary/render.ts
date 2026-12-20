@@ -1,5 +1,5 @@
+import { formatElapsed } from '@sim/utils/formatting'
 import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
-import { formatOffset } from '@/lib/meetings/offset'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
@@ -64,21 +64,26 @@ function ownerName(owner: string): string {
   return parts.every((part) => !part || /^(?:others|speaker ?\d+)$/i.test(part)) ? '' : name
 }
 
-function renderNextSteps(steps: SummaryAnswer['nextSteps'], input: SummaryInput): string[] {
+function renderNextSteps(
+  { nextSteps: steps, nextStepsHeading, fromNotesLabel }: SummaryAnswer,
+  input: SummaryInput
+): string[] {
+  const heading = plain(nextStepsHeading, 60) || 'Next steps'
+  const fromNotes = plain(fromNotesLabel, 60) || 'from notes'
   const spoken = new Map(
     input.lines.filter((line) => line.kind === 'speech').map((line) => [line.seq, line.startMs])
   )
   const source = (line: number | null) => {
-    if (line === null) return input.notes ? ' (from notes)' : ''
+    if (line === null) return input.notes ? ` (${fromNotes})` : ''
     const startMs = spoken.get(line)
-    return startMs === undefined ? '' : ` [${formatOffset(startMs)}](${input.url}?line=${line})`
+    return startMs === undefined ? '' : ` [${formatElapsed(startMs)}](${input.url}?line=${line})`
   }
   const bullets = steps.slice(0, MAX_NEXT_STEPS).flatMap(({ owner, task, line }) => {
     const text = plain(task)
     const name = ownerName(owner)
     return text ? [listItem(`${name ? `${name}: ` : ''}${text}`) + source(line)] : []
   })
-  return bullets.length > 0 ? [`### Next steps\n\n${bullets.join('\n')}`] : []
+  return bullets.length > 0 ? [`### ${heading}\n\n${bullets.join('\n')}`] : []
 }
 
 /** The model's answer as Sim stores it. An answer that says nothing is refused. */
@@ -87,7 +92,7 @@ export function renderSummary(
   input: SummaryInput
 ): { title: string; gist: string; body: string } {
   const gist = plain(answer.gist, GIST_MAX_CHARS)
-  const sections = [...renderTopics(answer.topics), ...renderNextSteps(answer.nextSteps, input)]
+  const sections = [...renderTopics(answer.topics), ...renderNextSteps(answer, input)]
   if (!gist || sections.length === 0)
     throw new SummaryError('invalid_output', 'The model wrote an empty summary')
   return { title: plain(answer.title, TITLE_MAX_CHARS), gist, body: sections.join('\n\n') }

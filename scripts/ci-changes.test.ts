@@ -462,6 +462,7 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-scim-e2e.ts', 'scim'],
     ['test-public-routes-e2e.ts', 'public-routes'],
     ['test-sign-in-lockout-e2e.ts', 'sign-in-lockout'],
+    ['test-sso-oidc-e2e.ts', 'sso-oidc'],
   ])('runs the affected acceptance boundary for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
     expect(plan.fallback).toBeUndefined()
@@ -526,6 +527,7 @@ describe('CI task attribution through real Turborepo', () => {
       'scim',
       'search-permissions',
       'sign-in-lockout',
+      'sso-oidc',
       'workflow-code-ui',
       'workflow-stop-after',
     ])

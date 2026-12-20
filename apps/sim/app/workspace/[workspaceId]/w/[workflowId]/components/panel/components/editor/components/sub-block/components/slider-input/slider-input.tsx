@@ -69,7 +69,7 @@ export function SliderInput({
         disabled={isDisabled}
       />
       <div
-        className='absolute top-6 text-muted-foreground text-sm'
+        className='absolute top-6 text-sm text-muted-foreground'
         style={{
           left: `${percentage}%`,
           transform: `translateX(-${percentage}%)`,

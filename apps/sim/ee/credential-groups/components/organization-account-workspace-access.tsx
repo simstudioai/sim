@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, Tooltip, toast } from '@sim/emcn'
+import { Chip, toast, Tooltip } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
@@ -28,8 +28,7 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
 type Grant = WorkspaceAccess['grants'][number]
 type GrantEditor =
-  | { mode: 'create'; revision: number }
-  | { mode: 'edit'; grant: Grant; revision: number }
+  { mode: 'create'; revision: number } | { mode: 'edit'; grant: Grant; revision: number }
 
 interface OrganizationAccountWorkspaceAccessProps {
   organizationId: string
@@ -159,7 +158,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
         }
       >
         {update.error && (
-          <p role='alert' className='mb-3 text-[var(--text-error)] text-caption'>
+          <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
             {update.error.message}
           </p>
         )}

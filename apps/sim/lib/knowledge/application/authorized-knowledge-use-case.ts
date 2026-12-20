@@ -1,7 +1,7 @@
 import type { OrganizationDelegatedPrincipal, Principal } from '@sim/auth/principal'
 import {
-  type AuthorizingUseCase,
   admitsPersonalApiKey,
+  type AuthorizingUseCase,
   defineAuthorizedWorkspaceUseCase,
   type PrincipalForOperation,
   recordProjectedUseCaseAuditEntries,
@@ -17,8 +17,8 @@ import {
 } from '@/lib/core/orchestration/types'
 import {
   type KnowledgeAuthorizationContext,
-  type KnowledgeResourceAuthorizationContext,
   knowledgeDelegationPolicy,
+  type KnowledgeResourceAuthorizationContext,
 } from '@/lib/knowledge/application/authorization'
 import type { ScopedKnowledgeOperation } from '@/lib/knowledge/application/operations'
 

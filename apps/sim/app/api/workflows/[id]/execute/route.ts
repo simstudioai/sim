@@ -9,6 +9,11 @@ import type { BlockState } from '@sim/workflow-types/workflow'
 import { eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  PERSONAL_KEY_DENIED,
+  READ_ONLY_API_KEY_DENIED,
+  WORKSPACE_KEY_SCOPE_DENIED,
+} from '@/lib/api-key/policy-messages'
+import {
   executeWorkflowBodySchema,
   executeWorkflowHeadersSchema,
   executionIdSchema,
@@ -16,11 +21,6 @@ import {
   WORKFLOW_EXECUTION_TIMEOUT_SECONDS_HEADER,
 } from '@/lib/api/contracts/workflows'
 import { hasExternalApiCredentials } from '@/lib/api/server/credential-headers'
-import {
-  PERSONAL_KEY_DENIED,
-  READ_ONLY_API_KEY_DENIED,
-  WORKSPACE_KEY_SCOPE_DENIED,
-} from '@/lib/api-key/policy-messages'
 import { AuthType, checkHybridAuth } from '@/lib/auth/hybrid'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import {
@@ -74,16 +74,16 @@ import {
 import { containsLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { compactBlockLogs, compactExecutionPayload } from '@/lib/execution/payloads/serializer'
 import {
-  type PreprocessExecutionSuccess,
   preprocessExecution,
+  type PreprocessExecutionSuccess,
   WORKFLOW_NOT_DEPLOYED_CODE,
 } from '@/lib/execution/preprocessing'
 import {
   PRIVATE_SECRET_PROVENANCE_FIELD,
   PRIVATE_TOOL_METADATA_RESPONSE_HEADER,
+  requestsPrivateToolMetadata,
   RESOLVED_SECRET_PROVENANCE_FIELD,
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
-  requestsPrivateToolMetadata,
 } from '@/lib/execution/private-tool-metadata'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import {
@@ -107,8 +107,8 @@ import {
 } from '@/lib/mothership/request/tools/workflow-client-settlement'
 import {
   ASYNC_WORKFLOW_DEPLOYMENT_ERRORS,
-  type CopilotWorkflowToolBindingResult,
   classifyWorkflowToolBinding,
+  type CopilotWorkflowToolBindingResult,
 } from '@/lib/mothership/tools/workflow-tools'
 import {
   cleanupExecutionBase64Cache,
@@ -120,8 +120,8 @@ import { executeWorkflow } from '@/lib/workflows/executor/execute-workflow'
 import { executeWorkflowCore } from '@/lib/workflows/executor/execution-core'
 import {
   type BlockStartedData,
-  type ExecutionEvent,
   encodeSSEEvent,
+  type ExecutionEvent,
   getBlockInvocationKey,
   LIVE_ONLY_EXECUTION_EVENT_TYPES,
 } from '@/lib/workflows/executor/execution-events'
@@ -635,7 +635,7 @@ async function handleExecutePost(
       }
 
       try {
-        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId)
+        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId, { grants: false })
       } catch (err) {
         if (err instanceof PublicApiNotAllowedError) {
           return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: 401 })
@@ -1119,9 +1119,8 @@ async function handleExecutePost(
     }
 
     if (inputFromExecutionId) {
-      const { getExecutionInputForWorkflow } = await import(
-        '@/lib/workflows/executor/execution-state'
-      )
+      const { getExecutionInputForWorkflow } =
+        await import('@/lib/workflows/executor/execution-state')
       const sourceExecution = await getExecutionInputForWorkflow(inputFromExecutionId, workflowId)
       if (!sourceExecution.found) {
         return NextResponse.json(

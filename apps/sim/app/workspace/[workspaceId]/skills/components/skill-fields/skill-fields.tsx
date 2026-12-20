@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { ChipInput, ChipTextarea, chipFieldSurfaceClass, cn, Tooltip } from '@sim/emcn'
+import { chipFieldSurfaceClass, ChipInput, ChipTextarea, cn, Tooltip } from '@sim/emcn'
 import dynamic from 'next/dynamic'
 import { DetailSection } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import {
@@ -14,9 +14,9 @@ import {
 
 const RichMarkdownField = dynamic(
   () =>
-    import(
-      '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-field'
-    ).then((m) => m.RichMarkdownField),
+    import('@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-field').then(
+      (m) => m.RichMarkdownField
+    ),
   {
     ssr: false,
     loading: () => <div className={cn('min-h-[260px]', chipFieldSurfaceClass)} />,

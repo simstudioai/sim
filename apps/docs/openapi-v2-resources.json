@@ -22,6 +22,10 @@
   ],
   "tags": [
     {
+      "name": "Access Grants",
+      "description": "Give named members items on top of their permission group, and read what decided each member’s access."
+    },
+    {
       "name": "Access Requests",
       "description": "Request access and review changes to organization permissions and member credit limits."
     },
@@ -7652,7 +7656,8 @@
                             "deniedModelVendors": [],
                             "invitationApproval": "none",
                             "disableBrowserTelemetry": false,
-                            "allowSearchApi": false
+                            "allowSearchApi": false,
+                            "disableBrowserSavedLogins": false
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7819,7 +7824,8 @@
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
-                          "allowSearchApi": false
+                          "allowSearchApi": false,
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7986,7 +7992,8 @@
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
-                          "allowSearchApi": false
+                          "allowSearchApi": false,
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -8161,7 +8168,8 @@
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
-                          "allowSearchApi": false
+                          "allowSearchApi": false,
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -18419,7 +18427,7 @@
       "get": {
         "operationId": "previewOrganizationAccessRequest",
         "summary": "Preview organization access request",
-        "description": "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. Permission changes affect the entire governing group, not only the requester. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. A permission request is applied one of two ways, chosen with `outcome`: `grant` gives only the requester the item through their personal access grant and changes no group; `policy` changes the entire governing group, not only the requester. The fingerprint covers the choice. `outcome` defaults to `policy`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.preview",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -18453,6 +18461,17 @@
               "minLength": 1,
               "maxLength": 128,
               "description": "Access request identifier."
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "description": "Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.",
+            "schema": {
+              "description": "Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.",
+              "type": "string",
+              "enum": ["grant", "policy"]
             }
           }
         ],
@@ -18527,7 +18546,11 @@
                         "canApply": true,
                         "unavailableReason": null,
                         "currentLimitCredits": null,
-                        "newLimitCredits": null
+                        "newLimitCredits": null,
+                        "outcome": "policy",
+                        "grant": null,
+                        "grantPlaces": null,
+                        "alreadyAvailable": false
                       }
                     }
                   }
@@ -18566,7 +18589,7 @@
       "post": {
         "operationId": "resolveOrganizationAccessRequest",
         "summary": "Resolve organization access request",
-        "description": "Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher `newLimitCredits`, and workspace credit budget requests a higher `newWorkspaceLimitCredits`; a field another kind of request takes is refused. Membership requests take an optional `permission` no higher than the one requested. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher `newLimitCredits`, and workspace credit budget requests a higher `newWorkspaceLimitCredits`; a field another kind of request takes is refused. Membership requests take an optional `permission` no higher than the one requested. Permission requests take the `outcome` the preview was taken with, and for a grant an optional `endsAt`; `outcome` defaults to `policy`. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.resolve",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -18932,6 +18955,1444 @@
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/access-grants": {
+      "get": {
+        "operationId": "listAccessGrants",
+        "summary": "List access grants",
+        "description": "List the organization's shared access grants, oldest first, with their items, workspaces, and how many people each names. Pass `personalUserId` to list one member's personal grants instead, which approving their requests made. Returns one page; `nextCursor` is always null. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "access_grants.list",
+        "x-oauth-scope": "api:read",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "personalUserId",
+            "in": "query",
+            "required": false,
+            "description": "List this member’s personal grants, which approving their requests made, instead of the shared grants.",
+            "schema": {
+              "description": "List this member’s personal grants, which approving their requests made, instead of the shared grants.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every access grant of the organization.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAccessGrantsResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "grant-123",
+                          "organizationId": "org-123",
+                          "name": "API key creators",
+                          "reason": "Build integrations against the Sim API",
+                          "endsAt": null,
+                          "createdBy": "admin-123",
+                          "createdAt": "2026-06-01T09:00:00.000Z",
+                          "updatedAt": "2026-06-01T09:00:00.000Z",
+                          "items": [
+                            {
+                              "key": "feature:hideApiKeysTab",
+                              "includedForKey": null,
+                              "parentKeys": []
+                            },
+                            {
+                              "key": "api:search",
+                              "includedForKey": null,
+                              "parentKeys": []
+                            }
+                          ],
+                          "appliesEverywhere": true,
+                          "personalUserId": null,
+                          "workspaceIds": [],
+                          "memberCount": 1,
+                          "directoryGroup": null
+                        }
+                      ],
+                      "nextCursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAccessGrant",
+        "summary": "Create access grant",
+        "description": "Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set `appliesEverywhere` to true, or name its `workspaceIds`. Prerequisites of each item are added as items of their own. Each item lifts a setting the member’s governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant applies only to current organization members, and only until it or their own end date passes. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "access_grants.create",
+        "x-oauth-scope": "api:write",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Name, reason, items, places, people, and end dates.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccessGrantRequest"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "name": "API key creators",
+                    "reason": "Build integrations against the Sim API",
+                    "items": ["feature:hideApiKeysTab", "api:search"],
+                    "appliesEverywhere": true,
+                    "members": [
+                      {
+                        "userId": "user-123"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created grant.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateAccessGrantResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "grant-123",
+                        "organizationId": "org-123",
+                        "name": "API key creators",
+                        "reason": "Build integrations against the Sim API",
+                        "endsAt": null,
+                        "createdBy": "admin-123",
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z",
+                        "items": [
+                          {
+                            "key": "feature:hideApiKeysTab",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          },
+                          {
+                            "key": "api:search",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          }
+                        ],
+                        "appliesEverywhere": true,
+                        "personalUserId": null,
+                        "workspaceIds": [],
+                        "memberCount": 1,
+                        "directoryGroup": null,
+                        "members": [
+                          {
+                            "userId": "user-123",
+                            "name": "Example Member",
+                            "email": "member@example.com",
+                            "endsAt": null,
+                            "addedBy": "admin-123",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/access-grants/{grantId}": {
+      "get": {
+        "operationId": "getAccessGrant",
+        "summary": "Get access grant",
+        "description": "Get an access grant with the people it names. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "access_grants.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "description": "Access grant identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Access grant identifier."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAccessGrantResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "grant-123",
+                        "organizationId": "org-123",
+                        "name": "API key creators",
+                        "reason": "Build integrations against the Sim API",
+                        "endsAt": null,
+                        "createdBy": "admin-123",
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z",
+                        "items": [
+                          {
+                            "key": "feature:hideApiKeysTab",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          },
+                          {
+                            "key": "api:search",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          }
+                        ],
+                        "appliesEverywhere": true,
+                        "personalUserId": null,
+                        "workspaceIds": [],
+                        "memberCount": 1,
+                        "directoryGroup": null,
+                        "members": [
+                          {
+                            "userId": "user-123",
+                            "name": "Example Member",
+                            "email": "member@example.com",
+                            "endsAt": null,
+                            "addedBy": "admin-123",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateAccessGrant",
+        "summary": "Update access grant",
+        "description": "Update an access grant. Omitted fields remain unchanged; supplied `items` and `workspaceIds` replace their lists, `appliesEverywhere: true` replaces the workspaces, and changes apply at each member's next request. Each item lifts a setting the member’s governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant applies only to current organization members, and only until it or their own end date passes. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "access_grants.update",
+        "x-oauth-scope": "api:write",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "description": "Access grant identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Access grant identifier."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Grant fields to change; supplied lists replace their contents.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAccessGrantRequest"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "workspaceIds": ["workspace-123"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated grant.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateAccessGrantResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "grant-123",
+                        "organizationId": "org-123",
+                        "name": "API key creators",
+                        "reason": "Build integrations against the Sim API",
+                        "endsAt": null,
+                        "createdBy": "admin-123",
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z",
+                        "items": [
+                          {
+                            "key": "feature:hideApiKeysTab",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          },
+                          {
+                            "key": "api:search",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          }
+                        ],
+                        "appliesEverywhere": true,
+                        "personalUserId": null,
+                        "workspaceIds": [],
+                        "memberCount": 1,
+                        "directoryGroup": null,
+                        "members": [
+                          {
+                            "userId": "user-123",
+                            "name": "Example Member",
+                            "email": "member@example.com",
+                            "endsAt": null,
+                            "addedBy": "admin-123",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAccessGrant",
+        "summary": "Delete access grant",
+        "description": "Permanently delete an access grant. Its people lose what it gave at their next request; personal API keys created under it keep existing and are checked against the permission group where they are used. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "access_grants.delete",
+        "x-oauth-scope": "api:write",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "description": "Access grant identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Access grant identifier."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledgement that the grant was deleted.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAccessGrantResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "grant-123",
+                        "deleted": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/access-grants/{grantId}/members": {
+      "post": {
+        "operationId": "addAccessGrantMembers",
+        "summary": "Add access grant members",
+        "description": "Name organization members on an access grant, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "access_grants.members.add",
+        "x-oauth-scope": "api:write",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "description": "Access grant identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Access grant identifier."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Organization members to name, with optional end dates.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAccessGrantMembersRequest"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "members": [
+                      {
+                        "userId": "user-123",
+                        "endsAt": "2027-01-31T00:00:00.000Z"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The grant, and the people the call named.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddAccessGrantMembersResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "grant": {
+                          "id": "grant-123",
+                          "organizationId": "org-123",
+                          "name": "API key creators",
+                          "reason": "Build integrations against the Sim API",
+                          "endsAt": null,
+                          "createdBy": "admin-123",
+                          "createdAt": "2026-06-01T09:00:00.000Z",
+                          "updatedAt": "2026-06-01T09:00:00.000Z",
+                          "items": [
+                            {
+                              "key": "feature:hideApiKeysTab",
+                              "includedForKey": null,
+                              "parentKeys": []
+                            },
+                            {
+                              "key": "api:search",
+                              "includedForKey": null,
+                              "parentKeys": []
+                            }
+                          ],
+                          "appliesEverywhere": true,
+                          "personalUserId": null,
+                          "workspaceIds": [],
+                          "memberCount": 1,
+                          "directoryGroup": null,
+                          "members": [
+                            {
+                              "userId": "user-123",
+                              "name": "Example Member",
+                              "email": "member@example.com",
+                              "endsAt": null,
+                              "addedBy": "admin-123",
+                              "createdAt": "2026-06-01T09:00:00.000Z"
+                            }
+                          ]
+                        },
+                        "addedUserIds": ["user-123"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/access-grants/{grantId}/members/{userId}": {
+      "patch": {
+        "operationId": "updateAccessGrantMember",
+        "summary": "Update access grant member",
+        "description": "Change when a person's access through an access grant ends, or remove the end with null. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "access_grants.members.update",
+        "x-oauth-scope": "api:write",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "description": "Access grant identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Access grant identifier."
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "User identifier of the person on the grant.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "User identifier of the person on the grant."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The person’s new end date, or null for none.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAccessGrantMemberRequest"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "endsAt": "2027-01-31T00:00:00.000Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The grant.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateAccessGrantMemberResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "grant-123",
+                        "organizationId": "org-123",
+                        "name": "API key creators",
+                        "reason": "Build integrations against the Sim API",
+                        "endsAt": null,
+                        "createdBy": "admin-123",
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z",
+                        "items": [
+                          {
+                            "key": "feature:hideApiKeysTab",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          },
+                          {
+                            "key": "api:search",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          }
+                        ],
+                        "appliesEverywhere": true,
+                        "personalUserId": null,
+                        "workspaceIds": [],
+                        "memberCount": 1,
+                        "directoryGroup": null,
+                        "members": [
+                          {
+                            "userId": "user-123",
+                            "name": "Example Member",
+                            "email": "member@example.com",
+                            "endsAt": null,
+                            "addedBy": "admin-123",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeAccessGrantMember",
+        "summary": "Remove access grant member",
+        "description": "Take a person off an access grant; they lose what it gave at their next request. Directory group members are removed in the directory. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "access_grants.members.remove",
+        "x-oauth-scope": "api:write",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "description": "Access grant identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Access grant identifier."
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "User identifier of the person on the grant.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "User identifier of the person on the grant."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveAccessGrantMemberResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "grant-123",
+                        "organizationId": "org-123",
+                        "name": "API key creators",
+                        "reason": "Build integrations against the Sim API",
+                        "endsAt": null,
+                        "createdBy": "admin-123",
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z",
+                        "items": [
+                          {
+                            "key": "feature:hideApiKeysTab",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          },
+                          {
+                            "key": "api:search",
+                            "includedForKey": null,
+                            "parentKeys": []
+                          }
+                        ],
+                        "appliesEverywhere": true,
+                        "personalUserId": null,
+                        "workspaceIds": [],
+                        "memberCount": 1,
+                        "directoryGroup": null,
+                        "members": [
+                          {
+                            "userId": "user-123",
+                            "name": "Example Member",
+                            "email": "member@example.com",
+                            "endsAt": null,
+                            "addedBy": "admin-123",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/access-grants/holders": {
+      "get": {
+        "operationId": "listAccessItemHolders",
+        "summary": "List access item holders",
+        "description": "Who has an item at a place, and why: the state each permission group that decides it there gives it, and every live grant holding it that applies there, with its people. Omit `workspaceId` for access outside any workspace. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "access_grants.item_holders",
+        "x-oauth-scope": "api:read",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "item",
+            "in": "query",
+            "required": true,
+            "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": false,
+            "description": "Read who has it in this workspace; omit for outside one.",
+            "schema": {
+              "description": "Read who has it in this workspace; omit for outside one.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "memberLimit",
+            "in": "query",
+            "required": false,
+            "description": "Most people to list per grant, up to 500, which is the default. `memberCount` always counts everyone.",
+            "schema": {
+              "description": "Most people to list per grant, up to 500, which is the default. `memberCount` always counts everyone.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The groups and grants that decide the item.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAccessItemHoldersResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "item": "api:search",
+                        "groups": [
+                          {
+                            "permissionGroupId": "group-123",
+                            "groupName": "Basic Access",
+                            "isDefaultGroup": true,
+                            "state": "requestable"
+                          }
+                        ],
+                        "grants": [
+                          {
+                            "grantId": "grant-123",
+                            "grantName": "API key creators",
+                            "reason": "Build integrations against the Sim API",
+                            "endsAt": null,
+                            "appliesEverywhere": true,
+                            "workspaceIds": [],
+                            "includedForKey": null,
+                            "memberCount": 1,
+                            "members": [
+                              {
+                                "userId": "user-123",
+                                "name": "Example Member",
+                                "email": "member@example.com",
+                                "endsAt": null
+                              }
+                            ],
+                            "directoryGroup": null
+                          }
+                        ],
+                        "personalGrantsTruncated": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/members/{userId}/effective-access": {
+      "get": {
+        "operationId": "getMemberEffectiveAccess",
+        "summary": "Get member effective access",
+        "description": "Every setting an organization member has, and what decided it: the permission group that governs them, or each grant that changed it, with the grant's reason and end date. Pass `workspaceId` for a workspace; omit it for access outside any workspace. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "access_grants.effective_access",
+        "x-oauth-scope": "api:read",
+        "tags": ["Access Grants"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization that owns the grants.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization that owns the grants."
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "User identifier of the organization member.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "User identifier of the organization member."
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": false,
+            "description": "Read access in this workspace; omit for outside one.",
+            "schema": {
+              "description": "Read access in this workspace; omit for outside one.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member’s settings and what decided each.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMemberEffectiveAccessResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "userId": "user-123",
+                        "member": {
+                          "name": "Ada Lovelace",
+                          "email": "ada@example.com"
+                        },
+                        "workspaceId": null,
+                        "group": {
+                          "permissionGroupId": "group-123",
+                          "groupName": "Basic Access",
+                          "isDefaultGroup": true
+                        },
+                        "settings": [
+                          {
+                            "key": "allowSearchApi",
+                            "value": true,
+                            "source": "grant",
+                            "grants": [
+                              {
+                                "grantId": "grant-123",
+                                "grantName": "API key creators",
+                                "reason": "Build integrations against the Sim API",
+                                "endsAt": null,
+                                "itemKeys": ["api:search"]
+                              }
+                            ]
+                          }
+                        ],
+                        "grants": [
+                          {
+                            "grantId": "grant-123",
+                            "grantName": "API key creators",
+                            "reason": "Build integrations against the Sim API",
+                            "endsAt": null,
+                            "personal": false,
+                            "items": [
+                              {
+                                "key": "api:search",
+                                "outcome": "lifted"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -27052,7 +28513,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from exposing workflows through inbound webhooks."
+                "description": "Prevent members from exposing workflows through generic webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -27132,7 +28593,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro-cli",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -27146,7 +28616,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID. Null permits every value; an empty list permits none."
               },
               "deniedModelVendors": {
                 "default": [],
@@ -27171,6 +28641,10 @@
                 "default": false,
                 "type": "boolean",
                 "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+              },
+              "disableBrowserSavedLogins": {
+                "type": "boolean",
+                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
               }
             },
             "required": [
@@ -27224,7 +28698,8 @@
               "deniedModelVendors",
               "invitationApproval",
               "disableBrowserTelemetry",
-              "allowSearchApi"
+              "allowSearchApi",
+              "disableBrowserSavedLogins"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -27363,7 +28838,8 @@
                   "deniedModelVendors": [],
                   "invitationApproval": "none",
                   "disableBrowserTelemetry": false,
-                  "allowSearchApi": false
+                  "allowSearchApi": false,
+                  "disableBrowserSavedLogins": false
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -27447,7 +28923,8 @@
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
-                "allowSearchApi": false
+                "allowSearchApi": false,
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -27684,7 +29161,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from exposing workflows through inbound webhooks."
+                "description": "Prevent members from exposing workflows through generic webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -27761,7 +29238,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro-cli",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -27775,7 +29261,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID. Null permits every value; an empty list permits none."
               },
               "deniedModelVendors": {
                 "type": "array",
@@ -27797,6 +29283,10 @@
               "allowSearchApi": {
                 "type": "boolean",
                 "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+              },
+              "disableBrowserSavedLogins": {
+                "type": "boolean",
+                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
               }
             },
             "additionalProperties": false,
@@ -27897,7 +29387,8 @@
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
-                "allowSearchApi": false
+                "allowSearchApi": false,
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -27979,7 +29470,8 @@
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
-                "allowSearchApi": false
+                "allowSearchApi": false,
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -28223,7 +29715,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from exposing workflows through inbound webhooks."
+                "description": "Prevent members from exposing workflows through generic webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -28300,7 +29792,16 @@
                             "command-line",
                             "cursor",
                             "vscode",
-                            "grok"
+                            "grok",
+                            "claude-code",
+                            "codex",
+                            "sim-cli",
+                            "gemini-cli",
+                            "copilot-cli",
+                            "opencode",
+                            "kiro-cli",
+                            "devin-cli",
+                            "command-line-other"
                           ]
                         },
                         {
@@ -28314,7 +29815,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID. Null permits every value; an empty list permits none."
               },
               "deniedModelVendors": {
                 "type": "array",
@@ -28336,6 +29837,10 @@
               "allowSearchApi": {
                 "type": "boolean",
                 "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+              },
+              "disableBrowserSavedLogins": {
+                "type": "boolean",
+                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
               }
             },
             "additionalProperties": false,
@@ -30597,6 +32102,15 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "reason": {
+                    "description": "Why no connected source was searched: the caller has none here that the organization approved for Search. Connect one at `connectUrl`, then search again.",
+                    "type": "string",
+                    "const": "no_connected_sources"
+                  },
+                  "connectUrl": {
+                    "description": "With `reason`, the page where the caller connects their sources.",
+                    "type": "string"
                   }
                 },
                 "required": ["status"],
@@ -31740,6 +33254,11 @@
             "items": {
               "type": "string",
               "enum": [
+                "access_grant.created",
+                "access_grant.updated",
+                "access_grant.deleted",
+                "access_grant.member.added",
+                "access_grant.member.removed",
                 "access_request.created",
                 "access_request.resolved",
                 "workspace.member.added",
@@ -31939,6 +33458,11 @@
             "items": {
               "type": "string",
               "enum": [
+                "access_grant.created",
+                "access_grant.updated",
+                "access_grant.deleted",
+                "access_grant.member.added",
+                "access_grant.member.removed",
                 "access_request.created",
                 "access_request.resolved",
                 "workspace.member.added",
@@ -32111,11 +33635,16 @@
           },
           "eventTypes": {
             "minItems": 1,
-            "maxItems": 6,
+            "maxItems": 11,
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
+                "access_grant.created",
+                "access_grant.updated",
+                "access_grant.deleted",
+                "access_grant.member.added",
+                "access_grant.member.removed",
                 "access_request.created",
                 "access_request.resolved",
                 "workspace.member.added",
@@ -32219,11 +33748,16 @@
           },
           "eventTypes": {
             "minItems": 1,
-            "maxItems": 6,
+            "maxItems": 11,
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
+                "access_grant.created",
+                "access_grant.updated",
+                "access_grant.deleted",
+                "access_grant.member.added",
+                "access_grant.member.removed",
                 "access_request.created",
                 "access_request.resolved",
                 "workspace.member.added",
@@ -32361,6 +33895,11 @@
           "eventType": {
             "type": "string",
             "enum": [
+              "access_grant.created",
+              "access_grant.updated",
+              "access_grant.deleted",
+              "access_grant.member.added",
+              "access_grant.member.removed",
               "access_request.created",
               "access_request.resolved",
               "workspace.member.added",
@@ -35118,7 +36657,7 @@
                   },
                   "disableWebhookTriggers": {
                     "type": "boolean",
-                    "description": "Prevent members from exposing workflows through inbound webhooks."
+                    "description": "Prevent members from exposing workflows through generic webhook triggers."
                   },
                   "disableToolAutoApproval": {
                     "type": "boolean",
@@ -35198,7 +36737,16 @@
                                 "command-line",
                                 "cursor",
                                 "vscode",
-                                "grok"
+                                "grok",
+                                "claude-code",
+                                "codex",
+                                "sim-cli",
+                                "gemini-cli",
+                                "copilot-cli",
+                                "opencode",
+                                "kiro-cli",
+                                "devin-cli",
+                                "command-line-other"
                               ]
                             },
                             {
@@ -35212,7 +36760,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                    "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID. Null permits every value; an empty list permits none."
                   },
                   "deniedModelVendors": {
                     "default": [],
@@ -35237,6 +36785,10 @@
                     "default": false,
                     "type": "boolean",
                     "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
+                  },
+                  "disableBrowserSavedLogins": {
+                    "type": "boolean",
+                    "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
                   }
                 },
                 "required": [
@@ -35290,7 +36842,8 @@
                   "deniedModelVendors",
                   "invitationApproval",
                   "disableBrowserTelemetry",
-                  "allowSearchApi"
+                  "allowSearchApi",
+                  "disableBrowserSavedLogins"
                 ],
                 "additionalProperties": false
               },
@@ -36417,7 +37970,8 @@
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
                       "disableComputerUse",
-                      "disableBrowserTelemetry"
+                      "disableBrowserTelemetry",
+                      "disableBrowserSavedLogins"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -36760,7 +38314,8 @@
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
                       "disableComputerUse",
-                      "disableBrowserTelemetry"
+                      "disableBrowserTelemetry",
+                      "disableBrowserSavedLogins"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -37313,7 +38868,8 @@
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
                       "disableComputerUse",
-                      "disableBrowserTelemetry"
+                      "disableBrowserTelemetry",
+                      "disableBrowserSavedLogins"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -37795,7 +39351,8 @@
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
                       "disableComputerUse",
-                      "disableBrowserTelemetry"
+                      "disableBrowserTelemetry",
+                      "disableBrowserSavedLogins"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -38231,7 +39788,8 @@
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
                           "disableComputerUse",
-                          "disableBrowserTelemetry"
+                          "disableBrowserTelemetry",
+                          "disableBrowserSavedLogins"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -38635,7 +40193,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 48,
+            "maxItems": 49,
             "type": "array",
             "items": {
               "type": "object",
@@ -38689,7 +40247,8 @@
                     "disableComputerUse",
                     "allowedOAuthApps",
                     "deniedModelVendors",
-                    "disableBrowserTelemetry"
+                    "disableBrowserTelemetry",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -38806,7 +40365,7 @@
           "resolutionKind": {
             "type": "string",
             "const": "permission",
-            "description": "Approval changes the governing permission group."
+            "description": "Approval gives the requester the item through an access grant, or changes the governing permission group, as `outcome` says."
           },
           "group": {
             "anyOf": [
@@ -38836,6 +40395,72 @@
           "currentLimitCredits": {
             "type": "null",
             "description": "Not applicable to permission changes."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["grant", "policy"],
+            "description": "The outcome this preview and its fingerprint are for: `grant` (impact is the requester alone) or `policy` (impact is everyone the group governs)."
+          },
+          "grant": {
+            "default": null,
+            "description": "The access grant a `grant` outcome used: the requester’s personal grant, or a shared grant they were added to. Null otherwise, and in a preview.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Access grant identifier."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Access grant name."
+                  },
+                  "change": {
+                    "description": "What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview, and when approval added the requester to a shared grant.",
+                    "type": "string",
+                    "enum": ["created", "items_added"]
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grantPlaces": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "appliesEverywhere": {
+                    "type": "boolean",
+                    "description": "Whether the grant applies everywhere: in every workspace whose permission group marks the item requestable, and outside workspaces. True for a request made outside any workspace."
+                  },
+                  "workspaceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The workspaces it applies in, when it does not apply everywhere."
+                  }
+                },
+                "required": ["appliesEverywhere", "workspaceIds"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request."
+          },
+          "alreadyAvailable": {
+            "type": "boolean",
+            "description": "For a `grant` outcome: true when the requester can already use the item and its prerequisites where they asked, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise."
           }
         },
         "required": [
@@ -38848,7 +40473,11 @@
           "unavailableReason",
           "resolutionKind",
           "group",
-          "currentLimitCredits"
+          "currentLimitCredits",
+          "outcome",
+          "grant",
+          "grantPlaces",
+          "alreadyAvailable"
         ],
         "additionalProperties": false
       },
@@ -38944,7 +40573,8 @@
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
                           "disableComputerUse",
-                          "disableBrowserTelemetry"
+                          "disableBrowserTelemetry",
+                          "disableBrowserSavedLogins"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -39348,7 +40978,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 48,
+            "maxItems": 49,
             "type": "array",
             "items": {
               "type": "object",
@@ -39402,7 +41032,8 @@
                     "disableComputerUse",
                     "allowedOAuthApps",
                     "deniedModelVendors",
-                    "disableBrowserTelemetry"
+                    "disableBrowserTelemetry",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -39645,7 +41276,8 @@
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
                           "disableComputerUse",
-                          "disableBrowserTelemetry"
+                          "disableBrowserTelemetry",
+                          "disableBrowserSavedLogins"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -40049,7 +41681,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 48,
+            "maxItems": 49,
             "type": "array",
             "items": {
               "type": "object",
@@ -40103,7 +41735,8 @@
                     "disableComputerUse",
                     "allowedOAuthApps",
                     "deniedModelVendors",
-                    "disableBrowserTelemetry"
+                    "disableBrowserTelemetry",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -40398,7 +42031,8 @@
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
                           "disableComputerUse",
-                          "disableBrowserTelemetry"
+                          "disableBrowserTelemetry",
+                          "disableBrowserSavedLogins"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -40802,7 +42436,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 48,
+            "maxItems": 49,
             "type": "array",
             "items": {
               "type": "object",
@@ -40856,7 +42490,8 @@
                     "disableComputerUse",
                     "allowedOAuthApps",
                     "deniedModelVendors",
-                    "disableBrowserTelemetry"
+                    "disableBrowserTelemetry",
+                    "disableBrowserSavedLogins"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -41132,7 +42767,11 @@
               "canApply": true,
               "unavailableReason": null,
               "currentLimitCredits": null,
-              "newLimitCredits": null
+              "newLimitCredits": null,
+              "outcome": "policy",
+              "grant": null,
+              "grantPlaces": null,
+              "alreadyAvailable": false
             }
           }
         ]
@@ -41244,6 +42883,17 @@
                 "type": "integer",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991
+              },
+              "outcome": {
+                "description": "Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.",
+                "type": "string",
+                "enum": ["grant", "policy"]
+              },
+              "endsAt": {
+                "description": "For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end.",
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
               }
             },
             "required": ["action", "expectedFingerprint"],
@@ -41343,6 +42993,1695 @@
         "examples": [
           {
             "allowRequests": false
+          }
+        ]
+      },
+      "V2AccessGrant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Access grant identifier."
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "Organization that owns the grant."
+          },
+          "name": {
+            "type": "string",
+            "description": "Access grant name."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the grant gives what it gives."
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the whole grant ends; null when it does not."
+          },
+          "personalUserId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a personal grant, which approving one person’s requests made and which names only them: that person. Null for other grants."
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who created it; null for an organization API key or a deleted user."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the grant was created."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the grant last changed."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The item key."
+                },
+                "includedForKey": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The item this one was added for as a prerequisite; null when it was given directly."
+                },
+                "parentKeys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The prerequisites of this item."
+                }
+              },
+              "required": ["key", "includedForKey", "parentKeys"],
+              "additionalProperties": false
+            },
+            "description": "What the grant gives, prerequisites included."
+          },
+          "appliesEverywhere": {
+            "type": "boolean",
+            "description": "Whether the grant applies everywhere in the organization: every workspace, and outside any workspace."
+          },
+          "workspaceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere: read `appliesEverywhere` to tell them apart. A write never takes an empty list."
+          },
+          "memberCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "People named on the grant by hand."
+          },
+          "directoryGroup": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "scimGroupId": {
+                    "type": "string",
+                    "description": "Directory group identifier."
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "description": "Directory group name, as the directory sent it."
+                  },
+                  "memberCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many people the directory group holds."
+                  }
+                },
+                "required": ["scimGroupId", "displayName", "memberCount"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The directory group the grant also applies to; null when none."
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "name",
+          "reason",
+          "endsAt",
+          "personalUserId",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "items",
+          "appliesEverywhere",
+          "workspaceIds",
+          "memberCount",
+          "directoryGroup"
+        ],
+        "additionalProperties": false,
+        "title": "Access grant",
+        "description": "Items given to named people and a directory group on top of the permission group that governs them, everywhere or in chosen workspaces, until an optional end date."
+      },
+      "ListAccessGrantsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V2AccessGrant"
+            },
+            "description": "Items in the current page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Always `null`. This list has no `cursor` or `limit` parameters; see the operation for inventory limits."
+          }
+        },
+        "required": ["data", "nextCursor"],
+        "additionalProperties": false,
+        "title": "List access grants response",
+        "description": "Every access grant of the organization.",
+        "examples": [
+          {
+            "data": [
+              {
+                "id": "grant-123",
+                "organizationId": "org-123",
+                "name": "API key creators",
+                "reason": "Build integrations against the Sim API",
+                "endsAt": null,
+                "createdBy": "admin-123",
+                "createdAt": "2026-06-01T09:00:00.000Z",
+                "updatedAt": "2026-06-01T09:00:00.000Z",
+                "items": [
+                  {
+                    "key": "feature:hideApiKeysTab",
+                    "includedForKey": null,
+                    "parentKeys": []
+                  },
+                  {
+                    "key": "api:search",
+                    "includedForKey": null,
+                    "parentKeys": []
+                  }
+                ],
+                "appliesEverywhere": true,
+                "personalUserId": null,
+                "workspaceIds": [],
+                "memberCount": 1,
+                "directoryGroup": null
+              }
+            ],
+            "nextCursor": null
+          }
+        ]
+      },
+      "V2AccessGrantDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Access grant identifier."
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "Organization that owns the grant."
+          },
+          "name": {
+            "type": "string",
+            "description": "Access grant name."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the grant gives what it gives."
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the whole grant ends; null when it does not."
+          },
+          "personalUserId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a personal grant, which approving one person’s requests made and which names only them: that person. Null for other grants."
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who created it; null for an organization API key or a deleted user."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the grant was created."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the grant last changed."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The item key."
+                },
+                "includedForKey": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The item this one was added for as a prerequisite; null when it was given directly."
+                },
+                "parentKeys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The prerequisites of this item."
+                }
+              },
+              "required": ["key", "includedForKey", "parentKeys"],
+              "additionalProperties": false
+            },
+            "description": "What the grant gives, prerequisites included."
+          },
+          "appliesEverywhere": {
+            "type": "boolean",
+            "description": "Whether the grant applies everywhere in the organization: every workspace, and outside any workspace."
+          },
+          "workspaceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Workspaces a grant that does not apply everywhere applies in. Empty for one that applies everywhere, or whose workspaces are all gone, which then applies nowhere: read `appliesEverywhere` to tell them apart. A write never takes an empty list."
+          },
+          "memberCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "People named on the grant by hand."
+          },
+          "directoryGroup": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "scimGroupId": {
+                    "type": "string",
+                    "description": "Directory group identifier."
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "description": "Directory group name, as the directory sent it."
+                  },
+                  "memberCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many people the directory group holds."
+                  }
+                },
+                "required": ["scimGroupId", "displayName", "memberCount"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The directory group the grant also applies to; null when none."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "description": "User identifier."
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The person’s name."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "The person’s email address."
+                },
+                "endsAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When this person’s access through the grant ends; null when it does not."
+                },
+                "addedBy": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who named them; null for an API key or Sim."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                  "description": "When they were named."
+                }
+              },
+              "required": ["userId", "name", "email", "endsAt", "addedBy", "createdAt"],
+              "additionalProperties": false
+            },
+            "description": "People named by hand, by email; at most 500 are listed, `memberCount` counts all."
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "name",
+          "reason",
+          "endsAt",
+          "personalUserId",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "items",
+          "appliesEverywhere",
+          "workspaceIds",
+          "memberCount",
+          "directoryGroup",
+          "members"
+        ],
+        "additionalProperties": false,
+        "title": "Access grant detail",
+        "description": "A grant with the people it names by hand."
+      },
+      "CreateAccessGrantResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2AccessGrantDetail"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Create access grant response",
+        "description": "The created grant.",
+        "examples": [
+          {
+            "data": {
+              "id": "grant-123",
+              "organizationId": "org-123",
+              "name": "API key creators",
+              "reason": "Build integrations against the Sim API",
+              "endsAt": null,
+              "createdBy": "admin-123",
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z",
+              "items": [
+                {
+                  "key": "feature:hideApiKeysTab",
+                  "includedForKey": null,
+                  "parentKeys": []
+                },
+                {
+                  "key": "api:search",
+                  "includedForKey": null,
+                  "parentKeys": []
+                }
+              ],
+              "appliesEverywhere": true,
+              "personalUserId": null,
+              "workspaceIds": [],
+              "memberCount": 1,
+              "directoryGroup": null,
+              "members": [
+                {
+                  "userId": "user-123",
+                  "name": "Example Member",
+                  "email": "member@example.com",
+                  "endsAt": null,
+                  "addedBy": "admin-123",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "CreateAccessGrantRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Grant name, unique in the organization."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Why these people have these items, shown wherever the grant decides a setting."
+          },
+          "items": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+            },
+            "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
+          },
+          "appliesEverywhere": {
+            "type": "boolean",
+            "description": "Whether the grant applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it. Otherwise send `workspaceIds`, which a new grant needs."
+          },
+          "workspaceIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Workspaces the grant applies in, at least one; not allowed with `appliesEverywhere: true`."
+          },
+          "endsAt": {
+            "description": "When the whole grant ends. Omit or null for no end.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "members": {
+            "description": "Organization members to name on the grant.",
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "description": "A member of the organization."
+                },
+                "endsAt": {
+                  "description": "When this person’s access through the grant ends. Omit or null for no end.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["userId"],
+              "additionalProperties": false
+            }
+          },
+          "directoryGroupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them."
+          }
+        },
+        "required": ["name", "reason", "items"],
+        "additionalProperties": false,
+        "title": "Create access grant request",
+        "description": "Name, reason, items, places, people, and end dates.",
+        "examples": [
+          {
+            "name": "API key creators",
+            "reason": "Build integrations against the Sim API",
+            "items": ["feature:hideApiKeysTab", "api:search"],
+            "appliesEverywhere": true,
+            "members": [
+              {
+                "userId": "user-123"
+              }
+            ]
+          }
+        ]
+      },
+      "GetAccessGrantResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2AccessGrantDetail"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get access grant response",
+        "description": "The grant.",
+        "examples": [
+          {
+            "data": {
+              "id": "grant-123",
+              "organizationId": "org-123",
+              "name": "API key creators",
+              "reason": "Build integrations against the Sim API",
+              "endsAt": null,
+              "createdBy": "admin-123",
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z",
+              "items": [
+                {
+                  "key": "feature:hideApiKeysTab",
+                  "includedForKey": null,
+                  "parentKeys": []
+                },
+                {
+                  "key": "api:search",
+                  "includedForKey": null,
+                  "parentKeys": []
+                }
+              ],
+              "appliesEverywhere": true,
+              "personalUserId": null,
+              "workspaceIds": [],
+              "memberCount": 1,
+              "directoryGroup": null,
+              "members": [
+                {
+                  "userId": "user-123",
+                  "name": "Example Member",
+                  "email": "member@example.com",
+                  "endsAt": null,
+                  "addedBy": "admin-123",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "UpdateAccessGrantResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2AccessGrantDetail"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Update access grant response",
+        "description": "The updated grant.",
+        "examples": [
+          {
+            "data": {
+              "id": "grant-123",
+              "organizationId": "org-123",
+              "name": "API key creators",
+              "reason": "Build integrations against the Sim API",
+              "endsAt": null,
+              "createdBy": "admin-123",
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z",
+              "items": [
+                {
+                  "key": "feature:hideApiKeysTab",
+                  "includedForKey": null,
+                  "parentKeys": []
+                },
+                {
+                  "key": "api:search",
+                  "includedForKey": null,
+                  "parentKeys": []
+                }
+              ],
+              "appliesEverywhere": true,
+              "personalUserId": null,
+              "workspaceIds": [],
+              "memberCount": 1,
+              "directoryGroup": null,
+              "members": [
+                {
+                  "userId": "user-123",
+                  "name": "Example Member",
+                  "email": "member@example.com",
+                  "endsAt": null,
+                  "addedBy": "admin-123",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "UpdateAccessGrantRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Grant name, unique in the organization."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Why these people have these items, shown wherever the grant decides a setting."
+          },
+          "items": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+            },
+            "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
+          },
+          "appliesEverywhere": {
+            "type": "boolean",
+            "description": "Whether the grant applies everywhere: in every workspace of the organization and outside any workspace. Items that only take effect outside a workspace, such as Search API, need it. Otherwise send `workspaceIds`, which a new grant needs."
+          },
+          "workspaceIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Workspaces the grant applies in, at least one; not allowed with `appliesEverywhere: true`."
+          },
+          "endsAt": {
+            "description": "When the whole grant ends; null removes the end date.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "directoryGroupId": {
+            "description": "The directory group the grant also applies to; null removes it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "title": "Update access grant request",
+        "description": "Grant fields to change; supplied lists replace their contents.",
+        "examples": [
+          {
+            "workspaceIds": ["workspace-123"]
+          }
+        ]
+      },
+      "V2AccessGrantDeletion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier of the deleted grant."
+          },
+          "deleted": {
+            "type": "boolean",
+            "const": true,
+            "description": "Whether the grant was deleted."
+          }
+        },
+        "required": ["id", "deleted"],
+        "additionalProperties": false,
+        "title": "Access grant deletion",
+        "description": "Acknowledges that the grant was deleted."
+      },
+      "DeleteAccessGrantResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2AccessGrantDeletion"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Delete access grant response",
+        "description": "Acknowledgement that the grant was deleted.",
+        "examples": [
+          {
+            "data": {
+              "id": "grant-123",
+              "deleted": true
+            }
+          }
+        ]
+      },
+      "V2AccessGrantMembersAdded": {
+        "type": "object",
+        "properties": {
+          "grant": {
+            "$ref": "#/components/schemas/V2AccessGrantDetail"
+          },
+          "addedUserIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The people this call named. Anyone else sent was already on the grant and kept their end date."
+          }
+        },
+        "required": ["grant", "addedUserIds"],
+        "additionalProperties": false,
+        "title": "Access grant members added",
+        "description": "The grant, and the people the call named."
+      },
+      "AddAccessGrantMembersResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2AccessGrantMembersAdded"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Add access grant members response",
+        "description": "The grant, and the people the call named.",
+        "examples": [
+          {
+            "data": {
+              "grant": {
+                "id": "grant-123",
+                "organizationId": "org-123",
+                "name": "API key creators",
+                "reason": "Build integrations against the Sim API",
+                "endsAt": null,
+                "createdBy": "admin-123",
+                "createdAt": "2026-06-01T09:00:00.000Z",
+                "updatedAt": "2026-06-01T09:00:00.000Z",
+                "items": [
+                  {
+                    "key": "feature:hideApiKeysTab",
+                    "includedForKey": null,
+                    "parentKeys": []
+                  },
+                  {
+                    "key": "api:search",
+                    "includedForKey": null,
+                    "parentKeys": []
+                  }
+                ],
+                "appliesEverywhere": true,
+                "personalUserId": null,
+                "workspaceIds": [],
+                "memberCount": 1,
+                "directoryGroup": null,
+                "members": [
+                  {
+                    "userId": "user-123",
+                    "name": "Example Member",
+                    "email": "member@example.com",
+                    "endsAt": null,
+                    "addedBy": "admin-123",
+                    "createdAt": "2026-06-01T09:00:00.000Z"
+                  }
+                ]
+              },
+              "addedUserIds": ["user-123"]
+            }
+          }
+        ]
+      },
+      "AddAccessGrantMembersRequest": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "description": "A member of the organization."
+                },
+                "endsAt": {
+                  "description": "When this person’s access through the grant ends. Omit or null for no end.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["userId"],
+              "additionalProperties": false
+            },
+            "description": "Organization members to name. Someone already on the grant is left as they are; change their end date on the member instead."
+          }
+        },
+        "required": ["members"],
+        "additionalProperties": false,
+        "title": "Add access grant members request",
+        "description": "Organization members to name, with optional end dates.",
+        "examples": [
+          {
+            "members": [
+              {
+                "userId": "user-123",
+                "endsAt": "2027-01-31T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "UpdateAccessGrantMemberResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2AccessGrantDetail"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Update access grant member response",
+        "description": "The grant.",
+        "examples": [
+          {
+            "data": {
+              "id": "grant-123",
+              "organizationId": "org-123",
+              "name": "API key creators",
+              "reason": "Build integrations against the Sim API",
+              "endsAt": null,
+              "createdBy": "admin-123",
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z",
+              "items": [
+                {
+                  "key": "feature:hideApiKeysTab",
+                  "includedForKey": null,
+                  "parentKeys": []
+                },
+                {
+                  "key": "api:search",
+                  "includedForKey": null,
+                  "parentKeys": []
+                }
+              ],
+              "appliesEverywhere": true,
+              "personalUserId": null,
+              "workspaceIds": [],
+              "memberCount": 1,
+              "directoryGroup": null,
+              "members": [
+                {
+                  "userId": "user-123",
+                  "name": "Example Member",
+                  "email": "member@example.com",
+                  "endsAt": null,
+                  "addedBy": "admin-123",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "UpdateAccessGrantMemberRequest": {
+        "type": "object",
+        "properties": {
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this person’s access through the grant ends; null for no end."
+          }
+        },
+        "required": ["endsAt"],
+        "additionalProperties": false,
+        "title": "Update access grant member request",
+        "description": "The person’s new end date, or null for none.",
+        "examples": [
+          {
+            "endsAt": "2027-01-31T00:00:00.000Z"
+          }
+        ]
+      },
+      "RemoveAccessGrantMemberResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2AccessGrantDetail"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Remove access grant member response",
+        "description": "The grant.",
+        "examples": [
+          {
+            "data": {
+              "id": "grant-123",
+              "organizationId": "org-123",
+              "name": "API key creators",
+              "reason": "Build integrations against the Sim API",
+              "endsAt": null,
+              "createdBy": "admin-123",
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z",
+              "items": [
+                {
+                  "key": "feature:hideApiKeysTab",
+                  "includedForKey": null,
+                  "parentKeys": []
+                },
+                {
+                  "key": "api:search",
+                  "includedForKey": null,
+                  "parentKeys": []
+                }
+              ],
+              "appliesEverywhere": true,
+              "personalUserId": null,
+              "workspaceIds": [],
+              "memberCount": 1,
+              "directoryGroup": null,
+              "members": [
+                {
+                  "userId": "user-123",
+                  "name": "Example Member",
+                  "email": "member@example.com",
+                  "endsAt": null,
+                  "addedBy": "admin-123",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "V2AccessItemHolders": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "description": "The item key."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "permissionGroupId": {
+                  "type": "string",
+                  "description": "Permission group identifier."
+                },
+                "groupName": {
+                  "type": "string",
+                  "description": "Permission group name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["allowed", "requestable", "unavailable"],
+                  "description": "Whether the group allows the item, withholds it, or withholds it from requests."
+                },
+                "isDefaultGroup": {
+                  "type": "boolean",
+                  "description": "Whether the group is the organization’s default group."
+                }
+              },
+              "required": ["permissionGroupId", "groupName", "state", "isDefaultGroup"],
+              "additionalProperties": false
+            },
+            "description": "The permission groups that decide the item there."
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "grantId": {
+                  "type": "string",
+                  "description": "Access grant identifier."
+                },
+                "grantName": {
+                  "type": "string",
+                  "description": "Access grant name."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why the grant gives what it gives."
+                },
+                "endsAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the access ends; null when it does not."
+                },
+                "appliesEverywhere": {
+                  "type": "boolean",
+                  "description": "Whether the grant applies everywhere."
+                },
+                "workspaceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Workspaces a grant that does not apply everywhere applies in."
+                },
+                "includedForKey": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The item the grant holds this one for, as a prerequisite; null when given directly."
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "userId": {
+                        "type": "string",
+                        "description": "User identifier."
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The person’s name."
+                      },
+                      "email": {
+                        "type": "string",
+                        "description": "The person’s email address."
+                      },
+                      "endsAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "When the access ends; null when it does not."
+                      }
+                    },
+                    "required": ["userId", "name", "email", "endsAt"],
+                    "additionalProperties": false
+                  },
+                  "description": "People named by hand whose access has not ended, at most 500 per grant; `memberCount` counts everyone named."
+                },
+                "memberCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "People named on the grant by hand."
+                },
+                "directoryGroup": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "scimGroupId": {
+                          "type": "string",
+                          "description": "Directory group identifier."
+                        },
+                        "displayName": {
+                          "type": "string",
+                          "description": "Directory group name, as the directory sent it."
+                        },
+                        "memberCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many people the directory group holds."
+                        }
+                      },
+                      "required": ["scimGroupId", "displayName", "memberCount"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The directory group the grant also applies to; null when none."
+                }
+              },
+              "required": [
+                "grantId",
+                "grantName",
+                "reason",
+                "endsAt",
+                "appliesEverywhere",
+                "workspaceIds",
+                "includedForKey",
+                "members",
+                "memberCount",
+                "directoryGroup"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Live grants that hold the item and apply there."
+          },
+          "personalGrantsTruncated": {
+            "type": "boolean",
+            "description": "True when more than 500 personal grants give the item there, so `grants` lists only the oldest 500; list one member’s personal grants with `personalUserId` on the grants list."
+          }
+        },
+        "required": ["item", "groups", "grants", "personalGrantsTruncated"],
+        "additionalProperties": false,
+        "title": "Access item holders",
+        "description": "Who has an item at a place, and why."
+      },
+      "ListAccessItemHoldersResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2AccessItemHolders"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "List access item holders response",
+        "description": "The groups and grants that decide the item.",
+        "examples": [
+          {
+            "data": {
+              "item": "api:search",
+              "groups": [
+                {
+                  "permissionGroupId": "group-123",
+                  "groupName": "Basic Access",
+                  "isDefaultGroup": true,
+                  "state": "requestable"
+                }
+              ],
+              "grants": [
+                {
+                  "grantId": "grant-123",
+                  "grantName": "API key creators",
+                  "reason": "Build integrations against the Sim API",
+                  "endsAt": null,
+                  "appliesEverywhere": true,
+                  "workspaceIds": [],
+                  "includedForKey": null,
+                  "memberCount": 1,
+                  "members": [
+                    {
+                      "userId": "user-123",
+                      "name": "Example Member",
+                      "email": "member@example.com",
+                      "endsAt": null
+                    }
+                  ],
+                  "directoryGroup": null
+                }
+              ],
+              "personalGrantsTruncated": false
+            }
+          }
+        ]
+      },
+      "V2EffectiveAccess": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "User identifier."
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The person’s name."
+              },
+              "email": {
+                "type": "string",
+                "description": "The person’s email address."
+              }
+            },
+            "required": ["name", "email"],
+            "additionalProperties": false,
+            "description": "The member the access is read for."
+          },
+          "workspaceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workspace read for; null for access outside any workspace."
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "permissionGroupId": {
+                    "type": "string",
+                    "description": "Permission group identifier."
+                  },
+                  "groupName": {
+                    "type": "string",
+                    "description": "Permission group name."
+                  },
+                  "isDefaultGroup": {
+                    "type": "boolean",
+                    "description": "Whether the group is the organization’s default group."
+                  }
+                },
+                "required": ["permissionGroupId", "groupName", "isDefaultGroup"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The permission group that governs the member there; null when none does."
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "allowedIntegrations",
+                    "allowedModelProviders",
+                    "deniedModels",
+                    "deniedTools",
+                    "hideTraceSpans",
+                    "hideKnowledgeBaseTab",
+                    "hideTablesTab",
+                    "hideCopilot",
+                    "hideIntegrationsTab",
+                    "hideSecretsTab",
+                    "hideApiKeysTab",
+                    "hideInboxTab",
+                    "hideFilesTab",
+                    "disableMcpTools",
+                    "disableCustomTools",
+                    "disableSkills",
+                    "disableInvitations",
+                    "disablePublicApi",
+                    "disablePublicFileSharing",
+                    "allowedFileShareAuthTypes",
+                    "hideDeployApi",
+                    "hideDeployMcp",
+                    "hideDeployChatbot",
+                    "allowedChatDeployAuthTypes",
+                    "disablePersonalApiKeys",
+                    "disableLogExport",
+                    "hideCostInfo",
+                    "disableKnowledgeBaseCreation",
+                    "disableKnowledgeBaseFileUpload",
+                    "allowedKnowledgeConnectors",
+                    "disableTableCreation",
+                    "disableTableExport",
+                    "disableBulkFileDownload",
+                    "disablePersonalCredentials",
+                    "disableWorkspaceCreation",
+                    "hideOrgMemberDirectory",
+                    "disableCliAccess",
+                    "disableWebhookTriggers",
+                    "disableToolAutoApproval",
+                    "hideSandboxesTab",
+                    "disableOAuthAppAccess",
+                    "disableKnowledgeBaseExport",
+                    "deniedPartialAccessProjectIssues",
+                    "defaultAgentModel",
+                    "deniedAccessRequests",
+                    "disableComputerUse",
+                    "allowedOAuthApps",
+                    "disableMeetingRecording",
+                    "deniedModelVendors",
+                    "invitationApproval",
+                    "disableBrowserTelemetry",
+                    "allowSearchApi",
+                    "disableBrowserSavedLogins"
+                  ],
+                  "description": "The permission group setting."
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The setting’s value for the member, as a permission group config holds it."
+                },
+                "source": {
+                  "type": "string",
+                  "enum": ["group", "grant", "none"],
+                  "description": "`grant` when a grant changed it, `group` when the group decided it, `none` when no group governs."
+                },
+                "grants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "grantId": {
+                        "type": "string",
+                        "description": "Access grant identifier."
+                      },
+                      "grantName": {
+                        "type": "string",
+                        "description": "Access grant name."
+                      },
+                      "reason": {
+                        "type": "string",
+                        "description": "Why the grant gives what it gives."
+                      },
+                      "endsAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "When the access ends; null when it does not."
+                      },
+                      "itemKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The grant’s items that changed this setting."
+                      }
+                    },
+                    "required": ["grantId", "grantName", "reason", "endsAt", "itemKeys"],
+                    "additionalProperties": false
+                  },
+                  "description": "The grants that changed it."
+                }
+              },
+              "required": ["key", "value", "source", "grants"],
+              "additionalProperties": false
+            },
+            "description": "Every setting, with its value and what decided it."
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "grantId": {
+                  "type": "string",
+                  "description": "Access grant identifier."
+                },
+                "grantName": {
+                  "type": "string",
+                  "description": "Access grant name."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why the grant gives what it gives."
+                },
+                "endsAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the access ends; null when it does not."
+                },
+                "personal": {
+                  "type": "boolean",
+                  "description": "Whether this is the member’s personal grant, made by approving their requests."
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "description": "The item key."
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "lifted",
+                          "already_allowed",
+                          "unavailable",
+                          "parent_unavailable",
+                          "unknown_item",
+                          "deployment_restricted"
+                        ],
+                        "description": "`lifted` when the grant gave it; `already_allowed` when the group allows it anyway; `unavailable` or `parent_unavailable` when the group withholds it, or a prerequisite, from requests; `deployment_restricted` when the deployment does not allow it at all."
+                      }
+                    },
+                    "required": ["key", "outcome"],
+                    "additionalProperties": false
+                  },
+                  "description": "What each of the grant’s items did."
+                }
+              },
+              "required": ["grantId", "grantName", "reason", "endsAt", "personal", "items"],
+              "additionalProperties": false
+            },
+            "description": "The member’s grants that apply there, with what each item did."
+          }
+        },
+        "required": ["userId", "member", "workspaceId", "group", "settings", "grants"],
+        "additionalProperties": false,
+        "title": "Effective access",
+        "description": "Every setting a member has at a place, with the permission group or grants that decided it."
+      },
+      "GetMemberEffectiveAccessResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2EffectiveAccess"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get member effective access response",
+        "description": "The member’s settings and what decided each.",
+        "examples": [
+          {
+            "data": {
+              "userId": "user-123",
+              "member": {
+                "name": "Ada Lovelace",
+                "email": "ada@example.com"
+              },
+              "workspaceId": null,
+              "group": {
+                "permissionGroupId": "group-123",
+                "groupName": "Basic Access",
+                "isDefaultGroup": true
+              },
+              "settings": [
+                {
+                  "key": "allowSearchApi",
+                  "value": true,
+                  "source": "grant",
+                  "grants": [
+                    {
+                      "grantId": "grant-123",
+                      "grantName": "API key creators",
+                      "reason": "Build integrations against the Sim API",
+                      "endsAt": null,
+                      "itemKeys": ["api:search"]
+                    }
+                  ]
+                }
+              ],
+              "grants": [
+                {
+                  "grantId": "grant-123",
+                  "grantName": "API key creators",
+                  "reason": "Build integrations against the Sim API",
+                  "endsAt": null,
+                  "personal": false,
+                  "items": [
+                    {
+                      "key": "api:search",
+                      "outcome": "lifted"
+                    }
+                  ]
+                }
+              ]
+            }
           }
         ]
       },

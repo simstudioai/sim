@@ -170,9 +170,8 @@ const workflowVariableWriteSchema = z.object({
  * single global store. Without this on the read schema, the field is
  * stripped during `requestJson` Zod parsing and the store filter breaks.
  *
- * Routes stamping this field:
- * - `apps/sim/app/api/workflows/[id]/route.ts` (GET) on `data.variables`
- * - `apps/sim/app/api/workflows/[id]/state/route.ts` (GET) on `variables`
+ * Route stamping this field: `apps/sim/app/api/workflows/[id]/route.ts` (GET) on
+ * `data.variables`.
  */
 const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
   workflowId: z.string(),
@@ -710,24 +709,6 @@ export const getWorkflowStateContract = defineRouteContract({
     schema: z.object({
       data: getWorkflowResponseDataSchema,
     }),
-  },
-})
-
-const workflowStateResponseSchema = z.object({
-  blocks: z.record(z.string(), workflowBlockStateSchema),
-  edges: z.array(workflowEdgeSchema),
-  loops: z.record(z.string(), workflowLoopSchema),
-  parallels: z.record(z.string(), workflowParallelSchema),
-  variables: z.record(z.string(), workflowVariableReadSchema),
-})
-
-export const getWorkflowNormalizedStateContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workflows/[id]/state',
-  params: workflowIdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: workflowStateResponseSchema,
   },
 })
 

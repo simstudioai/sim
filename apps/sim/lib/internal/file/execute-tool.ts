@@ -11,8 +11,8 @@ import { fileManageContract } from '@/lib/api/contracts/tools/file'
 import { v2FolderPathInputSchema } from '@/lib/api/contracts/v2/shared'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import {
-  RESOLVED_SECRET_PROVENANCE_METADATA_V1,
   requestsPrivateToolMetadata,
+  RESOLVED_SECRET_PROVENANCE_METADATA_V1,
 } from '@/lib/execution/private-tool-metadata'
 import {
   executeFileManageOperation,

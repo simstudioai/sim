@@ -36,6 +36,7 @@ interface BunBuildOptions {
   minify: boolean
   sourcemap: string
   root: string
+  development: boolean
 }
 declare const Bun: { build: (opts: BunBuildOptions) => Promise<BunBuildResult> }
 
@@ -173,6 +174,7 @@ async function main(): Promise<void> {
       minify: true,
       sourcemap: 'none',
       root: APP_SIM_ROOT,
+      development: true,
     })
 
     if (!result.success) {

@@ -499,7 +499,7 @@ interface IntegrationEntry {
   operationCount: number
   triggers: TriggerInfo[]
   triggerCount: number
-  authType: 'oauth' | 'api-key' | 'none'
+  authType: 'oauth' | 'api-key' | 'credentials' | 'none'
   oauthServiceId?: string
   category: BlockCategory
   integrationType: IntegrationType
@@ -757,21 +757,6 @@ export async function generateIconMappings(): Promise<{
 }
 
 /**
- * Sort strings to match Biome's organizeImports order:
- * case-insensitive character-by-character, uppercase before lowercase as tiebreaker.
- */
-function biomeSortCompare(a: string, b: string): number {
-  const minLen = Math.min(a.length, b.length)
-  for (let i = 0; i < minLen; i++) {
-    const al = a[i].toLowerCase()
-    const bl = b[i].toLowerCase()
-    if (al !== bl) return al < bl ? -1 : 1
-    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1
-  }
-  return a.length - b.length
-}
-
-/**
  * Adds a bare-name alias for each versioned block type (`github_v2` → `github`)
  * so lookups by base type resolve: trigger provider names on the docs side, and
  * template icon clusters (`otherBlockTypes` are base types) in the app.
@@ -819,7 +804,7 @@ ${coreTypeEntries}
 ])
 `
 
-    emitGeneratedFile(iconMappingPath, content)
+    emitGeneratedFile(iconMappingPath, formatGeneratedSource(content, iconMappingPath, rootDir))
     if (!CHECK_ONLY) console.log('✓ Icon mapping file written to docs app')
   } catch (error) {
     console.error('Error writing icon mapping:', error)
@@ -1447,15 +1432,16 @@ function extractSwitchCaseToolMapping(fileContent: string): Map<string, string> 
 
 /**
  * Detect the authentication type from block content.
- * Returns 'oauth' if the block uses oauth-input credentials,
- * 'api-key' if it uses a plain API key field, or 'none' otherwise.
+ * Returns 'oauth' if the block uses oauth-input credentials, 'api-key' if it uses a plain API key
+ * field, 'credentials' if it asks for another secret (such as a password), or 'none' otherwise.
  */
-function extractAuthType(blockContent: string): 'oauth' | 'api-key' | 'none' {
+function extractAuthType(blockContent: string): IntegrationEntry['authType'] {
   if (/authMode\s*:\s*AuthMode\.OAuth\b/.test(blockContent)) return 'oauth'
   if (/authMode\s*:\s*AuthMode\.(?:ApiKey|BotToken)\b/.test(blockContent)) return 'api-key'
   // Fall back to credential subBlock heuristics for blocks without authMode.
   if (/type\s*:\s*['"]oauth-input['"]/.test(blockContent)) return 'oauth'
   if (/\bid\s*:\s*['"](?:apiKey|api_key|accessToken)['"]/.test(blockContent)) return 'api-key'
+  if (/\bpassword\s*:\s*true\b/.test(blockContent)) return 'credentials'
   return 'none'
 }
 
@@ -1476,7 +1462,7 @@ function compareCatalogNames(a: string, b: string): number {
  * `'\n'` is deliberate and load-bearing: a line-leading `/` is treated as opening a regex.
  * A newline is recorded as the previous significant character rather than skipped, so this
  * entry — not the `(` before it — is what decides a wrapped `value.match(` newline `/re/`.
- * Prettier and Biome both emit a binary `/` at end-of-line, never at the start of the next
+ * `bun fmt` (like Prettier) emits a binary `/` at end-of-line, never at the start of the next
  * one, so in this repo's formatted sources every line-leading `/` really is a regex, without
  * exception — `blocks/table.ts` and `blocks/table_v2.ts` both wrap a `.match(` argument this
  * way, and removing `'\n'` makes them lex as division and silently mis-scan. It is a
@@ -1987,7 +1973,7 @@ export const blockTypeToIconMap: Record<string, IconComponent> = {
 ${mappingEntries}
 }
 `
-    emitGeneratedFile(iconMappingPath, content)
+    emitGeneratedFile(iconMappingPath, formatGeneratedSource(content, iconMappingPath, rootDir))
     if (!CHECK_ONLY) console.log('✓ Integration icon mapping written')
   } catch (error) {
     console.error('Error writing integration icon mapping:', error)
@@ -2180,7 +2166,7 @@ export interface IntegrationMetadata {
   type: string
   slug: string
   name: string
-  authType: 'oauth' | 'api-key' | 'none'
+  authType: 'oauth' | 'api-key' | 'credentials' | 'none'
   /**
    * \`OAUTH_PROVIDERS\` service behind the block's credential picker. Present for
    * every block with one, including API-key blocks that save a service-account credential.
@@ -2221,10 +2207,8 @@ export const INTEGRATION_TOTALS = ${JSON.stringify(totals)} as const
     )
 
     const jsonPath = path.join(INTEGRATIONS_CATALOG_PATH, 'integrations.json')
-    // `JSON.stringify` always expands every array across multiple lines, but Biome's
-    // JSON formatter inlines short arrays of primitive strings. Pre-collapse those
-    // arrays here so the emitted file is already in Biome's canonical shape and
-    // `bun run check` does not churn it on every commit.
+    // `JSON.stringify` expands every array across lines; short string arrays stay inline
+    // to keep the committed catalog compact.
     const serialize = (value: unknown) =>
       JSON.stringify(value, null, 2).replace(
         /\[\n(\s+"[^"\n]*"(?:,\n\s+"[^"\n]*")*)\n\s+\]/g,
@@ -2766,9 +2750,6 @@ function resolveIconSource(fileContent: string, iconName: string): string {
   return DEFAULT_ICON_SOURCE
 }
 
-/** Biome's configured `formatter.lineWidth` for this repo. */
-const BIOME_LINE_WIDTH = 100
-
 /**
  * Quote an icon-map key that is not a bare JS identifier. Trigger providers use
  * hyphenated ids (`google-drive`, `microsoft-teams`) that would otherwise emit
@@ -2779,12 +2760,9 @@ function formatIconMapKey(key: string): string {
 }
 
 /**
- * Render grouped `import { ... } from '...'` statements for every icon
- * referenced by a mapping, so icons sourced outside `@/components/icons`
- * (e.g. `@sim/emcn/icons`) resolve in the generated file. Output is emitted
- * pre-formatted — package specifiers before `@/` aliases, specifiers sorted,
- * and collapsed to one line when it fits — because these files are written
- * verbatim and never passed through Biome.
+ * Render one `import { ... } from '...'` per source for every icon referenced by a mapping, so
+ * icons sourced outside `@/components/icons` (e.g. `@sim/emcn/icons`) resolve in the generated
+ * file. The caller runs the file through `bun fmt`, which orders and wraps them.
  */
 function renderIconImports(iconRefs: IconRef[]): string {
   const bySource = new Map<string, Set<string>>()
@@ -2796,16 +2774,8 @@ function renderIconImports(iconRefs: IconRef[]): string {
     }
     names.add(ref.name)
   }
-  const isAlias = (source: string) => source.startsWith('@/') || source.startsWith('.')
   return [...bySource.entries()]
-    .sort(([a], [b]) => Number(isAlias(a)) - Number(isAlias(b)) || biomeSortCompare(a, b))
-    .map(([source, names]) => {
-      const sorted = [...names].sort(biomeSortCompare)
-      const singleLine = `import { ${sorted.join(', ')} } from '${source}'`
-      if (singleLine.length <= BIOME_LINE_WIDTH) return singleLine
-      const specifiers = sorted.map((name) => `  ${name},`).join('\n')
-      return `import {\n${specifiers}\n} from '${source}'`
-    })
+    .map(([source, names]) => `import { ${[...names].join(', ')} } from '${source}'`)
     .join('\n')
 }
 

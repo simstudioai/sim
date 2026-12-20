@@ -63,7 +63,7 @@ import {
 } from '@/ee/access-requests/lib/application/review'
 import { expirePendingAccessRequests } from '@/ee/access-requests/lib/expiry'
 import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
-import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
+import { addGroupMembers, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 
 const { sendEmail, readInvitationApproval } = vi.hoisted(() => ({
   sendEmail: vi.fn(),
@@ -449,7 +449,7 @@ async function mapTargetThroughDirectory() {
     workspaceId: f.workspaceIds.main,
     permissionType: 'read',
   })
-  await addGroupMember(db, { groupId: group.id, scimUserId: managed.id })
+  await addGroupMembers(db, { groupId: group.id, scimUserIds: [managed.id] })
 }
 
 async function fileForTarget() {

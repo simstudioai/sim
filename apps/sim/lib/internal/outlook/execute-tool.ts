@@ -74,6 +74,7 @@ export const executeOutlookTool: InternalToolOperationHandler<InternalToolOperat
     requestId,
     signal,
     userId: context.userId,
+    workspaceId: context.workspaceId,
   }
   switch (toolId) {
     case 'outlook_get_attachment': {

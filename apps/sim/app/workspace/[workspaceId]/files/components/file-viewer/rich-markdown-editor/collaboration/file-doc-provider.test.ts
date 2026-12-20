@@ -524,9 +524,10 @@ describe('FileDocProvider', () => {
       const updateCall = secondSocket.emit.mock.calls.find(
         ([event]) => event === FILE_DOC_EVENTS.UPDATE
       )
-      const payload = updateCall?.[1] as { updateId: string }
-      const acknowledge = updateCall?.[2] as (error: Error | null, ack: FileDocUpdateAck) => void
-      Y.applyUpdate(serverDoc, (updateCall?.[1] as { update: Uint8Array }).update)
+      if (!updateCall) throw new Error('the second socket never emitted an update')
+      const payload = updateCall[1] as { updateId: string }
+      const acknowledge = updateCall[2] as (error: Error | null, ack: FileDocUpdateAck) => void
+      Y.applyUpdate(serverDoc, (updateCall[1] as { update: Uint8Array }).update)
       acknowledge(null, { status: 'accepted', updateId: payload.updateId })
 
       const journal = new PendingFileDocUpdateJournal({ ...scope, fileId: 'file-1' })
@@ -634,14 +635,14 @@ describe('FileDocProvider', () => {
       doc.getText('default').insert(0, 'kept until acknowledged')
       await vi.advanceTimersByTimeAsync(UPDATE_BATCH_TEST_WINDOW_MS)
       const first = emit.mock.calls.find(([event]) => event === FILE_DOC_EVENTS.UPDATE)
-      expect(first).toBeDefined()
+      if (!first) throw new Error('the provider never emitted an update')
       expect(timeout).toHaveBeenCalledWith(FILE_DOC_TIMEOUTS.updateAckMs)
 
       await vi.advanceTimersByTimeAsync(FILE_DOC_TIMEOUTS.updateAckMs + 2_000)
       const updates = emit.mock.calls.filter(([event]) => event === FILE_DOC_EVENTS.UPDATE)
       expect(updates.length).toBeGreaterThan(1)
       expect((updates[1][1] as { updateId: string }).updateId).toBe(
-        (first?.[1] as { updateId: string }).updateId
+        (first[1] as { updateId: string }).updateId
       )
       provider.destroy()
     } finally {

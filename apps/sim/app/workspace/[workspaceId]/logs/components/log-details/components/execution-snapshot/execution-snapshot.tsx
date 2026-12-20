@@ -82,8 +82,7 @@ export function ExecutionSnapshot({
 
   const workflowState = data?.workflowState as WorkflowState | undefined
   const childWorkflowSnapshots = data?.childWorkflowSnapshots as
-    | Record<string, WorkflowState>
-    | undefined
+    Record<string, WorkflowState> | undefined
 
   const renderContent = () => {
     if (isLoading) {
@@ -138,7 +137,7 @@ export function ExecutionSnapshot({
             <CircleAlert className='size-[20px]' />
             <span className='text-base'>Workflow state not found</span>
           </div>
-          <div className='max-w-md text-center text-[var(--text-secondary)] text-small'>
+          <div className='max-w-md text-center text-small text-[var(--text-secondary)]'>
             The workflow state for this run is not available.
           </div>
         </div>

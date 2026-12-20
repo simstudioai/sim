@@ -41,6 +41,7 @@ searchAvailable.mockResolvedValue(false)
 const principal: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   organizationId: 'org',
   subjectUserId: 'actor',
   delegationId: 'call',
@@ -167,6 +168,7 @@ describe('settings tool dispatch', () => {
         id: String(i).padStart(2, '0'),
         name: `Workspace ${i}`,
       })),
+      nextCursorKeys: null,
     })
     const result = await settingsServerTool.execute({
       scope: 'organization',

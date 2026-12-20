@@ -20,7 +20,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
   if (status.isPending) return null
   if (status.isError)
     return (
-      <p role='alert' className='text-[var(--text-error)] text-caption'>
+      <p role='alert' className='text-caption text-[var(--text-error)]'>
         {status.error.message}
       </p>
     )
@@ -52,7 +52,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
         Return to Slack
       </ChipLink>
       {retry.isError && (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           {retry.error.message}
         </p>
       )}

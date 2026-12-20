@@ -4,7 +4,7 @@ import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/appli
 const WORKSPACE_FILE_DELEGATION_TTL_MS = 5 * 60 * 1000
 
 export interface WorkspaceFileDelegationInput {
-  serviceId: DelegatedPrincipal['serviceId']
+  serviceId: 'executor'
   subjectUserId: string
   workspaceId: string
   delegationId: string

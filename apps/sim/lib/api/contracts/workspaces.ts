@@ -357,7 +357,7 @@ const workspaceHostContextSchema = z.object({
   features: z
     .object({
       credentialGroups: z.boolean(),
-      /** Optional for rolling compatibility; absent keeps settings in the workspace. */
+      /** Optional for rolling compatibility with app versions that predate the flag. */
       organizationSearch: z.boolean().optional(),
       /** Optional for rolling compatibility with app versions that predate the flag. */
       knowledgeMemberAccess: z.boolean().optional(),

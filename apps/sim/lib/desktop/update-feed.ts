@@ -44,8 +44,7 @@ export const DESKTOP_STABLE_RELEASE_REPOSITORY = 'simstudioai/sim'
 export const DESKTOP_PRERELEASE_REPOSITORY = 'simstudioai/sim-desktop-releases'
 
 export type DesktopReleaseRepository =
-  | typeof DESKTOP_STABLE_RELEASE_REPOSITORY
-  | typeof DESKTOP_PRERELEASE_REPOSITORY
+  typeof DESKTOP_STABLE_RELEASE_REPOSITORY | typeof DESKTOP_PRERELEASE_REPOSITORY
 
 export type DesktopUpdateChannel = 'dev' | 'staging' | 'latest'
 

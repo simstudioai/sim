@@ -13,10 +13,10 @@ import { toRecord } from '@sim/utils/object'
 import { describe, expect, it } from 'vitest'
 import {
   compactStreamEvent,
+  serializedBytes,
   STREAM_EVENT_COMPACTION_THRESHOLD_BYTES,
   STREAM_EVENT_MAX_PAYLOAD_BYTES,
   STREAM_STRING_PREVIEW_UNITS,
-  serializedBytes,
 } from '@/lib/mothership/request/session/replay-compaction'
 import type { StreamEvent } from '@/lib/mothership/request/session/types'
 

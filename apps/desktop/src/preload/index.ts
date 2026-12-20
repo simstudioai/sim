@@ -9,6 +9,7 @@ import type {
   BrowserPanelAnchor,
   BrowserPanelBounds,
   BrowserPanelSnapshot,
+  BrowserPanelSnapshotEncoding,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -16,6 +17,7 @@ import type {
 } from '@sim/browser-protocol'
 import type {
   BrowserAddToChatPayload,
+  BrowserAgentSignIn,
   BrowserBringBackResult,
   BrowserChromeImportResult,
   BrowserContinueSignInResult,
@@ -25,6 +27,7 @@ import type {
   BrowserFillAvailability,
   BrowserImportProfile,
   BrowserImportResult,
+  BrowserPageReference,
   BrowserPasswordImportResult,
   BrowserPendingSignIn,
   BrowserSiteInfo,
@@ -287,6 +290,8 @@ const api: SimDesktopApi = {
   },
   browserAgent: {
     supportsAtomicPanelOcclusion: true,
+    optionalPanelActions: ['stop', 'set-audio-muted', 'ask-about-page'] as const,
+    savedLoginFill: true,
     executeTool: (
       toolCallId: string,
       tool: BrowserToolName,
@@ -325,8 +330,11 @@ const api: SimDesktopApi = {
     ): void => {
       ipcRenderer.send('browser-agent:set-panel-bounds', bounds, anchor ?? null, scopeId)
     },
-    capturePanelSnapshot: (scopeId: string): Promise<BrowserPanelSnapshot | null> =>
-      ipcRenderer.invoke('browser-agent:capture-panel-snapshot', scopeId),
+    capturePanelSnapshot: (
+      scopeId: string,
+      encoding?: BrowserPanelSnapshotEncoding
+    ): Promise<BrowserPanelSnapshot | null> =>
+      ipcRenderer.invoke('browser-agent:capture-panel-snapshot', scopeId, encoding),
     setPanelOccluded: (occluded: boolean, scopeId: string, force?: boolean): Promise<boolean> =>
       ipcRenderer.invoke('browser-agent:set-panel-occluded', occluded, scopeId, force ?? false),
     setPanelFocused: (focused: boolean, scopeId: string): void => {
@@ -420,6 +428,15 @@ const api: SimDesktopApi = {
       ipcRenderer.on('browser-agent:add-to-chat', listener)
       return () => {
         ipcRenderer.removeListener('browser-agent:add-to-chat', listener)
+      }
+    },
+    onAddPageToChat: (callback: (page: BrowserPageReference) => void): (() => void) => {
+      const listener = (_event: unknown, page: BrowserPageReference) => callback(page)
+      ipcRenderer.on('browser-agent:add-page-to-chat', listener)
+      // Main attaches a page with nothing selected only for a renderer that listens for it.
+      ipcRenderer.send('browser-agent:add-page-to-chat-subscribed')
+      return () => {
+        ipcRenderer.removeListener('browser-agent:add-page-to-chat', listener)
       }
     },
     onAppearanceThemeChanged: (callback: (theme: DesktopAppearanceTheme) => void): (() => void) => {
@@ -528,6 +545,13 @@ const api: SimDesktopApi = {
     fill: (id: string, scopeId: string): Promise<boolean> =>
       ipcRenderer.invoke('browser-credentials:fill-selected', id, scopeId),
     onFillAvailability: subscribeFillAvailability,
+    listNeverSaved: (): Promise<string[]> => ipcRenderer.invoke('browser-credentials:never-saved'),
+    allowSaving: (origin: string): Promise<string[]> =>
+      ipcRenderer.invoke('browser-credentials:allow-saving', origin),
+    listAgentSignIns: (): Promise<BrowserAgentSignIn[]> =>
+      ipcRenderer.invoke('browser-credentials:agent-sign-ins'),
+    revokeAgentSignIn: (origin: string, credentialId: string): Promise<BrowserAgentSignIn[]> =>
+      ipcRenderer.invoke('browser-credentials:revoke-agent-sign-in', origin, credentialId),
   },
   terminal: {
     restoreScope: (scopeId: string): Promise<ScopedTerminalTabsState> =>

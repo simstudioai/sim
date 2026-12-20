@@ -188,8 +188,6 @@ beforeEach(() => {
     canEdit: true,
     canRead: true,
     userPermissions: 'admin',
-    isLoading: false,
-    error: null,
   })
   useSettingsDirtyStore.getState().reset()
   client = new QueryClient({
@@ -820,7 +818,16 @@ it('keeps generated organization defaults clean while protecting authored recove
     isPending: false,
   })
   client.setQueryData(organizationKeys.detail('missing-org'), null)
-  client.setQueryData(organizationKeys.roster('missing-org'), null)
+  client.setQueryData(organizationKeys.rosterSearch('missing-org', ''), {
+    pages: [
+      {
+        success: true,
+        data: { members: [], pendingInvitations: [], workspaces: [] },
+        nextCursor: null,
+      },
+    ],
+    pageParams: [undefined],
+  })
   client.setQueryData(subscriptionKeys.user(false), {
     ...PRO_BILLING,
     data: { ...PRO_BILLING.data, plan: 'team', isPro: false, isTeam: true },

@@ -170,6 +170,7 @@ export async function openLiveAccountSession(
           owner,
           userId,
           source: resolved.adminSource,
+          combined: resolved.combined,
           token: resolved.accessToken,
           client,
           signal,

@@ -9,8 +9,8 @@ import {
   DEFAULT_MAX_TICKETS,
   DEFAULT_ZOHO_DESK_DATA_CENTER,
   ZOHO_DESK_DATA_CENTER_BASES,
-  type ZohoDeskDataCenter,
   zohoDeskConnectorMeta,
+  type ZohoDeskDataCenter,
 } from '@/connectors/zoho-desk/meta'
 
 const logger = createLogger('ZohoDeskConnector')

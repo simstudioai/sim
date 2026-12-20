@@ -4,6 +4,25 @@ import { and, eq, inArray, ne } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 
+/** The organization's non-default permission group carrying exactly this name, if any. */
+async function findPermissionGroupNamed(
+  executor: DbOrTx,
+  params: { organizationId: string; displayName: string }
+): Promise<{ id: string } | undefined> {
+  const [target] = await executor
+    .select({ id: permissionGroup.id })
+    .from(permissionGroup)
+    .where(
+      and(
+        eq(permissionGroup.organizationId, params.organizationId),
+        eq(permissionGroup.name, params.displayName),
+        eq(permissionGroup.isDefault, false)
+      )
+    )
+    .limit(1)
+  return target
+}
+
 /**
  * Links a pushed directory group to a permission group of the same name.
  *
@@ -28,17 +47,7 @@ export async function autoMapPermissionGroupByName(
   tx: DbOrTx,
   params: { organizationId: string; scimGroupId: string; displayName: string }
 ): Promise<'mapped' | 'already-mapped' | 'unmapped' | 'no-match'> {
-  const [target] = await tx
-    .select({ id: permissionGroup.id })
-    .from(permissionGroup)
-    .where(
-      and(
-        eq(permissionGroup.organizationId, params.organizationId),
-        eq(permissionGroup.name, params.displayName),
-        eq(permissionGroup.isDefault, false)
-      )
-    )
-    .limit(1)
+  const target = await findPermissionGroupNamed(tx, params)
 
   const removed = await tx
     .delete(scimGroupMapping)
@@ -81,6 +90,35 @@ export async function autoMapPermissionGroupByName(
     .onConflictDoNothing()
     .returning({ id: scimGroupMapping.id })
   return inserted.length > 0 || removed.length > 0 ? 'mapped' : 'already-mapped'
+}
+
+/**
+ * Whether {@link autoMapPermissionGroupByName} would change nothing for this name: no automatic
+ * mapping to a permission group the name no longer matches, and the match, if any, already
+ * mapped automatically or by hand. Reads only, so the scheduled pass can skip the organization
+ * lock for every group whose mapping already follows its name.
+ */
+export async function autoMapPermissionGroupByNameIsCurrent(
+  executor: DbOrTx,
+  params: { organizationId: string; scimGroupId: string; displayName: string }
+): Promise<boolean> {
+  const target = await findPermissionGroupNamed(executor, params)
+  const mappings = await executor
+    .select({
+      permissionGroupId: scimGroupMapping.permissionGroupId,
+      source: scimGroupMapping.source,
+    })
+    .from(scimGroupMapping)
+    .where(
+      and(
+        eq(scimGroupMapping.groupId, params.scimGroupId),
+        eq(scimGroupMapping.targetKind, 'permission_group')
+      )
+    )
+  const stale = mappings.some(
+    (row) => row.source === 'automatic' && row.permissionGroupId !== target?.id
+  )
+  return !stale && (!target || mappings.some((row) => row.permissionGroupId === target.id))
 }
 
 /**

@@ -12,9 +12,9 @@ import {
 } from '@/lib/credentials/microsoft-app-service-account.server'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import {
+  assertSafeAzureDataExplorerClusterUri,
   type AzureDataExplorerInput,
   type AzureDataExplorerRequest,
-  assertSafeAzureDataExplorerClusterUri,
   kustoCredentialClouds,
   resolveEntraAuthority,
 } from '@/lib/internal/azure-data-explorer/schema'

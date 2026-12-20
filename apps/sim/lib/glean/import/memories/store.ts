@@ -141,6 +141,8 @@ async function refusalFor(
       organizationId,
       'member',
       'copilot.use',
+      /** The person's own import, continuing their request. */
+      true,
       undefined,
       { executor: tx, forShare: true }
     )

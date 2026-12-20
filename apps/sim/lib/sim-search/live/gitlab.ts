@@ -83,11 +83,13 @@ export interface GitLabCodeScope {
   ref?: string
 }
 
-/** Where a search runs: a group, and the one branch a source is limited to. */
+/** Where a search runs: a group or the whole instance, and the one branch a source is limited to. */
 export interface GitLabSearchScope {
   groupId?: number
+  /** Searches every project the token can read, as a group search does its group's. */
+  instance?: true
   /**
-   * Names the group and the token searching it, under which what the group's search backend
+   * Names the group (or instance) and the token searching it, under which what its search backend
    * refuses is remembered: whether it takes `exclude_forks` depends on the host, the group, and the
    * account's own exact code search preference.
    */
@@ -252,7 +254,7 @@ async function listGitLabPersonItems(
   kind: 'issues' | 'merge_requests',
   person: GitLabPerson,
   cursor: string | undefined,
-  group: boolean
+  wide: 'group' | 'instance' | undefined
 ): Promise<NativePage> {
   const roles =
     kind === 'merge_requests'
@@ -272,7 +274,9 @@ async function listGitLabPersonItems(
       order_by: 'updated_at',
       sort: direction,
       /** Group listings leave out archived projects by default; group search includes them. */
-      ...(group ? { non_archived: 'false' } : {}),
+      ...(wide ? { non_archived: 'false' } : {}),
+      /** Instance listings default to the token's own items. */
+      ...(wide === 'instance' ? { scope: 'all' } : {}),
     },
     input.limit,
     cursor,
@@ -585,8 +589,9 @@ export async function searchGitLab(
   input: NativeSearchInput,
   searchScope: GitLabSearchScope = {}
 ): Promise<NativePage> {
-  const { groupId, backend, ref, person } = searchScope
-  if (!input.native?.project && groupId === undefined) {
+  const { groupId, instance, backend, ref, person } = searchScope
+  const wide = groupId !== undefined ? 'group' : instance ? 'instance' : undefined
+  if (!input.native?.project && !wide) {
     const projects = array(
       await client.json('/api/v4/projects', {
         query: {
@@ -675,7 +680,7 @@ export async function searchGitLab(
     )
   if (person && !GITLAB_AUTHORED_KINDS.has(kind))
     throw new NativeSearchError('unavailable', GITLAB_NO_AUTHOR)
-  const project = groupId === undefined ? input.native?.project : undefined
+  const project = wide ? undefined : input.native?.project
   const listed =
     kind === 'commits' ? await commitListingProject(client, input, project, person) : undefined
   if (listed)
@@ -686,33 +691,36 @@ export async function searchGitLab(
     return listGitLabPersonItems(
       client,
       input,
-      groupId !== undefined
+      wide === 'group'
         ? `/api/v4/groups/${groupId}/${kind}`
-        : `${gitLabProjectPath(project ?? '')}/${kind}`,
+        : wide === 'instance'
+          ? `/api/v4/${kind}`
+          : `${gitLabProjectPath(project ?? '')}/${kind}`,
       kind,
       person,
       merged,
-      groupId !== undefined
+      wide
     )
   const groupPageLimit = Math.floor(10_000 / input.limit)
-  if (groupId !== undefined && Number(page) > groupPageLimit)
+  if (wide && Number(page) > groupPageLimit)
     throw new NativeSearchError(
       'unavailable',
-      'GitLab group search reached its result window. Narrow the query or target a project.'
+      `GitLab ${wide === 'instance' ? 'instance-wide' : 'group'} search reached its result window. Narrow the query or target a project.`
     )
   const dates = nativeDateBounds(input)
   const text = gitLabSearchText(input, kind)
+  /** Only listings filter and sort by date: a project's, or across the instance. */
   const listing = Boolean(
-    project &&
-      ['issues', 'merge_requests'].includes(kind) &&
-      (hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)))
+    (project || wide === 'instance') &&
+    ['issues', 'merge_requests'].includes(kind) &&
+    (hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)))
   )
   const request = (options: Record<string, string> = {}) =>
     client.json(
       groupId !== undefined
         ? `/api/v4/groups/${groupId}/search`
         : listing
-          ? `${gitLabProjectPath(project ?? '')}/${kind}`
+          ? `${project ? gitLabProjectPath(project) : '/api/v4'}/${kind}`
           : project
             ? `${gitLabProjectPath(project)}/search`
             : '/api/v4/search',
@@ -720,7 +728,7 @@ export async function searchGitLab(
         query: {
           scope: listing ? 'all' : scope,
           ...(ref && !listing && GITLAB_REF_SCOPES.has(scope) ? { ref } : {}),
-          ...(groupId !== undefined ? { include_archived: 'true' } : {}),
+          ...(wide ? (listing ? { non_archived: 'false' } : { include_archived: 'true' }) : {}),
           ...(text ? { search: text } : {}),
           ...(listing && dates.start ? { updated_after: dates.start } : {}),
           ...(listing && dates.end ? { updated_before: dates.end } : {}),
@@ -735,10 +743,7 @@ export async function searchGitLab(
     )
   let response: unknown
   try {
-    response =
-      groupId !== undefined && kind === 'code'
-        ? await searchGroupCode(request, backend)
-        : await request()
+    response = wide && kind === 'code' ? await searchGroupCode(request, backend) : await request()
   } catch (error) {
     if (
       kind === 'commits' &&
@@ -777,7 +782,7 @@ export async function searchGitLab(
   )
   const projects = new Map<string, string>()
   for (const item of documents) {
-    if (groupId === undefined && !item.url && item.container) {
+    if (!wide && !item.url && item.container) {
       let url = projects.get(item.container)
       if (!url) {
         url = string(object(await client.json(gitLabProjectPath(item.container))).web_url)
@@ -786,8 +791,7 @@ export async function searchGitLab(
       item.url = gitLabDocumentUrl(url, kind, item.id, item.revision)
     }
   }
-  const capped =
-    groupId !== undefined && Number(page) === groupPageLimit && data.length === input.limit
+  const capped = wide && Number(page) === groupPageLimit && data.length === input.limit
   return {
     documents,
     ...(capped

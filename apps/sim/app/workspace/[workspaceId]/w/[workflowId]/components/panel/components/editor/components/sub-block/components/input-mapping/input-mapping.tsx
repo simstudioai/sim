@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, CollapsibleCard, cn, Input, Label } from '@sim/emcn'
+import { Badge, cn, CollapsibleCard, Input, Label } from '@sim/emcn'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
@@ -132,8 +132,8 @@ export function InputMapping({
 
   if (!selectedWorkflowId) {
     return (
-      <div className='flex h-32 items-center justify-center rounded-sm border border-[var(--border-1)] border-dashed bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
-        <p className='text-[var(--text-secondary)] text-sm'>
+      <div className='flex h-32 items-center justify-center rounded-sm border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
+        <p className='text-sm text-[var(--text-secondary)]'>
           Select a workflow to configure inputs
         </p>
       </div>
@@ -162,7 +162,7 @@ export function InputMapping({
   }
 
   if (!childInputFields || childInputFields.length === 0) {
-    return <p className='text-[var(--text-muted)] text-sm'>No inputs available</p>
+    return <p className='text-sm text-[var(--text-muted)]'>No inputs available</p>
   }
 
   return (
@@ -270,7 +270,7 @@ function InputMappingField({
             disabled={disabled}
             autoComplete='off'
             className={cn(
-              'allow-scroll w-full overflow-auto text-transparent caret-foreground [letter-spacing:inherit]'
+              'allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
             )}
             style={{ overflowX: 'auto' }}
           />

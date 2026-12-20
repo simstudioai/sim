@@ -20,6 +20,7 @@ const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000
 
 interface FoundryUploadContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -41,11 +42,16 @@ export async function uploadToFoundry(
   input: FoundryUploadInput,
   buildUrl: (storedName: string) => string,
   mapOutput: (row: Record<string, unknown>) => Record<string, unknown>,
-  { userId, requestId, signal }: FoundryUploadContext
+  { userId, workspaceId, requestId, signal }: FoundryUploadContext
 ): Promise<Response> {
   const userFile = processFilesToUserFiles([input.file], requestId, logger)[0]
   if (!userFile) return failure('Invalid file input', 400)
-  const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId, workspaceId },
+    requestId,
+    logger
+  )
   signal?.throwIfAborted()
   if (denied) return denied
 

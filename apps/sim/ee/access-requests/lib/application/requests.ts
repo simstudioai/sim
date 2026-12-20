@@ -157,7 +157,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
     /** Only a budget is asked about: it reads no group policy, so none is loaded. */
     const policy =
       input.targetKind === 'workspace_usage_limit'
-        ? { entitled: false, group: null, limit: null }
+        ? { entitled: false, group: null, grantItems: [], limit: null }
         : await loadAccessRequestPolicy(executor, context, subjectUserId)
     const pending = await executor
       .select({

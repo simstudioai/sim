@@ -178,9 +178,8 @@ function report(found: ShardReport): never {
 
 if (!blockFilter && !shard && shardCount > 1) report(await runShards(shardCount))
 
-const { buildCanonicalIndex, isCanonicalPair } = await import(
-  '@sim/workflow-code/catalog/canonical-index'
-)
+const { buildCanonicalIndex, isCanonicalPair } =
+  await import('@sim/workflow-code/catalog/canonical-index')
 const { omitConditionHiddenParams } = await import('@/lib/workflows/tool-input/hidden-params')
 const { resolveBlockToolId } = await import('@/lib/workflows/tool-input/identity')
 const { getAllBlocks } = await import('@/blocks/registry')
@@ -346,8 +345,7 @@ for (const [blockIndex, block] of getAllBlocks().entries()) {
         operation,
         blockSubBlocks: block.subBlocks,
         blockParamsFn: block.tools.config?.params as
-          | ((params: Params, context?: { operation?: string }) => Params)
-          | undefined,
+          ((params: Params, context?: { operation?: string }) => Params) | undefined,
         blockInputDefs: block.inputs as Record<string, unknown> | undefined,
         toolParams,
         canonicalGroups,

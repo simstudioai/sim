@@ -1,12 +1,15 @@
 import { createLogger } from '@sim/logger'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { toError } from '@sim/utils/errors'
 import { openResourceInputSchema } from '@/lib/api/contracts/mothership-resource-tools'
 import { observeContentDelivery } from '@/lib/core/application'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { isNonIntegrationTool } from '@/lib/integrations/tool-catalog'
+import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASSISTANT_TOOLS, isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
+import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
@@ -47,23 +50,6 @@ export async function executeTool(
 ): Promise<ToolExecutionResult> {
   if (!(await isToolAllowed(toolId, context)))
     return { success: false, error: TOOL_NOT_ALLOWED_MESSAGE }
-  if (
-    context.benchmark &&
-    !(context.benchmark === 'distill'
-      ? toolId === 'sim_cli' &&
-        context.workspaceId &&
-        !context.organizationId &&
-        !context.targetWorkspaceId &&
-        !context.workflowId
-      : (context.benchmark === 'plan' || context.benchmark === 'resolve') &&
-        ['search_workspace', 'read_document'].includes(toolId) &&
-        context.organizationId &&
-        !context.workspaceId &&
-        !context.workflowId &&
-        !context.targetWorkspaceId)
-  ) {
-    return { success: false, error: 'This tool is unavailable in this benchmark stage.' }
-  }
   if (toolId === 'open_resource') {
     const parsed = openResourceInputSchema.safeParse(params)
     if (
@@ -119,7 +105,10 @@ export async function executeTool(
   }
   if (context.organizationId || context.targetWorkspaceId) {
     try {
-      const target = await resolveInvocationWorkspace(context, context.targetWorkspaceId)
+      const target = await resolveInvocationWorkspace(
+        { ...context, userIsActing: runHoldsGrants(context) },
+        context.targetWorkspaceId
+      )
       const chatOrganizationId = context.organizationId
       const environment = await prepareCopilotEnvironmentContext(
         context.userId,
@@ -163,7 +152,14 @@ export async function executeTool(
         )
       }
     } catch (error) {
-      return { success: false, error: toError(error).message }
+      logger.error('Workspace-targeted tool execution failed', {
+        toolId,
+        error: projectToolErrorMessageForCopilot(
+          toError(error).message,
+          context.resolvedSecretTraceRegistry
+        ),
+      })
+      return { success: false, error: messageForCopilotApplicationError(error) }
     }
   }
   return executeBoundTool(toolId, params, context)
@@ -243,6 +239,12 @@ async function executeGatedTool(
       hasHandler(toolId) &&
       (!isKnownTool(toolId) || isSimExecuted(toolId) || usesHeadlessClientFallback)
     if (!canUseRegisteredHandler) {
+      if (isNonIntegrationTool(toolId)) {
+        return {
+          success: false,
+          error: `${toolId} is not an integration tool. Use the dedicated Chat tool for this instead.`,
+        }
+      }
       const appParams = buildAppToolParams(params, context)
       const options = {
         ...(context.resolvedSecretTraceRegistry
@@ -251,6 +253,8 @@ async function executeGatedTool(
         ...(context.abortSignal ? { signal: context.abortSignal } : {}),
         operationContext: {
           userId: context.userId,
+          governedUserId: context.userId,
+          governedSubjectHoldsGrants: runHoldsGrants(context),
           workflowId: context.workflowId,
           workspaceId: context.workspaceId,
           organizationId: context.organizationId,
@@ -300,13 +304,15 @@ async function executeGatedTool(
       const { activity: _activity, ...executionParams } = params
       return await handler(executionParams, context)
     } catch (error) {
-      const message = toError(error).message
       logger.error('Tool execution failed', {
         toolId,
-        error: projectToolErrorMessageForCopilot(message, context.resolvedSecretTraceRegistry),
+        error: projectToolErrorMessageForCopilot(
+          toError(error).message,
+          context.resolvedSecretTraceRegistry
+        ),
         abortSignalAborted: context.abortSignal?.aborted ?? false,
       })
-      return { success: false, error: message }
+      return { success: false, error: messageForCopilotApplicationError(error) }
     }
   })
 }
@@ -349,10 +355,12 @@ function buildAppToolParams(
     result.credential = result.credentialId
   }
 
+  /**
+   * Built only from the trusted execution context. The model's arguments arrive in `params`, so
+   * any `_context` there is the model's: `@/tools` reads keys such as `callChain`,
+   * `isDeployedContext` and `billingAttribution` from it, and none may be model-chosen.
+   */
   result._context = {
-    ...(typeof result._context === 'object' && result._context !== null
-      ? (result._context as object)
-      : {}),
     userId: context.userId,
     workflowId: context.workflowId,
     workspaceId: context.workspaceId,
@@ -364,8 +372,8 @@ function buildAppToolParams(
     requestMode: context.requestMode,
     currentAgentId: context.currentAgentId,
     enforceCredentialAccess: true,
-    // The secret authority `function_execute` applies, always written so a model-supplied
-    // `_context` cannot set it: no secret actor resolves nothing; the policy bounds names.
+    // The secret authority `function_execute` applies: no secret actor resolves nothing; the
+    // policy bounds names.
     envReferenceMode:
       context.requestMode === 'assistant' || context.secretActorUserId === null ? 'off' : undefined,
     secretMountPolicy: context.secretMountPolicy,

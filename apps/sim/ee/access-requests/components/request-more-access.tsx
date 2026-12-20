@@ -35,7 +35,7 @@ export function RequestMoreAccess({ scope, kind, prompt }: RequestMoreAccessProp
 
   return (
     <div className='flex items-center justify-between gap-2 py-1.5'>
-      <span className='text-[var(--text-muted)] text-sm'>{prompt}</span>
+      <span className='text-sm text-[var(--text-muted)]'>{prompt}</span>
       <ChipLink href={getAccessCatalogHref(scope, kind)}>Request access</ChipLink>
     </div>
   )

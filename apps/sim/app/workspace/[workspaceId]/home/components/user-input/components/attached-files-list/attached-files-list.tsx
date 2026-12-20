@@ -79,7 +79,7 @@ const AttachedQuoteChip = React.memo(function AttachedQuoteChip({
   onRemoveQuote,
 }: AttachedQuoteChipProps) {
   return (
-    <div className='group relative h-[48px] min-w-0 max-w-[min(280px,100%)] max-md:pointer-coarse:flex max-md:pointer-coarse:items-center'>
+    <div className='group relative h-[48px] max-w-[min(280px,100%)] min-w-0 max-md:pointer-coarse:flex max-md:pointer-coarse:items-center'>
       <div
         className={cn(
           CHIP_FRAME,
@@ -89,7 +89,7 @@ const AttachedQuoteChip = React.memo(function AttachedQuoteChip({
         <span className={CHIP_ICON_TILE}>
           <TextQuote className='size-[16px]' />
         </span>
-        <span className='line-clamp-2 min-w-0 break-words text-[var(--text-body)] text-small leading-tight'>
+        <span className='line-clamp-2 min-w-0 text-small leading-tight break-words text-[var(--text-body)]'>
           {quote.text}
         </span>
       </div>
@@ -166,11 +166,11 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
             <Icon className='size-[16px]' />
           </span>
           <span className='flex min-w-0 flex-col items-start'>
-            <span className='w-full truncate text-[var(--text-body)] text-small leading-tight'>
+            <span className='w-full truncate text-small leading-tight text-[var(--text-body)]'>
               {file.name}
             </span>
             {extension && (
-              <span className='text-[var(--text-icon)] text-caption uppercase leading-tight'>
+              <span className='text-caption leading-tight text-[var(--text-icon)] uppercase'>
                 {extension}
               </span>
             )}
@@ -192,7 +192,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
         'group relative max-md:pointer-coarse:flex max-md:pointer-coarse:items-center',
         isMedia
           ? 'size-[48px] shrink-0 max-md:pointer-coarse:w-auto'
-          : 'h-[48px] min-w-0 max-w-[min(220px,100%)]'
+          : 'h-[48px] max-w-[min(220px,100%)] min-w-0'
       )}
     >
       {lightboxSrc ? (

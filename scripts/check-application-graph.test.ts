@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FORBIDDEN_PREFIXES, findViolations, runtimeSpecifiers } from './check-application-graph'
+import { findViolations, FORBIDDEN_PREFIXES, runtimeSpecifiers } from './check-application-graph'
 
 describe('runtimeSpecifiers', () => {
   /**

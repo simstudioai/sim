@@ -63,6 +63,7 @@ function delegated(): OrganizationDelegatedPrincipal {
   return {
     kind: 'organization_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'actor',
     organizationId: 'org',
     delegationId: 'tool-call',

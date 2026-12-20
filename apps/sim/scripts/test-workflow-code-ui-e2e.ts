@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { type Browser, expect as browserExpect, chromium, type Page } from '@playwright/test'
+import { type Browser, chromium, expect as browserExpect, type Page } from '@playwright/test'
 import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'

@@ -32,6 +32,7 @@ export const executePersonaTool: InternalToolOperationHandler = async (request) 
     return Response.json(
       await importPersonaAccounts(parsed.data, {
         userId,
+        workspaceId: request.context.workspaceId,
         requestId: request.requestId,
         signal: request.signal,
       })

@@ -3,6 +3,7 @@ import {
   member,
   permissionGroupMember,
   permissions,
+  scimConnection,
   scimGroupMember,
   scimProjectionGrant,
   scimUser,
@@ -16,9 +17,8 @@ import {
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
+  projectPolicies: vi.fn(),
   changeMemberRole: vi.fn(),
-  addMember: vi.fn(),
-  removeMember: vi.fn(),
   grantWorkspace: vi.fn(),
   lowerWorkspace: vi.fn(),
   readPermission: vi.fn(),
@@ -27,16 +27,14 @@ const hoistedMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/ee/scim/lib/projection/permission-groups', () => ({
+  projectPermissionGroupsTx: hoistedMocks.projectPolicies,
+}))
 vi.mock('@/lib/organizations/members/lifecycle', () => ({
   changeMemberRoleTx: hoistedMocks.changeMemberRole,
 }))
-vi.mock('@/lib/permission-groups/application/group-membership', () => ({
-  addPermissionGroupMemberTx: hoistedMocks.addMember,
-  removePermissionGroupMemberTx: hoistedMocks.removeMember,
-  PermissionGroupNotFoundError: class PermissionGroupNotFoundError extends Error {},
-  PermissionGroupScopeConflictError: class PermissionGroupScopeConflictError extends Error {
-    conflicts: unknown[] = []
-  },
+vi.mock('@/ee/scim/lib/entitlement', () => ({
+  isScimEntitledForOrganization: async () => true,
 }))
 vi.mock('@/lib/workspaces/access/workspace-access', () => ({
   grantWorkspaceAccessTx: hoistedMocks.grantWorkspace,
@@ -48,7 +46,7 @@ vi.mock('@/lib/workspaces/access/workspace-access', () => ({
 }))
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { reconcileUserProjection } from '@/ee/scim/lib/projection/reconcile-user'
+import { reconcileUsersProjection } from '@/ee/scim/lib/projection/reconcile-user'
 
 const mocks = {
   ...hoistedMocks,
@@ -58,7 +56,7 @@ const mocks = {
 const params = {
   connectionId: 'conn-1',
   organizationId: 'org-1',
-  scimUserId: 'su-1',
+  scimUserIds: ['su-1'],
 }
 
 interface Scenario {
@@ -80,6 +78,7 @@ function stage({
   actualGroups = [],
   actualRole = 'member',
 }: Scenario) {
+  queueTableRows(scimConnection, [{ status: 'active' }])
   queueTableRows(scimUser, [{ userId: 'u-1', settings: { lockManualMembership } }])
   queueTableRows(scimProjectionGrant, current)
   queueTableRows(scimGroupMember, mappings)
@@ -114,7 +113,7 @@ const insertedValues = () =>
 
 afterAll(resetDbChainMock)
 
-describe('reconcileUserProjection', () => {
+describe('reconcileUsersProjection for one user', () => {
   beforeEach(() => {
     resetDbChainMock()
     mocks.grantWorkspace.mockResolvedValue('granted')
@@ -126,8 +125,7 @@ describe('reconcileUserProjection', () => {
       stoppedRuns: [],
     })
     mocks.stopRuns.mockResolvedValue([])
-    mocks.addMember.mockResolvedValue('added')
-    mocks.removeMember.mockResolvedValue('removed')
+    mocks.projectPolicies.mockResolvedValue({ added: [], removed: [] })
     mocks.changeMemberRole.mockResolvedValue({
       changed: true,
       from: 'member',
@@ -138,13 +136,14 @@ describe('reconcileUserProjection', () => {
 
   it('takes the organization and user locks before reading any grant', async () => {
     stage({ mappings: [workspaceMapping('ws-1', 'write')] })
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     expect(mocks.acquireLocks).toHaveBeenCalledWith(db, {
       userId: 'u-1',
       organizationIds: ['org-1'],
     })
+    // The connection's mode and the directory user are read before the user locks.
     expect(mocks.acquireLocks.mock.invocationCallOrder[0]).toBeLessThan(
-      dbChainMockFns.from.mock.invocationCallOrder[1]
+      dbChainMockFns.from.mock.invocationCallOrder[2]
     )
   })
 
@@ -154,7 +153,7 @@ describe('reconcileUserProjection', () => {
       mappings: [workspaceMapping('ws-1', 'write')],
       actualWorkspaces: [{ id: 'ws-1', permissionType: 'write' }],
     })
-    const delta = await reconcileUserProjection(db, params)
+    const delta = await reconcileUsersProjection(db, params)
     expect(insertedValues()[0]).toMatchObject({
       targetId: 'ws-1',
       origin: 'adopted',
@@ -178,7 +177,7 @@ describe('reconcileUserProjection', () => {
         mappings: [workspaceMapping('ws-1', 'admin')],
         actualWorkspaces: permissionType ? [{ id: 'ws-1', permissionType }] : [],
       })
-      const delta = await reconcileUserProjection(db, params)
+      const delta = await reconcileUsersProjection(db, params)
       expect(mocks.grantWorkspace).toHaveBeenCalledWith(db, {
         workspaceId: 'ws-1',
         userId: 'u-1',
@@ -188,7 +187,7 @@ describe('reconcileUserProjection', () => {
     }
   )
 
-  it('repairs a missing permission-group membership and a manually lowered organization role', async () => {
+  it('hands permission groups to the set-based pass and repairs a manually lowered organization role', async () => {
     stage({
       current: [
         { targetKind: 'permission_group', targetId: 'pg-1', origin: 'directory' },
@@ -201,12 +200,14 @@ describe('reconcileUserProjection', () => {
       actualGroups: [],
       actualRole: 'member',
     })
-    await reconcileUserProjection(db, params)
-    expect(mocks.addMember).toHaveBeenCalledWith(db, {
-      organizationId: 'org-1',
-      groupId: 'pg-1',
-      userId: 'u-1',
-    })
+    await reconcileUsersProjection(db, params)
+    expect(mocks.projectPolicies).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        scimUserIds: params.scimUserIds,
+        withdrawScimUserIds: params.scimUserIds,
+      })
+    )
     expect(mocks.changeMemberRole).toHaveBeenCalledWith(db, {
       organizationId: 'org-1',
       userId: 'u-1',
@@ -220,7 +221,7 @@ describe('reconcileUserProjection', () => {
       mappings: [workspaceMapping('ws-1', 'admin')],
       actualWorkspaces: [{ id: 'ws-1', permissionType: 'read' }],
     })
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     const saved = insertedValues()[0]
     expect(saved).toMatchObject({
       permissionType: 'admin',
@@ -232,7 +233,7 @@ describe('reconcileUserProjection', () => {
     resetDbChainMock()
     mocks.readPermission.mockResolvedValue('admin')
     stage({ current: [saved] })
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     expect(mocks.lowerWorkspace).toHaveBeenCalledWith(db, {
       workspaceId: 'ws-1',
       userId: 'u-1',
@@ -250,7 +251,7 @@ describe('reconcileUserProjection', () => {
       mappings: [workspaceMapping('ws-1', 'read')],
     })
     mocks.grantWorkspace.mockResolvedValue('unchanged')
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     expect(mocks.lowerWorkspace).not.toHaveBeenCalled()
     expect(mocks.grantWorkspace).toHaveBeenCalledWith(db, {
       workspaceId: 'ws-1',
@@ -273,7 +274,7 @@ describe('reconcileUserProjection', () => {
       ],
       mappings: [workspaceMapping('ws-1', 'read')],
     })
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     expect(mocks.lowerWorkspace).toHaveBeenCalledWith(db, {
       workspaceId: 'ws-1',
       userId: 'u-1',
@@ -296,7 +297,7 @@ describe('reconcileUserProjection', () => {
       ],
     })
     mocks.readPermission.mockResolvedValue('admin')
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     expect(mocks.revokeWorkspace).toHaveBeenCalled()
     expect(mocks.lowerWorkspace).not.toHaveBeenCalled()
   })
@@ -307,7 +308,7 @@ describe('reconcileUserProjection', () => {
         { targetKind: 'workspace', targetId: 'ws-1', permissionType: 'write', origin: 'adopted' },
       ],
     })
-    const forgotten = await reconcileUserProjection(db, params)
+    const forgotten = await reconcileUsersProjection(db, params)
     expect(mocks.revokeWorkspace).not.toHaveBeenCalled()
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(scimProjectionGrant)
     expect(forgotten.removed).toEqual([
@@ -328,7 +329,7 @@ describe('reconcileUserProjection', () => {
         { targetKind: 'workspace', targetId: 'ws-1', permissionType: 'write', origin: 'adopted' },
       ],
     })
-    const withdrawn = await reconcileUserProjection(db, params)
+    const withdrawn = await reconcileUsersProjection(db, params)
     expect(mocks.revokeWorkspace).toHaveBeenCalledWith(
       db,
       expect.objectContaining({ workspaceId: 'ws-1', userId: 'u-1' })
@@ -343,7 +344,7 @@ describe('reconcileUserProjection', () => {
         { targetKind: 'workspace', targetId: 'ws-1', permissionType: 'write', origin: 'directory' },
       ],
     })
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     expect(mocks.revokeWorkspace).not.toHaveBeenCalled()
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(scimProjectionGrant)
   })
@@ -361,7 +362,7 @@ describe('reconcileUserProjection', () => {
       mappings: [workspaceMapping('ws-gone', 'write'), workspaceMapping('ws-1', 'read')],
       ownedWorkspaces: ['ws-1'],
     })
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     expect(mocks.grantWorkspace).toHaveBeenCalledTimes(1)
     expect(mocks.grantWorkspace.mock.calls[0][1]).toMatchObject({ workspaceId: 'ws-1' })
     expect(mocks.revokeWorkspace).not.toHaveBeenCalled()
@@ -376,7 +377,7 @@ describe('reconcileUserProjection', () => {
       ],
       mappings: [workspaceMapping('ws-1', 'read')],
     })
-    await reconcileUserProjection(db, params)
+    await reconcileUsersProjection(db, params)
     expect(mocks.lowerWorkspace).toHaveBeenCalledWith(db, {
       workspaceId: 'ws-1',
       userId: 'u-1',
@@ -403,7 +404,7 @@ describe('reconcileUserProjection', () => {
         },
       ],
     })
-    const delta = await reconcileUserProjection(db, params)
+    const delta = await reconcileUsersProjection(db, params)
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
     expect(delta.added).toHaveLength(0)
   })

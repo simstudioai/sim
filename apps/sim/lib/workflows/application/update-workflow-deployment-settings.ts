@@ -28,7 +28,7 @@ export const updateWorkflowPublicApi = defineAuthorizedWorkflowUseCase({
     try {
       await assertWorkflowMutable(context.workflowId)
       if (input.isPublicApi) {
-        await validatePublicApiAllowed(actingUserId, context.workspaceId)
+        await validatePublicApiAllowed(actingUserId, context.workspaceId, { grants: true })
       }
     } catch (error) {
       if (error instanceof WorkflowLockedError) {

@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
-  type CredentialGroupOptionConfig,
   credential,
   credentialGroup,
   credentialGroupEnrollment,
   credentialGroupEnrollmentLink,
+  type CredentialGroupOptionConfig,
   mcpServers,
   organization,
   user,

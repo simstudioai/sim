@@ -13,7 +13,7 @@ redisConfigMockFns.mockGetRedisClient.mockImplementation(() => redis)
 const state = {
   turnId: 'turn1',
   email: 'alice@example.com',
-  slackUrl: 'https://sim.slack.com/archives/D1/p100',
+  slackUrl: 'https://acme.slack.com/archives/D1/p100',
   createdAt: Date.now(),
 }
 beforeEach(() => {

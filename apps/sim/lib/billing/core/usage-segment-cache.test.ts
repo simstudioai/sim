@@ -1,9 +1,9 @@
 import { flushMacrotask } from '@sim/testing/helpers/async'
-import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { generateShortId } from '@sim/utils/id'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type UsageSegment, usageHourKey } from '@/lib/billing/core/usage-analytics'
+import { usageHourKey, type UsageSegment } from '@/lib/billing/core/usage-analytics'
 import { readThroughSegments } from '@/lib/billing/core/usage-segment-cache'
 
 const HOUR = 3_600_000

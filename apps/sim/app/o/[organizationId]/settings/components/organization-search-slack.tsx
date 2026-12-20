@@ -190,12 +190,12 @@ export function OrganizationSearchSlack() {
           )}
         </SettingsSection>
         {configure.error && (
-          <p role='alert' className='text-[var(--text-error)] text-sm'>
+          <p role='alert' className='text-sm text-[var(--text-error)]'>
             {configure.error.message}
           </p>
         )}
         {configure.isPending && (
-          <p role='status' className='text-[var(--text-muted)] text-caption'>
+          <p role='status' className='text-caption text-[var(--text-muted)]'>
             Updating the Slack connection
           </p>
         )}

@@ -1,8 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
-import { toError } from '@sim/utils/errors'
 import { NextResponse } from 'next/server'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
+import { type AuthResult, capabilityGovernedAuthUserId } from '@/lib/auth/hybrid'
 import {
   messageForOrchestrationError,
   type OrchestrationErrorCode,
@@ -79,19 +79,6 @@ export function tableFilterError(
 }
 
 const logger = createLogger('TableUtils')
-
-/**
- * Deepest `Error` message in the cause chain. Drizzle wraps DB errors in a
- * `DrizzleQueryError` whose own message is just the failed SQL — substring
- * classification must look at the root cause.
- */
-export function rootErrorMessage(error: unknown): string {
-  let current: unknown = error
-  while (current instanceof Error && current.cause instanceof Error) {
-    current = current.cause
-  }
-  return toError(current).message
-}
 
 /**
  * Maps a classified domain failure to its status, carrying the real message so
@@ -215,8 +202,14 @@ export type AccessResult =
  * the one that says so.
  */
 export type TableAccessPrincipal =
-  | { kind: 'user'; userId: string }
+  /** `grants`: the user is the person acting (a session or their own key), not a run's actor. */
+  | { kind: 'user'; userId: string; grants: boolean }
   | { kind: 'workspace_api_key'; keyCreatorUserId: string }
+
+/** The `user` principal for a session or internal-JWT caller; only a session holds grants. */
+export function userTableAccessPrincipal(auth: AuthResult, userId: string): TableAccessPrincipal {
+  return { kind: 'user', userId, grants: capabilityGovernedAuthUserId(auth) === userId }
+}
 
 /** The id the workspace ROLE check runs against, for either principal kind. */
 function roleSubjectUserId(principal: TableAccessPrincipal): string {
@@ -318,12 +311,10 @@ export async function checkAccess(
      * every raw table route. `access.workspace` is non-null on this line — a missing workspace
      * resolves to a null permission, which the gate above already refused.
      */
-    (await isWorkspaceCapabilityWithheld(
-      governedUserId,
-      table.workspaceId,
-      'tables.use',
-      access.workspace?.organizationId ?? null
-    ))
+    (await isWorkspaceCapabilityWithheld(governedUserId, table.workspaceId, 'tables.use', {
+      grants: principal.kind === 'user' && principal.grants,
+      organizationId: access.workspace?.organizationId ?? null,
+    }))
   ) {
     return { ok: false, status: 403, capability: 'tables.use' }
   }

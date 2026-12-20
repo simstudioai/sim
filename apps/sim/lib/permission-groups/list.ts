@@ -3,17 +3,18 @@ import { permissionGroup, permissionGroupMember, user, workspace } from '@sim/db
 import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
+  keysetColumns,
   type KeysetKey,
   type KeysetPage,
-  keysetColumns,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   searchFilter,
   textKey,
   timestampKey,
 } from '@/lib/api/list-query'
+import { memberSearch } from '@/lib/organizations/queries'
 import { parsePermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { getWorkspacesForGroups } from '@/lib/permission-groups/repository'
 
@@ -103,7 +104,7 @@ const memberSortKeys = {
 
 export async function listPermissionGroupMemberRecords(
   groupId: string,
-  options: PermissionGroupListOptions<PermissionGroupMemberSortBy> = {}
+  options: PermissionGroupListOptions<PermissionGroupMemberSortBy> & { search?: string } = {}
 ) {
   const keys = [
     memberSortKeys[options.sortBy ?? 'assignedAt'],
@@ -124,6 +125,7 @@ export async function listPermissionGroupMemberRecords(
     .where(
       and(
         eq(permissionGroupMember.permissionGroupId, groupId),
+        memberSearch(options.search),
         resumeKeyset(keys, options.cursorKeys, order)
       )
     )

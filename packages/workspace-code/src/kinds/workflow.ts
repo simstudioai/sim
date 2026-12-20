@@ -4,7 +4,7 @@
  * `.sim/base.json`), so it also applies on its own with `sim workflows source apply`. The
  * workflow pipeline compiles and diffs it; this codec only carries the files.
  */
-import { parseSourceBase, type SourceBase, setOwn } from '@sim/workflow-code'
+import { parseSourceBase, setOwn, type SourceBase } from '@sim/workflow-code'
 import { SOURCE_BASE_FILE, SOURCE_ENTRY_FILE, SOURCE_LOCK_FILE } from '@sim/workflow-code/limits'
 import { diagnostic, type WorkspaceDiagnostic } from '../diagnostics'
 import { KIND_DIRS, type KindCodec } from '../kind'

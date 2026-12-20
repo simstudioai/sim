@@ -14,6 +14,7 @@ export interface SendGridOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 function sizeError(observedBytes: number): SendGridOperationError {

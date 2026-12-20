@@ -89,8 +89,7 @@ export async function listCopilotApiKeys(userId: string): Promise<CopilotApiKeyS
     body: {},
     failure: 'Failed to get keys',
   })) as
-    | { id: string; apiKey: string; name?: string; createdAt?: string; lastUsed?: string }[]
-    | null
+    { id: string; apiKey: string; name?: string; createdAt?: string; lastUsed?: string }[] | null
 
   if (!Array.isArray(data)) {
     throw new CopilotApiKeyError('Invalid response from Sim Agent', 500)

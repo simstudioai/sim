@@ -12,9 +12,9 @@ import {
   ChipTextarea,
   cn,
   OverflowText,
-  Send,
   scrollFadeAttributes,
   scrollFadeClass,
+  Send,
   toast,
   useScrollEdges,
 } from '@sim/emcn'
@@ -95,13 +95,13 @@ function WorkflowUsageList({ usage }: WorkflowUsageListProps) {
         <li key={workflow.workflowId} className='flex min-w-0 items-center gap-2'>
           <OverflowText
             label={workflow.workflowName}
-            className='text-[var(--text-body)] text-small'
+            className='text-small text-[var(--text-body)]'
           />
           {workflow.hasActiveSchedule && <ChipTag variant='gray'>Scheduled</ChipTag>}
         </li>
       ))}
       {total > workflows.length && (
-        <li className='text-[var(--text-muted)] text-small'>and {total - workflows.length} more</li>
+        <li className='text-small text-[var(--text-muted)]'>and {total - workflows.length} more</li>
       )}
     </ul>
   )
@@ -346,7 +346,7 @@ export function ConnectedCredentialDetail({
               <IntegrationTile blockType={integrationBlockType} icon={display.icon} />
             ) : (
               <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
-                <span className='text-[var(--text-tertiary)] text-small'>
+                <span className='text-small text-[var(--text-tertiary)]'>
                   {resolveProviderLabel(credential.providerId).slice(0, 1) || '?'}
                 </span>
               </div>
@@ -358,7 +358,7 @@ export function ConnectedCredentialDetail({
 
         {credential.needsReconnect && (
           <DetailSection title='Status'>
-            <span className='text-[var(--text-secondary)] text-small'>
+            <span className='text-small text-[var(--text-secondary)]'>
               This connection stopped working. Agents and workflows that use it will fail until it
               is reconnected.
             </span>
@@ -409,7 +409,7 @@ export function ConnectedCredentialDetail({
         )}
         {credential.expiresAt && (
           <DetailSection title='Token expiry'>
-            <span className='text-[var(--text-secondary)] text-small'>
+            <span className='text-small text-[var(--text-secondary)]'>
               {formatDateTime(new Date(credential.expiresAt), 'UTC')} · {expiryLabel}
             </span>
           </DetailSection>
@@ -438,10 +438,10 @@ export function ConnectedCredentialDetail({
         }}
       >
         {checkingUsage && (
-          <p className='px-2 text-[var(--text-muted)] text-small'>Checking deployed workflows...</p>
+          <p className='px-2 text-small text-[var(--text-muted)]'>Checking deployed workflows...</p>
         )}
         {usageCheckFailed && (
-          <p className='px-2 text-[var(--text-muted)] text-small'>
+          <p className='px-2 text-small text-[var(--text-muted)]'>
             Couldn't check which deployed workflows use this account.
           </p>
         )}
@@ -455,6 +455,8 @@ export function ConnectedCredentialDetail({
       {credential.type !== 'personal_token' && (
         <AddPeopleModal
           credentialId={credential.id}
+          kind='integration'
+          name={credential.displayName}
           open={isShareModalOpen}
           onOpenChange={setIsShareModalOpen}
         />

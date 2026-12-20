@@ -90,6 +90,7 @@ const principals: Array<{
     principal: {
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'delegated-user',
       workspaceId: 'workspace-1',
       delegationId: 'delegation-1',

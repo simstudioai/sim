@@ -457,6 +457,7 @@ export function useSecretReferences({ workspaceId, name }: SecretReferencesParam
       }),
     enabled: Boolean(workspaceId && name) && enabled,
     staleTime: SECRET_REFERENCES_STALE_TIME,
+    // rq-lint-allow: a reference moves on a canvas in another tab, and this panel has no other signal
     refetchOnWindowFocus: 'always',
   })
 }

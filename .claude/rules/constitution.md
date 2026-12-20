@@ -1,7 +1,6 @@
 ---
 description: Sim product language, positioning, and tone guidelines
 paths:
-  - "apps/sim/emails/broadcasts/**"
   - "apps/sim/app/layout.tsx"
   - "apps/sim/app/manifest.ts"
   - "apps/docs/**"

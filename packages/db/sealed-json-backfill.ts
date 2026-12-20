@@ -3,7 +3,7 @@ import { sealingKeyId } from '@sim/security/encryption'
 import { getPostgresCancellationReason, isPostgresBatchTimeout } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
-import { openStoredJsonForShape, sealStoredJson } from './sealed-json'
+import { sealStoredJson } from './sealed-json'
 import { quoteIdentifier } from './sealed-text-backfill'
 import type { SecretLeafShape } from './secret-leaves'
 
@@ -24,7 +24,6 @@ export interface SealedJsonColumn {
 }
 
 export interface SealedJsonBackfillOptions {
-  mode: 'seal' | 'unseal'
   /** The key to seal with, which the caller has checked against the fleet's key id. */
   key: Buffer
   /** Counts the rows that would change without writing any. */
@@ -43,12 +42,16 @@ export interface SealedJsonBackfillOptions {
   afterId?: string
   /** Stop, returning `done: false`, once a batch ends past this time (epoch ms). */
   deadline?: number
-  /** Lock and statement timeouts each write sets on itself. */
+  /** Lock timeout each write sets on itself. */
   lockTimeout?: string
+  /**
+   * Statement timeout each batch's reads and write set on themselves, rather than inheriting the
+   * connection role's, since one stored row can take minutes to read and rewrite.
+   */
   statementTimeout?: string
   /**
-   * Return, with `done: false` and the last committed `lastId`, instead of throwing when a batch hits
-   * its lock or statement timeout, so a manual run can resume where it stopped.
+   * Return, with `done: false` and the last committed `lastId`, instead of throwing when a batch's
+   * read or write hits its lock or statement timeout, so a manual run can resume where it stopped.
    */
   stopOnTimeout?: boolean
 }
@@ -105,19 +108,18 @@ export function takeWithinBytes(
 }
 
 /**
- * Rewrites one sealed JSON column into the sealed form (`seal`) or back to what its readers see
- * (`unseal`, the rollback). Idempotent and resumable: a row already in the target form is
- * skipped, and a pass stopped by its deadline (or, with `stopOnTimeout`, a timeout) returns the id
- * to resume after. Batches are capped by stored bytes so one large row is read alone. Each row is
- * rewritten only while its stored JSON is still what this pass read, so a concurrent writer wins.
+ * Seals the literal secrets of one sealed JSON column stored before its writes were sealed.
+ * Idempotent and resumable: a row already in the target form is skipped, and a pass stopped by its
+ * deadline (or, with `stopOnTimeout`, a timeout) returns the id to resume after. Batches are capped
+ * by stored bytes so one large row is read alone. Each row is rewritten only while its stored JSON
+ * is still what this pass read, so a concurrent writer wins.
  * A value sealed under another key is left as it is (and its row counted); the rest of the row is
- * still sealed, or opened on `unseal`.
+ * still sealed.
  */
 export async function backfillSealedJsonColumn(
   sql: Sql,
   target: SealedJsonColumn,
   {
-    mode,
     key,
     dryRun = false,
     batchSize = 200,
@@ -146,35 +148,44 @@ export async function backfillSealedJsonColumn(
   }
 
   for (;;) {
-    const sizes = await sql.unsafe<{ id: string; size: number }[]>(
-      `SELECT id::text AS id, pg_column_size(${column})::bigint AS size FROM ${table}
-       WHERE ${table}.id > $1::${idType} AND ${column} IS NOT NULL ${filter}
-       ORDER BY ${table}.id LIMIT $2`,
-      [result.lastId, batchSize]
-    )
-    if (sizes.length === 0) {
+    let batch: { ids: string[]; rows: StoredRow[] } | null
+    try {
+      batch = await sql.begin(async (tx) => {
+        await tx`SELECT set_config('statement_timeout', ${statementTimeout}, true)`
+        const sizes = await tx.unsafe<{ id: string; size: number }[]>(
+          `SELECT id::text AS id, pg_column_size(${column})::bigint AS size FROM ${table}
+           WHERE ${table}.id > $1::${idType} AND ${column} IS NOT NULL ${filter}
+           ORDER BY ${table}.id LIMIT $2`,
+          [result.lastId, batchSize]
+        )
+        if (sizes.length === 0) return null
+        const ids = takeWithinBytes(
+          sizes.map((row) => ({ id: row.id, size: Number(row.size) })),
+          maxBatchBytes
+        )
+        const rows = await tx.unsafe<StoredRow[]>(
+          `SELECT id::text AS id, ${column}::text AS stored, ${blockType} AS block_type FROM ${table}
+           WHERE ${table}.id = ANY($1::text[]::${idType}[]) ORDER BY ${table}.id`,
+          [ids]
+        )
+        return { ids, rows }
+      })
+    } catch (error) {
+      if (!stopOnTimeout || !isPostgresBatchTimeout(error)) throw error
+      result.stoppedBy = getPostgresCancellationReason(error)
+      break
+    }
+    if (!batch) {
       result.done = true
       break
     }
-    const ids = takeWithinBytes(
-      sizes.map((row) => ({ id: row.id, size: Number(row.size) })),
-      maxBatchBytes
-    )
-    const rows = await sql.unsafe<StoredRow[]>(
-      `SELECT id::text AS id, ${column}::text AS stored, ${blockType} AS block_type FROM ${table}
-       WHERE ${table}.id = ANY($1::text[]::${idType}[]) ORDER BY ${table}.id`,
-      [ids]
-    )
+    const { ids, rows } = batch
 
     const changes: { id: string; stored: string; next: string }[] = []
     for (const row of rows) {
       if (holdsForeignEnvelope(row.stored, keyId)) result.foreignKey += 1
-      if (mode === 'unseal' && !row.stored.includes('enc:v1:')) continue
       const value: unknown = JSON.parse(row.stored)
-      const next =
-        mode === 'seal'
-          ? sealStoredJson(value, target.shape, key, row.block_type ?? undefined)
-          : openStoredJsonForShape(value, target.shape)
+      const next = sealStoredJson(value, target.shape, key, row.block_type ?? undefined)
       if (next === value) continue
       changes.push({ id: row.id, stored: row.stored, next: JSON.stringify(next) })
     }
@@ -210,7 +221,6 @@ export async function backfillSealedJsonColumn(
     logger.info('Sealed JSON batch processed', {
       table: target.table,
       column: target.column,
-      mode,
       dryRun,
       batchRows: ids.length,
       ...result,
@@ -227,8 +237,9 @@ export async function backfillSealedJsonColumn(
 
 /**
  * Every sealed JSON column a backfill pass may target, keyed by the name operators pass. Webhook
- * configs are sealed during `migrate`; the rest are large and run as a manual, resumable pass
- * (the `seal-workflow-secrets` task, or `db:seal-workflow-secrets`). Live paused runs come first.
+ * configs and MCP headers are sealed during `migrate`; the rest are large and run as a manual,
+ * resumable pass (the `seal-workflow-secrets` task, or `db:seal-workflow-secrets`). Live paused
+ * runs come first.
  */
 export const WORKFLOW_SECRET_TARGETS = {
   webhook_configs: {
@@ -236,6 +247,12 @@ export const WORKFLOW_SECRET_TARGETS = {
     column: 'provider_config',
     dataType: 'json',
     shape: 'webhookConfig',
+  },
+  mcp_headers: {
+    table: 'mcp_servers',
+    column: 'headers',
+    dataType: 'json',
+    shape: 'mcpHeaders',
   },
   workflow_blocks: {
     table: 'workflow_blocks',

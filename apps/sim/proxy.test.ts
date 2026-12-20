@@ -47,6 +47,20 @@ describe('browser extension frame boundary', () => {
   )
 })
 
+describe('chat embed policy', () => {
+  afterEach(() => setEnv({ NEXT_PUBLIC_POSTHOG_HOST: undefined }))
+
+  it('lets any site frame a chat and reach the runtime PostHog edge from it', async () => {
+    setEnv({ NEXT_PUBLIC_POSTHOG_HOST: 'https://e.sim.test' })
+    const response = await proxy(new NextRequest('https://app.sim.test/chat/support'))
+    const policy = response.headers.get('Content-Security-Policy') ?? ''
+    expect(policy).toContain('frame-ancestors *')
+    expect(policy).toMatch(/connect-src[^;]* https:\/\/e\.sim\.test/)
+    expect(policy).toMatch(/script-src[^;]* https:\/\/appsforoffice\.microsoft\.com/)
+    expect(response.headers.has('X-Frame-Options')).toBe(false)
+  })
+})
+
 const EXPOSED_HEADERS =
   'Retry-After, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Request-Id, X-Run-Id'
 

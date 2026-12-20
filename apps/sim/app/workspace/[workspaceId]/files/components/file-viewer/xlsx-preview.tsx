@@ -8,6 +8,7 @@ import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import {
   PreviewError,
+  previewFailureReason,
   PreviewLoadingFrame,
   resolvePreviewError,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
@@ -42,7 +43,7 @@ export const XlsxPreview = memo(function XlsxPreview({
   const fileData = preview.data
 
   const [activeSheet, setActiveSheet] = useState(0)
-  const [renderError, setRenderError] = useState<string | null>(null)
+  const [renderError, setRenderError] = useState<Error | null>(null)
   /** Grids are kept so returning to a tab does not read it again. */
   const [readSheets, setReadSheets] = useState<ReadSheets | null>(null)
   const sheetsOfFile = readSheets?.source === fileData ? readSheets : null
@@ -66,9 +67,8 @@ export const XlsxPreview = memo(function XlsxPreview({
         }
       } catch (err) {
         if (!cancelled) {
-          const msg = toError(err).message || 'Failed to parse spreadsheet'
-          logger.error('XLSX parse failed', { error: msg })
-          setRenderError(msg)
+          logger.error('XLSX parse failed', { error: toError(err).message })
+          setRenderError(toError(err))
         }
       }
     }
@@ -106,7 +106,7 @@ export const XlsxPreview = memo(function XlsxPreview({
 
   return (
     <div className='flex flex-1 flex-col overflow-hidden'>
-      <div className='flex shrink-0 items-center border-[var(--border)] border-b bg-[var(--surface-1)] px-2 py-1'>
+      <div className='flex shrink-0 items-center border-b border-[var(--border)] bg-[var(--surface-1)] px-2 py-1'>
         <div className='flex items-center gap-1 overflow-x-auto'>
           {sheetsOfFile.sheetNames.map((name, i) => (
             <Chip
@@ -121,7 +121,7 @@ export const XlsxPreview = memo(function XlsxPreview({
         </div>
       </div>
       {currentSheet instanceof Error ? (
-        <PreviewError label='sheet' error={currentSheet.message || 'Failed to parse sheet'} />
+        <PreviewError label='sheet' error={previewFailureReason(currentSheet)} />
       ) : currentSheet ? (
         <SheetGridPreview data={currentSheet} notice={truncationNotice(currentSheet)} />
       ) : (

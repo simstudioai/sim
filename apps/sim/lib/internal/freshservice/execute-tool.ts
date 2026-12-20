@@ -22,6 +22,7 @@ export const executeFreshserviceTool: InternalToolOperationHandler = async (requ
   try {
     return await executeFreshserviceWrite(request.toolId, input.data, {
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
       requestId: request.requestId,
       signal: request.signal,
     })

@@ -1,8 +1,8 @@
 import { prepareConsentStorage } from '@/lib/consent/storage'
 import { recordPageStartConsent } from '@/lib/telemetry/page-start-consent'
 import {
-  type RouterTransitionType,
   recordRouterTransitionStart,
+  type RouterTransitionType,
 } from '@/lib/telemetry/router-transitions'
 
 /** Expire saved choices synchronously before hydration can initialize tracking providers. */

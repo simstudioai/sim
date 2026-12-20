@@ -50,8 +50,7 @@ export interface AutodeskModelDerivativeObjectTreeParams extends AutodeskModelDe
   derivativeFormat?: string
 }
 
-export interface AutodeskModelDerivativeQueryPropertiesParams
-  extends AutodeskModelDerivativeUrnParams {
+export interface AutodeskModelDerivativeQueryPropertiesParams extends AutodeskModelDerivativeUrnParams {
   modelGuid: string
   query: unknown
   fields?: unknown
@@ -70,14 +69,12 @@ export interface AutodeskModelDerivativeDownloadParams extends AutodeskModelDeri
   fileName?: string
 }
 
-export interface AutodeskModelDerivativeSpecifyReferencesParams
-  extends AutodeskModelDerivativeUrnParams {
+export interface AutodeskModelDerivativeSpecifyReferencesParams extends AutodeskModelDerivativeUrnParams {
   filename: string
   references: unknown
 }
 
-export interface AutodeskModelDerivativeCheckDerivativeParams
-  extends AutodeskModelDerivativeUrnParams {
+export interface AutodeskModelDerivativeCheckDerivativeParams extends AutodeskModelDerivativeUrnParams {
   derivativeUrn: string
 }
 

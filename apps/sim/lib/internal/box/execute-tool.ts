@@ -42,6 +42,7 @@ export const executeBoxTool: InternalToolOperationHandler = async (request) => {
   try {
     return await executeBoxUploadFile(parsed.data, {
       userId,
+      workspaceId: request.context.workspaceId,
       requestId: request.requestId,
       signal: request.signal,
     })

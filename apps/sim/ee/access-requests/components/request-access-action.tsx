@@ -139,8 +139,10 @@ function RequestableAccessAction({
   )
 }
 
-interface RequestAccessModalProps
-  extends Pick<RequestAccessActionProps, 'scope' | 'target' | 'label' | 'onViewRequest'> {
+interface RequestAccessModalProps extends Pick<
+  RequestAccessActionProps,
+  'scope' | 'target' | 'label' | 'onViewRequest'
+> {
   onClose: () => void
 }
 
@@ -213,7 +215,7 @@ export function RequestAccessModal({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField type='custom' title='Access'>
-          <p className='break-words text-[var(--text-body)] text-sm'>{label}</p>
+          <p className='text-sm break-words text-[var(--text-body)]'>{label}</p>
         </ChipModalField>
         {alreadyAllowed && (
           <ChipModalDescription>Access is already available.</ChipModalDescription>

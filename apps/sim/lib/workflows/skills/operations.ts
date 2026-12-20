@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
 import { and, asc, type Column, desc, eq, inArray, ne } from 'drizzle-orm'
-import { type ListSortOrder, listOrderBy, searchFilter } from '@/lib/api/list-query'
+import { listOrderBy, type ListSortOrder, searchFilter } from '@/lib/api/list-query'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getEditableSkillIds } from '@/lib/skills/access'
 import {

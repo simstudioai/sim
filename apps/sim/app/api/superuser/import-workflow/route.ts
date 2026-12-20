@@ -145,6 +145,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
          */
         workspaceId: null,
         subjectUserId: null,
+        subjectHoldsGrants: false,
       },
     })
 

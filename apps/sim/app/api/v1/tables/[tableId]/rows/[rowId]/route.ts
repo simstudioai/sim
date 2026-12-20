@@ -160,6 +160,8 @@ export const PATCH = withRouteHandler(async (request: NextRequest, context: RowR
         workspaceId: validated.workspaceId,
         actorUserId,
         capabilityGovernedUserId: capabilityGovernedUserId(rateLimit),
+        /** Only a person's own session or key names a subject, so it holds their grants. */
+        capabilityGovernedHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
         secretProvenance: createExactEmptyTableRowSecretProvenance(patchData),
       },
       table,

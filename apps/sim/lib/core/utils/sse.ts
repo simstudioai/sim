@@ -40,9 +40,7 @@ const DONE_SENTINEL = '[DONE]'
  * for external cancellation).
  */
 export type SSESource =
-  | Response
-  | ReadableStream<Uint8Array>
-  | ReadableStreamDefaultReader<Uint8Array>
+  Response | ReadableStream<Uint8Array> | ReadableStreamDefaultReader<Uint8Array>
 
 /**
  * The result of an SSE event/line callback. Only the literal `true` (returned

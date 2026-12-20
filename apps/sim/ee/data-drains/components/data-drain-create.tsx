@@ -176,7 +176,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
                   }}
                 />
                 {submitError && (
-                  <p role='alert' className='text-[var(--text-error)] text-caption'>
+                  <p role='alert' className='text-caption text-[var(--text-error)]'>
                     {submitError}
                   </p>
                 )}

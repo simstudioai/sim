@@ -143,6 +143,7 @@ export const executeKnowledgeTool: InternalToolOperationHandler = async (request
     const context = {
       principal,
       governedUserId: request.context.governedUserId,
+      governedSubjectHoldsGrants: request.context.governedSubjectHoldsGrants,
       headers: request.headers,
       signal,
     }

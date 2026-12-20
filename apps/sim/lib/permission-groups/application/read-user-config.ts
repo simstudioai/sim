@@ -1,11 +1,10 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
+import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
-import {
-  isOrganizationPermissionRegimeActive,
-  resolveWorkspaceGroup,
-} from '@/lib/permission-groups/resolve.server'
+import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
+import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import {
@@ -28,19 +27,20 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
           isOrganizationPermissionRegimeActive(organizationId),
         ])
       : [false, false]
-    const resolved =
+    const [resolved, grantItems] =
       organizationId && entitled
-        ? await resolveWorkspaceGroup(userId, organizationId, context.workspaceId)
-        : null
+        ? await loadGroupAndGrants(userId, organizationId, context.workspaceId)
+        : [null, []]
+    const config = applyAccessGrants(resolved?.config ?? null, grantItems).config
 
     const [managesPersonalApiKeys, invitationApproval] = await Promise.all([
-      organizationId && resolved?.config.hideApiKeysTab
+      organizationId && config?.hideApiKeysTab
         ? managesOwnPersonalKeys(userId, organizationId)
         : true,
       readViewerInvitationApproval(
         userId,
         context.workspaceId,
-        resolved?.config?.invitationApproval === 'required'
+        config?.invitationApproval === 'required'
       ),
     ])
 
@@ -49,7 +49,7 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
       invitationApproval,
       permissionGroupId: resolved?.permissionGroupId ?? null,
       groupName: resolved?.groupName ?? null,
-      config: resolved?.config ?? null,
+      config,
       entitled,
       organizationId,
       isOrgAdmin,

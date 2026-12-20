@@ -4,8 +4,8 @@ import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { PersonaOperationError } from '@/lib/internal/persona/errors'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { PersonaImportAccountsResponse } from '@/tools/persona/types'
 import {
@@ -26,6 +26,7 @@ export interface PersonaImportAccountsInput {
 
 export interface PersonaOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -39,7 +40,7 @@ export async function importPersonaAccounts(
   if (!userFile) {
     throw new PersonaOperationError('Invalid file input: a stored CSV file is required', 400)
   }
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   if (denied) throw new PersonaOperationError('File not found', denied.status)
 
   const resolved = await downloadServableFileFromStorage(userFile, context.requestId, logger, {

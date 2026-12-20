@@ -16,14 +16,14 @@ import { sniffCsvDelimiterFromStream } from '@/lib/table/csv-delimiter-stream'
 import { signalTableSchemaChanged } from '@/lib/table/events'
 import {
   buildAutoMapping,
+  coerceRowsForTable,
+  createCsvRejectionCollector,
   CSV_MAX_BATCH_SIZE,
   CSV_SCHEMA_SAMPLE_SIZE,
   type CsvDelimiter,
   type CsvHeaderMapping,
   CsvImportValidationError,
   type CsvRejectionSummary,
-  coerceRowsForTable,
-  createCsvRejectionCollector,
   inferColumnType,
   inferSchemaFromCsv,
   sanitizeName,
@@ -243,6 +243,8 @@ export interface PerformTableCsvImportParams {
    * subject. Required; see {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 interface TableCsvImportData extends ImportRejectionFields {
@@ -311,6 +313,7 @@ export async function performTableCsvImport(
     mode,
     timezone,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   } = params
   const requestId = params.requestId ?? generateRequestId()
 
@@ -411,10 +414,18 @@ export async function performTableCsvImport(
         userId,
         requestId,
         capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants,
       })
       // Fire trigger + scheduler AFTER the tx commits — both read through the
       // global db connection and would otherwise see no rows.
-      dispatchAfterBatchInsert(finalTable, inserted, requestId, userId, capabilityGovernedUserId)
+      dispatchAfterBatchInsert(
+        finalTable,
+        inserted,
+        requestId,
+        userId,
+        capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants
+      )
 
       logger.info('Append CSV imported', {
         requestId,
@@ -472,6 +483,8 @@ export interface PerformCreateTableFromCsvParams {
    * subject. Required; see {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 
   /** Multipart file stream. The caller still owns destroying it. */
   fileStream: Readable
@@ -525,6 +538,7 @@ export async function performCreateTableFromCsv(
     folderId,
     timezone,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   } = params
   const requestId = params.requestId ?? generateRequestId()
 
@@ -571,6 +585,7 @@ export async function performCreateTableFromCsv(
         workspaceId,
         userId,
         capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants,
         secretProvenance: coerced.map(createExactEmptyTableRowSecretProvenance),
       },
       // The created table's rowCount is frozen at 0; pass the running total so the

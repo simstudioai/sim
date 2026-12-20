@@ -13,14 +13,14 @@ import { parseRequest } from '@/lib/api/server'
 import {
   admitV2Request,
   V2_PARSE_DEFAULTS,
-  V2RouteInfrastructureError,
   v2ApiKeyAuth,
   v2RateLimits,
+  V2RouteInfrastructureError,
 } from '@/lib/api/server/routes'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import {
-  ForbiddenOperationError,
   forbiddenErrorDetails,
+  ForbiddenOperationError,
   PersonalApiKeysDisabledError,
   requireUserCredentialCapabilities,
   type WorkspaceAuthorizationContext,
@@ -252,7 +252,7 @@ export const POST = withRouteHandler(
       const sendCapability = chatOperations.send.capability
       if (
         sendCapability !== 'none' &&
-        (await isWorkspaceCapabilityWithheld(userId, workspaceId, sendCapability))
+        (await isWorkspaceCapabilityWithheld(userId, workspaceId, sendCapability, { grants: true }))
       ) {
         return v2Error('FORBIDDEN', capabilityRefusal(sendCapability), {
           details: { code: CAPABILITY_RULES[sendCapability].detailCode },
@@ -399,6 +399,7 @@ export const POST = withRouteHandler(
           billingAttribution,
           ...(userPermission ? { userPermission } : {}),
           secretActorUserId: userId,
+          userIsActing: true,
           secretMountPolicy,
           environmentContext,
           onEvent,

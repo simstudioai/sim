@@ -486,12 +486,9 @@ try {
     'The launch owner is the synthetic research team.',
   ])
   const wordBody = await docx(
-    paragraph('The synthetic decision is to launch on Tuesday.') +
-      '<w:tbl><w:tr><w:tc>' +
-      paragraph('Synthetic table budget') +
-      '</w:tc><w:tc>' +
-      paragraph('Seventy credits') +
-      '</w:tc></w:tr></w:tbl>'
+    `${paragraph('The synthetic decision is to launch on Tuesday.')}<w:tbl><w:tr><w:tc>${paragraph(
+      'Synthetic table budget'
+    )}</w:tc><w:tc>${paragraph('Seventy credits')}</w:tc></w:tr></w:tbl>`
   )
   fixtures.set('pdf', { mimeType: PDF_MIME, body: pdfBody })
   fixtures.set('docx', { mimeType: DOCX_MIME, body: wordBody })
@@ -587,8 +584,9 @@ try {
   fixtures.set('docx-structural-complexity', {
     mimeType: DOCX_MIME,
     body: await docx(
-      paragraph('Synthetic body before excessive structural elements.') +
-        `<w:p><w:r>${'<w:tab/>'.repeat(50_001)}</w:r></w:p>`
+      `${paragraph(
+        'Synthetic body before excessive structural elements.'
+      )}<w:p><w:r>${'<w:tab/>'.repeat(50_001)}</w:r></w:p>`
     ),
   })
   for (const id of ['docx-amplified-note', 'docx-structural-complexity']) {

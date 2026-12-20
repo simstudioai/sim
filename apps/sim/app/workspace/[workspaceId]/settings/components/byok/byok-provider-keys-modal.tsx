@@ -58,7 +58,7 @@ export function BYOKProviderKeysModal({
               <div className='flex min-w-0 flex-col justify-center gap-[1px]'>
                 <OverflowText
                   label={key.name ?? 'Unnamed key'}
-                  className='text-[var(--text-body)] text-sm'
+                  className='text-sm text-[var(--text-body)]'
                 />
                 <OverflowText
                   label={
@@ -66,7 +66,7 @@ export function BYOKProviderKeysModal({
                       ? `${key.baseUrl} · ${key.maskedKey || 'No API key'}`
                       : key.maskedKey
                   }
-                  className='font-mono text-[var(--text-muted)] text-caption'
+                  className='font-mono text-caption text-[var(--text-muted)]'
                 />
               </div>
               {(capabilities.update || capabilities.delete) && (
@@ -79,7 +79,7 @@ export function BYOKProviderKeysModal({
           ))}
         </div>
         {capabilities.add && atCapacity && (
-          <p className='px-2 text-[var(--text-muted)] text-caption'>
+          <p className='px-2 text-caption text-[var(--text-muted)]'>
             Key limit reached ({maxKeys} {maxKeys === 1 ? 'key' : 'keys'} for this provider).
           </p>
         )}

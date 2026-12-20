@@ -3,7 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import type { ErrorObject } from 'ajv'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { SIM_VIA_HEADER, serializeCallChain } from '@/lib/execution/call-chain'
+import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import {
   mcpServerExecutionDelegationPolicy,
   requireMcpCredentialUserId,
@@ -17,6 +17,7 @@ import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 import type { McpTool, McpToolCall, McpToolResult, McpToolSchema } from '@/lib/mcp/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
@@ -176,6 +177,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       userId,
       workspaceId: context.workspaceId,
       toolKind: 'mcp',
+      grants: principalHoldsGrants(principal, userId),
     })
     input.signal?.throwIfAborted()
 

@@ -17,11 +17,11 @@ import {
   normalizeSoapArray,
   parseSoapBoolean,
   parseSoapNumber,
+  wdRef,
   type WorkdayCompensationDataSoap,
   type WorkdayCompensationPlanSoap,
   type WorkdayOrganizationSoap,
   type WorkdayWorkerSoap,
-  wdRef,
 } from '@/lib/internal/workday/client'
 import { WorkdayOperationError } from '@/lib/internal/workday/errors'
 
@@ -484,9 +484,7 @@ export async function executeWorkdayGetOrganizations(
       return {
         items: normalizeSoapArray(
           result?.Response_Data?.Organization as
-            | WorkdayOrganizationSoap
-            | WorkdayOrganizationSoap[]
-            | undefined
+            WorkdayOrganizationSoap | WorkdayOrganizationSoap[] | undefined
         ),
         total: parseSoapNumber(result?.Response_Results?.Total_Results),
       }

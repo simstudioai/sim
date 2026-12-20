@@ -1,7 +1,7 @@
 import {
-  parsePrincipal,
+  parsePrincipalFields,
   resolvePrincipalSubject,
-  serializePrincipal,
+  serializePrincipalFields,
   type WorkflowExecutionAuthority,
   type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
@@ -32,6 +32,8 @@ export interface GenerateInternalDelegationTokenInput {
   mcpBlockId?: string
   /** Who resumed the run from a pause; signed so a resume cannot be dropped across the hop. */
   resumedBy?: ExecutionResumer
+  /** The person whose access grants the run counts, when it counts anyone's. */
+  actingUserId?: string
 }
 
 export interface VerifiedInternalDelegation {
@@ -43,6 +45,7 @@ export interface VerifiedInternalDelegation {
   currentWorkflow?: WorkflowExecutionAuthority
   mcpBlockId?: string
   resumedBy?: ExecutionResumer
+  actingUserId?: string
   delegationId: string
   issuedAt: Date
   expiresAt: Date
@@ -196,10 +199,13 @@ export async function generateInternalDelegationToken(
       : {}),
     serviceId: 'executor',
     workflowId,
-    ...(input.principal ? { principal: serializePrincipal(input.principal) } : {}),
+    ...(input.principal ? serializePrincipalFields(input.principal) : {}),
     ...(currentWorkflow ? { currentWorkflow } : {}),
     ...(executionId ? { executionId } : {}),
     ...(resumedBy ? { resumedBy } : {}),
+    ...(input.actingUserId
+      ? { actingUserId: requireNonEmptyDelegationClaim(input.actingUserId, 'actingUserId') }
+      : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setJti(generateId())
@@ -239,13 +245,20 @@ export async function verifyInternalDelegationToken(
     payload.executionId === undefined ? undefined : readVerifiedDelegationClaim(payload.executionId)
   const mcpBlockId =
     payload.mcpBlockId === undefined ? undefined : readVerifiedDelegationClaim(payload.mcpBlockId)
+  const actingUserId =
+    payload.actingUserId === undefined
+      ? undefined
+      : readVerifiedDelegationClaim(payload.actingUserId)
   const delegationId = readVerifiedDelegationClaim(payload.jti)
   const nowSeconds = Math.floor(Date.now() / 1000)
   let principal: WorkflowExecutionPrincipal | undefined
   let currentWorkflow: WorkflowExecutionAuthority | undefined
   if (payload.principal !== undefined) {
     try {
-      principal = parsePrincipal(payload.principal)
+      principal = parsePrincipalFields({
+        principal: payload.principal,
+        principalUserIsActing: payload.principalUserIsActing,
+      })
     } catch {
       throw new InvalidInternalDelegationTokenError()
     }
@@ -262,6 +275,7 @@ export async function verifyInternalDelegationToken(
     !workflowId ||
     executionId === null ||
     mcpBlockId === null ||
+    actingUserId === null ||
     (currentWorkflow !== undefined && executionId === undefined) ||
     !delegationId ||
     typeof payload.iat !== 'number' ||
@@ -292,6 +306,7 @@ export async function verifyInternalDelegationToken(
     ...(currentWorkflow ? { currentWorkflow } : {}),
     ...(executionId ? { executionId } : {}),
     ...(resumedBy ? { resumedBy } : {}),
+    ...(actingUserId ? { actingUserId } : {}),
     delegationId,
     issuedAt: new Date(payload.iat * 1000),
     expiresAt: new Date(payload.exp * 1000),

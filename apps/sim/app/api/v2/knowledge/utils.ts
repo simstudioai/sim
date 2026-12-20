@@ -105,8 +105,7 @@ export function toV2DocumentSummary(document: V2DocumentSummarySource): V2Knowle
 }
 
 interface V2TaggedDocumentSource
-  extends V2DocumentSummarySource,
-    Partial<Record<AllTagSlot, unknown>> {}
+  extends V2DocumentSummarySource, Partial<Record<AllTagSlot, unknown>> {}
 
 /** Serializes a document summary with its tag values keyed by display name. */
 export function toV2TaggedDocument(

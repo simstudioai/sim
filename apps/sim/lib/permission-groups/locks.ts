@@ -1,7 +1,7 @@
-import { sql } from 'drizzle-orm'
 import {
   acquireAdvisoryXactLock,
   acquireAdvisoryXactLocks,
+  setLockTimeout,
   withLockTimeout,
 } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
@@ -55,9 +55,7 @@ export async function acquirePermissionGroupOrgLock(
   options?: { lockTimeoutAlreadyBounded?: boolean }
 ): Promise<void> {
   if (!options?.lockTimeoutAlreadyBounded) {
-    await tx.execute(
-      sql`select set_config('lock_timeout', ${`${PERMISSION_GROUP_LOCK_TIMEOUT_MS}ms`}, true)`
-    )
+    await setLockTimeout(tx, PERMISSION_GROUP_LOCK_TIMEOUT_MS)
   }
   await acquireAdvisoryXactLock(tx, 'permission_group', permissionGroupLockKey(organizationId))
 }

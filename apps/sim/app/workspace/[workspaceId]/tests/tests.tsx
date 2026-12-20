@@ -154,7 +154,7 @@ export function Tests({ workspaceId }: TestsProps) {
         emptyState={
           query.error ? (
             <div role='alert' className='flex flex-col items-center gap-3 p-6'>
-              <p className='text-[var(--text-error)] text-small'>{query.error.message}</p>
+              <p className='text-small text-[var(--text-error)]'>{query.error.message}</p>
               <Chip onClick={() => query.refetch()}>Retry</Chip>
             </div>
           ) : query.data?.length === 0 ? (

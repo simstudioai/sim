@@ -4,11 +4,21 @@
  * mapping of orchestration results to v1 API responses.
  */
 
+import { db } from '@sim/db'
 import { WorkflowLockedError } from '@sim/platform-authz/workflow'
+import {
+  createPersonalApiKeyPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
+import {
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+} from '@sim/testing/mocks/permission-group-scope.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { v1LogsMetaMock } from '@sim/testing/mocks/v1-logs-meta.mock'
+import { triggersMock, triggersMockFns } from '@sim/testing/mocks/triggers.mock'
+import { v1LogsMetaMock, v1LogsMetaMockFns } from '@sim/testing/mocks/v1-logs-meta.mock'
 import { v1MiddlewareMock, v1MiddlewareMockFns } from '@sim/testing/mocks/v1-middleware.mock'
 import { workflowAuthzMockFns } from '@sim/testing/mocks/workflow-authz.mock'
 import {
@@ -26,7 +36,14 @@ vi.mock('@/app/api/v1/logs/meta', () => v1LogsMetaMock)
 
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
 
+vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
+
+vi.mock('@/triggers', () => triggersMock)
+
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import type { GraphAdmission } from '@/lib/workflows/orchestration'
 import { DELETE, POST } from '@/app/api/v1/workflows/[id]/deploy/route'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const { mockPerformFullDeploy, mockPerformFullUndeploy } = workflowsOrchestrationMockFns
 
@@ -109,6 +126,70 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
     expect(response.status).toBe(423)
     expect(mockPerformFullDeploy).not.toHaveBeenCalled()
   })
+
+  const WEBHOOK_GRAPH = {
+    blocks: {
+      hook: {
+        id: 'hook',
+        type: 'generic_webhook',
+        name: 'Webhook',
+        position: { x: 0, y: 0 },
+        enabled: true,
+        triggerMode: true,
+        outputs: {},
+        subBlocks: {
+          selectedTriggerId: {
+            id: 'selectedTriggerId',
+            type: 'dropdown',
+            value: 'generic_webhook',
+          },
+        },
+      },
+    },
+    edges: [],
+    loops: {},
+    parallels: {},
+  } as WorkflowState
+
+  /**
+   * v1 deploys through the orchestration directly, so the route must hand it
+   * the webhook-trigger gate itself; the orchestration mock honours the
+   * admission contract (a refusal admits nothing).
+   */
+  it.each([
+    ['personal key', createPersonalApiKeyPrincipal({ userId: 'user-1' }), 403],
+    ['workspace key, which no group governs', createWorkspaceApiKeyPrincipal(), 200],
+  ])(
+    'applies a group that withholds webhook triggers to a %s',
+    async (_label, principal, status) => {
+      mockCheckRateLimit.mockResolvedValue({ allowed: true, userId: 'user-1', principal })
+      permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+        disableWebhookTriggers: true,
+      })
+      triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === 'generic_webhook')
+      v1LogsMetaMockFns.mockCreateApiResponse.mockImplementation((_data, limits) => ({
+        body: { limits },
+        headers: {},
+      }))
+      mockPerformFullDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
+        const verdict = await params.admitDraft(WEBHOOK_GRAPH, db)
+        const refusal = typeof verdict === 'function' ? await verdict(db) : verdict
+        return refusal
+          ? { success: false, error: refusal.message, errorCode: refusal.code }
+          : { success: true, version: 4, activeDeployment: null, latestDeploymentAttempt: null }
+      })
+
+      const response = await POST(makeRequest('POST'), makeContext())
+
+      expect(response.status).toBe(status)
+      if (status === 403) {
+        expect((await response.json()).error).toBe(
+          "Creating a generic webhook trigger is not available under your organization's permission group"
+        )
+      }
+    }
+  )
 })
 
 describe('DELETE /api/v1/workflows/[id]/deploy', () => {

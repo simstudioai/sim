@@ -16,8 +16,8 @@ import {
   withPublicFileShareGrant,
 } from '@/lib/public-shares/application/authorization'
 import {
-  type PublicFileReadOperation,
   publicFileOperations,
+  type PublicFileReadOperation,
 } from '@/lib/public-shares/application/operations'
 import {
   getBoundWorkspaceFileSecretProvenanceByMetadata,

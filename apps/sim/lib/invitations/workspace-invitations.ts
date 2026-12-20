@@ -24,13 +24,13 @@ import type { DbTransaction } from '@/lib/db/types'
 import {
   DirectGrantContextChangedError,
   type DirectGrantOutcome,
-  type GrantWorkspaceAccessDirectlyInput,
   grantWorkspaceAccessDirectly,
+  type GrantWorkspaceAccessDirectlyInput,
 } from '@/lib/invitations/direct-grant'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import {
-  ConflictingPendingInvitationError,
   cancelPendingInvitation,
+  ConflictingPendingInvitationError,
   createPendingInvitation,
   findPendingGrantWorkspaceIds,
   findPendingOrganizationInvitation,
@@ -251,6 +251,7 @@ async function ensureExistingMemberOrganizationRole({
 export async function prepareWorkspaceInvitationContext({
   workspaceIds,
   inviterId,
+  inviterHoldsGrants,
   inviterName,
   inviterEmail,
   auditActor,
@@ -258,6 +259,8 @@ export async function prepareWorkspaceInvitationContext({
 }: {
   workspaceIds: string[]
   inviterId: string
+  /** The inviter is the person acting, so their access grants count. */
+  inviterHoldsGrants: boolean
   inviterName: string
   inviterEmail?: string | null
   auditActor?: WorkspaceInvitationContext['auditActor']
@@ -292,7 +295,7 @@ export async function prepareWorkspaceInvitationContext({
      * can actually act on.
      */
     if (!sendCheckedOnWrite.includes(workspaceId))
-      await validateInvitationsAllowed(inviterId, workspaceId)
+      await validateInvitationsAllowed(inviterId, inviterHoldsGrants, workspaceId)
 
     const workspaceDetails = await getWorkspaceWithOwner(workspaceId)
     if (!workspaceDetails) {

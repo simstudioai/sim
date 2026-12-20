@@ -18,6 +18,7 @@ export function useMothershipTaskStatus(task: TaskBlockInfo) {
       requestJson(getMothershipTaskStatusContract, { params: { taskId: task.taskId }, signal }),
     enabled: task.status === undefined || task.status === 'pending',
     staleTime: MOTHERSHIP_TASK_STATUS_STALE_TIME,
+    // rq-lint-allow: the task service settles a pending task, expiring it at worst ('expired')
     refetchInterval: (query) =>
       query.state.data && query.state.data.status !== 'pending'
         ? false

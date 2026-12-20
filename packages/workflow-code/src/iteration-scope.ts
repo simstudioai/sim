@@ -23,7 +23,7 @@ export interface ScopeNode {
 function iterationScopes(site: string, nodeOf: (key: string) => ScopeNode | undefined): string[] {
   const scopes: string[] = []
   const seen = new Set<string>()
-  for (let key: string | null = site; key !== null && !seen.has(key); ) {
+  for (let key: string | null = site; key !== null && !seen.has(key);) {
     seen.add(key)
     const node = nodeOf(key)
     if (node?.kind) scopes.push(key)

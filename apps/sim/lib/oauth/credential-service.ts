@@ -70,7 +70,6 @@ import {
 } from '@/lib/oauth/microsoft'
 import { TOKEN_REFRESH_TIMEOUT_MS } from '@/lib/oauth/oauth'
 import { decryptQuickBooksOAuthClientConfig } from '@/lib/oauth/quickbooks-client-config'
-import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 import {
   clearOAuthRefreshDeadFlag,
   getOAuthRefreshCoordinationIdentity,
@@ -79,6 +78,7 @@ import {
   isCredentialRevocationError,
   isTerminalRefreshError,
 } from '@/lib/oauth/refresh-error-codes'
+import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 import {
   getShopifyRefreshScope,
   refreshShopifyInstallation,
@@ -315,9 +315,8 @@ export async function getServiceAccountToken(
   const filteredScopes = scopes.filter((s) => !GOOGLE_SERVICE_ACCOUNT_EXCLUDED_SCOPES.has(s))
 
   if (isGoogleWorkloadIdentitySecret(decrypted)) {
-    const { resolveGoogleWorkloadIdentityToken } = await import(
-      '@/lib/credentials/google-workload-identity.server'
-    )
+    const { resolveGoogleWorkloadIdentityToken } =
+      await import('@/lib/credentials/google-workload-identity.server')
     return waitWithAbort(
       resolveGoogleWorkloadIdentityToken({
         credentialId,
@@ -528,8 +527,7 @@ interface AtlassianServiceAccountClientSecret extends AtlassianServiceAccountSec
 }
 
 type AtlassianServiceAccountSecret =
-  | AtlassianServiceAccountTokenSecret
-  | AtlassianServiceAccountClientSecret
+  AtlassianServiceAccountTokenSecret | AtlassianServiceAccountClientSecret
 
 function parseAtlassianServiceAccountSecret(decrypted: string): AtlassianServiceAccountSecret {
   const malformed = new Error('Stored Atlassian service account secret is malformed')
@@ -628,11 +626,7 @@ export interface ServiceAccountTokenResult {
    * OAuth credentials never carry it.
    */
   authStyle?:
-    | 'x-api-token'
-    | 'snowflake-workload-identity'
-    | 'snowflake-key-pair'
-    | 'basic'
-    | 'bearer'
+    'x-api-token' | 'snowflake-workload-identity' | 'snowflake-key-pair' | 'basic' | 'bearer'
 }
 
 interface CachedClientCredentialToken {
@@ -992,15 +986,13 @@ const SERVICE_ACCOUNT_TOKEN_RESOLVERS: Record<string, ServiceAccountTokenResolve
     accessToken: credentialId,
   }),
   [MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID]: async (credentialId, options) => {
-    const { resolveMicrosoftAppCredentialToken } = await import(
-      '@/lib/credentials/microsoft-app-service-account.server'
-    )
+    const { resolveMicrosoftAppCredentialToken } =
+      await import('@/lib/credentials/microsoft-app-service-account.server')
     return resolveMicrosoftAppCredentialToken(credentialId, options.service, options.signal)
   },
   [DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID]: async (credentialId, options) => {
-    const { resolveDatabricksCredentialToken } = await import(
-      '@/lib/credentials/databricks-service-account.server'
-    )
+    const { resolveDatabricksCredentialToken } =
+      await import('@/lib/credentials/databricks-service-account.server')
     return resolveDatabricksCredentialToken(credentialId, options.signal)
   },
   [ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID]: async (credentialId) => ({
@@ -1114,9 +1106,8 @@ export async function resolveServiceAccountToken(
   options?: CredentialTokenResolutionOptions
 ): Promise<ServiceAccountTokenResult> {
   if (providerId === SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID) {
-    const { resolveSnowflakeCredentialToken } = await import(
-      '@/lib/credentials/snowflake-service-account.server'
-    )
+    const { resolveSnowflakeCredentialToken } =
+      await import('@/lib/credentials/snowflake-service-account.server')
     return resolveSnowflakeCredentialToken(credentialId)
   }
   if (providerId && isTokenServiceAccountProviderId(providerId)) {

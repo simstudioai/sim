@@ -127,12 +127,7 @@ interface EncodedFormMarker {
 }
 
 type FormFieldPrefixKind =
-  | 'start'
-  | 'delimiter'
-  | 'encoded-delimiter'
-  | 'encoded-query'
-  | 'whitespace'
-  | 'other'
+  'start' | 'delimiter' | 'encoded-delimiter' | 'encoded-query' | 'whitespace' | 'other'
 
 interface FormFieldToken {
   kind: 'field'

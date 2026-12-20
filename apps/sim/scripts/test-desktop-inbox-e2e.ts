@@ -11,9 +11,9 @@ import type { z } from 'zod'
 import {
   type ClaimDesktopToolBody,
   type ClaimDesktopToolResponse,
+  claimDesktopToolResponseSchema,
   type CompleteDesktopToolBody,
   type CompleteDesktopToolResponse,
-  claimDesktopToolResponseSchema,
   completeDesktopToolResponseSchema,
   type DesktopInboxItem,
   type DesktopInboxQuery,
@@ -21,9 +21,9 @@ import {
   desktopInboxResponseSchema,
   type RegisterDesktopDeviceBody,
   type RegisterDesktopDeviceResponse,
+  registerDesktopDeviceResponseSchema,
   type RenewDesktopToolLeaseBody,
   type RenewDesktopToolLeaseResponse,
-  registerDesktopDeviceResponseSchema,
   renewDesktopToolLeaseResponseSchema,
 } from '@/lib/api/contracts/desktop-executor'
 

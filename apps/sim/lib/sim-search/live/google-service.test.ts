@@ -205,7 +205,9 @@ describe('Google service source filtering', () => {
         : { timeZone: 'America/Los_Angeles' }
     )
     expect(
-      await (await create('google_calendar', { dateRange: 'future_only' })).verify({
+      await (
+        await create('google_calendar', { dateRange: 'future_only' })
+      ).verify({
         id: 'event',
         container: 'primary',
       })
@@ -260,7 +262,6 @@ describe('Google service session latency', () => {
     /** Identity and administrator in parallel, then each user's lookup and mint in parallel. */
     await vi.advanceTimersByTimeAsync(3000)
     expect(settled).toBe(true)
-    await vi.runAllTimersAsync()
     expect((await session).partial).toBe(false)
     expect(mint.mock.calls.map(([email]) => email)).toEqual([
       'first@example.com',

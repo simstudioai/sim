@@ -15,10 +15,10 @@ import {
   TabStripAction,
   type TabStripDragContext,
   type TabStripItem,
-  type TabStripSelectionSource,
-  Tooltip,
   tabStripItemSelector,
+  type TabStripSelectionSource,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { Columns3, Eye, Pencil } from '@sim/emcn/icons'
 import type { TerminalTabState } from '@sim/terminal-protocol'

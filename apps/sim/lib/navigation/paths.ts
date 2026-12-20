@@ -26,9 +26,6 @@ export const LANDING_HREF = '/?home'
  */
 export const WORKSPACES_PATH = '/workspace'
 
-/** Opens full settings in the viewer's most recent accessible workspace. */
-export const WORKSPACE_SETTINGS_PATH = `${WORKSPACES_PATH}?redirect=settings`
-
 /** Root of the organization surface; `/o` alone resolves like {@link APP_ENTRY_PATH}. */
 const ORGANIZATIONS_PATH = '/o'
 
@@ -46,7 +43,6 @@ export function organizationRoutes(organizationId: string) {
     integrations: `${root}/integrations`,
     accountToolPermissions: (credentialId: string) =>
       `${root}/integrations/accounts/${encodeURIComponent(credentialId)}`,
-    benchmark: `${root}/benchmark`,
     memberSecrets: `${root}/integrations/secrets`,
     simLinks: `${root}/links`,
     meetings: `${root}/meetings`,
@@ -63,6 +59,9 @@ export function organizationRoutes(organizationId: string) {
     gleanImport: `${root}/settings/glean-import`,
     gleanImportSetup: `${root}/settings/glean-import?view=setup`,
     settingsSection: (section: string) => `${root}/settings/${section}`,
+    member: (userId: string) => `${root}/settings/members/${encodeURIComponent(userId)}`,
+    workspacePeople: (workspaceId: string) =>
+      `${root}/settings/workspaces/${encodeURIComponent(workspaceId)}`,
     chat: (chatId: string) => `${root}/chat/${chatId}`,
   } as const
 }

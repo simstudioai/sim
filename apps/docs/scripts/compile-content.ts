@@ -459,28 +459,8 @@ async function generate() {
     const reportPath =
       process.env.DOCS_COMPATIBILITY_REPORT_PATH ??
       path.join(DOCS_ROOT, 'test-results/compatibility.json')
-    const formattedReport = execFileSync(
-      'bun',
-      [
-        'x',
-        '--no-install',
-        'biome',
-        'format',
-        '--stdin-file-path',
-        reportPath,
-        `--files-max-size=${MAX_CONTENT_BYTES}`,
-      ],
-      {
-        cwd: DOCS_ROOT,
-        encoding: 'utf8',
-        input: JSON.stringify(report),
-        maxBuffer: MAX_CONTENT_BYTES,
-      }
-    )
-    if (!formattedReport.trim())
-      throw new Error('Compatibility report formatter returned empty output')
     await mkdir(path.dirname(reportPath), { recursive: true })
-    await writeFile(reportPath, formattedReport)
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
     if (lostRoutes.length || lostAnchors.length || changedCodeFences.length)
       throw new Error(
         `Compatibility check loses ${lostRoutes.length} routes and ${lostAnchors.length} anchors or changes ${changedCodeFences.length} code examples; see ${reportPath}`

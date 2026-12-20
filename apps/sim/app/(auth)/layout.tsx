@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { isSelfServeRegistrationClosed } from '@/lib/core/config/env-flags'
+import { AuthShell } from '@/app/(auth)/components'
 import { AttributionCapture } from '@/app/_shell/consent/attribution-capture'
 import { SignUpMarker } from '@/app/_shell/consent/sign-up-marker'
-import { AuthShell } from '@/app/(auth)/components'
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },

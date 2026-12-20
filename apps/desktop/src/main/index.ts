@@ -11,8 +11,8 @@ import {
   crashReporter,
   dialog,
   globalShortcut,
-  Notification,
   net,
+  Notification,
   powerSaveBlocker,
   session,
   shell,
@@ -39,9 +39,9 @@ import {
 } from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
-  type ClearBrowserProfileOptions,
   cancelTool as cancelAgentBrowserTool,
   clearBrowserProfile as clearAgentBrowserProfile,
+  type ClearBrowserProfileOptions,
   closeBrowserSession as closeAgentBrowserSession,
   executeTool as executeAgentBrowserTool,
   hasBrowserScopeSession,
@@ -60,8 +60,8 @@ import {
   handleFocusedShortcut as handleFocusedBrowserShortcut,
   isBrowserScopeSuspended,
   quiesceBrowserSessions,
-  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setBrowserAppearanceTheme as setAgentBrowserTheme,
+  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setPanelFocused as setBrowserAgentPanelFocused,
 } from '@/main/browser-agent/session'
 import { clearSignIns } from '@/main/browser-import'
@@ -640,6 +640,12 @@ function main(): void {
       if (command === 'browser-backward') handleFocusedBrowserShortcut('back', win)
       else if (command === 'browser-forward') handleFocusedBrowserShortcut('forward', win)
     })
+    // macOS reports a trackpad page swipe here only when "Swipe between pages"
+    // allows three fingers. Electron's `left` is the swipe Safari treats as Back.
+    win.on('swipe', (_event, direction) => {
+      if (direction === 'left') handleFocusedBrowserShortcut('back', win)
+      else if (direction === 'right') handleFocusedBrowserShortcut('forward', win)
+    })
     // A fresh document (reload, origin change, crash recovery) has no browser
     // panel mounted yet — hide the embedded agent-browser view immediately
     // rather than letting it linger over the loading page.
@@ -860,10 +866,7 @@ function main(): void {
       preferences: () => desktopSettings.getPreferences(),
       accountDataAvailable,
       browser: {
-        executeTool: (scopeId, tool, params, toolCallId) =>
-          executeAgentBrowserTool(scopeId, tool, params, toolCallId, undefined, {
-            background: true,
-          }),
+        executeTool: executeAgentBrowserTool,
         cancelTool: cancelAgentBrowserTool,
         hasSession: hasBrowserScopeSession,
         restoreScope: restoreAgentBrowserScope,
@@ -921,6 +924,8 @@ function main(): void {
       : readSessionOrganizationId(ses, appOrigin())
   }
 
+  /** Builds the app menu again; nothing until it is first installed. */
+  let refreshApplicationMenu = () => {}
   /** Meetings, where this Mac can record them. */
   const meetings: Meetings | undefined = desktopFeatures(process.platform).meetings
     ? createMeetings({
@@ -935,6 +940,7 @@ function main(): void {
         appPages: () => getWindows().map((win) => win.webContents),
         openMainWindow: (route) => void openMainWindowAt(route),
         onTrayChanged: () => tray?.refreshMeeting(),
+        onMenuChanged: () => refreshApplicationMenu(),
         preferences: () => desktopSettings.getPreferences(),
         panelHost,
       })
@@ -1344,9 +1350,11 @@ function main(): void {
           const win = windowForContents(sender)
           if (win) setBrowserAgentPanelFocused(focused, win, scopeId)
         },
-        captureSnapshot: (sender, scopeId) => {
+        captureSnapshot: (sender, scopeId, encoding) => {
           const win = windowForContents(sender)
-          return win ? captureBrowserAgentPanelSnapshot(win, scopeId) : Promise.resolve(null)
+          return win
+            ? captureBrowserAgentPanelSnapshot(win, scopeId, encoding)
+            : Promise.resolve(null)
         },
         setOccluded: (sender, occluded, scopeId, force) => {
           const win = windowForContents(sender)
@@ -1412,7 +1420,7 @@ function main(): void {
         error: getErrorMessage(error),
       })
     })
-    installApplicationMenu({
+    refreshApplicationMenu = installApplicationMenu({
       config,
       getMainWindow,
       isMainWindow: (win) => windows.has(win) && !win.isDestroyed(),
@@ -1434,6 +1442,7 @@ function main(): void {
       checkForUpdates: () =>
         checkForUpdatesInteractive({ getWindow: getMainWindow, events, handle: updater }),
       openDiagnostics: () => shell.showItemInFolder(events.filePath),
+      meetingsMenu: () => meetings?.meetingsMenu() ?? null,
     })
     installDocumentationHelpSearch()
     setTrayEnabled(config.get('trayEnabled') ?? true)

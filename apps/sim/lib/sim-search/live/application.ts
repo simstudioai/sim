@@ -15,8 +15,8 @@ import {
   type LiveSearchAccountStatus,
   type LiveSearchProvider,
   type LiveSourceStatus,
-  type NativeSearchQuery,
   nativeSearchQueriesSchema,
+  type NativeSearchQuery,
   workspaceSearchFiltersSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
@@ -122,7 +122,12 @@ import {
   readLiveReference,
 } from '@/lib/sim-search/live/reference'
 import { queryRelevance } from '@/lib/sim-search/live/text-match'
-import type { LiveAccount, LiveContributor, NativeDocument } from '@/lib/sim-search/live/types'
+import {
+  type LiveAccount,
+  type LiveContributor,
+  matchesAccountId,
+  type NativeDocument,
+} from '@/lib/sim-search/live/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const boundContinuationSchema = z
@@ -226,6 +231,14 @@ export interface LiveContributionItem {
   contributors: LiveContributor[]
 }
 export type LiveSearchInput = ResourceOwner & LiveSearchOptions
+
+/**
+ * A live search's result. `retrieval.reason` is `no_connected_sources` when no account was
+ * searched because the caller has none connected here, with `connectUrl` where they connect one.
+ */
+export type LiveKnowledgeSearchData = WorkspaceKnowledgeSearchData & {
+  retrieval: { reason?: 'no_connected_sources'; connectUrl?: string }
+}
 
 export function matchesLiveFilters(
   document: NativeDocument,
@@ -449,7 +462,10 @@ interface NativeTarget {
 }
 
 function targetsAccount(query: NativeSearchQuery, account: LiveAccount): boolean {
-  return query.provider === account.provider && (!query.accountId || query.accountId === account.id)
+  return (
+    query.provider === account.provider &&
+    (!query.accountId || matchesAccountId(account, query.accountId))
+  )
 }
 
 /** The page where the caller connects their own accounts in this scope. */
@@ -484,14 +500,12 @@ export function notConnectedSources(
       include(provider) &&
       approvals.get(provider) === true &&
       !connected.some((account) => account.provider === provider)
-  ).map(
-    (provider): LiveSourceStatus => ({
-      source: provider,
-      status: 'not_connected',
-      message: `Connect your ${provider} account to include it.`,
-      connect: connectHint(provider, { organizationId }),
-    })
-  )
+  ).map((provider): LiveSourceStatus => ({
+    source: provider,
+    status: 'not_connected',
+    message: `Connect your ${provider} account to include it.`,
+    connect: connectHint(provider, { organizationId }),
+  }))
 }
 
 /** `partial` when any source was cut short, needs reconnecting, or failed. */
@@ -532,7 +546,7 @@ function nothingSearchedGuidance(
 const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.search,
   resolveContext: ({ input }: { input: LiveSearchInput }) => resolveKnowledgeOwnerContext(input),
-  async execute({ principal, input }): Promise<WorkspaceKnowledgeSearchData> {
+  async execute({ principal, input }): Promise<LiveKnowledgeSearchData> {
     /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
     const userId = requirePrincipalSubjectUserId(principal)
@@ -610,6 +624,32 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
       measureSearchStage('live.accounts', () => listLiveAccounts(input, userId)),
     ])
+    if (queries) {
+      /**
+       * Queries naming different sources of one combined account count toward its own limits; the
+       * renamed queries only check that limit and are not what is searched.
+       */
+      const named = queries.map((query) => {
+        const { accountId } = query
+        const account = accountId
+          ? allAccounts.find(
+              (listed) =>
+                listed.provider === query.provider &&
+                listed.id !== accountId &&
+                matchesAccountId(listed, accountId)
+            )
+          : undefined
+        return account ? { ...query, accountId: account.id } : query
+      })
+      const checked = named.some((query, index) => query !== queries[index])
+        ? nativeSearchQueriesSchema.safeParse(named)
+        : undefined
+      if (checked && !checked.success)
+        throw new OrchestrationError(
+          'validation',
+          checked.error.issues[0]?.message ?? 'Invalid native queries'
+        )
+    }
     const reachable = allAccounts
       .filter(
         (account) =>
@@ -639,6 +679,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       status: LiveSearchAccountStatus
       /** Each result with the key that identifies its item across this call's queries. */
       results: { key: string; result: WorkspaceKnowledgeSearchResult }[]
+      /** Why the account searched nothing the query names, its page's out-of-scope message. */
+      outOfScope?: string
     }
     const searchQuery = async (
       account: LiveAccount,
@@ -801,11 +843,12 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         }))
       )
       const searched: SearchedQuery = {
+        ...(page.outOfScope && page.message ? { outOfScope: page.message } : {}),
         status: {
           ...status,
           status: degraded ? 'partial' : 'ok',
           message: joinMessages([
-            page.message,
+            page.outOfScope ? undefined : page.message,
             session.servicePartial
               ? 'Service account verification covered a bounded subset of the configured users. Narrow the source user list for complete coverage; external Drive users can only search files also visible to the source administrator.'
               : undefined,
@@ -1005,6 +1048,26 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       pool.destroy()
     }
     /**
+     * A query that names no account reaches each of its provider's, and one that holds nothing it
+     * names says why only when every account the query reached says so, and only once, on the
+     * first: one that searched it, found something or not, already answered it.
+     */
+    const reached = new Map<string, SearchedQuery[]>()
+    for (const entry of searched) {
+      const key = `${entry.status.provider}:${entry.status.queryIndex ?? ''}`
+      const group = reached.get(key)
+      if (group) group.push(entry)
+      else reached.set(key, [entry])
+    }
+    for (const entries of reached.values()) {
+      const [first] = entries
+      if (!first || !entries.every((entry) => entry.outOfScope)) continue
+      first.status = {
+        ...first.status,
+        message: joinMessages([first.status.message, ...entries.map((entry) => entry.outOfScope)]),
+      }
+    }
+    /**
      * Reciprocal rank fusion: every result scores 1 / (RRF_K + rank) within its own query, so a
      * document that several queries return sums those scores (once per query) and outranks one
      * found once.
@@ -1024,12 +1087,14 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       }
     }
     const firstParty = await firstPartySearch
+    let firstPartyMatches = 0
     for (const [index, { source, document }] of (firstParty?.documents ?? []).entries()) {
       const documentId = encodeFirstPartyReference(
         { source, id: document.id, kind: document.kind, position: document.position },
         owner
       )
       if (!matchesLiveFilters(document, documentId, source, filters)) continue
+      firstPartyMatches++
       fused.set(documentId, {
         queries: [],
         result: resultFor(
@@ -1045,6 +1110,11 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     /** A search of one of Sim's own sources reaches no account by design. */
     const nothingSearched =
       noAccountSearched && !(searchedFirstParty && isFirstPartySearchSource(filters?.source ?? ''))
+    /** Connecting a source is the advice only when nothing came back from Sim's own sources either. */
+    const noConnectedSources =
+      allAccounts.length === 0 &&
+      !isFirstPartySearchSource(filters?.source ?? '') &&
+      firstPartyMatches === 0
     /**
      * Similarity only ranks a result within its own account, so every account's first result would
      * tie; a plain query's terms compare results across accounts, and similarity breaks their ties.
@@ -1146,6 +1216,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     annotateSearchDiagnostics({
       resultCount: Math.min(ranked.length, input.topK),
       retrievalStatus,
+      ...(noConnectedSources && !searchedFirstParty
+        ? { retrievalReason: 'no_connected_sources' as const }
+        : {}),
     })
     void recordSearchActivity({
       surface: input.activitySurface,
@@ -1170,6 +1243,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       retrieval: {
         status: retrievalStatus,
         timedOutLegs: [],
+        ...(noConnectedSources
+          ? { reason: 'no_connected_sources' as const, connectUrl: liveIntegrationsUrl(input) }
+          : {}),
       },
       live: {
         backend: 'live',
@@ -1421,7 +1497,7 @@ async function readLinkedDocument(
       /** The reader's own location fields, so the ID matches the one a search of the account mints. */
       const { id, container, kind } = read.document
       const reference = {
-        account: account.id,
+        account: read.document.accountId ?? account.id,
         provider: account.provider,
         ...read.reference,
         ...(id ? { id } : {}),

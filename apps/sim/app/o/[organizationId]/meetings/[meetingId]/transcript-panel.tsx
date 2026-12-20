@@ -47,10 +47,10 @@ function BeingSaid({ partials, microphone }: BeingSaidProps) {
         <div key={track} className='flex gap-3 px-4 pt-2 pb-1'>
           <span aria-hidden className='w-12 shrink-0' />
           <div className='min-w-0 flex-1'>
-            <p className='text-[var(--text-muted)] text-caption leading-5'>
+            <p className='text-caption leading-5 text-[var(--text-muted)]'>
               {speakerName({ track, speakerLabel: null }, microphone)}
             </p>
-            <p className='break-words text-[var(--text-muted)] text-sm leading-5'>
+            <p className='text-sm leading-5 break-words text-[var(--text-muted)]'>
               {partials[track]}
             </p>
           </div>
@@ -174,13 +174,13 @@ export function TranscriptPanel({
       className={cn(
         'flex min-h-0 flex-col',
         onClose
-          ? '@max-3xl:w-full w-[400px] shrink-0 border-[var(--border)] @3xl:border-l'
+          ? 'w-[400px] shrink-0 border-[var(--border)] @max-3xl:w-full @3xl:border-l'
           : 'min-w-0 flex-1'
       )}
     >
       {onClose && (
         <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
-          <h2 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>Transcript</h2>
+          <h2 className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>Transcript</h2>
           {copyButton}
           <Button variant='quiet' size='icon' aria-label='Close transcript' onClick={onClose}>
             <X className='size-[14px]' />

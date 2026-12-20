@@ -4,8 +4,8 @@ import { desktopInboxStreamContract } from '@/lib/api/contracts/desktop-executor
 import { parseRequest } from '@/lib/api/server'
 import { desktopExecutorRateLimit } from '@/lib/api/server/routes/desktop-executor'
 import {
-  InternalUnauthenticatedError,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes/internal-json-route'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { openDesktopInboxStream } from '@/lib/desktop/application/executor'

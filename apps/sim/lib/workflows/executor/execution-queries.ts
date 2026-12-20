@@ -4,12 +4,7 @@ import { and, asc, desc, eq, gt, gte, lt, lte, or, sql } from 'drizzle-orm'
 import { somePausePointMatches } from '@/lib/workflows/executor/pause-point-sql'
 
 type WorkflowExecutionStatus =
-  | 'pending'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'paused'
+  'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | 'paused'
 
 interface WorkflowExecutionCursor {
   startedAt: Date

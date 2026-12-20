@@ -49,12 +49,7 @@ const oauthApp = z.union([
  * in both directions.
  */
 type PermissionGroupEnforcement =
-  | 'capability'
-  | 'executor'
-  | 'ui-only'
-  | 'default'
-  | 'request'
-  | 'grant'
+  'capability' | 'executor' | 'ui-only' | 'default' | 'request' | 'grant'
 
 /**
  * Which group a key's capability is actually read from when it is enforced.
@@ -78,9 +73,7 @@ type PermissionGroupEnforcement =
  * ships marked instead of inheriting the majority answer by omission.
  */
 export type PermissionGroupCapabilityScope =
-  | 'workspace'
-  | 'organization'
-  | 'workspace-or-organization'
+  'workspace' | 'organization' | 'workspace-or-organization'
 
 /** The admin-editor descriptor for a boolean key, rendered from the registry. */
 export interface PlatformFeatureMeta {
@@ -517,9 +510,9 @@ export const PERMISSION_GROUP_FIELDS = {
   disableWebhookTriggers: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-webhook-triggers',
-    label: 'Webhook Triggers',
+    label: 'Generic Webhook Triggers',
     category: 'Deployment',
-    hint: 'Prevent members from exposing workflows through inbound webhooks.',
+    hint: 'Prevent members from exposing workflows through generic webhook triggers.',
   }),
   disableToolAutoApproval: booleanRestriction('capability', {
     scope: 'workspace',
@@ -576,7 +569,7 @@ export const PERMISSION_GROUP_FIELDS = {
   }),
   allowedOAuthApps: allowlist(oauthApp, 'capability', {
     limited:
-      'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps.',
+      'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID.',
     empty: 'No OAuth apps are allowed.',
   }),
   disableMeetingRecording: booleanRestriction('capability', {
@@ -628,6 +621,13 @@ export const PERMISSION_GROUP_FIELDS = {
     default: false as boolean,
     enforcement: 'grant',
   },
+  disableBrowserSavedLogins: booleanRestriction('capability', {
+    scope: 'workspace-or-organization',
+    id: 'disable-browser-saved-logins',
+    label: 'Agent Sign-In',
+    category: 'Credentials & Access',
+    hint: "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser.",
+  }),
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS
@@ -635,9 +635,7 @@ export type PermissionGroupConfigKey = keyof PermissionGroupFields
 
 export type PermissionGroupRestrictionKey = {
   [K in PermissionGroupConfigKey]: PermissionGroupFields[K]['enforcement'] extends
-    | 'default'
-    | 'request'
-    | 'grant'
+    'default' | 'request' | 'grant'
     ? never
     : K
 }[PermissionGroupConfigKey]

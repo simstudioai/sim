@@ -21,7 +21,6 @@ import { tableInWorkspace } from '@/lib/table/rows/scope'
 import type {
   RowData,
   TableDefinition,
-  TableDeleteJobPayload,
   TableExportJobPayload,
   TableJobType,
 } from '@/lib/table/types'
@@ -64,7 +63,7 @@ export interface LatestJobRow {
   rowsProcessed: number
   error: string | null
   /**
-   * The one field {@link mapJobRow} needs out of {@link TableDeleteJobPayload},
+   * The one field {@link mapJobRow} needs out of `TableDeleteJobPayload`,
    * projected on its own so the read never drags the rest of the payload back.
    * `null` when the job has no payload, or a payload without the key.
    */
@@ -175,7 +174,7 @@ export async function markTableJobRunning(
   tableId: string,
   jobId: string,
   type: TableJobType,
-  /** Type-specific scope persisted to `table_jobs.payload` (e.g. {@link TableDeleteJobPayload})
+  /** Type-specific scope persisted to `table_jobs.payload` (e.g. `TableDeleteJobPayload`)
    *  so read paths can mask the job's effect while it runs. */
   payload?: unknown
 ): Promise<boolean> {

@@ -1,5 +1,4 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { type CallToolResult, McpServer, type ServerContext } from '@modelcontextprotocol/server'
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { parseRetryAfter } from '@sim/utils/retry'
@@ -7,7 +6,7 @@ import type { NextRequest } from 'next/server'
 import { chatSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
-import { type ApplicationOperation, admitsPersonalApiKey } from '@/lib/core/application'
+import { admitsPersonalApiKey, type ApplicationOperation } from '@/lib/core/application'
 import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { afterResponse } from '@/lib/core/utils/after-response'
@@ -180,12 +179,12 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
         inputSchema,
         annotations: KNOWLEDGE_MCP_READ_ONLY,
       },
-      async (input: unknown, extra: { signal: AbortSignal }) => {
+      async (input: unknown, ctx: ServerContext) => {
         const call = tool.prepare(input)
         return execute(
           name,
           call.operation,
-          extra.signal,
+          ctx.mcpReq.signal,
           (registry, signal, charge) =>
             call.run(
               {
@@ -228,23 +227,28 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
           openWorldHint: true,
         },
       },
-      async ({ query, chatId, ...filters }, extra) =>
-        execute('chat', organizationSearchChatOperation, extra.signal, async (registry, signal) => {
-          const { organizationSearchChat } = await import('@/lib/knowledge/application/chat')
-          const result = await organizationSearchChat.execute({
-            principal,
-            input: {
-              organizationId,
-              query,
-              chatId,
-              filters,
-              resultSecretRegistry: registry,
-              signal,
-            },
-            request,
-          })
-          return projectResult(result, registry)
-        })
+      async ({ query, chatId, ...filters }, ctx) =>
+        execute(
+          'chat',
+          organizationSearchChatOperation,
+          ctx.mcpReq.signal,
+          async (registry, signal) => {
+            const { organizationSearchChat } = await import('@/lib/knowledge/application/chat')
+            const result = await organizationSearchChat.execute({
+              principal,
+              input: {
+                organizationId,
+                query,
+                chatId,
+                filters,
+                resultSecretRegistry: registry,
+                signal,
+              },
+              request,
+            })
+            return projectResult(result, registry)
+          }
+        )
     )
   }
   for (const name of rest) registerOrganizationTool(name)

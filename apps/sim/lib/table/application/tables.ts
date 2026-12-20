@@ -2,6 +2,11 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { resolvePrincipalAttribution } from '@sim/auth/principal'
 import type { V2TableSortBy } from '@/lib/api/contracts/v2/tables'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
+import {
+  InsufficientWorkspacePermissionsError,
+  type WorkspaceUseCaseAuditEntry,
+} from '@/lib/core/application'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
@@ -10,6 +15,7 @@ import {
   loadActiveFolderPathIndex,
   resolveFolderPathFilter,
 } from '@/lib/folders/queries'
+import { authorizeTableOperation } from '@/lib/table/application/authorization'
 import { defineAuthorizedTableUseCase } from '@/lib/table/application/authorized-table-use-case'
 import {
   resolveActiveTableContext,
@@ -23,6 +29,7 @@ import {
 } from '@/lib/table/application/folder-paths'
 import { tableOperations } from '@/lib/table/application/operations'
 import { getWorkspaceTableLimits } from '@/lib/table/billing'
+import { TABLE_NOT_FOUND_MESSAGE } from '@/lib/table/constants'
 import { signalTableSchemaChanged } from '@/lib/table/events'
 import {
   createTable,
@@ -35,9 +42,17 @@ import {
   restoreTable,
   type TableScope,
   updateTableDescription,
+  updateTableLocks,
+  withTableWriteTx,
 } from '@/lib/table/service'
 import type { TableWriteTx } from '@/lib/table/tx'
-import type { TableDefinition, TableSchema } from '@/lib/table/types'
+import {
+  TABLE_LOCK_FLAGS,
+  TABLE_LOCK_KINDS,
+  type TableDefinition,
+  type TableLocks,
+  type TableSchema,
+} from '@/lib/table/types'
 
 export interface ListTablesInput {
   workspaceId: string
@@ -391,6 +406,144 @@ export const updateTableUseCase = defineAuthorizedTableUseCase({
   },
   afterSuccess({ context, result }) {
     if (result.changed.length > 0) signalTableSchemaChanged(context.table.id)
+  },
+})
+
+export interface UpdateTableSettingsInput {
+  tableId: string
+  workspaceId: string
+  name?: string
+  /** The folder to file the table in, or `null` for the workspace root; absent leaves it. */
+  folderId?: string | null
+  locks?: Partial<TableLocks>
+}
+
+export interface UpdateTableSettingsResult {
+  /** The table as this write left it, read inside its transaction. */
+  table: TableDefinition
+  previousName: string
+  renamed: boolean
+  moved: boolean
+  /** The lock flags before and after, when the request carried a lock change. */
+  locks: { before: TableLocks; after: TableLocks } | null
+}
+
+/** The lock kinds whose flag differs between `before` and `after`. */
+function flippedLockKinds(before: TableLocks, after: TableLocks) {
+  return TABLE_LOCK_KINDS.filter(
+    (kind) => before[TABLE_LOCK_FLAGS[kind]] !== after[TABLE_LOCK_FLAGS[kind]]
+  )
+}
+
+/**
+ * Changes a table's name, folder and locks in one transaction, under the table's schema lock: the
+ * request either lands whole or not at all, so a refused rename cannot leave a lock change behind.
+ *
+ * `tables.update` is the floor. A lock change also demands `tables.locks.update` (admin), checked
+ * before anything is written. A folder must be an active `table` folder of the same workspace, so
+ * a folder id from another resource's tree cannot file the table where Tables never lists it.
+ */
+export const updateTableSettingsUseCase = defineAuthorizedTableUseCase({
+  operation: tableOperations.update,
+  resolveContext: ({ input }: { input: UpdateTableSettingsInput }) =>
+    resolveActiveTableContext({
+      tableId: input.tableId,
+      assertedWorkspaceId: input.workspaceId,
+    }),
+  async execute({ principal, input, context }): Promise<UpdateTableSettingsResult> {
+    if (input.locks !== undefined) {
+      try {
+        await authorizeTableOperation(principal, tableOperations.updateLocks, context)
+      } catch (error) {
+        if (!(error instanceof InsufficientWorkspacePermissionsError)) throw error
+        throw new ForbiddenOperationError(
+          'INSUFFICIENT_WORKSPACE_ROLE',
+          'Admin access required to change table locks'
+        )
+      }
+    }
+    const { folderId, name, locks } = input
+    if (folderId && !(await findActiveFolder(folderId, context.workspaceId, 'table'))) {
+      throw new OrchestrationError('not_found', 'Folder not found in this workspace')
+    }
+
+    return withTableWriteTx(
+      context.table.id,
+      async (table, tx) => {
+        const lockChange =
+          locks === undefined
+            ? null
+            : await updateTableLocks(table.id, locks, generateRequestId(), tx)
+        const renamed = name !== undefined && name !== table.name
+        if (renamed) {
+          await renameTable(table.id, name, generateRequestId(), {
+            expectedWorkspaceId: context.workspaceId,
+            tx,
+          })
+        }
+        const moved = folderId !== undefined && folderId !== (table.folderId ?? null)
+        if (moved) {
+          await moveTableToFolder(table.id, context.workspaceId, folderId, generateRequestId(), {
+            tx,
+          })
+        }
+        // Read under the lock, so the response and audit name what this write left.
+        const written = await getTableById(table.id, { tx: tx.trx })
+        if (!written) throw new OrchestrationError('not_found', TABLE_NOT_FOUND_MESSAGE)
+        return {
+          table: written,
+          previousName: table.name,
+          renamed,
+          moved,
+          locks: lockChange && { before: lockChange.previousLocks, after: lockChange.table.locks },
+        }
+      },
+      { expectedWorkspaceId: context.workspaceId }
+    )
+  },
+  projectAudit({ result }) {
+    const { table } = result
+    const entries: WorkspaceUseCaseAuditEntry[] = []
+    const { before, after } = result.locks ?? {}
+    const flipped = before && after ? flippedLockKinds(before, after) : []
+    if (after && flipped.length > 0) {
+      entries.push({
+        action: AuditAction.TABLE_UPDATED,
+        resourceType: AuditResourceType.TABLE,
+        resourceId: table.id,
+        resourceName: table.name,
+        description: `Table locks changed: ${flipped
+          .map((kind) => `${kind} ${after[TABLE_LOCK_FLAGS[kind]] ? 'locked' : 'unlocked'}`)
+          .join(', ')}`,
+        metadata: { op: 'update_locks', before, after },
+      })
+    }
+    if (result.renamed) {
+      entries.push({
+        action: AuditAction.TABLE_UPDATED,
+        resourceType: AuditResourceType.TABLE,
+        resourceId: table.id,
+        resourceName: table.name,
+        description: `Renamed table to "${table.name}"`,
+        metadata: { op: 'rename', previousName: result.previousName },
+      })
+    }
+    if (result.moved) {
+      entries.push({
+        action: AuditAction.TABLE_UPDATED,
+        resourceType: AuditResourceType.TABLE,
+        resourceId: table.id,
+        resourceName: table.name,
+        description: table.folderId
+          ? `Moved table "${table.name}" into a folder`
+          : `Moved table "${table.name}" to the workspace root`,
+        metadata: { op: 'move', folderId: table.folderId ?? null },
+      })
+    }
+    return entries
+  },
+  afterSuccess({ context, result }) {
+    if (result.renamed || result.moved || result.locks) signalTableSchemaChanged(context.table.id)
   },
 })
 

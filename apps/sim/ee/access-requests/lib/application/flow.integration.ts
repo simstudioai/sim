@@ -145,6 +145,13 @@ beforeAll(async () => {
       organization_id text REFERENCES organization(id), user_id text REFERENCES "user"(id),
       assigned_by text, assigned_at timestamp DEFAULT now()
     );
+    CREATE TABLE access_grant (LIKE public.access_grant INCLUDING ALL);
+    CREATE TABLE access_grant_item (LIKE public.access_grant_item INCLUDING ALL);
+    CREATE TABLE access_grant_scope (LIKE public.access_grant_scope INCLUDING ALL);
+    CREATE TABLE access_grant_member (LIKE public.access_grant_member INCLUDING ALL);
+    CREATE TABLE access_grant_directory_group (LIKE public.access_grant_directory_group INCLUDING ALL);
+    CREATE TABLE scim_user (LIKE public.scim_user INCLUDING ALL);
+    CREATE TABLE scim_group_member (LIKE public.scim_group_member INCLUDING ALL);
     CREATE TABLE organization_member_usage_limit (
       id text PRIMARY KEY, organization_id text, user_id text, usage_limit numeric,
       set_by text, created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now(),
@@ -185,13 +192,9 @@ beforeAll(async () => {
   `)
   select.mockImplementation((fields) => database.select(fields))
   transaction.mockImplementation((callback) => database.transaction(callback))
-})
 
-/**
- * Every transition records its organization webhook event through the provisioned
- * `enqueue_organization_webhook_event`, copied into this schema so it writes to the tables here.
- */
-beforeAll(async () => {
+  // Every transition records its organization webhook event through the provisioned
+  // `enqueue_organization_webhook_event`, copied into this schema so it writes to the tables here.
   await connection.unsafe(`
     CREATE TABLE organization_webhook_endpoint
       (LIKE public.organization_webhook_endpoint INCLUDING DEFAULTS INCLUDING CONSTRAINTS);
@@ -506,6 +509,7 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
       'member',
       'primary',
       'org',
+      { grants: true },
       database
     )
     expect(effective).toMatchObject({

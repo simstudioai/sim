@@ -15,8 +15,8 @@ import {
   type UsageBreakdownDimension,
 } from '@/lib/api/contracts/organization-usage'
 import {
-  type OrganizationUsageWindowKey,
   organizationUsageKeys,
+  type OrganizationUsageWindowKey,
 } from '@/hooks/queries/utils/organization-usage-keys'
 
 const ORGANIZATION_USAGE_OVERVIEW_STALE_TIME = 60 * 1000

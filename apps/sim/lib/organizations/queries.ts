@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import {
-  type InvitationStatus,
   invitation,
+  type InvitationStatus,
   invitationWorkspaceGrant,
   member,
   organization,
@@ -12,11 +12,11 @@ import { and, eq, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import {
   type CursorKey,
   encodeKeyset,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   searchFilter,
   textKey,
@@ -228,9 +228,7 @@ type OrganizationWorkspace = ReturnType<typeof presentOrganizationWorkspace>
  * whose every row has it: `retired` or `deleted`, and `deleted`.
  */
 export type OrganizationWorkspaceListSortBy =
-  | OrganizationWorkspaceSortBy
-  | 'retiredAt'
-  | 'archivedAt'
+  OrganizationWorkspaceSortBy | 'retiredAt' | 'archivedAt'
 
 const workspaceIdKey = textKey<OrganizationWorkspace>(workspace.id, (row) => row.id)
 const workspaceSortKeys = {

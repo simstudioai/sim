@@ -101,11 +101,17 @@ export type DocumentProcessingStatus = (typeof DOCUMENT_PROCESSING_STATUSES)[num
 /** An intentional source omission, separate from the backward-compatible processing state. */
 export type DocumentProcessingOutcome = 'skipped' | null
 
-/** Displays an intentional source outcome while accepting responses from older servers. */
+/**
+ * The status to show for a document: an intentional source outcome over the stored state, and a
+ * stalled run as `failed`, since nothing will finish it and retrying is the way forward. Accepts
+ * responses from older servers, which carry neither field.
+ */
 export function getDocumentIndexingStatus(document: {
   processingStatus: string
   processingOutcome?: DocumentProcessingOutcome
+  processingStalled?: boolean
 }): string {
+  if (document.processingStalled) return 'failed'
   return document.processingOutcome ?? document.processingStatus
 }
 

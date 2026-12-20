@@ -4,6 +4,7 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { filterUndefined, isPlainRecord, isRecordLike } from '@sim/utils/object'
 import { createCopilotWorkspaceApiKey } from '@/lib/api-key/application/create-api-key'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { retainSandboxExecution } from '@/lib/execution/remote-sandbox/observer'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
@@ -357,7 +358,7 @@ function assertWorkflowMutationNotAborted(
   message = 'Request aborted before workflow mutation could be applied.'
 ): void {
   if (context.abortSignal?.aborted) {
-    throw new Error(message)
+    throw new OrchestrationError('conflict', message)
   }
 }
 

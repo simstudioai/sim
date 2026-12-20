@@ -56,6 +56,8 @@ export async function readInvitationApproval(
     userId,
     workspaceId,
     organizationId,
+    /** `invitationApproval` is a preference, which no grant lifts. */
+    { grants: false },
     executor
   )
   return { organizationId, groupRequires: config?.invitationApproval === 'required', isApprover }

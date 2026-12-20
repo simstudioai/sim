@@ -169,11 +169,13 @@ BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 ENCRYPTION_KEY=$(openssl rand -hex 32)
 INTERNAL_API_SECRET=$(openssl rand -hex 32)
 CRON_SECRET=$(openssl rand -hex 32)
+API_ENCRYPTION_KEY=$(openssl rand -hex 32)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
+COMPOSE_FILE=docker-compose.prod.yml
 EOF
 
 # Start Sim
-docker compose -f docker-compose.prod.yml up -d
+docker compose up -d
 ```
 
 Access the application at [http://localhost:3000/](http://localhost:3000/)
@@ -189,7 +191,7 @@ To use local models with Sim, either point it at an Ollama server you already ru
   ollama pull gemma3:4b
 
   echo 'OLLAMA_URL=http://host.docker.internal:11434' >> .env
-  docker compose -f docker-compose.prod.yml up -d
+  docker compose up -d
   ```
 
   Ollama must listen on an interface the container can reach (`OLLAMA_HOST=0.0.0.0:11434`). For an Ollama server elsewhere, set `OLLAMA_URL` to its address instead.
@@ -197,16 +199,18 @@ To use local models with Sim, either point it at an Ollama server you already ru
 - **Bundled Ollama**: layer `docker-compose.ollama.yml` on the production file, with exactly one of the `gpu` or `cpu` profiles, then pull the starter model once:
 
   ```bash
+  # In .env, change COMPOSE_FILE to docker-compose.prod.yml:docker-compose.ollama.yml
+  # (; instead of : on Windows) so every docker compose command layers both files, then:
   echo 'OLLAMA_URL=http://ollama:11434' >> .env
 
   # With NVIDIA GPU support
-  docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile gpu up -d
+  docker compose --profile gpu up -d
 
   # Without GPU (CPU only)
-  docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile cpu up -d
+  docker compose --profile cpu up -d
 
   # Pull gemma3:4b into the running server
-  docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile setup run --rm model-setup
+  docker compose --profile setup run --rm model-setup
   ```
 
 ### Option 3: Manual Setup
@@ -283,7 +287,7 @@ If you prefer not to use Docker. **All commands run from the repository root unl
 
    ```bash
    bun run type-check   # TypeScript across every workspace
-   bun run lint:check   # Biome lint across every workspace
+   bun run lint:check   # bun lint + bun fmt --check across the repo
    bun run test         # Setup CLI Bun tests, then Vitest across every workspace
    ```
 
@@ -586,7 +590,7 @@ This visibility system ensures clean user interfaces while maintaining full flex
 
 ### Guidelines & Best Practices
 
-- **Code Style:** Follow the project's Biome configurations. Use meaningful variable names and small, focused functions.
+- **Code Style:** Follow the `[lint]` and `[fmt]` configuration in `bunfig.toml`. Use meaningful variable names and small, focused functions.
 - **Documentation:** Clearly document the purpose, inputs, outputs, and any special behavior for your block/tool.
 - **Error Handling:** Implement robust error handling and provide user-friendly error messages.
 - **Parameter Visibility:** Always specify the appropriate visibility level for each parameter to ensure proper UI behavior and LLM integration.

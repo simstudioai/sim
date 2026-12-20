@@ -1,6 +1,6 @@
 'use client'
 
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { MEETING_DOC_MAX_BYTES, MEETING_DOC_MAX_CHARACTERS } from '@/lib/meetings/constants'
@@ -12,9 +12,9 @@ import { useKeepMeetingEdit, useRefreshMeeting } from '@/hooks/queries/meetings'
 
 /** The editor is for the meeting's owner, so nobody who only reads one loads it. */
 const LiveMarkdownDocument = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/live-markdown-document'
-  ).then(({ LiveMarkdownDocument }) => ({ default: LiveMarkdownDocument }))
+  import('@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/live-markdown-document').then(
+    ({ LiveMarkdownDocument }) => ({ default: LiveMarkdownDocument })
+  )
 )
 
 const PARTS = {
@@ -42,6 +42,14 @@ export function MeetingDocument({
   onLineSelect,
 }: MeetingDocumentProps) {
   const keepEdit = useKeepMeetingEdit(organizationId, meeting.id)
+  const [summaryEdited, setSummaryEdited] = useState(false)
+  const { summary } = meeting
+  // Shown as edited from the first keystroke, though a read of the meeting before the edit is saved
+  // would say otherwise, so that writing the summary again asks first.
+  useEffect(() => {
+    if (summaryEdited && summary && !summary.edited)
+      keepEdit({ summary: { ...summary, edited: true } })
+  }, [summaryEdited, summary, keepEdit])
   const refreshMeeting = useRefreshMeeting(organizationId, meeting.id)
   const meetingPath = organizationRoutes(organizationId).meeting(meeting.id)
   const saved =
@@ -68,10 +76,11 @@ export function MeetingDocument({
           return line !== null
         }}
         onWriteAccessLost={refreshMeeting}
+        onEdit={part === 'summary' ? () => setSummaryEdited(true) : undefined}
         onLeave={(doc, toMarkdown) => {
           if (part === 'notes') return keepEdit({ notes: toMarkdown(doc) })
           const { gist, rest } = splitSummaryDoc(doc)
-          keepEdit({ summary: { gist, body: toMarkdown(rest) } })
+          keepEdit({ summary: { gist, body: toMarkdown(rest), edited: true } })
         }}
         readOnlyView={savedView}
       />

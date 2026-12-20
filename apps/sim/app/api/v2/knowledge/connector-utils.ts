@@ -1,8 +1,8 @@
 import {
   type V2KnowledgeConnector,
   type V2KnowledgeConnectorDetail,
-  type V2KnowledgeConnectorDocument,
   v2KnowledgeConnectorDetailSchema,
+  type V2KnowledgeConnectorDocument,
   v2KnowledgeConnectorDocumentSchema,
   v2KnowledgeConnectorSchema,
   v2KnowledgeConnectorSyncLogSchema,

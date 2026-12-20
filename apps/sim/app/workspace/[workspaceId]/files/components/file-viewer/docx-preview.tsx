@@ -35,7 +35,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
   const releaseShownRef = useRef(() => {})
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
-  const [renderError, setRenderError] = useState<string | null>(null)
+  const [renderError, setRenderError] = useState<Error | null>(null)
   const [shown, setShown] = useState<ShownDocx | null>(null)
   const { scrollRef, contentRef, toolbar } = usePagedView({
     pageCount: shown?.pageCount ?? 0,
@@ -70,12 +70,11 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
         })
       } catch (err) {
         if (cancelled) return
-        const msg = toError(err).message || 'Failed to render document'
-        logger.error('DOCX render failed', { error: msg })
+        logger.error('DOCX render failed', { error: toError(err).message })
         contentRef.current?.replaceChildren()
         releaseShownRef.current()
         setShown(null)
-        setRenderError(msg)
+        setRenderError(toError(err))
       }
     }
 
@@ -91,11 +90,11 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--surface-1)]'>
-      {error === null && <PreviewToolbar {...toolbar} />}
+      {shown && error === null && <PreviewToolbar {...toolbar} />}
       {/* Paint containment stops a file's fixed positioning from drawing over the app. */}
       <div
         ref={scrollRef}
-        className='relative min-h-0 flex-1 overflow-auto bg-[var(--surface-1)] contain-paint [scrollbar-gutter:stable]'
+        className='relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)] contain-paint'
       >
         {!shown && !error && PREVIEW_LOADING_OVERLAY}
         {error !== null && (
@@ -108,7 +107,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
           {/* Holds only what docx-preview rendered, so the overrides are for its own stylesheet. */}
           <div
             ref={contentRef}
-            className='relative [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:shadow-medium! [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0!'
+            className='relative [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0! [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:shadow-medium!'
           />
         </div>
       </div>

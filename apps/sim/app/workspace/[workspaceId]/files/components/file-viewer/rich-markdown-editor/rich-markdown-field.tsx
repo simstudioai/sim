@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChipTextarea, chipFieldSurfaceClass, cn, toast } from '@sim/emcn'
+import { chipFieldSurfaceClass, ChipTextarea, cn, toast } from '@sim/emcn'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import type { JSONContent, Range } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
@@ -412,7 +412,7 @@ function LoadedRichMarkdownField({
           !disabled && !isStreaming && 'cursor-text',
           // Match the chip fields' disabled chrome (dimmed, not copyable) while
           // keeping the container scrollable; streaming stays full-strength.
-          disabled && !isStreaming && 'select-none opacity-50',
+          disabled && !isStreaming && 'opacity-50 select-none',
         ],
         isBare && 'min-h-full w-full'
       )}
@@ -549,7 +549,7 @@ function RawMarkdownField({
         className={cn(
           'w-full resize-none border-none bg-transparent p-0 text-current caret-current outline-hidden focus-visible:outline-hidden',
           'scrollbar-none placeholder:text-current placeholder:opacity-55',
-          lockedView && 'select-none opacity-50',
+          lockedView && 'opacity-50 select-none',
           autoGrow && 'overflow-hidden',
           proseClassName
         )}
@@ -570,7 +570,7 @@ function RawMarkdownField({
       viewOnly={lockedView}
       readOnly={isStreaming}
       tabIndex={lockedView ? -1 : undefined}
-      className={cn(lockedView && 'select-none opacity-50', autoGrow && 'overflow-hidden')}
+      className={cn(lockedView && 'opacity-50 select-none', autoGrow && 'overflow-hidden')}
       style={{ minHeight: boxMinHeight, maxHeight }}
     />
   )

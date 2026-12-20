@@ -3,13 +3,13 @@
 import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import {
   Chip,
-  ComposerActionButton,
   cn,
+  ComposerActionButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { ArrowUp, Paperclip, Plus, Search, Slash, StopFilled } from '@sim/emcn/icons'
 import { UNAVAILABLE_CONTEXT_NOTICE } from '@/lib/mothership/chat/context'

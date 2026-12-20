@@ -4,10 +4,10 @@ import {
   captureRevealedSimKeys,
   extractRevealedSimKeys,
   extractRevealedSimKeysFromBlocks,
-  type RevealedSimKey,
-  type RevealedSimKeysByMessage,
   redactSensitiveContent,
   restoreRevealedSimKeysForMessage,
+  type RevealedSimKey,
+  type RevealedSimKeysByMessage,
   toolResultForModel,
 } from './sim-key-redaction'
 

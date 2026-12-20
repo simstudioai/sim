@@ -67,8 +67,8 @@ import {
   markdownCell,
   printRefusal,
   refusedExitCode,
-  SUMMARY_ROWS,
   shellWord,
+  SUMMARY_ROWS,
   summaryFileFlag,
   summaryFileOption,
   summaryMarker,
@@ -91,11 +91,11 @@ import {
 import { printSideEffects } from './workflow-run-follow'
 import {
   type NamedTestRun,
-  type RunOutcome,
-  type RunRequest,
   readRuns,
   runFlags,
   runLabel,
+  type RunOutcome,
+  type RunRequest,
   runTests,
 } from './workflow-test-runs'
 

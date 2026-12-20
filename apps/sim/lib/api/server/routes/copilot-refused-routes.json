@@ -35,6 +35,51 @@
     "operation": "organizations.read"
   },
   {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/access-grants",
+    "operation": "access_grants.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/access-grants",
+    "operation": "access_grants.create"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]",
+    "operation": "access_grants.read"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]",
+    "operation": "access_grants.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]",
+    "operation": "access_grants.delete"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]/members",
+    "operation": "access_grants.members.add"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]",
+    "operation": "access_grants.members.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]",
+    "operation": "access_grants.members.remove"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/holders",
+    "operation": "access_grants.item_holders"
+  },
+  {
     "method": "POST",
     "path": "/api/v2/organizations/[organizationId]/access-requests",
     "operation": "access_requests.create"
@@ -143,6 +188,11 @@
     "method": "DELETE",
     "path": "/api/v2/organizations/[organizationId]/members/[userId]",
     "operation": "organizations.members.remove"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/members/[userId]/effective-access",
+    "operation": "access_grants.effective_access"
   },
   {
     "method": "GET",

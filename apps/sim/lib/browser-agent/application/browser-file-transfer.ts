@@ -11,6 +11,7 @@ import {
   getRunSegment,
 } from '@/lib/mothership/async-runs/repository'
 import { readChatAttachment } from '@/lib/mothership/chat/application/read-attachment'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import {
   fetchWorkspaceFileBuffer,
   loadActiveWorkspaceContext,
@@ -84,6 +85,7 @@ async function resolveBrowserFileTransferWorkspaceId({
   const target = await resolveInvocationWorkspace(
     {
       userId: run.userId,
+      userIsActing: !(await isStandInChat(run.chatId)),
       chatId: run.chatId,
       workspaceId: run.workspaceId ?? undefined,
       organizationId: run.organizationId ?? undefined,

@@ -7,20 +7,10 @@ import { scrubUrl } from '@/main/observability'
 const logger = createLogger('DesktopNavigation')
 
 export type MainNavigationAction =
-  | 'in-app'
-  | 'idp-system-login'
-  | 'idp-system-connect'
-  | 'external'
-  | 'app-link'
-  | 'deny'
+  'in-app' | 'idp-system-login' | 'idp-system-connect' | 'external' | 'app-link' | 'deny'
 
 export type WindowOpenAction =
-  | 'popup-mcp'
-  | 'popup-blank'
-  | 'popup-internal'
-  | 'external'
-  | 'app-link'
-  | 'deny'
+  'popup-mcp' | 'popup-blank' | 'popup-internal' | 'external' | 'app-link' | 'deny'
 
 export type BlankChildAction = 'internal' | 'popup' | 'external' | 'ignore' | 'deny'
 

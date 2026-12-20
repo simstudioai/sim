@@ -11,8 +11,8 @@ import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
 import {
-  type BillingPolicySponsorship,
   billingPolicy,
+  type BillingPolicySponsorship,
   type UsageCapEnforcement,
 } from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription, isTrialingSubscription } from '@/lib/billing/subscriptions/utils'

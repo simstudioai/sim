@@ -27,8 +27,7 @@ const RecoveryBackoffSchema = z.object({
 export type RecoveryBackoff = z.infer<typeof RecoveryBackoffSchema>
 
 export type RecoveryPlan =
-  | { kind: 'wait' }
-  | { kind: 'claim' | 'exhausted'; backoff: RecoveryBackoff }
+  { kind: 'wait' } | { kind: 'claim' | 'exhausted'; backoff: RecoveryBackoff }
 
 /**
  * Exponential backoff with a restart limit for taking over a run, as a supervisor

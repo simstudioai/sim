@@ -12,7 +12,7 @@
     "specifications": 7,
     "paths": 201,
     "metaFiles": 24,
-    "assets": 187,
+    "assets": 186,
     "components": {
       "WorkflowPreview": 39,
       "Callout": 163,
@@ -6225,6 +6225,13 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "b2e5da15846fe3662c71eb61305b38d027781ca22ec16f281440b0305452b1af",
+          "bytes": 61,
+          "line": 351
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "229448ff3c47ffdfdd720fb88b38edcf58f51d063f7b7836d4f4fdc478f99b5c",
           "bytes": 69,
           "line": 258
@@ -11703,6 +11710,69 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "69a65651bc5a79c09ad2ee206b23305ee83ac0b1983ec10f2dcd1f1258e9494e",
+          "bytes": 32,
+          "line": 1926
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "1ed8c9c0db956dbd7c8258fc4954049b8c0d697863992fcedbae26f41df5f469",
+          "bytes": 44,
+          "line": 1950
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "adb080d7fde2fbfa8174b970b0d54bf4dee6cde39259194983d108d1ae70a250",
+          "bytes": 44,
+          "line": 1986
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "6d00cbf61e9539835425524805d9e3b37f739113f5e429d97f9396abe5bec001",
+          "bytes": 27,
+          "line": 1982
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "c52b0c2c72417199c9dc2ce908a80db5a91d460ab09be30e292a3ce414704410",
+          "bytes": 27,
+          "line": 2011
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "62d756b27726552f515c30b5eb3ed9d00d7cda5eec2f33338ee7696abdf5f653",
+          "bytes": 24,
+          "line": 2033
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "34b0b3fea797f4a241a556971621d234a70763209a0ca2a1dc88f3e2fd69ff99",
+          "bytes": 25,
+          "line": 2054
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "c60a76e853b264cea0d8935524285bd6f9bf506e8600298927337600eb4efb06",
+          "bytes": 28,
+          "line": 2075
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "1fb74a9562224bf79cceea33071609efd50a0bb77aa695241035b6adbe41110c",
+          "bytes": 27,
+          "line": 2097
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "760a88e6d91ed147f40d39808ae39d178b6c38b61a5c69dd37755079cff376c2",
           "bytes": 69,
           "line": 1930
@@ -12501,23 +12571,9 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "08f1a585205b784ac0527c4ffb9aae95a4d8bd1702abddb87d1aa25415de45d2",
-          "bytes": 38,
-          "line": 4861
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "b13a5baa66d3912c6028724adbfd95fb85a34b32f9baa2a3c98c037c0bcc5ffb",
-          "bytes": 52,
-          "line": 5131
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "48db7b80230d7b53079f0758ea58b968676df1a305c561f025f0fb629b1101cf",
-          "bytes": 52,
-          "line": 5151
+          "sha256": "b2e5da15846fe3662c71eb61305b38d027781ca22ec16f281440b0305452b1af",
+          "bytes": 61,
+          "line": 5458
         },
         {
           "lang": "bash",
@@ -12553,6 +12609,27 @@
           "sha256": "cba02b44f48f44f069fb55f48ec4e680a49b71ab99d8e7013ff4113236cd6e19",
           "bytes": 51,
           "line": 4999
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "08f1a585205b784ac0527c4ffb9aae95a4d8bd1702abddb87d1aa25415de45d2",
+          "bytes": 38,
+          "line": 4861
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b13a5baa66d3912c6028724adbfd95fb85a34b32f9baa2a3c98c037c0bcc5ffb",
+          "bytes": 52,
+          "line": 5131
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "48db7b80230d7b53079f0758ea58b968676df1a305c561f025f0fb629b1101cf",
+          "bytes": 52,
+          "line": 5151
         },
         {
           "lang": "bash",
@@ -18977,7 +19054,15 @@
         }
       ],
       "expressions": [],
-      "codeFences": [],
+      "codeFences": [
+        {
+          "lang": "xml",
+          "meta": null,
+          "sha256": "e316767821707c450c4fbce0e516593b55af8ee77113d4996632023fa73693f6",
+          "bytes": 229,
+          "line": 52
+        }
+      ],
       "links": [
         "https://www.sim.ai/api/desktop/update/download",
         "https://github.com/simstudioai/sim/releases",
@@ -175845,6 +175930,13 @@
           "line": 178
         },
         {
+          "lang": "yaml",
+          "meta": "title=\".gitlab-ci.yml\"",
+          "sha256": "7e40178ce02cf63c85e7d6a2cafba299c4e730d2db35cef0a2fd296bd91923a4",
+          "bytes": 1473,
+          "line": 227
+        },
+        {
           "lang": "bash",
           "meta": null,
           "sha256": "41bf831b3ed549af4ccc27fd71179fb8ba17801331f112f2db934e7ea324ed34",
@@ -231243,11 +231335,6 @@
       "path": "static/files/editor/overview.png",
       "bytes": 33521,
       "sha256": "38707cf8137ef658d070821489e1f49c930510e97420e8f3cf8f3b72677cc490"
-    },
-    {
-      "path": "static/fonts/Soehne-Kraftig.ttf",
-      "bytes": 96964,
-      "sha256": "3c6fd989e66f7b325f08f9dc194523c49e76f2cedfa98268b86bf6938c35910b"
     },
     {
       "path": "static/getting-started/first-run.webp",

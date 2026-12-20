@@ -79,10 +79,10 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
         return []
       const ready = Boolean(
         viewer.emailVerified &&
-          group?.status === 'active' &&
-          option.status === 'active' &&
-          option.configurationStatus === 'ready' &&
-          (!source || approvals.get(source))
+        group?.status === 'active' &&
+        option.status === 'active' &&
+        option.configurationStatus === 'ready' &&
+        (!source || approvals.get(source))
       )
       const target: SearchConnectionTarget = {
         type: 'link',

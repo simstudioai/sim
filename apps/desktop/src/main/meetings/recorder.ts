@@ -1,11 +1,12 @@
-import type {
-  DesktopMeetingActionResult,
-  DesktopMeetingNotice,
-  DesktopMeetingRecording,
-  DesktopMeetingRefusal,
-  DesktopMeetingStart,
-  DesktopMeetingTrack,
-  DesktopMeetingTranscriptEvent,
+import {
+  type DesktopMeetingActionResult,
+  type DesktopMeetingNotice,
+  type DesktopMeetingRecording,
+  type DesktopMeetingRefusal,
+  type DesktopMeetingStart,
+  type DesktopMeetingTrack,
+  type DesktopMeetingTranscriptEvent,
+  isLivePhase,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import type { SpeechSession } from '@sim/speech-protocol'
@@ -68,6 +69,8 @@ export interface MeetingCapture {
   /** Stops hearing at once. */
   abort(): void
   retry(track: DesktopMeetingTrack): void
+  /** Hears the person through another microphone from now on; null is the Mac's default. */
+  switchMicrophone(microphone: string | null): void
 }
 
 interface RecorderDeps {
@@ -407,7 +410,7 @@ export class MeetingRecorder {
 
   private live(): Meeting | null {
     const { meeting } = this
-    return meeting && (meeting.phase === 'recording' || meeting.phase === 'paused') ? meeting : null
+    return meeting && isLivePhase(meeting.phase) ? meeting : null
   }
 
   private changed(): void {

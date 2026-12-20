@@ -7,8 +7,8 @@ import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
-import type { FunctionExecuteBody } from '@/lib/api/contracts'
 import { getBYOKKey } from '@/lib/api-key/byok'
+import type { FunctionExecuteBody } from '@/lib/api/contracts'
 import type { InternalSandboxProfile } from '@/lib/auth/internal'
 import {
   BILLING_ATTRIBUTION_HEADER,
@@ -56,7 +56,7 @@ import { getBaseUrl, getInternalApiBaseUrl } from '@/lib/core/utils/urls'
 import { collectUserFilesById, isUserFile } from '@/lib/core/utils/user-file'
 import { isSameOrigin } from '@/lib/core/utils/validation'
 import { REJECTED_TOKEN_MINIMUM_AGE_MS } from '@/lib/credentials/token-request-resilience'
-import { SIM_VIA_HEADER, serializeCallChain } from '@/lib/execution/call-chain'
+import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import {
   INTERNAL_EXECUTION_DEADLINE_HEADER,
   serializeExecutionDeadlineHeader,
@@ -93,9 +93,10 @@ import {
 } from '@/lib/internal/tool-operations/file-result.server'
 import { getInternalToolOperationHandler } from '@/lib/internal/tool-operations/registry.server'
 import { MAX_TOOL_RESPONSE_BODY_BYTES } from '@/lib/internal/tool-operations/response-limits'
-import type {
-  AuthorizedServiceAccountCredential,
-  InternalToolOperationContext,
+import {
+  type AuthorizedServiceAccountCredential,
+  internalToolHoldsGrants,
+  type InternalToolOperationContext,
 } from '@/lib/internal/tool-operations/types'
 import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
@@ -114,13 +115,17 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
-import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
+import {
+  governedSubjectHoldsGrants,
+  governedSubjectUserId,
+} from '@/lib/permission-groups/governed-subject'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
 import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
 import { markWorkspaceFileSecretProvenanceUnknown } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import { assertPermissionsAllowed } from '@/ee/access-control/utils/permission-check'
 import { isCustomTool, isMcpTool } from '@/executor/constants'
 import { resolveSkillContent } from '@/executor/handlers/agent/skills-resolver'
@@ -227,13 +232,11 @@ function resolveToolScope(
     executionId: (executionContext?.executionId ?? ctx?.executionId) as string | undefined,
     callChain: (executionContext?.callChain ?? ctx?.callChain) as string[] | undefined,
     isDeployedContext: (executionContext?.isDeployedContext ?? ctx?.isDeployedContext) as
-      | boolean
-      | undefined,
+      boolean | undefined,
     enforceCredentialAccess: (executionContext?.enforceCredentialAccess ??
       ctx?.enforceCredentialAccess) as boolean | undefined,
     copilotToolExecution: (executionContext?.copilotToolExecution ?? ctx?.copilotToolExecution) as
-      | boolean
-      | undefined,
+      boolean | undefined,
     /**
      * Defaults to what the surface's other flag already implied, so every
      * existing caller keeps its behavior: Copilot resolves both forms, and a
@@ -254,12 +257,16 @@ function resolveToolScope(
 function createInternalToolOperationContext(
   context: ExecutionContext
 ): InternalToolOperationContext {
+  const governed = governedSubjectUserId(context.userId, context)
   return {
     workflowId: context.workflowId,
     workspaceId: context.workspaceId,
     executionId: context.executionId,
     userId: context.userId,
-    governedUserId: governedSubjectUserId(context.userId, context) ?? null,
+    governedUserId: governed ?? null,
+    governedSubjectHoldsGrants: governed
+      ? governedSubjectHoldsGrants(governed, context, false)
+      : false,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,
@@ -1922,15 +1929,13 @@ async function executeToolImplementation(
 
     const scope = resolveToolScope(params, executionContext)
     if (operationContext?.requestMode === 'assistant') {
-      const { assertAssistantIntegrationCall } = await import(
-        '@/lib/mothership/assistant/tool-policy'
-      )
+      const { assertAssistantIntegrationCall } =
+        await import('@/lib/mothership/assistant/tool-policy')
       const { getToolMetadata } = await import('@/tools/metadata')
       const { _context, ...modelParams } = params
       assertAssistantIntegrationCall(getToolMetadata(toolId), modelParams)
-      const { requireAssistantActionExecution } = await import(
-        '@/lib/assistant-actions/execution-scope'
-      )
+      const { requireAssistantActionExecution } =
+        await import('@/lib/assistant-actions/execution-scope')
       await requireAssistantActionExecution(operationContext, toolId, modelParams)
       scope.envReferenceMode = 'off'
       scope.userId = operationContext.userId
@@ -1953,17 +1958,40 @@ async function executeToolImplementation(
       completePendingSecretActivation = resolvedSecretTraceRegistry.beginPendingActivation()
     }
 
+    /**
+     * A call made under an operation context and outside a run (Chat, a direct API call) has no
+     * block for the executor to have judged, so the tool is judged against the blocks that expose
+     * it, and a call with no workspace by its organization's policy.
+     */
+    const callerWithoutBlock = !executionContext && operationContext !== undefined
+    const governingOrganizationId =
+      callerWithoutBlock && !scope.workspaceId ? operationContext?.organizationId : undefined
+    const toolOwnerBlockTypes =
+      callerWithoutBlock && !toolKind ? getBlockTypesByToolName(normalizedToolId) : undefined
+    /** A run decides whose grants count; a call outside one counts its acting person's own. */
+    const grantAuthority = executionContext
+      ? { ctx: executionContext }
+      : {
+          grants: Boolean(
+            operationContext &&
+            scope.userId &&
+            internalToolHoldsGrants(operationContext, scope.userId)
+          ),
+        }
+
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
     // denylist is enforced alongside the existing mcp/custom/skill gates.
-    if (scope.userId && scope.workspaceId) {
+    if (scope.userId && (scope.workspaceId || governingOrganizationId)) {
       effectiveSignal?.throwIfAborted()
       try {
         await assertPermissionsAllowed({
           userId: scope.userId,
           workspaceId: scope.workspaceId,
+          organizationId: governingOrganizationId,
           toolId: normalizedToolId,
           toolKind,
-          ctx: executionContext,
+          toolOwnerBlockTypes,
+          ...grantAuthority,
           signal: effectiveSignal,
         })
       } catch (error) {
@@ -2072,7 +2100,7 @@ async function executeToolImplementation(
         workspaceId: scope.workspaceId,
         model: directModel,
         modelVendor,
-        ctx: executionContext,
+        ...grantAuthority,
         signal: effectiveSignal,
       })
     }
@@ -2166,9 +2194,8 @@ async function executeToolImplementation(
            * runner below: the resolver pulls the db/audit dependency graph, which must
            * never enter the client-bundled tool registry.
            */
-          const { resolveExecutorCredentialToken } = await import(
-            '@/executor/utils/credential-token'
-          )
+          const { resolveExecutorCredentialToken } =
+            await import('@/executor/utils/credential-token')
           const data: CredentialTokenPayload = await waitWithAbort(
             resolveExecutorCredentialToken({
               requestId,
@@ -2421,9 +2448,8 @@ async function executeToolImplementation(
 
     if (normalizedToolId === 'deployed_block_executor') {
       logger.info(`Running custom block tool ${toolId}`, { requestId })
-      const { runCustomBlockTool } = await import(
-        '@/executor/handlers/workflow/custom-block-tool-runner'
-      )
+      const { runCustomBlockTool } =
+        await import('@/executor/handlers/workflow/custom-block-tool-runner')
       // Forward the INVOKING run's identifiers so the child's log correlation
       // names a real execution instead of a freshly-minted phantom id. Taken
       // from the server-resolved scope, never from model-supplied params.
@@ -3305,9 +3331,8 @@ async function expireRefusedCoordinatedToken(
   requestId: string
 ): Promise<void> {
   try {
-    const { invalidateCoordinatedClientToken } = await import(
-      '@/lib/credentials/coordinated-client-token'
-    )
+    const { invalidateCoordinatedClientToken } =
+      await import('@/lib/credentials/coordinated-client-token')
     await invalidateCoordinatedClientToken(accessToken, {
       minimumAgeMs: REJECTED_TOKEN_MINIMUM_AGE_MS,
     })

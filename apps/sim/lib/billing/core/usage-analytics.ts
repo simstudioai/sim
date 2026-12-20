@@ -54,8 +54,7 @@ export type UsageBucket = 'day' | 'week' | 'month'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export type UsageAnalyticsWindow =
-  | { kind: 'period'; period: ResolvedUsagePeriod }
-  | { kind: 'range'; from: Date; to: Date }
+  { kind: 'period'; period: ResolvedUsagePeriod } | { kind: 'range'; from: Date; to: Date }
 
 /**
  * The ledger predicate every usage query is built from.

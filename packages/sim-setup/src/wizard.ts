@@ -138,9 +138,7 @@ export async function runWizard(flags: WizardFlags): Promise<void> {
   spin.start('Looking at what you already have…')
   const detection = await detecting
   spin.stop(
-    `Detected: docker ${detection.dockerRunning ? '✓' : '✗'} · postgres ${detection.postgresPortOpen ? '✓' : '✗'} · ` +
-      `${detection.shellLlmKeys.length} shell LLM key${detection.shellLlmKeys.length === 1 ? '' : 's'}` +
-      (detection.kubeContext ? ` · kube: ${detection.kubeContext}` : '')
+    `Detected: docker ${detection.dockerRunning ? '✓' : '✗'} · postgres ${detection.postgresPortOpen ? '✓' : '✗'} · ${detection.shellLlmKeys.length} shell LLM key${detection.shellLlmKeys.length === 1 ? '' : 's'}${detection.kubeContext ? ` · kube: ${detection.kubeContext}` : ''}`
   )
 
   if ((await handleExistingConfig(detection)) === 'doctor') {

@@ -58,6 +58,7 @@ export interface KnowledgeOperationContext {
   signal?: AbortSignal
   /** See `InternalToolOperationContext.governedUserId`. Required, so no caller drops it unseen. */
   governedUserId: string | null | undefined
+  governedSubjectHoldsGrants?: boolean
 }
 
 export interface KnowledgeOperationResponse {
@@ -607,6 +608,7 @@ export async function searchOperation(
       rerankerInputCount: bodyInput.rerankerInputCount,
       rerankerApiKey: bodyInput.rerankerApiKey,
       governedUserId: context.governedUserId,
+      governedSubjectHoldsGrants: context.governedSubjectHoldsGrants,
       skipUsageBilling: bodyInput.skipUsageBilling,
       resolveBillingAttribution: (workspaceId: string) =>
         Promise.resolve(billingAttribution(context, workspaceId)),

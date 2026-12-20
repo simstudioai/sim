@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import {
   type BrowserContext,
-  expect as browserExpect,
   chromium,
+  expect as browserExpect,
   type Frame,
   type Locator,
   type Page,

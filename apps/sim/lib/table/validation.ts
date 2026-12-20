@@ -5,12 +5,12 @@
 import { db } from '@sim/db'
 import { userTableRows } from '@sim/db/schema'
 import {
-  type UncoercibleValuePolicy as CellUncoercibleValuePolicy,
   cellOf as cellAt,
-  uniqueValueKey as cellUniqueValueKey,
   coerceRowCells,
   rowCellErrors,
   scanBatchUniqueValues,
+  type UncoercibleValuePolicy as CellUncoercibleValuePolicy,
+  uniqueValueKey as cellUniqueValueKey,
 } from '@sim/table-cells/rows'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, or, type SQL, sql } from 'drizzle-orm'

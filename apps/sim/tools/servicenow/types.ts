@@ -82,8 +82,7 @@ export interface ServiceNowSingleRecordResponse extends ToolResponse {
 }
 
 export interface ServiceNowCreateIncidentParams
-  extends ServiceNowAuthParams,
-    ServiceNowWriteOptions {
+  extends ServiceNowAuthParams, ServiceNowWriteOptions {
   shortDescription: string
   description?: string
   callerId?: string
@@ -121,8 +120,7 @@ export interface ServiceNowListIncidentsParams extends ServiceNowAuthParams, Ser
 }
 
 export interface ServiceNowUpdateIncidentParams
-  extends ServiceNowAuthParams,
-    ServiceNowWriteOptions {
+  extends ServiceNowAuthParams, ServiceNowWriteOptions {
   sysId?: string
   shortDescription?: string
   description?: string
@@ -141,8 +139,7 @@ export interface ServiceNowUpdateIncidentParams
 }
 
 export interface ServiceNowResolveIncidentParams
-  extends ServiceNowAuthParams,
-    ServiceNowWriteOptions {
+  extends ServiceNowAuthParams, ServiceNowWriteOptions {
   sysId?: string
   closeCode: string
   closeNotes: string
@@ -314,8 +311,7 @@ export interface ServiceNowOrderCatalogItemResponse extends ToolResponse {
 }
 
 export interface ServiceNowListRequestedItemsParams
-  extends ServiceNowAuthParams,
-    ServiceNowReadOptions {
+  extends ServiceNowAuthParams, ServiceNowReadOptions {
   requestSysId?: string
   catalogItemSysId?: string
   active?: string
@@ -335,8 +331,7 @@ export interface ServiceNowListApprovalsParams extends ServiceNowAuthParams, Ser
 }
 
 export interface ServiceNowUpdateApprovalParams
-  extends ServiceNowAuthParams,
-    ServiceNowWriteOptions {
+  extends ServiceNowAuthParams, ServiceNowWriteOptions {
   approvalSysId: string
   decision: string
   comments?: string
@@ -372,8 +367,7 @@ export interface ServiceNowGetCiResponse extends ToolResponse {
 }
 
 export interface ServiceNowListCiRelationshipsParams
-  extends ServiceNowAuthParams,
-    ServiceNowReadOptions {
+  extends ServiceNowAuthParams, ServiceNowReadOptions {
   ciSysId: string
   direction?: string
 }
@@ -430,8 +424,7 @@ export interface ServiceNowFindUserParams extends ServiceNowAuthParams, ServiceN
 }
 
 export interface ServiceNowListGroupMembersParams
-  extends ServiceNowAuthParams,
-    ServiceNowReadOptions {
+  extends ServiceNowAuthParams, ServiceNowReadOptions {
   groupSysId?: string
   groupName?: string
 }

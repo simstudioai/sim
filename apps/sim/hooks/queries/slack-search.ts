@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type ConfigureSlackSearchBody,
-  type ConnectCustomSlackSearchBody,
   configureSlackSearchContract,
+  type ConnectCustomSlackSearchBody,
   connectCustomSlackSearchContract,
   listSlackSearchContract,
   prepareSlackSearchContract,

@@ -28,9 +28,7 @@ export async function getOAuthProviderStatus() {
  * account), or not at all. Microsoft is left out: it links only when Entra asserts the domain.
  */
 export type EmailVerificationRoute =
-  | { kind: 'code' }
-  | { kind: 'sign_in'; providers: string[] }
-  | { kind: 'none' }
+  { kind: 'code' } | { kind: 'sign_in'; providers: string[] } | { kind: 'none' }
 
 /** Resolves on the server which {@link EmailVerificationRoute} this deployment offers. */
 export async function resolveEmailVerificationRoute(): Promise<EmailVerificationRoute> {

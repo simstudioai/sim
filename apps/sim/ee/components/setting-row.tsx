@@ -40,10 +40,10 @@ export function SettingRow({
           </Info>
         )}
       </div>
-      {description && <p className='text-[var(--text-muted)] text-caption'>{description}</p>}
+      {description && <p className='text-caption text-[var(--text-muted)]'>{description}</p>}
       {children}
       {error ? (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           {error}
         </p>
       ) : null}

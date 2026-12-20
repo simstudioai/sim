@@ -22,7 +22,7 @@ export function SettingsSection({
   return (
     <section className='flex flex-col'>
       <div className='flex items-center gap-1.5 pl-0.5'>
-        <span className='text-[var(--text-muted)] text-small'>{label}</span>
+        <span className='text-small text-[var(--text-muted)]'>{label}</span>
         {headerAccessory}
         {action && <div className='ml-auto'>{action}</div>}
       </div>

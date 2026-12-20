@@ -40,7 +40,27 @@ Each release also includes an installer package, `Sim-<version>-universal.pkg`, 
 
 - The package is signed with Sim's Developer ID Installer certificate and notarized by Apple.
 - It installs Sim to `/Applications` with no prompts. The bundle identifier is `ai.sim.desktop`.
-- An app installed by an MDM does not update itself. Deploy each new version through your MDM.
+
+### Keep Sim up to date
+
+An app installed by an MDM belongs to the system, so Sim cannot replace it. Deploy each new version through your MDM. The latest-package link above always points to the newest release, so a recurring policy can install it.
+
+### Turn off update prompts
+
+To stop Sim from checking for updates and prompting people to install them, deploy a configuration profile that sets `disableAutoUpdates` to `true` in the `ai.sim.desktop` preference domain. In Jamf Pro, add an **Application & Custom Settings** payload, choose **Upload**, enter `ai.sim.desktop` as the preference domain, and upload this property list:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>disableAutoUpdates</key>
+  <true/>
+</dict>
+</plist>
+```
+
+Sim reads the setting at launch, from an installed configuration profile or, failing that, from `/Library/Preferences/ai.sim.desktop.plist` (for example `sudo defaults write /Library/Preferences/ai.sim.desktop disableAutoUpdates -bool true` from an install script). A value someone sets for their own account with `defaults write` is ignored. With it on, Sim never contacts the update feed, and **Sim → Check for Updates…** says that your organization manages updates. If your Sim deployment later requires a newer desktop version, Sim stops and asks people to contact their IT team.
 
 ## Install and sign in
 
@@ -203,6 +223,7 @@ The app checks the deployment it is connected to for updates. It does not force 
 | --- | --- |
 | Developer ID build in **Applications** | The app can replace itself. With **Automatically download updates** on, it downloads in the background and offers to restart. Choose **Later** to apply the downloaded update when you next quit. With the setting off, **Sim → Check for Updates…** offers a version and waits for **Download**. |
 | Build outside **Applications**, or without Developer ID signing | The app offers an installer for you to download and install manually. |
+| Managed by your organization (`disableAutoUpdates`) | The app never checks for updates. Your IT team deploys new versions. |
 
 If the deployment's update feed is unavailable, a stable build checks Sim's public GitHub releases instead. See [Desktop app on your deployment](/platform/self-hosting/desktop#what-an-installed-app-does-when-the-feed-fails) for feed failures and release selection.
 

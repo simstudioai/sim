@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback } from 'react'
 import { generateId } from '@sim/utils/id'
 import {
   isServer,
@@ -20,8 +20,8 @@ import {
   type AddOrganizationAccountMcpProviderBody,
   addOrganizationAccountMcpProviderContract,
   type ConfigureOrganizationHexBody,
-  type ConfigureOrganizationMcpBody,
   configureOrganizationHexContract,
+  type ConfigureOrganizationMcpBody,
   configureOrganizationMcpContract,
   disconnectPersonalOrganizationAccountContract,
   type EnsureOrganizationAccountsBody,
@@ -37,20 +37,20 @@ import {
   listOrganizationAccountPeopleContract,
   listPersonalOrganizationAccountsContract,
   type OrganizationAccountPeopleQuery,
-  type RemoveOrganizationAccountMcpProviderParams,
-  type ResendOrganizationAccountInvitationQuery,
   reconnectPersonalOrganizationAccountContract,
   removeOrganizationAccountMcpProviderContract,
+  type RemoveOrganizationAccountMcpProviderParams,
   resendOrganizationAccountInvitationContract,
+  type ResendOrganizationAccountInvitationQuery,
   revokeOrganizationAccountEnrollmentContract,
-  type StartOrganizationAccountConnectionBody,
   searchOrganizationAccountWorkspacesContract,
+  type StartOrganizationAccountConnectionBody,
   startOrganizationAccountConnectionContract,
   type UpdateOrganizationAccountsBody,
-  type UpdateOrganizationAccountWorkspaceAccessBody,
-  type UpdateOrganizationConnectionRequestPolicyBody,
   updateOrganizationAccountsContract,
+  type UpdateOrganizationAccountWorkspaceAccessBody,
   updateOrganizationAccountWorkspaceAccessContract,
+  type UpdateOrganizationConnectionRequestPolicyBody,
   updateOrganizationConnectionRequestPolicyContract,
 } from '@/lib/api/contracts/organization-accounts'
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
@@ -71,6 +71,10 @@ import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organ
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'
 import { slackSearchKeys } from '@/hooks/queries/utils/slack-search-keys'
+import { useConnectionAttempts } from '@/hooks/use-connection-attempts'
+
+/** Connections whose window looks closed. They can still finish, but hold up no other. */
+const windowClosedConnections = new WeakSet<object>()
 
 function useAccountConnectionMutation<Variables>(
   requestFor: (
@@ -78,17 +82,19 @@ function useAccountConnectionMutation<Variables>(
   ) => Extract<DesktopSourceRequest, { kind: 'organization-account' | 'reconnect-account' }>
 ) {
   const client = useQueryClient()
-  const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [])
+  const { pending, isWindowClosed, begin } = useConnectionAttempts()
   const mutation = useMutation({
     mutationKey: organizationAccountsKeys.connection(),
     mutationFn: async (variables: Variables) => {
-      if (client.isMutating({ mutationKey: organizationAccountsKeys.connection() }) > 1) {
+      const [connection, ...others] = client.getMutationCache().findAll({
+        mutationKey: organizationAccountsKeys.connection(),
+        status: 'pending',
+        predicate: (candidate) => !windowClosedConnections.has(candidate),
+      })
+      if (others.length) {
         throw new Error('Finish or cancel your current account connection first.')
       }
-      pending.current?.abort()
-      const controller = new AbortController()
-      pending.current = controller
+      const { controller, onWindowClosedChange } = begin()
       const completionId = generateId()
       const input = requestFor(variables)
       const request =
@@ -112,7 +118,11 @@ function useAccountConnectionMutation<Variables>(
                   query: { oauthCompletionId: completionId },
                   signal,
                 }),
-          controller.signal
+          controller.signal,
+          (isClosed) => {
+            if (isClosed) windowClosedConnections.add(connection)
+            onWindowClosedChange(isClosed)
+          }
         )
       }
     },
@@ -123,12 +133,15 @@ function useAccountConnectionMutation<Variables>(
       ),
   })
   const { reset } = mutation
-  /** Ends the attempt and closes its window, and forgets it, so that the next can start at once. */
+  /**
+   * Ends the attempt and closes its window, and forgets it, so that the next can start at once. One
+   * whose window already looks closed is only forgotten, and refreshes the lists if it connects.
+   */
   const cancel = useCallback(() => {
     pending.current?.abort()
     reset()
   }, [reset])
-  return { ...mutation, cancel }
+  return { ...mutation, isPending: mutation.isPending && !isWindowClosed, cancel }
 }
 
 export function useReconnectPersonalOrganizationAccount() {

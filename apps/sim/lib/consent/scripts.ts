@@ -40,9 +40,8 @@ const GLOBAL_CONSENT_SCRIPTS = [
       if (!pageLocation) return
 
       window.dataLayer ||= []
-      // biome-ignore lint/complexity/useArrowFunction: gtag.js reads only each call's own `arguments` object, as in Google's snippet; an arrow has none
       window.gtag ||= function () {
-        // biome-ignore lint/complexity/noArguments: an array (rest parameters) is ignored by gtag.js
+        // eslint-disable-next-line prefer-rest-params -- an array (rest parameters) is ignored by gtag.js
         window.dataLayer.push(arguments)
       }
       updateGooglePageContext(window.location.href, document.referrer)

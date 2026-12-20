@@ -55,7 +55,9 @@ describe('permission-group resolution under a failed entitlement read', () => {
     entitlementReadFails()
 
     await expect(
-      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID)
+      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID, {
+        grants: true,
+      })
     ).rejects.toThrow('billing database unavailable')
     expect(mockIsOrganizationGovernanceActive).toHaveBeenCalledWith(ORGANIZATION_ID)
   })
@@ -63,7 +65,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
   it('rejects rather than resolving a null config from the workspace-lookup path', async () => {
     entitlementReadFails()
 
-    await expect(getUserPermissionConfig(USER_ID, WORKSPACE_ID)).rejects.toThrow(
+    await expect(getUserPermissionConfig(USER_ID, WORKSPACE_ID, { grants: true })).rejects.toThrow(
       'billing database unavailable'
     )
   })
@@ -71,7 +73,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
   it('rejects rather than resolving a null config for the organization-addressed path', async () => {
     entitlementReadFails()
 
-    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID)).rejects.toThrow(
+    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).rejects.toThrow(
       'billing database unavailable'
     )
     expect(mockIsOrganizationGovernanceActive).toHaveBeenCalledWith(ORGANIZATION_ID)
@@ -86,14 +88,16 @@ describe('permission-group resolution under a failed entitlement read', () => {
     mockIsOrganizationGovernanceActive.mockResolvedValue(false)
 
     await expect(
-      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID)
+      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID, {
+        grants: true,
+      })
     ).resolves.toEqual({
       organizationId: ORGANIZATION_ID,
       entitled: false,
       permissionGroup: null,
       config: null,
     })
-    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID)).resolves.toBeNull()
+    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).resolves.toBeNull()
   })
 
   it('rechecks entitlement on the caller transaction after an unentitled preflight', async () => {

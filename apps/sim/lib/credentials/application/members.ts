@@ -28,6 +28,7 @@ import {
   upsertCredentialMember,
 } from '@/lib/credentials/members'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
 
@@ -176,7 +177,11 @@ export const listCredentialMembershipsUseCase = defineAuthorizedCredentialUserUs
     const withheld = new Set<string>()
     await Promise.all(
       workspaceIds.map(async (workspaceId) => {
-        if (await isWorkspaceCapabilityWithheld(principal.userId, workspaceId, capability)) {
+        if (
+          await isWorkspaceCapabilityWithheld(principal.userId, workspaceId, capability, {
+            grants: principalHoldsGrants(principal, principal.userId),
+          })
+        ) {
           withheld.add(workspaceId)
         }
       })

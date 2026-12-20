@@ -1,9 +1,9 @@
 import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
 import { dbChainMockFns, loggerMock, resetDbChainMock } from '@sim/testing'
 import {
-  McpOauthRedirectRequiredMock,
   mcpOauthMock,
   mcpOauthMockFns,
+  McpOauthRedirectRequiredMock,
 } from '@sim/testing/mocks/mcp-oauth.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 

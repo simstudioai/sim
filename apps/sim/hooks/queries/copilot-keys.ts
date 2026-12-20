@@ -4,8 +4,8 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   type CopilotApiKey,
   deleteCopilotApiKeyContract,
-  type GenerateCopilotApiKeyResult,
   generateCopilotApiKeyContract,
+  type GenerateCopilotApiKeyResult,
   listCopilotApiKeysContract,
 } from '@/lib/api/contracts'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'

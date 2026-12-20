@@ -13,7 +13,7 @@ import { truncate } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { searchWorkspaceKnowledgeContract } from '@/lib/api/contracts/knowledge/search'
-import { type CreateEventInput, createEvent } from '@/lib/mothership/request/session/event'
+import { createEvent, type CreateEventInput } from '@/lib/mothership/request/session/event'
 
 /**
  * Runs against a local app and disposable PostgreSQL with member Search and Access Control enabled.

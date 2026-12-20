@@ -3,10 +3,10 @@ import { NextResponse } from 'next/server'
 import { updateUserSettingsContract } from '@/lib/api/contracts'
 import {
   defineInternalJsonRoute,
-  InternalUnauthenticatedError,
   internalOrchestrationErrorPolicy,
   internalRateLimits,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { userAccountOperations } from '@/lib/users/application/operations'

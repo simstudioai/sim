@@ -3,6 +3,9 @@ import { afterAll, beforeEach, describe, expect, it, type MockInstance, vi } fro
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 import { mergeToolParameters } from '@/tools/merge-params'
 import * as toolMetadata from '@/tools/metadata'
+import { ORACLE_P6_MAX_WRITE_OBJECTS } from '@/tools/oracle_p6/types'
+import { oracleP6UpdateObjectsTool } from '@/tools/oracle_p6/update_objects'
+import { ORGANIZATION_BLOCK_TOOLS } from '@/tools/organization'
 import {
   createLLMToolSchema,
   createUserToolSchema,
@@ -166,6 +169,46 @@ describe('Tool Parameters Utils', () => {
             },
           },
         },
+      })
+    })
+
+    it('gives the model the full Organization Search input schema it is validated against', async () => {
+      const { schema } = await createLLMToolSchema(ORGANIZATION_BLOCK_TOOLS.organization_search, {})
+
+      expect(schema.properties.nativeQueries).toMatchObject({
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['provider', 'query'],
+          additionalProperties: false,
+          properties: { provider: { type: 'string', enum: expect.arrayContaining(['jira']) } },
+        },
+      })
+      expect(schema.properties.sortBy).toMatchObject({ enum: ['relevance', 'newest', 'oldest'] })
+      expect(schema.properties.topK).toMatchObject({ type: 'integer', maximum: 50 })
+      expect(schema.properties.startDate).toMatchObject({ type: 'string', format: 'date-time' })
+      expect(schema.properties.query.description).toBeTruthy()
+    })
+
+    it('gives every Organization tool param a self-contained schema without a regex its format already states', async () => {
+      for (const tool of Object.values(ORGANIZATION_BLOCK_TOOLS)) {
+        const { schema } = await createLLMToolSchema(tool, {})
+        const text = JSON.stringify(schema)
+        expect(text).not.toContain('$ref')
+        for (const property of Object.values(schema.properties) as Array<Record<string, unknown>>)
+          if (property.format) expect(property.pattern).toBeUndefined()
+      }
+    })
+
+    it('keeps the schema of a tool without a declared param schema as it was', async () => {
+      const { schema } = await createLLMToolSchema(oracleP6UpdateObjectsTool, {})
+
+      expect(schema.properties.objects).toEqual({
+        type: 'array',
+        description: oracleP6UpdateObjectsTool.params.objects.description,
+        minItems: 1,
+        maxItems: ORACLE_P6_MAX_WRITE_OBJECTS,
+        items: { type: 'object' },
       })
     })
 

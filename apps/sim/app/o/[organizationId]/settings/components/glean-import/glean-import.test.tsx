@@ -42,10 +42,10 @@ vi.mock('@/app/o/[organizationId]/settings/components/glean-import/report-view',
 vi.mock('@/hooks/queries/organization-accounts', () => organizationAccountsQueriesMock)
 
 import {
-  type GleanImportRun,
-  type GleanImport as GleanImportState,
   getGleanImportContract,
   getGleanImportReportContract,
+  type GleanImport as GleanImportState,
+  type GleanImportRun,
   startGleanImportRunContract,
   updateGleanImportSelectionContract,
 } from '@/lib/api/contracts/glean-import'

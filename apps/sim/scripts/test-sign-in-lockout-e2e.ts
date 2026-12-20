@@ -3,8 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import {
   type Browser,
-  expect as browserExpect,
   chromium,
+  expect as browserExpect,
   type Page,
   type Response,
 } from '@playwright/test'
@@ -80,8 +80,7 @@ const checks: {
 }[] = []
 const attempts: { attempt: number; status: number; code: unknown }[] = []
 let lockout:
-  | { attempt: number; retryAfter: string | null; body: Record<string, unknown> }
-  | undefined
+  { attempt: number; retryAfter: string | null; body: Record<string, unknown> } | undefined
 let renderedMessage: string | undefined
 let browser: Browser | undefined
 

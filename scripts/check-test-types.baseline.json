@@ -107,11 +107,7 @@
     "TS2345": 2
   },
   "apps/sim/app/api/files/delete/route.test.ts": {
-    "TS2345": 1,
     "TS2554": 1
-  },
-  "apps/sim/app/api/files/export/[id]/route.test.ts": {
-    "TS2345": 3
   },
   "apps/sim/app/api/files/serve/[...path]/route.test.ts": {
     "TS2345": 2
@@ -158,12 +154,6 @@
   },
   "apps/sim/app/api/knowledge/slack/oauth/callback/route.test.ts": {
     "TS2554": 8
-  },
-  "apps/sim/app/api/logs/export/route.test.ts": {
-    "TS2554": 9
-  },
-  "apps/sim/app/api/logs/stats/route.test.ts": {
-    "TS2554": 1
   },
   "apps/sim/app/api/mcp/discover/route.test.ts": {
     "TS2345": 1,
@@ -232,9 +222,6 @@
   "apps/sim/app/api/skills/route.test.ts": {
     "TS2554": 6
   },
-  "apps/sim/app/api/table/[tableId]/columns/route.test.ts": {
-    "TS2345": 1
-  },
   "apps/sim/app/api/table/[tableId]/delete-async/route.test.ts": {
     "TS2345": 2
   },
@@ -246,9 +233,6 @@
     "TS2345": 1
   },
   "apps/sim/app/api/table/[tableId]/restore/route.test.ts": {
-    "TS2345": 1
-  },
-  "apps/sim/app/api/table/[tableId]/route.test.ts": {
     "TS2345": 1
   },
   "apps/sim/app/api/table/[tableId]/rows/find/route.test.ts": {
@@ -269,10 +253,6 @@
   },
   "apps/sim/app/api/table/utils.test.ts": {
     "TS2353": 1
-  },
-  "apps/sim/app/api/tools/custom/route.test.ts": {
-    "TS2345": 2,
-    "TS2554": 1
   },
   "apps/sim/app/api/users/me/subscription/[id]/transfer/route.test.ts": {
     "TS2554": 1
@@ -371,9 +351,6 @@
   },
   "apps/sim/app/api/webhooks/quickbooks/[appKey]/route.test.ts": {
     "TS2322": 1
-  },
-  "apps/sim/app/api/webhooks/route.test.ts": {
-    "TS2554": 15
   },
   "apps/sim/app/api/webhooks/slack/route.test.ts": {
     "TS2554": 1
@@ -600,12 +577,6 @@
   "apps/sim/blocks/blocks/crowdstrike.test.ts": {
     "TS2722": 1
   },
-  "apps/sim/blocks/blocks/file.test.ts": {
-    "TS18048": 2,
-    "TS2345": 4,
-    "TS2554": 2,
-    "TS2722": 13
-  },
   "apps/sim/blocks/blocks/gitlab.test.ts": {
     "TS18048": 7
   },
@@ -659,9 +630,6 @@
   "apps/sim/ee/access-control/hooks/permission-groups.test.tsx": {
     "TS2741": 3
   },
-  "apps/sim/ee/access-requests/lib/application/authorization.test.ts": {
-    "TS2345": 1
-  },
   "apps/sim/ee/access-requests/lib/catalog.test.ts": {
     "TS2345": 1,
     "TS2740": 17
@@ -676,7 +644,7 @@
     "TS2345": 15
   },
   "apps/sim/ee/scim/lib/reconcile/job.test.ts": {
-    "TS2345": 6
+    "TS2345": 5
   },
   "apps/sim/ee/sso/components/sso-settings.test.tsx": {
     "TS2339": 2
@@ -1712,7 +1680,7 @@
     "TS2345": 1
   },
   "apps/sim/lib/mothership/agent-cli/saved-run-read.live.test.ts": {
-    "TS2741": 7,
+    "TS2741": 1,
     "TS2769": 1
   },
   "apps/sim/lib/mothership/agent-cli/services.test.ts": {
@@ -1790,9 +1758,6 @@
   },
   "apps/sim/lib/mothership/request/tools/workflow-client-fallback.test.ts": {
     "TS2345": 2
-  },
-  "apps/sim/lib/mothership/request/tools/workflow-context.test.ts": {
-    "TS2322": 1
   },
   "apps/sim/lib/mothership/request/worker/file-preview-adapter.test.ts": {
     "TS2322": 1
@@ -1983,14 +1948,13 @@
   "apps/sim/lib/table/update-row.test.ts": {
     "TS18047": 2,
     "TS2493": 1,
-    "TS2739": 7,
-    "TS2741": 2
+    "TS2741": 1
   },
   "apps/sim/lib/table/views/service.test.ts": {
     "TS2322": 5
   },
   "apps/sim/lib/table/workflow-columns.test.ts": {
-    "TS2741": 4
+    "TS2741": 1
   },
   "apps/sim/lib/table/workflow-groups/service.test.ts": {
     "TS2352": 2,

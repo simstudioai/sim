@@ -26,7 +26,7 @@ import {
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
 import { getEnv } from './lib/core/config/env'
 import { isAuthDisabled, isHosted } from './lib/core/config/env-flags'
-import { generateRuntimeCSP } from './lib/core/security/csp'
+import { generateRuntimeChatEmbedCSP, generateRuntimeCSP } from './lib/core/security/csp'
 import { getClientIp } from './lib/core/utils/request'
 import { isNonCanonicalSimHost } from './lib/core/utils/urls'
 
@@ -460,9 +460,11 @@ export function proxy(request: NextRequest) {
     return applyPathPolicies(request, response)
   }
 
-  // Chat pages are publicly accessible embeds — CSP is set in next.config.ts headers
+  // Chat pages are publicly accessible embeds; next.config.ts sets their other embed headers.
   if (url.pathname.startsWith('/chat/')) {
-    return applyPathPolicies(request, NextResponse.next())
+    const response = NextResponse.next()
+    response.headers.set('Content-Security-Policy', generateRuntimeChatEmbedCSP())
+    return applyPathPolicies(request, response)
   }
 
   if (url.pathname === '/extension' || url.pathname.startsWith('/extension/')) {
@@ -567,6 +569,6 @@ export const config = {
     // snapshots or a workspace's source (each route caps its own body).
     '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/(?:project-file-doc|meeting-doc)/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
     // Static public assets; Next's image optimizer fetches them without a User-Agent.
-    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|landing/|static/|favicon/|robots.txt).*)',
+    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|static/|favicon/|robots.txt).*)',
   ],
 }

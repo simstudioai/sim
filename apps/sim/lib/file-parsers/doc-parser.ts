@@ -5,7 +5,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { FileParserError, toFileParserError } from '@/lib/file-parsers/errors'
 import { parseOfficeText } from '@/lib/file-parsers/officeparser-module'
 import { sniffFileKind } from '@/lib/file-parsers/sniff'
-import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParseOptions, FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import { decodeTextBuffer, sanitizeTextForUTF8 } from '@/lib/file-parsers/utils'
 import {
   assertOoxmlArchiveWithinLimits,

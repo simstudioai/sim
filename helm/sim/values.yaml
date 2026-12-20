@@ -114,12 +114,9 @@ app:
     # Generate secure 32-character secrets using: openssl rand -hex 32
     BETTER_AUTH_SECRET: ""  # REQUIRED - set via --set flag or external secret manager
     ENCRYPTION_KEY: ""      # REQUIRED - exactly 64 hex characters (openssl rand -hex 32); set via --set flag or external secret manager
-    # A 64-hex ENCRYPTION_KEY also seals stored OAuth account tokens (ENCRYPT_ACCOUNT_TOKENS) and
-    # secrets typed into workflow fields and webhook configs (ENCRYPT_WORKFLOW_SECRETS), and the
-    # migrations init container seals those stored before. To opt out, set either to "false"
-    # or "0" wherever the app reads its env: here (inline or existingSecret mode), as a key in the
-    # pre-created Secret, mapped in externalSecrets.remoteRefs.app (External Secrets mode), or in
-    # app.envDefaults / extraEnvVars. The init container resolves it the same way as the app.
+    # A 64-hex ENCRYPTION_KEY also seals stored OAuth account tokens, secrets typed into workflow
+    # fields, webhook configs, MCP server headers, and SSO OIDC configs, and the migrations init
+    # container seals those stored before. Realtime needs the same key to open them.
     INTERNAL_API_SECRET: ""  # REQUIRED - at least 32 characters when realtime is enabled; set via --set flag or external secret manager, used for internal service-to-service authentication
 
     # Background job authentication. Generate using: openssl rand -hex 32
@@ -677,7 +674,8 @@ postgresql:
 
   # PostgreSQL configuration
   # Sized for the 2Gi memory limit above: shared_buffers at a quarter of it, and room for about
-  # five app pods (each opens up to ~37 connections). Raise both with the limit.
+  # four app pods (each opens up to ~40 connections), with room left for realtime, migrations
+  # and administration. Raise both with the limit.
   config:
     maxConnections: 200
     sharedBuffers: "512MB"
@@ -1419,7 +1417,7 @@ tolerations: []
 # Background jobs: workflow schedules, polling triggers, connector syncs, the outbox, and
 # cleanup. One Deployment runs the simstudioai/cron image, whose built-in schedule is
 # docker/crontab at that release (the same scheduler Docker Compose runs), and calls the app
-# Service with CRON_SECRET. See https://docs.sim.ai/platform/self-hosting/background-jobs
+# Service with CRON_SECRET. See https://docs.sim.ai/platform/self-hosting/scaling#background-jobs
 # It reads CRON_SECRET at start, like the app: after rotating it in a pre-created or External
 # Secrets-synced Secret, run kubectl rollout restart deploy/<release>-cron along with the app.
 cron:
@@ -1810,16 +1808,10 @@ externalSecrets:
       ENCRYPTION_KEY: ""
       # Path to INTERNAL_API_SECRET in external store
       INTERNAL_API_SECRET: ""
-      # Path to CRON_SECRET in external store (optional)
+      # Path to CRON_SECRET in external store (required while cron.enabled)
       CRON_SECRET: ""
-      # Path to API_ENCRYPTION_KEY in external store (optional)
+      # Path to API_ENCRYPTION_KEY in external store (required)
       API_ENCRYPTION_KEY: ""
-      # Path to ENCRYPT_ACCOUNT_TOKENS in external store (optional; "false" or "0" opts out of
-      # account token sealing)
-      ENCRYPT_ACCOUNT_TOKENS: ""
-      # Path to ENCRYPT_WORKFLOW_SECRETS in external store (optional; "false" or "0" opts out of
-      # workflow secret sealing)
-      ENCRYPT_WORKFLOW_SECRETS: ""
       # Path to MSHIP_SYSPROMPT_OVERRIDE in external store (optional)
       MSHIP_SYSPROMPT_OVERRIDE: ""
       # Path to REDIS_URL in external store (required when redis.enabled=false; overrides the bundled Redis)

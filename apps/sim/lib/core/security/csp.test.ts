@@ -16,7 +16,12 @@ await vi.hoisted(async () => {
 })
 
 import { setEnv } from '@sim/testing/mocks/env.mock'
-import { buildCSPString, generateRuntimeCSP, getChatEmbedCSPPolicy, getMainCSPPolicy } from './csp'
+import {
+  buildCSPString,
+  generateRuntimeChatEmbedCSP,
+  generateRuntimeCSP,
+  getMainCSPPolicy,
+} from './csp'
 
 describe('buildCSPString', () => {
   it('drops empty directives and blank sources', () => {
@@ -31,9 +36,13 @@ describe('buildCSPString', () => {
   })
 })
 
-function connectSources(policy: string): string[] {
-  const directive = policy.split('; ').find((d) => d.startsWith('connect-src ')) ?? ''
+function directiveSources(policy: string, name: string): string[] {
+  const directive = policy.split('; ').find((d) => d.startsWith(`${name} `)) ?? ''
   return directive.split(' ').slice(1)
+}
+
+function connectSources(policy: string): string[] {
+  return directiveSources(policy, 'connect-src')
 }
 
 describe('getMainCSPPolicy', () => {
@@ -106,12 +115,13 @@ describe('generateRuntimeCSP S3_ENDPOINT sources', () => {
   })
 })
 
-describe('getChatEmbedCSPPolicy', () => {
+describe('generateRuntimeChatEmbedCSP', () => {
   it('allows embedding and Office.js without relaxing object-src or base-uri', () => {
-    const policy = getChatEmbedCSPPolicy()
+    const policy = generateRuntimeChatEmbedCSP()
     expect(policy).toContain('frame-ancestors *')
-    expect(policy).toMatch(/script-src[^;]*https:\/\/appsforoffice\.microsoft\.com/)
-    expect(policy).toMatch(/connect-src[^;]*https:\/\/appsforoffice\.microsoft\.com/)
+    expect(directiveSources(policy, 'script-src')).toContain('https://appsforoffice.microsoft.com')
+    expect(connectSources(policy)).toContain('https://appsforoffice.microsoft.com')
+    expect(connectSources(policy)).toContain('https://socket.example.com')
     expect(policy).toContain("object-src 'none'")
     expect(policy).toContain("base-uri 'self'")
   })
@@ -138,5 +148,29 @@ describe('generateRuntimeCSP speech-to-text sources', () => {
   it('adds nothing for a Region that is no Region name', () => {
     setEnv({ SPEECH_TO_TEXT_PROVIDER: 'aws-transcribe', AWS_TRANSCRIBE_REGION: 'x.evil.com *' })
     expect(generateRuntimeCSP()).not.toContain('transcribestreaming')
+  })
+})
+
+describe('PostHog edge origin', () => {
+  afterEach(() => {
+    setEnv({ NEXT_PUBLIC_POSTHOG_HOST: undefined })
+  })
+
+  it('lets pages and chat embeds send to and load scripts from the edge origin', () => {
+    setEnv({ NEXT_PUBLIC_POSTHOG_HOST: 'https://e.example.com/' })
+    for (const policy of [generateRuntimeCSP(), generateRuntimeChatEmbedCSP()]) {
+      expect(connectSources(policy)).toContain('https://e.example.com')
+      expect(directiveSources(policy, 'script-src')).toContain('https://e.example.com')
+    }
+  })
+
+  it('adds no source for a value that is not an http(s) origin', () => {
+    for (const value of ['e.example.com', 'javascript:alert(1)', '*', 'https://e.example.com/ph']) {
+      setEnv({ NEXT_PUBLIC_POSTHOG_HOST: value })
+      const policy = generateRuntimeCSP()
+      expect(policy).not.toContain('e.example.com')
+      expect(policy).not.toContain('javascript:')
+      expect(directiveSources(policy, 'script-src')).not.toContain('*')
+    }
   })
 })

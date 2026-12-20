@@ -141,7 +141,7 @@ describe('collectReferencedFileIds', () => {
       `example = f"input_path('example') {{input_path('escaped-example')}}"`,
       `path = f"{input_path('actual')}"`,
       `raw = input_path(r'raw-id')`,
-      `nested = f"{f\"{input_path('nested')}\"}"`,
+      `nested = f"{f"{input_path('nested')}"}"`,
       `formatted = f"{value:input_path('format-example'){input_path('width')}}"`,
       `mapping = f"{ {'x': input_path('mapping')} }"`,
       `static = input_path(f'static-id')`,
@@ -377,6 +377,7 @@ describe('isolated-VM compile for Chat', () => {
 
   it('rebuilds a cached build that read an older version of a file it names', async () => {
     const chat = createCopilotChatFilePrincipal({
+      userIsActing: true,
       userId: 'user-1',
       workspaceId: 'workspace-1',
       chatId: 'chat-1',

@@ -19,8 +19,8 @@ import {
 } from '@/lib/permission-groups/errors'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
-  type PermissionGroupConfig,
   parsePermissionGroupConfig,
+  type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import {

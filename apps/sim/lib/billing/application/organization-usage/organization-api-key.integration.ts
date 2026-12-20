@@ -17,13 +17,13 @@ import {
   GET as getMemberLimit,
   PATCH as setMemberLimit,
 } from '@/app/api/v2/organizations/[organizationId]/members/[userId]/usage-limit/route'
-import { GET as getBreakdown } from '@/app/api/v2/organizations/[organizationId]/usage/breakdown/route'
-import { GET as listEvents } from '@/app/api/v2/organizations/[organizationId]/usage/events/route'
-import { GET as getSummary } from '@/app/api/v2/organizations/[organizationId]/usage/summary/route'
 import {
   GET as getDefaultLimit,
   PUT as setDefaultLimit,
 } from '@/app/api/v2/organizations/[organizationId]/usage-limits/default/route'
+import { GET as getBreakdown } from '@/app/api/v2/organizations/[organizationId]/usage/breakdown/route'
+import { GET as listEvents } from '@/app/api/v2/organizations/[organizationId]/usage/events/route'
+import { GET as getSummary } from '@/app/api/v2/organizations/[organizationId]/usage/summary/route'
 
 /** A self-hosted deployment with usage monitoring on; member caps exist only on hosted ones. */
 vi.mock('@/lib/core/config/env-flags', () => ({

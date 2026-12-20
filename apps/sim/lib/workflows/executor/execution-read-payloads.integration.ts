@@ -146,7 +146,7 @@ describe('run status poll', () => {
         includeOutput,
         selectedOutputs: [],
         workspaceId: ids.workspace,
-        viewerUserId: null,
+        viewer: null,
       })
 
       expect(result?.status).toBe(status)

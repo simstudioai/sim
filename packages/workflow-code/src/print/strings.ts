@@ -109,7 +109,7 @@ function escapeText(text: string, mode: 'single' | 'double' | 'template'): strin
 
 /**
  * A quoted string literal. Single quotes unless the text holds more single than double quotes,
- * which is the quote Biome would pick (`quoteStyle: single`).
+ * which is the quote `bun fmt` picks with `singleQuote`.
  */
 export function quoteString(text: string): string {
   let singles = 0
@@ -203,7 +203,7 @@ export function printMember(segment: string): string {
   return isIdentifierName(segment) ? `.${segment}` : `[${quoteString(segment)}]`
 }
 
-/** A JSON number as Biome prints a numeric literal (`String(n)` minus the exponent `+`). */
+/** A JSON number as `bun fmt` prints a numeric literal (`String(n)` minus the exponent `+`). */
 export function printNumber(value: number): string {
   return String(value).replace('e+', 'e')
 }

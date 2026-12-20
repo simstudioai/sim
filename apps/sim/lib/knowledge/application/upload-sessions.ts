@@ -64,8 +64,7 @@ export interface KnowledgeDocumentUploadControlInput {
   uploadToken: string
 }
 
-export interface IssueKnowledgeDocumentUploadPartsInput
-  extends KnowledgeDocumentUploadControlInput {
+export interface IssueKnowledgeDocumentUploadPartsInput extends KnowledgeDocumentUploadControlInput {
   partNumbers: number[]
 }
 

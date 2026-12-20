@@ -1,9 +1,17 @@
-import type { BrowserKnownSession } from '@sim/browser-protocol'
+import {
+  type BrowserKnownSession,
+  type BrowserTabState,
+  googleSearchUrl,
+} from '@sim/browser-protocol'
 import type { BrowserCredentialMetadata, BrowserSiteInfo } from '@sim/desktop-bridge'
+import { compareStrings } from '@sim/utils/string'
+import { browserTabHostname } from '@/lib/browser-agent/tab-label'
 import { fuzzyMatch } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 
 /** Rows the omnibox will show at once. */
 const MAX_URL_SUGGESTIONS = 8
+/** Open tabs offered as switch targets, so they never crowd out the user's sites. */
+const MAX_TAB_SUGGESTIONS = 3
 
 /**
  * How well the browser knows a host, strongest first. Ordering the corpus by
@@ -48,8 +56,38 @@ export interface UrlSuggestion {
 }
 
 export type OmniboxSuggestion =
-  | ({ kind: 'site' } & UrlSuggestion)
+  | ({
+      kind: 'site'
+      /**
+       * What the address field appends, selected, after the typed text: the rest
+       * of this site's hostname. Set only on the leading row, and empty when the
+       * user typed the whole hostname.
+       */
+      inlineCompletion?: string
+    } & UrlSuggestion)
   | { kind: 'search'; query: string; url: string }
+  | { kind: 'tab'; tabId: string; title: string; hostname: string; url: string }
+
+/** A row's identity, stable while rows above it come and go. */
+export function omniboxSuggestionKey(suggestion: OmniboxSuggestion): string {
+  if (suggestion.kind === 'site') return `site:${suggestion.hostname}`
+  if (suggestion.kind === 'tab') return `tab:${suggestion.tabId}`
+  return `search:${suggestion.query}`
+}
+
+/** Where the omnibox draws its rows from. */
+interface OmniboxSources {
+  sites: readonly UrlSuggestion[]
+  /** The browser's live tabs; the active one is never offered. */
+  tabs?: readonly BrowserTabState[]
+  /** Live search completions for the typed text. */
+  searchCompletions?: readonly string[]
+  /**
+   * Whether a known site may complete the typed text inline. False once the
+   * user deletes text, so Enter then means exactly what they typed.
+   */
+  inlineAutocomplete?: boolean
+}
 
 const HOST_LIKE_INPUT =
   /^([a-z0-9-]+(\.[a-z0-9-]+)+|localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#].*)?$/i
@@ -59,11 +97,6 @@ export function isSearchQueryInput(raw: string): boolean {
   const input = raw.trim()
   if (!input || /^https?:\/\//i.test(input)) return false
   return input.includes(' ') || !HOST_LIKE_INPUT.test(input)
-}
-
-/** The canonical Google results URL used by search rows and bare submission. */
-export function googleSearchUrl(query: string): string {
-  return `https://www.google.com/search?q=${encodeURIComponent(query.trim())}`
 }
 
 function timestamp(value: string | undefined): number {
@@ -209,28 +242,115 @@ export function rankSuggestions(
 }
 
 /**
- * Combines immediate navigation/search actions with the user's known sites and
- * live completions. The exact typed search leads, known sites retain priority,
- * and remote completions fill whatever room remains.
+ * The known site whose hostname starts with what the user typed, and the rest
+ * of that hostname, as a browser's inline autocomplete offers it. A leading
+ * `www.` is optional, so `git` completes `www.github.com` to `github.com`.
+ * Only bare host characters complete: a space, path, or scheme means the user
+ * is typing something else.
+ */
+function inlineSiteCompletion(
+  sites: readonly UrlSuggestion[],
+  typed: string
+): { site: UrlSuggestion; completion: string } | null {
+  if (!/^[a-z0-9.-]+$/i.test(typed)) return null
+  const prefix = typed.toLowerCase()
+  let best: { site: UrlSuggestion; completion: string } | null = null
+  for (const site of sites) {
+    if (best && byConfidence(site, best.site) >= 0) continue
+    const hostname = site.hostname.toLowerCase()
+    const bare = hostname.startsWith('www.') ? hostname.slice(4) : hostname
+    const form = bare.startsWith(prefix) ? bare : hostname.startsWith(prefix) ? hostname : null
+    if (form !== null) best = { site, completion: form.slice(prefix.length) }
+  }
+  return best
+}
+
+/**
+ * Other open tabs that match the typed text by title or hostname, best match
+ * first. A page without a web address (a blank or error tab) is not offered.
+ */
+function matchOpenTabs(
+  tabs: readonly BrowserTabState[],
+  query: string
+): Extract<OmniboxSuggestion, { kind: 'tab' }>[] {
+  const scored: Array<{ tab: Extract<OmniboxSuggestion, { kind: 'tab' }>; score: number }> = []
+  for (const tab of tabs) {
+    if (tab.active) continue
+    const hostname = browserTabHostname(tab.url)
+    if (!hostname) continue
+    let score: number | null = null
+    // A title is long free text, where a scattered match would find almost any query.
+    for (const match of [
+      fuzzyMatch(tab.title, query, { scatter: false }),
+      fuzzyMatch(hostname, query),
+    ]) {
+      if (match.matched && (score === null || match.score > score)) score = match.score
+    }
+    if (score === null) continue
+    scored.push({
+      tab: { kind: 'tab', tabId: tab.tabId, title: tab.title, hostname, url: tab.url },
+      score,
+    })
+  }
+  scored.sort((a, b) => b.score - a.score)
+  return scored.slice(0, MAX_TAB_SUGGESTIONS).map((entry) => entry.tab)
+}
+
+/**
+ * A web address split the way the unfocused address field shows it: the host
+ * (without `www.`) to read at a glance, and the rest de-emphasized. A plain
+ * `http:` page keeps its scheme, so hiding it never makes an unencrypted page
+ * look like a secure one. Null for anything that is not an http(s) URL, which
+ * the field shows as typed.
+ */
+export function hostFirstUrl(url: string): { host: string; rest: string } | null {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  const path = parsed.pathname === '/' ? '' : parsed.pathname
+  const host = parsed.host.replace(/^www\./, '')
+  return {
+    host: parsed.protocol === 'http:' ? `http://${host}` : host,
+    rest: `${path}${parsed.search}${parsed.hash}`,
+  }
+}
+
+/**
+ * Combines immediate navigation/search actions with open tabs, the user's
+ * known sites, and live completions. A known site the typed text completes
+ * inline leads, so Enter opens it; otherwise the exact typed search leads.
+ * Open tabs come before sites, and remote completions fill whatever room
+ * remains.
  */
 export function buildOmniboxSuggestions(
-  siteCorpus: readonly UrlSuggestion[],
   rawQuery: string,
-  searchCompletions: readonly string[] = [],
+  {
+    sites: siteCorpus,
+    tabs = [],
+    searchCompletions = [],
+    inlineAutocomplete = true,
+  }: OmniboxSources,
   limit: number = MAX_URL_SUGGESTIONS
 ): OmniboxSuggestion[] {
   if (limit <= 0) return []
   const query = rawQuery.trim()
-  const sites = rankSuggestions(siteCorpus, query, limit)
-  if (!query || !isSearchQueryInput(query)) {
-    return sites.map((site) => ({ ...site, kind: 'site' }))
-  }
-
-  const results: OmniboxSuggestion[] = [{ kind: 'search', query, url: googleSearchUrl(query) }]
-  for (const site of sites) {
-    if (results.length === limit) return results
-    results.push({ ...site, kind: 'site' })
-  }
+  const autocompleted =
+    query && inlineAutocomplete ? inlineSiteCompletion(siteCorpus, rawQuery) : null
+  const sites = rankSuggestions(siteCorpus, query, limit).filter(
+    (site) => site !== autocompleted?.site
+  )
+  const results: OmniboxSuggestion[] = autocompleted
+    ? [{ ...autocompleted.site, kind: 'site', inlineCompletion: autocompleted.completion }]
+    : []
+  const searching = Boolean(query) && isSearchQueryInput(query)
+  if (searching) results.push({ kind: 'search', query, url: googleSearchUrl(query) })
+  if (query) results.push(...matchOpenTabs(tabs, query))
+  for (const site of sites) results.push({ ...site, kind: 'site' })
+  if (!searching || results.length >= limit) return results.slice(0, limit)
 
   const seen = new Set([query.toLocaleLowerCase()])
   for (const candidate of searchCompletions) {
@@ -242,6 +362,25 @@ export function buildOmniboxSuggestions(
     if (results.length === limit) break
   }
   return results
+}
+
+/**
+ * The row Enter takes before the user moves the highlight. With text typed, only a row that
+ * means what they typed: the site that completes it inline, or the search for it exactly.
+ * Otherwise none, so Enter opens what was typed rather than a site that merely matched it.
+ * With nothing typed, a new tab's first row; an untouched page URL stays literal.
+ */
+export function initialOmniboxHighlight(
+  suggestions: readonly OmniboxSuggestion[],
+  query: string,
+  pageUrl?: string
+): number | null {
+  const first = suggestions[0]
+  if (!first) return null
+  const typed = query.trim()
+  if (!typed) return !pageUrl || pageUrl === 'about:blank' ? 0 : null
+  if (first.kind === 'site') return first.inlineCompletion === undefined ? null : 0
+  return first.kind === 'search' && first.query === typed ? 0 : null
 }
 
 /**
@@ -271,7 +410,7 @@ function byConfidence(first: UrlSuggestion, second: UrlSuggestion): number {
     second.tier - first.tier ||
     (second.visits ?? 0) - (first.visits ?? 0) ||
     second.lastSeenAt - first.lastSeenAt ||
-    first.hostname.localeCompare(second.hostname)
+    compareStrings(first.hostname, second.hostname)
   )
 }
 

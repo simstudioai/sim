@@ -454,7 +454,7 @@ export function usesInClusterCredentials(): boolean {
 function hasKubeconfig(): boolean {
   return Boolean(
     process.env.KUBECONFIG?.trim() ||
-      existsSync(path.join(process.env.HOME || homedir(), '.kube', 'config'))
+    existsSync(path.join(process.env.HOME || homedir(), '.kube', 'config'))
   )
 }
 

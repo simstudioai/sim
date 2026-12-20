@@ -890,9 +890,7 @@ export async function workflowExistsInNormalizedTables(workflowId: string): Prom
 
 /**
  * Update the name and/or description metadata of an existing deployment version.
- * Shared by the workflow deployment-version PATCH route and the copilot
- * `update_deployment_version` tool so both behave identically. Returns the
- * resulting name/description, or null if the version does not exist.
+ * Returns the resulting name/description, or null if the version does not exist.
  */
 export async function updateDeploymentVersionMetadata(params: {
   workflowId: string

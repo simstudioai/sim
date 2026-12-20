@@ -35,7 +35,7 @@ Delete a key from the same settings page to revoke it. Update applications that 
 
 ### Organization keys [#organization-keys]
 
-On the Enterprise plan, organization Owners and Admins can create keys the organization owns, for automation that manages the organization. Create one in **Organization settings → API keys** and choose its scopes and expiration. Sim shows it once, like any other key.
+On the Enterprise plan, organization Owners and Admins can create keys the organization owns, for automation that manages the organization. Create one in **Organization settings → Organization API keys** and choose its scopes and expiration. Sim shows it once, like any other key.
 
 An organization key acts as the organization rather than a person, so it keeps working after the Admin who created it leaves. It calls only endpoints that accept organization keys, within its scopes:
 
@@ -48,6 +48,8 @@ An organization key acts as the organization rather than a person, so it keeps w
 | **Set credit limits** (`usage-limits:write`) | `PUT /api/v2/organizations/{organizationId}/usage-limits/default`, `PATCH /api/v2/organizations/{organizationId}/members/{userId}/usage-limit`, `PUT` and `DELETE /api/v2/organizations/{organizationId}/workspaces/{workspaceId}/usage-limit`, and `creditLimit` when creating a workspace |
 | **File access requests for members** (`access-requests:create`) | `GET .../access-requests/discovery` and `POST .../access-requests` under `/api/v2/organizations/{organizationId}` or one of its workspaces' `/api/v2/workspaces/{workspaceId}`, naming the member with `forUserId` or `requesterUserId` |
 | **Review access requests** (`access-requests:review`) | `GET /api/v2/organizations/{organizationId}/access-requests`, and `GET .../preview` and `POST .../resolve` under `/api/v2/organizations/{organizationId}/access-requests/{requestId}` |
+| **Read access grants** (`access-grants:read`) | `GET` on every `/api/v2/organizations/{organizationId}/access-grants` endpoint, and `GET /api/v2/organizations/{organizationId}/members/{userId}/effective-access` |
+| **Manage access grants** (`access-grants:write`) | `POST`, `PATCH`, and `DELETE` on every `/api/v2/organizations/{organizationId}/access-grants` endpoint |
 | **Manage webhooks** (`webhooks:manage`) | Every `/api/v2/organizations/{organizationId}/webhooks` endpoint |
 | **Read retired workspace reports** (`retired-workspaces:read`) | `GET /api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report` and `/report/items` |
 | **Move items out of retired workspaces** (`retired-workspaces:write`) | `POST /api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/move` |

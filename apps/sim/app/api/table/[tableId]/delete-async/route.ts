@@ -14,7 +14,12 @@ import { markTableJobRunning, releaseJobClaim } from '@/lib/table/jobs/service'
 import { assertRowDelete } from '@/lib/table/mutation-locks'
 import { toLegacyFilter } from '@/lib/table/query-builder/converters'
 import type { TableDeleteJobPayload } from '@/lib/table/types'
-import { accessError, checkAccess, tableFilterError } from '@/app/api/table/utils'
+import {
+  accessError,
+  checkAccess,
+  tableFilterError,
+  userTableAccessPrincipal,
+} from '@/app/api/table/utils'
 import type { tableDeleteTask } from '@/background/table-delete'
 
 const logger = createLogger('TableDeleteAsync')
@@ -61,7 +66,7 @@ export const POST = withRouteHandler(async (request: NextRequest, { params }: Ro
     throw error
   }
 
-  const access = await checkAccess(tableId, { kind: 'user', userId }, 'write')
+  const access = await checkAccess(tableId, userTableAccessPrincipal(authResult, userId), 'write')
   if (!access.ok) return accessError(access, requestId, tableId)
   const { table } = access
 

@@ -66,6 +66,7 @@ export function discoveryPrincipal(
   return {
     kind: 'resource_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: userId,
     delegationId: generateId(),
     audience: 'sim:projects:discovery',

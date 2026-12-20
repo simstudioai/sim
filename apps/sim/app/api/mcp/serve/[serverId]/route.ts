@@ -39,16 +39,16 @@ import { isRecordLike } from '@sim/utils/object'
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  actionableApiKeyError,
+  PERSONAL_KEY_DENIED,
+  READ_ONLY_API_KEY_DENIED,
+} from '@/lib/api-key/policy-messages'
+import {
   mcpJsonRpcNotificationSchema,
   mcpJsonRpcRequestSchema,
   mcpServeRouteParamsSchema,
   mcpToolCallParamsSchema,
 } from '@/lib/api/contracts/mcp'
-import {
-  actionableApiKeyError,
-  PERSONAL_KEY_DENIED,
-  READ_ONLY_API_KEY_DENIED,
-} from '@/lib/api-key/policy-messages'
 import { type AuthResult, checkHybridAuth } from '@/lib/auth/hybrid'
 import {
   InvalidOAuthAccessTokenError,
@@ -611,7 +611,9 @@ async function authorizeMcpServeRequest(
   if (server.isPublic) {
     // The public-API gate, checked per request so a revocation reaches servers already public.
     try {
-      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId)
+      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId, {
+        grants: false,
+      })
     } catch (error) {
       if (!(error instanceof PublicApiNotAllowedError)) throw error
       return {

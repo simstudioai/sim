@@ -195,6 +195,13 @@ const AuditAction = {
   ORG_SEAT_PROVISIONED: 'org_seat.provisioned',
   ORG_SEAT_DEPROVISIONED: 'org_seat.deprovisioned',
   ORG_PLAN_CONVERTED: 'org_plan.converted',
+  ACCESS_GRANT_CREATED: 'access_grant.created',
+  ACCESS_GRANT_UPDATED: 'access_grant.updated',
+  ACCESS_GRANT_DELETED: 'access_grant.deleted',
+  ACCESS_GRANT_MEMBER_ADDED: 'access_grant_member.added',
+  ACCESS_GRANT_MEMBER_REMOVED: 'access_grant_member.removed',
+  ACCESS_GRANT_MEMBER_UPDATED: 'access_grant_member.updated',
+
   PERMISSION_GROUP_CREATED: 'permission_group.created',
   PERMISSION_GROUP_UPDATED: 'permission_group.updated',
   PERMISSION_GROUP_DELETED: 'permission_group.deleted',
@@ -281,6 +288,7 @@ const AuditAction = {
  * Faithful copy of `AuditResourceType` from `@sim/audit` (packages/audit/src/types.ts).
  */
 const AuditResourceType = {
+  ACCESS_GRANT: 'access_grant',
   ACCOUNT: 'account',
   API_KEY: 'api_key',
   AWS_MARKETPLACE_LICENSE: 'aws_marketplace_license',

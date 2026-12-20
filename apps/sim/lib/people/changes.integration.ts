@@ -815,6 +815,7 @@ describe('who sees what', () => {
         issuedAt,
         expiresAt: new Date(issuedAt.getTime() + 60_000),
         resourceScope: { workflowId: generateId(), workspaceId: generateId() },
+        delegationContext: { kind: 'workflow_execution', workflowId: generateId() },
       },
       organizationId: org,
       changedSince: new Date(Date.now() - 60_000).toISOString(),

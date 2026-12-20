@@ -66,6 +66,7 @@ export const executeGmailTool: InternalToolOperationHandler = async (request) =>
     requestId,
     signal,
     userId: context.userId,
+    workspaceId: context.workspaceId,
   }
   switch (toolId) {
     case 'gmail_add_label':

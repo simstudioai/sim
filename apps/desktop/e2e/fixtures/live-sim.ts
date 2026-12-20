@@ -1,9 +1,9 @@
 import { createHmac } from 'node:crypto'
 import {
   createServer,
-  request as httpRequest,
   type IncomingHttpHeaders,
   type IncomingMessage,
+  request as httpRequest,
   type Server,
   type ServerResponse,
 } from 'node:http'

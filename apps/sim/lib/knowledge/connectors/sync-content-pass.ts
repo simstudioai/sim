@@ -329,8 +329,8 @@ export async function runConnectorContentPass(input: ContentPassInput) {
         const stored = permissionCorpus.priorByExternalId.get(item.externalId)
         return Boolean(
           stored &&
-            storedHashIsCurrent(stored.contentHash, item.contentHash, matchContentHash) &&
-            stored.storageKey !== null
+          storedHashIsCurrent(stored.contentHash, item.contentHash, matchContentHash) &&
+          stored.storageKey !== null
         )
       })
       const pageOutcome = await input.onPage?.(

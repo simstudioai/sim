@@ -1086,7 +1086,9 @@ export const pausedExecutions = pgTable(
     resumedCount: integer('resumed_count').notNull().default(0),
     automaticResumeRetryCount: integer('automatic_resume_retry_count').notNull().default(0),
     status: text('status').notNull().default('paused'),
-    metadata: jsonb('metadata').notNull().default(sql`'{}'::jsonb`),
+    metadata: jsonb('metadata')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     pausedAt: timestamp('paused_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
     expiresAt: timestamp('expires_at'),
@@ -4418,12 +4420,18 @@ export const workspaceFiles = pgTable(
      * The walk must also compare its cursor row-wise (`(type, owner, id) > (:type, :owner, :id)`)
      * to seek with this index; an `OR` of per-column comparisons is only ever a filter. See
      * `seedBackfillPage`.
+     *
+     * The trailing `project_id` and `workspace_id` keys never change the order, since `id` is
+     * unique, but they hold every column the walk reads, so each page is an index-only scan
+     * instead of a heap visit per file returned.
      */
-    ownerSearchKeysetIdx: index('workspace_files_search_owner_keyset_idx')
+    ownerSearchCoverIdx: index('workspace_files_search_owner_cover_idx')
       .on(
         sql`(CASE WHEN ${table.projectId} IS NOT NULL THEN 'project' ELSE 'workspace' END)`,
         sql`coalesce(${table.projectId}, ${table.workspaceId})`,
-        table.id
+        table.id,
+        table.projectId,
+        table.workspaceId
       )
       .where(
         sql`${table.deletedAt} IS NULL AND ((${table.context} = 'workspace' AND ${table.workspaceId} IS NOT NULL) OR (${table.context} = 'project' AND ${table.projectId} IS NOT NULL))`
@@ -4433,7 +4441,7 @@ export const workspaceFiles = pgTable(
      * Served the pre-project backfill walk, which paged live workspace files by
      * `(workspace_id, id)` and compared its cursor row-wise to seek with this index.
      *
-     * contract-pending(after owner-aware search dispatchers are fully deployed): retire workspace_files_workspace_active_keyset_idx — the backfill now walks `workspace_files_search_owner_keyset_idx`, and `workspace_files_workspace_active_uploaded_idx` (same predicate, leading `workspace_id`) serves every workspace-scoped read this index serves while id lookups have the primary key; retire it once its idx_scan stops growing after that index deploys.
+     * contract-pending(after owner-aware search dispatchers are fully deployed): retire workspace_files_workspace_active_keyset_idx — the backfill now walks `workspace_files_search_owner_cover_idx`, and `workspace_files_workspace_active_uploaded_idx` (same predicate, leading `workspace_id`) serves every workspace-scoped read this index serves while id lookups have the primary key; retire it once its idx_scan stops growing after that index deploys.
      */
     workspaceActiveKeysetIdx: index('workspace_files_workspace_active_keyset_idx')
       .on(table.workspaceId, table.id)
@@ -4850,8 +4858,7 @@ export interface WorkspaceFileSecretProvenanceEntry extends DurableSecretProvena
   sourceUserId: string
 }
 
-export interface StoredWorkspaceFileSecretProvenanceEntry
-  extends WorkspaceFileSecretProvenanceEntry {
+export interface StoredWorkspaceFileSecretProvenanceEntry extends WorkspaceFileSecretProvenanceEntry {
   name: string
   anonymous?: true
 }
@@ -4962,7 +4969,10 @@ export const workspaceFileVersion = pgTable(
     supersededAt: timestamp('superseded_at'),
     source: workspaceFileVersionSourceEnum('source').notNull(),
     /** Users who wrote these bytes, in first-contribution order; empty when unattributable. */
-    authorUserIds: text('author_user_ids').array().notNull().default(sql`'{}'::text[]`),
+    authorUserIds: text('author_user_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     restoredFromVersion: integer('restored_from_version'),
     secretProvenanceStatus: text('secret_provenance_status'),
     secretProvenanceEntries: jsonb('secret_provenance_entries')
@@ -5499,7 +5509,10 @@ export const document = pgTable(
      * documents, and workspace-mode connectors keep the default; a members-mode
      * connector materialises it from `knowledge_document_observation`.
      */
-    acl: text('acl').array().notNull().default(sql`'{ws}'::text[]`),
+    acl: text('acl')
+      .array()
+      .notNull()
+      .default(sql`'{ws}'::text[]`),
     /** Additional OR clauses, all of which must match; preserves source permission intersections. */
     aclRequirements: jsonb('acl_requirements').$type<string[][]>().notNull().default([]),
     /** Last authoritative source ACL evidence; NULL fails closed for mirrored permissions. */
@@ -6810,7 +6823,9 @@ export const issuedSubscriptionOffer = pgTable(
     billingInterval: text('billing_interval').$type<'month' | 'year'>(),
     pausePaymentCollection: boolean('pause_payment_collection'),
     /** People invited to the claimant's workspaces once the plan is active: `{email, role, permission}`. */
-    invitations: jsonb('invitations').notNull().default(sql`'[]'::jsonb`),
+    invitations: jsonb('invitations')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** SHA-256 of the claim link's token; replaced when the offer is resent. */
     tokenHash: text('token_hash').notNull(),
     claimExpiresAt: timestamp('claim_expires_at').notNull(),
@@ -6960,8 +6975,8 @@ export const mcpServers = pgTable(
      */
     oauthClientId: text('oauth_client_id'),
     oauthClientSecret: text('oauth_client_secret'),
-    /** Reads open sealed values; writes stay as given until every reader can open them. */
-    headers: sealedJson('headers', { dataType: 'json' }).default('{}'),
+    /** Header values are sealed at rest; `{{ENV}}`-only values stay as written. */
+    headers: sealedJson('headers', { dataType: 'json', shape: 'mcpHeaders' }).default('{}'),
     timeout: integer('timeout').default(30000),
     retries: integer('retries').default(3),
 
@@ -7086,10 +7101,9 @@ export const ssoProvider = pgTable(
     issuer: text('issuer').notNull(),
     domain: text('domain').notNull(),
     /**
-     * Better Auth's OIDC settings as JSON text, including the client secret. Reads open sealed
-     * values; writes stay plaintext until every reader can open them.
+     * Better Auth's OIDC settings as JSON text, sealed at rest since it holds the client secret.
      */
-    oidcConfig: sealedText('sso_provider', 'oidc_config', { sealWrites: false }),
+    oidcConfig: sealedText('sso_provider', 'oidc_config'),
     samlConfig: text('saml_config'),
     userId: text('user_id')
       .notNull()
@@ -7912,6 +7926,103 @@ export const usageLog = pgTable(
       .where(sql`${table.budgetWorkspaceId} IS NOT NULL`),
   })
 )
+
+/**
+ * Append-only log of changes to attributed `usage_log` cost, not yet folded into
+ * {@link usageLogDailyCost}. Statement triggers on `usage_log` (migration 0530) write one row per
+ * bucket a statement changes: `+cost` for an insert, `-cost` for a delete, and the difference for
+ * an update, so cascades, top-ups and restamps are logged in the writer's own transaction. Writers
+ * only insert here, so no ledger write waits on a shared row. A bucket's cost is its folded
+ * {@link usageLogDailyCost} row plus its rows here, read in one statement (see
+ * `lib/billing/usage-rollup`).
+ *
+ * This table is on the billing write path: every ledger write inserts here in its own
+ * transaction. Treat it like `usage_log` itself: no DDL that blocks writes (a plain index build,
+ * a column rewrite), and nothing that skips the triggers (`DISABLE TRIGGER`,
+ * `session_replication_role = replica`) without a re-reconcile afterwards (see
+ * {@link usageLogCostRollupState}).
+ */
+export const usageLogCostChanges = pgTable(
+  'usage_log_cost_changes',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    billingEntityType: billingEntityTypeEnum('billing_entity_type').notNull(),
+    billingEntityId: text('billing_entity_id').notNull(),
+    billingPeriodStart: timestamp('billing_period_start').notNull(),
+    billingPeriodEnd: timestamp('billing_period_end').notNull(),
+    /** The UTC day of the rows' `created_at`, in the same `timestamp` domain. */
+    day: timestamp('day').notNull(),
+    cost: decimal('cost').notNull(),
+  },
+  (table) => ({
+    entityDayIdx: index('usage_log_cost_changes_entity_day_idx').on(
+      table.billingEntityType,
+      table.billingEntityId,
+      table.day
+    ),
+  })
+)
+
+/**
+ * Attributed `usage_log` cost per payer, period stamp and UTC day of `created_at`, as folded from
+ * {@link usageLogCostChanges}. Only the fold writes here.
+ */
+export const usageLogDailyCost = pgTable(
+  'usage_log_daily_cost',
+  {
+    billingEntityType: billingEntityTypeEnum('billing_entity_type').notNull(),
+    billingEntityId: text('billing_entity_id').notNull(),
+    billingPeriodStart: timestamp('billing_period_start').notNull(),
+    billingPeriodEnd: timestamp('billing_period_end').notNull(),
+    day: timestamp('day').notNull(),
+    cost: decimal('cost').notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({
+      name: 'usage_log_daily_cost_pk',
+      columns: [
+        table.billingEntityType,
+        table.billingEntityId,
+        table.billingPeriodStart,
+        table.billingPeriodEnd,
+        table.day,
+      ],
+    }),
+    entityDayIdx: index('usage_log_daily_cost_entity_day_idx').on(
+      table.billingEntityType,
+      table.billingEntityId,
+      table.day,
+      table.cost
+    ),
+    /** The payers active on a day, for the drift check and the pre-enable verifier. */
+    dayIdx: index('usage_log_daily_cost_day_idx').on(table.day),
+  })
+)
+
+/**
+ * The usage cost rollup's state, one row (`'usage_log'`). The triggers log every change made after
+ * they were installed; the backfill adds, per payer and period stamp, what the rows already there
+ * held, walking the keys in order from `cursor_*`, and sets `backfill_completed_at` once it has
+ * passed every key. Reads use the rollup only while the backfill is complete AND `reads_enabled`
+ * is set. Only an operator sets `reads_enabled`, after `scripts/verify-usage-rollup.ts` reports no
+ * mismatch; clearing it sends every read back to the ledger at once, and nothing sets it again.
+ *
+ * To re-reconcile (after the triggers were skipped, or drift was reported): clear
+ * `backfill_completed_at` AND every `cursor_*` column. The next passes walk every key again and add
+ * only the difference between the ledger and the rollup, so rows already counted are not added
+ * twice.
+ */
+export const usageLogCostRollupState = pgTable('usage_log_cost_rollup_state', {
+  id: text('id').primaryKey(),
+  cursorEntityType: billingEntityTypeEnum('cursor_entity_type'),
+  cursorEntityId: text('cursor_entity_id'),
+  cursorPeriodStart: timestamp('cursor_period_start'),
+  cursorPeriodEnd: timestamp('cursor_period_end'),
+  backfillCompletedAt: timestamp('backfill_completed_at', { withTimezone: true }),
+  /** Set only by an operator; the backfill never writes it. */
+  readsEnabled: boolean('reads_enabled').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
 
 export const credentialTypeEnum = pgEnum('credential_type', [
   'oauth',
@@ -8751,6 +8862,151 @@ export const permissionGroupMember = pgTable(
       table.organizationId,
       table.userId
     ),
+  })
+)
+
+/**
+ * Named access given to people on top of the permission group that governs them (SIM-1719).
+ *
+ * A grant only adds: each of its items lifts a setting the governing group marks as requestable,
+ * never one the group withholds from requests. It applies to its hand-added people and to the
+ * members of its directory group, only while they belong to the organization, and only until
+ * `ends_at`. Named `access_grant` so it never reads as SCIM's projection grants.
+ */
+export const accessGrant = pgTable(
+  'access_grant',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    reason: text('reason').notNull(),
+    /**
+     * Whether the grant applies everywhere in the organization: every workspace, and outside any
+     * workspace. Otherwise it applies only in its `access_grant_scope` workspaces, and in none once
+     * they are gone, so losing its last workspace never widens it.
+     */
+    appliesEverywhere: boolean('applies_everywhere').notNull(),
+    /**
+     * Set on a personal grant, which access-request approval creates for one requester at one
+     * place and reuses for their later approvals there. It names only that person, and does not
+     * count toward the organization's grant cap.
+     */
+    personalUserId: text('personal_user_id').references(() => user.id, { onDelete: 'cascade' }),
+    /** When the whole grant stops applying; each person may also end earlier. Null never ends. */
+    endsAt: timestamp('ends_at'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationNameUnique: uniqueIndex('access_grant_organization_name_unique').on(
+      table.organizationId,
+      table.name
+    ),
+    personalUserIdx: index('access_grant_personal_user_idx')
+      .on(table.organizationId, table.personalUserId)
+      .where(sql`personal_user_id is not null`),
+  })
+)
+
+/**
+ * One item an `access_grant` gives, by its access-request catalog key (`feature:hideApiKeysTab`,
+ * `model:gpt-5`, `api:search`, `oauth_app:claude`).
+ *
+ * Resolution applies exactly the stored items. An item's prerequisites are stored as items of
+ * their own when the grant is written, with `included_for_key` naming the item that needed them,
+ * and `parent_keys` lists every prerequisite of this item so resolution can refuse to lift it
+ * under a prerequisite the group withholds from requests.
+ */
+export const accessGrantItem = pgTable(
+  'access_grant_item',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id')
+      .notNull()
+      .references(() => accessGrant.id, { onDelete: 'cascade' }),
+    targetKey: text('target_key').notNull(),
+    includedForKey: text('included_for_key'),
+    parentKeys: text('parent_keys')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    grantTargetUnique: uniqueIndex('access_grant_item_grant_target_unique').on(
+      table.grantId,
+      table.targetKey
+    ),
+  })
+)
+
+/** The workspaces an `access_grant` that does not apply everywhere applies in. */
+export const accessGrantScope = pgTable(
+  'access_grant_scope',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id')
+      .notNull()
+      .references(() => accessGrant.id, { onDelete: 'cascade' }),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    grantWorkspaceUnique: uniqueIndex('access_grant_scope_grant_workspace_unique').on(
+      table.grantId,
+      table.workspaceId
+    ),
+    workspaceIdx: index('access_grant_scope_workspace_idx').on(table.workspaceId),
+  })
+)
+
+/** A person an `access_grant` names by hand, until `ends_at` when set. */
+export const accessGrantMember = pgTable(
+  'access_grant_member',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id')
+      .notNull()
+      .references(() => accessGrant.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    endsAt: timestamp('ends_at'),
+    addedBy: text('added_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    grantUserUnique: uniqueIndex('access_grant_member_grant_user_unique').on(
+      table.grantId,
+      table.userId
+    ),
+    userIdx: index('access_grant_member_user_idx').on(table.userId),
+  })
+)
+
+/**
+ * The directory group whose members an `access_grant` also applies to, at most one per grant.
+ * Membership is read live from `scim_group_member`, so nobody edits it by hand.
+ */
+export const accessGrantDirectoryGroup = pgTable(
+  'access_grant_directory_group',
+  {
+    grantId: text('grant_id')
+      .primaryKey()
+      .references(() => accessGrant.id, { onDelete: 'cascade' }),
+    scimGroupId: text('scim_group_id')
+      .notNull()
+      .references(() => scimGroup.id, { onDelete: 'cascade' }),
+    addedBy: text('added_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    scimGroupIdx: index('access_grant_directory_group_scim_group_idx').on(table.scimGroupId),
   })
 )
 
@@ -9928,7 +10184,10 @@ export const tableRowExecutions = pgTable(
     jobId: text('job_id'),
     workflowId: text('workflow_id').notNull(),
     error: text('error'),
-    runningBlockIds: text('running_block_ids').array().notNull().default(sql`'{}'::text[]`),
+    runningBlockIds: text('running_block_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     blockErrors: jsonb('block_errors').notNull().default({}),
     cancelledAt: timestamp('cancelled_at'),
     /**
@@ -9950,6 +10209,10 @@ export const tableRowExecutions = pgTable(
     capabilityGovernedUserId: text('capability_governed_user_id').references(() => user.id, {
       onDelete: 'set null',
     }),
+    /** Whether that person's access grants count for the run: their own write, never a stand-in's. */
+    capabilityGovernedHoldsGrants: boolean('capability_governed_holds_grants')
+      .notNull()
+      .default(false),
     /**
      * Enrichment cascade breakdown (provider outcomes, cost, timing) for
      * `enrichment`-type groups. Null for workflow groups and pre-feature runs.
@@ -10036,6 +10299,10 @@ export const tableRunDispatches = pgTable(
     capabilityGovernedUserId: text('capability_governed_user_id').references(() => user.id, {
       onDelete: 'set null',
     }),
+    /** Whether that person's access grants count for the run: their own write, never a stand-in's. */
+    capabilityGovernedHoldsGrants: boolean('capability_governed_holds_grants')
+      .notNull()
+      .default(false),
     requestedAt: timestamp('requested_at').notNull().defaultNow(),
     /** Last time the dispatcher loop made progress on this dispatch. Stamped by
      *  the same per-window writes that advance `cursor` and `processed_count`,
@@ -10226,7 +10493,10 @@ export const dataDrainRuns = pgTable(
     cursorAfter: text('cursor_after'),
     error: text('error'),
     /** Destination-specific delivery locators for this run (e.g. S3 keys, webhook response ids). */
-    locators: jsonb('locators').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    locators: jsonb('locators')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
   },
   (table) => ({
     drainStartedIdx: index('data_drain_runs_drain_started_idx').on(table.drainId, table.startedAt),
@@ -10262,9 +10532,18 @@ export const workspaceSandbox = pgTable(
       .references(() => workspace.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     language: sandboxLanguageEnum('language').notNull(),
-    dependencies: jsonb('dependencies').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
-    cliTools: jsonb('cli_tools').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
-    systemPackages: jsonb('system_packages').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    dependencies: jsonb('dependencies')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    cliTools: jsonb('cli_tools')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    systemPackages: jsonb('system_packages')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     specHash: text('spec_hash').notNull(),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -10738,7 +11017,9 @@ export const copilotServiceUsage = pgTable(
     lastError: text('last_error'),
   },
   (t) => [
-    index('copilot_service_usage_pending_idx').on(t.nextAttemptAt).where(sql`delivered_at IS NULL`),
+    index('copilot_service_usage_pending_idx')
+      .on(t.nextAttemptAt)
+      .where(sql`delivered_at IS NULL`),
   ]
 )
 

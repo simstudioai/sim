@@ -26,9 +26,9 @@ import { isResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-sec
 import {
   computeExecutionSets,
   overlayVariableInputs,
+  resolveContainerToSentinelStart,
   type RunFromBlockContext,
   RunFromBlockValidationError,
-  resolveContainerToSentinelStart,
   validateRunFromBlock,
 } from '@/executor/utils/run-from-block'
 import {

@@ -10,6 +10,7 @@ import { withFolderTreeLock } from '@/lib/folders/locks'
 import { ROOT_FOLDER_PATH } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex, resolveFolderPathFromIndex } from '@/lib/folders/queries'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   type TableAuthorizationContext,
   tableDelegationPolicy,
@@ -22,16 +23,16 @@ import {
 import { tableOperations } from '@/lib/table/application/operations'
 import {
   abortAuthorizedTableImportUpload,
-  type CreateTableImportRequest,
-  type CreateTableImportResult as CreateTableImportResourceResult,
   cancelTableImportResource,
   createAuthorizedTableImportResource,
+  type CreateTableImportRequest,
+  type CreateTableImportResult as CreateTableImportResourceResult,
   findTableImportResource,
   getPrincipalTableImportUpload,
   getTableImportResource,
   startUploadedTableImport,
-  type TableImportResource,
   tableImportBodyFromUpload,
+  type TableImportResource,
   tableImportResourceFromUpload,
 } from '@/lib/table/orchestration/import-resource'
 import {
@@ -184,7 +185,9 @@ export const createTableImportUseCase = defineAuthorizedTableUseCase({
     if (input.body.target.type === 'new') {
       const actingUserId = capabilityGovernedPrincipalUserId(principal)
       if (actingUserId) {
-        await assertWorkspaceCapability(actingUserId, context.workspaceId, 'tables.create')
+        await assertWorkspaceCapability(actingUserId, context.workspaceId, 'tables.create', {
+          grants: principalHoldsGrants(principal, actingUserId),
+        })
       }
     }
     const attribution = resolvePrincipalAttribution(principal, {
@@ -305,7 +308,9 @@ export const completeTableImportUseCase = defineAuthorizedTableUseCase({
         if (tableImportBodyFromUpload(claimed).target.type === 'new') {
           const actingUserId = capabilityGovernedPrincipalUserId(principal)
           if (actingUserId) {
-            await assertWorkspaceCapability(actingUserId, context.workspaceId, 'tables.create')
+            await assertWorkspaceCapability(actingUserId, context.workspaceId, 'tables.create', {
+              grants: principalHoldsGrants(principal, actingUserId),
+            })
           }
         }
         return { value: null }

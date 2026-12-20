@@ -5,7 +5,10 @@ import { normalizeEmail } from '@sim/utils/string'
 import type { ScimPatchOperation } from '@/lib/api/contracts/scim'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
-import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationUserMutationLocks,
+  acquireOrgMembershipLock,
+} from '@/lib/billing/organizations/membership'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import type { StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
@@ -19,9 +22,9 @@ import {
   type ScimUseCaseContext,
 } from '@/ee/scim/lib/application/authorized-scim-use-case'
 import { scimOperations } from '@/ee/scim/lib/application/operations'
+import { scimTransaction } from '@/ee/scim/lib/db'
 import { syncAccountIdentityTx } from '@/ee/scim/lib/identity/account-identity'
 import { assertDomainOwned } from '@/ee/scim/lib/identity/resolve-user'
-import { reconcileUserProjection } from '@/ee/scim/lib/projection/reconcile-user'
 import { accountName, primaryEmail } from '@/ee/scim/lib/protocol/canonical'
 import { notFound, ScimError } from '@/ee/scim/lib/protocol/errors'
 import { toUserResource } from '@/ee/scim/lib/protocol/resources'
@@ -56,6 +59,25 @@ interface AppliedUserUpdate {
   stoppedRuns: StoppedRun[]
 }
 
+/**
+ * Applies a real change to one directory user. Runs under the organization lock held shared and
+ * that person's user locks (see {@link loadUserForUpdate}), so a directory re-syncing many people
+ * changes them side by side. Per change:
+ *
+ * - Attributes, name, `userName`: this person's rows only. `userName` and `externalId` are unique
+ *   per connection; a concurrent update to another person racing for the same value loses on the
+ *   unique index, rendered as the same `uniqueness` 409 as the pre-check.
+ * - Email: the account's address is unique across Sim, arbitrated the same way. The owned-domain
+ *   check reads organization state that only an exclusive holder writes.
+ * - Deactivation: suspension refuses the owner, and the owner changes only under the exclusive
+ *   lock, which this transaction's shared hold keeps out; run admission is ordered against the
+ *   suspension by the user row, not the organization lock. Reactivation lifts only a directory
+ *   suspension of this person.
+ *
+ * No projection: a user write changes none of its inputs. Grants follow group membership and
+ * mappings, and deliberately not `active` (see `loadMappingRows`). Projection takes the
+ * organization lock exclusively, which a shared holder must never ask for.
+ */
 async function applyUserUpdate(
   tx: DbTransaction,
   context: ScimUseCaseContext,
@@ -102,6 +124,7 @@ async function applyUserUpdate(
       userId: current.userId,
       organizationId: context.organizationId,
       source: 'scim',
+      organizationLock: 'shared',
     })
     stoppedRuns = suspension.stoppedRuns
   } else if (reactivated) {
@@ -114,20 +137,10 @@ async function applyUserUpdate(
     active: next.active,
   })
 
+  /** Last: every directory write in the organization updates this one row and waits on it until commit. */
   await markScimPeopleChanged(tx, context.organizationId)
 
-  const projection = await reconcileUserProjection(tx, {
-    connectionId: context.connection.id,
-    organizationId: context.organizationId,
-    scimUserId: current.id,
-  })
-
-  return {
-    outcome: { emailChanged, deactivated, reactivated },
-    stoppedRuns: [
-      ...new Map([...stoppedRuns, ...projection.stoppedRuns].map((run) => [run.id, run])).values(),
-    ],
-  }
+  return { outcome: { emailChanged, deactivated, reactivated }, stoppedRuns }
 }
 
 export interface UpdateScimUserResult {
@@ -137,15 +150,42 @@ export interface UpdateScimUserResult {
   resource: ReturnType<typeof toUserResource>
 }
 
-/** Runs a user write in one transaction and delivers the runs it stopped once that commits. */
+/**
+ * Runs a user write in one transaction and delivers the runs it stopped once that commits.
+ *
+ * `plan` returns the next attributes, or null when the request changes nothing. Directories
+ * re-send every user on every cycle, so an unchanged one takes only this person's membership
+ * lock, never the organization's: that waits out a write to them already in flight, whose
+ * result the request is then compared against, without queuing behind anyone else. It runs on
+ * the main pool, so a burst of directory writes holding the directory pool's few connections
+ * cannot turn these re-sends into retries. A change is planned again under the full locks.
+ */
 async function writeUser(
   context: ScimUseCaseContext,
   scimUserId: string,
-  update: (tx: DbTransaction, current: ScimUserRecord) => Promise<AppliedUserUpdate | null>
+  plan: (current: ScimUserRecord) => ScimUserAttributes | null
 ): Promise<UpdateScimUserResult> {
-  const { stoppedRuns, ...result } = await db.transaction(async (tx) => {
-    const current = await loadUserForUpdate(tx, context, scimUserId)
-    const applied = await update(tx, current)
+  const snapshot = await findScimUserById(db, context.connection.id, scimUserId)
+  if (!snapshot) throw notFound('SCIM User not found')
+  if (!plan(snapshot)) {
+    const unchanged = await db.transaction(async (tx) => {
+      await acquireOrgMembershipLock(tx, snapshot.userId, context.organizationId)
+      const current = await findScimUserById(tx, context.connection.id, scimUserId)
+      if (!current) throw notFound('SCIM User not found')
+      if (plan(current)) return null
+      return {
+        scimUserId: current.id,
+        userId: current.userId,
+        outcome: null,
+        resource: await renderUserResource(tx, current, context.baseUrl),
+      }
+    })
+    if (unchanged) return unchanged
+  }
+  const { stoppedRuns, ...result } = await scimTransaction(async (tx) => {
+    const current = await loadUserForUpdate(tx, context, snapshot)
+    const next = plan(current)
+    const applied = next ? await applyUserUpdate(tx, context, current, next) : null
     return {
       scimUserId: current.id,
       userId: current.userId,
@@ -162,7 +202,7 @@ async function writeUser(
  * Loads the stored resource under the organization and user advisory locks.
  *
  * The locks, not a row lock, serialize two concurrent PATCHes on one account:
- * the record is read once to learn the user, locked, then read again so the
+ * the unlocked read names the user to lock, and the record is read again so the
  * patch is computed against the state the lock protects. A `FOR UPDATE` on the
  * `scim_user` row would invert the documented order against projection writers,
  * which take the advisory locks first and then touch rows referencing this one.
@@ -170,15 +210,14 @@ async function writeUser(
 async function loadUserForUpdate(
   tx: DbTransaction,
   context: ScimUseCaseContext,
-  scimUserId: string
+  unlocked: ScimUserRecord
 ): Promise<ScimUserRecord> {
-  const found = await findScimUserById(tx, context.connection.id, scimUserId)
-  if (!found) throw notFound('SCIM User not found')
   await acquireOrganizationUserMutationLocks(tx, {
-    userId: found.userId,
+    userId: unlocked.userId,
     organizationIds: [context.organizationId],
+    organizationLock: 'shared',
   })
-  const current = await findScimUserById(tx, context.connection.id, scimUserId)
+  const current = await findScimUserById(tx, context.connection.id, unlocked.id)
   if (!current) throw notFound('SCIM User not found')
   return current
 }
@@ -208,7 +247,15 @@ async function renderUpdated(
 ): Promise<ReturnType<typeof toUserResource>> {
   const record = await findScimUserById(tx, connectionId, scimUserId)
   if (!record) throw new ScimError(500, undefined, 'The updated user could not be read back')
-  const groups = (await loadGroupsForScimUsers(tx, [record.id])).get(record.id) ?? []
+  return renderUserResource(tx, record, baseUrl)
+}
+
+async function renderUserResource(
+  executor: DbOrTx,
+  record: ScimUserRecord,
+  baseUrl: string
+): Promise<ReturnType<typeof toUserResource>> {
+  const groups = (await loadGroupsForScimUsers(executor, [record.id])).get(record.id) ?? []
   return toUserResource(toUserResourceRow(record, groups), baseUrl)
 }
 
@@ -262,7 +309,7 @@ export const replaceScimUser = defineAuthorizedScimUseCase({
     input,
     context,
   }: ScimUseCaseArgs<ReplaceScimUserInput>): Promise<UpdateScimUserResult> {
-    return writeUser(context, input.scimUserId, async (tx, current) => {
+    return writeUser(context, input.scimUserId, (current) => {
       /**
        * A replace keeps attributes Sim does not model that the directory sent on
        * a previous write but omitted now, so a partial mapping does not erase
@@ -283,7 +330,7 @@ export const replaceScimUser = defineAuthorizedScimUseCase({
       return userAttributesEqual(current.attributes, next) &&
         !accountIdentityDiverged(current, next)
         ? null
-        : applyUserUpdate(tx, context, current, next)
+        : next
     })
   },
   projectAudit: ({ result }) => auditEntries(result),
@@ -301,7 +348,7 @@ export const patchScimUser = defineAuthorizedScimUseCase({
     input,
     context,
   }: ScimUseCaseArgs<PatchScimUserInput>): Promise<UpdateScimUserResult> {
-    return writeUser(context, input.scimUserId, async (tx, current) => {
+    return writeUser(context, input.scimUserId, (current) => {
       const { next, changed } = applyUserPatch(current.attributes, input.operations)
 
       /**
@@ -311,9 +358,7 @@ export const patchScimUser = defineAuthorizedScimUseCase({
        * projection pass, and a `lastModified` bump for a request that meant
        * nothing.
        */
-      return changed || accountIdentityDiverged(current, next)
-        ? applyUserUpdate(tx, context, current, next)
-        : null
+      return changed || accountIdentityDiverged(current, next) ? next : null
     })
   },
   projectAudit: ({ result }) => auditEntries(result),

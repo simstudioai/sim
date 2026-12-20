@@ -13,7 +13,7 @@ import { NodeHttpHandler } from '@smithy/node-http-handler'
 
 const logger = createLogger('RuntimeSecrets')
 
-/** Plaintext env var (set in the ECS task definition) naming the secret to ingest. */
+/** Plaintext env var naming the AWS Secrets Manager secret to ingest. */
 const SECRET_ID_ENV = 'SIM_ENV_SECRET_ID'
 
 const MAX_ATTEMPTS = 3
@@ -22,14 +22,14 @@ const MAX_ATTEMPTS = 3
 const REQUEST_TIMEOUT_MS = 5000
 
 /**
- * Fetches the combined `/{env}/sim/env-vars` secret once at container boot and
- * hydrates `process.env`, so secrets no longer have to be fanned out into the
- * ECS task definition (which is approaching the 64 KB rendered-document limit).
+ * Fetches one JSON env-vars secret from AWS Secrets Manager once at container
+ * boot and hydrates `process.env`, so a deployment can keep its configuration
+ * in one secret instead of listing every variable on the container.
  *
  * Must run before any application module that reads env at import time. No-ops
  * when {@link SECRET_ID_ENV} is unset (local dev / self-hosted keep using their
- * own env). Existing `process.env` keys are never overwritten, so explicit
- * task-definition `environment` entries win. Throws on any fetch/parse failure
+ * own env). Existing `process.env` keys are never overwritten, so variables
+ * set directly on the container win. Throws on any fetch/parse failure
  * so a misconfigured container crashes instead of booting without its config.
  */
 export async function loadRuntimeSecrets(): Promise<void> {

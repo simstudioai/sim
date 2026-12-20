@@ -10,9 +10,9 @@ import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
 import { CONTENT_SCAN_QUERY_PARAM } from '@/lib/mothership/agent-cli/file-read-transport'
 import {
   type AgentCliEngine,
+  agentCliFail,
   type AgentCliFlags,
   type AgentCliRuntime,
-  agentCliFail,
 } from '@/lib/mothership/agent-cli/types'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
 import { workspaceFileTextFormat } from '@/lib/workspace-files/text-format'

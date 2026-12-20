@@ -36,8 +36,8 @@ import {
 import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
 import { sealClientToolSettlement } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import {
-  type ClientToolSettlementGuard,
   clientToolCompletionMessage,
+  type ClientToolSettlementGuard,
   settleClientToolCall,
 } from '@/lib/mothership/request/tools/client-settlement.server'
 import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
@@ -66,9 +66,16 @@ type ToolCallStatusUpdateOutcome = 'updated' | 'conflict' | 'failed'
 function createConfirmationResponse(
   toolCallId: string,
   status: AsyncConfirmationStatus,
-  message: string
+  message: string,
+  { alreadySettled = false }: { alreadySettled?: boolean } = {}
 ): NextResponse {
-  return NextResponse.json({ success: true, message, toolCallId, status })
+  return NextResponse.json({
+    success: true,
+    message,
+    toolCallId,
+    status,
+    ...(alreadySettled ? { alreadySettled: true } : {}),
+  })
 }
 
 /**
@@ -86,7 +93,9 @@ function acknowledgeSettledToolCall(
     [TraceAttr.ToolConfirmationStatus]: settledStatus,
     [TraceAttr.CopilotConfirmOutcome]: CopilotConfirmOutcome.Delivered,
   })
-  return createConfirmationResponse(toolCallId, settledStatus, 'Tool call was already settled')
+  return createConfirmationResponse(toolCallId, settledStatus, 'Tool call was already settled', {
+    alreadySettled: true,
+  })
 }
 
 /**

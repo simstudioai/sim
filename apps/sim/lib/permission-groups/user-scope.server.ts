@@ -13,8 +13,9 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
  *
  * A workspace-scoped action is governed by the group targeting that workspace.
  * A user-global one — a CLI login with no workspace, an OAuth grant — falls
- * back to the organization's default group rather than going ungoverned, which
- * would leave the narrower scope as the unguarded one. Not for creating a
+ * back to the organization's default group, plus the person's grants that apply
+ * everywhere, rather than going ungoverned, which would leave the narrower scope
+ * as the unguarded one. Not for creating a
  * personal API key, which also counts groups naming the person: use
  * `personalKeyScopesRefusal`.
  *
@@ -29,18 +30,26 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
 export async function isCapabilityWithheldForUser(
   userId: string,
   capability: StaticPermissionGroupCapability,
-  workspaceId?: string
+  options: { grants: boolean; workspaceId?: string }
 ): Promise<boolean> {
-  if (workspaceId) return isWorkspaceCapabilityWithheld(userId, workspaceId, capability)
+  if (options.workspaceId)
+    return isWorkspaceCapabilityWithheld(userId, options.workspaceId, capability, {
+      grants: options.grants,
+    })
 
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return false
-  return isOrganizationCapabilityWithheld(membership.organizationId, capability)
+  return isOrganizationCapabilityWithheld(
+    membership.organizationId,
+    options.grants ? userId : null,
+    capability
+  )
 }
 
 /**
- * Whether the organization's default group refuses the OAuth app `clientId` for
- * `userId`, for an authorization or a token that names no workspace. Each
+ * Whether `userId`'s account-level config (the organization's default group plus
+ * their grants that apply everywhere) refuses the OAuth app `clientId`, for an
+ * authorization or a token that names no workspace. Each
  * request is rechecked against the group that governs what it reaches.
  */
 export async function isOAuthClientWithheldForUser(
@@ -50,7 +59,7 @@ export async function isOAuthClientWithheldForUser(
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return false
   return isOAuthClientDenied(
-    await getUserPermissionConfigForOrganization(membership.organizationId),
+    await getUserPermissionConfigForOrganization(membership.organizationId, userId),
     clientId
   )
 }

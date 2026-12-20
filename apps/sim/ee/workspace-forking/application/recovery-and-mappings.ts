@@ -15,8 +15,8 @@ import { acquireForkEdgeLock, setForkLockTimeout } from '@/ee/workspace-forking/
 import { unlinkForkEdge } from '@/ee/workspace-forking/lib/lineage/unlink'
 import { reconcileForkDependentValues } from '@/ee/workspace-forking/lib/mapping/dependent-value-store'
 import {
-  type ApplyForkMappingEntry,
   applyForkMappingEntries,
+  type ApplyForkMappingEntry,
   overlayForkMappingEntries,
   validateForkMappingTargets,
 } from '@/ee/workspace-forking/lib/mapping/mapping-service'

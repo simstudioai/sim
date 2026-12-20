@@ -83,7 +83,7 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
         >
           <table className='w-full table-fixed text-sm'>
             <thead>
-              <tr className='sticky top-0 z-[1] bg-[var(--surface-2)] text-left text-[var(--text-muted)] text-caption after:absolute after:inset-x-0 after:bottom-0 after:border-[var(--border)] after:border-b'>
+              <tr className='sticky top-0 z-[1] bg-[var(--surface-2)] text-left text-caption text-[var(--text-muted)] after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-[var(--border)]'>
                 <th scope='col' className='px-3 py-2 font-normal'>
                   <span className='flex items-center gap-2.5'>
                     {onTick && (
@@ -117,7 +117,7 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
                 </tr>
               )}
               {found.slice(0, shown).map(({ id, name, url, note, end, isTicked }) => (
-                <tr key={id} className='border-[var(--border)] border-b last:border-b-0'>
+                <tr key={id} className='border-b border-[var(--border)] last:border-b-0'>
                   <td className='px-3 py-2'>
                     <span className='flex items-start gap-2.5'>
                       {onTick && (
@@ -135,11 +135,11 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
                         {url && (
                           <OverflowText
                             label={url.replace(/^https?:\/\//, '')}
-                            className='text-[var(--text-muted)] text-caption'
+                            className='text-caption text-[var(--text-muted)]'
                           />
                         )}
                         {note && (
-                          <span className='text-pretty text-[var(--text-muted)] text-caption'>
+                          <span className='text-caption text-pretty text-[var(--text-muted)]'>
                             {note}
                           </span>
                         )}

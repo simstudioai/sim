@@ -33,7 +33,8 @@ import { filterBlacklistedModels } from '@/providers/utils'
 import { getToolMetadata } from '@/tools/metadata'
 
 export interface AccessRequestCatalogContext {
-  userId: string
+  /** The person the catalog is shown to; absent for an organization API key. */
+  userId?: string
   organizationId: string
   workspaceId: string | null
 }
@@ -59,7 +60,7 @@ export async function loadAccessRequestRegistryCatalog(
   const [visibility, credentialGroupsAvailable] = needsBlocks
     ? await Promise.all([
         getBlockVisibility({
-          userId: context.userId,
+          ...(context.userId ? { userId: context.userId } : {}),
           orgId: context.organizationId,
           workspaceId: context.workspaceId,
         }),

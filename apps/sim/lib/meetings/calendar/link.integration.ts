@@ -41,8 +41,8 @@ import {
 } from '@/lib/meetings/application/use-cases'
 import {
   type FakeCalendar,
-  type FakeEvent,
   fakeCalendarProviders,
+  type FakeEvent,
   googleRefusal,
   OUTLOOK_OWNER,
 } from '@/lib/meetings/calendar/providers.test-helpers'
@@ -58,8 +58,8 @@ import {
   addOrganization,
   as,
   HOUR_MS,
-  MINUTE_MS,
   meetingRow,
+  MINUTE_MS,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import { searchMeetings } from '@/lib/meetings/search'

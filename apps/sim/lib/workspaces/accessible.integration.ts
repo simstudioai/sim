@@ -110,6 +110,7 @@ function organizationChat(userId: string, organizationId: string): SettingsConte
     principal: {
       kind: 'organization_delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: userId,
       organizationId,
       audience: 'sim:settings',

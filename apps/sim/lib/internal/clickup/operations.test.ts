@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -43,7 +43,7 @@ describe('executeClickUpUploadAttachment', () => {
   it('accepts serialized advanced-mode file inputs without weakening authorization', async () => {
     await executeClickUpUploadAttachment(
       { accessToken: 'token', taskId: 'task-1', file: JSON.stringify(rawFile) },
-      { requestId: 'request-1', userId: 'user-1' }
+      { requestId: 'request-1', userId: 'user-1', workspaceId: 'workspace-1' }
     )
 
     expect(mockProcessFilesToUserFiles).toHaveBeenCalledWith(
@@ -53,7 +53,7 @@ describe('executeClickUpUploadAttachment', () => {
     )
     expect(mockAssertToolFileAccess).toHaveBeenCalledWith(
       userFile.key,
-      'user-1',
+      expect.objectContaining({ userId: 'user-1', workspaceId: 'workspace-1' }),
       'request-1',
       expect.anything()
     )

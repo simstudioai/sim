@@ -54,8 +54,8 @@ import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { GET as internalList } from '@/app/api/organizations/[id]/permission-groups/route'
 import {
   DELETE,
-  PATCH,
   GET as readGroup,
+  PATCH,
 } from '@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/route'
 import { GET, POST } from '@/app/api/v2/organizations/[organizationId]/permission-groups/route'
 

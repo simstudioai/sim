@@ -17,17 +17,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  test as base,
-  type ElectronApplication,
   _electron as electron,
+  type ElectronApplication,
   expect,
   type Page,
+  test as base,
   type TestInfo,
 } from '@playwright/test'
 import type { BrowserToolName } from '@sim/browser-protocol'
 import type { SimDesktopApi } from '@sim/desktop-bridge'
 import { getErrorMessage } from '@sim/utils/errors'
-import { type BuildOptions, build } from 'esbuild'
+import { build, type BuildOptions } from 'esbuild'
 import postcss from 'postcss'
 import loadPostcssConfig from 'postcss-load-config'
 
@@ -311,7 +311,7 @@ function closeDesktop(desktop: DesktopApp, testInfo: TestInfo): Promise<void> {
 
 export const test = base.extend<{ desktop: DesktopFixture }>({
   desktop: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this destructuring, and this one has none.
+    // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this destructuring, and this one has none.
     async ({}, use, testInfo) => {
       const launched: DesktopApp[] = []
       const tempDirs: string[] = []
@@ -505,7 +505,7 @@ export interface SimFixtureBundle {
  */
 export async function bundleSimFixture(
   entry: { file: string } | { source: string },
-  options: Pick<BuildOptions, 'inject' | 'external'> & {
+  options: Pick<BuildOptions, 'inject' | 'external' | 'alias'> & {
     /** More files whose utility classes the stylesheet must include; a `file` entry is added. */
     sources?: string[]
   } = {}
@@ -520,6 +520,7 @@ export async function bundleSimFixture(
     jsx: 'automatic',
     external: ['node:async_hooks', ...(options.external ?? [])],
     inject: options.inject,
+    alias: options.alias,
     banner: { js: 'var process={env:{NODE_ENV:"development"},browser:true};' },
     format: 'iife',
     platform: 'browser',

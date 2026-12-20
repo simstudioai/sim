@@ -512,8 +512,7 @@ describe('isolated-vm scheduler', () => {
 
       expect(spawnMock).toHaveBeenCalledTimes(1)
       const spawnOptions = spawnMock.mock.calls[0]?.[2] as
-        | { env?: Record<string, string> }
-        | undefined
+        { env?: Record<string, string> } | undefined
       expect(spawnOptions?.env).toBeDefined()
       const workerEnv = spawnOptions?.env ?? {}
 

@@ -154,6 +154,7 @@ Helpers — use these instead of redefining them:
 | Principal | `createSessionPrincipal`, `createPersonalApiKeyPrincipal`, `createWorkspaceApiKeyPrincipal`, `createDelegatedPrincipal`, `createExecutorPrincipal` (`factories/principal.factory`; pass `audience` when it is checked) |
 | Sequencing | `createDeferred<T>()` (`helpers/deferred`) |
 | Settling async work | `flushMicrotasks(n)` (fake-timer safe), `flushMacrotask()` (`helpers/async`) |
+| Sign-in window that reports over a `BroadcastChannel` | `stubSignInWindows()` (`helpers/sign-in-windows`) |
 | Draining a stream | `collectStream(stream)` (`helpers/async`) |
 
 ### Shared config

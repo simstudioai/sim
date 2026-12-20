@@ -141,14 +141,14 @@ export function SlackManagedUsersModal({
     memberGroup?.id === credentialGroupId
   const sharedAppCanAuthorize = Boolean(
     sharedAppInstalled &&
-      apps.isSuccess &&
-      !apps.isFetching &&
-      !apps.error &&
-      apps.data?.sharedAppAvailable &&
-      selectedApp.enabled &&
-      !selectedApp.needsValidation &&
-      memberSetupSettled &&
-      memberOption?.status === 'active'
+    apps.isSuccess &&
+    !apps.isFetching &&
+    !apps.error &&
+    apps.data?.sharedAppAvailable &&
+    selectedApp.enabled &&
+    !selectedApp.needsValidation &&
+    memberSetupSettled &&
+    memberOption?.status === 'active'
   )
   const memberOnlyCanAuthorize =
     sharedAppWithoutBot &&
@@ -472,7 +472,7 @@ export function SlackManagedUsersModal({
           {organizationSetup ? (
             checkingSetup ? (
               <ChipModalField type='custom' title='Sim Search app'>
-                <p role='status' className='text-[var(--text-secondary)] text-sm'>
+                <p role='status' className='text-sm text-[var(--text-secondary)]'>
                   Checking the installed Slack app…
                 </p>
               </ChipModalField>
@@ -488,7 +488,7 @@ export function SlackManagedUsersModal({
               </ChipModalField>
             ) : sharedAppWithoutBot ? (
               <ChipModalField type='custom' title='Member accounts'>
-                <p className='text-[var(--text-secondary)] text-sm'>
+                <p className='text-sm text-[var(--text-secondary)]'>
                   {memberAccountsMessage(
                     previousAppSetup,
                     memberOption && memberOption.status === 'active'
@@ -497,7 +497,7 @@ export function SlackManagedUsersModal({
               </ChipModalField>
             ) : needsApp ? (
               <ChipModalField type='custom' title='Install Sim Search first'>
-                <p className='text-[var(--text-secondary)] text-sm'>
+                <p className='text-sm text-[var(--text-secondary)]'>
                   Install the Sim Search app in your Slack workspace to use the bot and connect
                   Slack accounts.
                 </p>
@@ -521,13 +521,13 @@ export function SlackManagedUsersModal({
                   />
                 ) : (
                   <ChipModalField type='custom' title='Sim Search app'>
-                    <p className='text-[var(--text-body)] text-sm'>
+                    <p className='text-sm text-[var(--text-body)]'>
                       Installed in {selectedApp?.teamName}
                     </p>
                   </ChipModalField>
                 )}
                 <ChipModalField type='custom' title='Member accounts'>
-                  <p className='text-[var(--text-secondary)] text-sm'>
+                  <p className='text-sm text-[var(--text-secondary)]'>
                     {sharedAppInstalled
                       ? sharedAppNeedsUpdate
                         ? 'Verify member permissions. Members will need to reconnect if their app or permissions change.'

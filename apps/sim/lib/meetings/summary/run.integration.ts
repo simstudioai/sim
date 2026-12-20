@@ -206,8 +206,11 @@ const resume = (meetingId: string, capture = 2) =>
   })
 const remove = (meetingId: string) =>
   deleteMeeting.execute({ principal: as(owner), input: { organizationId, meetingId } })
-const retry = (meetingId: string, userId = owner) =>
-  retryMeetingSummary.execute({ principal: as(userId), input: { organizationId, meetingId } })
+const retry = (meetingId: string, userId = owner, replaceEdits = false) =>
+  retryMeetingSummary.execute({
+    principal: as(userId),
+    input: { organizationId, meetingId, replaceEdits },
+  })
 /** Runs the summary a meeting last asked for. */
 async function run(meetingId: string, lastAttempt = false): Promise<void> {
   const payload = (await requests(meetingId)).at(-1)?.payload
@@ -286,6 +289,8 @@ const draft = (overrides: Partial<SummaryAnswer> = {}): SummaryAnswer => ({
   gist: 'The team agreed the launch date.',
   topics: [{ heading: 'Launch', points: [{ text: 'It moves to Friday.', details: [] }] }],
   nextSteps: [],
+  nextStepsHeading: 'Next steps',
+  fromNotesLabel: 'from notes',
   ...overrides,
 })
 const answer = (content: unknown) => ({
@@ -508,6 +513,18 @@ describe('writing a summary', () => {
       billingEntityType: 'organization',
       billingEntityId: organizationId,
     })
+  })
+
+  it('heads the next steps in the language the summary is written in', async () => {
+    const id = await stopped()
+    answers(
+      draft({
+        nextSteps: [{ owner: 'Jonas', task: 'Den Vertrag unterschreiben', line: 2 }],
+        nextStepsHeading: 'Nächste Schritte',
+      })
+    )
+    await run(id)
+    expect((await summary(id)).body).toContain('### Nächste Schritte')
   })
 
   it('charges nothing to an organization whose plan includes meetings', async () => {
@@ -1208,6 +1225,85 @@ describe('a summary that fails', () => {
     model.mockRejectedValueOnce(new Error('overloaded'))
     await run(id, true)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_failed' })
+  })
+})
+
+describe('a summary its owner asks for again', () => {
+  it('is written again once the meeting is ready, for its owner alone', async () => {
+    const id = await stopped()
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    answers(draft())
+    await run(id)
+    expect((await state(id)).status).toBe('ready')
+
+    const colleague = await addMember(organizationId)
+    await expect(retry(id, colleague)).rejects.toMatchObject({ code: 'not_found' })
+    expect(await retry(id)).toMatchObject({ status: 'processing' })
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    answers(draft({ gist: 'Written again.' }))
+    await run(id)
+    expect(await summary(id)).toMatchObject({ gist: 'Written again.' })
+  })
+
+  it('is refused while the meeting is being recorded', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    expect((await state(id)).status).toBe('recording')
+    expect(await requests(id)).toEqual([])
+  })
+
+  it('replaces what its owner edited only when they said to, and never quietly keeps it', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await ownerEdits(id)
+
+    await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page' })
+
+    await retry(id, owner, true)
+    answers(draft({ gist: 'Written again.' }))
+    await run(id)
+    expect(await summary(id)).toMatchObject({ gist: 'Written again.', editedByOwnerAt: null })
+  })
+
+  it('keeps an edit its owner saved after asking for it to be written over', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await ownerEdits(id)
+    await retry(id, owner, true)
+    const editor = editorOf({ userId: owner, organizationId }, id, 'summary')
+    answersAfter(() => editor.save('Mine, later\n\nStill mine'), draft({ gist: 'Written again.' }))
+
+    await run(id)
+
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'Mine, later' })
+    expect((await summary(id)).editedByOwnerAt).toBeInstanceOf(Date)
+  })
+
+  it('keeps what its owner edited when a failed one is retried, unless they said to replace it', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await ownerEdits(id)
+    await retry(id, owner, true)
+    model.mockRejectedValueOnce(new Error('overloaded'))
+    await run(id, true)
+    expect((await state(id)).status).toBe('failed')
+
+    expect(await retry(id)).toMatchObject({ status: 'processing' })
+    await run(id)
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page' })
+
+    await retry(id, owner, true)
+    answers(draft({ gist: 'Written again.' }))
+    await run(id)
+    expect(await summary(id)).toMatchObject({ gist: 'Written again.', editedByOwnerAt: null })
   })
 })
 

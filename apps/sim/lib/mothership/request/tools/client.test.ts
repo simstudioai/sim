@@ -32,8 +32,8 @@ import {
   waitForWorkflowToolCompletion,
 } from '@/lib/mothership/request/tools/client'
 import {
-  SEALED_CLIENT_TOOL_PROJECTION_FIELD,
   sealClientToolContext,
+  SEALED_CLIENT_TOOL_PROJECTION_FIELD,
   sealProjectedClientToolCompletion,
 } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import { TOOL_RESULT_UNAVAILABLE_ERROR } from '@/lib/mothership/request/tools/resolved-secret-result'
@@ -283,14 +283,15 @@ describe('workflow client tool completion', () => {
       registry: new ResolvedSecretTraceRegistry([], TRACE_SCOPE),
     })
 
-    expect(Object.keys(completion?.data as object)).toEqual([
+    if (!completion) throw new Error('the workflow tool never completed')
+    expect(Object.keys(completion.data as object)).toEqual([
       'success',
       'workflowId',
       'executionId',
       'output',
       'logs',
     ])
-    expect((completion?.data as Record<string, unknown>).logs).toEqual(blockLogs)
+    expect((completion.data as Record<string, unknown>).logs).toEqual(blockLogs)
   })
 
   /** Parity with the server path: a final output that would push the result past a cap is replaced. */
@@ -386,7 +387,8 @@ describe('workflow client tool completion', () => {
       registry: createParentRegistry(),
     })
 
-    const logs = (completion?.data as { logs: Array<{ input: { code: string } }> }).logs
+    if (!completion) throw new Error('the workflow tool never completed')
+    const logs = (completion.data as { logs: Array<{ input: { code: string } }> }).logs
     expect(logs[0]?.input.code).toContain('logs get execution-1 --trace')
     expect(logs[0]?.input.code.length).toBeLessThan(400)
   })

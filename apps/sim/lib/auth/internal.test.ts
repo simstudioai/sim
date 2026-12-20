@@ -139,6 +139,7 @@ describe('internal executor delegation claims', () => {
       principal: {
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-1',
         workspaceId: 'workspace-1',
         delegationId: 'copilot-1',
@@ -158,6 +159,7 @@ describe('internal executor delegation claims', () => {
       principal: expect.objectContaining({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-1',
       }),
     })

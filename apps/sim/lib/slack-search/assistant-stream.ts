@@ -20,8 +20,8 @@ import type { OrchestratorResult } from '@/lib/mothership/request/types'
 import { SLACK_SEARCH_FAILED_ANSWER } from '@/lib/slack-search/constants'
 import {
   appendSlackAgentStream,
-  type SlackStreamChunk,
   setSlackAgentSessionStatus,
+  type SlackStreamChunk,
   startSlackAgentStream,
   stopSlackAgentStream,
 } from '@/lib/webhooks/slack-agent-api'

@@ -1,7 +1,7 @@
 import {
+  workspaceFiles,
   workspaceFileSearchChunk,
   workspaceFileSearchRevision,
-  workspaceFiles,
 } from '@sim/db/schema'
 import { escapeLikePattern, escapeRegExp } from '@sim/utils/string'
 import { and, asc, type Column, eq, ilike, isNull, like, or, type SQL, sql } from 'drizzle-orm'

@@ -103,6 +103,8 @@ export interface DispatchRow {
    *  has no acting person. Deliberately not `triggeredByUserId` — see the
    *  column comment on `table_run_dispatches`. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
   requestedAt: Date
   /** Set when the dispatch reached `complete`; null while it is still active. */
   completedAt: Date | null
@@ -261,6 +263,8 @@ export async function insertDispatch(input: {
    * `null`; see {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }): Promise<string> {
   const id = `tdsp_${generateId().replace(/-/g, '')}`
   await db.insert(tableRunDispatches).values({
@@ -279,6 +283,7 @@ export async function insertDispatch(input: {
     isManualRun: input.isManualRun,
     triggeredByUserId: input.triggeredByUserId ?? null,
     capabilityGovernedUserId: input.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: input.capabilityGovernedHoldsGrants,
   })
   return id
 }
@@ -350,6 +355,7 @@ function toDispatchRow(row: typeof tableRunDispatches.$inferSelect): DispatchRow
     isManualRun: row.isManualRun,
     triggeredByUserId: row.triggeredByUserId,
     capabilityGovernedUserId: row.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: row.capabilityGovernedHoldsGrants,
     requestedAt: row.requestedAt,
     completedAt: row.completedAt,
     cancelledAt: row.cancelledAt,
@@ -639,6 +645,7 @@ export async function dispatcherStep(
     groupIds: dispatch.scope.groupIds,
     mode: dispatch.mode,
     capabilityGovernedUserId: dispatch.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: dispatch.capabilityGovernedHoldsGrants,
   }).map((p) => ({
     ...p,
     dispatchId,
@@ -861,6 +868,7 @@ async function stampQueuedForBatch(
              * actorless auto-fire with no gate at all.
              */
             capabilityGovernedUserId: runOpts.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: runOpts.capabilityGovernedHoldsGrants,
           },
         }
       )
@@ -1098,6 +1106,7 @@ export async function cancelStaleDispatches(
     isManualRun: row.isManualRun,
     triggeredByUserId: row.triggeredByUserId,
     capabilityGovernedUserId: row.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: row.capabilityGovernedHoldsGrants,
     requestedAt: row.requestedAt,
     completedAt: row.completedAt,
     cancelledAt: row.cancelledAt,
@@ -1182,6 +1191,7 @@ export async function markActiveDispatchesCancelled(
     isManualRun: row.isManualRun,
     triggeredByUserId: row.triggeredByUserId,
     capabilityGovernedUserId: row.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: row.capabilityGovernedHoldsGrants,
     requestedAt: row.requestedAt,
     completedAt: row.completedAt,
     cancelledAt: row.cancelledAt,

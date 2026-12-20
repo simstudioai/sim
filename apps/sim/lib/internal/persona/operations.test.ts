@@ -45,7 +45,7 @@ describe('importPersonaAccounts', () => {
           apiKey: 'token',
           file: { key: 'workspace/file.csv', name: 'file.csv', size: 7 },
         },
-        { userId: 'user-1', requestId: 'request-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
       )
     ).rejects.toMatchObject({ status: 404 })
     expect(mocks.fetch).not.toHaveBeenCalled()

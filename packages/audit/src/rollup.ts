@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createLogger } from '@sim/logger'
 import {
-  type AuditLogParams,
   ambientAuditCorrelation,
   ambientSurface,
+  type AuditLogParams,
   insertDeferredAuditEntry,
 } from './log'
 

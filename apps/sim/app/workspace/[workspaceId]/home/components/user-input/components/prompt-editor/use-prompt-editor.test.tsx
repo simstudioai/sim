@@ -28,8 +28,8 @@ import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import { normalizeMessage } from '@/lib/mothership/chat/persisted-message'
 import { SIM_SELECTION_MIME } from '@/lib/mothership/chat/selection-clipboard'
 import {
-  type UsePromptEditorProps,
   usePromptEditor,
+  type UsePromptEditorProps,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/prompt-editor/use-prompt-editor'
 import { usePromptHistory } from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-prompt-history'
 import type { ChatMessage } from '@/app/workspace/[workspaceId]/home/types'

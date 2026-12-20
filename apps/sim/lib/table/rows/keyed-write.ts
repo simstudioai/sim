@@ -89,7 +89,11 @@ export async function writeKeyedRowsWithTx(
   trx: DbTransaction,
   table: TableDefinition,
   declared: KeyedRows,
-  actor: { userId: string; capabilityGovernedUserId: string | null },
+  actor: {
+    userId: string
+    capabilityGovernedUserId: string | null
+    capabilityGovernedHoldsGrants: boolean
+  },
   requestId: string
 ): Promise<KeyedWriteResult> {
   const { keyColumnId, columnIds } = declared
@@ -157,6 +161,7 @@ export async function writeKeyedRowsWithTx(
       updates,
       actorUserId: actor.userId,
       capabilityGovernedUserId: actor.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: actor.capabilityGovernedHoldsGrants,
     },
     table,
     requestId,
@@ -172,6 +177,7 @@ export async function writeKeyedRowsWithTx(
             rows: inserts,
             userId: actor.userId,
             capabilityGovernedUserId: actor.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: actor.capabilityGovernedHoldsGrants,
             secretProvenance: inserts.map(createExactEmptyTableRowSecretProvenance),
           },
           table,
@@ -192,7 +198,8 @@ export async function writeKeyedRowsWithTx(
           insertion.rows,
           requestId,
           actor.userId,
-          actor.capabilityGovernedUserId
+          actor.capabilityGovernedUserId,
+          actor.capabilityGovernedHoldsGrants
         )
       }
     },

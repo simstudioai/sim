@@ -1,8 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
+import { generalPersonalKeyRefusal } from '@/lib/api-key/application/personal-key-scopes'
 import { approveCliAuthContract } from '@/lib/api/contracts'
 import { parseRequest } from '@/lib/api/server'
-import { generalPersonalKeyRefusal } from '@/lib/api-key/application/personal-key-scopes'
 import { getSession } from '@/lib/auth'
 import { createApproval } from '@/lib/cli-auth/approval-store'
 import { enforceUserRateLimit } from '@/lib/core/rate-limiter'
@@ -108,7 +108,9 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
    * `workspaceId` is set only for a platform-scope handoff; a personal-scope
    * login falls back to the organization's default group.
    */
-  if (await isCapabilityWithheldForUser(session.user.id, 'cli.use', workspaceId)) {
+  if (
+    await isCapabilityWithheldForUser(session.user.id, 'cli.use', { grants: true, workspaceId })
+  ) {
     logger.warn('CLI authorization blocked by permission group', {
       userId: session.user.id,
       scope,
@@ -142,7 +144,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
      * `/api/users/me/api-keys` refuses it.
      */
     const mintWithheld = mintWorkspaceId
-      ? await isCapabilityWithheldForUser(session.user.id, 'api_keys.manage', mintWorkspaceId)
+      ? await isCapabilityWithheldForUser(session.user.id, 'api_keys.manage', {
+          grants: true,
+          workspaceId: mintWorkspaceId,
+        })
       : (await generalPersonalKeyRefusal(session.user.id, access)) !== null
     if (mintWithheld) {
       logger.warn('CLI key mint blocked by permission group', {

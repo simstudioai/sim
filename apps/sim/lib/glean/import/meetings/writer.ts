@@ -3,8 +3,8 @@ import {
   meetingAttendee,
   meetingNote,
   meetingSummary,
-  type SourceImportObjectRef,
   settings,
+  type SourceImportObjectRef,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'

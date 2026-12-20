@@ -140,6 +140,17 @@ describe('writeSummary model selection', () => {
       expect(onUsage).toHaveBeenCalledWith(expect.any(String), expect.anything(), true)
     })
 
+    it('sends a strict structured-output schema with no `default` keyword, which OpenAI strict mode refuses', async () => {
+      deployment('claude-sonnet-5-5', { ANTHROPIC_API_KEY_1: 'anthropic-platform-key' })
+      organizationKeys('org-key')
+
+      await writeSummary(input, services)
+
+      const [, request] = execute.mock.calls[0]
+      expect(request.responseFormat.strict).toBe(true)
+      expect(JSON.stringify(request.responseFormat.schema)).not.toContain('"default"')
+    })
+
     it("runs on Sim's hosted key when the organization has none and its payer may use it", async () => {
       deployment('claude-sonnet-5-5', { ANTHROPIC_API_KEY_1: 'anthropic-platform-key' })
 

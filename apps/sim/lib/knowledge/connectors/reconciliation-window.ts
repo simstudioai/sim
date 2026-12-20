@@ -242,8 +242,10 @@ export async function tallyReconciliationWindows(
   }
 }
 
-export interface ReconciliationVisit
-  extends Pick<ReconciliationWalk, 'pageSize' | 'deadlineAt' | 'beforePage' | 'onPage'> {
+export interface ReconciliationVisit extends Pick<
+  ReconciliationWalk,
+  'pageSize' | 'deadlineAt' | 'beforePage' | 'onPage'
+> {
   connectorId: string
   /** The tallied condition, walked again when its rows were not retained. */
   condition: SQL

@@ -659,10 +659,10 @@ export function usePromptEditor({
    */
   const insertResources = useCallback(
     (resources: MothershipResource[]) => {
-      let selected = contextManagementRef.current.selectedContexts
+      const selected = [...contextManagementRef.current.selectedContexts]
       for (const resource of resources) {
         const context = insertResource(resource, selected)
-        if (context) selected = [...selected, context]
+        if (context) selected.push(context)
       }
       atInsertPosRef.current = null
     },
@@ -769,13 +769,13 @@ export function usePromptEditor({
    */
   const insertContextChips = useCallback(
     (contexts: ChatContext[]) => {
-      let attached = contextManagementRef.current.selectedContexts
+      const attached = [...contextManagementRef.current.selectedContexts]
       const prepared: ChatContext[] = []
       for (const context of contexts) {
         const next = prepareContextForInsert(context, attached)
         if (!next) continue
         prepared.push(next)
-        attached = [...attached, next]
+        attached.push(next)
       }
       if (prepared.length === 0) {
         textareaRef.current?.focus()

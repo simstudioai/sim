@@ -19,7 +19,7 @@ import { actingUserId } from '@/ee/access-requests/lib/application/principal'
  */
 export const memberUsageLimitKind: AccessRequestKindResolver = {
   label: 'member credit limit',
-  applyField: 'newLimitCredits',
+  applyFields: ['newLimitCredits'],
   prepare: preparePolicyReview,
   lock: lockApproverAndRequester,
   async review(args) {

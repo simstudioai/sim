@@ -46,13 +46,7 @@ export class JsonRef {
 
 /** JSON whose leaves may be references. */
 export type JsonTree =
-  | null
-  | boolean
-  | number
-  | string
-  | JsonRef
-  | JsonTree[]
-  | { [key: string]: JsonTree }
+  null | boolean | number | string | JsonRef | JsonTree[] | { [key: string]: JsonTree }
 
 /** How a reference's value is typed; only `string` is stored quoted. */
 type RefValueKind = 'string' | 'typed' | 'untyped'

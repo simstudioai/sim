@@ -38,8 +38,7 @@ export type EnterpriseAuditAccessResult =
  * at most one membership row and the derivation is either that row or nothing.
  */
 export type DefaultAuditOrganization =
-  | { kind: 'resolved'; organizationId: string }
-  | { kind: 'none' }
+  { kind: 'resolved'; organizationId: string } | { kind: 'none' }
 
 /** Resolves the organization an actor's audit-log read applies to when it named none. */
 export async function resolveDefaultAuditOrganization(

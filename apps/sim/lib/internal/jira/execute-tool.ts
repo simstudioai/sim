@@ -125,6 +125,7 @@ export const executeJiraTool: InternalToolOperationHandler = async (request) => 
   try {
     const result = await dispatch(request, {
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
       requestId: request.requestId,
       signal: request.signal,
     })

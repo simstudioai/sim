@@ -7,18 +7,18 @@ import {
   DropdownMenuContent,
   DropdownMenuItemLabel,
   DropdownMenuLabel,
+  dropdownMenuRowClass,
   DropdownMenuSearchInput,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  dropdownMenuRowClass,
   OverflowText,
 } from '@sim/emcn'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import {
   COMPOSER_EXCLUDED_TYPES,
-  ResourceMenuSections,
   resourceFromItem,
+  ResourceMenuSections,
   useAvailableResources,
   useResourceTreeSections,
   WorkspaceResourceSubmenu,
@@ -535,7 +535,7 @@ export const PlusMenuDropdown = React.memo(
                         {typeof workspaceName === 'string' && (
                           <OverflowText
                             label={workspaceName}
-                            className='ml-auto max-w-[35%] shrink-0 text-[var(--text-muted)] text-xs'
+                            className='ml-auto max-w-[35%] shrink-0 text-xs text-[var(--text-muted)]'
                           />
                         )}
                       </button>
@@ -543,7 +543,7 @@ export const PlusMenuDropdown = React.memo(
                   )
                 })
               ) : (
-                <div className='flex h-[28px] items-center justify-center px-2 text-[var(--text-muted)] text-caption'>
+                <div className='flex h-[28px] items-center justify-center px-2 text-caption text-[var(--text-muted)]'>
                   No results
                 </div>
               ))}

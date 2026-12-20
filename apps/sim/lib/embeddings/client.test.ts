@@ -6,10 +6,10 @@ import { ProviderCapacityDeferredError } from '@/lib/core/rate-limiter/provider-
 import { EmbeddingAPIError } from '@/lib/embeddings/api-error'
 import {
   assertKnowledgeEmbeddingCapacityForDeployment,
+  embed,
   EMBEDDING_MAX_RETRIES,
   EMBEDDING_QUOTA_EXHAUSTED_MESSAGE,
   EmbeddingQuotaExhaustedError,
-  embed,
   embedKnowledgeForDeployment,
   embedOpenRouter,
   isBYOKEmbeddingCredentialRejection,

@@ -13,6 +13,7 @@ import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { readProjectFileArtifactForArchive } from '@/lib/projects/files/application/artifacts'
 import type {
   ProjectFileAuthorizationContext,
@@ -34,11 +35,11 @@ import { downloadFile } from '@/lib/uploads/core/storage-service'
 import { extractEmbeddedFileRefs } from '@/lib/uploads/server/embedded-image-refs'
 import {
   createMarkdownExport,
-  MAX_EXPORT_ASSET_BYTES,
-  MAX_EXPORT_TOTAL_BYTES,
   type MarkdownExportAsset,
   type MarkdownExportResult,
   MarkdownExportSizeError,
+  MAX_EXPORT_ASSET_BYTES,
+  MAX_EXPORT_TOTAL_BYTES,
 } from '@/lib/uploads/server/markdown-export'
 import { bufferZipWithinLimit } from '@/lib/uploads/server/zip'
 import { getWorkspaceFileSize } from '@/lib/uploads/shared/types'
@@ -105,7 +106,10 @@ async function requireDownloadCapability(
       requirePrincipalSubjectUserId(principal),
       workspaceId,
       'files.bulk_download',
-      context.organizationId,
+      {
+        grants: principalHoldsGrants(principal, requirePrincipalSubjectUserId(principal)),
+        organizationId: context.organizationId,
+      },
       tx
     )
   }
