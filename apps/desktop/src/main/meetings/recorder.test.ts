@@ -1609,19 +1609,22 @@ describe('audio kept for Sim to transcribe again', () => {
     storageAnswers.set('https://storage.test/others', [503, 409])
     await recordWithAudio()
     await recorder.stop()
-    await advance(MINUTE)
-    expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['uploaded', 'uploaded'])
-    expect(audioFiles()).toEqual([])
+    // Each try reads the sealed file on the thread pool, which the fake clock alone doesn't drive.
+    await vi.waitFor(() =>
+      expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['uploaded', 'uploaded'])
+    )
+    await vi.waitFor(() => expect(audioFiles()).toEqual([]))
   })
 
   it('takes an upload URL whose expiry is not a time as expired, without trying it', async () => {
     sim.wantsAudio = { expiresAt: 'not a time' }
     await recordWithAudio()
     await recorder.stop()
-    await advance(MINUTE)
+    await vi.waitFor(() =>
+      expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['unavailable', 'unavailable'])
+    )
     expect(stored.size).toBe(0)
-    expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['unavailable', 'unavailable'])
-    expect(audioFiles()).toEqual([])
+    await vi.waitFor(() => expect(audioFiles()).toEqual([]))
   })
 
   it('gives up on a track storage refuses, without trying it again', async () => {
