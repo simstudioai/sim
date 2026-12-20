@@ -31,6 +31,11 @@ const FILL_MAX_WIDTH = 380
 const PROMPT_INSET = 8
 /** How long an agent sign-in prompt is visible before a press on it counts. */
 const PROMPT_INPUT_DELAY_MS = 700
+/** The picker window's height bounds; its page reports the height it needs within them. */
+const MIN_HEIGHT = 40
+const MAX_HEIGHT = 420
+/** A picker whose page never reports its size failed to load; it closes instead of staying hidden. */
+const FIRST_SIZE_TIMEOUT_MS = 5_000
 const PARTITION = 'credential-picker'
 
 interface CredentialPickerOptions {
@@ -73,7 +78,7 @@ export class CredentialPicker {
   private readonly window: BrowserWindow
   private anchor: CredentialFieldBounds
   private configuration: CredentialPickerConfiguration
-  private height = 420
+  private height = MAX_HEIGHT
   private wantsFocus = false
   private selecting = false
 
@@ -194,7 +199,7 @@ export class CredentialPicker {
       )
         return
       clearTimeout(timeout)
-      this.height = Math.min(420, Math.max(40, Math.ceil(height)))
+      this.height = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(height)))
       this.position(this.anchor)
       if (!win.isVisible()) {
         if (this.wantsFocus) win.show()
@@ -220,7 +225,7 @@ export class CredentialPicker {
     app.on('browser-window-focus', windowFocused)
     app.on('did-resign-active', close)
     win.on('blur', close)
-    const timeout = setTimeout(close, 5_000)
+    const timeout = setTimeout(close, FIRST_SIZE_TIMEOUT_MS)
     win.on('closed', () => {
       clearTimeout(timeout)
       options.parent.removeListener('move', follow)

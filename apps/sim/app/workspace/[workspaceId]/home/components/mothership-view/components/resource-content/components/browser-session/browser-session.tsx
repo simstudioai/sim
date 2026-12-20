@@ -119,6 +119,7 @@ import {
   mergeSuggestionSources,
   moveActiveIndex,
   type OmniboxSuggestion,
+  omniboxSuggestionKey,
   type UrlSuggestion,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/url-suggestions'
 import { useContinueSignIn } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/use-continue-sign-in'
@@ -510,8 +511,11 @@ export function BrowserSession({
   const [fillAvailable, setFillAvailable] = useState(false)
   /** Visited hosts worth suggesting, optionally decorated by imported credentials. */
   const [suggestionCorpus, setSuggestionCorpus] = useState<UrlSuggestion[]>([])
-  /** Highlighted row, or null when Enter should submit the omnibox text. */
-  const [activeSuggestion, setActiveSuggestion] = useState<number | null>(null)
+  /**
+   * Highlighted row by key, or null when Enter should submit the omnibox text. A key, not an
+   * index, so a row a background tab adds or removes above it never moves the highlight.
+   */
+  const [activeSuggestionKey, setActiveSuggestionKey] = useState<string | null>(null)
   /** Page URL captured when the current omnibox edit began. */
   const [suggestionOriginUrl, setSuggestionOriginUrl] = useState('')
   /** Whether the user has asked to see suggestions for the current omnibox edit. */
@@ -697,7 +701,7 @@ export function BrowserSession({
     // quiet until the user clicks or types.
     setSuggestionsVisible(mode === 'select')
     setSuggestionQuery(mode === 'select' ? '' : null)
-    setActiveSuggestion(null)
+    setActiveSuggestionKey(null)
     setSuggestionOriginUrl(mode === 'clear' ? '' : pageUrlRef.current)
     setUrlDraft(mode === 'clear' ? '' : pageUrlRef.current)
     if (omniboxFocusRafRef.current !== null) {
@@ -785,10 +789,13 @@ export function BrowserSession({
   /** Installed shells without Ask About This Page get neither the button nor the shortcut. */
   const canAskAboutPage = supportsBrowserPanelAction('ask-about-page')
 
+  /** Whether a page is open to ask about; the button and the shortcut share it. */
+  const hasPage = Boolean(pageState) && !showEmptyState
+
   /** The shell attaches the page, with its live selection if it has one. */
   const askAboutPage = useCallback(() => {
-    if (canAskAboutPage && !showEmptyState) sendBrowserPanelAction('ask-about-page', {}, scopeId)
-  }, [canAskAboutPage, scopeId, showEmptyState])
+    if (canAskAboutPage && hasPage) sendBrowserPanelAction('ask-about-page', {}, scopeId)
+  }, [canAskAboutPage, hasPage, scopeId])
 
   useEffect(() => {
     if (!panelVisible) return
@@ -1051,19 +1058,25 @@ export function BrowserSession({
     tabs,
   ])
 
+  const activeIndex =
+    activeSuggestionKey === null
+      ? -1
+      : suggestions.findIndex((row) => omniboxSuggestionKey(row) === activeSuggestionKey)
+  const activeSuggestion = activeIndex < 0 ? null : activeIndex
+  const keyAt = (index: number | null) => {
+    const row = index === null ? undefined : suggestions[index]
+    return row ? omniboxSuggestionKey(row) : null
+  }
+
   // A new query, or a change in which row means what was typed, re-picks the
-  // highlight; rows a background tab or a late completion add below it never
-  // move it. Before paint, so a typed character never flashes without its
-  // inline completion.
-  const initialHighlight = initialOmniboxHighlight(
-    suggestions,
-    suggestionQuery ?? '',
-    suggestionOriginUrl
+  // highlight; rows a background tab or a late completion add never move it.
+  // Before paint, so a typed character never flashes without its inline completion.
+  const initialHighlightKey = keyAt(
+    initialOmniboxHighlight(suggestions, suggestionQuery ?? '', suggestionOriginUrl)
   )
-  const hasSuggestions = suggestions.length > 0
   useLayoutEffect(() => {
-    setActiveSuggestion(initialHighlight)
-  }, [suggestionOriginUrl, suggestionQuery, initialHighlight, inlineAutocomplete, hasSuggestions])
+    setActiveSuggestionKey(initialHighlightKey)
+  }, [suggestionOriginUrl, suggestionQuery, initialHighlightKey])
 
   // The suggestion list is renderer UI that extends over the native page.
   // Keep the page's exact captured frame underneath it while it is open so
@@ -1114,7 +1127,7 @@ export function BrowserSession({
   const closeOmnibox = () => {
     setSuggestionsVisible(false)
     setSuggestionQuery(null)
-    setActiveSuggestion(null)
+    setActiveSuggestionKey(null)
     setSuggestionOriginUrl('')
     urlInputRef.current?.blur()
   }
@@ -1203,7 +1216,7 @@ export function BrowserSession({
               if (open) return
               setSuggestionsVisible(false)
               setSuggestionQuery(null)
-              setActiveSuggestion(null)
+              setActiveSuggestionKey(null)
               urlInputRef.current?.blur()
             }}
             modal={false}
@@ -1302,7 +1315,7 @@ export function BrowserSession({
                     setUrlDraft(event.target.value)
                     // The old highlight pointed at a row that may no longer be
                     // in the list, let alone in the same position.
-                    setActiveSuggestion(null)
+                    setActiveSuggestionKey(null)
                   }}
                   onFocus={(event) => {
                     setUrlDraft((current) => current ?? pageState?.url ?? '')
@@ -1318,7 +1331,7 @@ export function BrowserSession({
                     setSuggestionsVisible(false)
                     setSuggestionQuery(null)
                     setUrlDraft(null)
-                    setActiveSuggestion(null)
+                    setActiveSuggestionKey(null)
                     setSuggestionOriginUrl('')
                   }}
                   onKeyDown={(event) => {
@@ -1341,11 +1354,13 @@ export function BrowserSession({
                       if (!suggestionsOpen) return
                       // Otherwise the caret jumps to either end of the text.
                       event.preventDefault()
-                      setActiveSuggestion((current) =>
-                        moveActiveIndex(
-                          current,
-                          event.key === 'ArrowDown' ? 1 : -1,
-                          suggestions.length
+                      setActiveSuggestionKey(
+                        keyAt(
+                          moveActiveIndex(
+                            activeSuggestion,
+                            event.key === 'ArrowDown' ? 1 : -1,
+                            suggestions.length
+                          )
                         )
                       )
                       return
@@ -1355,7 +1370,7 @@ export function BrowserSession({
                       // Back out one step at a time, as Chrome does: the
                       // highlight, then the edited text, then the omnibox.
                       if (activeSuggestion !== null) {
-                        setActiveSuggestion(null)
+                        setActiveSuggestionKey(null)
                       } else if ((urlDraft ?? '') !== (pageState?.url ?? '')) {
                         setUrlDraft(pageState?.url ?? '')
                         setSuggestionsVisible(false)
@@ -1386,13 +1401,7 @@ export function BrowserSession({
             >
               {suggestions.map((suggestion, index) => (
                 <PopoverItem
-                  key={
-                    suggestion.kind === 'site'
-                      ? `site:${suggestion.hostname}`
-                      : suggestion.kind === 'tab'
-                        ? `tab:${suggestion.tabId}`
-                        : `search:${suggestion.query}`
-                  }
+                  key={omniboxSuggestionKey(suggestion)}
                   id={suggestionRowId(index)}
                   role='option'
                   aria-selected={index === activeSuggestion}
@@ -1447,7 +1456,7 @@ export function BrowserSession({
               size='sm'
               aria-label='Ask about this page'
               title={`Ask about this page (${formatShortcut('E')})`}
-              disabled={!pageState || showEmptyState}
+              disabled={!hasPage}
               className='size-[30px] shrink-0 p-0'
               onClick={askAboutPage}
             >

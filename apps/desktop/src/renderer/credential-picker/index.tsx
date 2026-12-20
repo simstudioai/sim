@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Chip, cn, OverflowText } from '@sim/emcn'
 import { Key, Settings, X } from '@sim/emcn/icons'
 import { createRoot } from 'react-dom/client'
@@ -22,16 +22,22 @@ const DIVIDER = 'mx-2 my-1 border-[var(--border)] border-t'
 type FillConfiguration = Extract<CredentialPickerConfiguration, { kind: 'fill' }>
 type PromptConfiguration = Exclude<CredentialPickerConfiguration, FillConfiguration>
 
-/** Reports the surface's height so the native window fits it exactly. */
-function fitWindow(api: CredentialPickerApi) {
-  return (element: HTMLDivElement | null) => {
-    if (!element) return
-    const resize = () => api.resize(element.offsetHeight)
-    const observer = new ResizeObserver(resize)
-    observer.observe(element)
-    resize()
-    return () => observer.disconnect()
-  }
+/**
+ * A ref that reports the surface's height so the native window fits it exactly. Stable, so a
+ * re-render (each arrow key) neither re-observes nor re-sizes the window.
+ */
+function useFitWindow(api: CredentialPickerApi) {
+  return useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) return
+      const resize = () => api.resize(element.offsetHeight)
+      const observer = new ResizeObserver(resize)
+      observer.observe(element)
+      resize()
+      return () => observer.disconnect()
+    },
+    [api]
+  )
 }
 
 /** The site's own icon when the source browser had one, else a key. */
@@ -69,6 +75,7 @@ interface FillListProps {
  * Chrome. A click on a row fills it directly.
  */
 function FillList({ configuration, api }: FillListProps) {
+  const fitWindow = useFitWindow(api)
   const [highlighted, setHighlighted] = useState<string | null>(configuration.highlighted ?? null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<{ message: string; stale: boolean } | null>(null)
@@ -171,7 +178,7 @@ function FillList({ configuration, api }: FillListProps) {
   )
 
   return (
-    <div ref={fitWindow(api)} className={cn(SURFACE, 'p-1')}>
+    <div ref={fitWindow} className={cn(SURFACE, 'p-1')}>
       <div
         ref={list}
         role='listbox'
@@ -229,6 +236,7 @@ interface PromptBubbleProps {
  * without focus and no button is focused, so a stray Enter never answers it.
  */
 function PromptBubble({ configuration, api }: PromptBubbleProps) {
+  const fitWindow = useFitWindow(api)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
   // An insecure site is named with its scheme, so http://bank.example is never read as the real one.
@@ -287,7 +295,7 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
 
   return (
     <div
-      ref={fitWindow(api)}
+      ref={fitWindow}
       role='dialog'
       aria-label={title}
       onKeyDown={(event) => {

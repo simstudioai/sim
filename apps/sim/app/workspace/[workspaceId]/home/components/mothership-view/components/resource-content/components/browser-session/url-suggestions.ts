@@ -68,6 +68,13 @@ export type OmniboxSuggestion =
   | { kind: 'search'; query: string; url: string }
   | { kind: 'tab'; tabId: string; title: string; hostname: string; url: string }
 
+/** A row's identity, stable while rows above it come and go. */
+export function omniboxSuggestionKey(suggestion: OmniboxSuggestion): string {
+  if (suggestion.kind === 'site') return `site:${suggestion.hostname}`
+  if (suggestion.kind === 'tab') return `tab:${suggestion.tabId}`
+  return `search:${suggestion.query}`
+}
+
 /** Where the omnibox draws its rows from. */
 interface OmniboxSources {
   sites: readonly UrlSuggestion[]

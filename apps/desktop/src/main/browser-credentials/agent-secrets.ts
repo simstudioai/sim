@@ -69,7 +69,7 @@ function decodings(text: string): string[] {
  * Passwords sent into pages the agent drives, so they can be struck from
  * everything the agent reads and kept out of every request its pages make.
  * Each one lives exactly as long as the page it was filled into stays on that
- * site: the field can hold it for as long as that lasts.
+ * origin: the field can hold it for as long as that lasts.
  */
 export class AgentSecrets {
   /** What every check reads, rebuilt only when the list changes. */
@@ -129,7 +129,7 @@ export class AgentSecrets {
     this.watch(contents)
   }
 
-  /** A page that leaves for another site, or closes, takes its passwords out of the list. */
+  /** A page that leaves for another origin, or closes, takes its passwords out of the list. */
   private watch(contents: WebContents): void {
     if (this.watched.has(contents)) return
     this.watched.add(contents)
