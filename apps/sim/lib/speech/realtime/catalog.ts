@@ -1,4 +1,6 @@
 export const ELEVENLABS_MEETING_MODEL = 'scribe_v3_live'
+/** A meeting session of {@link ELEVENLABS_MEETING_MODEL}, which is always given key terms. */
+export const ELEVENLABS_MEETING_WITH_KEYTERMS = 'scribe_v3_live+keyterms'
 export const ELEVENLABS_DICTATION_MODEL = 'scribe_v2_realtime'
 /** Transcribe has no model to choose; this names it in meeting records and billing. */
 export const TRANSCRIBE_STREAMING_MODEL = 'amazon-transcribe-streaming'
@@ -6,6 +8,8 @@ export const TRANSCRIBE_STREAMING_MODEL = 'amazon-transcribe-streaming'
 /** Each realtime model's published price for an hour of one stream, in dollars. */
 const COST_PER_HOUR: Record<string, number> = {
   [ELEVENLABS_MEETING_MODEL]: 0.22,
+  /** Key terms add $0.05 an hour for as long as a session has any. */
+  [ELEVENLABS_MEETING_WITH_KEYTERMS]: 0.27,
   [ELEVENLABS_DICTATION_MODEL]: 0.22,
   'gpt-4o-mini-transcribe': 0.18,
   'gpt-4o-mini-transcribe-2025-12-15': 0.18,

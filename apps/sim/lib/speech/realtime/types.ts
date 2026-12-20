@@ -14,6 +14,8 @@ export interface RealtimeSpeechRequest {
   maxMs: number
   /** Who the session is for, which a provider may ask to know as a hash. */
   userId: string
+  /** Words to get right, such as the names of the people speaking, where the provider can. */
+  keyterms?: readonly string[]
 }
 
 /** One speech-to-text provider on the server: whether it is set up, its model, and how it opens a session. */
