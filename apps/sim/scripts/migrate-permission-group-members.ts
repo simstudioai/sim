@@ -11,7 +11,8 @@
  *
  * Dry run by default: it prints who moves where and why an organization is blocked. `--apply`
  * writes each unblocked organization in one transaction, planned under the locks group writes take.
- * Groups are never deleted.
+ * Groups are never deleted. Each grant it creates sends the organization's `access_grant.created`
+ * webhook, with no person as its author, as any grant does.
  */
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
@@ -44,6 +45,7 @@ import {
 } from '@/lib/permission-groups/fields'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadAccessRequestCatalog } from '@/ee/access-requests/lib/catalog'
+import type { AccessRequestCatalog } from '@/ee/access-requests/lib/targets'
 
 const logger = createLogger('MigratePermissionGroupMembers')
 
@@ -365,7 +367,8 @@ function countBy(entries: readonly string[]) {
 
 async function planOrganization(
   state: OrganizationState,
-  options: Options
+  options: Options,
+  catalog: AccessRequestCatalog
 ): Promise<OrganizationPlan> {
   const blockers: string[] = []
   const block = (group: GroupRow, why: string) =>
@@ -398,14 +401,11 @@ async function planOrganization(
       )
   }
 
-  const catalog = named.length
-    ? await loadAccessRequestCatalog({ organizationId: state.organizationId, workspaceId: null })
-    : null
   const names = new Set(state.sharedGrantNames)
   const grants: GrantPlan[] = []
   for (const group of named) {
     const keys = accountItems(group, defaultConfig)
-    if (keys.length === 0 || !catalog) continue
+    if (keys.length === 0) continue
     let items: ExpandedAccessGrantItem[]
     try {
       items = expandAccessGrantItems(keys, catalog, { limitedToWorkspaces: false })
@@ -645,15 +645,25 @@ export async function migrateOrganization(
   organizationId: string,
   options: Options
 ): Promise<OrganizationPlan & { applied: boolean }> {
+  // Read outside the transaction: the catalog reads through the pool, never a transaction.
+  const catalog = await loadAccessRequestCatalog({ organizationId, workspaceId: null })
   if (!options.apply)
     return {
-      ...(await planOrganization(await loadOrganizationState(db, organizationId), options)),
+      ...(await planOrganization(
+        await loadOrganizationState(db, organizationId),
+        options,
+        catalog
+      )),
       applied: false,
     }
   return db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
     await acquirePermissionGroupOrgLock(tx, organizationId, { lockTimeoutAlreadyBounded: true })
-    const plan = await planOrganization(await loadOrganizationState(tx, organizationId), options)
+    const plan = await planOrganization(
+      await loadOrganizationState(tx, organizationId),
+      options,
+      catalog
+    )
     if (plan.blockers.length) return { ...plan, applied: false }
     await applyOrganization(tx, plan)
     await assertMigrated(tx, organizationId)

@@ -899,7 +899,9 @@ export function GroupDetail({
           { text: viewingGroup.name, bold: true },
           '? ',
           {
-            text: 'Its workspaces will fall back to the organization default group.',
+            text: viewingGroup.isDefault
+              ? 'Every workspace no other group lists will have no restrictions.'
+              : 'Its workspaces will fall back to the organization default group.',
             error: true,
           },
           ' This cannot be undone.',

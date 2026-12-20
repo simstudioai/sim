@@ -182,7 +182,7 @@ export const permissionGroupOpenApiRoutes = [
       applicationOperation: permissionGroupOperations.delete,
       operationId: 'deletePermissionGroup',
       summary: 'Delete permission group',
-      description: `Permanently delete a permission group. Its workspaces then fall back to the organization default group. ${AUTHORITY}`,
+      description: `Permanently delete a permission group. A non-default group's workspaces then fall back to the organization default group; deleting the default group leaves every workspace no other group lists unrestricted. ${AUTHORITY}`,
       tags: ['Permission Groups'],
       errors: RESOURCE_ERRORS,
       success: {

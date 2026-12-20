@@ -13,6 +13,7 @@ import {
   type ScimGroupMappingBody,
   upsertScimGroupMappingContract,
 } from '@/lib/api/contracts/organization-scim'
+import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'
 
 const SCIM_CONNECTION_STALE_TIME = 30 * 1000
 const SCIM_MAPPINGS_STALE_TIME = 30 * 1000
@@ -139,6 +140,8 @@ export function useUpsertScimGroupMapping() {
       requestJson(upsertScimGroupMappingContract, { params: { id: organizationId }, body }),
     onSettled: (_data, _error, { organizationId }) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
+      // Mappings move workspace access and the admin role, which effective access reads.
+      invalidateAccessViews(queryClient)
     },
   })
 }
@@ -155,6 +158,7 @@ export function useDeleteScimGroupMapping() {
       requestJson(deleteScimGroupMappingContract, { params: { id: organizationId, mappingId } }),
     onSettled: (_data, _error, { organizationId }) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
+      invalidateAccessViews(queryClient)
     },
   })
 }
@@ -167,6 +171,7 @@ export function useReconcileScimConnection() {
     onSettled: (_data, _error, organizationId) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.connection(organizationId) })
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
+      invalidateAccessViews(queryClient)
     },
   })
 }

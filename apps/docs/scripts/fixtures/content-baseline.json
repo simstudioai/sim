@@ -170749,21 +170749,6 @@
           "line": 147
         },
         {
-          "name": "Image",
-          "attributes": {
-            "src": "/static/enterprise/scim-group-mappings.png",
-            "alt": "Directory group mappings with an automatic permission-group match, workspace access, and a warning for an unassigned policy membership",
-            "width": {
-              "expression": "769"
-            },
-            "height": {
-              "expression": "314"
-            },
-            "variant": "detail"
-          },
-          "line": 159
-        },
-        {
           "name": "Callout",
           "attributes": {
             "type": "warn"
@@ -170808,20 +170793,7 @@
         "/platform/enterprise/scim/entra",
         "/platform/enterprise/access-control"
       ],
-      "media": [
-        {
-          "type": "Image",
-          "src": "/static/enterprise/scim-group-mappings.png",
-          "alt": "Directory group mappings with an automatic permission-group match, workspace access, and a warning for an unassigned policy membership",
-          "width": {
-            "expression": "769"
-          },
-          "height": {
-            "expression": "314"
-          },
-          "variant": "detail"
-        }
-      ]
+      "media": []
     },
     {
       "source": "platform/enterprise/scim/okta.mdx",
@@ -230525,11 +230497,6 @@
       "path": "static/enterprise/okta/provisioning-actions.webp",
       "bytes": 97380,
       "sha256": "34cb71586b61e038814a5dc0e91faaf5e973f9798c8bf800cc772edead16eba8"
-    },
-    {
-      "path": "static/enterprise/scim-group-mappings.png",
-      "bytes": 31836,
-      "sha256": "061c97bb9ae46d98178dd14e91aa9d0ca4e51b97dafa9548dd762c25de66ac40"
     },
     {
       "path": "static/enterprise/sso-domains.png",

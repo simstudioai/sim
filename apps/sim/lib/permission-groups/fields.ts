@@ -63,7 +63,7 @@ type PermissionGroupEnforcement =
  *   act reads this group, and the same capability's account-level path
  *   (approving a CLI sign-in, an organization-wide invitation) falls back to
  *   the default group. API Keys' account-level path, creating a personal key,
- *   also counts groups naming the person (`resolvePersonalKeyAccess`).
+ *   reads the default group plus grants that apply everywhere (`resolvePersonalKeyAccess`).
  *
  * Declared because the editor renders every key on every group, and two of them
  * are read from one group no matter which is open. That was disclosed only in a

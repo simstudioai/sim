@@ -8215,7 +8215,7 @@
       "delete": {
         "operationId": "deletePermissionGroup",
         "summary": "Delete permission group",
-        "description": "Permanently delete a permission group. Its workspaces then fall back to the organization default group. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Permanently delete a permission group. A non-default group's workspaces then fall back to the organization default group; deleting the default group leaves every workspace no other group lists unrestricted. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "permission_groups.delete",
         "x-oauth-scope": "api:write",
         "tags": ["Permission Groups"],

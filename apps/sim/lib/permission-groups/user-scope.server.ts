@@ -23,9 +23,8 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
  * A user-global one — a CLI login with no workspace, an OAuth grant — falls
  * back to the organization's default group, plus the person's grants that apply
  * everywhere, rather than going ungoverned, which would leave the narrower scope
- * as the unguarded one. Not for creating a
- * personal API key, which also counts groups naming the person: use
- * `personalKeyScopesRefusal`.
+ * as the unguarded one. Not for creating a personal API key, which also decides
+ * Search API: use `personalKeyScopesRefusal`.
  *
  * It restates no capability of its own — each caller names the one it
  * enforces, and carries the `permission-group-enforced:` annotation for it.
