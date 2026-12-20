@@ -22,6 +22,11 @@ export function lastDayFromEndsAt(endsAt: string): string {
   return new Date(new Date(endsAt).getTime() - 1).toISOString().slice(0, 10)
 }
 
+/** Today as a UTC day (`YYYY-MM-DD`), the day an end picked now is counted from. */
+export function todayUtc(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10)
+}
+
 /** Whether access with this end has already ended. */
 export function hasEnded(endsAt: string, now: Date = new Date()): boolean {
   return new Date(endsAt).getTime() <= now.getTime()

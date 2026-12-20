@@ -1,7 +1,7 @@
 'use client'
 
 import { Chip, ChipDatePicker } from '@sim/emcn'
-import { endsAtFromLastDay, lastDayFromEndsAt } from '@/ee/access-grants/lib/end-date'
+import { endsAtFromLastDay, lastDayFromEndsAt, todayUtc } from '@/ee/access-grants/lib/end-date'
 
 interface EndDateFieldProps {
   /** When access ends, as the API stores it; null for no end. */
@@ -16,6 +16,7 @@ export function EndDateField({ value, onChange }: EndDateFieldProps) {
       <ChipDatePicker
         value={value ? lastDayFromEndsAt(value) : undefined}
         onChange={(day) => onChange(endsAtFromLastDay(day))}
+        today={todayUtc()}
         placeholder='No end date'
         align='start'
       />

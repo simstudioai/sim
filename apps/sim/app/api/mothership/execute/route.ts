@@ -167,7 +167,8 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     } = validation.data.body
     const mcpDelegationToken = validation.data.headers['x-sim-mcp-delegation']
     if (!mcpDelegationToken) throw new Error('Mothership requires signed workflow provenance')
-    const delegation = await verifyInternalDelegationToken(mcpDelegationToken)
+    /** The acting claim decides this turn only; what the turn's tools delegate further never carries it. */
+    const { actingUserId, ...delegation } = await verifyInternalDelegationToken(mcpDelegationToken)
     if (!delegation.mcpBlockId) throw new Error('Mothership requires signed block provenance')
     if (
       workflowId !== (delegation.currentWorkflow?.workflowId ?? delegation.workflowId) ||
@@ -210,7 +211,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
      * The executor signs whose grants the run counts, deciding as for the run's other blocks; a block
      * a schedule, webhook or workspace API key started counts no one's.
      */
-    const userIsActing = delegation.actingUserId === userId
+    const userIsActing = actingUserId === userId
 
     const workspaceAccess = await assertActiveWorkspaceAccess(workspaceId, userId)
     const billingAttribution = requireBillingAttributionHeader(req.headers, {

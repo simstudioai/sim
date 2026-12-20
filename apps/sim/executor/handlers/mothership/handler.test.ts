@@ -484,6 +484,14 @@ describe('MothershipBlockHandler', () => {
         capabilityGovernedUserId: 'user-1',
         capabilityGovernedHoldsGrants,
       }
+      /** A parent Sim Chat turn's signed claim, which this block must decide afresh. */
+      const parentClaim = { actingUserId: 'parent-user' }
+      context.executorDelegationOrigin = {
+        workflowId: 'workflow-1',
+        subjectUserId: 'user-1',
+        executionId: 'execution-1',
+        ...parentClaim,
+      }
       fetchMock.mockResolvedValue(createJsonResponse({ content: 'done', toolCalls: [] }))
 
       await handler.execute(context, block, { prompt: 'Hello' })

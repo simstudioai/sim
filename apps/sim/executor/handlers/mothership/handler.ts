@@ -963,9 +963,11 @@ export class MothershipBlockHandler implements BlockHandler {
     headers['X-Sim-Mcp-Delegation'] = await generateInternalDelegationToken({
       ...ctx.executorDelegationOrigin,
       mcpBlockId: block.id,
-      ...(governedUserId && governedSubjectHoldsGrants(governedUserId, ctx, false)
-        ? { actingUserId: governedUserId }
-        : {}),
+      /** Always this run's own decision, never a claim the delegation it came from carried. */
+      actingUserId:
+        governedUserId && governedSubjectHoldsGrants(governedUserId, ctx, false)
+          ? governedUserId
+          : undefined,
     })
     headers.Accept = 'application/x-ndjson'
     headers[MOTHERSHIP_EXECUTE_STREAM_HEADER] = MOTHERSHIP_EXECUTE_STREAM_VALUE
