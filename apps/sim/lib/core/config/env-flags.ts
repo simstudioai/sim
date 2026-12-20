@@ -117,8 +117,8 @@ export const isStatusNoticePreviewEnabled = isTruthyEnv(getEnv('NEXT_PUBLIC_STAT
  */
 export const isCopilotToolPermissionsEnabled = isTruthyEnv(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
 
-/** Deployment-only opt-in; authenticated resource permissions still apply. */
-export const isMothershipBenchmarkEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
+/** Deployment opt-in for Mothership Plan mode and memory spaces; still limited to effective super-users. */
+export const isMothershipPlanEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
 
 /**
  * Present Sim's Client ID Metadata Document URL as its `client_id` to MCP authorization servers

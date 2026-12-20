@@ -46,7 +46,6 @@ export function organizationRoutes(organizationId: string) {
     integrations: `${root}/integrations`,
     accountToolPermissions: (credentialId: string) =>
       `${root}/integrations/accounts/${encodeURIComponent(credentialId)}`,
-    benchmark: `${root}/benchmark`,
     memberSecrets: `${root}/integrations/secrets`,
     simLinks: `${root}/links`,
     meetings: `${root}/meetings`,
