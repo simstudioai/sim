@@ -49,7 +49,7 @@ export function lineKey(seq: number): string {
 
 /**
  * The whole transcript as it is read, with where it was resumed, who is speaking, and where it
- * stopped being kept. Voices given the same name read as one person talking on.
+ * stopped being kept. Each voice is headed when its turn starts, even one sharing a name.
  */
 export function transcriptRows(
   lines: readonly TranscriptLine[],

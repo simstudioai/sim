@@ -86,7 +86,7 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
     const keyterms = await readMeetingKeyterms(alive.id)
     // Terms that would change what its sessions are billed as wait for its next session.
     const billedAlike = currentRealtimeSpeechModel('meeting', keyterms) === alive.sttModel
-    return billedAlike ? { ...alive, keyterms } : alive
+    return { ...alive, ...(billedAlike && { keyterms }) }
   },
 })
 

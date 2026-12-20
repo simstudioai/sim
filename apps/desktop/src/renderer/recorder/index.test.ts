@@ -138,6 +138,16 @@ it('hears nothing more once stopped, though it was being resumed', async () => {
   expect(halted()).toEqual([1, 2])
 })
 
+it("forgets a meeting's key terms once it ends, so the next meeting starts without them", async () => {
+  capture({ type: 'keyterms', keyterms: ['Dana Kim'] })
+  capture({ type: 'halt', id: 1, pausing: false })
+  await handOn()
+  tracks.keyterms.clear()
+  capture({ type: 'start', elapsedMs: 0, microphone: null })
+  await handOn()
+  expect([...tracks.keyterms.values()].map((keyterms) => keyterms())).toEqual([null, null])
+})
+
 it('has every track listen for the key terms, paused ones and those started later too', async () => {
   tracks.told = []
   capture({ type: 'keyterms', keyterms: ['Dana Kim'] })

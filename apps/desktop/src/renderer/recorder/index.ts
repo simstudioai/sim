@@ -137,6 +137,8 @@ window.meetingCapture = (command): Promise<void> | undefined => {
       return Promise.all([...tracks.values()].map((track) => track.flush())).then(() => undefined)
     case 'halt':
       turn += 1
+      // The page outlives the meeting; the next one must not hear this one's names.
+      if (!command.pausing) keyterms = null
       void release(command.pausing).then(() => api.send({ type: 'halted', id: command.id }))
       break
   }
