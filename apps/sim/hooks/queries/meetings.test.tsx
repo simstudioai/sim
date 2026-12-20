@@ -18,6 +18,7 @@ const line = (seq: number): TranscriptLine => ({
   kind: 'speech',
   track: 'others',
   speakerLabel: null,
+  speakerName: null,
   text: 'words',
   startMs: seq,
   endMs: seq,

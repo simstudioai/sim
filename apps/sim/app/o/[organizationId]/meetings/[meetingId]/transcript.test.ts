@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { TranscriptLine } from '@/lib/api/contracts/meetings'
 import {
-  microphoneName,
+  meetingVoices,
+  speakerName,
   transcriptRows,
+  type Voices,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
 
 function line(seq: number, overrides: Partial<TranscriptLine> = {}): TranscriptLine {
@@ -12,6 +14,7 @@ function line(seq: number, overrides: Partial<TranscriptLine> = {}): TranscriptL
     kind: 'speech',
     track: 'me',
     speakerLabel: null,
+    speakerName: null,
     text: 'words',
     startMs: seq * 1000,
     endMs: seq * 1000,
@@ -19,11 +22,30 @@ function line(seq: number, overrides: Partial<TranscriptLine> = {}): TranscriptL
   }
 }
 
+const OWNER = { id: 'owner', name: 'Grace Okafor' }
+
+function voices(...speakers: [label: string, name: string][]): Voices {
+  return meetingVoices({
+    isOwner: true,
+    owner: OWNER,
+    speakers: speakers.map(([label, name]) => ({ label, name, source: 'owner' as const })),
+  })
+}
+
+const ME = voices()
+const others = (
+  seq: number,
+  speakerLabel: string | null,
+  overrides: Partial<TranscriptLine> = {}
+) => line(seq, { track: 'others', speakerLabel, ...overrides })
+const speakers = (rows: ReturnType<typeof transcriptRows>) =>
+  rows.map((row) => (row.kind === 'speech' ? row.speaker : row.kind))
+
 describe('transcriptRows', () => {
   it('marks a resume once, however late the lines from before it were uploaded', () => {
     const rows = transcriptRows(
       [line(0), line(1, { capture: 2 }), line(2), line(3, { capture: 2 }), line(4, { capture: 3 })],
-      'Me',
+      ME,
       null
     )
     expect(rows.filter(({ kind }) => kind === 'resumed')).toHaveLength(2)
@@ -33,18 +55,10 @@ describe('transcriptRows', () => {
   it('says who is speaking again after a gap or a resume, and where the transcript filled up', () => {
     const rows = transcriptRows(
       [line(0), line(1), line(2, { kind: 'gap', text: '' }), line(3), line(4, { capture: 2 })],
-      'Me',
+      ME,
       90_000
     )
-    expect(rows.map((row) => (row.kind === 'speech' ? row.speaker : row.kind))).toEqual([
-      'Me',
-      null,
-      'gap',
-      'Me',
-      'resumed',
-      'Me',
-      'full',
-    ])
+    expect(speakers(rows)).toEqual(['Me', null, 'gap', 'Me', 'resumed', 'Me', 'full'])
   })
 
   it('marks one stretch of lost sound once, however many sessions and tracks reported it', () => {
@@ -60,7 +74,7 @@ describe('transcriptRows', () => {
         line(5, { startMs: 30_000, endMs: 31_000 }),
         gap(6, 'me', 40_000, 45_000),
       ],
-      'Me',
+      ME,
       null
     )
     expect(
@@ -76,7 +90,7 @@ describe('transcriptRows', () => {
         line(2, { capture: 2, kind: 'gap', text: '', startMs: 0, endMs: 5_000 }),
         line(3, { kind: 'gap', text: '', startMs: 60_000, endMs: 70_000 }),
       ],
-      'Me',
+      ME,
       null
     )
     expect(
@@ -85,13 +99,59 @@ describe('transcriptRows', () => {
   })
 })
 
-describe('microphoneName', () => {
+describe('who is speaking', () => {
   it.each([
     ['Grace Okafor', "Grace's mic"],
     ['  Grace  ', "Grace's mic"],
     ['James Lee', "James' mic"],
     ['', "Owner's mic"],
   ])('calls the microphone of %j %j to a recipient', (name, expected) => {
-    expect(microphoneName({ isOwner: false, owner: { id: 'owner', name } })).toBe(expected)
+    const { microphone } = meetingVoices({
+      isOwner: false,
+      owner: { id: 'owner', name },
+      speakers: [],
+    })
+    expect(microphone).toBe(expected)
+  })
+
+  it("takes the meeting's word on a voice over the name its line was read with", () => {
+    const named = voices(['Speaker 1', 'Priya'])
+    expect(speakerName(others(0, 'Speaker 1', { speakerName: 'Pria' }), named)).toBe('Priya')
+    expect(speakerName(others(0, 'Speaker 2', { speakerName: 'Sam' }), named)).toBe('Sam')
+    expect(speakerName(others(0, 'Speaker 2'), named)).toBe('Speaker 2')
+    expect(speakerName(others(0, null), named)).toBe('Others')
+  })
+
+  it('never gives the microphone a name meant for the other people', () => {
+    const named = voices(['Speaker 1', 'Priya'])
+    expect(speakerName(line(0, { speakerLabel: 'Speaker 1', speakerName: 'Priya' }), named)).toBe(
+      'Me'
+    )
+  })
+
+  it('names a voice in every line once it is named, however each line was read', () => {
+    const lines = [others(0, 'Speaker 1'), others(1, 'Speaker 1', { speakerName: 'Pria' })]
+    expect(speakers(transcriptRows(lines, voices(['Speaker 1', 'Priya']), null))).toEqual([
+      'Priya',
+      null,
+    ])
+  })
+
+  it('reads two voices given the same name as one person talking on, and others apart', () => {
+    const lines = [
+      others(0, 'Speaker 1'),
+      others(1, 'Speaker 3'),
+      others(2, 'Speaker 2'),
+      line(3),
+      others(4, 'Speaker 2'),
+    ]
+    const named = voices(['Speaker 1', 'Priya'], ['Speaker 3', 'Priya'])
+    expect(speakers(transcriptRows(lines, named, null))).toEqual([
+      'Priya',
+      null,
+      'Speaker 2',
+      'Me',
+      'Speaker 2',
+    ])
   })
 })
