@@ -24,12 +24,38 @@ describe('text match clauses', () => {
     expect(jiraTextClause('API api rollout', 'any')).toBe('(text ~ "rollout" OR text ~ "API")')
   })
 
-  it('pairs up to eight distinct terms of a long query', () => {
+  it('pairs only the longest terms a kept issue must hold two of, so long queries stay small', () => {
     const clause = jiraTextClause(
       'rotate expired gateway credentials before quarterly compliance audit deadline',
       'any'
     )
-    expect(clause.match(/text ~/g)).toHaveLength(56)
+    expect(clause.match(/text ~/g)).toHaveLength(30)
+  })
+
+  it('still matches every issue the half-the-terms filter keeps, whatever terms it holds', () => {
+    const words = [
+      'credentials',
+      'compliance',
+      'quarterly',
+      'deadline',
+      'gateway',
+      'expired',
+      'rotate',
+      'audit',
+    ]
+    for (let size = 3; size <= words.length; size++) {
+      const query = words.slice(0, size).join(' ')
+      const clause = jiraTextClause(query, 'any')
+      const keeps = holdsHalfTheTerms(query)
+      const pairs = [...clause.matchAll(/\(text ~ "(\w+)" AND text ~ "(\w+)"\)/g)].map(
+        ([, first, second]) => [first, second]
+      )
+      for (let mask = 0; mask < 1 << size; mask++) {
+        const held = words.slice(0, size).filter((_, index) => mask & (1 << index))
+        if (!keeps(held.join(' '))) continue
+        expect(pairs.some((pair) => pair.every((term) => held.includes(term)))).toBe(true)
+      }
+    }
   })
 
   it('spends one pair slot on a word and its plural, which Jira stems alike', () => {
