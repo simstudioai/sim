@@ -832,6 +832,26 @@ func actionName(_ raw: String) -> String {
     guard raw.hasPrefix("Name:") else { return raw }
     return String(raw.dropFirst(5).prefix { $0 != "\n" })
 }
+/// Closes the menu of a menu-bar item if it is open, waiting briefly for a pressed item to close it first.
+/// Returns whether it was still open.
+@discardableResult
+func closeMenu(of barItem: AXUIElement, pid: pid_t) async -> Bool {
+    func open() -> Bool {
+        (attribute(barItem, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains {
+            attribute($0, kAXRoleAttribute) as? String == kAXMenuRole && (elementRect($0)?.height ?? 0) > 0
+        }
+    }
+    for _ in 0..<6 {
+        guard open() else { return false }
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+    // Escape closes one level of open menus, so an open submenu takes a second.
+    for _ in 0..<3 where open() {
+        try? postKey(pid: pid, code: 53)
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+    return true
+}
 /// The nearest ancestor of `element` with this role.
 func ancestor(of element: AXUIElement, role: String) -> AXUIElement? {
     var current = element
@@ -1165,35 +1185,34 @@ final class Snapshot {
     }
     /// The id of the element a batch step names by label: the one enabled element on screen with that label
     /// (a menu item's without its shortcut), narrowed by role. With role AXMenuItem an item of a closed menu
-    /// also counts, and one the observation left out for space is looked up in the app's menus directly.
-    func element(labelled label: String, role: String?) throws -> String {
-        let matches = nodes.filter { node in
-            node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && (node["label"] as? String).map { labelMatches($0, label) } == true
-        }
-        let onScreen = matches.filter { ($0["width"] as? Double ?? 0) > 0 && ($0["height"] as? Double ?? 0) > 0 }
-        // Off-screen matches are items of closed menus. Only a step that asks for a menu item gets one, so a
-        // label meant for a button that has not appeared yet never runs a menu command of the same name.
-        let menuItem = role == kAXMenuItemRole
+    /// counts too, looked up in the app's menus directly so an item the observation left out for space is
+    /// counted as well. A failure returned rather than thrown is one that UI still appearing can resolve.
+    func element(labelled label: String, role: String?) throws -> Result<String, ComputerError> {
         let described = "labelled \"\(bounded(label, 200))\"" + (role.map { " with role \(bounded($0, 64))" } ?? "")
-        // An app that does not own the menu bar accepts a press on a closed menu's item but does not run it.
-        if onScreen.isEmpty, menuItem, NSWorkspace.shared.menuBarOwningApplication?.processIdentifier != pid {
-            throw ComputerError("element_unavailable", "No open menu has an item \(described), and an app runs commands from its closed menus only while it is in front: retry the batch with activateFirst: true.")
+        let onScreen = nodes.filter { node in
+            node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && (node["label"] as? String).map { labelMatches($0, label) } == true
+                && (node["width"] as? Double ?? 0) > 0 && (node["height"] as? Double ?? 0) > 0
         }
-        let candidates = onScreen.isEmpty && menuItem ? matches : onScreen
-        if candidates.isEmpty, menuItem {
+        // Only a step that asks for a menu item reaches closed menus, so a label meant for a button that has
+        // not appeared yet never runs a menu command of the same name.
+        if onScreen.isEmpty, role == kAXMenuItemRole {
+            // An app that does not own the menu bar accepts a press on a closed menu's item but does not run it.
+            guard NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid else {
+                return .failure(ComputerError("element_unavailable", "No open menu has an item \(described), and an app runs commands from its closed menus only while it is in front: retry the batch with activateFirst: true."))
+            }
             let items = try menuItems(labelled: label)
-            if items.count == 1 { return register(items[0]) }
+            if items.count == 1 { return .success(register(items[0])) }
             if items.count > 1 { throw ComputerError("element_unavailable", "\(items.count) menu items are \(described); observe the app and use an elementId.") }
         }
-        guard !candidates.isEmpty else { throw ComputerError("element_unavailable", "No enabled element is \(described). Observe the app to see what is on screen.") }
-        guard candidates.count == 1, let id = candidates[0]["elementId"] as? String else {
-            throw ComputerError("element_unavailable", "\(candidates.count) elements are \(described); give a role, or observe the app and use an elementId.")
+        guard !onScreen.isEmpty else { return .failure(ComputerError("element_unavailable", "No enabled element is \(described). Observe the app to see what is on screen.")) }
+        guard onScreen.count == 1, let id = onScreen[0]["elementId"] as? String else {
+            throw ComputerError("element_unavailable", "\(onScreen.count) elements are \(described); give a role, or observe the app and use an elementId.")
         }
-        return id
+        return .success(id)
     }
-    /// The app's menu items with this label, searched through every menu, open or closed. A closed menu's
-    /// items report the enabled state of the last time it was shown (often disabled for an app in the
-    /// background), so it is not a filter here: the app checks the item again when it is pressed.
+    /// The app's menu items with this label, searched through every menu, open or closed, except the Apple
+    /// menu (Lock Screen, Log Out and Restart run without asking). A closed menu's items report the enabled
+    /// state of the last time they were shown, so it is not a filter here: the app checks the item when pressed.
     func menuItems(labelled label: String) throws -> [AXUIElement] {
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.25)
@@ -1209,7 +1228,9 @@ final class Snapshot {
                labelMatches(title, label) || menuShortcut(element).map({ labelMatches(title + " " + $0, label) }) == true {
                 found.append(element)
             }
-            queue.append(contentsOf: attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+            let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+            // The menu bar's first item is the Apple menu.
+            queue.append(contentsOf: next == 1 ? Array(children.dropFirst()) : children)
         }
         return found
     }
@@ -1601,7 +1622,8 @@ final class Driver {
     func activate(_ app: NSRunningApplication) async throws {
         guard app.activate(options: []) else { throw ComputerError("activation_failed", "macOS did not accept app activation.") }
         // An app reports itself active a moment before it owns the menu bar; until then its menu commands do not run.
-        for _ in 0..<20 {
+        // Only a regular app ever owns it.
+        for _ in 0..<(app.activationPolicy == .regular ? 20 : 0) {
             try checkCancellation()
             if app.isActive && NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == app.processIdentifier { return }
             try await Task.sleep(for: .milliseconds(50))
@@ -1759,6 +1781,7 @@ final class Driver {
                 do {
                     var params = step
                     var target = screenChanged ? current : snapshot
+                    var openedMenu: AXUIElement?
                     if let label = step.label {
                         // The batch's own snapshot stays current, so a first step that finds nothing leaves it usable.
                         defer { snapshots[bundle] = snapshot }
@@ -1767,14 +1790,17 @@ final class Driver {
                         // A fresh observation, as get_app_state takes it, so the element's id and window are current.
                         // UI an earlier step opened can take a moment longer to appear than the settle wait, and an
                         // app that just came forward can take as long to answer for its menus.
-                        var attempt = 0
-                        while true {
+                        for attempt in 0... {
                             _ = try await execute(Request(id: request.id, method: "get_app_state", params: Parameters(bundleId: bundle)))
                             target = try required(snapshots[bundle], "observation")
-                            do { params.elementId = try target.element(labelled: label, role: step.role); break }
-                            catch let error as ComputerError where error.code == "element_unavailable" && (index > 0 || step.role == kAXMenuItemRole) && attempt < 3 {
-                                attempt += 1; try await Task.sleep(for: .milliseconds(250))
+                            switch try target.element(labelled: label, role: step.role) {
+                            case .success(let id): params.elementId = id
+                            case .failure(let error):
+                                guard (index > 0 || step.role == kAXMenuItemRole) && attempt < 3 else { throw error }
+                                try await Task.sleep(for: .milliseconds(250))
+                                continue
                             }
+                            break
                         }
                         current = target
                         // An item of a closed menu can ignore a press for a moment after the app comes forward;
@@ -1782,12 +1808,24 @@ final class Driver {
                         if step.role == kAXMenuItemRole, let item = try? target.element(params.elementId), (elementRect(item)?.height ?? 0) == 0,
                            let bar = ancestor(of: item, role: kAXMenuBarItemRole) {
                             try performAXAction(bar, kAXPressAction, press: true)
+                            // An item that opens a submenu leaves its menu open by design.
+                            let submenu = (attribute(item, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }
+                            if !submenu { openedMenu = bar }
                             await settle(pid: pid)
                         }
                         // A menu item found past the observation took a new id; later observations must not reuse it.
                         nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, target.nextOrdinal)
                     }
-                    _ = try await act(Request(id: request.id, method: try required(step.action, "action"), params: params), app: app, bundle: bundle, snapshot: target)
+                    do {
+                        _ = try await act(Request(id: request.id, method: try required(step.action, "action"), params: params), app: app, bundle: bundle, snapshot: target)
+                    } catch {
+                        if let bar = openedMenu { await closeMenu(of: bar, pid: pid) }
+                        throw error
+                    }
+                    // A menu still open after its item was pressed means the item did not run (it was disabled, or refused).
+                    if let bar = openedMenu, await closeMenu(of: bar, pid: pid) {
+                        throw ComputerError("unsupported_action", "The menu item did not run; it may be disabled. Observe the app to see the menu.")
+                    }
                     if step.label != nil { labelFound = true }
                 }
                 catch {
@@ -1838,7 +1876,7 @@ final class Driver {
                     // only where it would land on this element, inside a window the snapshot observed.
                     guard let frame = elementRect(element), frame.width > 0, frame.height > 0, snapshot.windowId(holding: element) != nil,
                           let hit = elementAtPoint(CGPoint(x: frame.midX, y: frame.midY)), isSelfOrDescendant(hit, of: element) else {
-                        throw ComputerError("unsupported_action", "The element refused a press, and a pointer click could not be confirmed to land on it. Use another of its actions, clickCount 2, or a coordinate click.")
+                        throw ComputerError("unsupported_action", "The element refused a press, and a pointer click could not be confirmed to land on it. If another window covers it, retry with activateFirst: true; otherwise use another of its actions, clickCount 2, or a coordinate click.")
                     }
                 }
             }
