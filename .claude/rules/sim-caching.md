@@ -3,6 +3,7 @@ description: In-process caching with lru-cache and a ceiling, never hand-rolled 
 paths:
   - "apps/sim/lib/**/*.ts"
   - "apps/sim/ee/**/lib/**/*.ts"
+  - "apps/sim/ee/**/application/**/*.ts"
   - "apps/sim/providers/**/*.ts"
   - "apps/sim/executor/**/*.ts"
   - "apps/sim/tools/**/*.ts"
