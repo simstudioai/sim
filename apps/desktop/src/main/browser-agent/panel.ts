@@ -49,6 +49,8 @@ export interface PanelHost {
   onGeometryChanged?: () => void
   /** Runs after each layout that leaves the active view attached and visible. */
   onViewShown?: (view: WebContentsView) => void
+  /** Runs before the panel hides the view that holds keyboard focus. */
+  onFocusedViewHiding?: (view: WebContentsView) => void
   /** Restores a revealed view's own chat policy after its initial paint. */
   restoreTabThrottling?: (view: WebContentsView) => void
 }
@@ -540,6 +542,9 @@ export function layout(): void {
   const visible = !panelOccluded
   if (lastAppliedVisibility !== visible) {
     lastAppliedVisibility = visible
+    if (!visible && !active.view.webContents.isDestroyed() && active.view.webContents.isFocused()) {
+      host.onFocusedViewHiding?.(active.view)
+    }
     active.view.setVisible(visible)
     host.onGeometryChanged?.()
     if (visible && !active.view.webContents.isDestroyed()) {
