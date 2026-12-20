@@ -1539,9 +1539,10 @@ func postChord(pid: pid_t, chord: KeyChord) throws {
 func requireKeyRunsNoPermanentDelete(pid: pid_t) throws {
     let root = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(root, 0.25)
-    let children = attribute(root, kAXChildrenAttribute) as? [AXUIElement] ?? []
-    let barItems = children.filter { attribute($0, kAXRoleAttribute) as? String == kAXMenuBarRole }.flatMap { attribute($0, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
-    if children.contains(where: { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }) || barItems.contains(where: { attribute($0, kAXSelectedAttribute) as? Bool == true }) {
+    // A context menu is the app's own child; a menu-bar menu shows as its selected bar item.
+    let contextMenuOpen = (attribute(root, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }
+    let barItems = attribute(root, kAXMenuBarAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? attribute(unsafeBitCast($0, to: AXUIElement.self), kAXChildrenAttribute) as? [AXUIElement] : nil } ?? []
+    if contextMenuOpen || barItems.contains(where: { attribute($0, kAXSelectedAttribute) as? Bool == true }) {
         throw ComputerError("protected_control", "A menu is open in this app; close it with Escape, and run menu commands by label or elementId instead of the keyboard.")
     }
     for name in [kAXFocusedWindowAttribute, kAXFocusedUIElementAttribute] {
