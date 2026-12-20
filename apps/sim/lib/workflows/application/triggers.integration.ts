@@ -211,7 +211,6 @@ beforeAll(async () => {
     createdBy: ownerId,
     name: 'Trigger health fixture',
     config: {},
-    membershipMode: 'inherit',
   })
   await db.insert(permissionGroupWorkspace).values({
     id: generateId(),

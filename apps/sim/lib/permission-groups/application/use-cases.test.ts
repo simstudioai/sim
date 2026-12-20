@@ -17,7 +17,6 @@ vi.mock('@sim/audit', () => auditMock)
 
 const hoisted = vi.hoisted(() => ({
   create: vi.fn(),
-  bulkAdd: vi.fn(),
 }))
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/permission-groups/group-manager', () => ({
@@ -25,11 +24,6 @@ vi.mock('@/lib/permission-groups/group-manager', () => ({
   updatePermissionGroupRecord: vi.fn(),
   deletePermissionGroupRecord: vi.fn(),
   requirePermissionGroup: vi.fn(),
-}))
-vi.mock('@/lib/permission-groups/member-manager', () => ({
-  bulkAddPermissionGroupMemberRecords: hoisted.bulkAdd,
-  addPermissionGroupMemberRecord: vi.fn(),
-  removePermissionGroupMemberRecord: vi.fn(),
 }))
 
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'

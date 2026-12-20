@@ -69,11 +69,9 @@ import {
   outboxEvent,
   permissionGroup,
   permissionGroupMember,
-  permissionGroupWorkspace,
   permissions,
   project,
   scimConnection,
-  scimGroup,
   scimGroupMapping,
   scimGroupMember,
   scimProjectionGrant,
@@ -94,13 +92,6 @@ import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { capLockTimeout, setLockTimeout } from '@/lib/db/advisory-locks'
 import { acceptInvitation } from '@/lib/invitations/core'
 import {
-  addPermissionGroupMemberTx,
-  PermissionGroupAllMembersConflictError,
-  PermissionGroupNotFoundError,
-  PermissionGroupScopeConflictError,
-  removePermissionGroupMemberTx,
-} from '@/lib/permission-groups/application/group-membership'
-import {
   createScimGroup,
   deleteScimGroup,
   patchScimGroup,
@@ -108,19 +99,14 @@ import {
 } from '@/ee/scim/lib/application/groups/manage-groups'
 import { provisionScimUser } from '@/ee/scim/lib/application/users/provision-user'
 import { patchScimUser, replaceScimUser } from '@/ee/scim/lib/application/users/update-user'
-import { autoMapPermissionGroupByName } from '@/ee/scim/lib/projection/auto-map'
 import { scimProjectionOutboxHandlers } from '@/ee/scim/lib/projection/deferred'
-import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
-import { planGrantChanges, resolveDesiredGrants } from '@/ee/scim/lib/projection/grants'
-import { projectPermissionGroupsTx } from '@/ee/scim/lib/projection/permission-groups'
 import {
   PROJECTION_BATCH_SIZE,
   reconcileUsersProjectionWithin,
 } from '@/ee/scim/lib/projection/reconcile-user'
 import { ScimError } from '@/ee/scim/lib/protocol/errors'
 import { reconcileConnection, runScimReconcileSweep } from '@/ee/scim/lib/reconcile/job'
-import { insertScimGroup } from '@/ee/scim/lib/repository/groups'
 import { buildOrderKey } from '@/ee/scim/lib/repository/users'
 
 const organizationIds: string[] = []
@@ -214,7 +200,7 @@ async function seedDirectory(): Promise<Directory> {
     id: connectionId,
     organizationId,
     status: 'active',
-    settings: { autoMapPermissionGroupsByName: true },
+    settings: {},
   })
   const workspaceId = generateId()
   await insertWorkspaceFixture(db, {
@@ -578,40 +564,6 @@ async function switchOffWithGrantTo(directory: Directory, userId: string) {
   })
 }
 
-/** Waits until some transaction is queued for the organization lock. */
-async function waitForOrganizationLockWaiter(organizationId: string) {
-  const key = `organization-mutation:${organizationId}`
-  await expect
-    .poll(
-      async () => {
-        const [row] = await db.execute<{ waiting: number }>(sql`
-          SELECT count(*)::int AS waiting FROM pg_locks l
-          WHERE l.locktype = 'advisory' AND NOT l.granted
-            AND l.classid::bigint::numeric * 4294967296 + l.objid::bigint::numeric = (
-              SELECT CASE WHEN h < 0 THEN h + 18446744073709551616 ELSE h END
-              FROM (SELECT hashtextextended(${key}, 0)::numeric AS h) hashed
-            )`)
-        return row?.waiting ?? 0
-      },
-      { timeout: 10_000, interval: 20 }
-    )
-    .toBeGreaterThan(0)
-}
-
-/** The permission groups a directory group maps to. */
-async function mappedPolicies(groupId: string): Promise<string[]> {
-  const rows = await db
-    .select({ permissionGroupId: scimGroupMapping.permissionGroupId })
-    .from(scimGroupMapping)
-    .where(
-      and(
-        eq(scimGroupMapping.groupId, groupId),
-        eq(scimGroupMapping.targetKind, 'permission_group')
-      )
-    )
-  return rows.map((row) => row.permissionGroupId ?? '').sort()
-}
-
 /** A group of `total` people, all already granted the mapped workspace. */
 async function seedProjectedGroup(directory: Directory, total: number) {
   const people = await seedDirectoryMembers(directory, total)
@@ -678,6 +630,17 @@ function sampleExclusiveHolds(organizationId: string) {
 }
 
 describe('a large group mapped to a workspace', () => {
+  it('grants nothing in a write whose organization stopped being entitled after it authenticated', async () => {
+    const directory = await seedDirectory()
+    const people = await seedDirectoryMembers(directory, 3)
+    /** Group writes do not check entitlement again before the lock; projection reads it under it. */
+    entitlement.lapsed = true
+
+    await pushGroup(directory, people)
+
+    expect(await grantedUsers(directory)).toEqual([])
+  })
+
   it('lets admissions, sign-ins and invitations through while it projects, and converges', async () => {
     const directory = await seedDirectory()
     const people = await seedDirectoryMembers(directory, 2_000)
@@ -926,7 +889,6 @@ describe('a large group mapped to a workspace', () => {
     const report = await reconcileConnection({
       id: directory.connectionId,
       organizationId: directory.organizationId,
-      settings: { autoMapPermissionGroupsByName: true },
     })
     expect(report).toMatchObject({ reconciledUsers: people.length, grantsAdded: 1 })
     expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
@@ -1060,68 +1022,11 @@ describe('the scheduled reconcile of a settled directory', () => {
     )
   }, 120_000)
 
-  it('matches a group by the name it holds once locked, not the one it read before a rename', async () => {
-    const directory = await seedDirectory()
-    await seedPolicy(directory, { name: 'Before rename', mode: 'explicit', workspaceIds: [] })
-    const after = await seedPolicy(directory, {
-      name: 'After rename',
-      mode: 'explicit',
-      workspaceIds: [],
-    })
-    /** Named for a policy it is not mapped to yet, so the pass has a match to make. */
-    await db
-      .update(scimGroup)
-      .set({ displayName: 'Before rename' })
-      .where(eq(scimGroup.id, directory.groupId))
-
-    /** A directory rename holds the organization lock while the pass reads the old name. */
-    let renameMayCommit!: () => void
-    const commitAllowed = new Promise<void>((resolve) => {
-      renameMayCommit = resolve
-    })
-    let lockHeld!: () => void
-    const holding = new Promise<void>((resolve) => {
-      lockHeld = resolve
-    })
-    const rename = db.transaction(async (tx) => {
-      await acquireOrganizationMutationLock(tx, directory.organizationId)
-      lockHeld()
-      await commitAllowed
-      await tx
-        .update(scimGroup)
-        .set({ displayName: 'After rename' })
-        .where(eq(scimGroup.id, directory.groupId))
-      await autoMapPermissionGroupByName(tx, {
-        organizationId: directory.organizationId,
-        scimGroupId: directory.groupId,
-        displayName: 'After rename',
-      })
-    })
-    await holding
-    const pass = reconcileConnection({
-      id: directory.connectionId,
-      organizationId: directory.organizationId,
-      settings: { autoMapPermissionGroupsByName: true },
-    })
-    await waitForOrganizationLockWaiter(directory.organizationId)
-    renameMayCommit()
-    await rename
-    await pass
-
-    expect(await mappedPolicies(directory.groupId)).toEqual([after])
-  }, 120_000)
-
   it('takes the organization lock only for people whose access drifted', async () => {
     const directory = await seedDirectory()
     const people = await seedDirectoryMembers(directory, 1_900)
-    /** A second group, so the pass checks more than one name against the permission groups. */
-    await createScimGroup.execute({
-      principal: directory.principal,
-      input: { group: { displayName: 'Unmapped', memberIds: [] } },
-    })
     await pushGroup(directory, people)
     await drainDeferredProjections(directory)
-    const settings = { autoMapPermissionGroupsByName: true }
     const reconcile = async () => {
       await db
         .update(scimConnection)
@@ -1131,7 +1036,6 @@ describe('the scheduled reconcile of a settled directory', () => {
       const report = await reconcileConnection({
         id: directory.connectionId,
         organizationId: directory.organizationId,
-        settings,
       })
       return { report, lockingTransactions: lockingTransactions.size }
     }
@@ -1152,632 +1056,62 @@ describe('the scheduled reconcile of a settled directory', () => {
     expect(repair.lockingTransactions).toBe(1)
     expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
   }, 600_000)
-})
 
-/** A permission group in the organization, scoped to `workspaceIds`. */
-async function seedPolicy(
-  directory: Directory,
-  options: { name?: string; mode: 'explicit' | 'inherit'; workspaceIds: string[] }
-): Promise<string> {
-  const id = generateId()
-  await db.insert(permissionGroup).values({
-    id,
-    organizationId: directory.organizationId,
-    name: options.name ?? `Policy ${id}`,
-    createdBy: directory.ownerId,
-    membershipMode: options.mode,
-  })
-  if (options.workspaceIds.length > 0) {
-    await db.insert(permissionGroupWorkspace).values(
-      options.workspaceIds.map((workspaceId) => ({
-        id: generateId(),
-        permissionGroupId: id,
-        workspaceId,
+  it('projects nothing from a legacy permission-group mapping or its recorded grant', async () => {
+    const directory = await seedDirectory()
+    const [mapped, recorded] = [generateId(), generateId()]
+    await db.insert(permissionGroup).values(
+      [mapped, recorded].map((id) => ({
+        id,
         organizationId: directory.organizationId,
+        name: `Legacy ${id}`,
+        createdBy: directory.ownerId,
+        membershipMode: 'explicit',
       }))
     )
-  }
-  return id
-}
-
-/** Mappings made in order, a millisecond apart, so their creation order is unambiguous. */
-let mappedAt = Date.now()
-
-async function mapToPolicy(groupId: string, permissionGroupId: string) {
-  mappedAt += 1
-  await db.insert(scimGroupMapping).values({
-    id: generateId(),
-    groupId,
-    targetKind: 'permission_group',
-    permissionGroupId,
-    createdAt: new Date(mappedAt),
-  })
-}
-
-async function governedBy(permissionGroupId: string): Promise<string[]> {
-  const rows = await db
-    .select({ userId: permissionGroupMember.userId })
-    .from(permissionGroupMember)
-    .where(eq(permissionGroupMember.permissionGroupId, permissionGroupId))
-  return rows.map((row) => row.userId).sort()
-}
-
-/**
- * The longest the organization lock was held exclusively while `run` ran, as the `pg_locks`
- * sampler saw it.
- */
-async function exclusiveHold(organizationId: string, run: () => Promise<unknown>) {
-  const stop = sampleExclusiveHolds(organizationId)
-  await run()
-  return Math.max(0, ...(await stop()))
-}
-
-describe('a large group mapped to a permission group', () => {
-  it('governs every person it adds by the policy in the write’s own commit', async () => {
-    const directory = await seedDirectory()
-    const policy = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    await mapToPolicy(directory.groupId, policy)
-    const people = await seedDirectoryMembers(directory, 2_000)
-    inline.skipped = true
-
-    const hold = await exclusiveHold(directory.organizationId, () => pushGroup(directory, people))
-
-    expect(await governedBy(policy)).toEqual(userIdsOf(people))
-    /** Headroom for a loaded CI host; the bound is the batch's 200ms plus one person. */
-    expect(hold).toBeLessThan(2_000)
-  }, 300_000)
-
-  it('adds no policy in a write whose organization stopped being entitled after it authenticated', async () => {
-    const directory = await seedDirectory()
-    const policy = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    await mapToPolicy(directory.groupId, policy)
-    const people = await seedDirectoryMembers(directory, 3)
-    /** Group writes do not check entitlement again before the lock; projection reads it under it. */
-    entitlement.lapsed = true
-
-    await pushGroup(directory, people)
-
-    expect(await governedBy(policy)).toEqual([])
-    expect(await grantedUsers(directory)).toEqual([])
-  })
-
-  it('lifts the policy for each person removed in the same commit that withdraws their access', async () => {
-    const directory = await seedDirectory()
-    const policy = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    await mapToPolicy(directory.groupId, policy)
-    const people = await seedDirectoryMembers(directory, 2_000)
-    await pushGroup(directory, people)
-    await drainDeferredProjections(directory)
-    expect(await governedBy(policy)).toEqual(userIdsOf(people))
-    inline.skipped = true
-
-    const hold = await exclusiveHold(directory.organizationId, () => pushGroup(directory, []))
-
-    /** The write's own batch lost both; everyone else keeps both until their batch. */
-    const later = userIdsOf(people.slice(PROJECTION_BATCH_SIZE))
-    expect(await governedBy(policy)).toEqual(later)
-    expect(await grantedUsers(directory)).toEqual(later)
-    /** Headroom for a loaded CI host; the bound is the batch's 200ms plus one person. */
-    expect(hold).toBeLessThan(2_000)
-    await drainDeferredProjections(directory)
-    expect(await governedBy(policy)).toEqual([])
-    expect(await grantedUsers(directory)).toEqual([])
-  }, 300_000)
-
-  it('never leaves anyone holding the workspace without the policy that governs it', async () => {
-    const directory = await seedDirectory()
-    const policy = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    await mapToPolicy(directory.groupId, policy)
-    const people = await seedDirectoryMembers(directory, 200)
-    await pushGroup(directory, people)
-    await drainDeferredProjections(directory)
-    inline.skipped = true
-
-    const ungoverned = async () => {
-      const rows = await db.execute<{ userId: string }>(sql`
-        SELECT p.user_id AS "userId" FROM permissions p
-        WHERE p.entity_type = 'workspace' AND p.entity_id = ${directory.workspaceId}
-          AND p.user_id <> ${directory.ownerId}
-          AND NOT EXISTS (
-            SELECT 1 FROM permission_group_member m
-            WHERE m.permission_group_id = ${policy} AND m.user_id = p.user_id
-          )`)
-      return rows.map((row) => row.userId)
-    }
-    await pushGroup(directory, [])
-    expect(await ungoverned()).toEqual([])
-
-    /** Sampled throughout the deferred batches, each read one consistent snapshot. */
-    const seen = new Set<string>()
-    let draining = true
-    const sampler = (async () => {
-      while (draining) {
-        for (const userId of await ungoverned()) seen.add(userId)
-        await sleep(2)
-      }
-    })()
-    await drainDeferredProjections(directory)
-    draining = false
-    await sampler
-
-    expect([...seen]).toEqual([])
-    expect(await grantedUsers(directory)).toEqual([])
-    expect(await governedBy(policy)).toEqual([])
-  }, 300_000)
-
-  it('adopts a policy governing everyone for 2,000 people in one short commit while people are admitted', async () => {
-    const directory = await seedDirectory()
-    const policy = await seedPolicy(directory, {
-      name: 'Finance policy',
-      mode: 'inherit',
-      workspaceIds: [directory.workspaceId],
-    })
-    const people = await seedDirectoryMembers(directory, 2_000)
-    const signingIn = await seedSsoMember(directory)
-    const joiners = await seedAccounts(directory.domain, 50)
-    inline.skipped = true
-
-    let hold = 0
-    const results = await Promise.allSettled([
-      exclusiveHold(directory.organizationId, () =>
-        createScimGroup.execute({
-          principal: directory.principal,
-          input: {
-            group: {
-              displayName: 'Finance policy',
-              memberIds: people.map((person) => person.scimUserId),
-            },
-          },
-        })
-      ).then((ms) => {
-        hold = ms
-      }),
-      ...joiners.map((userId) => provisionAsDirectory(directory, userId)),
-      admitSsoUser.execute({
-        principal: { kind: 'session', userId: signingIn, sessionId: generateId() },
-        input: { providerId: directory.providerId },
-      }),
-    ])
-
-    expect(rejectionsOf(results)).toEqual([])
-    expect(await governedBy(policy)).toEqual(userIdsOf(people))
-    const [settled] = await db
-      .select({ membershipMode: permissionGroup.membershipMode })
-      .from(permissionGroup)
-      .where(eq(permissionGroup.id, policy))
-    expect(settled.membershipMode).toBe('explicit')
-    /** Headroom for a loaded CI host; the bound is the batch's 200ms plus one person. */
-    expect(hold).toBeLessThan(2_000)
-  }, 300_000)
-})
-
-/** A deterministic generator, so a failing scenario can be replayed from its seed. */
-function rng(seed: number) {
-  let state = seed >>> 0
-  return () => {
-    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0
-    return state / 2 ** 32
-  }
-}
-
-interface PolicyScenario {
-  workspaces: number
-  policies: { mode: 'explicit' | 'inherit'; workspaces: number[] }[]
-  /** Directory group index → policy indexes it maps to. */
-  mappings: number[][]
-  people: number
-  lockManualMembership: boolean
-  before: { groups: number[][]; manual: number[][] }
-  after: { groups: number[][]; deletePolicy: number | null }
-}
-
-function generateScenario(seed: number): PolicyScenario {
-  const random = rng(seed)
-  const pick = (count: number) => Math.floor(random() * count)
-  const subset = (count: number, chance: number) =>
-    Array.from({ length: count }, (_, index) => index).filter(() => random() < chance)
-  const workspaces = 3
-  const policies = Array.from({ length: 4 }, () => ({
-    mode: (random() < 0.4 ? 'inherit' : 'explicit') as 'explicit' | 'inherit',
-    workspaces: [pick(workspaces), ...subset(workspaces, 0.3)].filter(
-      (value, index, all) => all.indexOf(value) === index
-    ),
-  }))
-  /** An empty all-members policy, so emptying an inherit-mode one can conflict. */
-  policies.push({ mode: 'inherit', workspaces: [0, 1, 2] })
-  const mappings = Array.from({ length: 3 }, () => [pick(4), ...(random() < 0.3 ? [pick(4)] : [])])
-  const people = 8
-  return {
-    workspaces,
-    policies,
-    mappings,
-    people,
-    lockManualMembership: random() < 0.5,
-    before: {
-      groups: Array.from({ length: people }, () => subset(3, 0.4)),
-      manual: Array.from({ length: people }, () => subset(4, 0.15)),
-    },
-    after: {
-      groups: Array.from({ length: people }, () => subset(3, 0.4)),
-      deletePolicy: random() < 0.3 ? pick(4) : null,
-    },
-  }
-}
-
-/**
- * A scenario where one inherit-mode policy both gains and loses people in the compared pass.
- * There the per-person rules depend on the order people are visited, and the set-based pass
- * deliberately counts only removals; such scenarios are not compared.
- */
-function ordersMatter(scenario: PolicyScenario): boolean {
-  const desired = (groups: number[]) => new Set(groups.flatMap((group) => scenario.mappings[group]))
-  const gains = new Set<number>()
-  const losses = new Set<number>()
-  for (let person = 0; person < scenario.people; person++) {
-    const before = desired(scenario.before.groups[person])
-    const after = desired(scenario.after.groups[person])
-    for (const policy of after) if (!before.has(policy)) gains.add(policy)
-    for (const policy of before) if (!after.has(policy)) losses.add(policy)
-  }
-  return [...gains].some(
-    (policy) => losses.has(policy) && scenario.policies[policy].mode === 'inherit'
-  )
-}
-
-/** The per-person rules as they stood before the set-based pass, kept as the comparison's oracle. */
-async function projectPoliciesPerPerson(params: {
-  connectionId: string
-  organizationId: string
-  scimUserId: string
-  userId: string
-  lockManualMembership: boolean
-}) {
-  await db.transaction(async (tx) => {
-    const desired = resolveDesiredGrants(await loadMappingRows(tx, params.scimUserId)).filter(
-      (grant) => grant.targetKind === 'permission_group'
-    )
-    const current = (await currentGrants(tx, params.scimUserId)).filter(
-      (grant) => grant.targetKind === 'permission_group'
-    )
-    const memberships =
-      desired.length > 0
-        ? await tx
-            .select({ id: permissionGroupMember.permissionGroupId })
-            .from(permissionGroupMember)
-            .where(
-              and(
-                eq(permissionGroupMember.organizationId, params.organizationId),
-                eq(permissionGroupMember.userId, params.userId),
-                inArray(
-                  permissionGroupMember.permissionGroupId,
-                  desired.map((grant) => grant.targetId)
-                )
-              )
-            )
-        : []
-    const plan = planGrantChanges(
-      desired,
-      current,
-      memberships.map((row) => ({ targetKind: 'permission_group' as const, targetId: row.id }))
-    )
-    const forget = (targetId: string) =>
-      tx
-        .delete(scimProjectionGrant)
-        .where(
-          and(
-            eq(scimProjectionGrant.scimUserId, params.scimUserId),
-            eq(scimProjectionGrant.targetKind, 'permission_group'),
-            eq(scimProjectionGrant.targetId, targetId)
-          )
-        )
-    for (const grant of plan.withdraw) {
-      if (grant.origin === 'adopted' && !params.lockManualMembership) {
-        await forget(grant.targetId)
-        continue
-      }
-      try {
-        await removePermissionGroupMemberTx(tx, {
-          organizationId: params.organizationId,
-          groupId: grant.targetId,
-          userId: params.userId,
-        })
-      } catch (error) {
-        if (error instanceof PermissionGroupAllMembersConflictError) continue
-        if (!(error instanceof PermissionGroupNotFoundError)) throw error
-      }
-      await forget(grant.targetId)
-    }
-    for (const { grant, previousGrant } of plan.apply) {
-      let outcome: 'added' | 'already-member'
-      try {
-        outcome = await addPermissionGroupMemberTx(tx, {
-          organizationId: params.organizationId,
-          groupId: grant.targetId,
-          userId: params.userId,
-        })
-      } catch (error) {
-        if (
-          error instanceof PermissionGroupNotFoundError ||
-          error instanceof PermissionGroupScopeConflictError
-        )
-          continue
-        throw error
-      }
-      await tx
-        .insert(scimProjectionGrant)
-        .values({
-          id: generateId(),
-          connectionId: params.connectionId,
-          scimUserId: params.scimUserId,
-          targetKind: 'permission_group',
-          targetId: grant.targetId,
-          permissionType: null,
-          baselinePermission: previousGrant?.baselinePermission ?? null,
-          origin: outcome === 'added' ? 'directory' : 'adopted',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: [
-            scimProjectionGrant.scimUserId,
-            scimProjectionGrant.targetKind,
-            scimProjectionGrant.targetId,
-          ],
-          set: {
-            permissionType: null,
-            baselinePermission: previousGrant?.baselinePermission ?? null,
-            ...(outcome === 'added' ? { origin: 'directory' } : {}),
-            updatedAt: new Date(),
-          },
-        })
-    }
-  })
-}
-
-/** Builds a scenario's organization and its state before the compared pass. */
-async function buildScenario(scenario: PolicyScenario) {
-  const directory = await seedDirectory()
-  await db
-    .update(scimConnection)
-    .set({ settings: { lockManualMembership: scenario.lockManualMembership } })
-    .where(eq(scimConnection.id, directory.connectionId))
-  const workspaceIds = [directory.workspaceId]
-  for (let index = 1; index < scenario.workspaces; index++) {
-    const id = generateId()
-    await insertWorkspaceFixture(db, {
-      id,
-      name: `Workspace ${index}`,
-      ownerId: directory.ownerId,
-      billedAccountUserId: directory.ownerId,
-      organizationId: directory.organizationId,
-      workspaceMode: 'organization',
-    })
-    workspaceIds.push(id)
-  }
-  const policyIds: string[] = []
-  for (const policy of scenario.policies) {
-    policyIds.push(
-      await seedPolicy(directory, {
-        mode: policy.mode,
-        workspaceIds: policy.workspaces.map((index) => workspaceIds[index]),
-      })
-    )
-  }
-  const groupIds: string[] = []
-  for (let index = 0; index < scenario.mappings.length; index++) {
-    const group = await insertScimGroup(db, {
-      connectionId: directory.connectionId,
-      displayName: `Scenario group ${index}`,
-    })
-    groupIds.push(group.id)
-    for (const policy of new Set(scenario.mappings[index])) {
-      await mapToPolicy(group.id, policyIds[policy])
-    }
-  }
-  const people = await seedDirectoryMembers(directory, scenario.people)
-  const setGroups = async (groups: number[][]) => {
-    await db.delete(scimGroupMember).where(inArray(scimGroupMember.groupId, groupIds))
-    const rows = people.flatMap((person, index) =>
-      groups[index].map((group) => ({
-        id: generateId(),
-        groupId: groupIds[group],
-        scimUserId: person.scimUserId,
-      }))
-    )
-    if (rows.length > 0) await db.insert(scimGroupMember).values(rows)
-  }
-  const manual = people.flatMap((person, index) =>
-    scenario.before.manual[index].map((policy) => ({
-      id: generateId(),
-      permissionGroupId: policyIds[policy],
-      organizationId: directory.organizationId,
-      userId: person.userId,
-    }))
-  )
-  if (manual.length > 0) await db.insert(permissionGroupMember).values(manual)
-  await setGroups(scenario.before.groups)
-  for (const person of people) {
-    await projectPoliciesPerPerson({
-      connectionId: directory.connectionId,
-      organizationId: directory.organizationId,
-      ...person,
-      lockManualMembership: scenario.lockManualMembership,
-    })
-  }
-  await setGroups(scenario.after.groups)
-  if (scenario.after.deletePolicy !== null) {
-    await db
-      .delete(permissionGroup)
-      .where(eq(permissionGroup.id, policyIds[scenario.after.deletePolicy]))
-  }
-  return { directory, people, policyIds }
-}
-
-/** Who is governed by which policy, and what the directory recorded, by index. */
-async function describeScenario(built: Awaited<ReturnType<typeof buildScenario>>) {
-  const policyIndex = new Map(built.policyIds.map((id, index) => [id, index]))
-  const personIndex = new Map(built.people.map((person, index) => [person.userId, index]))
-  const scimIndex = new Map(built.people.map((person, index) => [person.scimUserId, index]))
-  const members = await db
-    .select({
-      policy: permissionGroupMember.permissionGroupId,
-      userId: permissionGroupMember.userId,
-    })
-    .from(permissionGroupMember)
-    .where(eq(permissionGroupMember.organizationId, built.directory.organizationId))
-  const records = await db
-    .select({
-      scimUserId: scimProjectionGrant.scimUserId,
-      policy: scimProjectionGrant.targetId,
-      origin: scimProjectionGrant.origin,
-    })
-    .from(scimProjectionGrant)
-    .where(
-      and(
-        eq(scimProjectionGrant.connectionId, built.directory.connectionId),
-        eq(scimProjectionGrant.targetKind, 'permission_group')
-      )
-    )
-  return {
-    members: members
-      .filter((row) => personIndex.has(row.userId))
-      .map((row) => `${personIndex.get(row.userId)}:${policyIndex.get(row.policy)}`)
-      .sort(),
-    records: records
-      .map((row) => `${scimIndex.get(row.scimUserId)}:${policyIndex.get(row.policy)}:${row.origin}`)
-      .sort(),
-  }
-}
-
-describe('the set-based permission-group pass', () => {
-  it('lands exactly where the per-person rules do, conflicts and last members included', async () => {
-    /** Three people leave the only inherit-mode policy they were in; the last of them must stay. */
-    const emptiedPolicy: PolicyScenario = {
-      ...generateScenario(1),
-      policies: [
-        { mode: 'inherit', workspaces: [0] },
-        { mode: 'explicit', workspaces: [1] },
-        { mode: 'explicit', workspaces: [2] },
-        { mode: 'explicit', workspaces: [0, 2] },
-        { mode: 'inherit', workspaces: [0, 1, 2] },
-      ],
-      mappings: [[0], [1], [2]],
-      people: 4,
-      before: { groups: [[0], [0, 1], [0], [2]], manual: [[], [], [], []] },
-      after: { groups: [[], [1], [], [2]], deletePolicy: null },
-    }
-    const scenarios = [{ seed: 0, scenario: emptiedPolicy }]
-    for (let seed = 1; scenarios.length < 13 && seed < 200; seed++) {
-      const scenario = generateScenario(seed)
-      if (!ordersMatter(scenario)) scenarios.push({ seed, scenario })
-    }
-    let compared = 0
-    let sawScopeConflict = false
-    let sawKeptLastMember = false
-    for (const { seed, scenario } of scenarios) {
-      compared++
-      const perPerson = await buildScenario(scenario)
-      const setBased = await buildScenario(scenario)
-
-      for (const person of perPerson.people) {
-        await projectPoliciesPerPerson({
-          connectionId: perPerson.directory.connectionId,
-          organizationId: perPerson.directory.organizationId,
-          ...person,
-          lockManualMembership: scenario.lockManualMembership,
-        })
-      }
-      const scimUserIds = setBased.people.map((person) => person.scimUserId)
-      await db.transaction((tx) =>
-        projectPermissionGroupsTx(tx, {
-          connectionId: setBased.directory.connectionId,
-          organizationId: setBased.directory.organizationId,
-          scimUserIds,
-          withdrawScimUserIds: scimUserIds,
-        })
-      )
-
-      const expected = await describeScenario(perPerson)
-      expect({ seed, ...(await describeScenario(setBased)) }).toEqual({ seed, ...expected })
-
-      const desired = (person: number) =>
-        new Set(
-          scenario.after.groups[person]
-            .flatMap((group) => scenario.mappings[group])
-            .filter((policy) => policy !== scenario.after.deletePolicy)
-        )
-      for (let person = 0; person < scenario.people; person++) {
-        const held = new Set(
-          expected.members
-            .filter((entry) => entry.startsWith(`${person}:`))
-            .map((entry) => Number(entry.split(':')[1]))
-        )
-        if ([...desired(person)].some((policy) => !held.has(policy))) sawScopeConflict = true
-        const recorded = expected.records.filter((entry) => entry.startsWith(`${person}:`))
-        if (recorded.some((entry) => !desired(person).has(Number(entry.split(':')[1]))))
-          sawKeptLastMember = true
-      }
-    }
-    expect(compared).toBe(13)
-    /** The scenarios reach both refusals, or the comparison would prove little. */
-    expect({ sawScopeConflict, sawKeptLastMember }).toEqual({
-      sawScopeConflict: true,
-      sawKeptLastMember: true,
-    })
-  }, 600_000)
-})
-
-describe('policies and the backstops', () => {
-  it('keeps the old policy for someone moved between policies on a switched-off directory', async () => {
-    const directory = await seedDirectory()
-    const strict = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    const loose = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    await mapToPolicy(directory.groupId, strict)
-    const other = await insertScimGroup(db, {
-      connectionId: directory.connectionId,
-      displayName: 'Loose',
-    })
     await db.insert(scimGroupMapping).values({
       id: generateId(),
-      groupId: other.id,
-      targetKind: 'workspace',
-      workspaceId: directory.workspaceId,
-      permissionType: 'write',
+      groupId: directory.groupId,
+      targetKind: 'permission_group',
+      permissionGroupId: mapped,
     })
-    await mapToPolicy(other.id, loose)
-    const [moved] = await seedProjectedGroup(directory, 1)
-    expect(await governedBy(strict)).toEqual([moved.userId])
-
-    /** The move committed, and the directory was switched off before it was projected. */
+    const people = await seedProjectedGroup(directory, 2)
+    const legacyGrant = generateId()
+    await db.insert(scimProjectionGrant).values({
+      id: legacyGrant,
+      connectionId: directory.connectionId,
+      scimUserId: people[0].scimUserId,
+      targetKind: 'permission_group',
+      targetId: recorded,
+    })
     await db
-      .update(scimGroupMember)
-      .set({ groupId: other.id })
-      .where(eq(scimGroupMember.scimUserId, moved.scimUserId))
-    await setConnectionStatus(directory, 'disabled')
-    await runScimReconcileSweep()
+      .update(scimConnection)
+      .set({ reconciledAt: null })
+      .where(eq(scimConnection.id, directory.connectionId))
+    lockingTransactions.clear()
 
-    expect(await grantedUsers(directory)).toEqual([moved.userId])
-    expect([...(await governedBy(strict)), ...(await governedBy(loose))]).toEqual([moved.userId])
+    const report = await reconcileConnection({
+      id: directory.connectionId,
+      organizationId: directory.organizationId,
+    })
+
+    expect(report).toMatchObject({ grantsAdded: 0, grantsRemoved: 0 })
+    expect(lockingTransactions.size).toBe(0)
+    const governed = await db
+      .select({ userId: permissionGroupMember.userId })
+      .from(permissionGroupMember)
+      .where(inArray(permissionGroupMember.permissionGroupId, [mapped, recorded]))
+    expect(governed).toEqual([])
+    const kept = await db
+      .select({ id: scimProjectionGrant.id })
+      .from(scimProjectionGrant)
+      .where(eq(scimProjectionGrant.id, legacyGrant))
+    expect(kept).toEqual([{ id: legacyGrant }])
+    expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
   }, 120_000)
+})
 
+describe('the backstops', () => {
   it('recovers a dead-lettered projection past a person who keeps failing, losers first', async () => {
     const directory = await seedDirectory()
     const people = await seedProjectedGroup(directory, 100)
@@ -1813,81 +1147,6 @@ describe('policies and the backstops', () => {
       payload: { scimUserIds: [stuck.scimUserId], losing: 1 },
     })
   }, 120_000)
-
-  it('does not count a refused policy as drift, so a quiet reconcile takes no lock', async () => {
-    const directory = await seedDirectory()
-    const first = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    const colliding = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    await mapToPolicy(directory.groupId, first)
-    await mapToPolicy(directory.groupId, colliding)
-    const people = await seedProjectedGroup(directory, 3)
-    expect(await governedBy(first)).toEqual(userIdsOf(people))
-    expect(await governedBy(colliding)).toEqual([])
-
-    await db
-      .update(scimConnection)
-      .set({ reconciledAt: null })
-      .where(eq(scimConnection.id, directory.connectionId))
-    lockingTransactions.clear()
-    await reconcileConnection({
-      id: directory.connectionId,
-      organizationId: directory.organizationId,
-      settings: { autoMapPermissionGroupsByName: true },
-    })
-
-    expect(lockingTransactions.size).toBe(0)
-  }, 120_000)
-
-  it('projects policies across its statement chunks for more people than one chunk holds', async () => {
-    const directory = await seedDirectory()
-    const policy = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    const policyOnly = await insertScimGroup(db, {
-      connectionId: directory.connectionId,
-      displayName: 'Policy only',
-    })
-    await mapToPolicy(policyOnly.id, policy)
-    const people = await seedDirectoryMembers(directory, 5_001)
-    const setMembers = async (members: DirectoryMember[]) => {
-      await db.delete(scimGroupMember).where(eq(scimGroupMember.groupId, policyOnly.id))
-      for (let start = 0; start < members.length; start += 1_000) {
-        await db.insert(scimGroupMember).values(
-          members.slice(start, start + 1_000).map((person) => ({
-            id: generateId(),
-            groupId: policyOnly.id,
-            scimUserId: person.scimUserId,
-          }))
-        )
-      }
-    }
-    const scimUserIds = people.map((person) => person.scimUserId)
-    const project = () =>
-      db.transaction((tx) =>
-        projectPermissionGroupsTx(tx, {
-          connectionId: directory.connectionId,
-          organizationId: directory.organizationId,
-          scimUserIds,
-          withdrawScimUserIds: scimUserIds,
-        })
-      )
-
-    await setMembers(people)
-    expect((await project()).added).toHaveLength(people.length)
-    expect(await governedBy(policy)).toEqual(userIdsOf(people))
-
-    await setMembers([])
-    expect(await governedBy(policy)).toEqual(userIdsOf(people))
-    expect((await project()).removed).toHaveLength(people.length)
-    expect(await governedBy(policy)).toEqual([])
-  }, 300_000)
 })
 
 describe('a bounded deferred batch', () => {
@@ -1964,96 +1223,9 @@ describe('a bounded deferred batch', () => {
     /** A few bounded batches, and the one retry of the person who failed: never one per person. */
     expect(lockingTransactions.size).toBeLessThan(10)
   }, 120_000)
-
-  it('keeps the policy of someone whose access could not be withdrawn', async () => {
-    const directory = await seedDirectory()
-    const [owner] = await seedDirectoryMembers(directory, 1)
-    const ownedId = generateId()
-    /** Their own workspace, with nobody to hand it to. */
-    await insertWorkspaceFixture(db, {
-      id: ownedId,
-      name: 'Owned',
-      ownerId: owner.userId,
-      billedAccountUserId: owner.userId,
-      organizationId: directory.organizationId,
-      workspaceMode: 'organization',
-    })
-    const policy = await seedPolicy(directory, { mode: 'explicit', workspaceIds: [ownedId] })
-    const group = await insertScimGroup(db, {
-      connectionId: directory.connectionId,
-      displayName: 'Owned workspace',
-    })
-    await db.insert(scimGroupMapping).values({
-      id: generateId(),
-      groupId: group.id,
-      targetKind: 'workspace',
-      workspaceId: ownedId,
-      permissionType: 'write',
-    })
-    await mapToPolicy(group.id, policy)
-    const setMembers = (memberIds: string[]) =>
-      replaceScimGroup.execute({
-        principal: directory.principal,
-        input: { groupId: group.id, group: { displayName: 'Owned workspace', memberIds } },
-      })
-    await setMembers([owner.scimUserId])
-    expect(await governedBy(policy)).toEqual([owner.userId])
-
-    await setMembers([])
-
-    const [kept] = await db
-      .select({ id: permissions.id })
-      .from(permissions)
-      .where(and(eq(permissions.userId, owner.userId), eq(permissions.entityId, ownedId)))
-    expect(kept).toBeDefined()
-    expect(await governedBy(policy)).toEqual([owner.userId])
-  }, 120_000)
 })
 
 describe('a bounded person’s lock waits', () => {
-  it('lets a brief permission-group lock holder finish instead of rolling the batch back', async () => {
-    const directory = await seedDirectory()
-    const policy = await seedPolicy(directory, {
-      mode: 'explicit',
-      workspaceIds: [directory.workspaceId],
-    })
-    await mapToPolicy(directory.groupId, policy)
-    const people = await seedDirectoryMembers(directory, 5)
-    await db.insert(scimGroupMember).values(
-      people.map((person) => ({
-        id: generateId(),
-        groupId: directory.groupId,
-        scimUserId: person.scimUserId,
-      }))
-    )
-
-    /** A token refresh elsewhere holds the organization's permission-group lock for a second. */
-    let locked!: () => void
-    const holding = new Promise<void>((resolve) => {
-      locked = resolve
-    })
-    const holder = db.transaction(async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`permission_group:${directory.organizationId}`}, 0))`
-      )
-      locked()
-      await sleep(1_000)
-    })
-    await holding
-
-    const batch = await reconcileUsersProjectionWithin({
-      connectionId: directory.connectionId,
-      organizationId: directory.organizationId,
-      scimUserIds: people.map((person) => person.scimUserId),
-      maxHoldMs: 2_000,
-    })
-    await holder
-
-    expect(batch).toEqual({ projected: people.length, failed: null, failedOnLockWait: false })
-    expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
-    expect(await governedBy(policy)).toEqual(userIdsOf(people))
-  }, 60_000)
-
   it('treats an unlimited wait asked for under a cap as the cap', async () => {
     const settings = await db.transaction(async (tx) => {
       const read = async () => {

@@ -1118,276 +1118,6 @@ async function run() {
   )
 
   await check(
-    'Renaming an automatically matched group withdraws its old policy even when the new target is already mapped',
-    async () => {
-      await admin(primary, '', {
-        method: 'PUT',
-        body: { settings: { autoMapPermissionGroupsByName: true } },
-      })
-      try {
-        for (const method of ['PATCH', 'PUT'] as const) {
-          const oldPolicyId = generateId()
-          const newPolicyId = generateId()
-          const oldName = `SCIM E2E ${method} Old policy`
-          const newName = `SCIM E2E ${method} New policy`
-          await sql`insert into permission_group (id, organization_id, name, created_by)
-          values (${oldPolicyId}, ${primary.orgId}, ${oldName}, ${primary.ownerId}),
-            (${newPolicyId}, ${primary.orgId}, ${newName}, ${primary.ownerId})`
-          const created = await scim(token, '/Groups', {
-            method: 'POST',
-            expected: 201,
-            body: {
-              schemas: [GROUP_SCHEMA],
-              displayName: oldName,
-              members: [{ value: aliceId }],
-            },
-          })
-          const renamedGroupId = string(created.body.id)
-          try {
-            await admin(primary, '/mappings', {
-              method: 'POST',
-              expected: 201,
-              body: {
-                groupId: renamedGroupId,
-                targetKind: 'permission_group',
-                permissionGroupId: newPolicyId,
-              },
-            })
-            assert.equal(
-              (
-                await sql`select id from permission_group_member where user_id = ${aliceUserId}
-                and permission_group_id in (${oldPolicyId}, ${newPolicyId})`
-              ).length,
-              2
-            )
-            if (method === 'PATCH') {
-              await patch(
-                token,
-                `/Groups/${renamedGroupId}`,
-                [{ op: 'replace', path: 'displayName', value: newName }],
-                204
-              )
-            } else {
-              await scim(token, `/Groups/${renamedGroupId}`, {
-                method,
-                body: {
-                  schemas: [GROUP_SCHEMA],
-                  displayName: newName,
-                  members: [{ value: aliceId }],
-                },
-              })
-            }
-            assert.equal(
-              (
-                await sql`select id from permission_group_member where permission_group_id = ${oldPolicyId}`
-              ).length,
-              0,
-              `${method} rename must immediately withdraw the old automatically matched policy`
-            )
-            assert.equal(
-              (
-                await sql`select id from scim_projection_grant where scim_user_id = ${aliceId}
-                and target_kind = 'permission_group' and target_id = ${oldPolicyId}`
-              ).length,
-              0
-            )
-            assert.equal(
-              (
-                await sql`select id from permission_group_member where permission_group_id = ${newPolicyId}`
-              ).length,
-              1
-            )
-          } finally {
-            await scim(token, `/Groups/${renamedGroupId}`, { method: 'DELETE', expected: 204 })
-            await sql`delete from permission_group where id in (${oldPolicyId}, ${newPolicyId})`
-          }
-        }
-      } finally {
-        await admin(primary, '', {
-          method: 'PUT',
-          body: { settings: { autoMapPermissionGroupsByName: false } },
-        })
-      }
-    }
-  )
-
-  await check(
-    'Mapping status exposes unapplied policy memberships and clears after conflict recovery',
-    async () => {
-      const firstPolicyId = generateId()
-      const secondPolicyId = generateId()
-      const conflictGroupIds: string[] = []
-      await sql`insert into permission_group (id, organization_id, name, membership_mode, created_by)
-      values (${firstPolicyId}, ${primary.orgId}, 'SCIM E2E first policy', 'explicit', ${primary.ownerId}),
-        (${secondPolicyId}, ${primary.orgId}, 'SCIM E2E second policy', 'explicit', ${primary.ownerId})`
-      for (const policyId of [firstPolicyId, secondPolicyId]) {
-        await sql`insert into permission_group_workspace (id, permission_group_id, workspace_id, organization_id)
-        values (${generateId()}, ${policyId}, ${primary.workspaceId}, ${primary.orgId})`
-      }
-      try {
-        for (const [index, policyId] of [firstPolicyId, secondPolicyId].entries()) {
-          const created = await scim(token, '/Groups', {
-            method: 'POST',
-            expected: 201,
-            body: {
-              schemas: [GROUP_SCHEMA],
-              displayName: `SCIM E2E conflict ${index}`,
-              members: [{ value: aliceId }],
-            },
-          })
-          const directoryGroupId = string(created.body.id)
-          conflictGroupIds.push(directoryGroupId)
-          await admin(primary, '/mappings', {
-            method: 'POST',
-            expected: 201,
-            body: {
-              groupId: directoryGroupId,
-              targetKind: 'permission_group',
-              permissionGroupId: policyId,
-            },
-          })
-        }
-        const mappings = (await admin(primary, '/mappings')).body.groups
-        assert(Array.isArray(mappings))
-        const conflicted = record(
-          mappings.find((value) => record(value).id === conflictGroupIds[1])
-        )
-        assert(Array.isArray(conflicted.mappings))
-        const pending = record(conflicted.mappings[0])
-        assert.equal(pending.source, 'manual')
-        assert.equal(
-          pending.unassignedMemberCount,
-          1,
-          'A saved mapping must expose the skipped member'
-        )
-        assert.equal(
-          (
-            await sql`select id from permission_group_member where permission_group_id = ${secondPolicyId}`
-          ).length,
-          0
-        )
-        await patch(
-          token,
-          `/Groups/${conflictGroupIds[0]}`,
-          [{ op: 'remove', path: `members[value eq "${aliceId}"]` }],
-          204
-        )
-        await admin(primary, '/reconcile', { method: 'POST' })
-        const recovered = (await admin(primary, '/mappings')).body.groups
-        assert(Array.isArray(recovered))
-        const recoveredGroup = record(
-          recovered.find((value) => record(value).id === conflictGroupIds[1])
-        )
-        assert(Array.isArray(recoveredGroup.mappings))
-        assert.equal(record(recoveredGroup.mappings[0]).unassignedMemberCount, 0)
-        assert.equal(
-          (
-            await sql`select id from permission_group_member where permission_group_id = ${secondPolicyId}`
-          ).length,
-          1
-        )
-      } finally {
-        for (const directoryGroupId of conflictGroupIds) {
-          await scim(token, `/Groups/${directoryGroupId}`, { method: 'DELETE', expected: 204 })
-        }
-        await sql`delete from permission_group where id in (${firstPolicyId}, ${secondPolicyId})`
-      }
-    }
-  )
-
-  for (const method of ['POST', 'PUT', 'PATCH'] as const) {
-    for (const enabled of [true, false]) {
-      await check(
-        `Group ${method} honors name matching changed to ${enabled} while waiting for the organization lock`,
-        async () => {
-          const policyId = generateId()
-          const name = `SCIM E2E ${method} concurrent ${enabled}`
-          let directoryGroupId: string | undefined
-          await sql`insert into permission_group (id, organization_id, name, created_by)
-          values (${policyId}, ${primary.orgId}, ${name}, ${primary.ownerId})`
-          try {
-            await admin(primary, '', {
-              method: 'PUT',
-              body: { settings: { autoMapPermissionGroupsByName: !enabled } },
-            })
-            if (method !== 'POST') {
-              const created = await scim(token, '/Groups', {
-                method: 'POST',
-                expected: 201,
-                body: {
-                  schemas: [GROUP_SCHEMA],
-                  displayName: `${name} before`,
-                  members: [{ value: aliceId }],
-                },
-              })
-              directoryGroupId = string(created.body.id)
-            }
-            let writing: Promise<unknown> | undefined
-            try {
-              await sql.begin(async (tx) => {
-                const [holder] = await tx`select pg_backend_pid() as pid,
-                pg_advisory_xact_lock(hashtextextended(${`organization-mutation:${primary.orgId}`}, 0))`
-                writing =
-                  method === 'PATCH'
-                    ? patch(
-                        token,
-                        `/Groups/${directoryGroupId}`,
-                        [{ op: 'replace', path: 'displayName', value: name }],
-                        204
-                      )
-                    : scim(token, method === 'POST' ? '/Groups' : `/Groups/${directoryGroupId}`, {
-                        method,
-                        expected: method === 'POST' ? 201 : 200,
-                        body: {
-                          schemas: [GROUP_SCHEMA],
-                          displayName: name,
-                          members: [{ value: aliceId }],
-                        },
-                      }).then((result) => {
-                        directoryGroupId = string(result.body.id)
-                      })
-                void writing.catch(() => {})
-                const deadline = performance.now() + 4000
-                for (;;) {
-                  const waiting = await sql`select pid from pg_stat_activity
-                  where wait_event = 'advisory' and ${holder.pid} = any(pg_blocking_pids(pid))`
-                  if (waiting.length > 0) break
-                  assert(
-                    performance.now() < deadline,
-                    'The group write must reach the organization lock'
-                  )
-                  await sleep(10)
-                }
-                await tx`update scim_connection
-                set settings = settings || ${tx.json({ autoMapPermissionGroupsByName: enabled })}::jsonb
-                where organization_id = ${primary.orgId}`
-              })
-            } finally {
-              await writing
-            }
-            assert(directoryGroupId, 'The group write must return its identifier')
-            const mappings = await sql`select id from scim_group_mapping
-            where group_id = ${directoryGroupId} and permission_group_id = ${policyId}`
-            assert.equal(
-              mappings.length,
-              enabled ? 1 : 0,
-              'The committed name-matching setting must govern the group write'
-            )
-          } finally {
-            if (directoryGroupId)
-              await scim(token, `/Groups/${directoryGroupId}`, { method: 'DELETE', expected: 204 })
-            await sql`delete from permission_group where id = ${policyId}`
-            await admin(primary, '', {
-              method: 'PUT',
-              body: { settings: { autoMapPermissionGroupsByName: false } },
-            })
-          }
-        }
-      )
-    }
-  }
-
-  await check(
     'Group removal honors membership locking enabled while the request waits for the organization lock',
     async () => {
       await sql`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
@@ -1461,7 +1191,7 @@ async function run() {
   )
 
   await check(
-    'Workspace, organization-role, and permission-group mappings project and withdraw access',
+    'Workspace and organization-role mappings project and withdraw access, and permission groups are no target',
     async () => {
       await sql`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
       values (${generateId()}, ${aliceUserId}, 'workspace', ${primary.workspaceId}, 'read')`
@@ -1506,28 +1236,33 @@ async function run() {
       const permissionGroupId = generateId()
       await sql`insert into permission_group (id, organization_id, name, created_by)
       values (${permissionGroupId}, ${primary.orgId}, 'SCIM E2E Restrictions', ${primary.ownerId})`
-      await sql`insert into permission_group_workspace (id, permission_group_id, workspace_id, organization_id)
-      values (${generateId()}, ${permissionGroupId}, ${primary.workspaceId}, ${primary.orgId})`
-      const groupMapping = record(
-        (
-          await admin(primary, '/mappings', {
-            method: 'POST',
-            expected: 201,
-            body: { groupId, targetKind: 'permission_group', permissionGroupId },
-          })
-        ).body.mapping
-      )
-      assert.equal(
-        (await sql`select membership_mode from permission_group where id = ${permissionGroupId}`)[0]
-          ?.membership_mode,
-        'explicit'
-      )
-      assert.equal(
-        (
-          await sql`select user_id from permission_group_member where permission_group_id = ${permissionGroupId}`
-        )[0]?.user_id,
-        aliceUserId
-      )
+      try {
+        await admin(primary, '/mappings', {
+          method: 'POST',
+          expected: 400,
+          body: { groupId, targetKind: 'permission_group', permissionGroupId },
+        })
+        /** A legacy row stays out of the listing and grants nothing. */
+        await sql`insert into scim_group_mapping (id, group_id, target_kind, permission_group_id)
+        values (${generateId()}, ${groupId}, 'permission_group', ${permissionGroupId})`
+        const listed = (await admin(primary, '/mappings')).body.groups as unknown[]
+        const listedGroup = listed.map(record).find((group) => group.id === groupId)
+        assert.ok(listedGroup, 'the mapped group is listed')
+        assert.deepEqual(
+          (listedGroup.mappings as unknown[]).map((mapping) => record(mapping).targetKind).sort(),
+          ['org_role', 'workspace']
+        )
+        const reconciledWithLegacy = (await admin(primary, '/reconcile', { method: 'POST' })).body
+        assert.equal(reconciledWithLegacy.grantsAdded, 0)
+        assert.equal(
+          (
+            await sql`select id from permission_group_member where permission_group_id = ${permissionGroupId}`
+          ).length,
+          0
+        )
+      } finally {
+        await sql`delete from permission_group where id = ${permissionGroupId}`
+      }
       await patch(
         token,
         `/Groups/${groupId}`,
@@ -1538,12 +1273,6 @@ async function run() {
       assert.equal(
         (await sql`select role from member where user_id = ${aliceUserId}`)[0]?.role,
         'member'
-      )
-      assert.equal(
-        (
-          await sql`select id from permission_group_member where permission_group_id = ${permissionGroupId}`
-        ).length,
-        0
       )
       await patch(
         token,
@@ -1557,15 +1286,10 @@ async function run() {
       const reconciled = (await admin(primary, '/reconcile', { method: 'POST' })).body
       assert.equal(reconciled.reconciledUsers, 2)
       assert.equal(await permission(aliceUserId, primary.workspaceId), 'write')
-      for (const mapping of [workspaceMapping, roleMapping, groupMapping]) {
+      for (const mapping of [workspaceMapping, roleMapping]) {
         await admin(primary, `/mappings/${string(mapping.id)}`, { method: 'DELETE' })
       }
       assert.equal(await permission(aliceUserId, primary.workspaceId), 'read')
-      assert.equal(
-        (await sql`select membership_mode from permission_group where id = ${permissionGroupId}`)[0]
-          ?.membership_mode,
-        'explicit'
-      )
     }
   )
 

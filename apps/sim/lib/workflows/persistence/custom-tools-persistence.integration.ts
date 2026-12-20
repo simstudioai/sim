@@ -102,7 +102,6 @@ beforeAll(async () => {
     createdBy: owner,
     name: 'No custom tools',
     config: { disableCustomTools: true },
-    membershipMode: 'inherit',
   })
   await db.insert(permissionGroupWorkspace).values({
     id: generateId(),

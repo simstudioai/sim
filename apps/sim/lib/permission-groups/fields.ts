@@ -63,7 +63,7 @@ type PermissionGroupEnforcement =
  *   act reads this group, and the same capability's account-level path
  *   (approving a CLI sign-in, an organization-wide invitation) falls back to
  *   the default group. API Keys' account-level path, creating a personal key,
- *   also counts groups naming the person (`resolvePersonalKeyAccess`).
+ *   reads the default group plus grants that apply everywhere (`resolvePersonalKeyAccess`).
  *
  * Declared because the editor renders every key on every group, and two of them
  * are read from one group no matter which is open. That was disclosed only in a
@@ -235,7 +235,7 @@ const invitationApprovalSchema = z
 const searchApiGrantSchema = z
   .boolean()
   .describe(
-    'Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can.'
+    'Whether people can use organization Search and the Assistant with their own API keys. Read only from the default group, where it covers every organization member; a grant gives it to named people. Off on the default group and in every grant, no one can.'
   )
 
 const agentDefaultModelSchema = z
@@ -325,7 +325,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-api-keys',
     label: 'API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from viewing, creating, or revoking workspace API keys. Allowed in a group with named members, it lets them create personal keys.',
+    hint: 'Prevent members from viewing, creating, or revoking workspace API keys. Allowed in the default group, it lets members create personal keys.',
   }),
   hideInboxTab: booleanRestriction('capability', {
     scope: 'workspace',
@@ -611,7 +611,8 @@ export const PERMISSION_GROUP_FIELDS = {
   }),
   /**
    * A grant rather than a restriction: off unless a group turns it on. Read by
-   * `resolvePersonalKeyAccess`, across every group that names the person.
+   * `resolvePersonalKeyAccess` from the account-level config, so only the default group's
+   * value and grants that apply everywhere count.
    */
   allowSearchApi: {
     kind: 'grant',

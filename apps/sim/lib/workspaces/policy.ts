@@ -598,11 +598,11 @@ export async function getWorkspaceCreationPolicy({
   })
   if (governingPermissionGroupOrganizationId) {
     /**
-     * A new workspace carries no `permissionGroupWorkspace` row, so a member of
-     * a scoped group would land in a workspace that group does not target — the
-     * one place the whole regime can be stepped out of. Gating the policy rather
-     * than the create route also covers forking and the "can I create?" signal
-     * the sidebar renders from the same decision.
+     * A new workspace carries no `permissionGroupWorkspace` row, so it falls to
+     * the default group: someone a stricter workspace group governs could step
+     * out of it by creating one — the one place the whole regime can be escaped.
+     * Gating the policy rather than the create route also covers forking and the
+     * "can I create?" signal the sidebar renders from the same decision.
      *
      * Governed by the organization the caller belongs to even when the resulting
      * workspace would be personal: a personal workspace is precisely the escape,

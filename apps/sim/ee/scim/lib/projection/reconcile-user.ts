@@ -1,7 +1,6 @@
 import { db } from '@sim/db'
 import {
   member,
-  permissionGroupMember,
   permissions,
   scimConnection,
   scimProjectionGrant,
@@ -34,15 +33,11 @@ import {
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
 import {
+  type GrantPlan,
   planGrantChanges,
   type ProjectionGrant,
-  type ProjectionTargetKind,
   resolveDesiredGrants,
 } from '@/ee/scim/lib/projection/grants'
-import {
-  projectPermissionGroupsTx,
-  refusedPolicyGrants,
-} from '@/ee/scim/lib/projection/permission-groups'
 import { PG_LOCK_NOT_AVAILABLE } from '@/ee/scim/lib/protocol/errors'
 
 const logger = createLogger('ScimProjection')
@@ -67,15 +62,10 @@ export interface ProjectionDelta {
    * delivers their Stop with `deliverRunStops` once it commits.
    */
   stoppedRuns: StoppedRun[]
-  /**
-   * Directory users whose workspace access a withdrawal had to leave in place, because ownership
-   * could not be handed on. Their policies stay with them until that access goes.
-   */
-  accessKept: string[]
 }
 
 function emptyDelta(): ProjectionDelta {
-  return { added: [], removed: [], raised: [], stoppedRuns: [], accessKept: [] }
+  return { added: [], removed: [], raised: [], stoppedRuns: [] }
 }
 
 type ProjectionChanges = Omit<ProjectionDelta, 'stoppedRuns'>
@@ -84,7 +74,6 @@ function addChanges(total: ProjectionChanges, changes: ProjectionChanges): void 
   total.added.push(...changes.added)
   total.removed.push(...changes.removed)
   total.raised.push(...changes.raised)
-  total.accessKept.push(...changes.accessKept)
 }
 
 /**
@@ -118,15 +107,6 @@ export async function projectionModeFor(
 /** Users per transaction when projecting outside a request's own transaction; the organization lock is held for the batch. */
 export const PROJECTION_BATCH_SIZE = 25
 
-type AccessGrant = ProjectionGrant & {
-  targetKind: Exclude<ProjectionTargetKind, 'permission_group'>
-}
-
-/** Workspace and role grants; permission groups go through {@link projectPermissionGroupsTx}. */
-function isAccessGrant(grant: ProjectionGrant): grant is AccessGrant {
-  return grant.targetKind !== 'permission_group'
-}
-
 /** Reads access independently of provenance so a reconcile can repair real drift. */
 async function actualGrants(
   tx: DbOrTx,
@@ -135,10 +115,7 @@ async function actualGrants(
   const workspaceIds = params.desired
     .filter((grant) => grant.targetKind === 'workspace')
     .map((grant) => grant.targetId)
-  const groupIds = params.desired
-    .filter((grant) => grant.targetKind === 'permission_group')
-    .map((grant) => grant.targetId)
-  const [workspaceRows, groupRows, memberRows] = await Promise.all([
+  const [workspaceRows, memberRows] = await Promise.all([
     workspaceIds.length > 0
       ? tx
           .select({ id: permissions.entityId, permissionType: permissions.permissionType })
@@ -148,18 +125,6 @@ async function actualGrants(
               eq(permissions.userId, params.userId),
               eq(permissions.entityType, 'workspace'),
               inArray(permissions.entityId, workspaceIds)
-            )
-          )
-      : [],
-    groupIds.length > 0
-      ? tx
-          .select({ id: permissionGroupMember.permissionGroupId })
-          .from(permissionGroupMember)
-          .where(
-            and(
-              eq(permissionGroupMember.organizationId, params.organizationId),
-              eq(permissionGroupMember.userId, params.userId),
-              inArray(permissionGroupMember.permissionGroupId, groupIds)
             )
           )
       : [],
@@ -179,7 +144,6 @@ async function actualGrants(
       targetId: row.id,
       permissionType: row.permissionType,
     })),
-    ...groupRows.map((row) => ({ targetKind: 'permission_group' as const, targetId: row.id })),
     ...memberRows
       .filter((row) => row.role === 'admin')
       .map(() => ({ targetKind: 'org_role' as const, targetId: 'admin' })),
@@ -218,7 +182,7 @@ async function applyGrant(
   params: {
     organizationId: string
     userId: string
-    grant: AccessGrant
+    grant: ProjectionGrant
     previousGrant?: ProjectionGrant
     baselinePermission: PermissionType | null
     lockManualMembership: boolean
@@ -245,7 +209,7 @@ async function applyGrant(
           to: minimum,
         })
         if (lowered === 'lowered') return 'applied'
-        /** The row is no longer at the level the directory set; ensure at least the desired level. */
+        // The row is no longer at the level the directory set; ensure at least the desired level.
       }
       const outcome = await grantWorkspaceAccessTx(tx, {
         workspaceId: grant.targetId,
@@ -314,7 +278,7 @@ async function withdrawGrant(
   params: {
     organizationId: string
     userId: string
-    grant: AccessGrant
+    grant: ProjectionGrant
     lockManualMembership: boolean
     foreignWorkspaceIds: Set<string>
   }
@@ -323,14 +287,10 @@ async function withdrawGrant(
   if (grant.origin === 'adopted' && !params.lockManualMembership) return []
   switch (grant.targetKind) {
     case 'workspace': {
-      /** The workspace belongs to another tenant now; its access is theirs to manage. Forget the grant. */
+      // The workspace belongs to another tenant now; its access is theirs to manage.
       if (params.foreignWorkspaceIds.has(grant.targetId)) return []
-      /**
-       * A grant raised by hand above what the directory set is left alone. The
-       * directory said "at least write"; someone deliberately made it admin, and
-       * removing the group should not silently undo that decision. When the
-       * organization has made the directory the source of truth, it does.
-       */
+      // A grant raised by hand above the directory's level is left alone, unless the
+      // organization made the directory the source of truth.
       const current = await readWorkspacePermission(tx, {
         workspaceId: grant.targetId,
         userId: params.userId,
@@ -373,7 +333,7 @@ async function withdrawGrant(
       if (grant.targetId !== 'admin') return []
       const demoted = await setOrganizationRole(tx, params.organizationId, params.userId, 'member')
       if (demoted !== 'applied') return []
-      /** An organization admin reaches every organization workspace; the demotion may end any of them. */
+      // An organization admin reaches every organization workspace; the demotion may end any of them.
       const workspaces = await tx
         .select({ id: workspace.id })
         .from(workspace)
@@ -446,12 +406,8 @@ async function reconcileUserProjection(
 
   if (!record) return emptyDelta()
 
-  /**
-   * Taken before any target is touched. The organization lock is the root of
-   * every write path that reaches these tables, so holding it first is what
-   * rules out a deadlock with the settings routes and with concurrent syncs;
-   * the permission-group leaf lock is only ever taken underneath it.
-   */
+  // Taken before any target is touched: the organization lock heads every write path to these
+  // tables, so holding it first rules out deadlocks with the settings routes and concurrent syncs.
   await acquireOrganizationUserMutationLocks(tx, {
     userId: record.userId,
     organizationIds: [params.organizationId],
@@ -473,8 +429,7 @@ async function reconcileUserProjection(
   const accessEndedIn = new Set<string>()
   const lockManualMembership = record.settings.lockManualMembership === true
 
-  /** Withdrawals first, so a move between groups frees its workspace slot. */
-  for (const grant of plan.withdraw.filter(isAccessGrant)) {
+  for (const grant of plan.withdraw) {
     const accessEnded = await withdrawGrant(tx, {
       organizationId: params.organizationId,
       userId: record.userId,
@@ -482,10 +437,7 @@ async function reconcileUserProjection(
       lockManualMembership,
       foreignWorkspaceIds,
     })
-    if (!accessEnded) {
-      if (!delta.accessKept.includes(params.scimUserId)) delta.accessKept.push(params.scimUserId)
-      continue
-    }
+    if (!accessEnded) continue
     await tx
       .delete(scimProjectionGrant)
       .where(
@@ -501,7 +453,6 @@ async function reconcileUserProjection(
 
   const applications = params.mode === 'withdraw-only' ? [] : plan.apply
   for (const { grant, previousGrant } of applications) {
-    if (!isAccessGrant(grant)) continue
     const currentPermission =
       grant.targetKind === 'workspace'
         ? (actual.find(
@@ -530,12 +481,8 @@ async function reconcileUserProjection(
       lockManualMembership,
     })
     if (applied === 'skipped') continue
-    /**
-     * Every satisfied mapping is recorded, so the next pass plans nothing for
-     * it. Access the person already held by hand is recorded as adopted: the
-     * directory knows the mapping is met but does not own the access, and a
-     * later withdrawal leaves it alone.
-     */
+    // Access the person already held by hand is recorded as adopted: the mapping is met but the
+    // directory does not own the access, so a later withdrawal leaves it alone.
     await tx
       .insert(scimProjectionGrant)
       .values({
@@ -569,36 +516,26 @@ async function reconcileUserProjection(
     else delta.added.push(grant)
   }
 
-  /**
-   * Runs are judged once every withdrawal and grant above is in place: a run in
-   * a workspace this pass takes away and gives back, by grant or by role, keeps
-   * going.
-   */
+  // Judged after every withdrawal and grant, so a run in a workspace this pass takes away and
+  // gives back keeps going.
   delta.stoppedRuns = await stopRunsWithoutWorkspaceAccessTx(tx, record.userId, [...accessEndedIn])
   return delta
 }
 
 /** How long a bounded batch waits for one person's own locks before leaving them for later. */
 const PERSON_LOCK_TIMEOUT_MS = 250
-/** How long a bounded batch waits for the permission-group lock its closing policy pass takes. */
-const POLICY_LOCK_TIMEOUT_MS = 2_000
-
 /**
- * Projects several users in the caller's transaction: each one's workspace and role grants, then
- * one set-based permission-group pass for all of them, skipped in withdraw-only mode. A person
- * whose access a withdrawal had to leave in place keeps their policies with it.
+ * Projects several users' workspace and role grants in the caller's transaction.
  *
- * Lock order: the organization lock, then each user's own locks, then the permission-group leaf
- * once, at the very end. Nothing here takes an advisory lock after the leaf, so a transaction that
- * holds a user lock and then waits for the leaf (workspace creation does) can never be waited on
- * by this one.
+ * Lock order: the organization lock heads it and every user's own locks follow.
  *
  * With `maxHoldMs` the batch is bounded: its clock starts once the organization lock is granted,
- * it takes on no one new once that long has passed, and every later lock wait, advisory or row, is
- * capped at {@link PERSON_LOCK_TIMEOUT_MS}. Each person runs in a savepoint; the person who times
- * out or fails is rolled back alone and ends the batch, everyone before them committing with it.
- * The policy pass then covers exactly the people the batch kept, waiting at most
- * {@link POLICY_LOCK_TIMEOUT_MS} for the permission-group lock.
+ * it takes on no one new once that long has passed, and every lock wait after that, advisory or
+ * row, whoever's helper asks for it, is capped at {@link PERSON_LOCK_TIMEOUT_MS}
+ * (`capLockTimeout`). Each person runs in a savepoint; the person who times out or fails is rolled
+ * back alone and ends the batch, everyone before them committing with it. The bound limits the
+ * work a batch takes on, not a stall of the app process itself, which keeps the lock for as long
+ * as it lasts.
  */
 async function projectUsersTx(
   tx: DbTransaction,
@@ -607,7 +544,6 @@ async function projectUsersTx(
     organizationId: string
     scimUserIds: string[]
     mode?: ProjectionMode
-    permissionGroups?: 'skip'
     maxHoldMs?: number
   }
 ): Promise<{
@@ -623,10 +559,8 @@ async function projectUsersTx(
   let failedOnLockWait = false
   const bounded = params.maxHoldMs !== undefined
   await acquireOrganizationMutationLock(tx, params.organizationId)
-  /**
-   * Read again under the lock, which switching a connection off also takes, so a batch that
-   * commits after the switch grants nothing, however long ago its caller resolved the mode.
-   */
+  // Read again under the lock, which switching a connection off also takes, so a batch that
+  // commits after the switch grants nothing.
   const mode =
     params.mode === 'withdraw-only'
       ? params.mode
@@ -664,22 +598,6 @@ async function projectUsersTx(
     total.stoppedRuns.push(...delta.stoppedRuns)
     projected.push(scimUserId)
   }
-  if (params.permissionGroups !== 'skip' && mode !== 'withdraw-only' && projected.length > 0) {
-    /**
-     * The permission-group lock is held briefly but often (token refresh, workspace policy), and
-     * failing here would roll back everyone above, so its wait gets a longer, still bounded, cap.
-     */
-    if (bounded) await capLockTimeout(tx, POLICY_LOCK_TIMEOUT_MS)
-    const kept = new Set(total.accessKept)
-    const policies = await projectPermissionGroupsTx(tx, {
-      connectionId: params.connectionId,
-      organizationId: params.organizationId,
-      scimUserIds: projected,
-      withdrawScimUserIds: projected.filter((scimUserId) => !kept.has(scimUserId)),
-    })
-    total.added.push(...policies.added)
-    total.removed.push(...policies.removed)
-  }
   return { delta: total, projected, failed, failedOnLockWait, mode }
 }
 
@@ -694,7 +612,6 @@ export async function reconcileUsersProjection(
     organizationId: string
     scimUserIds: string[]
     mode?: ProjectionMode
-    permissionGroups?: 'skip'
   }
 ): Promise<ProjectionDelta & { mode: ProjectionMode }> {
   const { delta, mode } = await projectUsersTx(tx, {
@@ -741,7 +658,7 @@ export async function reconcileUsersProjectionInBatches(params: {
   scimUserIds: string[]
   mode?: ProjectionMode
 }): Promise<ProjectionChanges> {
-  const changes: ProjectionChanges = { added: [], removed: [], raised: [], accessKept: [] }
+  const changes: ProjectionChanges = { added: [], removed: [], raised: [] }
   const ids = [...new Set(params.scimUserIds)].sort()
   for (let start = 0; start < ids.length; start += PROJECTION_BATCH_SIZE) {
     const { stoppedRuns, ...batch } = await db.transaction((tx) =>
@@ -756,31 +673,9 @@ export async function reconcileUsersProjectionInBatches(params: {
   return changes
 }
 
-/**
- * Whether projecting a plan would change anything. Withdraw-only projection grants nothing and
- * leaves policies alone; a permission-group grant the group would refuse, or one whose group is
- * gone, waits on an administrator and is not drift.
- */
-async function wouldChange(
-  executor: DbOrTx,
-  params: { organizationId: string; mode?: ProjectionMode },
-  userId: string,
-  plan: ReturnType<typeof planGrantChanges>
-): Promise<boolean> {
-  const withdrawals = plan.withdraw.filter(
-    (grant) => params.mode !== 'withdraw-only' || isAccessGrant(grant)
-  )
-  if (withdrawals.length > 0) return true
-  if (params.mode === 'withdraw-only') return false
-  if (plan.apply.some(({ grant }) => isAccessGrant(grant))) return true
-  const policies = plan.apply.map(({ grant }) => grant.targetId)
-  if (policies.length === 0) return false
-  const refused = await refusedPolicyGrants(executor, {
-    organizationId: params.organizationId,
-    userId,
-    groupIds: policies,
-  })
-  return policies.some((groupId) => !refused.has(groupId))
+/** Whether projecting a plan would change anything. Withdraw-only projection grants nothing. */
+function wouldChange(mode: ProjectionMode | undefined, plan: GrantPlan): boolean {
+  return plan.withdraw.length > 0 || (mode !== 'withdraw-only' && plan.apply.length > 0)
 }
 
 /**
@@ -819,7 +714,7 @@ export async function findUsersNeedingProjection(params: {
           scimUserId: record.id,
           userId: record.userId,
         })
-        if (await wouldChange(tx, params, record.userId, plan)) needed.push(record.id)
+        if (wouldChange(params.mode, plan)) needed.push(record.id)
       }
       return needed
     },

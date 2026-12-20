@@ -304,31 +304,6 @@ export type AddOrganizationDomainResponse = {
   }
 }
 
-/** `POST /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members` */
-export type AddPermissionGroupMemberParams = {
-  organizationId: string
-  groupId: string
-}
-
-export type AddPermissionGroupMemberQuery = Record<string, never>
-
-export type AddPermissionGroupMemberBody = {
-  userId: string
-}
-
-type AddPermissionGroupMemberResponseRef0 = {
-  id: string
-  permissionGroupId: string
-  organizationId: string
-  userId: string
-  assignedBy: string
-  assignedAt: string
-}
-
-export type AddPermissionGroupMemberResponse = {
-  data: AddPermissionGroupMemberResponseRef0
-}
-
 /** `POST /api/v2/tables/[tableId]/columns` */
 export type AddTableColumnParams = {
   tableId: string
@@ -1938,28 +1913,6 @@ export type AskOrganizationAssistantResponse = {
     chatId?: string
     conversationUrl?: string
   }
-}
-
-/** `POST /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk` */
-export type BulkAddPermissionGroupMembersParams = {
-  organizationId: string
-  groupId: string
-}
-
-export type BulkAddPermissionGroupMembersQuery = Record<string, never>
-
-export type BulkAddPermissionGroupMembersBody = {
-  userIds?: Array<string>
-  addAllOrganizationMembers?: boolean
-}
-
-type BulkAddPermissionGroupMembersResponseRef0 = {
-  added: number
-  skipped: number
-}
-
-export type BulkAddPermissionGroupMembersResponse = {
-  data: BulkAddPermissionGroupMembersResponseRef0
 }
 
 /** `POST /api/v2/files/bulk-delete` */
@@ -4644,7 +4597,6 @@ type CreatePermissionGroupResponseRef0 = {
     disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
-  membershipMode: string
   workspaceIds: Array<string>
   createdBy: string
   createdAt: string
@@ -9407,7 +9359,6 @@ type GetPermissionGroupResponseRef0 = {
     disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
-  membershipMode: string
   workspaceIds: Array<string>
   createdBy: string
   createdAt: string
@@ -14364,33 +14315,6 @@ export type ListPausedRunsResponse = {
   nextCursor: string | null
 }
 
-/** `GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members` */
-export type ListPermissionGroupMembersParams = {
-  organizationId: string
-  groupId: string
-}
-
-export type ListPermissionGroupMembersQuery = {
-  sortBy?: 'assignedAt' | 'userId'
-  sortOrder?: 'asc' | 'desc'
-  limit?: number
-  cursor?: string
-}
-
-type ListPermissionGroupMembersResponseRef0 = {
-  id: string
-  userId: string
-  assignedAt: string
-  userName: string | null
-  userEmail: string | null
-  userImage: string | null
-}
-
-export type ListPermissionGroupMembersResponse = {
-  data: Array<ListPermissionGroupMembersResponseRef0>
-  nextCursor: string | null
-}
-
 /** `GET /api/v2/organizations/[organizationId]/permission-groups` */
 export type ListPermissionGroupsParams = {
   organizationId: string
@@ -14492,7 +14416,6 @@ type ListPermissionGroupsResponseRef0 = {
     disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
-  membershipMode: string
   workspaceIds: Array<string>
   createdBy: string
   createdAt: string
@@ -19102,24 +19025,6 @@ export type RemoveOrganizationMemberResponse = {
   data: RemoveOrganizationMemberResponseRef0
 }
 
-/** `DELETE /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]` */
-export type RemovePermissionGroupMemberParams = {
-  organizationId: string
-  groupId: string
-  userId: string
-}
-
-export type RemovePermissionGroupMemberQuery = Record<string, never>
-
-type RemovePermissionGroupMemberResponseRef0 = {
-  userId: string
-  deleted: true
-}
-
-export type RemovePermissionGroupMemberResponse = {
-  data: RemovePermissionGroupMemberResponseRef0
-}
-
 /** `DELETE /api/v2/workspaces/[workspaceId]/members/[userId]` */
 export type RemoveWorkspaceMemberParams = {
   workspaceId: string
@@ -22005,7 +21910,6 @@ type UpdatePermissionGroupResponseRef0 = {
     disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
-  membershipMode: string
   workspaceIds: Array<string>
   createdBy: string
   createdAt: string
@@ -23344,21 +23248,6 @@ export const V2_OPERATIONS = {
       },
     },
   },
-  addPermissionGroupMember: {
-    method: 'POST',
-    path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members',
-    pathParams: ['organizationId', 'groupId'] as const,
-    pathParamDocs: {
-      organizationId: 'Organization that owns the permission groups.',
-      groupId: 'Permission group identifier.',
-    },
-    responseMode: 'json',
-    summary: 'Add permission group member',
-    workspaceKeyUnsupported: true,
-    body: {
-      userId: { kind: 'string', required: true, describe: 'Existing organization member to add.' },
-    },
-  },
   addTableColumn: {
     method: 'POST',
     path: '/api/v2/tables/[tableId]/columns',
@@ -23642,30 +23531,6 @@ export const V2_OPERATIONS = {
         default: false,
         describe:
           'Show the conversation in the caller’s Assistant chat list. Off, it is stored only so its `chatId` can continue it. On a follow-up, true adds it to the list, and false never removes it.',
-      },
-    },
-  },
-  bulkAddPermissionGroupMembers: {
-    method: 'POST',
-    path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk',
-    pathParams: ['organizationId', 'groupId'] as const,
-    pathParamDocs: {
-      organizationId: 'Organization that owns the permission groups.',
-      groupId: 'Permission group identifier.',
-    },
-    responseMode: 'json',
-    summary: 'Bulk add permission group members',
-    workspaceKeyUnsupported: true,
-    body: {
-      userIds: {
-        kind: 'array',
-        describe:
-          'Organization member identifiers. Existing group members are skipped; users outside the organization are ignored.',
-      },
-      addAllOrganizationMembers: {
-        kind: 'boolean',
-        describe:
-          'Add every current organization member; either all are added or none are. Cannot be combined with userIds.',
       },
     },
   },
@@ -24867,7 +24732,7 @@ export const V2_OPERATIONS = {
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one and only gives its members `allowSearchApi`.',
+          'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one.',
       },
     },
   },
@@ -29659,44 +29524,6 @@ export const V2_OPERATIONS = {
       },
     },
   },
-  listPermissionGroupMembers: {
-    method: 'GET',
-    path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members',
-    pathParams: ['organizationId', 'groupId'] as const,
-    pathParamDocs: {
-      organizationId: 'Organization that owns the permission groups.',
-      groupId: 'Permission group identifier.',
-    },
-    responseMode: 'json',
-    summary: 'List permission group members',
-    workspaceKeyUnsupported: true,
-    query: {
-      sortBy: {
-        kind: 'enum',
-        values: ['assignedAt', 'userId'] as const,
-        default: 'assignedAt',
-        describe: 'Field used to sort the result.',
-      },
-      sortOrder: {
-        kind: 'enum',
-        values: ['asc', 'desc'] as const,
-        default: 'asc',
-        describe: 'Sort direction.',
-      },
-      limit: {
-        kind: 'integer',
-        default: 50,
-        maximum: 100,
-        describe:
-          'Maximum group members to return per page. Must be a whole number from 1 to 100. Defaults to 50.',
-      },
-      cursor: {
-        kind: 'string',
-        describe:
-          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
-      },
-    },
-  },
   listPermissionGroups: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/permission-groups',
@@ -31768,19 +31595,6 @@ export const V2_OPERATIONS = {
     },
     responseMode: 'json',
     summary: 'Remove organization member',
-    workspaceKeyUnsupported: true,
-  },
-  removePermissionGroupMember: {
-    method: 'DELETE',
-    path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]',
-    pathParams: ['organizationId', 'groupId', 'userId'] as const,
-    pathParamDocs: {
-      organizationId: 'Organization that owns the permission groups.',
-      groupId: 'Permission group identifier.',
-      userId: 'User identifier of the member to remove.',
-    },
-    responseMode: 'json',
-    summary: 'Remove permission group member',
     workspaceKeyUnsupported: true,
   },
   removeWorkspaceMember: {

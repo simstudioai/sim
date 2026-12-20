@@ -5,7 +5,6 @@ import {
   member,
   organization,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   user,
@@ -13,6 +12,7 @@ import {
   workflow,
   workspace,
 } from '@sim/db/schema'
+import { insertAccessGrantFixture } from '@sim/db/testing/access-grant-fixtures'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
@@ -29,7 +29,8 @@ import { ORGANIZATION_MENTION_LIMIT } from '@/lib/mothership/chat/organization-m
 /**
  * The organization `@` menu searches every workspace in one read, so that read alone decides what
  * a person can attach. These pin it to the workspaces their own list shows in this organization,
- * to the families their permission group allows in each, and to a bounded, ranked page.
+ * to the families the group governing each allows them, grants included, and to a bounded, ranked
+ * page.
  */
 const organizationId = generateId()
 const otherOrganizationId = generateId()
@@ -142,11 +143,11 @@ beforeAll(async () => {
     workspaceId: restricted,
     organizationId,
   })
-  await db.insert(permissionGroupMember).values({
-    id: generateId(),
-    permissionGroupId: contractorsGroupId,
+  await insertAccessGrantFixture(db, {
     organizationId,
-    userId: memberId,
+    userIds: [adminId],
+    itemKeys: ['feature:hideTablesTab', 'integration:github_v3'],
+    workspaceIds: [restricted],
   })
 
   await db.insert(workflow).values([
@@ -270,7 +271,7 @@ describe('searchOrganizationMentionsUseCase', () => {
     )
   })
 
-  it('leaves out tables and their folders where the permission group withholds tables', async () => {
+  it('leaves out tables and their folders where the group withholds them and no grant lifts it', async () => {
     const forMember = await searchAs(memberId, 'fixture table')
     const forAdmin = await searchAs(adminId, 'fixture table')
 

@@ -1,8 +1,8 @@
 import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { organization, permissionGroup, permissionGroupMember, user } from '@sim/db/schema'
+import { organization, permissionGroup, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { count, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { adminAccessControlOperations } from '@/lib/admin/access-control/operations'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { adminPagination } from '@/lib/admin/pagination'
@@ -16,7 +16,7 @@ const logger = createLogger('AdminAccessControl')
 /** How long the bulk delete waits for the organization and permission-group locks. */
 const LOCK_WAIT_TIMEOUT_MS = 5_000
 
-/** Every permission group, or one organization's, with its member count. Unpaginated. */
+/** Every permission group, or one organization's. Unpaginated. */
 export const listAdminPermissionGroups = defineAdminUseCase(
   adminAccessControlOperations.list,
   async ({ input }: AdminUseCaseArgs<{ organizationId?: string }>) => {
@@ -40,19 +40,8 @@ export const listAdminPermissionGroups = defineAdminUseCase(
       ? await baseQuery.where(eq(permissionGroup.organizationId, input.organizationId))
       : await baseQuery
 
-    const groupIds = groups.map((group) => group.id)
-    const memberCounts = groupIds.length
-      ? await db
-          .select({ id: permissionGroupMember.permissionGroupId, count: count() })
-          .from(permissionGroupMember)
-          .where(inArray(permissionGroupMember.permissionGroupId, groupIds))
-          .groupBy(permissionGroupMember.permissionGroupId)
-      : []
-    const memberCountById = new Map(memberCounts.map((row) => [row.id, row.count]))
-
     const data = groups.map((group) => ({
       ...group,
-      memberCount: memberCountById.get(group.id) ?? 0,
       createdAt: group.createdAt.toISOString(),
     }))
 
@@ -76,12 +65,12 @@ export const deleteAdminPermissionGroups = defineAdminUseCase(
 
     /**
      * Under the organization mutation lock, then the permission-group lock, as every group write
-     * takes them, so a group created or a member added meanwhile is deleted too rather than
+     * takes them, so a group created meanwhile is deleted too rather than
      * surviving the churn. Not `withPermissionGroupMutation`: it refuses an organization off the
      * Enterprise plan, which is the organization this endpoint cleans up after. The lock wait is
      * bounded; the cascading delete under the locks keeps the caller's own `lock_timeout`.
      */
-    const { existingGroups, membersRemoved } = await db.transaction(async (tx) => {
+    const existingGroups = await db.transaction(async (tx) => {
       await withLockTimeout(tx, LOCK_WAIT_TIMEOUT_MS, async () => {
         await acquireOrganizationMutationLock(tx, organizationId)
         await acquirePermissionGroupOrgLock(tx, organizationId, {
@@ -92,15 +81,15 @@ export const deleteAdminPermissionGroups = defineAdminUseCase(
         .select({ id: permissionGroup.id, name: permissionGroup.name })
         .from(permissionGroup)
         .where(eq(permissionGroup.organizationId, organizationId))
-      if (groups.length === 0) return { existingGroups: groups, membersRemoved: 0 }
+      if (groups.length === 0) return groups
 
-      const groupIds = groups.map((g) => g.id)
-      const [memberCountResult] = await tx
-        .select({ count: count() })
-        .from(permissionGroupMember)
-        .where(inArray(permissionGroupMember.permissionGroupId, groupIds))
-      await tx.delete(permissionGroup).where(inArray(permissionGroup.id, groupIds))
-      return { existingGroups: groups, membersRemoved: memberCountResult?.count ?? 0 }
+      await tx.delete(permissionGroup).where(
+        inArray(
+          permissionGroup.id,
+          groups.map((g) => g.id)
+        )
+      )
+      return groups
     })
 
     if (existingGroups.length === 0) {
@@ -108,7 +97,6 @@ export const deleteAdminPermissionGroups = defineAdminUseCase(
         data: {
           success: true as const,
           deletedCount: 0,
-          membersRemoved: 0,
           message: 'No permission groups found for the given scope',
         },
       }
@@ -130,7 +118,6 @@ export const deleteAdminPermissionGroups = defineAdminUseCase(
     logger.info('Deleted permission groups', {
       organizationId,
       deletedCount: existingGroups.length,
-      membersRemoved,
       reason,
     })
 
@@ -138,7 +125,6 @@ export const deleteAdminPermissionGroups = defineAdminUseCase(
       data: {
         success: true as const,
         deletedCount: existingGroups.length,
-        membersRemoved,
         reason,
       },
     }

@@ -250,7 +250,7 @@ describe('reads bounded by accessible workspaces in PostgreSQL', () => {
         grant(externalId, teamWorkspaceId, 'write'),
         grant(externalId, foreignWorkspaceId, 'admin'),
       ])
-    /** An all-members group that withholds personal API keys in one member workspace. */
+    /** A workspace group that withholds personal API keys in one member workspace. */
     const groupId = generateId()
     await db.insert(permissionGroup).values({
       id: groupId,

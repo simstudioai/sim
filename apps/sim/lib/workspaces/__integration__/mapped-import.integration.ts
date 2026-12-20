@@ -165,7 +165,6 @@ describe('authorized mapped imports against PostgreSQL', () => {
       createdBy: userId,
       name: 'No custom tools',
       config: { disableCustomTools: true },
-      membershipMode: 'inherit',
     })
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),

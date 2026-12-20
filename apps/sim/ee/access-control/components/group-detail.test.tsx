@@ -55,7 +55,6 @@ const group: PermissionGroup = {
   updatedAt: '2026-01-01T00:00:00Z',
   creatorName: null,
   creatorEmail: null,
-  memberCount: 0,
   isDefault: false,
   workspaces: [],
 }
@@ -69,10 +68,6 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   providersUtilsMockFns.mockGetAllProviderIds.mockReturnValue(['openai', 'anthropic'])
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(permissionGroupKeys.memberList('org-1', 'group-1', ''), {
-    pages: [{ members: [], nextCursor: null }],
-    pageParams: [undefined],
-  })
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -103,6 +98,8 @@ function render(currentGroup = group, unavailableFeatures: string[] = [], tab = 
             <GroupDetail
               group={currentGroup}
               unavailableFeatures={unavailableFeatures}
+              hasDefaultGroup
+              claimedBy={new Map()}
               organizationId='org-1'
               onBack={() => {}}
               onDeleted={() => {}}

@@ -12,7 +12,6 @@ import {
   invitation,
   member,
   organization,
-  permissionGroupMember,
   permissions,
   subscription as subscriptionTable,
   subscriptionSponsorship,
@@ -637,7 +636,6 @@ export interface RemoveExternalWorkspaceAccessResult {
   success: boolean
   error?: string
   workspaceAccessRevoked: number
-  permissionGroupsRevoked: number
   credentialMembershipsRevoked: number
   pendingInvitationsCancelled: number
   /**
@@ -1334,14 +1332,6 @@ export async function transferUserBetweenOrganizations(
           userId: params.userId,
         })
 
-        await tx
-          .delete(permissionGroupMember)
-          .where(
-            and(
-              eq(permissionGroupMember.userId, params.userId),
-              eq(permissionGroupMember.organizationId, params.sourceOrganizationId)
-            )
-          )
         await removeOrganizationMemberFromAccessGrants(
           tx,
           params.sourceOrganizationId,
@@ -1590,18 +1580,6 @@ export async function removeUserFromOrganization(
           })
         }
 
-        // Permission groups are organization-scoped, so a departing member's group
-        // membership must be cleared whenever they leave the org — including the
-        // zero-workspace early return below (a group can exist with members but no
-        // workspaces).
-        await tx
-          .delete(permissionGroupMember)
-          .where(
-            and(
-              eq(permissionGroupMember.userId, userId),
-              eq(permissionGroupMember.organizationId, organizationId)
-            )
-          )
         await removeOrganizationMemberFromAccessGrants(tx, organizationId, userId)
         await clearOrgMemberUnlimitedOverrideTx(tx, organizationId, userId)
 
@@ -1830,7 +1808,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
   const { userId, organizationId } = params
   const nothingRemoved = {
     workspaceAccessRevoked: 0,
-    permissionGroupsRevoked: 0,
     credentialMembershipsRevoked: 0,
     pendingInvitationsCancelled: 0,
     stoppedRuns: [],
@@ -1853,7 +1830,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
 
     const {
       workspaceAccessRevoked,
-      permissionGroupsRevoked,
       credentialMembershipsRevoked,
       pendingInvitationsCancelled,
       stoppedRuns,
@@ -1876,15 +1852,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
         await setOrgMemberUsageLimit(organizationId, userId, null, undefined, tx)
         await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
 
-        const deletedPermissionGroups = await tx
-          .delete(permissionGroupMember)
-          .where(
-            and(
-              eq(permissionGroupMember.userId, userId),
-              eq(permissionGroupMember.organizationId, organizationId)
-            )
-          )
-          .returning({ id: permissionGroupMember.id })
         await removeOrganizationMemberFromAccessGrants(tx, organizationId, userId)
 
         /**
@@ -1934,7 +1901,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
         if (workspaceIds.length === 0) {
           return {
             workspaceAccessRevoked: 0,
-            permissionGroupsRevoked: deletedPermissionGroups.length,
             credentialMembershipsRevoked: 0,
             pendingInvitationsCancelled: cancelledInvitations.length,
             stoppedRuns: [],
@@ -1961,7 +1927,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
 
         return {
           workspaceAccessRevoked: deletedPermissions.length,
-          permissionGroupsRevoked: deletedPermissionGroups.length,
           credentialMembershipsRevoked,
           pendingInvitationsCancelled: cancelledInvitations.length,
           /** The member's runs in the workspaces they lose. */
@@ -1972,7 +1937,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
 
     if (
       workspaceAccessRevoked === 0 &&
-      permissionGroupsRevoked === 0 &&
       credentialMembershipsRevoked === 0 &&
       pendingInvitationsCancelled === 0
     ) {
@@ -1980,7 +1944,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
         success: false,
         error: 'External workspace member not found',
         workspaceAccessRevoked,
-        permissionGroupsRevoked,
         credentialMembershipsRevoked,
         pendingInvitationsCancelled,
         stoppedRuns,
@@ -1991,7 +1954,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
       organizationId,
       userId,
       workspaceAccessRevoked,
-      permissionGroupsRevoked,
       credentialMembershipsRevoked,
       pendingInvitationsCancelled,
     })
@@ -1999,7 +1961,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
     return {
       success: true,
       workspaceAccessRevoked,
-      permissionGroupsRevoked,
       credentialMembershipsRevoked,
       pendingInvitationsCancelled,
       stoppedRuns,

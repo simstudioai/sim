@@ -205,8 +205,6 @@ const AuditAction = {
   PERMISSION_GROUP_CREATED: 'permission_group.created',
   PERMISSION_GROUP_UPDATED: 'permission_group.updated',
   PERMISSION_GROUP_DELETED: 'permission_group.deleted',
-  PERMISSION_GROUP_MEMBER_ADDED: 'permission_group_member.added',
-  PERMISSION_GROUP_MEMBER_REMOVED: 'permission_group_member.removed',
   PERMISSION_ACCESS_REQUEST_CREATED: 'permission_access_request.created',
   PERMISSION_ACCESS_REQUEST_FULFILLED: 'permission_access_request.fulfilled',
   PERMISSION_ACCESS_REQUEST_DECLINED: 'permission_access_request.declined',

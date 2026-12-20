@@ -16,7 +16,8 @@ import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
  */
 function useWorkspacePickerOptions(
   organizationId: string,
-  selected: PermissionGroupWorkspaceRef[]
+  selected: PermissionGroupWorkspaceRef[],
+  claimedBy?: ReadonlyMap<string, string>
 ) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
@@ -29,11 +30,17 @@ function useWorkspacePickerOptions(
       ? []
       : (query.data?.pages.flatMap((page) => page.workspaces) ?? [])
   const loadedIds = new Set(loaded.map((workspace) => workspace.id))
+  const selectedIds = new Set(selected.map((workspace) => workspace.id))
   const options: ComboboxOption[] = [
     ...selected
       .filter((workspace) => !loadedIds.has(workspace.id))
       .map((workspace) => ({ value: workspace.id, label: workspace.name, hidden: typed !== '' })),
-    ...loaded.map((workspace) => ({ value: workspace.id, label: workspace.name })),
+    ...loaded.map((workspace) => {
+      const owner = selectedIds.has(workspace.id) ? undefined : claimedBy?.get(workspace.id)
+      return owner
+        ? { value: workspace.id, label: workspace.name, detail: `In ${owner}`, disabled: true }
+        : { value: workspace.id, label: workspace.name }
+    }),
   ]
   const known = new Map([...selected, ...loaded].map((workspace) => [workspace.id, workspace]))
   return {
@@ -69,6 +76,8 @@ interface WorkspaceSelectProps extends ChipModalFieldAria {
    * selection reads as a prompt. Non-default groups must target ≥1 workspace.
    */
   allowAllWorkspaces?: boolean
+  /** Workspace id → the name of another group already listing it; those cannot be picked. */
+  claimedBy?: ReadonlyMap<string, string>
 }
 
 /**
@@ -85,9 +94,14 @@ export function WorkspaceSelect({
   fullWidth = false,
   className,
   allowAllWorkspaces = true,
+  claimedBy,
   ...fieldAria
 }: WorkspaceSelectProps) {
-  const { options, known, searchProps } = useWorkspacePickerOptions(organizationId, selected)
+  const { options, known, searchProps } = useWorkspacePickerOptions(
+    organizationId,
+    selected,
+    claimedBy
+  )
 
   return (
     <ChipCombobox

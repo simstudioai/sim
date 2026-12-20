@@ -1,22 +1,9 @@
 import { db } from '@sim/db'
-import {
-  permissionGroup,
-  permissionGroupMember,
-  permissionGroupWorkspace,
-  project,
-} from '@sim/db/schema'
+import { permissionGroup, permissionGroupWorkspace, project, workspace } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import {
-  findAllMembersWorkspaceConflict,
-  findScopeConflicts,
-} from '@/lib/permission-groups/application/group-membership'
-import {
-  formatAllMembersConflictError,
-  formatScopeConflictError,
-} from '@/lib/permission-groups/errors'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   parsePermissionGroupConfig,
@@ -104,6 +91,39 @@ async function demoteDefault(organizationId: string, now: Date, tx: DbOrTx) {
     )
 }
 
+/**
+ * Refuses listing a workspace another non-default group of the organization already lists: each
+ * workspace is governed by at most one group, so two groups can never disagree about it.
+ */
+async function assertWorkspacesUnclaimed(
+  organizationId: string,
+  groupId: string,
+  workspaceIds: string[],
+  tx: DbOrTx
+) {
+  if (workspaceIds.length === 0) return
+  const [claimed] = await tx
+    .select({ groupName: permissionGroup.name, workspaceName: workspace.name })
+    .from(permissionGroupWorkspace)
+    .innerJoin(permissionGroup, eq(permissionGroupWorkspace.permissionGroupId, permissionGroup.id))
+    .innerJoin(workspace, eq(permissionGroupWorkspace.workspaceId, workspace.id))
+    .where(
+      and(
+        eq(permissionGroup.organizationId, organizationId),
+        eq(permissionGroup.isDefault, false),
+        ne(permissionGroup.id, groupId),
+        inArray(permissionGroupWorkspace.workspaceId, workspaceIds)
+      )
+    )
+    .orderBy(asc(workspace.name))
+    .limit(1)
+  if (claimed)
+    throw new OrchestrationError(
+      'conflict',
+      `"${claimed.workspaceName}" is already in the group "${claimed.groupName}". Remove it from that group first.`
+    )
+}
+
 function validateAgentDefault(config: PermissionGroupConfig) {
   if (config.defaultAgentModel && !resolveAvailableAgentDefaultModel(config)) {
     throw new OrchestrationError('validation', 'Agent default must be an available, allowed model')
@@ -165,7 +185,6 @@ export async function createPermissionGroupRecord(
       'validation',
       'The default group governs all workspaces and cannot target specific workspaces'
     )
-  /** An empty list is a choice: the group governs no workspace and only gives its members grants. */
   if (!isDefault && !input.workspaceIds)
     throw new OrchestrationError(
       'validation',
@@ -192,16 +211,8 @@ export async function createPermissionGroupRecord(
       createdAt: now,
       updatedAt: now,
       isDefault,
-      membershipMode: 'inherit',
     }
-    if (!isDefault) {
-      const conflict = await findAllMembersWorkspaceConflict(
-        { organizationId, excludeGroupId: group.id, workspaceIds },
-        tx
-      )
-      if (conflict)
-        throw new OrchestrationError('conflict', formatAllMembersConflictError(conflict))
-    }
+    await assertWorkspacesUnclaimed(organizationId, group.id, workspaceIds, tx)
     if (isDefault) await demoteDefault(organizationId, now, tx)
     await tx.insert(permissionGroup).values(group)
     await insertWorkspaceLinks(organizationId, group.id, workspaceIds, now, tx)
@@ -241,31 +252,7 @@ export async function updatePermissionGroupRecord(
           : (await getGroupWorkspaces(groupId, tx)).map((workspace) => workspace.id)
     if (updates.workspaceIds !== undefined)
       await validateWorkspaces(organizationId, workspaceIds, tx)
-    if (scopeProvided) {
-      const members = await tx
-        .select({ userId: permissionGroupMember.userId })
-        .from(permissionGroupMember)
-        .where(eq(permissionGroupMember.permissionGroupId, groupId))
-      const conflicts = await findScopeConflicts(
-        {
-          organizationId,
-          excludeGroupId: groupId,
-          workspaceIds,
-          candidateUserIds: members.map((member) => member.userId),
-        },
-        tx
-      )
-      if (conflicts.length)
-        throw new OrchestrationError('conflict', formatScopeConflictError(conflicts))
-      if (!isDefault && group.membershipMode === 'inherit' && members.length === 0) {
-        const conflict = await findAllMembersWorkspaceConflict(
-          { organizationId, excludeGroupId: groupId, workspaceIds },
-          tx
-        )
-        if (conflict)
-          throw new OrchestrationError('conflict', formatAllMembersConflictError(conflict))
-      }
-    }
+    if (scopeProvided) await assertWorkspacesUnclaimed(organizationId, groupId, workspaceIds, tx)
     const now = new Date()
     if (updates.isDefault === true) await demoteDefault(organizationId, now, tx)
     const config = updates.config
@@ -299,9 +286,6 @@ export async function updatePermissionGroupRecord(
 export async function deletePermissionGroupRecord(organizationId: string, groupId: string) {
   return withPermissionGroupMutation(organizationId, async (tx) => {
     const group = await requirePermissionGroup(organizationId, groupId, tx)
-    await tx
-      .delete(permissionGroupMember)
-      .where(eq(permissionGroupMember.permissionGroupId, groupId))
     await tx
       .delete(permissionGroup)
       .where(

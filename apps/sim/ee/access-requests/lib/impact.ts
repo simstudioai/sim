@@ -1,7 +1,6 @@
 import {
   member,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   workspace,
@@ -42,7 +41,7 @@ export async function loadAccessRequestGroupImpact(
     .where(
       and(eq(permissions.entityType, 'workspace'), inArray(permissions.entityId, scopedWorkspaces))
     )
-  /** Competing groups in the same workspaces can change explicit/inherited group precedence. */
+  /** Another group listing the same workspaces can change which group governs them. */
   const relevantGroups = executor
     .select({ id: permissionGroup.id })
     .from(permissionGroup)
@@ -103,19 +102,6 @@ export async function loadAccessRequestGroupImpact(
           : or(inArray(member.role, ['admin', 'owner']), inArray(member.userId, scopedGrantees))
       )
     )
-  const [assignments] = await executor
-    .select({
-      revision: membershipRevision(
-        sql`jsonb_build_array(${permissionGroupMember.id}, ${permissionGroupMember.userId}, ${permissionGroupMember.permissionGroupId})::text`
-      ),
-    })
-    .from(permissionGroupMember)
-    .where(
-      and(
-        eq(permissionGroupMember.organizationId, organizationId),
-        inArray(permissionGroupMember.permissionGroupId, relevantGroups)
-      )
-    )
   const [scopes] = await executor
     .select({
       revision: membershipRevision(
@@ -153,7 +139,7 @@ export async function loadAccessRequestGroupImpact(
   const [groupVersions] = await executor
     .select({
       revision: membershipRevision(
-        sql`jsonb_build_array(${permissionGroup.id}, ${permissionGroup.createdAt}, ${permissionGroup.membershipMode}, ${permissionGroup.isDefault})::text`
+        sql`jsonb_build_array(${permissionGroup.id}, ${permissionGroup.createdAt}, ${permissionGroup.isDefault})::text`
       ),
     })
     .from(permissionGroup)
@@ -171,7 +157,6 @@ export async function loadAccessRequestGroupImpact(
       grants?.revision,
       orgMembers?.revision,
       groupVersions?.revision,
-      assignments?.revision,
       scopes?.revision,
     ]),
   }

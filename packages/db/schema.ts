@@ -8675,9 +8675,9 @@ export const pendingCredentialDraft = pgTable(
  * non-default group with no rows governs nothing. Being org-wide is definitionally
  * `isDefault` — there is no separate flag. Enforced by the API contracts/routes.
  *
- * Member invariant: a non-default group with no `permission_group_member` rows
- * governs every member of its workspaces (including external members); adding
- * members narrows it to only those users. The default group ignores membership.
+ * A group governs everyone in its workspaces alike, external members included;
+ * at most one non-default group lists a workspace. Named people get more through
+ * `access_grant`, never through a group.
  */
 export const permissionGroup = pgTable(
   'permission_group',
@@ -8695,19 +8695,7 @@ export const permissionGroup = pgTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
     isDefault: boolean('is_default').notNull().default(false),
-    /**
-     * How an empty non-default group behaves.
-     *
-     * `inherit` (the default, and every pre-existing group) keeps the member
-     * invariant above: no member rows means the group governs every member of
-     * its workspaces. `explicit` means the group governs exactly its member
-     * rows and therefore governs nobody when empty.
-     *
-     * Directory-managed groups must be `explicit`. Under `inherit`, an identity
-     * provider removing the last member would silently widen the group from
-     * "these three people" to "everyone in these workspaces" — the opposite of
-     * what the administrator asked for.
-     */
+    /** No longer read. Kept until the contract migration that drops it with `permission_group_member`. */
     membershipMode: text('membership_mode').notNull().default('inherit'),
   },
   (table) => ({
@@ -8752,10 +8740,9 @@ export const permissionGroupWorkspace = pgTable(
 )
 
 /**
- * Explicit members of a `permission_group`. Membership narrows a non-default
- * group to only these users; a non-default group with no rows here governs every
- * member of its workspaces (including external members). The default group
- * ignores these rows.
+ * Former named members of a `permission_group`. No longer read: groups govern
+ * workspaces only, and `scripts/migrate-permission-group-members.ts` moved these
+ * people onto access grants. Dropped by a later contract migration.
  */
 export const permissionGroupMember = pgTable(
   'permission_group_member',
