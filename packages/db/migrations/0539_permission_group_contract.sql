@@ -11,24 +11,44 @@
 COMMIT;--> statement-breakpoint
 SET lock_timeout = 0;--> statement-breakpoint
 -- A workspace detached from an organization keeps its listing there, so v0.9.87 could add a second one
--- in the organization it joined next. Listings outside its current organization govern nothing, so
--- they go wherever another one exists.
+-- in the organization it joined next. A listing outside the workspace's current organization governs
+-- nothing: it goes once the workspace is in another organization or has another listing.
 DELETE FROM "permission_group_workspace" AS "stale"
 USING "workspace"
 WHERE "workspace"."id" = "stale"."workspace_id"
   AND "workspace"."organization_id" IS DISTINCT FROM "stale"."organization_id"
-  AND EXISTS (
-    SELECT 1 FROM "permission_group_workspace" AS "other"
-    WHERE "other"."workspace_id" = "stale"."workspace_id" AND "other"."id" <> "stale"."id"
+  AND (
+    "workspace"."organization_id" IS NOT NULL
+    OR EXISTS (
+      SELECT 1 FROM "permission_group_workspace" AS "other"
+      WHERE "other"."workspace_id" = "stale"."workspace_id" AND "other"."id" <> "stale"."id"
+    )
   );--> statement-breakpoint
--- A failed concurrent build leaves an invalid index that IF NOT EXISTS would keep, so a retry rebuilds.
-DROP INDEX CONCURRENTLY IF EXISTS "permission_group_workspace_workspace_unique";--> statement-breakpoint
+-- A failed concurrent build leaves an invalid index that IF NOT EXISTS would keep: move it aside so the
+-- build below replaces it. A valid one stays, so a retry never leaves the rule unenforced.
+DO $$ BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('permission_group_workspace_workspace_unique')
+      AND indrelid = 'permission_group_workspace'::regclass AND NOT indisvalid
+  ) THEN
+    ALTER INDEX "permission_group_workspace_workspace_unique" RENAME TO "permission_group_workspace_workspace_unique_failed";
+  END IF;
+END $$;--> statement-breakpoint
+DROP INDEX CONCURRENTLY IF EXISTS "permission_group_workspace_workspace_unique_failed";--> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "permission_group_workspace_workspace_unique" ON "permission_group_workspace" USING btree ("workspace_id");--> statement-breakpoint
 DROP INDEX CONCURRENTLY IF EXISTS "permission_group_workspace_workspace_id_idx";--> statement-breakpoint
 -- No release from v0.9.87 on reads or writes these rows, and the new check refuses them.
 DELETE FROM "scim_group_mapping" WHERE "target_kind" = 'permission_group';--> statement-breakpoint
 DELETE FROM "scim_projection_grant" WHERE "target_kind" = 'permission_group';--> statement-breakpoint
-DROP INDEX CONCURRENTLY IF EXISTS "scim_group_mapping_target_unique";--> statement-breakpoint
+DO $$ BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('scim_group_mapping_target_unique')
+      AND indrelid = 'scim_group_mapping'::regclass AND NOT indisvalid
+  ) THEN
+    ALTER INDEX "scim_group_mapping_target_unique" RENAME TO "scim_group_mapping_target_unique_failed";
+  END IF;
+END $$;--> statement-breakpoint
+DROP INDEX CONCURRENTLY IF EXISTS "scim_group_mapping_target_unique_failed";--> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "scim_group_mapping_target_unique" ON "scim_group_mapping" USING btree ("group_id","target_kind",coalesce("workspace_id", "role"));--> statement-breakpoint
 -- Short timeouts from here: a busy table fails fast for migrate.ts to retry rather than queue traffic
 -- behind an ACCESS EXCLUSIVE lock.
@@ -49,7 +69,6 @@ ALTER TABLE "scim_group_mapping" VALIDATE CONSTRAINT "scim_group_mapping_target_
 ALTER TABLE "scim_group_mapping" DROP CONSTRAINT IF EXISTS "scim_group_mapping_target_shape";--> statement-breakpoint
 -- migration-safe: contract of #11554 (shipped in v0.9.87): groups have no members, and no app code from v0.9.87 on reads or writes permission_group_member.
 DROP TABLE IF EXISTS "permission_group_member";--> statement-breakpoint
--- Last, so a retry that rebuilds the new index never leaves mappings without a unique one.
 SET lock_timeout = 0;--> statement-breakpoint
 DROP INDEX CONCURRENTLY IF EXISTS "scim_group_mapping_group_target_unique";--> statement-breakpoint
 SET lock_timeout = '5s';
