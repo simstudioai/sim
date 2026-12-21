@@ -8,8 +8,8 @@ import { failAbandonedSummaries } from '@/lib/meetings/summary/store'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-/** Leaves the route's `maxDuration` room for the steps before the sweep, and its last deletion. */
-const AUDIO_SWEEP_BUDGET_MS = 30_000
+/** When the audio sweep stops, which leaves the route's `maxDuration` room to record it and answer. */
+const AUDIO_SWEEP_DEADLINE_MS = 45_000
 
 /**
  * Ends recordings whose Mac has gone silent, gives up on summaries nothing will write, and deletes
@@ -19,9 +19,10 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   const authError = verifyCronAuth(request, 'meetings watchdog')
   if (authError) return authError
 
+  const deadline = AbortSignal.timeout(AUDIO_SWEEP_DEADLINE_MS)
   const recordings = await endAbandonedRecordings()
   const unsummarized = await failAbandonedSummaries()
-  const audio = await deleteStaleMeetingAudio(AUDIO_SWEEP_BUDGET_MS)
+  const audio = await deleteStaleMeetingAudio(deadline)
   const result = {
     ...recordings,
     unsummarized,

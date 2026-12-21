@@ -67,9 +67,9 @@ export function audioReadUrl(storageKey: string): Promise<string> {
 }
 
 /** Deletes the audio; one already gone is fine. */
-export async function deleteAudio(storageKey: string): Promise<void> {
+export async function deleteAudio(storageKey: string, signal?: AbortSignal): Promise<void> {
   try {
-    await deleteFile({ key: storageKey, context: CONTEXT })
+    await deleteFile({ key: storageKey, context: CONTEXT, signal })
   } catch (error) {
     const { code } = describeError(error)
     const gone =
