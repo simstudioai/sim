@@ -432,16 +432,14 @@ function WorkflowPanelForm({
   return (
     <SidePanel
       title={title}
+      kind='form'
       onClose={onClose}
-      back={isEnrichment && onBack ? { label: 'Back to enrichments', onBack } : undefined}
+      onBack={isEnrichment ? onBack : undefined}
       footer={
         <>
-          <Button size='sm' onClick={onClose}>
-            Cancel
-          </Button>
+          <Button onClick={onClose}>Cancel</Button>
           <Button
             variant='primary'
-            size='sm'
             onClick={() => void handleSave()}
             disabled={pending || !depsValid}
             disabledReason={

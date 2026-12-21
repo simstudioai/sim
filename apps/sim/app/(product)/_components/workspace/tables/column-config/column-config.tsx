@@ -228,18 +228,17 @@ export function ColumnConfigPanel({
   return (
     <SidePanel
       title='Configure column'
+      kind='form'
       onClose={onClose}
       footer={
         <>
-          <Button size='sm' onClick={onClose}>
-            {readOnly ? 'Close' : 'Cancel'}
-          </Button>
+          <Button onClick={onClose}>{readOnly ? 'Close' : 'Cancel'}</Button>
           {readOnly ? (
-            <Button variant='primary' size='sm' disabled disabledReason={readOnlyReason}>
+            <Button variant='primary' disabled disabledReason={readOnlyReason}>
               Save
             </Button>
           ) : (
-            <Button variant='primary' size='sm' onClick={() => void handleSave()} disabled={saving}>
+            <Button variant='primary' onClick={() => void handleSave()} disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           )}

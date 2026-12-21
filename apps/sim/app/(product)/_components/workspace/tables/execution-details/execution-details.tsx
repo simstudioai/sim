@@ -84,54 +84,54 @@ function RunTrace({ run, costDollars }: RunTraceProps) {
 
   return (
     <div className={styles.trace}>
-      <div className={styles.traceHeader} data-type='T052'>
-        <RunStatusText status={run.trace[0]?.status === 'error' ? 'failed' : 'completed'} />
-        <span>{formatDuration(trace.totalMs)}</span>
-        <span>
-          {trace.spanCount} {trace.spanCount === 1 ? 'span' : 'spans'}
-        </span>
-        {cost && <span>{cost}</span>}
-        {firstErrorId && (
-          <span className={styles.traceHeaderAction}>
-            <Button size='sm' onClick={() => trace.select(firstErrorId)}>
-              Jump to error
-            </Button>
+      <div className={styles.spans}>
+        <div className={styles.traceHeader} data-type='T052'>
+          <RunStatusText status={run.trace[0]?.status === 'error' ? 'failed' : 'completed'} />
+          <span>{formatDuration(trace.totalMs)}</span>
+          <span>
+            {trace.spanCount} {trace.spanCount === 1 ? 'span' : 'spans'}
           </span>
+          {cost && <span>{cost}</span>}
+          {firstErrorId && (
+            <span className={styles.traceHeaderAction}>
+              <Button size='sm' onClick={() => trace.select(firstErrorId)}>
+                Jump to error
+              </Button>
+            </span>
+          )}
+        </div>
+        <TraceToolbar
+          search={
+            <SearchField
+              label='Filter spans'
+              placeholder='Filter spans'
+              variant='quiet'
+              value={query}
+              onValueChange={setQuery}
+            />
+          }
+          copyText={JSON.stringify(run.trace, null, 2)}
+          onExpandAll={trace.expandAll}
+          onCollapseAll={trace.collapseAll}
+        />
+        {trace.rows.length === 0 ? (
+          <SidePanelNote>No matching spans</SidePanelNote>
+        ) : (
+          <div ref={tree} className={styles.tree}>
+            <TraceTree
+              label='Trace spans'
+              rows={trace.rows}
+              selectedId={selectedId}
+              onSelect={trace.select}
+              onToggle={trace.toggle}
+            />
+          </div>
         )}
       </div>
-      <TraceToolbar
-        search={
-          <SearchField
-            label='Filter spans'
-            placeholder='Filter spans'
-            variant='quiet'
-            value={query}
-            onValueChange={setQuery}
-          />
-        }
-        copyText={JSON.stringify(run.trace, null, 2)}
-        onExpandAll={trace.expandAll}
-        onCollapseAll={trace.collapseAll}
-      />
-      {trace.rows.length === 0 ? (
-        <SidePanelNote>No matching spans</SidePanelNote>
-      ) : (
-        <div ref={tree} className={styles.tree}>
-          <TraceTree
-            label='Trace spans'
-            rows={trace.rows}
-            selectedId={selectedId}
-            onSelect={trace.select}
-            onToggle={trace.toggle}
-          />
-        </div>
-      )}
       {trace.selected ? (
         <RunStep key={trace.selected.id} span={trace.selected} />
       ) : (
-        <p className={styles.note} data-type='T043'>
-          Select a span to see details.
-        </p>
+        <SidePanelNote>Select a span to see details.</SidePanelNote>
       )}
     </div>
   )
@@ -296,7 +296,7 @@ export function ExecutionDetailsPanel({
   }, [onClose])
 
   return (
-    <SidePanel title='Log details' onClose={onClose}>
+    <SidePanel title='Log details' kind='inspector' onClose={onClose}>
       {live.read.status === 'error' ? (
         <FailureNotice
           message='The run could not be loaded.'

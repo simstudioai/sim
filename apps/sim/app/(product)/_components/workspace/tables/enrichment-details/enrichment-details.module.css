@@ -1,8 +1,10 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). A tab's content: its summary or facts, then
+ * what they head, `--gap-icon` apart as a section's header is from its list. */
 .tab {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  gap: var(--ui-content-gap);
+  gap: var(--gap-icon);
 }
 /* The cascade's summary, as the trace header reads: status, duration, providers and cost. */
 .summary {
@@ -10,46 +12,38 @@
   flex-wrap: wrap;
   align-items: center;
   margin: 0;
-  gap: var(--spacing-4) var(--ui-row-gap);
-  color: var(--ui-secondary);
+  gap: var(--gap-item) var(--gap-icon);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
-.summaryStatus {
-  color: var(--ui-ink);
-}
-.summaryStatus[data-status="error"] {
-  color: var(--control-danger);
-}
-.summaryStatus[data-status="cancelled"] {
-  color: var(--status-warning);
-}
-/* One attempt per row on the run's clock; PageOverflow reaches the rows past the text edge. */
+/* One attempt per row on the run's clock, as the trace tree's rows; PageOverflow reaches the rows
+ * past the text edge, and each pads `--padding-control` back. */
 .cascade {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   list-style: none;
 }
 .provider {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  padding: var(--spacing-6) var(--ui-row-inset);
-  gap: var(--spacing-6);
-  border-radius: var(--radius-item);
-  color: var(--ui-secondary);
+  padding: var(--padding-control-block) var(--padding-control);
+  gap: var(--gap-icon);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
 }
 .provider[data-matched] {
-  background: var(--ui-selected);
+  background: var(--color-subtle);
 }
 .providerLine {
   display: flex;
   align-items: center;
   min-inline-size: 0;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .providerMark {
   display: grid;
@@ -62,34 +56,35 @@
   min-inline-size: 0;
 }
 .provider[data-ran] .providerName {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .providerMeta {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* The trace tree's timeline: a hairline across the run's clock behind each attempt's bar. */
 .timeline {
   display: block;
   inline-size: 100%;
-  block-size: var(--spacing-4);
+  block-size: var(--size-dot);
   overflow: visible;
 }
 .track {
-  stroke: var(--ui-divider);
-  stroke-width: var(--spacing-stroke-default);
+  stroke: var(--color-subtle);
+  stroke-width: var(--stroke-border);
   vector-effect: non-scaling-stroke;
 }
 .bar {
-  fill: var(--ui-secondary);
+  fill: var(--color-plot-neutral);
 }
 .provider[data-matched] .bar {
-  fill: var(--status-success);
+  fill: var(--color-success);
 }
 .providerError {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }

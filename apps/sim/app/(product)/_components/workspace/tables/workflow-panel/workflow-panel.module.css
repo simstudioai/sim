@@ -1,8 +1,10 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). What a disclosure reveals sits a field's
+ * distance under its trigger. */
 .disclosed {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  margin-block-start: var(--ui-content-gap);
+  margin-block-start: var(--gap-form);
 }
 /* The preview's open action keeps its label's width rather than filling the section. */
 .previewOpen {

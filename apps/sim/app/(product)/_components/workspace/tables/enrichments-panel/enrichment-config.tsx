@@ -245,16 +245,14 @@ export function EnrichmentConfig({
   return (
     <SidePanel
       title={enrichment.name}
+      kind='form'
       onClose={onClose}
-      back={onBack ? { label: 'Back to enrichments', onBack } : undefined}
+      onBack={onBack}
       footer={
         <>
-          <Button size='sm' onClick={onClose}>
-            Cancel
-          </Button>
+          <Button onClick={onClose}>Cancel</Button>
           <Button
             variant='primary'
-            size='sm'
             onClick={() => void handleSave()}
             disabled={pending || Boolean(blockedReason)}
             disabledReason={pending ? undefined : blockedReason}

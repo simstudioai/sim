@@ -228,18 +228,9 @@ const REGISTRY_EXEMPT_PAGES: ReasonedAllowlist = {
   ]),
   ...granted(
     'The table page keeps its own styling until the brief covers it (L656, L672)',
-    [
-      'table-grid',
-      'table-route',
-      'side-panel',
-      'enrichment-details',
-      'enrichments-panel',
-      'execution-details',
-      'table-filter',
-      'select-field',
-      'workflow-panel',
-      'row-modal',
-    ].map((part) => `${PRODUCT_ROUTES}_components/workspace/tables/${part}/`)
+    ['table-grid', 'table-route', 'table-filter', 'row-modal'].map(
+      (part) => `${PRODUCT_ROUTES}_components/workspace/tables/${part}/`
+    )
   ),
 }
 

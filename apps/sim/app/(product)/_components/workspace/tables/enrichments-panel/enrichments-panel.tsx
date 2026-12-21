@@ -54,7 +54,7 @@ export function EnrichmentsPanel({
     // A group whose enrichment left the registry says so rather than offering the catalog.
     if (!enrichment) {
       return (
-        <SidePanel title='Enrichment' onClose={onClose}>
+        <SidePanel title='Enrichment' kind='form' onClose={onClose}>
           <InlineNotice
             intent='warning'
             message={`This enrichment ("${editGroup.enrichmentId ?? ''}") is no longer available. Delete the column and add a current enrichment.`}
@@ -99,10 +99,10 @@ export function EnrichmentsPanel({
     : ALL_ENRICHMENTS
 
   return (
-    <SidePanel title='Enrichments' onClose={onClose}>
+    <SidePanel title='Enrichments' kind='form' onClose={onClose}>
       <SearchField
         label='Search enrichments'
-        placeholder='Search'
+        placeholder='Search enrichments…'
         value={query}
         onValueChange={setQuery}
       />

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { PropertyList } from '@sim/emcn/property-list'
-import { FailureNotice, InlineNotice } from '@sim/emcn/status'
+import { FailureNotice, InlineNotice, StatusText } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { formatDuration } from '@sim/utils/formatting'
@@ -32,6 +32,16 @@ const RESULT_STATUS_LABEL: Record<ResultStatus, string> = {
   not_run: 'Not run',
   cancelled: 'Cancelled',
 }
+
+/** A settled result reads in secondary ink, as a run's status does; one that needs attention keeps its tone. */
+const RESULT_STATUS_INTENT = {
+  matched: 'neutral',
+  unconfirmed: 'neutral',
+  no_match: 'neutral',
+  error: 'danger',
+  not_run: 'neutral',
+  cancelled: 'warning',
+} as const satisfies Record<ResultStatus, string>
 
 const PROVIDER_STATUS_LABEL: Record<EnrichmentProviderOutcome['status'], string> = {
   matched: 'Matched',
@@ -159,9 +169,7 @@ function CascadeTab({ detail }: { detail: EnrichmentRunDetail }) {
   return (
     <div className={styles.tab}>
       <p className={styles.summary} data-type='T052'>
-        <span className={styles.summaryStatus} data-status={status}>
-          {RESULT_STATUS_LABEL[status]}
-        </span>
+        <StatusText label={RESULT_STATUS_LABEL[status]} intent={RESULT_STATUS_INTENT[status]} />
         <span>{durationLabel(detail.durationMs)}</span>
         <span>
           {ranCount} {ranCount === 1 ? 'provider' : 'providers'}
@@ -294,7 +302,7 @@ export function EnrichmentDetailsPanel({
   }, [onClose])
 
   return (
-    <SidePanel title='Enrichment details' onClose={onClose}>
+    <SidePanel title='Enrichment details' kind='inspector' onClose={onClose}>
       <EnrichmentDetailsContent
         key={`${rowId}:${groupId}`}
         tableId={tableId}
