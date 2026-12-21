@@ -113,7 +113,7 @@ interface MothershipChatProps {
   isSending: boolean
   isReconnecting?: boolean
   isLoading?: boolean
-  /** Set when the transcript failed to load, which shows a retry in place of messages. */
+  /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
   onRetryLoad?: () => void
   /** Returning false synchronously preserves the composer draft. */
   onComposerSubmit?: MothershipChatProps['onSubmit']
@@ -684,9 +684,10 @@ export function MothershipChat({
   })
 
   const hasMessages = messages.length > 0
+  const showsLoadError = Boolean(onRetryLoad) && !hasMessages
   const scrollEdges = useScrollEdges(scrollElementRef, {
     contentRef: sizerRef,
-    enabled: !isLoading || hasMessages,
+    enabled: (!isLoading && !showsLoadError) || hasMessages,
   })
 
   /**
@@ -984,7 +985,7 @@ export function MothershipChat({
 
   /** Quotes attach to the default composer; a surface that brings its own composer opts out. */
   const { pendingQuote, clearPendingQuote, replyChipRef } = useQuoteSelection({
-    enabled: !composer && !isLoading,
+    enabled: !composer && !isLoading && !showsLoadError,
     sizerRef,
     scrollElementRef,
   })
@@ -1123,7 +1124,7 @@ export function MothershipChat({
         >
           {isLoading && !hasMessages ? (
             <MothershipChatSkeleton layout={layout} />
-          ) : onRetryLoad && !hasMessages ? (
+          ) : onRetryLoad && showsLoadError ? (
             <ResourceLoadError message='Could not load this chat' onRetry={onRetryLoad} />
           ) : (
             <div
@@ -1255,6 +1256,7 @@ export function MothershipChat({
               onCancelEdit={onCancelQueueEdit}
             />
             {!isLoading &&
+              !showsLoadError &&
               (composer ?? (
                 <UserInput
                   key={composerKey ?? draftScopeKey}

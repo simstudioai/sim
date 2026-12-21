@@ -1,5 +1,8 @@
 import { type RefObject, useEffect } from 'react'
 
+/** Within this distance of the bottom the transcript follows its end, not a reading position. */
+const FOLLOWING_THRESHOLD_PX = 30
+
 /** Marks the scroll container whose reading position is held. */
 export const TRANSCRIPT_SCROLLER_ATTRIBUTES = { 'data-transcript-scroller': '' } as const
 
@@ -22,6 +25,8 @@ export function useHoldReadingPosition(ref: RefObject<HTMLElement | null>, enabl
       const wasAbove = next.top + height <= scroller.getBoundingClientRect().top
       height = next.height
       if (delta === 0 || !wasAbove) return
+      const fromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+      if (delta < 0 && fromBottom <= FOLLOWING_THRESHOLD_PX) return
       const target = scroller.scrollTop + delta + remainder
       scroller.scrollTop = target
       const dropped = target - scroller.scrollTop

@@ -36,6 +36,8 @@ export function useCopilotChats(workflowId?: string) {
     queryKey: copilotChatsKeys.list(workflowId),
     queryFn: workflowId ? ({ signal }) => fetchCopilotChats(workflowId, signal) : skipToken,
     staleTime: COPILOT_CHAT_LIST_STALE_TIME,
+    /** The panel opens on the latest chat, so a failed read must recover without a visit to history. */
+    retryOnMount: true,
   })
 }
 
