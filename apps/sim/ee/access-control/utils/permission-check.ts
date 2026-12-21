@@ -208,7 +208,7 @@ const PERMISSION_CONFIG_LOAD_RETRY_BACKOFF = { baseMs: 25, maxMs: 100 } as const
  * The last failure is rethrown: resolving `null` would turn every gate off.
  */
 async function loadPermissionConfig(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   grants: boolean,
   signal: AbortSignal | undefined
@@ -241,13 +241,14 @@ async function loadPermissionConfig(
 }
 
 /**
- * Loads the governed subject's permission config. The subject is resolved here, not by callers,
- * so every gate reads the same person's group, with their grants only when they are the person
- * acting ({@link governedSubjectHoldsGrants}). On a run context the in-flight load is memoized per
- * subject, workspace and that choice in the run's `permissionConfigCache`, and a failed load is
- * evicted. A shared
- * load observes only the run's abort signal, so one caller's cancellation cannot fail it for others;
- * an unshared load observes the caller's `signal`.
+ * Loads the workspace's permission config for the governed subject. The subject is resolved here,
+ * not by callers, so every gate counts the same person's grants, and only when they are the person
+ * acting ({@link governedSubjectHoldsGrants}). A run with no person behind it, such as a table cell
+ * a workspace API key started, is held to the workspace's group alone. On a run context the
+ * in-flight load is memoized per subject, workspace and that choice in the run's
+ * `permissionConfigCache`, and a failed load is evicted. A shared load observes only the run's
+ * abort signal, so one caller's cancellation cannot fail it for others; an unshared load observes
+ * the caller's `signal`.
  */
 async function getPermissionConfig(
   actorUserId: string | undefined,
@@ -256,18 +257,16 @@ async function getPermissionConfig(
   signal?: AbortSignal,
   grantsWithoutRun = false
 ): Promise<PermissionGroupConfig | null> {
-  const userId = governedSubjectUserId(actorUserId, ctx)
-  if (!userId || !workspaceId) {
-    return mergeEnvAllowlist(null)
-  }
+  if (!workspaceId) return mergeEnvAllowlist(null)
+  const userId = governedSubjectUserId(actorUserId, ctx) ?? null
 
-  const grants = governedSubjectHoldsGrants(userId, ctx, grantsWithoutRun)
+  const grants = userId !== null && governedSubjectHoldsGrants(userId, ctx, grantsWithoutRun)
   const cache = ctx?.permissionConfigCache
   if (!cache) {
     return loadPermissionConfig(userId, workspaceId, grants, signal ?? ctx?.abortSignal)
   }
 
-  const key = `${userId}:${workspaceId}:${grants ? 'grants' : 'group'}`
+  const key = `${userId ?? ''}:${workspaceId}:${grants ? 'grants' : 'group'}`
   const cached = cache.get(key)
   if (cached) return cached
 
@@ -426,9 +425,7 @@ export async function validateModelProvider(
   ctx?: ExecutionContext,
   runsOn: string | null = getModelSuccessor(model) ?? null
 ): Promise<void> {
-  if (!userId || !workspaceId) {
-    return
-  }
+  if (!workspaceId) return
 
   const config = await getPermissionConfig(userId, workspaceId, ctx)
   if (!config) {
@@ -454,10 +451,9 @@ export async function validateBlockType(
     return
   }
 
-  const config =
-    userId && workspaceId
-      ? await getPermissionConfig(userId, workspaceId, ctx, undefined, grantsWithoutRun)
-      : mergeEnvAllowlist(null)
+  const config = workspaceId
+    ? await getPermissionConfig(userId, workspaceId, ctx, undefined, grantsWithoutRun)
+    : mergeEnvAllowlist(null)
 
   if (!config) {
     return
@@ -548,11 +544,11 @@ export async function validatePublicApiAllowed(
     throw new PublicApiNotAllowedError()
   }
 
-  if (!userId || !workspaceId) {
-    return
-  }
+  if (!workspaceId) return
 
-  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined, options)
+  const config = await resolvePermissionGroupConfig(userId ?? null, workspaceId, undefined, {
+    grants: userId !== undefined && options.grants,
+  })
 
   if (!config) {
     return
@@ -655,8 +651,8 @@ async function loadOrganizationPermissionConfig(
  *
  * This decides what a *run* may do, which is not what the authorization funnel
  * decides: the funnel refuses an operation up front, while a run reaches here
- * once per block, model and tool it actually touches, and a deployed workflow
- * with no acting user has no group for the funnel to consult at all.
+ * once per block, model and tool it actually touches. A run with no acting person is held to the
+ * workspace's group alone.
  */
 /** permission-group-enforced: mcp_tools.use — gates tool invocation during a run, not an operation */
 /** permission-group-enforced: custom_tools.use — gates tool invocation during a run, not an operation */
@@ -683,16 +679,15 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
     return
   }
 
-  const config =
-    userId && workspaceId
-      ? await getPermissionConfig(userId, workspaceId, ctx, signal, grants)
-      : !workspaceId && organizationId
-        ? await loadOrganizationPermissionConfig(
-            organizationId,
-            userId && governedSubjectHoldsGrants(userId, ctx, grants ?? false) ? userId : null,
-            signal
-          )
-        : mergeEnvAllowlist(null)
+  const config = workspaceId
+    ? await getPermissionConfig(req.userId, workspaceId, ctx, signal, grants)
+    : organizationId
+      ? await loadOrganizationPermissionConfig(
+          organizationId,
+          userId && governedSubjectHoldsGrants(userId, ctx, grants ?? false) ? userId : null,
+          signal
+        )
+      : mergeEnvAllowlist(null)
 
   const subject = { userId, workspaceId }
 

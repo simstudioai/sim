@@ -59,14 +59,11 @@ export const GET = withRouteHandler(
         return concealedWorkspaceAccessResponse(accessError, 'Workflow execution not found')
       }
 
+      const governedUserId = capabilityGovernedUserId(rateLimit)
       /** `logs.cost` is a projection, not a gate — see `resolveLogFieldProjection`. */
-      const projection = await resolveLogFieldProjection(
-        capabilityGovernedUserId(rateLimit),
-        workflowLog.workspaceId,
-        {
-          grants: true,
-        }
-      )
+      const projection = await resolveLogFieldProjection(governedUserId, workflowLog.workspaceId, {
+        grants: governedUserId !== null,
+      })
 
       /**
        * The stored snapshot carries `password: true` sub-block values and `oauth-input`

@@ -221,17 +221,16 @@ describe('extractAndPersistCustomTools', () => {
       ])
     })
 
-    it('saves both for a write performed as no human', async () => {
+    it("holds a write performed as no human to the workspace's group alone", async () => {
       const result = await extractAndPersistCustomTools(
         await overwriteAndCreateState(),
         { workspaceId: governedWorkspaceId, subjectUserId: null, subjectHoldsGrants: false },
         withheldMember
       )
 
-      expect(result).toEqual({ saved: 2, errors: [] })
+      expect(result).toEqual({ saved: 0, errors: [] })
       expect(await workspaceTools(governedWorkspaceId)).toEqual([
-        { title: 'Lookup order', code: 'return "inline"' },
-        { title: 'Refund order', code: 'return 2' },
+        { title: 'Lookup order', code: 'return "library"' },
       ])
     })
   })

@@ -13,7 +13,7 @@ import type { ExecutionContext } from '@/executor/types'
  *
  * `undefined` there means "not declared": the surface has always had exactly
  * one person, and the actor stays the subject. A declared `null` is the
- * actorless run — no group, hence no group gate.
+ * actorless run: no person, so the workspace's group applies alone.
  */
 export function governedSubjectUserId(
   actorUserId: string | undefined,

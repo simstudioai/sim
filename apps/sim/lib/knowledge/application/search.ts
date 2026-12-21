@@ -307,16 +307,19 @@ async function canRerank(
     input.governedUserId === undefined
       ? (resolvePrincipalSubjectUserId(principal) ?? null)
       : input.governedUserId
+  /** With no person (an API key, a run no one started), the group applies alone. */
+  const grants =
+    userId !== null &&
+    (input.governedUserId === undefined
+      ? principalHoldsGrants(principal, userId)
+      : input.governedSubjectHoldsGrants === true)
   const [hasCredential, isAllowed] = await Promise.all([
     hasRerankerCredential(context.workspaceId, input.rerankerApiKey),
     isModelVendorAllowed('cohere', {
       userId,
       workspaceId: context.workspaceId,
       organizationId: context.organizationId,
-      grants:
-        input.governedUserId === undefined
-          ? userId !== null && principalHoldsGrants(principal, userId)
-          : input.governedSubjectHoldsGrants === true,
+      grants,
     }),
   ])
   return hasCredential && isAllowed

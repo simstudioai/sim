@@ -19,7 +19,7 @@ import { readKnowledgeBase } from '@/lib/knowledge/application/knowledge-bases'
 import {
   projectCostTotal,
   projectExecutionData,
-  resolveLogFieldProjection,
+  resolveViewerLogFieldProjection,
 } from '@/lib/logs/projection'
 import type { TraceSpan } from '@/lib/logs/types'
 import { toOverview } from '@/lib/logs/views'
@@ -940,9 +940,10 @@ async function processExecutionLogFromDb(
      * permission-group-enforced: logs.trace_spans
      * permission-group-enforced: logs.cost
      */
-    const projection = await resolveLogFieldProjection(userId, log.workspaceId, {
-      grants: userIsActing,
-    })
+    const projection = await resolveViewerLogFieldProjection(
+      userId ? { userId, grants: userIsActing } : null,
+      log.workspaceId
+    )
 
     const { materializeExecutionData } = await import('@/lib/logs/execution/trace-store')
     const materialized = (await materializeExecutionData(

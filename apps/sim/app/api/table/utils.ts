@@ -187,19 +187,14 @@ export type AccessResult =
  *   {@link capabilityGovernedUserId} for why the JWT case belongs here and
  *   nonetheless must not be reused to attribute dispatched work.
  * - `workspace_api_key` — a shared credential that authorizes as the workspace
- *   itself. It has no user, so there is no group to resolve.
+ *   itself, so the workspace's group gates it with no one's grants.
  *   `keyCreatorUserId` is the id `authenticateApiKeyFromHeader` reports: the
  *   person who *minted* the key, a bystander who may not even be the caller. It
  *   carries the workspace role check that predates this union and nothing else.
- *   Same rule, and the same reasoning, as `capabilityGovernedPrincipalUserId` in
- *   `@/lib/core/application`.
  *
  * Required, and with no permissive default, for the same reason `capability` is
  * required on `defineWorkspaceOperation`: an absent declaration cannot be told
- * apart from an unreviewed one. A caller holding a workspace key cannot reach
- * the gated behavior by passing a bare id, because a bare id no longer
- * type-checks — it has to name a kind, and the only kind that skips the gate is
- * the one that says so.
+ * apart from an unreviewed one.
  */
 export type TableAccessPrincipal =
   /** `grants`: the user is the person acting (a session or their own key), not a run's actor. */
@@ -217,8 +212,8 @@ function roleSubjectUserId(principal: TableAccessPrincipal): string {
 }
 
 /**
- * The id whose permission group governs THIS REQUEST, or `null` when no group
- * does. Only a `user` principal has one — see {@link TableAccessPrincipal}.
+ * The person whose grants may count toward THIS REQUEST's gate, or `null` for a
+ * workspace key, which the workspace's group gates alone — see {@link TableAccessPrincipal}.
  *
  * ## Two questions, two subjects
  *
@@ -265,9 +260,8 @@ function capabilityGovernedUserId(principal: TableAccessPrincipal): string | nul
  * exists, and refusing on capability first would tell a non-member which
  * modules the organization withholds.
  *
- * The gate applies to a `user` principal only; see {@link TableAccessPrincipal}
- * for why `/api/v1/tables/**`, which shares this helper under an API key, must
- * reach the table ungated on a workspace key.
+ * A workspace key, which `/api/v1/tables/**` passes here, is gated by the
+ * workspace's group alone; see {@link TableAccessPrincipal}.
  *
  * Nothing here exempts the executor, and that is question 1 of the two in
  * {@link capabilityGovernedUserId}: an internal JWT presents the run's actor, so
@@ -301,9 +295,7 @@ export async function checkAccess(
   }
 
   // permission-group-enforced: tables.use — raw routes that query directly and predate the operation boundary
-  const governedUserId = capabilityGovernedUserId(principal)
   if (
-    governedUserId &&
     table.workspaceId &&
     /**
      * The organization is passed, not re-derived: omitting it makes the resolver load this very
@@ -311,10 +303,15 @@ export async function checkAccess(
      * every raw table route. `access.workspace` is non-null on this line — a missing workspace
      * resolves to a null permission, which the gate above already refused.
      */
-    (await isWorkspaceCapabilityWithheld(governedUserId, table.workspaceId, 'tables.use', {
-      grants: principal.kind === 'user' && principal.grants,
-      organizationId: access.workspace?.organizationId ?? null,
-    }))
+    (await isWorkspaceCapabilityWithheld(
+      capabilityGovernedUserId(principal),
+      table.workspaceId,
+      'tables.use',
+      {
+        grants: principal.kind === 'user' && principal.grants,
+        organizationId: access.workspace?.organizationId ?? null,
+      }
+    ))
   ) {
     return { ok: false, status: 403, capability: 'tables.use' }
   }

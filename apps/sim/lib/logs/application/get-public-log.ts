@@ -93,9 +93,9 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
   authorizationOptions: logDelegationAuthorization<PublicLogContext>(),
   execute: async ({ principal, input, context }): Promise<GetPublicLogResult> => {
     /**
-     * Attribution and the projection subject in one value; a workspace API key
-     * represents no user and therefore reads the run whole. See
-     * `list-public-logs.ts` for why the key's creator is never substituted.
+     * The person the run is materialized for; a workspace API key represents no
+     * user, never the key's creator. The projection below holds the key to its
+     * workspace's group.
      */
     const viewerUserId = resolvePrincipalSubjectUserId(principal)
 

@@ -91,6 +91,12 @@ vi.mock('@/lib/logs/projection', async (importOriginal) => {
       viewer.hidesTraceSpans
         ? { hideTraceSpans: true, hideCostInfo: false }
         : actual.resolveLogFieldProjection(...args),
+    resolveViewerLogFieldProjection: async (
+      ...args: Parameters<typeof actual.resolveViewerLogFieldProjection>
+    ) =>
+      viewer.hidesTraceSpans
+        ? { hideTraceSpans: true, hideCostInfo: false }
+        : actual.resolveViewerLogFieldProjection(...args),
   }
 })
 

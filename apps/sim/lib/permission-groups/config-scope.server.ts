@@ -16,7 +16,7 @@ import {
  */
 const resolveCached = cache(
   async (
-    userId: string,
+    userId: string | null,
     workspaceId: string,
     organizationId: string | null | undefined,
     grants: boolean
@@ -32,7 +32,8 @@ const resolveCached = cache(
 
 /**
  * The permission-group config governing `userId` in `workspaceId`, resolved at
- * most once per scope. An explicit executor bypasses both caches so transaction
+ * most once per scope. `null` for `userId` is the workspace acting with no person, so the group
+ * alone applies. An explicit executor bypasses both caches so transaction
  * reauthorization cannot reuse policy read before acquiring its locks.
  *
  * Caches the promise rather than the value, so concurrent callers share one
@@ -59,7 +60,7 @@ const resolveCached = cache(
  * is why the parameter is documented as "already loaded" rather than free.
  */
 export function resolvePermissionGroupConfig(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   organizationId: string | null | undefined,
   options: PermissionResolutionOptions,
@@ -80,7 +81,7 @@ export function resolvePermissionGroupConfig(
   const store = getPermissionGroupConfigStore()
   if (!store) return resolveCached(userId, workspaceId, organizationId, grants)
 
-  const key: PermissionGroupScopeKey = `${userId}:${workspaceId}:${grants ? 'grants' : 'group'}`
+  const key: PermissionGroupScopeKey = `${userId ?? ''}:${workspaceId}:${grants ? 'grants' : 'group'}`
   const existing = store.get(key)
   if (existing) return existing
 

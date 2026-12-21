@@ -1980,8 +1980,9 @@ async function executeToolImplementation(
         }
 
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
-    // denylist is enforced alongside the existing mcp/custom/skill gates.
-    if (scope.userId && (scope.workspaceId || governingOrganizationId)) {
+    // denylist is enforced alongside the existing mcp/custom/skill gates. A call with no person,
+    // such as an enrichment cell a workspace API key started, is held to the group alone.
+    if (scope.workspaceId || governingOrganizationId) {
       effectiveSignal?.throwIfAborted()
       try {
         await assertPermissionsAllowed({
@@ -2093,7 +2094,7 @@ async function executeToolImplementation(
         ? tool.hosting?.byokProviderId
         : undefined
     )
-    if ((directModel || modelVendor) && scope.userId && scope.workspaceId) {
+    if ((directModel || modelVendor) && scope.workspaceId) {
       effectiveSignal?.throwIfAborted()
       await assertPermissionsAllowed({
         userId: scope.userId,

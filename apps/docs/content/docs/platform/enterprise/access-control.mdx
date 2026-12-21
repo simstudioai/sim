@@ -160,9 +160,9 @@ Creating a personal key for the General API, in **Settings → Account → Perso
 
 ## How enforcement applies
 
-The workspace's governing group applies to session, personal API-key, OAuth, and delegated operations in that workspace. Workflow restrictions are checked during execution, including deployments invoked by API, schedule, or webhook, using the operation's authorized identity. They do not replace workspace roles, credential access, or OAuth scopes.
+The workspace's governing group applies to everything done in that workspace: sessions, personal and workspace API keys, organization API keys, OAuth apps, and delegated operations. Workflow restrictions are checked during execution, including deployments invoked by API, schedule, or webhook, using the operation's authorized identity. They do not replace workspace roles, credential access, or OAuth scopes.
 
-A **workspace API key** acts as the workspace, not as a person. Its own requests follow its scope, endpoint policies, and role ceiling, and it holds no one's grants; Sim never uses the key creator's grants in its place. Workflow runs it starts follow the workspace's group. A person's permission to create or manage that key is still governed.
+A **workspace API key** acts as the workspace, not as a person, and an **organization API key** acts as the organization. In a workspace, both follow that workspace's group like everything else done there, on top of their own scopes and endpoint policies. Neither holds anyone's grants; Sim never uses the key creator's grants in their place. A person's permission to create or manage a key is still governed.
 
 Chat filters restricted blocks from its available block catalog. Generated steps can still reference a restricted MCP tool, custom tool, or skill; execution rejects the restricted operation when reached. After changing a group, verify both the person's available UI and a representative authorized run. For an existing workflow that fails, remove the restricted item or change the governing policy.
 
