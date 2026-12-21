@@ -1,3 +1,4 @@
+import { createServer as createHttpServer } from 'node:http'
 import { createConnection, createServer } from 'node:net'
 import { createLogger } from '@sim/logger'
 
@@ -42,10 +43,9 @@ createServer((client) => {
   server.on('error', () => client.destroy())
 }).listen(relayPort, '127.0.0.1')
 
-Bun.serve({
-  hostname: '127.0.0.1',
-  port: controlPort,
-  fetch: () => Response.json({ roundTrips }),
-})
+createHttpServer((_request, response) => {
+  response.setHeader('content-type', 'application/json')
+  response.end(JSON.stringify({ roundTrips }))
+}).listen(controlPort, '127.0.0.1')
 
 logger.info('Counting Postgres round trips', { relayPort, controlPort })

@@ -305,10 +305,10 @@ async function run() {
   assert(isRecordLike(fixture), 'The contract fixture is an object')
   assert.deepEqual(Object.keys(observed).sort(), Object.keys(fixture).sort(), 'Paths differ')
   for (const [name, cases] of Object.entries(observed)) {
-    const expectedCases = fixture[name]
+    const expectedCases: unknown = fixture[name]
     assert(isRecordLike(expectedCases))
     for (const [caller, { roundTrips, ...answer }] of Object.entries(cases)) {
-      const expected = expectedCases[caller]
+      const expected: unknown = expectedCases[caller]
       assert(isRecordLike(expected), `${name} as ${caller} is not in the fixture`)
       const { roundTrips: allowed, ...expectedAnswer } = expected
       try {
