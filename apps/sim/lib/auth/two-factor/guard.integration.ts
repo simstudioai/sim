@@ -689,6 +689,10 @@ describe('two-factor authentication in PostgreSQL', () => {
       .toMatchObject([
         {
           action: 'auth.login_succeeded',
+          metadata: { authenticationMethod: 'email_password' },
+        },
+        {
+          action: 'auth.login_succeeded',
           metadata: { authenticationMethod: 'desktop_handoff' },
         },
       ])
