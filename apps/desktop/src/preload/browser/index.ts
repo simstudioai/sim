@@ -53,6 +53,11 @@ interface AgentFill {
  * fields get new ids, so clearing one for another try never forgets the password already sent.
  */
 const passwordFieldIds = new WeakMap<HTMLInputElement, string>()
+/**
+ * Every field seen holding a password on this page, so one a reveal toggle turned into a text
+ * field stays one after its login is submitted and the capture is gone.
+ */
+const passwordFields = new WeakSet<HTMLInputElement>()
 /** Passwords the agent filled on this page. */
 const agentFills: AgentFill[] = []
 let agentGuard: MutationObserver | null = null
@@ -69,6 +74,7 @@ const observer = new MutationObserver(scheduleRescan)
 
 function scan(): void {
   const { fields, roots } = collectLoginFields()
+  for (const field of fields) if (isPasswordInput(field)) passwordFields.add(field)
   const next = findLoginTarget(fields)
   const nextSignature = targetSignature(next)
   if (!sameTarget(target, next) || signature !== nextSignature) {
@@ -527,7 +533,8 @@ window.addEventListener(
     if (!(field instanceof HTMLInputElement)) return
     // A password field the page's reveal toggle turned into a text field is still one.
     const captured = capture?.passwords.includes(field) === true
-    if (captured || isPasswordInput(field)) {
+    if (captured || passwordFields.has(field) || isPasswordInput(field)) {
+      passwordFields.add(field)
       if (!captured) capture = loginCaptureFieldsFor(field, collectLoginFields().fields) ?? capture
       sendTypedPassword(field)
       return
