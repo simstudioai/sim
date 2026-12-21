@@ -52,7 +52,7 @@ describe('principal policy parsing', () => {
       })
     `
       )
-    ).toEqual({ findings: [], pairs: 2 })
+    ).toEqual({ findings: [], pairs: 1 })
     const { findings } = auditSource(
       FILE,
       `const op = (r: boolean) => ({ principalKinds: r ? ['personal_api_key', 'oauth_access_token'] : ['personal_api_key'] })`
@@ -72,5 +72,49 @@ describe('principal policy parsing', () => {
       auditSource(FILE, 'const op = (principalKinds: string[]) => ({ principalKinds })').findings[0]
         .message
     ).toContain('Cannot resolve principalKinds')
+  })
+
+  it.each([
+    [
+      'a parameter shadowing a constant',
+      `const principalKinds = ['personal_api_key', 'oauth_access_token']
+      function f(principalKinds: string[]) { return { principalKinds } }`,
+    ],
+    [
+      'an inner constant shadowed by a later outer one',
+      `function f() { const K = ['personal_api_key']; return { principalKinds: K } }
+      const K = ['personal_api_key', 'oauth_access_token']`,
+    ],
+    [
+      'a reassigned let',
+      `let K = ['personal_api_key', 'oauth_access_token']
+      K = ['personal_api_key']
+      const op = { principalKinds: K }`,
+    ],
+  ])('fails closed on %s', (_case, source) => {
+    const { findings } = auditSource(FILE, source)
+    expect(findings).toHaveLength(1)
+    expect(findings[0].message).toContain('Cannot resolve principalKinds')
+  })
+
+  it('bounds conditional expansion and reports each finding once', () => {
+    const policy = (spreads: number) =>
+      `const op = (c: boolean) => ({ principalKinds: ['personal_api_key', 'oauth_access_token'${", ...(c ? ['session'] : [])".repeat(spreads)}] })`
+    expect(auditSource(FILE, policy(6)).findings).toEqual([])
+    const capped = auditSource(FILE, policy(7)).findings
+    expect(capped).toHaveLength(1)
+    expect(capped[0].message).toContain('more than 64 branch combinations')
+    expect(
+      auditSource(
+        FILE,
+        "const op = (a: boolean, b: boolean) => ({ principalKinds: ['personal_api_key', ...(a ? ['session'] : []), ...(b ? ['delegated'] : [])] })"
+      ).findings
+    ).toHaveLength(1)
+  })
+
+  it('checks class field policies', () => {
+    expect(
+      auditSource(FILE, "class Op { principalKinds = ['oauth_access_token'] }").findings[0].message
+    ).toContain("without 'personal_api_key'")
   })
 })
